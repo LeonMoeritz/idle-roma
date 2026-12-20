@@ -214,7 +214,6 @@ func can_buy(id: String) -> int:
 	var g: float = site(id).growth; var c: float = site(id).cost * pow(g, lv(id) - 1)
 	return maxi(0, floori(log(s.coins * (g - 1) / c + 1) / log(g) + 1e-9))
 func amount(id: String, mode: String) -> int:
-	if mode == "next": return next_look(lv(id)) - lv(id)
 	return maxi(1, can_buy(id)) if mode == "max" else int(mode)
 func spend(c: float) -> bool:
 	if s.coins < c * (1 - 1e-9): return false

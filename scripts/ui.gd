@@ -290,8 +290,10 @@ func _layout() -> void:
 	var wdt := minf(460, s.x - 20) if narrow else 410.0
 	var tall := minf(s.y * 0.6, 560) if narrow else s.y - 90
 	var body: ScrollContainer = w.scroll
+	sheet.custom_minimum_size = Vector2(wdt, 0)
 	body.custom_minimum_size = Vector2(wdt - 8, minf(w.body.get_combined_minimum_size().y, tall - 60))
 	sheet.reset_size()
+	sheet.size.x = wdt
 	sheet.position = Vector2((s.x - sheet.size.x) / 2, bar.position.y - 4 - sheet.size.y) if narrow else Vector2(s.x - sheet.size.x - 18, s.y - sheet.size.y - 18)
 	# centre the attraction in what the panel leaves free
 	main.aim.side = 0.0 if narrow else 212.0
@@ -549,7 +551,7 @@ func _p_land() -> Control:
 	w.pstars = []
 	for i in 5: w.pstars.append(icon("star", 24))
 	w.pnext = label("", 14, SOFT)
-	var kids := [row(12, [w.lv, wide(w.bar)]), w.goal, row(2, w.pstars + [Control.new(), w.pnext]), stats, row(7, [w.oh_icon, w.oh]), _segments([["1", Game.t("x1")], ["10", Game.t("x10")], ["next", Game.t("Next look")], ["max", Game.t("Max")]], buy, func(v):
+	var kids := [row(12, [w.lv, wide(w.bar)]), w.goal, row(2, w.pstars + [Control.new(), w.pnext]), stats, row(7, [w.oh_icon, w.oh]), _segments([["1", Game.t("x1")], ["10", Game.t("x10")], ["max", Game.t("Max")]], buy, func(v):
 		buy = v
 		sound("tap")
 		render()), w.buy]
@@ -653,7 +655,9 @@ func _mini(n: String, price: float, action: Callable, gems := false) -> Button:
 	return b
 
 func _item(pic: String, title: String, text: Control, right: Control) -> Control:
-	return panel(SAND, 14, 10, 8, [row(10, [icon(pic, 40), wide(column(0, [label(title, 17, INK, head), text])), right])])
+	var title_l := label(title, 17, INK, head)
+	title_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return panel(SAND, 14, 10, 8, [row(10, [icon(pic, 40), wide(column(0, [wide(title_l), text])), right])])
 
 func _p_projects() -> Control:
 	var tabs := _segments([["projects", Game.t("Projects")], ["services", Game.t("Services")]], tab, func(v):
@@ -675,9 +679,10 @@ func _p_projects() -> Control:
 	w.call = call
 	w.call_pic = icon("fire", 30)
 	w.call_n = label("", 16, INK, head)
-	w.call_t = label("", 13, SOFT)
+	w.call_n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	w.call_t = _wrap("", 13, SOFT)
 	call.get_child(0).get_child(0).queue_free()
-	call.get_child(0).add_child(row(10, [w.call_pic, column(-2, [w.call_n, w.call_t])]))
+	call.get_child(0).add_child(row(10, [w.call_pic, wide(column(-2, [wide(w.call_n), w.call_t]))]))
 	call.custom_minimum_size.y = 56
 	rows.add_child(call)
 	var sv: Dictionary = Game.world.service
