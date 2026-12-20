@@ -1,0 +1,101 @@
+name: Build & Deploy Web (GitHub Pages)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: 4.8-stable
+  TEMPLATES_DIR: 4.8.stable
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache Godot binary and web export template
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/opt/godot
+            ~/.local/share/godot/export_templates/${{ env.TEMPLATES_DIR }}
+          key: godot-${{ env.GODOT_VERSION }}-web-nothreads-v1
+
+      - name: Download Godot and web export template
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          BASE_URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
+
+          mkdir -p "$HOME/.local/opt/godot"
+          curl -fsSL "${BASE_URL}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o "$RUNNER_TEMP/godot.zip"
+          unzip -j -o "$RUNNER_TEMP/godot.zip" "Godot_v${GODOT_VERSION}_linux.x86_64" -d "$HOME/.local/opt/godot"
+          mv "$HOME/.local/opt/godot/Godot_v${GODOT_VERSION}_linux.x86_64" "$HOME/.local/opt/godot/godot"
+          chmod +x "$HOME/.local/opt/godot/godot"
+          rm -f "$RUNNER_TEMP/godot.zip"
+
+          mkdir -p "$HOME/.local/share/godot/export_templates/${TEMPLATES_DIR}"
+          curl -fsSL "${BASE_URL}/Godot_v${GODOT_VERSION}_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+          unzip -j -o "$RUNNER_TEMP/templates.tpz" \
+            "templates/web_nothreads_release.zip" \
+            "templates/version.txt" \
+            -d "$HOME/.local/share/godot/export_templates/${TEMPLATES_DIR}"
+          rm -f "$RUNNER_TEMP/templates.tpz"
+
+      - name: Add Godot to PATH
+        run: echo "$HOME/.local/opt/godot" >> "$GITHUB_PATH"
+
+      - name: Override Windows template path for Linux CI
+        run: |
+          # Keep the repo's local preset untouched; clear custom_template/release only inside CI
+          # so Godot uses the installed template in ~/.local/share/godot/export_templates/.
+          sed -i 's|^custom_template/release=.*|custom_template/release=""|' export_presets.cfg
+
+      - name: Import assets and export Web build
+        run: |
+          set -euo pipefail
+          godot --version
+          mkdir -p "$PWD/build/web"
+          godot --headless --path . --import
+          godot --headless --path . --export-release "Web" "$PWD/build/web/index.html"
+          touch "$PWD/build/web/.nojekyll"
+          test -f "$PWD/build/web/index.html"
+          ls -lh "$PWD/build/web"
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
