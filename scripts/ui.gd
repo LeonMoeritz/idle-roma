@@ -991,14 +991,7 @@ func open_world() -> void:
 	root.move_child(world_box, labels.get_index() + 1)   # under the counters and the bottom bar
 	w.stars = label("", 24, Color.WHITE, head)
 	w.stars_t = label("", 15, Color.WHITE, head)
-	var how := label(Game.t("Sights earn stars at levels 10, 25, 50, 100 and 200. Stars open new cities and raise income everywhere."), 12, Color("#ffe9c0"))
-	w.how_l = how
-	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	how.custom_minimum_size.x = 260
-	w.how = column(4, [panel(NIGHT, 18, 14, 4, [row(6, [icon("star", 26), w.stars, w.stars_t])]), how])
-	w.how.alignment = BoxContainer.ALIGNMENT_BEGIN
-	w.how.get_child(0).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	w.how = panel(NIGHT, 18, 14, 4, [row(6, [icon("star", 26), w.stars, w.stars_t])])
 	world_box.add_child(w.how)
 	pin_tags = {}
 	cards = {}
@@ -1087,7 +1080,6 @@ func _refresh_world() -> void:
 	var all := Game.stars()
 	w.stars.text = str(all)
 	w.stars_t.text = Game.t("star" if all == 1 else "stars")
-	if is_instance_valid(w.get("how_l")): w.how_l.text = Game.t("Sights earn stars at levels 10, 25, 50, 100 and 200. Stars open new cities and raise income everywhere.")
 	for c in cards:
 		var m: Dictionary = Game.meta(c)
 		var q: Dictionary = cards[c]
