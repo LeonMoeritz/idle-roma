@@ -514,24 +514,13 @@ func _p_away() -> Control:
 func _p_land() -> Control:
 	var s: Dictionary = Game.site(land)
 	var st := Game.stage(land)
-	var strip := row(5, [])
-	for i in 5:
-		var pic := picture("res://icons/%s_%s_%d.png" % [Game.city, land, i + 1], Vector2(0, 54))
-		if i > st: pic.modulate = Color(0, 0, 0, 0.22)
-		elif i == st: pic.modulate.a = 0.8
-		var a := label(Game.stage_name(i), 14, INK, head)
-		var b := label(Game.t("Level %d") % Game.data.stageLevels[i], 12, SOFT)
-		for l in [a, b]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var card := panel(Color("#ffe184") if i + 1 == st else SAND, 11, 2, 4, [column(0, [pic, a, b])])
-		card.size_flags_stretch_ratio = 1
-		strip.add_child(wide(card))
 	var fact := label(Game.site_fact(land), 14, SOFT)
 	fact.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not st:
 		var price := cash("price", 23, BROWN)
 		w.price.text = Game.fmt(s.unlock)
 		w.unlock = press(row(8, [wide(label(Game.t("Open this attraction"), 21, BROWN, head)), price]), 56, GOLD, GOLD2, func(): Game.unlock(land))
-		return column(9, [fact, strip, w.unlock])
+		return column(9, [fact, w.unlock])
 	w.lv = label("", 21, INK, head)
 	w.bar = ProgressBar.new()
 	w.bar.show_percentage = false
@@ -560,14 +549,14 @@ func _p_land() -> Control:
 	w.pstars = []
 	for i in 5: w.pstars.append(icon("star", 24))
 	w.pnext = label("", 14, SOFT)
-	var kids := [row(12, [w.lv, wide(w.bar)]), w.goal, row(2, w.pstars + [Control.new(), w.pnext]), strip, stats, row(7, [w.oh_icon, w.oh]), _segments([["1", Game.t("x1")], ["10", Game.t("x10")], ["next", Game.t("Next look")], ["max", Game.t("Max")]], buy, func(v):
+	var kids := [row(12, [w.lv, wide(w.bar)]), w.goal, row(2, w.pstars + [Control.new(), w.pnext]), stats, row(7, [w.oh_icon, w.oh]), _segments([["1", Game.t("x1")], ["10", Game.t("x10")], ["next", Game.t("Next look")], ["max", Game.t("Max")]], buy, func(v):
 		buy = v
 		sound("tap")
 		render()), w.buy]
 	if fountain and not Game.guides.has(land):
 		w.potn = label("", 13, SOFT)
 		w.collect = press(row(8, [icon("cash", 34), wide(column(-3, [label(Game.t("Collect the coins"), 17, BROWN, head), w.potn])), cash("pot", 20, BROWN)]), 56, GOLD, GOLD2, func(): Game.collect(land))
-		kids.insert(4, w.collect)
+		kids.insert(3, w.collect)
 	if Game.guides.has(land):
 		kids.append(row(10, [icon("guide", 36), _wrap(Game.t("%s collects the coins for you." if fountain else "%s leads the tours here. Twice the speed.") % s.guideName, 14, INK)]))
 	else:
