@@ -108,7 +108,17 @@
     "+%s bank notes while you were away": "+%s Geldscheine während deiner Abwesenheit",
     "%dh %dm": "%d Std. %d Min.",
     "%dm %02ds": "%d Min. %02d Sek.",
-    "%ds": "%d Sek."
+    "%ds": "%d Sek.",
+    "Public interest": "Öffentliches Interesse",
+    "Public interest regulates how many tourists visit the city.": "Das öffentliche Interesse bestimmt, wie viele Touristen die Stadt besuchen.",
+    "Base interest": "Basisinteresse",
+    "Every city attracts visitors from day one.": "Jede Stadt zieht vom ersten Tag an Besucher an.",
+    "Star levels": "Sterne",
+    "%d star × %d%%": "%d Stern × %d%%",
+    "%d stars × %d%%": "%d Sterne × %d%%",
+    "Public transport": "Öffentlicher Nahverkehr",
+    "Coming later": "Kommt später",
+    "Active bonus": "Aktiver Bonus"
   },
   "world": {
     "queue": [

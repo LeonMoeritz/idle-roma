@@ -177,6 +177,18 @@ func _make_top() -> void:
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	w.time = t
 	w.clock = panel(NIGHT, 18, 7, 4, [row(4, [w.sun, t])])
+	var il := label("", 18, Color.WHITE, head)
+	w.interest_l = il
+	var ip := panel(NIGHT, 18, 8, 4, [row(4, [icon("person", 22), il])])
+	var ib := Button.new()
+	ib.flat = true
+	ib.focus_mode = Control.FOCUS_NONE
+	ib.pressed.connect(func():
+		sound("tap")
+		if mode == "interest": close()
+		else: show_panel("interest"))
+	ip.add_child(ib)
+	w.interest = ip
 	w.gear = press(picture("res://icons/gear_s.svg", Vector2(44, 44)), 44, Color.TRANSPARENT, Color.TRANSPARENT, func():
 		sound("tap")
 		if mode == "settings": close()
@@ -197,7 +209,7 @@ func _make_top() -> void:
 	w.alert.custom_minimum_size.x = 44
 	labels.add_child(w.vip)
 	labels.add_child(w.alert)
-	for n in ["pill", "gem", "clock", "party", "gear", "fps"]: root.add_child(w[n])
+	for n in ["pill", "gem", "clock", "interest", "party", "gear", "fps"]: root.add_child(w[n])
 	_make_dock()
 
 # ---- bottom bar ----
@@ -270,6 +282,7 @@ func _layout() -> void:
 	var top := maxf(10, a.position.y)
 	w.pill.position = Vector2(maxf(12, a.position.x), top)
 	w.clock.position = Vector2(maxf(12, a.position.x), top + 52)
+	w.interest.position = Vector2(w.clock.position.x + w.clock.size.x + 8, top + 52)
 	w.party.position = Vector2(maxf(12, a.position.x), top + 98)
 	w.fps.position = Vector2(maxf(14, a.position.x), top + (144 if w.party.visible else 98))
 	w.gear.position = Vector2(a.end.x - 56, top)
@@ -464,7 +477,7 @@ func show_panel(m: String) -> void:
 
 func _key() -> String:
 	var s := Game.s
-	var k: String = mode + tab + str([s.levels.size(), s.projects.size(), s.quests.size(), s.services.values()])
+	var k: String = mode + tab + str([s.levels.size(), s.projects.size(), s.quests.size(), s.services.values(), roundi(Game.interest())])
 	return k + (land + str(Game.stage(land)) + str(Game.guides.has(land)) if land else "")
 
 func render() -> void:
@@ -473,7 +486,7 @@ func render() -> void:
 	if sheet: sheet.queue_free()
 	var x := press(label("×", 30, Color.WHITE, head), 40, Color.TRANSPARENT, Color.TRANSPARENT, close, 0, 12)
 	x.custom_minimum_size.x = 44
-	var title: String = {"land": Game.site_name(land) if land else "", "settings": Game.t("Settings"), "away": Game.t("Welcome back"), "list": Game.t("Sights"), "projects": Game.t("Build"), "festa": Game.t("Festa"), "goals": Game.t("Goals")}[mode]
+	var title: String = {"land": Game.site_name(land) if land else "", "settings": Game.t("Settings"), "away": Game.t("Welcome back"), "list": Game.t("Sights"), "projects": Game.t("Build"), "festa": Game.t("Festa"), "goals": Game.t("Goals"), "interest": Game.t("Public interest")}[mode]
 	var bar := PanelContainer.new()
 	var st := style(RED, 0, 16, 2, RED2, 4)
 	st.corner_radius_top_left = 15; st.corner_radius_top_right = 15
@@ -726,6 +739,28 @@ func _p_goals() -> Control:
 	rows.add_child(_wrap(Game.t("%d of %d goals reached") % [Game.s.quests.size(), Game.data.city.goals.size()]))
 	return rows
 
+func _p_interest() -> Control:
+	var p := Game.interest_parts()
+	var pct := label("%d%%" % roundi(p.total), 34, INK, head)
+	pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 14)
+	bar.max_value = 100
+	bar.value = minf(100.0, p.total)
+	bar.add_theme_stylebox_override("background", style(Color("#ecd5aa"), 7))
+	bar.add_theme_stylebox_override("fill", style(GOLD, 7, 0, 0, GOLD2, 4))
+	var st_sub := Game.t("%d star × %d%%" if p.stars_count == 1 else "%d stars × %d%%") % [p.stars_count, roundi(Game.STAR_INTEREST)]
+	var tr_sub := Game.t("Coming later") if p.transport <= 0 else Game.t("Active bonus")
+	var rows := [
+		row(10, [icon("person", 38), wide(column(-2, [label(Game.city_name(), 18, INK, head), _wrap(Game.t("Public interest regulates how many tourists visit the city."), 13, SOFT)])), pct]),
+		bar,
+		_item("temple", Game.t("Base interest"), _wrap(Game.t("Every city attracts visitors from day one.")), label("%d%%" % roundi(p.base), 18, INK, head)),
+		_item("star", Game.t("Star levels"), _wrap(st_sub), label("+%d%%" % roundi(p.stars), 18, Color("#35a05a"), head)),
+		_item("bus", Game.t("Public transport"), _wrap(tr_sub), label("+%d%%" % roundi(p.transport), 18, SOFT, head)),
+	]
+	return column(8, rows)
+
 ## Five times a second.
 func refresh() -> void:
 	w.coins.text = Game.fmt(Game.coins)
@@ -735,6 +770,8 @@ func refresh() -> void:
 	var h := Game.hour()
 	w.time.text = "%d:%d0" % [int(h), int(fmod(h, 1) * 6)]
 	w.sun.texture = load("res://icons/%s.svg" % ("moon" if h < 6 or h >= 19.5 else "sun"))
+	w.interest_l.text = "%d%%" % roundi(Game.interest())
+	w.interest.position.x = w.clock.position.x + w.clock.size.x + 8
 	w.gem.position.x = w.gear.position.x - 8 - w.gem.size.x
 	for id in tags: _refresh_tag(id)
 	w.party.visible = Game.w.festa > 0
