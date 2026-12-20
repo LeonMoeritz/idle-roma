@@ -39,7 +39,7 @@ const EXTRA = {
 };
 
 /* Sights without a fence, a queue or gates in the Godot version: people come and go as they like. */
-const OPEN_SITES = ['trevi'];
+const OPEN_SITES = ['trevi', 'steps'];
 
 async function exportCity() {
   Game.save = () => {};   // never touch the save of the page

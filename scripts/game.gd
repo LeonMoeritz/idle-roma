@@ -28,6 +28,8 @@ const STAR_INTEREST := 3.0
 ## Fountains: no queue, visitors toss coins in. The coins wait in the water until you collect them,
 ## or until a keeper is hired who collects them for you. The water holds this many seconds of coins.
 const FOUNTAINS := ["trevi"]
+## Attractions with no waiting line or red carpet (visitors walk straight in).
+const NO_QUEUE := ["trevi", "steps"]
 const POT_SECONDS := 600.0
 const UNITS := ["", "K", "M", "B", "T", "aa", "ab", "ac", "ad", "ae", "af", "ag", "ah", "ai", "aj", "ak"]
 
@@ -250,6 +252,7 @@ func hire(id: String) -> bool:
 
 # ---- fountains ----
 func is_fountain(id: String) -> bool: return id in FOUNTAINS
+func has_queue(id: String) -> bool: return id not in NO_QUEUE
 func pot(id: String) -> float: return float(s.get("pots", {}).get(id, 0.0))
 func pot_cap(id: String) -> float: return payout(id) / tour_time(id) * POT_SECONDS
 func collect(id: String) -> float:
