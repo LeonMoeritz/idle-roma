@@ -1,0 +1,342 @@
+extends Node
+## Game state and all the maths, for every city. No rendering in here.
+## Numbers come from data/world.json (shared), data/<city>.json (the city on screen) and data/cities.json (the others).
+
+signal upgraded(id: String)
+signal stage_reached(id: String)
+signal unlocked(id: String)
+signal hired(id: String)
+signal paid(id: String, coins: float)
+signal built(id: String)
+signal improved(id: String)
+signal festa_started
+signal festa_ended
+signal claimed(i: int)
+signal entered(city: String)
+signal tossed(id: String, coins: float)   # a visitor threw a coin into a fountain
+signal collected(id: String, coins: float)
+
+const SAVE := "user://save.json"
+const SHARED := ["gems", "festa", "muted", "seen", "day"]   # the same in every city; coins stay local
+## A sight earns its stars at these levels: none when it opens, five at the top.
+const STAR_LEVELS := [10, 25, 50, 100, 200]
+## Fountains: no queue, visitors toss coins in. The coins wait in the water until you collect them,
+## or until a keeper is hired who collects them for you. The water holds this many seconds of coins.
+const FOUNTAINS := ["trevi"]
+const POT_SECONDS := 600.0
+const UNITS := ["", "K", "M", "B", "T", "aa", "ab", "ac", "ad", "ae", "af", "ag", "ah", "ai", "aj", "ak"]
+
+var world: Dictionary              # rules shared by every city
+var cities: Dictionary             # a short summary of every city
+var data: Dictionary               # the city on screen, with the shared rules mixed in
+var city := "rome"
+var sites: Array[String] = []      # attractions of the city on screen, cheapest first
+var w := {}                        # the whole save
+var s := {}                        # the city on screen inside the save
+var tours := {}
+var away := 0.0                    # bank notes earned while away, to show once
+var away_for := 0.0
+var saving := true
+
+# The city on screen, read and written as before the world map.
+var coins: float:
+	get: return s.coins
+	set(v): s.coins = v
+var gems: int:
+	get: return int(w.gems)
+	set(v): w.gems = v
+var day: float:
+	get: return w.day
+	set(v): w.day = v
+var levels: Dictionary:
+	get: return s.levels
+	set(v): s.levels = v
+var guides: Dictionary:
+	get: return s.guides
+	set(v): s.guides = v
+
+func _ready() -> void:
+	world = _json("res://data/world.json")
+	cities = _json("res://data/cities.json")
+	_load()
+
+func _json(path: String) -> Dictionary: return JSON.parse_string(FileAccess.get_file_as_string(path))
+func now() -> float: return Time.get_unix_time_from_system()
+func site(id: String) -> Dictionary: return data.sites[id]
+## A model of the city on screen.
+func res(name: String) -> Resource: return load("res://models/%s/%s.res" % [city, name])
+func has_res(name: String) -> bool: return ResourceLoader.exists("res://models/%s/%s.res" % [city, name])
+func meta(c := city) -> Dictionary: return cities[c]
+
+# ---- saving ----
+func fresh_world() -> Dictionary: return {"v": 2, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "cities": {}}
+func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "projects": {}, "services": {}, "calls": 0, "quests": {}, "vips": 0, "pots": {}, "last": now()}
+
+func _load() -> void:
+	w = fresh_world()
+	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE)) if FileAccess.file_exists(SAVE) else null
+	if d is Dictionary and d.get("v") == 1:   # the first Godot version held Rome only
+		d = {"v": 2, "city": "rome", "gems": d.get("gems", 15), "day": d.get("day", w.day), "seen": true, "cities": {"rome": {"coins": d.get("coins", 20.0), "levels": d.get("levels", {}), "guides": d.get("guides", {}), "last": d.get("last", now())}}}
+	if d is Dictionary and d.get("v") == 2: w.merge(d, true)
+	if not cities.has(w.city): w.city = "rome"
+	enter(w.city)
+
+func save() -> void:
+	if not saving: return
+	s.last = now()
+	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify(w))
+
+func reset() -> void:
+	w = fresh_world()
+	enter("rome")
+	save()
+
+## Make a city the one on screen. It is created on the first visit; after that it pays out for the time away.
+func enter(c: String, travelling := false) -> void:
+	if not s.is_empty(): s.last = now()
+	city = c
+	w.city = c
+	data = world.duplicate()
+	data.merge(_json("res://data/%s.json" % c), true)
+	sites.assign(meta(c).order)
+	var fresh := fresh_city(c)
+	fresh.merge(w.cities.get(c, {}), true)
+	s = fresh
+	w.cities[c] = s
+	for k in ["levels", "guides", "services"]:
+		for id in s[k]: s[k][id] = int(s[k][id])
+	tours = {}
+	away = 0
+	_welcome_back(travelling)
+	entered.emit(c)
+
+func travel(c: String) -> void:
+	if c == city or not is_open_city(c): return
+	enter(c, true)
+	save()
+
+## Time away from a city, or with the app closed, pays out at a reduced rate.
+func _welcome_back(travelling: bool) -> void:
+	var gap := maxf(0, now() - float(s.last))
+	s.last = now()
+	if not travelling: w.day = fmod(w.day + gap, data.day.seconds)
+	if gap < (1.0 if travelling else float(data.offline.min)) or not w.seen: return
+	if not travelling: w.festa = maxf(0, w.festa - gap)   # the party clock already ran in the other city
+	var c: float = income_in(city) * minf(gap, data.offline.hours * 3600) * data.offline.rate
+	if c > 0:
+		earn(c)
+		away = c
+		away_for = gap
+
+# ---- the world: each stage an attraction reaches is a star; stars open cities and raise income in the others ----
+func stars_in(c: String) -> int:
+	if not w.cities.has(c): return 0
+	var n := 0
+	for id in meta(c).order: n += stars_of(int(w.cities[c].levels.get(id, 0)))
+	return n
+func stars() -> int:
+	var n := 0
+	for c in cities: n += stars_in(c)
+	return n
+func is_open_city(c: String) -> bool: return w.openAll or w.cities.has(c) or stars() >= meta(c).stars
+func fame(c := city) -> float: return 1 + world.starBonus * (stars() - stars_in(c))
+func income_in(c: String) -> float:
+	if not w.cities.has(c): return 0
+	var q: Dictionary = w.cities[c]
+	var m := fame(c)
+	for p in meta(c).projects:
+		if q.get("projects", {}).has(p.id): m *= p.mult
+	var t := 0.0
+	for id in meta(c).order:
+		var l := int(q.levels.get(id, 0))
+		var x: Dictionary = meta(c).sites[id]
+		if l: t += x.income * l * level_mult(l) * m * day_share(x) / (x.time / (2.0 if q.get("guides", {}).has(id) and not is_fountain(id) else 1.0))
+	return t
+func waiting_in(c: String) -> float:
+	if not w.cities.has(c) or c == city: return 0
+	return income_in(c) * minf(now() - float(w.cities[c].last), data.offline.hours * 3600) * data.offline.rate
+
+# ---- time of day ----
+func hour() -> float: return w.day / data.day.hour
+func busy(h := hour()) -> float:
+	var i := int(h); var a: float = data.busy[i % 24]; var b: float = data.busy[(i + 1) % 24]
+	return snappedf(a + (b - a) * (h - i), 0.05)
+func open_at(x: Dictionary, h: float) -> bool: return not x.has("hours") or (h >= x.hours[0] and h < x.hours[1])
+func is_open(id: String, h := hour()) -> bool: return open_at(site(id), h)
+## Income over a whole day, opening hours included, compared with an average hour.
+func day_share(x: Dictionary) -> float:
+	var t := 0.0
+	for i in 24:
+		if open_at(x, i + 0.5): t += busy(i + 0.5)
+	return t / 24.0
+
+# ---- levels and money ----
+func lv(id: String) -> int: return int(s.levels.get(id, 0))
+func stage_of(level: int) -> int: return world.stageLevels.filter(func(v): return level >= v).size()
+func stage(id: String) -> int: return stage_of(lv(id))
+func stars_of(level: int) -> int: return STAR_LEVELS.filter(func(v): return level >= v).size()
+func site_stars(id: String) -> int: return stars_of(lv(id))
+func next_star(level: int) -> int:
+	for v in STAR_LEVELS:
+		if v > level: return v
+	return 0
+func next_look(level: int) -> int:
+	for v in data.stageLevels:
+		if v > level: return int(v)
+	return (int(level / data.lateStep) + 1) * int(data.lateStep)
+func level_mult(level: int) -> float:
+	var m := 1.0
+	for i in world.stageLevels.size():
+		if level >= world.stageLevels[i]: m *= world.stageMult[i]
+	return m * pow(2, maxi(0, floori((level - 100) / world.lateStep)))
+func city_mult() -> float:
+	var m := fame()
+	for p in data.city.projects:
+		if s.projects.has(p.id): m *= p.mult
+	return m * (data.festa.mult if w.festa > 0 else 1.0)
+func payout(id: String, level := -1) -> float:
+	var l := lv(id) if level < 0 else level
+	return site(id).income * l * level_mult(l) * city_mult() * busy()
+func tour_time(id: String) -> float: return site(id).time / (2.0 if s.guides.has(id) and not is_fountain(id) else 1.0)
+func rate(id: String) -> float: return payout(id) / tour_time(id) if lv(id) and is_open(id) else 0.0
+func per_sec() -> float: return sites.reduce(func(t, id): return t + rate(id), 0.0)
+func cost(id: String, n := 1) -> float:
+	var g: float = site(id).growth
+	return site(id).cost * pow(g, lv(id) - 1) * (pow(g, n) - 1) / (g - 1)
+func can_buy(id: String) -> int:
+	var g: float = site(id).growth; var c: float = site(id).cost * pow(g, lv(id) - 1)
+	return maxi(0, floori(log(s.coins * (g - 1) / c + 1) / log(g) + 1e-9))
+func amount(id: String, mode: String) -> int:
+	if mode == "next": return next_look(lv(id)) - lv(id)
+	return maxi(1, can_buy(id)) if mode == "max" else int(mode)
+func spend(c: float) -> bool:
+	if s.coins < c * (1 - 1e-9): return false
+	s.coins = maxf(0.0, s.coins - c); return true
+func earn(c: float) -> void:
+	s.coins += c
+	s.total += c
+func upgrade(id: String, mode: String) -> bool:
+	var n := amount(id, mode); var before := stage(id)
+	if not lv(id) or not spend(cost(id, n)): return false
+	s.levels[id] = lv(id) + n; upgraded.emit(id)
+	if stage(id) > before: stage_reached.emit(id)
+	return true
+func unlock(id: String) -> bool:
+	if lv(id) or not spend(site(id).unlock): return false
+	s.levels[id] = 1; unlocked.emit(id); return true
+func hire(id: String) -> bool:
+	if s.guides.has(id) or not lv(id) or not spend(site(id).guide): return false
+	s.guides[id] = 1; hired.emit(id); return true
+
+# ---- fountains ----
+func is_fountain(id: String) -> bool: return id in FOUNTAINS
+func pot(id: String) -> float: return float(s.get("pots", {}).get(id, 0.0))
+func pot_cap(id: String) -> float: return payout(id) / tour_time(id) * POT_SECONDS
+func collect(id: String) -> float:
+	var c := pot(id)
+	if c <= 0: return 0.0
+	s.pots[id] = 0.0
+	earn(c)
+	collected.emit(id, c)
+	return c
+
+# ---- city projects ----
+func project(id: String) -> Dictionary:
+	for p in data.city.projects:
+		if p.id == id: return p
+	return {}
+func has_project(id: String) -> bool: return s.projects.has(id)
+func build(id: String) -> bool:
+	if s.projects.has(id) or not spend(project(id).cost): return false
+	s.projects[id] = 1; built.emit(id); return true
+
+# ---- city services ----
+func service_info(id: String) -> Dictionary:
+	for v in world.services:
+		if v.id == id: return v
+	return {}
+func service(id: String) -> int: return int(s.services.get(id, 1))
+func service_look(id: String) -> int: return world.service.looks.filter(func(v): return service(id) >= v).size()
+func service_cost(id: String) -> float: return service_info(id).cost * pow(world.service.growth, service(id) - 1)
+func improve(id: String) -> bool:
+	if service(id) >= world.service.max or not spend(service_cost(id)): return false
+	s.services[id] = service(id) + 1; improved.emit(id); return true
+## An incident has been dealt with.
+func solved(id: String) -> int:
+	var g: int = world.service.gems[service(id)]
+	w.gems += g
+	s.calls += 1
+	return g
+
+# ---- festa, VIPs and goals ----
+func start_festa() -> bool:
+	if gems < data.festa.gems or w.festa + data.festa.seconds > data.festa.max + 1: return false
+	w.gems -= data.festa.gems
+	w.festa += data.festa.seconds
+	festa_started.emit()
+	return true
+func vip_reward() -> float:
+	var c := maxf(50, income_in(city) * 90)
+	earn(c)
+	w.gems += 3
+	s.vips += 1
+	return c
+func goal_count(q: Dictionary) -> Array:
+	var have := 0
+	match q.kind:
+		"level": have = lv(q.id)
+		"open": have = 1 if lv(q.id) else 0
+		"best": have = sites.filter(func(id): return lv(id) >= q.level).size()
+		"projects": have = s.projects.size()
+		"project": have = 1 if s.projects.has(q.id) else 0
+		"guides": have = s.guides.size()
+		"vips": have = int(s.vips)
+	return [have, int(q.want)]
+## The next three goals not yet claimed.
+func open_goals() -> Array:
+	var out := []
+	var all: Array = data.city.goals
+	for i in all.size():
+		if out.size() >= 3: break
+		if s.quests.has(str(i)): continue
+		var c := goal_count(all[i])
+		out.append({"i": i, "q": all[i], "have": mini(c[0], c[1]), "want": c[1], "done": c[0] >= c[1]})
+	return out
+func claim(i: int) -> int:
+	var q: Dictionary = data.city.goals[i]
+	var c := goal_count(q)
+	if s.quests.has(str(i)) or c[0] < c[1]: return 0
+	s.quests[str(i)] = 1
+	w.gems += int(q.gems)
+	claimed.emit(i)
+	return int(q.gems)
+
+func tick(dt: float) -> void:
+	w.day = fmod(w.day + dt, data.day.seconds)
+	w.seen = true
+	for id in sites:
+		if not lv(id) or not is_open(id): continue
+		var p: float = tours.get(id, 0.0) + dt / tour_time(id); var n := floori(p)
+		tours[id] = p - n
+		if n > 0:
+			var c := payout(id) * n
+			if is_fountain(id):
+				tossed.emit(id, c)
+				if not s.guides.has(id):
+					s.pots[id] = minf(pot_cap(id), pot(id) + c)
+					continue
+			earn(c); paid.emit(id, c)
+	if w.festa > 0:
+		w.festa = maxf(0, w.festa - dt)
+		if w.festa == 0: festa_ended.emit()
+
+# ---- words ----
+func fmt(n: float) -> String:
+	if n < 1000: return "%.1f" % n if n < 10 and fmod(n, 1) > 0.05 else str(floori(n))
+	var u := mini(UNITS.size() - 1, floori(log(n) / log(1000) + 1e-9)); var v := n / pow(1000, u)
+	return (str(floori(v)) if v >= 100 else str(floorf(v * 10) / 10) if v >= 10 else str(floorf(v * 100) / 100)).trim_suffix(".0") + UNITS[u]
+func fmt_time(sec: float) -> String:
+	var t := ceili(sec); var h := t / 3600; var m := (t / 60) % 60
+	return "%dh %dm" % [h, m] if h else "%dm %02ds" % [m, t % 60] if m else "%ds" % t
+func clock_text(h: float) -> String: return "%d:00" % (int(h) % 24)

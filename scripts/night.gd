@@ -1,0 +1,67 @@
+class_name Night extends Node3D
+## Day and night: sun, sky light and haze follow the clock. After dark the lamps shine through a light map,
+## a picture of the town seen from above that every surface looks up.
+
+const POWER := [0.0, 0.2, 0.29, 0.37, 0.44, 0.52]
+var sun: DirectionalLight3D
+var env: Environment
+var night := 0.0
+var base: Image
+var img: Image
+var tex: ImageTexture
+var patches := {}
+var halos: MultiMeshInstance3D
+
+func setup(s: DirectionalLight3D, e: Environment) -> void:
+	sun = s; env = e
+	var L: Dictionary = Game.data.lamps
+	base = Game.res("lamps"); img = base.duplicate(); tex = ImageTexture.create_from_image(img)
+	RenderingServer.global_shader_parameter_set("g_lamps", tex)
+	RenderingServer.global_shader_parameter_set("g_box", Vector4(L.x0, L.z0, 1.0 / (L.w * L.S), 1.0 / (L.h * L.S)))
+	halos = MultiMeshInstance3D.new(); halos.multimesh = MultiMesh.new(); halos.multimesh.transform_format = MultiMesh.TRANSFORM_3D; halos.multimesh.use_custom_data = true; halos.multimesh.use_colors = true
+	halos.multimesh.mesh = QuadMesh.new(); halos.custom_aabb = AABB(Vector3(-500, -50, -500), Vector3(1000, 200, 1000)); halos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	halos.material_override = ShaderMaterial.new(); halos.material_override.shader = preload("res://shaders/halo.gdshader"); add_child(halos)
+
+## Work out the light again after attractions have changed: looks = { id: stage }
+func refresh(looks: Dictionary, mats: Dictionary, cafes := false) -> void:
+	var list: Array = Game.data.halos.duplicate(); var rects := []
+	var oc = patches.get("_cafes"); patches.erase("_cafes"); if oc: rects.append(oc.r)
+	if cafes:   # tables under fairy lights, once the cafe project is built
+		var cp: Array = Game.data.cafes.patch; var cr := Rect2i(int(cp[0]), int(cp[1]), int(cp[2]), int(cp[3])); patches["_cafes"] = {"r": cr, "img": Game.res("lamps_cafes")}; rects.append(cr); list.append_array(Game.data.cafes.halos)
+	for id in looks:
+		var s: int = looks[id]; var st: Dictionary = Game.site(id).stages[s]; var m: ShaderMaterial = mats[id]
+		var old = patches.get(id); patches.erase(id); if old: rects.append(old.r)
+		if s == 0: m.set_shader_parameter("flood", Vector4(0, 0, 0, 1)); continue
+		var c: Color = Color(Game.site(id).glow).srgb_to_linear() * float(POWER[s]); m.set_shader_parameter("flood", Vector4(c.r, c.g, c.b, maxf(5.0, st.h * 0.55)))
+		var r := Rect2i(int(st.patch[0]), int(st.patch[1]), int(st.patch[2]), int(st.patch[3])); patches[id] = {"r": r, "img": Game.res("lamps_%s_%d" % [id, s])}; rects.append(r); list.append_array(st.halos)
+	for r: Rect2i in rects:
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				var c := base.get_pixel(x, y); var p := Vector2i(x, y)
+				for id in patches:
+					if patches[id].r.has_point(p): c += patches[id].img.get_pixelv(p - patches[id].r.position)
+				img.set_pixel(x, y, Color(minf(c.r, 2), minf(c.g, 2), minf(c.b, 2)))
+	tex.update(img)
+	var mm := halos.multimesh; mm.instance_count = list.size()
+	for i in mm.instance_count: mm.set_instance_color(i, Color.WHITE)
+	for i in list.size():
+		var h: Array = list[i]; mm.set_instance_transform(i, Transform3D(Basis(), Vector3(h[0], h[1], h[2]))); mm.set_instance_custom_data(i, Color(h[3], h[4], h[5], h[6]))
+
+func _mix(a: Array, b: Array, t: float) -> Color: return Color(a[0], a[1], a[2]).lerp(Color(b[0], b[1], b[2]), t)
+func _vec(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b)
+
+func update(h := Game.hour()) -> void:
+	var sky: Array = Game.data.sky; var i := 0
+	while sky[i + 1].h <= h and i < sky.size() - 2: i += 1
+	var a: Dictionary = sky[i]; var b: Dictionary = sky[i + 1]; var u: float = (h - a.h) / (b.h - a.h); var t := u * u * (3 - 2 * u)
+	sun.light_color = _mix(a.sun, b.sun, t).linear_to_srgb(); sun.light_energy = lerpf(a.p, b.p, t) / PI
+	var q := lerpf(a.q, b.q, t); night = lerpf(a.n, b.n, t)
+	var d: Array = Game.data.haze; var haze := Color(d[0], d[1], d[2]).lerp(_mix(a.haze, b.haze, t), lerpf(a.m, b.m, t))
+	RenderingServer.global_shader_parameter_set("g_up", _vec(_mix(a.up, b.up, t)) * q)
+	RenderingServer.global_shader_parameter_set("g_down", _vec(_mix(a.down, b.down, t)) * q)
+	RenderingServer.global_shader_parameter_set("g_haze", _vec(haze)); env.background_color = haze.linear_to_srgb()
+	RenderingServer.global_shader_parameter_set("g_night", night)
+	var w: Array = Game.data.windows; i = 0
+	while i < w.size() - 2 and w[i + 1][0] <= h: i += 1
+	RenderingServer.global_shader_parameter_set("g_win", lerpf(w[i][1], w[i + 1][1], (h - w[i][0]) / (w[i + 1][0] - w[i][0])))
+	halos.visible = night > 0.02

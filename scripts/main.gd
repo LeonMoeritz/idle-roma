@@ -1,0 +1,660 @@
+extends Node3D
+## Builds the city, moves the camera, reads touches and runs the frame.
+
+const SUN := Vector3(-0.46, 1, 0.62)
+const DUST := ["#fff3dc", "#e9cfa2", "#d9bf92"]
+const CONFETTI := ["#d92f36", "#ffc629", "#ffffff", "#7d2f86", "#35b89a", "#ff6fa3"]
+const TILT := 0.74
+
+class Site:
+	var id := ""
+	var s: Dictionary
+	var node := Node3D.new()
+	var body := MeshInstance3D.new()
+	var mat := ShaderMaterial.new()
+	var carpet: MeshInstance3D
+	var closed: MeshInstance3D
+	var look := -1
+	var pop := 1.0
+	var paid_at := 0.0
+	var owed := 0.0
+
+var sites := {}
+var preview := 0
+var selected := ""
+var sun := DirectionalLight3D.new()
+var env := Environment.new()
+var eye := Camera3D.new()
+var mat := ShaderMaterial.new()
+var night := Night.new()
+var people := People.new()
+var traffic := Traffic.new()
+var fx := Fx.new()
+var extras := Extras.new()
+var services := Services.new()
+var globe := Globe.new()
+var flying := false
+var vip_in := 45.0              # seconds until the next famous guest
+var ui := GameUI.new()
+var frame := MeshInstance3D.new()
+var clouds: Array[MeshInstance3D] = []
+var birds: Array[MeshInstance3D] = []
+var jets := []
+var flames := []
+var clock := 0.0
+var save_in := 5.0
+# camera: where it looks, how far away, turned how far; t... = where it is going
+var cam := {"x": 20.0, "z": -20.0, "dist": 96.0, "az": PI / 4, "lift": 0.0, "side": 0.0}
+var aim := {"x": 18.0, "z": -21.0, "dist": 68.0, "az": PI / 4, "lift": 0.0, "side": 0.0}
+var touches := {}
+var moved := 0.0
+var shot := {}
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():   # pictures for checking can be taken in any city
+		if a.begins_with("city=") and a.substr(5) != Game.city:
+			Game.saving = false
+			Game.enter(a.substr(5))
+	mat.shader = preload("res://shaders/lowpoly.gdshader")
+	env.background_mode = Environment.BG_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.shadow_bias = 0.04
+	sun.shadow_normal_bias = 1.2
+	sun.basis = Basis.looking_at(-SUN.normalized())
+	add_child(sun)
+	eye.far = 700
+	eye.projection = Camera3D.PROJECTION_FRUSTUM
+	add_child(eye)
+	_build_town()
+	for n in [night, people, traffic, fx, extras, services, globe]: add_child(n)
+	globe.setup(mat)
+	extras.setup(mat)
+	_start_camera()
+	night.setup(sun, env)
+	people.traffic = traffic
+	people.stage_of = stage
+	traffic.people = people
+	traffic.mat = mat
+	people.robe_mat = mat
+	services.main = self
+	services.people = people
+	services.traffic = traffic
+	services.fx = fx
+	people.blocked = services.blocked
+	_read_args()
+	people.setup()
+	traffic.setup()
+	services.setup(mat)
+	fx.setup()
+	_projects()
+	ui.main = self
+	add_child(ui)
+	for id in Game.sites: refresh(id)
+	_relight()
+	for id in Game.sites: people.seed_crowd(id)
+	Game.upgraded.connect(_on_upgrade)
+	Game.stage_reached.connect(_on_grow)
+	Game.unlocked.connect(_on_grow)
+	Game.hired.connect(func(_id): ui.sound("up"))
+	Game.paid.connect(_on_paid)
+	Game.built.connect(_on_built)
+	Game.improved.connect(_on_improved)
+	Game.festa_started.connect(_on_festa)
+	Game.tossed.connect(_on_tossed)
+	Game.collected.connect(_on_collected)
+
+func mesh(model: String, parent: Node3D = self, cast := true, material: Material = mat) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = Game.res(model)
+	m.material_override = material
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(m)
+	return m
+
+func _build_town() -> void:
+	for q in Game.data.statics: mesh(q.name, self, q.cast)
+	for q in Game.data.trees:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = Game.res(q.name)
+		mm.instance_count = q.at.size() / 16
+		for i in mm.instance_count:
+			var a: Array = q.at.slice(i * 16, i * 16 + 16)
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10])), Vector3(a[12], a[13], a[14])))
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.material_override = mat
+		add_child(node)
+	for i in Game.data.clouds.size(): clouds.append(mesh("cloud%d" % i, self, false))
+	for i in 9: birds.append(mesh("bird", self, false))
+	for id in Game.data.sites:
+		var v := Site.new()
+		v.id = id
+		v.s = Game.site(id)
+		v.mat.shader = mat.shader
+		v.node.position = Vector3(v.s.x, 0, v.s.z)
+		v.node.rotation.y = v.s.ry
+		add_child(v.node)
+		v.body.material_override = v.mat
+		v.node.add_child(v.body)
+		sites[id] = v
+		if not v.s.full:
+			v.body.mesh = load("res://models/%s_0.res" % id)
+			continue
+		v.carpet = mesh(id + "_carpet")
+		if v.s.has("hours"): v.closed = mesh(id + "_closed", v.node)
+	frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	frame.material_override = mat
+	frame.visible = false
+	add_child(frame)
+
+# ---- attractions ----
+func stage(id: String) -> int: return preview if preview else Game.stage(id)
+
+func refresh(id: String) -> bool:
+	var v: Site = sites[id]
+	var s := stage(id)
+	if v.look == s: return false
+	v.look = s
+	v.body.mesh = Game.res("%s_%d" % [id, s])
+	extras.set_spin(id, v.node, v.s.stages[s], s)
+	v.carpet.visible = s > 0 and not Game.is_fountain(id)   # a fountain has no queue to roll the carpet out for
+	jets = []
+	flames = []
+	for k in Game.sites:
+		var st: Dictionary = Game.site(k).stages[maxi(0, sites[k].look)]
+		jets.append_array(st.jets)
+		flames.append_array(st.flames)
+	return true
+
+func _relight() -> void:
+	var looks := {}
+	var mats := {}
+	for id in Game.sites:
+		looks[id] = sites[id].look
+		mats[id] = sites[id].mat
+	night.refresh(looks, mats, Game.has_project("lights") or preview == 5)
+
+func set_preview(s: int) -> void:
+	preview = s
+	_projects()
+	services.reset()
+	services.refresh()
+	people.clear_all()
+	for id in Game.sites:
+		if refresh(id): sites[id].pop = 0
+		people.seed_crowd(id)
+	_relight()
+
+## Where the camera looks when a city opens.
+func _start_camera() -> void:
+	var st = Game.data.city.get("start")
+	var first: Dictionary = Game.site(Game.sites[0])
+	var p := Vector2(st[0], st[1]) if st else Vector2(first.x, first.z + 5)
+	aim.x = p.x; aim.z = p.y; aim.dist = 68.0
+	cam.x = p.x; cam.z = p.y; cam.dist = 96.0
+
+## What city projects add to the streets.
+func _projects() -> void:
+	extras.refresh()
+	for k in ["vespa", "bus"]: traffic.show_kind(k, Game.has_project(k) or preview == 5)
+
+func _on_improved(id: String) -> void:
+	services.refresh()
+	ui.sound("up")
+	var d: Dictionary = Game.data.services[id]
+	fx.burst(Vector3(d.x, 0.4, d.z), 40, ["#fff3dc", "#e9cfa2", Game.data.serviceLook[id].main], {"w": 8.0, "d": 6.0, "speed": 3.4, "life": 1.0, "size": 0.4, "puff": true, "g": 0.6})
+
+## The famous guest has been greeted: a big tip and three gems.
+func greet_vip() -> void:
+	var p := people.vip
+	if not p or p.state == "gone": return
+	var c := Game.vip_reward()
+	ui.float_text(p.pos + Vector3(0, 2, 0), "+" + Game.fmt(c))
+	fx.burst(p.pos + Vector3(0, 1.2, 0), 40, ["#ffc629", "#fff3bd", "#7d2f86"], {"speed": 5.0})
+	ui.sound("vip")
+	p.state = "gone"
+	vip_in = 70 + randf() * 60
+
+## A visitor at the water throws a coin in.
+func _on_tossed(id: String, _c: float) -> void:
+	var p := people.tosser(id)
+	if not p: return
+	var h: People.Place = people.places[id]
+	var to := Vector3(h.s.lookAt[0], 0.55, h.s.lookAt[1])
+	to += Vector3(randf() - 0.5, 0, randf() - 0.5) * 2.2
+	people.face(p, h)
+	p.cheer = 0.5
+	var sec := 0.55 + Vector2(to.x - p.pos.x, to.z - p.pos.z).length() * 0.06
+	fx.throw(p.pos + Vector3(0, 1.25 * p.size, 0), to, "#ffc629", sec)
+	get_tree().create_timer(sec).timeout.connect(func(): fx.burst(to, 7, ["#ffffff", "#bfe9ff", "#8fd3f5"], {"speed": 1.6, "up": 1.4, "spread": 0.5, "life": 0.55, "size": 0.12}))
+
+## The coins are scooped out of the water.
+func _on_collected(id: String, c: float) -> void:
+	var s: Dictionary = Game.site(id)
+	ui.float_text(Vector3(s.x, height(id) * 0.75, s.z), "+" + Game.fmt(c))
+	ui.sound("coin")
+	fx.burst(Vector3(s.lookAt[0], 0.6, s.lookAt[1]), 30, ["#ffc629", "#ffe27a", "#e2950f", "#ffffff"], {"w": 2.0, "speed": 6.0, "up": 1.3, "spread": 0.35, "life": 1.1, "size": 0.2})
+
+## Street party: confetti over every open attraction.
+func _on_festa() -> void:
+	ui.sound("stage")
+	for id in Game.sites:
+		var s: Dictionary = Game.site(id)
+		if stage(id): fx.burst(Vector3(s.x, 4, s.z), 40, CONFETTI, {"w": s.w, "d": s.d, "speed": 9.0, "life": 2.6, "drag": 1.0, "size": 0.3})
+
+## Glide the camera to a spot of the city.
+func look(x: float, z: float, dist: float) -> void:
+	aim.x = x
+	aim.z = z
+	aim.dist = dist
+	limit()
+
+# ---- the world ----
+func open_world() -> void:
+	if globe.on: return
+	sun.shadow_enabled = false
+	globe.show_globe(Game.city)
+
+func close_world() -> void:
+	if not globe.on or flying: return
+	globe.hide_globe()
+	eye.current = true
+	sun.shadow_enabled = true
+
+## Fly over the globe, draw the curtain, and build the other city behind it.
+func travel(c: String) -> void:
+	if flying or c == Game.city or not Game.is_open_city(c): return
+	flying = true
+	ui.sound("fly")
+	globe.fly(Game.city, c, 2.4)
+	await globe.landed
+	var note := ui.curtain(c)
+	await get_tree().create_timer(0.38).timeout
+	Game.travel(c)
+	if Game.away > 0: note.text = "+%s bank notes while you were away" % Game.fmt(Game.away)
+	Game.away = 0
+	get_tree().reload_current_scene()
+
+func _on_built(_id: String) -> void:
+	_projects()
+	_relight()
+	ui.sound("stage")
+	aim.dist = maxf(aim.dist, 110)
+	limit()
+
+func _on_upgrade(id: String) -> void:
+	var v: Site = sites[id]
+	v.pop = 0
+	fx.burst(Vector3(v.s.x, 0.4, v.s.z + 1), 12, ["#fff3dc", "#f2d18c", "#ffc629"], {"w": v.s.w * 0.9, "d": v.s.d * 0.9, "speed": 3.0, "life": 0.9, "size": 0.3})
+	people.cheer(id, 1)
+	ui.sound("up")
+
+## A new look: dust, confetti, happy visitors.
+func _on_grow(id: String) -> void:
+	focus(id)
+	ui.sound("stage")
+	if preview: return
+	var v: Site = sites[id]
+	refresh(id)
+	_relight()
+	people.reseat(id)
+	people.seed_crowd(id)
+	v.pop = -0.6
+	fx.burst(Vector3(v.s.x, 0.3, v.s.z), 110, DUST, {"w": v.s.w, "d": v.s.d, "speed": 2.8, "life": 1.0, "size": 0.5, "g": 0.4, "puff": true, "up": 0.6})
+	fx.burst(Vector3(v.s.x, height(id) * 0.6, v.s.z), 150, CONFETTI, {"w": v.s.w * 0.7, "d": v.s.d * 0.7, "speed": 11.0, "spread": 0.45, "life": 3.0, "size": 0.32, "drag": 1.1, "g": 8.0})
+	people.cheer(id, 4)
+
+func _on_paid(id: String, c: float) -> void:
+	var v: Site = sites[id]
+	v.owed += c
+	if clock - v.paid_at < 0.9: return
+	v.paid_at = clock
+	ui.float_text(Vector3(v.s.x, height(id) * 0.75, v.s.z), "+" + Game.fmt(v.owed))
+	v.owed = 0
+	if selected == id: ui.sound("coin")
+
+func height(id: String) -> float: return Game.site(id).stages[maxi(0, sites[id].look)].h
+
+func select(id: String) -> void:
+	selected = id
+	frame.visible = id != ""
+	if id == "": return
+	var v: Site = sites[id]
+	frame.mesh = Game.res(id + "_frame")
+	frame.position = Vector3(v.s.x, 0.1, v.s.z)
+	frame.rotation.y = v.s.ry
+
+# ---- camera ----
+func tall() -> bool: return size().x < size().y
+func size() -> Vector2: return get_viewport().get_visible_rect().size
+
+func limit() -> void:
+	aim.x = clampf(aim.x, -68, 72)
+	aim.z = clampf(aim.z, -60, 60)
+	aim.dist = clampf(aim.dist, 26, 225)
+
+func focus(id: String) -> void:
+	var v: Site = sites[id]
+	var back := maxf(0, height(id) - 10) / 2 / tan(TILT)
+	aim.x = v.s.x - sin(aim.az) * back
+	aim.z = v.s.z - cos(aim.az) * back
+	aim.dist = minf(aim.dist, (maxf(maxf(v.s.w, v.s.d), height(id) * 1.05) + 14) * (2.1 if tall() else 1.75))
+	limit()
+
+func fov() -> float: return deg_to_rad(34 if tall() else 28)
+
+func _place_camera(dt: float) -> void:
+	for k in cam: cam[k] += (aim[k] - cam[k]) * (1 - exp(-dt * 7))
+	var out := Vector3(sin(cam.az), 0, cos(cam.az))
+	var mid: Vector3 = Vector3(cam.x, 0, cam.z) + out * cam.lift * cam.dist
+	eye.look_at_from_position(mid + out * cos(TILT) * cam.dist + Vector3.UP * sin(TILT) * cam.dist, mid + Vector3.UP)
+	# Depth has limited precision: start it as far out as the zoom allows, or distant surfaces flicker into each other.
+	eye.near = maxf(5, cam.dist * 0.2)
+	eye.size = 2 * eye.near * tan(fov() / 2)
+	# Slide the picture sideways so an open side panel never covers the attraction.
+	eye.frustum_offset = Vector2(cam.side / size().y * eye.size, 0)
+	sun.directional_shadow_max_distance = cam.dist * 1.7
+	RenderingServer.global_shader_parameter_set("g_fog", Vector2(cam.dist + 30, cam.dist + 340))
+
+# ---- touch and mouse ----
+# Everything is measured on the city itself, not in screen pixels, so it feels the same on every screen:
+# the spot under a finger stays under that finger.
+var pinch := {}        # distance, angle and middle of two fingers at the last step
+var twist := 0.0       # turning starts only after a clear twist, so zooming never turns the map by accident
+var last_touch := -9999
+var down_at := Vector2.ZERO   # where the finger came down
+
+## The point of the city under a spot on the screen.
+func ground(p: Vector2) -> Vector3:
+	var o := eye.project_ray_origin(p)
+	var d := eye.project_ray_normal(p)
+	d.y = minf(d.y, -0.05)
+	return o + d * ((1.0 - o.y) / d.y)
+
+func pan_from(a: Vector2, b: Vector2) -> void:
+	var w := ground(a) - ground(b)
+	aim.x += w.x
+	aim.z += w.z
+	limit()
+	_snap()
+
+## While a finger is down the camera follows it at once instead of gliding after it.
+func _snap() -> void:
+	for k in ["x", "z", "dist", "az"]: cam[k] = aim[k]
+	_place_camera(0)
+
+## How far a finger may wobble and still count as a tap.
+func _slop() -> float: return maxf(8.0, minf(size().x, size().y) * 0.025)
+
+func _unhandled_input(e: InputEvent) -> void:
+	if globe.on:   # drag turns the globe
+		if e is InputEventScreenDrag: globe.drag(e.relative)
+		elif e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT and Time.get_ticks_msec() - last_touch > 1000: globe.drag(e.relative)
+		elif e is InputEventScreenTouch: last_touch = Time.get_ticks_msec()
+		elif e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE: ui.close_world()
+		return
+	if e is InputEventScreenTouch:
+		last_touch = Time.get_ticks_msec()
+		if e.pressed:
+			if touches.is_empty():
+				moved = 0
+				down_at = e.position
+			touches[e.index] = e.position
+		else:
+			if touches.size() == 1 and moved < _slop() and not e.canceled: _tap(e.position)
+			touches.erase(e.index)
+		pinch = {}
+		twist = 0
+	elif e is InputEventScreenDrag:
+		last_touch = Time.get_ticks_msec()
+		if not touches.has(e.index): return
+		var before: Vector2 = touches[e.index]
+		touches[e.index] = e.position
+		if touches.size() == 1:
+			var was := moved
+			moved += before.distance_to(e.position)
+			if moved > _slop(): pan_from(down_at if was <= _slop() else before, e.position)   # catch up with the wobble allowed for a tap
+			return
+		moved = 99
+		var f: Array = touches.values()
+		var a: Vector2 = f[0]
+		var b: Vector2 = f[1]
+		var now := {"d": a.distance_to(b), "an": (b - a).angle(), "c": (a + b) / 2}
+		if not pinch.is_empty():
+			aim.dist *= pinch.d / maxf(1.0, now.d)
+			var q := angle_difference(pinch.an, now.an)
+			twist += q
+			if absf(twist) > 0.25: aim.az += q
+			limit()
+			_snap()
+			pan_from(pinch.c, now.c)
+		pinch = now
+	elif e is InputEventMouse and (e.device == InputEvent.DEVICE_ID_EMULATION or Time.get_ticks_msec() - last_touch < 1000): return   # a browser also sends a mouse copy of every touch
+	elif e is InputEventMouseButton:
+		if e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed: moved = 0
+			elif moved < 7: _tap(e.position)
+		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: aim.dist *= 0.87
+		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: aim.dist *= 1.15
+		limit()
+	elif e is InputEventMouseMotion:
+		if e.button_mask & MOUSE_BUTTON_MASK_RIGHT: aim.az -= e.relative.x * 0.008
+		elif e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			moved += e.relative.length()
+			if moved >= 7: pan_from(e.position - e.relative, e.position)
+	elif e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode == KEY_ESCAPE: ui.close()
+		if e.keycode == KEY_Q: aim.az += PI / 4
+		if e.keycode == KEY_E: aim.az -= PI / 4
+func _tap(p: Vector2) -> void:
+	var from := eye.project_ray_origin(p)
+	var dir := eye.project_ray_normal(p)
+	var guest := people.vip
+	if guest and guest.state != "gone" and eye.unproject_position(guest.pos + Vector3(0, 1.2, 0)).distance_to(p) < 46 * get_window().content_scale_factor:
+		greet_vip()
+		return
+	var post := services.post_at(from, dir)
+	if post != "":
+		ui.open_service(post)
+		return
+	var best := ""
+	var near := INF
+	for id in Game.sites:
+		var v: Site = sites[id]
+		var inv := v.node.global_transform.affine_inverse()
+		var hit = AABB(Vector3(-v.s.w / 2, 0, -v.s.d / 2), Vector3(v.s.w, 6, v.s.d)).intersects_ray(inv * from, inv.basis * dir)
+		if hit != null and (hit as Vector3).distance_to(inv * from) < near:
+			near = (hit as Vector3).distance_to(inv * from)
+			best = id
+	if best == "": ui.close()
+	else: ui.tap_site(best)
+
+# ---- every frame ----
+func _process(real: float) -> void:
+	var dt := minf(real, 0.05)
+	clock += dt
+	RenderingServer.global_shader_parameter_set("g_time", clock)
+	if shot.is_empty(): Game.tick(minf(real, 60))
+	for id in Game.sites:
+		var v: Site = sites[id]
+		if v.closed: v.closed.visible = v.look > 0 and not Game.is_open(id)
+		if v.pop >= 1: continue
+		v.pop = minf(1, v.pop + dt * 2.2)
+		var p := maxf(0, v.pop)
+		var w := sin(p * PI * 3) * (1 - p) * 0.12
+		v.node.scale = Vector3(1 - w * 0.5, (1 + w) * (0.05 + (v.pop + 0.6) / 0.6 * 0.95 if v.pop < 0 else 1.0), 1 - w * 0.5)
+	if globe.on: night.update(12)
+	else: night.update()
+	people.update(clock, dt)
+	traffic.update(clock, dt, night.night)
+	services.update(clock, dt)
+	if not people.vip:
+		vip_in -= dt
+		if vip_in <= 0:
+			people.spawn_vip()
+			vip_in = 90
+	fx.update(clock, dt, jets + services.jets, flames + services.flames)
+	extras.update(clock, dt, cam.dist, eye.position, stage)
+	_gleam(dt)
+	if frame.visible: frame.position.y = 0.16 + sin(clock * 3) * 0.05
+	_place_camera(dt)
+	_fly()
+	if globe.on:
+		globe.update(real)
+		env.background_color = Globe.SKY
+		RenderingServer.global_shader_parameter_set("g_fog", Vector2(900, 1000))
+	ui.update(dt)
+	save_in -= dt
+	if save_in < 0:
+		save_in = 5
+		Game.save()
+	if not shot.is_empty(): _take_shot()
+
+## A sight with all five stars shimmers with gold.
+var gleam_in := 0.0
+func _gleam(dt: float) -> void:
+	gleam_in -= dt
+	if gleam_in > 0: return
+	gleam_in = 0.35
+	for id in Game.sites:
+		if Game.site_stars(id) < 5: continue
+		var s: Dictionary = Game.site(id)
+		fx.burst(Vector3(s.x, height(id) * (0.3 + randf() * 0.7), s.z), 2, ["#ffc629", "#fff3bd"], {"w": s.w * 0.8, "d": s.d * 0.8, "speed": 1.2, "up": 1.0, "spread": 0.3, "life": 1.4, "size": 0.18, "g": -0.6})
+
+## Anything flying shrinks away before it gets in front of the camera.
+func _fly() -> void:
+	var m: Dictionary = Game.data.map
+	var show := smoothstep(92, 150, cam.dist)
+	for i in clouds.size():
+		var u: Dictionary = Game.data.clouds[i]
+		clouds[i].visible = show > 0.02
+		clouds[i].position = Vector3(u.x + sin(clock * 0.02 + i) * 14, u.y + sin(clock * 0.3 + i) * 0.5, u.z + cos(clock * 0.017 + i * 2) * 10)
+		clouds[i].basis = Basis(Vector3.UP, -0.785).scaled(Vector3.ONE * u.s * maxf(0.01, show))
+	for n in birds.size():
+		var f := n / 5
+		var i := n % 5
+		var a := clock * (-0.085 if f else 0.07) + f * 2
+		var w := ((i + 1) >> 1) * (1 if i % 2 else -1)
+		var b := a - absi(w) * 0.045 * (-1 if f else 1)
+		var r := (62 if f else 44) + w * 2.0
+		birds[n].position = Vector3(m.x + cos(b) * r * 1.2, 17 + f * 4 + sin(clock * 0.7 + i) * 0.5, sin(b) * r)
+		var s: float = 0.8 * maxf(0.001, smoothstep(0.33, 0.56, birds[n].position.distance_to(eye.position) / cam.dist))
+		birds[n].basis = Basis(Vector3.UP, -b + (PI if f else 0.0)) * Basis.from_scale(Vector3(s, s * sin(clock * 8 + i * 1.3), s))
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]: Game.save()
+
+# ---- pictures for checking: godot --path . -- shot=file.png hour=12 look=4 x=18 z=-21 dist=68 open=trevi run=20 ----
+func _read_args() -> void:
+	for a in OS.get_cmdline_user_args():
+		var q := a.split("=")
+		if q.size() == 2: shot[q[0]] = q[1]
+	if not shot.has("shot"):
+		shot = {}
+		return
+	Game.saving = false
+	seed(7)
+	Game.away = 0
+	Game.day = float(shot.get("hour", "12")) * 30
+	preview = int(shot.get("look", "0"))
+	extras.refresh()
+	Game.coins = 1234567
+	if shot.has("open"):
+		for i in Game.sites.size(): Game.levels[Game.sites[i]] = [30, 26, 12, 10, 8, 5, 3, 1][i]
+	for k in cam:
+		if shot.has(k): aim[k] = float(shot[k])
+		cam[k] = aim[k]
+	shot.n = 0
+	shot.ms = 0.0
+
+func _take_shot() -> void:
+	shot.n += 1
+	if shot.n == 2:
+		if shot.has("call"): print("incident ", services.happen(shot.call))
+		if shot.has("vip"):
+			people.spawn_vip()
+			vip_in = 999
+		_simulate(int(float(shot.get("run", "10")) * 20))   # let the city run for a while first
+		if shot.has("call"):
+			var p = services.posts[shot.call]
+			print("service ", p.state, " t ", snappedf(p.t, 0.1), " car ", p.c.pos, " job ", services.job.get("q", {}).get("x"), ",", services.job.get("q", {}).get("z"), " gems ", Game.gems)
+			var q: Dictionary = services.job.get("q", {"x": p.home.x, "z": p.home.y} if p.c.pos == Vector2.INF else {"x": p.c.pos.x, "z": p.c.pos.y})
+			aim.x = q.x; aim.z = q.z; aim.dist = 40
+		if shot.has("vip") and people.vip:
+			aim.x = people.vip.pos.x; aim.z = people.vip.pos.z; aim.dist = 36
+		if shot.has("open"): ui.open(shot.open)
+		if shot.has("tab"): ui.tab = shot.tab
+		if shot.has("panel"): ui.show_panel(shot.panel)
+		if shot.has("world"): ui.open_world()
+		if shot.has("go") and Game.city != shot.go:
+			Game.w.openAll = true
+			ui.open_world()
+			travel(shot.go)
+		for k in cam: cam[k] = aim[k]
+	if flying: return
+	if shot.n > 30: shot.ms += get_process_delta_time() * 1000
+	if shot.n < 90: return
+	get_viewport().get_texture().get_image().save_png(shot.shot)
+	print("frame %.2f ms, script %.2f ms, people %d, cars %d, draw calls %d, triangles %d" % [shot.ms / 60, Performance.get_monitor(Performance.TIME_PROCESS) * 1000, people.list.size(),
+		traffic.cars.filter(func(c): return not c.segs.is_empty()).size(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
+	get_tree().quit()
+
+## Runs the city without drawing it and counts everything that should not happen.
+func _simulate(steps: int) -> void:
+	var r := {"trips": 0, "car hits car": 0, "car hits person": 0, "waiting > 20 s": 0, "in": 0, "left": 0, "on road": 0}
+	var before := {}
+	var stuck := {}
+	var start := Time.get_ticks_usec()
+	var busy := 0
+	for i in steps:
+		clock += 0.05
+		if shot.has("clock"): Game.tick(0.05)
+		var t0 := Time.get_ticks_usec()
+		people.update(clock, 0.05)
+		traffic.update(clock, 0.05, night.night)
+		services.update(clock, 0.05)
+		busy += Time.get_ticks_usec() - t0
+		if i % 4: continue
+		var on := traffic.cars.filter(func(c): return c.pos != Vector2.INF and c.gone == 0)
+		for c in traffic.cars:
+			if before.get(c) == true and c.segs.is_empty(): r.trips += 1
+			before[c] = not c.segs.is_empty()
+		for a in on.size():
+			for b in a:
+				var d: Vector2 = on[a].pos - on[b].pos
+				if d.length() < 4:
+					var f := Vector2(sin(on[a].ry), cos(on[a].ry))
+					if absf(d.dot(f)) < (on[a].half + on[b].half) * 0.85 and absf(d.cross(f)) < 0.95 and cos(on[a].ry - on[b].ry) > 0.8: r["car hits car"] += 1
+		for q in people.list:
+			if q.pos.y > 0.2 or q.hidden: continue
+			for c in on:
+				var d := Vector2(q.pos.x, q.pos.z) - (c.pos as Vector2)
+				if d.length() > 2: continue
+				var f := Vector2(sin(c.ry), cos(c.ry))
+				if absf(d.dot(f)) < c.half and absf(d.cross(f)) < 0.6: r["car hits person"] += 1
+			var cell := people.cell(q.pos.x, q.pos.z)
+			if q.state in ["walk", "leave"] and q.leg >= q.yard and cell >= 0 and people.ok[cell] == 0:
+				r["on road"] += 1
+				if shot.has("where"): print("off by ", _off_by(q.pos), " ", q.state, " ", q.pos.snappedf(0.1), " leg ", q.leg - q.yard)
+			if q.state in ["walk", "leave"] and not q.moving:
+				stuck[q] = stuck.get(q, 0) + 1
+				if stuck[q] == 100:
+					r["waiting > 20 s"] += 1
+					if shot.has("where"): print("stuck ", q.state, " ", q.pos.snappedf(0.1), " held ", q.held, " hidden ", q.hidden)
+			else: stuck.erase(q)
+	for id in Game.sites: r[id] = [people.places[id].inside.size(), people.places[id].queue.size()]
+	print("simulated ", steps / 20, " s: ", r, " script per frame ", busy / maxi(1, steps), " us, total ", (Time.get_ticks_usec() - start) / 1000, " ms")
+## How far a point is from the nearest place where people may walk.
+func _off_by(p: Vector3) -> float:
+	for r in range(1, 12):
+		for k in 24:
+			var v := Vector2.from_angle(TAU * k / 24) * r * 0.1
+			var c := people.cell(p.x + v.x, p.z + v.y)
+			if c >= 0 and people.ok[c] > 0: return r * 0.1
+	return 9.0

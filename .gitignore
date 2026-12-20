@@ -1,0 +1,9 @@
+# Godot's own cache, rebuilt on every import
+.godot/
+# Raw files from the web exporter (about 240 MB); tools/export.js makes them again
+tools/raw/
+# Left over if a model build was stopped halfway
+models/_b.gd
+# Builds
+*.pck
+*.wasm

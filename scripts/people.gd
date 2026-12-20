@@ -1,0 +1,547 @@
+class_name People extends Node3D
+## Visitors and guides. Everybody is one instance of one model; the shader dresses them and swings their legs.
+
+const MAX := 330
+const HATS := ["#f7dfa6", "#ffffff", "#f3b35c", "#e8483f"]
+const PACKS := ["#e8483f", "#3d8bea", "#36b08f", "#ffb52e", "#7a5238"]
+const EXTRA_HAIR := ["#2a2a33", "#d8d3cf", "#2a2a33"]                                       # 7 thief, 8 VIP
+const EXTRA_SHIRT := ["#d8372f", "#2f62c9", "#ffffff", "#ff8f2e", "#2a2a33", "#ffffff"]     # 10 fire, 11 police, 12 medic, 13 cleaning, 14 thief
+const EXTRA_PANTS := ["#3a3f4a", "#26324a", "#e0343c", "#2f6f4f", "#2a2a33", "#f7cfa8"]     # 6 fire, 7 police, 8 medic, 9 cleaning, 10 thief, 11 VIP
+const EXTRA_HATS := ["#ffc629", "#2f62c9", "#35a05a", "#ffffff"]                             # 4 fire, 5 police, 6 cleaning
+const EXTRA_PACKS := ["#d9b26a"]                                                              # 5 the thief's loot
+
+class Person:
+	var i := 0
+	var pos := Vector3.ZERO
+	var h := 0.12            # drawn height, follows pos.y softly
+	var ry := 0.0
+	var want := INF          # direction to turn to
+	var ph := 0.0            # phase of the steps
+	var speed := 2.4
+	var size := 1.0
+	var grow := 0.0
+	var show := 1.0
+	var out := 1.0
+	var hidden := false
+	var moving := false
+	var wob := 0.1
+	var path := PackedVector4Array()   # w = 1: step inside here
+	var leg := 0
+	var from := Vector3.INF
+	var skip := 0.0
+	var yard := 0            # points of the path that lie inside the attraction
+	var state := ""          # walk, queue, enter, look, leave, guide, gone
+	var t := 0.0
+	var place: Place
+	var spot := -1
+	var slot := -1
+	var ready := false
+	var held := 0.0
+	var asks := 0
+	var cheer := 0.0
+	var hop := 0.0
+	var looks := Color()
+	var kind := ""           # "", crew, thief, sick, vip: people who are not here to sightsee
+	var lie := false
+	var tilt := 0.0
+	var goal := Vector2.INF   # what a crew member looks at while working
+	var back := false
+	var from0 := Vector2.ZERO
+	var robe: MeshInstance3D  # the VIP's clothes
+
+class Place:
+	var id := ""
+	var s: Dictionary
+	var inside: Array[Person] = []
+	var queue: Array[Person] = []
+	var slots: Array[Vector2] = []
+	var coming := 0
+	var guide: Person
+	var dir := Vector2.ZERO
+	var t := 0.0
+	var adm := 0.0
+	var open := true
+	var fountain := false   # no queue: visitors walk up to the water, toss a coin and go
+
+var list: Array[Person] = []
+var places := {}
+var traffic: Traffic
+var stage_of: Callable       # id -> look on screen
+var blocked: Callable        # (x, z) -> is this the driveway of a garage in use?
+var mm := MultiMesh.new()
+var free_ids: Array[int] = []
+var crowd := 1.0
+# walking map: 0 no, 1 tight, 2 comfortable, 3 crossing; and the number of the crossing
+var ok: PackedByteArray
+var zeb: PackedByteArray
+var gw := 0
+var gh := 0
+var gs := 0.25
+var gx := 0.0
+var gz := 0.0
+
+func setup() -> void:
+	var g: Dictionary = Game.data.grid
+	gw = int(g.W); gh = int(g.H); gs = g.S; gx = g.X0; gz = g.Z0
+	var raw := FileAccess.get_file_as_bytes("res://data/%s_walk.bin" % Game.city)
+	ok = raw.slice(0, gw * gh)
+	zeb = raw.slice(gw * gh)
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
+	mm.mesh = load("res://models/person.res")
+	mm.instance_count = MAX
+	for i in MAX: mm.set_instance_color(i, Color.WHITE)
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.custom_aabb = AABB(Vector3(-200, -10, -200), Vector3(400, 60, 400))
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/person.gdshader")
+	m.set_shader_parameter("shade", 0.0)
+	var L: Dictionary = Game.data.look
+	# after the visitors' own colours come those of the crews, the thief and the VIP (see dress())
+	for q in [["skin", L.SKIN], ["hair", L.HAIR + EXTRA_HAIR], ["shirt", L.SHIRT + EXTRA_SHIRT], ["pants", L.PANTS + EXTRA_PANTS], ["hats", HATS + EXTRA_HATS], ["packs", PACKS + EXTRA_PACKS]]:
+		var colors := PackedVector3Array()
+		for c in q[1]:
+			var k := Color(c).srgb_to_linear()
+			colors.append(Vector3(k.r, k.g, k.b))
+		m.set_shader_parameter(q[0], colors)
+	node.material_override = m
+	add_child(node)
+	for i in range(MAX - 1, -1, -1):
+		free_ids.append(i)
+		_off(i)
+	for id in Game.sites:
+		var h := Place.new()
+		h.id = id
+		h.s = Game.site(id)
+		h.dir = Vector2(h.s.dir[0], h.s.dir[1])
+		h.fountain = Game.is_fountain(id)
+		for p in h.s.slots: h.slots.append(Vector2(p[0], p[1]))
+		places[id] = h
+
+func _off(i: int) -> void:
+	mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
+
+# ---- the walking map ----
+func cell(x: float, z: float) -> int:
+	var i := floori((x - gx) / gs)
+	var j := floori((z - gz) / gs)
+	return -1 if i < 0 or j < 0 or i >= gw or j >= gh else j * gw + i
+
+func zebra(x: float, z: float) -> int:
+	var c := cell(x, z)
+	return 0 if c < 0 else zeb[c]
+
+func clear(a: Vector2, b: Vector2) -> bool:
+	var n := maxi(1, ceili(a.distance_to(b) / 0.1))
+	for i in n + 1:
+		var p := a.lerp(b, float(i) / n)
+		var c := cell(p.x, p.y)
+		if c < 0 or ok[c] < 1: return false
+	return true
+
+func points(a: Array) -> PackedVector4Array:
+	var out := PackedVector4Array()
+	for p in a: out.append(Vector4(p[0], p[1], p[2], p[3] if p.size() > 3 else 0.0))
+	return out
+
+## Everybody keeps a little to the right of the ideal line, each by their own amount, wherever there is room.
+func stroll(pts: PackedVector4Array, wob: float) -> PackedVector4Array:
+	if pts.is_empty(): return pts
+	var out := PackedVector4Array([pts[0]])
+	for i in range(1, pts.size()):
+		var p := pts[i]
+		if i == pts.size() - 1:
+			out.append(p)
+			break
+		var a := Vector2(out[-1].x, out[-1].z)
+		var n := Vector2(pts[i + 1].x, pts[i + 1].z)
+		var d := (n - a).normalized()
+		var q := p
+		for k in [1.0, 0.6, 0.3]:
+			var v := Vector2(p.x - d.y * wob * k, p.z + d.x * wob * k)
+			if clear(a, v) and clear(v, n):
+				q = Vector4(v.x, p.y, v.y, 0)
+				break
+		out.append(q)
+	return out
+
+func route(h: Place, goal: String) -> PackedVector4Array:
+	var gate: String = Game.data.entrances.pick_random()
+	return points(h.s.routes[goal][gate].pick_random())
+
+func reversed(a: PackedVector4Array) -> PackedVector4Array:
+	var b := a.duplicate()
+	b.reverse()
+	return b
+
+# ---- coming and going ----
+func make(place: Place, state: String) -> Person:
+	if free_ids.is_empty(): return null
+	var p := Person.new()
+	p.i = free_ids.pop_back()
+	p.place = place
+	p.state = state
+	p.ph = randf() * 9
+	p.speed = 2.1 + randf() * 0.9
+	p.size = (0.94 + randf() * 0.2) * (0.72 if randf() < 0.14 else 1.0)
+	p.wob = 0.03 + randf() * 0.36
+	var wear := (1 if randf() < 0.45 else 0) + (2 if randf() < 0.28 else 0) + (4 if randf() < 0.35 else 0)
+	p.looks = Color(0, randi() % 6 + 6 * (randi() % 7) + 60 * (randi() % 10), randi() % 6 + 12 * (randi() % 4) + 96 * (randi() % 5), wear)
+	list.append(p)
+	return p
+
+func drop(p: Person) -> void:
+	if p.robe: p.robe.queue_free()
+	if p == vip: vip = null
+	list.erase(p)
+	free_ids.append(p.i)
+	_off(p.i)
+
+func go(p: Person, pts: PackedVector4Array) -> void:
+	p.path = pts; p.leg = 0; p.from = Vector3.INF; p.skip = 0; p.hidden = false
+
+func put_at(p: Person, a: Vector3) -> void:
+	p.pos = a
+	p.h = a.y
+
+func xyz(v: Vector4) -> Vector3: return Vector3(v.x, v.y, v.z)
+func look(h: Place) -> int: return stage_of.call(h.id)
+func map(h: Place) -> Dictionary: return h.s.stages[maxi(1, look(h))]
+## How many people an attraction holds right now, and how long its queue gets: fewer at night, none when it is closed.
+func cap_of(h: Place) -> int: return maxi(1, roundi(Game.data.group[look(h)] * crowd)) if Game.is_open(h.id) else 0
+func line_of(h: Place) -> int: return 0 if h.fountain else maxi(1, roundi(mini(4 + look(h), h.slots.size()) * crowd)) if Game.is_open(h.id) else 0
+
+func spot_at(h: Place, i: int) -> Vector3:
+	var q: Array = map(h).spots[i]
+	return Vector3(q[0], q[1], q[2])
+
+func face(p: Person, h: Place) -> void:
+	p.want = atan2(h.s.lookAt[0] - p.pos.x, h.s.lookAt[1] - p.pos.z) + (randf() - 0.5) * 0.7
+
+## Of a few good places, the one with the most room around it.
+func choose(h: Place) -> int:
+	var best := 0
+	var most := -1.0
+	var count: int = map(h).spots.size()
+	for k in 7:
+		var q := randi() % count
+		var a := spot_at(h, q)
+		var room := 9.0
+		for o in h.inside:
+			if o.spot < 0 or o.spot >= count: continue
+			var b := spot_at(h, o.spot)
+			room = minf(room, Vector2(b.x - a.x, b.z - a.z).length())
+		if room > most:
+			most = room
+			best = q
+	return best
+
+func arrive(h: Place) -> void:
+	var pts := route(h, "tail")
+	if pts.is_empty(): return
+	var p := make(h, "walk")
+	if not p: return
+	put_at(p, xyz(pts[0]))
+	go(p, stroll(pts, p.wob).slice(1))
+	h.coming += 1
+
+func leave(p: Person) -> void:
+	var h := p.place
+	var way := route(h, "exit%d" % maxi(1, look(h)))
+	if way.is_empty():
+		p.t = 2
+		return
+	h.inside.erase(p)
+	p.state = "leave"
+	var a := points(map(h).leave[p.spot])
+	p.yard = a.size()
+	a.append_array(stroll(reversed(way), p.wob))
+	go(p, a)
+
+func go_home(p: Person, h: Place) -> void:
+	p.state = "leave"
+	p.yard = 0
+	p.speed *= 0.9
+	go(p, stroll(reversed(route(h, "tail")), p.wob))
+
+func enter(p: Person, h: Place) -> void:
+	p.state = "enter"
+	p.spot = choose(h)
+	h.inside.append(p)
+	go(p, points(map(h).enter[p.spot]))
+
+func walk_in(p: Person, h: Place) -> void:
+	p.state = "enter"
+	p.spot = choose(h)
+	h.inside.append(p)
+	var pts := PackedVector4Array()
+	for n in range(h.slots.size() - 2, -1, -1): pts.append(Vector4(h.slots[n].x, 0.15, h.slots[n].y, 0))
+	pts.append_array(points(map(h).enter[p.spot]))
+	go(p, pts)
+
+## Somebody at the water who can toss a coin now.
+func tosser(id: String) -> Person:
+	var all: Array = places[id].inside.filter(func(p): return p.state == "look" and not p.moving and p.cheer <= 0)
+	return all.pick_random() if not all.is_empty() else null
+
+## One step along the way; true when there.
+func step(p: Person, dt: float) -> bool:
+	if p.skip > 0:   # behind a wall, on the way to a seat
+		p.moving = false
+		p.skip -= dt
+		if p.skip > 0: return false
+		put_at(p, xyz(p.path[p.leg]))
+		p.hidden = false
+		p.leg += 1
+		p.from = Vector3.INF
+		return p.leg >= p.path.size()
+	if p.leg >= p.path.size():
+		p.moving = false
+		return true
+	var tgt := p.path[p.leg]
+	if p.from == Vector3.INF: p.from = p.pos
+	var dx := tgt.x - p.pos.x
+	var dz := tgt.z - p.pos.z
+	var d := sqrt(dx * dx + dz * dz)
+	var mv := p.speed * dt
+	var total := maxf(0.001, Vector2(tgt.x - p.from.x, tgt.z - p.from.z).length())
+	# wait in front of a garage while its vehicle comes out or goes in
+	if p.kind == "" and p.pos.y < 0.2 and d > 0.01 and blocked.is_valid() and blocked.call(p.pos.x + dx / d * 0.6, p.pos.z + dz / d * 0.6) and not blocked.call(p.pos.x, p.pos.z):
+		p.moving = false
+		return false
+	# At the kerb: wait while the crossing belongs to the cars. Whoever has waited for a moment asks to cross.
+	if p.pos.y < 0.2:
+		var i := 0
+		if d < 0.65 and p.leg + 1 < p.path.size():
+			var n := p.path[p.leg + 1]
+			var f := (0.65 - d) / maxf(0.001, Vector2(n.x - tgt.x, n.z - tgt.z).length())
+			i = zebra(tgt.x + (n.x - tgt.x) * f, tgt.z + (n.z - tgt.z) * f)
+		else:
+			var f := 0.65 / maxf(0.001, d)
+			i = zebra(p.pos.x + dx * f, p.pos.z + dz * f)
+		if i and not zebra(p.pos.x, p.pos.z) and traffic.taken(i):
+			p.moving = false
+			p.held += dt
+			p.asks = i if p.held > 0.5 else 0
+			return false
+	p.held = 0
+	p.asks = 0
+	if d <= mv:
+		p.pos = xyz(tgt)
+		p.leg += 1
+		p.from = Vector3.INF
+		if tgt.w > 0.5 and p.leg < p.path.size():
+			var n := p.path[p.leg]
+			p.hidden = true
+			p.skip = 0.6 + Vector2(n.x - p.pos.x, n.z - p.pos.z).length() / p.speed * 0.6
+			return false
+		return p.leg >= p.path.size()
+	p.pos = Vector3(p.pos.x + dx / d * mv, p.from.y + (tgt.y - p.from.y) * minf(1, 1 - (d - mv) / total), p.pos.z + dz / d * mv)
+	p.want = atan2(dx, dz)
+	p.moving = true
+	p.ph += dt * p.speed * 4.2
+	return false
+
+func update(t: float, dt: float) -> void:
+	crowd = minf(1, Game.busy() / 1.35)
+	for id in places:
+		if look(places[id]): _run_place(places[id], dt)
+	for n in range(list.size() - 1, -1, -1):
+		var p := list[n]
+		p.grow += dt * 3
+		_think(p, p.place, t, dt)
+		if p.state == "gone":
+			p.out -= dt * 3
+			p.grow = p.out
+			if p.out <= 0:
+				drop(p)
+				continue
+		_draw_person(p, t, dt)
+
+func _run_place(h: Place, dt: float) -> void:
+	var open := Game.is_open(h.id)
+	var cap := cap_of(h)
+	h.t -= dt
+	h.adm -= dt
+	# closing time: nobody new, the queue goes home and the others make their way to the exit
+	if not open:
+		for p in h.queue: go_home(p, h)
+		h.queue.clear()
+		if h.open:
+			for p in h.inside: p.t = minf(p.t, 0.5 + randf() * 7)
+	h.open = open
+	if open and h.inside.size() + h.queue.size() + h.coming < cap + line_of(h) + 2 and h.t <= 0:
+		arrive(h)
+		h.t = 0.35 + randf() * 0.7
+	for n in h.queue.size():
+		var p := h.queue[n]
+		if p.slot == n: continue
+		p.slot = n
+		var q := h.slots[mini(n, h.slots.size() - 1)]
+		go(p, PackedVector4Array([Vector4(q.x, 0.15, q.y, 0)]))
+	if not h.queue.is_empty() and h.queue[0].ready and h.inside.size() < cap and h.adm <= 0:
+		enter(h.queue.pop_front(), h)
+		h.adm = 0.35
+	if open and Game.guides.has(h.id) and not h.guide:
+		var g := make(h, "guide")
+		if g:
+			g.size = 1.12
+			g.looks = Color(0, 2 + 6 * (randi() % 7), 4, 2 if h.fountain else 2 + 8)   # red shirt, straw hat; a flag for guides, not for the fountain keeper
+			put_at(g, Vector3(h.s.post[0], 0.15, h.s.post[1]))
+			g.want = atan2(h.dir.x, h.dir.y)
+			h.guide = g
+	if h.guide and (not open or not Game.guides.has(h.id)):
+		h.guide.state = "gone"
+		h.guide = null
+
+func _think(p: Person, h: Place, t: float, dt: float) -> void:
+	if not h:   # crews, the thief, the sick visitor and the VIP walk where they are sent
+		if p.state != "gone" and not p.lie and step(p, dt) and p.kind == "vip": p.state = "gone"
+		if not p.moving and p.goal != Vector2.INF and not p.back: p.want = atan2(p.goal.x - p.pos.x, p.goal.y - p.pos.z)
+		return
+	if p.state not in ["look", "guide", "gone"] and step(p, dt):
+		match p.state:
+			"walk":
+				h.coming -= 1
+				if h.fountain:   # straight on along the old line to the water
+					walk_in(p, h)
+					return
+				p.state = "queue"
+				p.ready = false
+				p.slot = -1
+				h.queue.append(p)
+			"queue":
+				p.ready = true
+				p.want = atan2(-h.dir.x, -h.dir.y)
+			"enter":
+				p.state = "look"
+				p.t = 5 + randf() * 9
+				face(p, h)
+			"leave":
+				p.state = "gone"
+	elif p.state == "look":
+		p.moving = false
+		p.t -= dt
+		p.cheer -= dt
+		p.hop = maxf(0, sin(t * 7 + p.i) * (0.22 if p.cheer > 0 else 0.0))
+		if p.t <= 0 and h.inside.size() > cap_of(h) * 0.5:
+			p.hop = 0
+			leave(p)
+
+func _draw_person(p: Person, t: float, dt: float) -> void:
+	if p.want != INF: p.ry += angle_difference(p.ry, p.want) * minf(1, dt * 8)
+	p.h = p.pos.y if absf(p.pos.y - p.h) > 1.2 else p.h + (p.pos.y - p.h) * minf(1, dt * 14)
+	p.show = clampf(p.show + (-dt if p.hidden else dt) * 5, 0, 1)
+	var w := sin(p.ph) if p.moving else 0.0
+	var bob := absf(cos(p.ph)) * 0.07 if p.moving else sin(t * 2 + p.i) * 0.012
+	var sc := p.size * clampf(p.grow, 0, 1) * p.show * 1.12
+	if p.lie or p.tilt > 0: p.tilt = clampf(p.tilt + (0.06 if p.lie else -0.04) * dt * 60, 0, 1)   # a sick visitor lies down
+	var b := Basis.from_euler(Vector3(-PI / 2 * p.tilt, p.ry, w * 0.05)).scaled(Vector3.ONE * sc)
+	var at := Transform3D(b, Vector3(p.pos.x, p.h + (0.42 - 0.22 * p.tilt + bob) * sc + p.hop, p.pos.z))
+	mm.set_instance_transform(p.i, at)
+	if p.robe: p.robe.transform = at
+	p.looks.r = w
+	mm.set_instance_custom_data(p.i, p.looks)
+
+## Put a crowd in place at once, for the first load and newly opened sites.
+func seed_crowd(id: String) -> void:
+	var h: Place = places[id]
+	if not look(h): return
+	crowd = minf(1, Game.busy() / 1.35)
+	h.open = Game.is_open(id)
+	for i in range(h.inside.size(), roundi(cap_of(h) * 0.7)):
+		var p := make(h, "look")
+		if not p: return
+		p.t = 3 + randf() * 10
+		p.spot = choose(h)
+		h.inside.append(p)
+		put_at(p, spot_at(h, p.spot))
+		face(p, h)
+		p.ry = p.want
+	for i in range(h.queue.size(), line_of(h) - 1):
+		var p := make(h, "queue")
+		if not p: return
+		h.queue.append(p)
+		var q := h.slots[mini(i, h.slots.size() - 1)]
+		put_at(p, Vector3(q.x, 0.15, q.y))
+
+## After a new look the old viewpoints may be inside walls.
+func reseat(id: String) -> void:
+	var h: Place = places[id]
+	var group := h.inside
+	h.inside = []
+	for p in group:
+		p.state = "look"
+		p.hop = 0
+		p.t = 4 + randf() * 8
+		p.spot = choose(h)
+		h.inside.append(p)
+		go(p, PackedVector4Array())
+		put_at(p, spot_at(h, p.spot))
+		p.grow = 0
+		p.show = 1
+		face(p, h)
+		p.ry = p.want
+	for p in list:
+		if p.place == h and p.state == "leave" and p.leg < p.yard:
+			go(p, p.path.slice(p.yard))
+			put_at(p, xyz(p.path[0]))
+			p.yard = 0
+			p.grow = 0
+
+# ---- people who are not here to sightsee ----
+## Clothes by number: skin, hair, shirt, pants, hat (-1 none), pack (-1 none), more = 16 for a VIP in robes.
+func dress(p: Person, skin: int, hair: int, shirt: int, pants: int, hat := -1, pack := -1, more := 0) -> void:
+	p.looks = Color(0, skin + 6 * hair + 60 * shirt, pants + 12 * maxi(0, hat) + 96 * maxi(0, pack), more + (2 if hat >= 0 else 0) + (4 if pack >= 0 else 0))
+
+## Somebody in the street for a city service: kind = crew, thief or sick.
+func add(kind: String, at: Vector3) -> Person:
+	var p := make(null, "crew")
+	if not p: return null
+	p.kind = kind
+	p.size = 1.06
+	put_at(p, at)
+	return p
+
+func send(p: Person, pts: Array) -> void: go(p, points(pts))
+func arrived(p: Person) -> bool: return p.state == "gone" or p.leg >= p.path.size()
+
+## The city's famous guest strolls from one gate to another through the middle of town.
+var vip: Person
+var robe_mat: Material
+func spawn_vip() -> void:
+	var walks: Array = Game.data.vip.walks
+	if vip or walks.is_empty(): return
+	var w: Array = walks.pick_random()
+	var p := make(null, "stroll")
+	if not p: return
+	p.kind = "vip"
+	p.size = 1.45
+	p.speed = 1.7
+	dress(p, 0, 8, 0, 11, -1, -1, 16)
+	var pts := points(w[0])
+	var b := points(w[1])
+	b.reverse()
+	put_at(p, xyz(pts[0]))
+	pts = pts.slice(1)
+	pts.append_array(b.slice(1))
+	go(p, stroll(pts, 0.15))
+	p.robe = MeshInstance3D.new()
+	p.robe.mesh = Game.res("toga")
+	p.robe.material_override = robe_mat
+	add_child(p.robe)
+	vip = p
+
+func cheer(id: String, sec: float) -> void:
+	for p in places[id].inside: p.cheer = sec
+
+func clear_all() -> void:
+	while not list.is_empty(): drop(list[0])
+	for id in places:
+		var h: Place = places[id]
+		h.inside = []
+		h.queue = []
+		h.coming = 0
+		h.guide = null

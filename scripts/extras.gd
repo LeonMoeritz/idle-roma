@@ -1,0 +1,124 @@
+class_name Extras extends Node3D
+## What city projects add to the map (carts, cafes, boats, balloons) and the little shows
+## inside attractions: chariots racing round the circus, gladiators in the arena, windmill sails.
+
+var mat: Material
+var groups := {}                 # project -> Node3D, hidden until bought
+var boats: Array[MeshInstance3D] = []
+var balloons: Array[MeshInstance3D] = []
+var chariots: Array[MeshInstance3D] = []
+var fighters: Array[MeshInstance3D] = []
+var spins := {}                  # attraction -> [[node, speed], ...]
+
+func _part(model: String, parent: Node3D, cast := true) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = Game.res(model)
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(m)
+	return m
+
+func setup(material: Material) -> void:
+	mat = material
+	for id in ["gelato", "lights", "boats", "balloon"]:
+		var g := Node3D.new()
+		g.visible = false
+		add_child(g)
+		groups[id] = g
+	_part("gelato", groups.gelato)
+	_part("cafes", groups.lights)
+	for i in 2:
+		if Game.has_res("boat%d" % i): boats.append(_part("boat%d" % i, groups.boats))
+	for i in 3:
+		if Game.has_res("balloon%d" % i): balloons.append(_part("balloon%d" % i, groups.balloon, false))
+	if Game.data.extras.has("circus"):
+		for i in 4: chariots.append(_part("chariot%d" % i, self))
+		for i in 2:
+			fighters.append(_part("fighter%d" % i, self))
+			fighters[i].scale = Vector3.ONE * 1.25
+	for m in chariots + fighters: m.visible = false
+	refresh()
+
+func refresh() -> void:
+	for id in groups: groups[id].visible = Game.has_project(id) or get_parent().preview == 5
+
+## The parts of an attraction's look that turn, put back each time the look changes.
+func set_spin(id: String, node: Node3D, st: Dictionary, look: int) -> void:
+	for q in spins.get(id, []): q[0].queue_free()
+	spins[id] = []
+	for i in st.get("spin", []).size():
+		var sp: Dictionary = st.spin[i]
+		var hub := Node3D.new()
+		hub.position = Vector3(sp.x, sp.y, sp.z)
+		hub.rotation.y = sp.ry
+		node.add_child(hub)
+		var part := _part("%s_%d_spin%d" % [id, look, i], hub)
+		spins[id].append([part, sp.speed])
+
+func _world(l: Dictionary, x: float, z: float) -> Vector2:
+	return Vector2(l.x + cos(l.ry) * x + sin(l.ry) * z, l.z - sin(l.ry) * x + cos(l.ry) * z)
+
+func update(t: float, dt: float, dist: float, eye: Vector3, look_of: Callable) -> void:
+	for id in spins:
+		for q in spins[id]: q[0].rotation.z += dt * q[1]
+	var E: Dictionary = Game.data.extras
+	if groups.boats.visible:   # each boat shuttles on its own stretch, since the bridges are too low to pass under
+		var R: Dictionary = E.river
+		for i in boats.size():
+			var b: Array = E.boats[1 - i]
+			var z: float = b[0] + b[1] * sin(t * b[2])
+			var turn := clampf(cos(t * b[2]) * 2.5 + 0.5, 0, 1)
+			boats[i].position = Vector3(R.x + R.amp * sin(R.freq * (z + R.phase)), R.y - 0.2 + sin(t * 2 + i) * 0.05, z)
+			boats[i].rotation.y = atan(R.amp * R.freq * cos(R.freq * (z + R.phase))) + PI * (1 - turn)
+	if groups.balloon.visible:   # anything flying shrinks away before it gets in front of the camera
+		for i in balloons.size():
+			var u: Dictionary = E.balloons[i]
+			var m := balloons[i]
+			m.position = Vector3(u.x + sin(t * 0.1 + i * 2) * 5, u.y + sin(t * 0.5 + i) * 0.7, u.z + cos(t * 0.08 + i) * 4)
+			m.rotation.y = t * 0.1
+			m.scale = Vector3.ONE * maxf(0.001, smoothstep(0.33, 0.56, m.position.distance_to(eye) / dist))
+	if chariots.is_empty(): return
+	var c: Dictionary = Game.site("circus")
+	var cl: int = look_of.call("circus")
+	var n: int = c.stages[cl].get("chariots", 0) if cl > 0 else 0
+	var half: float = E.circus.half
+	for i in chariots.size():
+		var h := chariots[i]
+		h.visible = i < n
+		if i >= n: continue
+		var r := 2.4 + i * 0.8
+		var L := 4 * half + 2 * PI * r
+		var u := fmod(i * 0.22 + t * (0.042 + i * 0.0022) - 0.18 * cos(t * 0.7 + i * 2) / 0.7 * (0.042 + i * 0.0022), 1.0)
+		if u < 0: u += 1
+		var d := u * L
+		var x := 0.0
+		var z := 0.0
+		var ry := 0.0
+		if d < 2 * half:
+			x = half - d; z = -r; ry = -PI / 2
+		else:
+			d -= 2 * half
+			if d < PI * r:
+				var a := -PI / 2 - d / r
+				x = -half + cos(a) * r; z = sin(a) * r; ry = atan2(sin(a), -cos(a))
+			else:
+				d -= PI * r
+				if d < 2 * half:
+					x = -half + d; z = r; ry = PI / 2
+				else:
+					d -= 2 * half
+					var a := PI / 2 - d / r
+					x = half + cos(a) * r; z = sin(a) * r; ry = atan2(sin(a), -cos(a))
+		var p := _world(c, x, z)
+		h.position = Vector3(p.x, 0.22 + absf(sin(t * 11 + i)) * 0.07, p.y)
+		h.rotation.y = ry + c.ry
+	var col: Dictionary = Game.site("colosseum")
+	var on: bool = look_of.call("colosseum") > 0 and col.stages[look_of.call("colosseum")].get("fighters", false)
+	for i in fighters.size():
+		var m := fighters[i]
+		m.visible = on
+		if not on: continue
+		var a := t * 0.5 + i * PI
+		var lunge := 0.85 + maxf(0, sin(t * 4 + i * PI)) * -0.3
+		m.position = Vector3(col.x + cos(a) * lunge, 0.4 + absf(sin(t * 6 + i)) * 0.1, col.z + sin(a) * lunge)
+		m.rotation.y = atan2(-cos(a), -sin(a))

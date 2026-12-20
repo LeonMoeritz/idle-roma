@@ -1,0 +1,637 @@
+class_name Traffic extends Node3D
+## Cars drive on the right, keep their distance, take turns at junctions, give way on the roundabout,
+## keep crossings clear and stop for people. Lanes and turns come from data/rome.json.
+
+## A lane between two junctions (a, b) or a turn inside one (node, from, to).
+class Way:
+	var i := 0
+	var pts := PackedVector2Array()
+	var cum := PackedFloat32Array()
+	var length := 0.0
+	var zebras: Array = []          # [number of the crossing, distance]
+	var cars: Array[Car] = []
+	var a := ""
+	var b := ""
+	var street := 0.0
+	var ring := false
+	var outer := false
+	var node := ""
+	var from: Way
+	var to: Way
+	var bend := 0.0
+	var clash := {}
+	var turns: Array[Way] = []
+
+class Car:
+	var kind := ""
+	var i := 0
+	var half := 1.0
+	var top := 5.0
+	var segs: Array[Way] = []
+	var si := 0
+	var d := 0.0
+	var v := 0.0
+	var still := 0.0
+	var blocked := 0.0
+	var gone := 0.0
+	var wait := 0.0
+	var ry := INF
+	var shown := 0.0
+	var total := 0.0
+	var done := 0.0
+	var lead: Car
+	var pos := Vector2.INF
+	var tint := Color.WHITE
+	var mesh: Node3D          # Vespas, the bus and service vehicles are models of their own
+	var on := true            # in the streets at all
+	var loop := false         # the bus goes round and round
+	var service := false      # driven from stop to stop by services.gd
+	var size := 1.0
+	var stop := 0.0
+	var arrived := false
+	var lamps: Array = []
+
+## At any moment a crossing belongs to the people on it or to a car, never to both.
+class Zebra:
+	var busy := false
+	var ask := false
+	var car := false
+	var turn := 0.0      # seconds people leave to the cars
+	var rest := 0.0
+
+const BOX := AABB(Vector3(-400, -10, -400), Vector3(800, 60, 800))
+var people: People
+var ways: Array[Way] = []
+var lanes := {}
+var turns := {}
+var out := {}
+var zebras: Array[Zebra] = []
+var cars: Array[Car] = []
+var sets := {}
+var holds := {}                     # junction -> [[car, turn], ...]
+var gates: Array[String] = []
+var crossings: Array[String] = []
+var deg := {}
+var beams := MultiMesh.new()
+var beam_node := MultiMeshInstance3D.new()
+
+func setup() -> void:
+	var D: Dictionary = Game.data.traffic
+	deg = D.deg
+	for i in int(D.zebras): zebras.append(Zebra.new())
+	for q in D.paths:
+		var w := Way.new()
+		w.i = ways.size()
+		ways.append(w)
+		for p in q.pts: w.pts.append(Vector2(p[0], p[1]))
+		w.cum.append(0)
+		for i in range(1, w.pts.size()): w.cum.append(w.cum[-1] + w.pts[i].distance_to(w.pts[i - 1]))
+		w.length = w.cum[-1]
+		w.zebras = q.zebras
+		if q.has("node"):
+			w.node = q.node
+			w.bend = q.bend
+			for c in q.clash: w.clash[int(c)] = true
+		else:
+			w.a = q.a; w.b = q.b; w.ring = q.ring; w.outer = q.outer; w.street = q.street
+			lanes[w.a + ">" + w.b] = w
+			if not out.has(w.a): out[w.a] = []
+			out[w.a].append(w)
+	for w in ways:
+		if w.node == "": continue
+		w.from = ways[int(D.paths[w.i].from)]
+		w.to = ways[int(D.paths[w.i].to)]
+		w.from.turns.append(w)
+		turns["%d>%d" % [w.from.i, w.to.i]] = w
+	for n: String in deg:
+		if n.begins_with("far"): gates.append(n)
+		if deg[n] > 2: crossings.append(n)
+	for id in Game.data.cars:
+		var k: Dictionary = Game.data.cars[id]
+		k.n = int(Game.data.traffic.counts.get(id, 0))
+		if not k.n: continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
+		mm.mesh = load("res://models/car_%s.res" % id)
+		mm.instance_count = int(k.n)
+		for i in mm.instance_count: mm.set_instance_color(i, Color.WHITE)
+		sets[id] = mm
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.custom_aabb = BOX
+		node.material_override = ShaderMaterial.new()
+		node.material_override.shader = preload("res://shaders/tinted.gdshader")
+		add_child(node)
+		for i in int(k.n):
+			var c := Car.new()
+			c.kind = id
+			c.i = i
+			c.half = k.len / 2
+			c.top = k.speed * (0.9 + randf() * 0.2)
+			cars.append(c)
+			_hide(c)
+			start(c, true)
+	var counts: Dictionary = Game.data.traffic.counts
+	var colors := [["#55c7b0", "#d92f36"], ["#d92f36", "#ffffff"], ["#ffc629", "#2f62c9"], ["#7aa7ff", "#ffc629"], ["#ffffff", "#d92f36"], ["#f58ab0", "#ffffff"]]
+	for i in mini(int(counts.get("vespa", 0)), 6): _own("vespa", "res://models/vespa%d.res" % i, 0.65, 6.6 + randf())
+	if counts.get("bus", 0): _own("bus", "res://models/bus.res", 2.35, 4.4).loop = true
+	for id in Game.data.get("services", {}):
+		var c := _own(id, "res://models/truck_%s.res" % id, Game.data.serviceLook[id].len / 2, 6.6)
+		c.service = true
+		for k in 2:
+			var m := MeshInstance3D.new()
+			m.mesh = load("res://models/truck_%s_lamp%d.res" % [id, k])
+			m.material_override = mat
+			m.visible = false
+			c.mesh.add_child(m)
+			c.lamps.append(m)
+	_make_beams()
+
+var mat: Material
+## A vehicle with a model of its own, parked out of sight until it is needed.
+func _own(kind: String, model: String, half: float, top: float) -> Car:
+	var c := Car.new()
+	c.kind = kind
+	c.half = half
+	c.size = half
+	c.top = top
+	c.on = false
+	var m := MeshInstance3D.new()
+	m.mesh = load(model)
+	m.material_override = mat
+	add_child(m)
+	m.visible = false
+	c.mesh = m
+	cars.append(c)
+	return c
+
+## Vespas and the bus come with their city projects.
+func show_kind(kind: String, on: bool) -> void:
+	for c in cars:
+		if c.kind != kind or c.on == on: continue
+		c.on = on
+		c.mesh.visible = on
+		if on: start(c, true)
+		else:
+			_release(c)
+			c.segs = []
+			c.pos = Vector2.INF
+
+func _make_beams() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 5:
+		for q in [[i, -1], [i + 1, -1], [i + 1, 1], [i, -1], [i + 1, 1], [i, 1]]:
+			var t: float = q[0] / 5.0
+			st.set_uv(Vector2(q[1] * 0.5 + 0.5, t))
+			st.add_vertex(Vector3(q[1] * (0.55 + t * 1.15), 0, t * 5.2))
+	beams.transform_format = MultiMesh.TRANSFORM_3D
+	beams.mesh = st.commit()
+	beams.instance_count = cars.size()
+	beam_node.multimesh = beams
+	beam_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam_node.custom_aabb = BOX
+	beam_node.material_override = ShaderMaterial.new()
+	beam_node.material_override.shader = preload("res://shaders/beam.gdshader")
+	add_child(beam_node)
+
+# ---- trips ----
+func route(a: String, b: String) -> Array:
+	var dist := {a: 0.0}
+	var prev := {}
+	var todo := {a: true}
+	while not todo.is_empty():
+		var u := ""
+		for n: String in todo:
+			if u == "" or dist[n] < dist[u]: u = n
+		if u == b: break
+		todo.erase(u)
+		for w: Way in out.get(u, []):
+			var d: float = dist[u] + w.street
+			if not dist.has(w.b) or d < dist[w.b]:
+				dist[w.b] = d
+				prev[w.b] = u
+				todo[w.b] = true
+	if not dist.has(b): return []
+	var p := [b]
+	while p[0] != a: p.push_front(prev[p[0]])
+	return p
+
+func segments(ids: Array, loop := false) -> Array[Way]:
+	var s: Array[Way] = []
+	var n := ids.size()
+	for i in (n if loop else n - 1):
+		var w: Way = lanes[ids[i] + ">" + ids[(i + 1) % n]]
+		s.append(w)
+		var nx: String = ids[(i + 2) % n] if loop or i + 2 < n else ""
+		if nx != "" and deg[ids[(i + 1) % n]] > 2:
+			s.append(turns["%d>%d" % [w.i, lanes[ids[(i + 1) % n] + ">" + nx].i]])
+	return s
+
+## Shortest way from a place on one lane to a place on another, without turning on the spot or leaving town.
+## from / to = {a, b, d}
+var plans := {}
+func plan(from: Dictionary, to: Dictionary) -> Array[Way]:
+	if from.a == to.a and from.b == to.b and to.d > from.d + 0.5: return [lanes[from.a + ">" + from.b]]
+	var goal: String = to.a + ">" + to.b
+	var key: String = from.a + ">" + from.b + ">" + goal
+	if plans.has(key): return plans[key]
+	var dist := {}
+	var prev := {}
+	var todo := {}
+	var grow := func(w: Way, d: float, k: String) -> void:
+		for o: Way in out.get(w.b, []):
+			if o.b == w.a or o.b.begins_with("far"): continue
+			var q := o.a + ">" + o.b
+			if not dist.has(q) or d + o.street < dist[q]:
+				dist[q] = d + o.street
+				prev[q] = k
+				todo[q] = o
+	grow.call(lanes[from.a + ">" + from.b], 0.0, "")
+	while not todo.is_empty():
+		var k := ""
+		for q: String in todo:
+			if k == "" or dist[q] < dist[k]: k = q
+		if k == goal: break
+		var w: Way = todo[k]
+		todo.erase(k)
+		grow.call(w, dist[k], k)
+	var ids: Array = []
+	if dist.has(goal):
+		var k := goal
+		while k != "":
+			ids.push_front(k.split(">")[1])
+			k = prev[k]
+		ids = [from.a, from.b] + ids
+	plans[key] = segments(ids) if ids.size() > 1 else ([] as Array[Way])
+	return plans[key]
+
+## Keep a stretch of lane free for a vehicle that is about to pull out; back = how far behind its place it needs.
+func claim(c: Car, a: String, b: String, d: float, back := 0.0) -> bool:
+	var s: Way = lanes[a + ">" + b]
+	var h := c.size + back / 2
+	if not room_at(s, d - back / 2, h): return false
+	_release(c)
+	c.segs = [s]; c.si = 0; c.d = d - back / 2; c.half = h; c.v = 0; c.on = false
+	s.cars.append(c)
+	return true
+
+func send(c: Car, segs: Array[Way], d: float, stop: float) -> void:
+	_release(c)
+	c.segs = segs; c.si = 0; c.d = d; c.stop = stop; c.half = c.size; c.v = 0; c.on = true; c.arrived = false
+	c.still = 0; c.blocked = 0; c.gone = 0; c.shown = 1; c.done = d; c.total = 0
+	for s in segs: c.total += s.length
+	segs[0].cars.append(c)
+
+func room_ahead(c: Car, m: float) -> bool:
+	for o in c.segs[c.si].cars:
+		if o != c and o.d >= c.d and o.d - o.half <= c.d + c.half + m: return false
+	return true
+
+func let_out(c: Car) -> void:
+	_release(c)
+	c.segs = []
+	c.on = false
+	c.half = c.size
+	c.pos = Vector2.INF
+
+## The point of a lane nearest to a spot.
+func nearest(s: Way, p: Vector2) -> float:
+	var best := INF
+	var d := 0.0
+	for i in s.pts.size() - 1:
+		var a := s.pts[i]
+		var u := s.pts[i + 1] - a
+		var t := clampf((p - a).dot(u) / maxf(1e-6, u.length_squared()), 0, 1)
+		var q := (p - a - u * t).length()
+		if q < best:
+			best = q
+			d = s.cum[i] + (s.cum[i + 1] - s.cum[i]) * t
+	return d
+
+## A trip runs from gate to gate, usually through some junction on the way, never turning on the spot.
+func trip() -> Array[Way]:
+	for i in 30:
+		var a: String = gates.pick_random()
+		var b: String = gates.pick_random()
+		if a == b: continue
+		var q := []
+		if randf() < 0.75:
+			var m: String = crossings.pick_random()
+			q = route(a, m)
+			q.append_array(route(m, b).slice(1))
+		else:
+			q = route(a, b)
+		var fine: bool = q.size() > 1 and q[-1] == b
+		for j in range(2, q.size()):
+			if q[j] == q[j - 2]: fine = false
+		if fine: return segments(q)
+	return []
+
+func room_at(s: Way, d: float, half: float) -> bool:
+	for o in s.cars:
+		if absf(o.d - d) <= o.half + half + 1.2: return false
+	return true
+
+func _release(c: Car) -> void:
+	for n in holds:
+		holds[n] = holds[n].filter(func(h): return h[0] != c)
+	if not c.segs.is_empty(): c.segs[c.si].cars.erase(c)
+
+func start(c: Car, anywhere := false) -> void:
+	_release(c)
+	c.segs = segments(Game.data.extras.bus, true) if c.loop else trip()
+	if c.segs.is_empty():
+		c.wait = 2
+		return
+	c.si = 0; c.d = 0.1; c.v = 0; c.still = 0; c.blocked = 0; c.gone = 0; c.ry = INF; c.shown = 0; c.done = 0.1; c.total = 0
+	for s in c.segs: c.total += s.length
+	if not c.mesh: c.tint = Color(Game.data.cars[c.kind].colors.pick_random()).srgb_to_linear()
+	if anywhere or c.loop:
+		for t in 30:
+			var n := c.segs.size()
+			var i := 2 + randi() % (n - 4) if n > 4 and randf() < 0.75 and not c.loop else randi() % n
+			var s := c.segs[i]
+			var d := randf() * s.length
+			if s.node != "" or d < c.half + 0.5 or d > s.length - c.half - 0.3 or not room_at(s, d, c.half): continue
+			c.si = i
+			c.d = d
+			c.done = d
+			for k in i: c.done += c.segs[k].length
+			c.v = c.top * 0.7
+			c.shown = 1
+			break
+	if not room_at(c.segs[c.si], c.d, c.half):
+		c.segs = []
+		c.wait = 1 + randf() * 2
+		return
+	c.segs[c.si].cars.append(c)
+
+# ---- driving ----
+func at(s: Way, d: float) -> Vector2:
+	d = clampf(d, 0, s.length)
+	var i := clampi(s.cum.bsearch(d, false) - 1, 0, s.pts.size() - 2)
+	var l := s.cum[i + 1] - s.cum[i]
+	return s.pts[i].lerp(s.pts[i + 1], (d - s.cum[i]) / l if l > 0 else 0.0)
+
+func ahead(c: Car, f: float) -> Vector2:
+	var i := c.si
+	var d := c.d + f
+	while d > c.segs[i].length and (c.loop or i < c.segs.size() - 1):
+		d -= c.segs[i].length
+		i = (i + 1) % c.segs.size()
+	return at(c.segs[i], d)
+
+func next(c: Car, n := 1) -> Way:
+	if c.loop: return c.segs[posmod(c.si + n, c.segs.size())]
+	return c.segs[c.si + n] if c.si + n >= 0 and c.si + n < c.segs.size() else null
+
+## Does this crossing belong to the cars right now?
+func taken(i: int) -> bool: return zebras[i - 1].car or zebras[i - 1].turn > 0
+
+func gap_ahead(c: Car) -> float:
+	var best := 99.0
+	var s := c.segs[c.si]
+	var base := -c.d
+	c.lead = null
+	for o in s.cars:
+		if o == c or o.d <= c.d: continue
+		var g := o.d - c.d - o.half - c.half
+		if g < best:
+			best = g
+			c.lead = o
+	for n in range(1, 5):
+		base += s.length
+		if base > 11: break
+		var q := next(c, n)
+		if not q: break
+		for o in q.cars:
+			if o == c: continue
+			var g := o.d + base - o.half - c.half
+			if g < best:
+				best = g
+				c.lead = o
+		if q.node != "":
+			for m in s.turns:
+				if m == q: continue
+				for o in m.cars:
+					if o.d - o.half < 2.4: best = minf(best, o.d + base - o.half - c.half)
+		s = q
+	# inside a junction paths fan out, so look at what is physically in front as well
+	if c.segs[c.si].node != "" and c.pos != Vector2.INF:
+		var f := Vector2(sin(c.ry), cos(c.ry))
+		for o in cars:
+			if o == c or o.segs.is_empty() or o.pos == Vector2.INF: continue
+			var q := o.pos - c.pos
+			var along := q.dot(f)
+			if along > 0.3 and along < c.half + o.half + 2 and absf(q.cross(f)) < 1.25 and cos(o.ry - c.ry) > -0.2:
+				best = minf(best, along - c.half - o.half)
+	return best
+
+## A car that has waited for people for a moment gets its turn; after that people come first again for a while.
+func let_go(c: Car, zs: Array, dt: float) -> void:
+	c.blocked += dt
+	if c.blocked <= (0.3 if c.service else 1.2): return
+	for z: Zebra in zs:
+		if z.rest > 0 and z.turn <= 0 and not c.service: return
+	for z: Zebra in zs:
+		if z.turn <= 0:
+			z.turn = 3
+			z.rest = 6
+	c.blocked = 0
+
+## Room to turn in: nobody on a clashing path or on a crossing, space to leave the junction, and the roundabout goes first.
+func may_enter(c: Car, t: Way) -> bool:
+	if not holds.has(t.node): holds[t.node] = []
+	var h: Array = holds[t.node]
+	for q in h:
+		if q[0] == c: return true
+	for q in h:
+		if t.clash.has(q[1].i): return false
+	if c.service and c.still > 5:   # blue light: everybody else waits
+		h.append([c, t])
+		for q in t.zebras: zebras[int(q[0])].car = true
+		return true
+	# keep the junction clear: there must be a place for this car behind it even if everybody there has to stop
+	var size := c.half * 2 + 0.9
+	var short := not t.to.ring and t.to.length < size
+	var need := size
+	var coming := 0
+	for q in h:
+		var o: Car = q[0]
+		if q[1].to == t.to and o.segs[o.si] != t.to:
+			coming += 1
+			need += o.half * 2 + 0.9
+	if t.to.ring:
+		for o in t.to.cars:
+			if o.d - o.half < size and o.v < 2: return false
+	elif short:
+		if not t.to.cars.is_empty() or coming: return false
+	else:
+		for o in t.to.cars: need += o.half * 2 + 0.9
+		if need > t.to.length + 0.9: return false
+	for q in t.zebras:
+		var z := zebras[int(q[0])]
+		if z.busy or (z.ask and z.turn <= 0):
+			if c.v < 0.4: let_go(c, t.zebras.map(func(k): return zebras[int(k[0])]), 0.05)
+			return false
+	if not t.from.ring:
+		for u in ways:
+			if u.node != t.node or not u.from.ring or not t.clash.has(u.i): continue
+			for o in u.from.cars:
+				if u.from.length - o.d < 3.6 and o.v > 0.3 and next(o) == u: return false
+	# a street too short to wait in: only go when the way through the junction behind it is free as well
+	var on := next(c, 3)
+	if short and on and on.node != "" and on != t and not may_enter(c, on): return false
+	h.append([c, t])
+	for q in t.zebras: zebras[int(q[0])].car = true
+	return true
+
+func update(t: float, dt: float, night: float) -> void:
+	for z in zebras:
+		z.busy = false
+		z.ask = false
+		z.car = false
+		z.rest -= dt
+	# a car in a junction keeps the crossings on its way until it has passed them
+	for n in holds:
+		for q in holds[n]:
+			var c: Car = q[0]
+			var w: Way = q[1]
+			var s := c.segs[c.si]
+			var gone := c.d if s == w else w.length + c.d if s == w.to else -9.0
+			for k in w.zebras:
+				if gone - c.half < k[1] + 0.75 and (c.still < 1.5 or gone + c.half > k[1] - 0.75): zebras[int(k[0])].car = true
+	for p in people.list:
+		var i := people.zebra(p.pos.x, p.pos.z) if p.pos.y < 0.2 and not p.hidden else 0
+		if i: zebras[i - 1].busy = true
+		if p.asks: zebras[p.asks - 1].ask = true
+	var driving := 0
+	for z in zebras:
+		if z.turn > 0: z.turn -= dt
+	var fleet := 0
+	for c in cars:
+		if c.mesh: continue
+		fleet += 1
+		if not c.segs.is_empty(): driving += 1
+	for c in cars:
+		if not c.on: continue
+		if not c.segs.is_empty():
+			_drive(c, t, dt)
+			continue
+		c.wait -= dt
+		if c.wait > 0: continue
+		if not c.mesh and driving >= fleet * (0.4 + 0.6 * minf(1, Game.busy() / 1.1)): c.wait = 2 + randf() * 3   # fewer cars at night
+		else: start(c)
+	beam_node.visible = night > 0.03
+	if not beam_node.visible: return
+	for i in cars.size():
+		var c := cars[i]
+		if c.segs.is_empty() or c.pos == Vector2.INF or c.gone > 0 or c.shown < 0.5 or c.ry == INF or (c.mesh and not c.mesh.visible):
+			beams.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
+			continue
+		var b := Basis(Vector3.UP, c.ry)
+		var front := c.size if c.mesh else c.half
+		beams.set_instance_transform(i, Transform3D(b.scaled(Vector3(0.55 if front < 0.8 else 1.0, 1, 1)), Vector3(c.pos.x, 0.165, c.pos.y) + b.z * (front - 0.1)))
+
+func _drive(c: Car, t: float, dt: float) -> void:
+	var s := c.segs[c.si]
+	var left := s.length - c.d
+	var nx := next(c)
+	var vmax := c.top * (1.6 if s.outer else 1.0)
+	var gap := gap_ahead(c)
+	var reason := false
+	if s.node != "": vmax = minf(vmax, 3.1 if s.bend > 0.5 else 4.6)
+	elif nx and nx.node != "":
+		if nx.bend > 0.5 and left < 4: vmax = minf(vmax, 3 + left * 0.5)
+		if left < c.half + 1 + c.v * c.v / 9 and not may_enter(c, nx): gap = minf(gap, left - c.half + 0.7)
+	var last := c.service and c.si == c.segs.size() - 1
+	if last: vmax = minf(vmax, sqrt(maxf(0, c.stop - c.d) * 9) + 0.12)   # roll up to the spot
+	# Crossings: stop in front of one when people are on it or have been waiting, and when there is no room behind it.
+	var base := -c.d
+	for n in range(-1, 3):
+		if base >= 10: break
+		var q := next(c, n)
+		if not q:
+			if n < 0: continue
+			break
+		var from := -c.d - q.length if n < 0 else base
+		for k in q.zebras:
+			var z := zebras[int(k[0])]
+			var mid: float = from + k[1]
+			var near := mid - c.half - 0.75
+			var brake := c.v * c.v / 30 + c.v * 0.15
+			if mid + c.half + 0.75 < 0: continue
+			if near < 0:
+				z.car = true
+				continue
+			if near > 8: break
+			if q.node != "" and not z.busy: continue
+			var hold: bool = z.busy or (z.ask and near > brake + 0.3)
+			var jam: bool = c.lead != null and c.lead.v < 1.5 and gap < near + 2 + c.half * 2
+			if hold or jam:
+				if near + 0.62 < gap:
+					gap = near + 0.62
+					reason = hold
+				if hold and c.v < 0.4: let_go(c, [z], dt)
+			elif near < brake + 0.4: z.car = true
+		if n >= 0: base += q.length
+	var goal := minf(vmax, sqrt(maxf(0, gap - 0.7) * 11))
+	c.v += clampf(goal - c.v, -15 * dt, 4.2 * dt)
+	if gap < 0.3 and reason: c.v = 0
+	if c.v > 1: c.blocked = 0
+	c.still = c.still + dt if c.v < 0.08 else 0.0
+	if c.still > 16 and c.gone == 0 and not c.service: c.gone = 0.01
+	c.d += c.v * dt
+	c.done += c.v * dt
+	var cur := s
+	if last and c.d >= c.stop - 0.03:
+		c.d = c.stop
+		c.v = 0
+		c.on = false
+		c.arrived = true
+	while c.d >= cur.length:
+		if not c.loop and c.si == c.segs.size() - 1:
+			c.gone = 1
+			break
+		cur.cars.erase(c)
+		c.d -= cur.length
+		c.si = (c.si + 1) % c.segs.size() if c.loop else c.si + 1
+		cur = c.segs[c.si]
+		cur.cars.append(c)
+	if cur.node == "" and c.d > c.half + 0.2:
+		var keep := [next(c), next(c, 3)]
+		for n in holds:
+			for i in range(holds[n].size() - 1, -1, -1):
+				if holds[n][i][0] == c and holds[n][i][1] not in keep: holds[n].remove_at(i)
+	if c.gone > 0:
+		c.gone += dt * 3
+		if c.gone >= 1:
+			_release(c)
+			c.segs = []
+			c.pos = Vector2.INF
+			c.wait = 0.5 + randf() * 3
+			_hide(c)
+			return
+	c.pos = at(cur, c.d)
+	var f := ahead(c, 0.55) - c.pos
+	if f.length_squared() > 1e-8:
+		var ry := atan2(f.x, f.y)
+		c.ry = ry if c.ry == INF or (c.si == 0 and c.d <= 0.55) else c.ry + angle_difference(c.ry, ry) * minf(1, dt * 11)
+	c.shown = minf(1, c.shown + dt * 2.5)
+	var k := clampf(1 - c.gone if c.gone > 0 else 1.0 if c.loop or c.service else minf(c.shown, (c.total - c.done) / 1.6), 0.001, 1)
+	var y := 0.125 + (absf(sin(t * 9 + c.half * 7 + c.i)) * 0.018 if c.v > 0.5 else 0.0)
+	var b := Basis(Vector3.UP, c.ry if c.ry != INF else 0.0).scaled(Vector3.ONE * k)
+	if c.mesh:
+		c.mesh.transform = Transform3D(b, Vector3(c.pos.x, y, c.pos.y))
+		return
+	sets[c.kind].set_instance_transform(c.i, Transform3D(b, Vector3(c.pos.x, y, c.pos.y)))
+	sets[c.kind].set_instance_custom_data(c.i, c.tint)
+
+func _hide(c: Car) -> void:
+	if c.mesh:
+		c.mesh.scale = Vector3.ONE * 0.001
+		return
+	sets[c.kind].set_instance_transform(c.i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))

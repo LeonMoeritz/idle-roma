@@ -1,0 +1,1004 @@
+class_name GameUI extends CanvasLayer
+## Counters, labels over the map and the panels. Reads Game, never owns state.
+
+const INK := Color("#3b1d2a")
+const NIGHT := Color("#43202fe6")
+const RED := Color("#cf2b34")
+const RED2 := Color("#a81f2d")
+const GOLD := Color("#ffc629")
+const GOLD2 := Color("#e2950f")
+const PAPER := Color("#fff8ea")
+const SAND := Color("#fbe7c0")
+const SOFT := Color("#8a6a62")
+const BROWN := Color("#5a2806")
+
+var main: Node3D
+var root := Control.new()
+var labels := Control.new()
+var head: Font = preload("res://fonts/LilitaOne-Regular.ttf")   # headings and numbers
+var text := FontVariation.new()    # small text
+var w := {}                        # widgets that change, by name
+var tags := {}
+var floats: Array[Dictionary] = []
+var bubbles: Array[Dictionary] = []
+var sheet: PanelContainer
+var mode := ""
+var land := ""
+var key := ""
+var buy := "1"
+var every := 0.0
+var sure := false
+var show_fps := false
+var player := AudioStreamPlayer.new()
+var muted := false
+
+func _ready() -> void:
+	text.base_font = preload("res://fonts/Nunito.ttf")
+	text.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 800}
+	var scale := 1.0
+	if OS.has_feature("android"): scale = DisplayServer.screen_get_dpi() / 160.0
+	elif OS.has_feature("ios") or OS.has_feature("web_ios") or OS.has_feature("web_android"): scale = DisplayServer.screen_get_scale()
+	if OS.has_feature("web_ios") or OS.has_feature("web_android"): show_fps = true
+	get_window().content_scale_factor = scale
+	add_child(root)
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var theme := Theme.new()
+	theme.default_font = text
+	theme.default_font_size = 15
+	theme.set_color("font_color", "Label", INK)
+	root.theme = theme
+	labels.set_anchors_preset(Control.PRESET_FULL_RECT)
+	labels.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(labels)
+	for i in 12:
+		var l := label("", 21, Color.WHITE, head)
+		l.add_theme_color_override("font_outline_color", Color("#7a3c08"))
+		l.add_theme_constant_override("outline_size", 8)
+		var pic := icon("cash", 28)
+		var r := row(4, [pic, l])
+		r.visible = false
+		labels.add_child(r)
+		floats.append({"node": r, "label": l, "pic": pic, "t": 9.0, "at": Vector3.ZERO})
+	for i in 2:
+		var l := label("", 14)
+		var b := panel(Color.WHITE, 12, 11, 5, [l])
+		b.visible = false
+		labels.add_child(b)
+		bubbles.append({"node": b, "label": l, "next": 5.0 + i * 12, "p": null})
+	for id in Game.sites: _make_tag(id)
+	_make_top()
+	add_child(player)
+	muted = Game.w.muted
+	if Game.away > 0: show_panel("away")
+	_lift_curtain()
+	get_window().size_changed.connect(_layout)
+	_layout()
+
+# ---- building blocks ----
+func style(color: Color, radius := 14, x := 0, y := 0, edge := Color.TRANSPARENT, edge_h := 0) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = color
+	s.set_corner_radius_all(radius)
+	s.content_margin_left = x; s.content_margin_right = x; s.content_margin_top = y; s.content_margin_bottom = y
+	if edge_h:
+		s.border_color = edge
+		s.border_width_bottom = edge_h
+	return s
+
+func label(t: String, size := 15, color := INK, font: Font = null) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	if font: l.add_theme_font_override("font", font)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+func icon(n: String, size := 24) -> TextureRect:
+	return picture("res://icons/%s.svg" % n, Vector2(size, size))
+
+func picture(path: String, size: Vector2) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = load(path)
+	t.custom_minimum_size = size
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
+
+func _fill(box: Container, kids: Array) -> Container:
+	for k in kids: box.add_child(k)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return box
+
+func row(gap: int, kids: Array) -> Container:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", gap)
+	return _fill(h, kids)
+
+func column(gap: int, kids: Array) -> Container:
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", gap)
+	return _fill(v, kids)
+
+func panel(color: Color, radius: int, x: int, y: int, kids: Array) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", style(color, radius, x, y))
+	for k in kids: p.add_child(k)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+func wide(c: Control) -> Control:
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return c
+
+func cash(n: String, size := 18, color := INK) -> Container:
+	var l := label("", size, color, head)
+	w[n] = l
+	return row(5, [icon("cash", size + 8), l])
+
+## A button with anything on it.
+func press(content: Control, height: int, color: Color, edge: Color, action: Callable, radius := 16, pad := 14) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(0, height)
+	var edge_h := 5 if edge != color else 0
+	for s in ["normal", "hover", "focus"]: b.add_theme_stylebox_override(s, style(color, radius, 0, 0, edge, edge_h))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("pressed", style(color.darkened(0.05), radius, 0, 0, edge, edge_h))
+	b.add_theme_stylebox_override("disabled", style(Color("#e4d3b6"), radius, 0, 0, Color("#cdb894"), edge_h))
+	var m := MarginContainer.new()
+	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	m.add_theme_constant_override("margin_left", pad)
+	m.add_theme_constant_override("margin_right", pad)
+	m.add_theme_constant_override("margin_bottom", edge_h)
+	_fill(m, [content])
+	b.add_child(m)
+	b.pressed.connect(action)
+	return b
+
+# ---- top of the screen ----
+func _make_top() -> void:
+	var rate := label("", 14, Color("#ffdf8e"))
+	var gems := label("", 21, Color.WHITE, head)
+	w.rate = rate
+	w.gems = gems
+	var money := cash("coins", 21, Color.WHITE)
+	money.add_child(rate)
+	w.pill = panel(NIGHT, 22, 10, 5, [money])
+	w.gem = panel(NIGHT, 22, 10, 5, [row(7, [icon("gem", 32), gems])])
+	w.sun = icon("sun", 27)
+	var t := label("", 18, Color.WHITE, head)
+	t.custom_minimum_size.x = 48
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	w.time = t
+	w.clock = panel(NIGHT, 18, 7, 4, [row(4, [w.sun, t])])
+	w.gear = press(picture("res://icons/gear_s.svg", Vector2(44, 44)), 44, Color.TRANSPARENT, Color.TRANSPARENT, func():
+		sound("tap")
+		if mode == "settings": close()
+		else: show_panel("settings"), 0, 0)
+	w.gear.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+	w.gear.custom_minimum_size = Vector2(44, 44)
+	w.fps = label("", 14, Color.WHITE, head)
+	w.party_t = label("", 17, BROWN, head)
+	w.party = panel(GOLD, 18, 9, 4, [row(5, [icon("festa", 26), w.party_t])])
+	# over the map: the famous guest, and whatever the city services are dealing with
+	w.vip = press(row(4, [icon("star", 20), label(Game.data.vip.cap, 15, BROWN, head)]), 34, GOLD, GOLD2, func(): main.greet_vip(), 17, 10)
+	w.alert = press(w_alert_pic(), 44, Color.WHITE, Color("#cf2b34"), func():
+		tab = "services"
+		close_world()
+		show_panel("projects"), 22, 6)
+	w.alert.custom_minimum_size.x = 44
+	labels.add_child(w.vip)
+	labels.add_child(w.alert)
+	for n in ["pill", "gem", "clock", "party", "gear", "fps"]: root.add_child(w[n])
+	_make_dock()
+
+# ---- bottom bar ----
+const DOCK := [["list", "temple", "Sights"], ["projects", "crane", "Build"], ["world", "globe", "World"], ["festa", "festa", "Festa"], ["goals", "goals", "Goals"]]
+var tab := "projects"   # Build: projects or services
+var dock := {}
+
+func _make_dock() -> void:
+	var bar := HBoxContainer.new()
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	for q in DOCK:
+		var pic := picture("res://icons/%s_s.svg" % q[1], Vector2(58, 58))
+		var tag := panel(NIGHT, 9, 9, 1, [label(q[2], 13, Color.WHITE)])
+		tag.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var c := column(-5, [pic, tag])
+		c.alignment = BoxContainer.ALIGNMENT_END
+		c.set_anchors_preset(Control.PRESET_FULL_RECT)
+		var b := Button.new()
+		for s in ["normal", "hover", "pressed", "focus", "disabled"]: b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(78, 82)
+		b.add_child(c)
+		var n := label("", 15, Color.WHITE, head)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var badge := PanelContainer.new()
+		var bs := style(RED, 12, 6, 0)
+		bs.border_color = Color.WHITE
+		bs.set_border_width_all(2)
+		badge.add_theme_stylebox_override("panel", bs)
+		badge.custom_minimum_size = Vector2(24, 24)
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.add_child(n)
+		badge.visible = false
+		b.add_child(badge)
+		b.pressed.connect(func():
+			sound("tap")
+			if q[0] == "world":
+				if main.globe.on: close_world()
+				else: open_world()
+				return
+			close_world()
+			if mode == q[0]: close()
+			else: show_panel(q[0]))
+		bar.add_child(b)
+		dock[q[0]] = {"button": b, "tag": tag, "badge": badge, "n": n, "pic": pic, "name": q[2]}
+	w.dock = bar
+	root.add_child(bar)
+
+func _inset() -> Rect2:   # what the notch and the home bar leave free
+	var full := Vector2(DisplayServer.window_get_size())
+	var r := Rect2(Vector2.ZERO, full)
+	if OS.has_feature("mobile") or OS.has_feature("web_ios"): r = Rect2(DisplayServer.get_display_safe_area())
+	var k := get_window().content_scale_factor
+	return Rect2(r.position / k, r.size / k)
+
+func _layout() -> void:
+	var a := _inset()
+	var top := maxf(10, a.position.y)
+	w.pill.position = Vector2(maxf(12, a.position.x), top)
+	w.clock.position = Vector2(maxf(12, a.position.x), top + 52)
+	w.party.position = Vector2(maxf(12, a.position.x), top + 98)
+	w.fps.position = Vector2(maxf(14, a.position.x), top + (144 if w.party.visible else 98))
+	w.gear.position = Vector2(a.end.x - 56, top)
+	w.gem.position = Vector2(a.end.x - 64 - w.gem.size.x, top)
+	var s: Vector2 = main.size()
+	var narrow := s.x < 900
+	var low := maxf(8, s.y - a.end.y)   # room the home bar needs
+	# bottom bar: buttons share a phone's width, and on a wide screen it stays clear of the side panel
+	var bw := minf(96, (s.x - 12) / DOCK.size()) if s.x < 560 else 78.0
+	for m in dock: dock[m].button.custom_minimum_size.x = bw
+	var bar: HBoxContainer = w.dock
+	bar.add_theme_constant_override("separation", 0 if s.x < 560 else int(clampf(s.x * 0.04, 8, 26)))
+	bar.reset_size()
+	var room := s.x - (430.0 if sheet and not narrow else 0.0)
+	bar.position = Vector2((room - bar.size.x) / 2, s.y - low - bar.size.y)
+	for m in dock: dock[m].badge.position = Vector2(bw / 2 + 14, -4)
+	if not sheet: return
+	var wdt := minf(460, s.x - 20) if narrow else 410.0
+	var tall := minf(s.y * 0.6, 560) if narrow else s.y - 90
+	var body: ScrollContainer = w.scroll
+	body.custom_minimum_size = Vector2(wdt - 8, minf(w.body.get_combined_minimum_size().y, tall - 60))
+	sheet.reset_size()
+	sheet.position = Vector2((s.x - sheet.size.x) / 2, bar.position.y - 4 - sheet.size.y) if narrow else Vector2(s.x - sheet.size.x - 18, s.y - sheet.size.y - 18)
+	# centre the attraction in what the panel leaves free
+	main.aim.side = 0.0 if narrow else 212.0
+	main.aim.lift = maxf(0, (s.y / 2 - (80 + sheet.position.y) / 2) / s.y * 2 * tan(main.fov() / 2) / sin(main.TILT)) if narrow else 0.0
+
+# ---- labels over the attractions ----
+func _make_tag(id: String) -> void:
+	var pie := Control.new()
+	pie.custom_minimum_size = Vector2(26, 26)
+	pie.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pie.draw.connect(func():
+		var c := Vector2(13, 13)
+		pie.draw_circle(c, 13, Color("#2a121d"), true, -1, true)
+		pie.draw_circle(c, 10, Color("#6b5060"), true, -1, true)
+		var p: float = Game.tours.get(id, 0.0)
+		if p > 0.01:
+			var pts := PackedVector2Array([c])
+			for i in 25: pts.append(c + Vector2.from_angle(-PI / 2 + TAU * p * i / 24) * 10)
+			pie.draw_colored_polygon(pts, GOLD))
+	var n := label("", 16, Color.WHITE, head)
+	var who := icon("person", 18)
+	var up := icon("up", 22)
+	var r := row(5, [pie, who, n, up])
+	var stars: Array[TextureRect] = []
+	for i in 5: stars.append(icon("star", 13))
+	var line := row(1, stars)
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(func(): tap_site(id))
+	var p := panel(NIGHT, 17, 8, 4, [column(0, [r, line])])
+	p.add_child(b)
+	labels.add_child(p)
+	tags[id] = {"node": p, "pie": pie, "who": who, "n": n, "up": up, "stars": stars, "line": line, "state": ""}
+
+func _refresh_tag(id: String) -> void:
+	var t: Dictionary = tags[id]
+	var lv := Game.lv(id)
+	var s: Dictionary = Game.site(id)
+	var can: bool = Game.coins >= (Game.cost(id) if lv else float(s.unlock))
+	var coins := Game.is_fountain(id) and lv > 0 and not Game.guides.has(id)   # the counter shows the coins in the water
+	var state := ("can" if can else "locked") if not lv else "closed" if not Game.is_open(id) else "coins" if coins else "open"
+	t.pie.visible = lv > 0 and not Game.is_fountain(id)
+	t.up.visible = lv > 0 and can
+	t.n.text = Game.fmt(s.unlock) if not lv else Game.clock_text(s.hours[0]) if state == "closed" else Game.fmt(Game.pot(id)) if coins else "%d/%d" % [main.people.places[id].inside.size(), Game.data.group[main.stage(id)]]
+	var st := Game.site_stars(id)
+	t.line.visible = lv > 0
+	state += str(st)
+	if t.state == state: return
+	t.state = state
+	for i in 5: t.stars[i].modulate = Color.WHITE if i < st else Color(1, 1, 1, 0.22)
+	state = state.left(-1)
+	t.who.texture = load("res://icons/%s.svg" % {"can": "lock", "locked": "lock", "open": "person", "closed": "moon", "coins": "cash"}[state])
+	t.n.add_theme_color_override("font_color", Color("#6b2f05") if state == "can" else Color.WHITE)
+	t.node.add_theme_stylebox_override("panel", style(GOLD if state == "can" else Color("#2b2a52e6") if state == "closed" else NIGHT, 17, 8, 4))
+
+## A number rising from the map: bank notes, or gems when kind is "gem".
+func float_text(at: Vector3, t: String, kind := "") -> void:
+	var f: Dictionary = floats.reduce(func(a, b): return b if b.t > a.t else a)
+	f.at = at
+	f.t = 0.0
+	f.label.text = t
+	if f.has("pic"): f.pic.texture = load("res://icons/%s.svg" % ("gem" if kind == "gem" else "cash"))
+
+## A sight was tapped. At a fountain that tap also scoops the coins out of the water.
+func tap_site(id: String) -> void:
+	if Game.is_fountain(id) and Game.lv(id) and not Game.guides.has(id): Game.collect(id)
+	if land != id: open(id)
+
+## A station was tapped: the services list, with the camera on the station.
+func open_service(id: String) -> void:
+	sound("tap")
+	tab = "services"
+	var d: Dictionary = Game.data.services[id]
+	main.look(d.x, d.z, 58)
+	show_panel("projects")
+
+func _put(node: Control, at: Vector3, anchor: Vector2) -> bool:
+	var ok: bool = not main.eye.is_position_behind(at)
+	var p: Vector2 = main.eye.unproject_position(at)
+	var s: Vector2 = main.size()
+	ok = ok and p.x > -80 and p.x < s.x + 80 and p.y > -40 and p.y < s.y + 60
+	node.visible = ok
+	node.reset_size()
+	node.position = (p - node.size * anchor).round()
+	return ok
+
+## Zoomed far out, the labels and pop-ups over the city fade away.
+const FADE := Vector2(118, 138)
+func update(dt: float) -> void:
+	labels.modulate.a = 1 - smoothstep(FADE.x, FADE.y, main.cam.dist)
+	labels.visible = labels.modulate.a > 0.01 and not main.globe.on
+	every -= dt
+	if every < 0:
+		every = 0.2
+		refresh()
+	for id in tags:
+		var s: Dictionary = Game.site(id)
+		if _put(tags[id].node, Vector3(s.x, main.height(id) + 0.6, s.z), Vector2(0.5, 1.1)): tags[id].pie.queue_redraw()
+	for f in floats:
+		f.t += dt
+		if f.t > 1.3:
+			f.node.visible = false
+			continue
+		_put(f.node, f.at + Vector3.UP * f.t * 2.2, Vector2(0.5, 0.5))
+		f.node.visible = f.node.visible and labels.modulate.a > 0
+		f.node.modulate.a = (1.3 - f.t) / 0.4 if f.t > 0.9 else 1.0
+	_talk(dt)
+	var v: People.Person = main.people.vip
+	w.vip.visible = v != null and v.state != "gone" and not main.globe.on and _put(w.vip, v.pos + Vector3.UP * 2.9, Vector2(0.5, 1))
+	var j: Dictionary = main.services.job
+	w.alert.visible = not j.is_empty() and not main.globe.on and _put(w.alert, Vector3(j.q.x, j.q.h + 2.6 if j.q.get("house") else 2.5, j.q.z), Vector2(0.5, 1))
+	if w.alert.visible:
+		if w.alert_pic.texture.resource_path.get_file() != j.id + ".svg": w.alert_pic.texture = load("res://icons/%s.svg" % j.id)
+		w.alert.modulate.a = 0.75 if j.post.state == "work" else 1.0
+	_world_frame()
+
+## Speech bubbles: a few a minute, and only where nothing else is written.
+func _talk(dt: float) -> void:
+	for b in bubbles:
+		b.next -= dt
+		if b.p and (b.next <= 0 or b.p.state == "gone"):
+			b.p = null
+			b.node.visible = false
+			b.next = 14 + randf() * 14
+		if not b.p and b.next <= 0:
+			b.next = 1.0
+			if main.cam.dist > 95: continue
+			var s: Vector2 = main.size()
+			var taken := []
+			for id in tags: taken.append(tags[id].node.get_rect().grow_individual(90, 40, 90, 40))
+			for o in bubbles: if o.p: taken.append(o.node.get_rect().grow_individual(110, 60, 110, 60))
+			var who: Array = main.people.list.filter(func(q):
+				if q.kind != "" or q.state not in ["look", "queue", "guide"]: return false
+				var at: Vector2 = main.eye.unproject_position(q.pos + Vector3.UP * 1.75 * q.size)
+				return at.x > s.x * 0.15 and at.x < s.x * 0.8 and at.y > s.y * 0.2 and at.y < s.y * 0.7 and not taken.any(func(r): return r.has_point(at)))
+			if who.is_empty(): continue
+			b.p = who.pick_random()
+			b.next = 3.2
+			var lines: Array = Game.data.city.guides if b.p.state == "guide" else Game.data.queue if b.p.state == "queue" else Game.data.city.tourists
+			b.label.text = lines.pick_random()
+		if b.p: _put(b.node, b.p.pos + Vector3.UP * 1.75 * b.p.size, Vector2(0.5, 1.3))
+
+# ---- panels ----
+func open(id: String) -> void:
+	sound("tap")
+	land = id
+	main.select(id)
+	main.focus(id)
+	show_panel("land")
+
+func close() -> void:
+	mode = ""
+	land = ""
+	main.select("")
+	if sheet: sheet.queue_free()
+	sheet = null
+	main.aim.side = 0.0
+	main.aim.lift = 0.0
+	_layout.call_deferred()
+
+func show_panel(m: String) -> void:
+	if m != "land":
+		land = ""
+		main.select("")
+	mode = m
+	sure = false
+	render()
+
+func _key() -> String:
+	var s := Game.s
+	var k: String = mode + tab + str([s.levels.size(), s.projects.size(), s.quests.size(), s.services.values()])
+	return k + (land + str(Game.stage(land)) + str(Game.guides.has(land)) if land else "")
+
+func render() -> void:
+	key = _key()
+	prices = []
+	if sheet: sheet.queue_free()
+	var x := press(label("×", 30, Color.WHITE, head), 40, Color.TRANSPARENT, Color.TRANSPARENT, close, 0, 12)
+	x.custom_minimum_size.x = 44
+	var title: String = {"land": Game.site(land).name if land else "", "settings": "Settings", "away": "Welcome back", "list": "Sights", "projects": "Build", "festa": "Festa", "goals": "Goals"}[mode]
+	var bar := PanelContainer.new()
+	var st := style(RED, 0, 16, 2, RED2, 4)
+	st.corner_radius_top_left = 15; st.corner_radius_top_right = 15
+	bar.add_theme_stylebox_override("panel", st)
+	bar.add_child(row(4, [wide(label(title, 25, Color.WHITE, head)), x]))
+	var body := MarginContainer.new()
+	for s in ["left", "right"]: body.add_theme_constant_override("margin_" + s, 14)
+	for s in ["top", "bottom"]: body.add_theme_constant_override("margin_" + s, 12)
+	body.add_child(call("_p_" + mode))
+	wide(body)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.add_child(body)
+	w.scroll = scroll
+	w.body = body
+	sheet = PanelContainer.new()
+	var box := style(PAPER, 20, 4, 4)
+	box.border_color = Color.WHITE
+	box.set_border_width_all(4)
+	box.shadow_color = Color("#43202f3d")
+	box.shadow_size = 6
+	box.shadow_offset = Vector2(0, 5)
+	sheet.add_theme_stylebox_override("panel", box)
+	sheet.add_child(column(0, [bar, scroll]))
+	root.add_child(sheet)
+	refresh()
+	_layout.call_deferred()
+	get_tree().process_frame.connect(_layout, CONNECT_ONE_SHOT)   # again once wrapped text knows its height
+
+func _p_away() -> Control:
+	var t := label("The ticket booths kept working at half pace while you were away.", 16)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var c := cash("earned", 30, Color("#7d2f86"))
+	w.earned.text = "+" + Game.fmt(Game.away)
+	c.alignment = BoxContainer.ALIGNMENT_CENTER
+	return column(10, [t, c, press(label("Back to Rome", 21, BROWN, head), 56, GOLD, GOLD2, close)])
+
+func _p_land() -> Control:
+	var s: Dictionary = Game.site(land)
+	var st := Game.stage(land)
+	var strip := row(5, [])
+	for i in 5:
+		var pic := picture("res://icons/%s_%s_%d.png" % [Game.city, land, i + 1], Vector2(0, 54))
+		if i > st: pic.modulate = Color(0, 0, 0, 0.22)
+		elif i == st: pic.modulate.a = 0.8
+		var a := label(Game.data.city.stages[i], 14, INK, head)
+		var b := label("Level %d" % Game.data.stageLevels[i], 12, SOFT)
+		for l in [a, b]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var card := panel(Color("#ffe184") if i + 1 == st else SAND, 11, 2, 4, [column(0, [pic, a, b])])
+		card.size_flags_stretch_ratio = 1
+		strip.add_child(wide(card))
+	var fact := label(s.fact, 14, SOFT)
+	fact.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if not st:
+		var price := cash("price", 23, BROWN)
+		w.price.text = Game.fmt(s.unlock)
+		w.unlock = press(row(8, [wide(label("Open this attraction", 21, BROWN, head)), price]), 56, GOLD, GOLD2, func(): Game.unlock(land))
+		return column(9, [fact, strip, w.unlock])
+	w.lv = label("", 21, INK, head)
+	w.bar = ProgressBar.new()
+	w.bar.show_percentage = false
+	w.bar.custom_minimum_size = Vector2(0, 14)
+	w.bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	w.bar.step = 0.001
+	w.bar.max_value = 1
+	w.bar.add_theme_stylebox_override("background", style(Color("#ecd5aa"), 7))
+	w.bar.add_theme_stylebox_override("fill", style(GOLD, 7, 0, 0, GOLD2, 4))
+	w.goal = label("", 14, SOFT)
+	w.tour = label("", 18, INK, head)
+	var stats := row(6, [])
+	var fountain := Game.is_fountain(land)
+	for q in [["Per coin" if fountain else "Per tour", cash("per", 18)], ["Coin every" if fountain else "Tour time", w.tour], ["Per second", cash("ps", 18)]]:
+		var c := panel(SAND, 11, 9, 4, [column(0, [label(q[0], 13, SOFT), q[1]])])
+		c.size_flags_stretch_ratio = 1
+		c.custom_minimum_size.x = 100
+		stats.add_child(wide(c))
+	w.oh_icon = icon("sun", 22)
+	w.oh = label("", 14, SOFT)
+	w.next = label("", 21, BROWN, head)
+	w.gain = label("", 14, BROWN)
+	w.buy = press(row(8, [wide(column(-3, [w.next, w.gain])), cash("cost", 23, BROWN)]), 58, GOLD, GOLD2, func():
+		Game.upgrade(land, buy)
+		refresh())
+	w.pstars = []
+	for i in 5: w.pstars.append(icon("star", 24))
+	w.pnext = label("", 14, SOFT)
+	var kids := [row(12, [w.lv, wide(w.bar)]), w.goal, row(2, w.pstars + [Control.new(), w.pnext]), strip, stats, row(7, [w.oh_icon, w.oh]), _segments([["1", "x1"], ["10", "x10"], ["next", "Next look"], ["max", "Max"]], buy, func(v):
+		buy = v
+		sound("tap")
+		render()), w.buy]
+	if fountain and not Game.guides.has(land):
+		w.potn = label("", 13, SOFT)
+		w.collect = press(row(8, [icon("cash", 34), wide(column(-3, [label("Collect the coins", 17, BROWN, head), w.potn])), cash("pot", 20, BROWN)]), 56, GOLD, GOLD2, func(): Game.collect(land))
+		kids.insert(4, w.collect)
+	if Game.guides.has(land):
+		kids.append(row(10, [icon("guide", 36), _wrap(("%s collects the coins for you." if fountain else "%s leads the tours here. Twice the speed.") % s.guideName, 14, INK)]))
+	else:
+		w.hire = press(row(8, [icon("guide", 36), wide(column(-3, [label("Hire " + s.guideName, 15), label("Collects the coins for you" if fountain else "Tours run twice as fast", 13, SOFT)])), cash("guide", 18)]), 50, Color("#f6dfb4"), Color("#f6dfb4"), func(): Game.hire(land))
+		w.guide.text = Game.fmt(s.guide)
+		kids.append(w.hire)
+	return column(8, kids)
+
+func _segments(list: Array, on: String, pick: Callable) -> Control:
+	var r := row(4, [])
+	for q in list:
+		var l := label(q[1], 14, RED2 if q[0] == on else INK)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var c := Color.WHITE if q[0] == on else Color("#ecd5aa")
+		var b := press(wide(l), 36, c, c, pick.bind(q[0]), 10, 2)
+		b.size_flags_stretch_ratio = 1
+		r.add_child(wide(b))
+	return panel(Color("#ecd5aa"), 14, 4, 4, [r])
+
+func _line(t: String, action: Callable, color := Color("#f6dfb4")) -> Button: return press(label(t, 15), 46, color, color, action)
+
+func _p_settings() -> Control:
+	var help := label("Drag to move, pinch to zoom, twist two fingers to turn the map." if DisplayServer.is_touchscreen_available() else "Drag to move, scroll to zoom. Turn the map with a right-click drag, or Q and E.", 14, SOFT)
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var tools := [help,
+		_line("Sound: %s" % ("off" if muted else "on"), func(): muted = not muted; Game.w.muted = muted; sound("tap"); render()),
+		_line("Frame rate: %s" % ("shown" if show_fps else "hidden"), func(): show_fps = not show_fps; render()),
+		label("Sharpness of the city (lower is faster)", 14, SOFT),
+		_segments([["1", "Full"], ["0.75", "75%"], ["0.5", "50%"]], str(get_viewport().scaling_3d_scale).trim_suffix(".0"), func(v):
+			get_viewport().scaling_3d_scale = float(v)
+			sound("tap")
+			render()),
+		label("Prototype tools", 19, RED2, head), label("Look at both attractions at a given stage", 14, SOFT),
+		_segments([["0", "Off"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"]], str(main.preview), func(v):
+			main.set_preview(int(v))
+			render()),
+		label("Time of day", 14, SOFT),
+		_segments([["6", "Dawn"], ["12", "Noon"], ["18.3", "Sunset"], ["21", "Evening"], ["1", "Night"]], "", func(v):
+			Game.day = float(v) * 30
+			sound("tap")),
+		_line("Add an hour of income", func():
+			Game.earn(maxf(1000, Game.income_in(Game.city) * 3600))
+			sound("coin")),
+		_line("Add 50 gems", func():
+			Game.w.gems += 50
+			sound("vip")),
+		_line("Every city is open" if Game.w.openAll else "Open every city", func():
+			Game.w.openAll = true
+			sound("vip")
+			render()),
+		_line("Tap again to erase all progress" if sure else "Start over", func():
+			if not sure:
+				sure = true
+				render()
+				return
+			Game.reset()
+			get_tree().reload_current_scene(), Color("#fbd6c9"))]
+	return column(8, tools)
+
+func _p_list() -> Control:
+	var rows := column(8, [])
+	for id in Game.sites:
+		var s: Dictionary = Game.site(id)
+		var lv := Game.lv(id)
+		var pic := picture("res://icons/%s_%s_%d.png" % [Game.city, id, maxi(1, Game.stage(id))], Vector2(64, 52))
+		if not lv: pic.modulate.a = 0.55
+		var info := label("", 13, SOFT)
+		w["ll_" + id] = info
+		var right: Control
+		if lv: right = column(-4, [cash("lr_" + id, 18), label("per second", 12, SOFT)])
+		else:
+			right = cash("lu_" + id, 18)
+			w["lu_" + id].text = Game.fmt(s.unlock)
+		rows.add_child(press(row(10, [pic, wide(column(-2, [label(s.name, 17, INK, head), info])), right]), 68, SAND, SAND, open.bind(id), 14, 8))
+	return rows
+
+func _wrap(t: String, size := 13, color := SOFT) -> Label:
+	var l := label(t, size, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return wide(l)
+
+## A small price button on the right of a row. Its price is checked five times a second.
+var prices: Array = []
+func _mini(n: String, price: float, action: Callable, gems := false) -> Button:
+	var b := press(cash(n, 16, BROWN) if not gems else row(5, [icon("gem", 24), label(n, 16, BROWN, head)]), 42, GOLD, GOLD2, action, 13, 10)
+	if not gems: w[n].text = Game.fmt(price)
+	b.custom_minimum_size.x = 104
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	prices.append([b, price, gems])
+	return b
+
+func _item(pic: String, title: String, text: Control, right: Control) -> Control:
+	return panel(SAND, 14, 10, 8, [row(10, [icon(pic, 40), wide(column(0, [label(title, 17, INK, head), text])), right])])
+
+func _p_projects() -> Control:
+	var tabs := _segments([["projects", "Projects"], ["services", "Services"]], tab, func(v):
+		tab = v
+		sound("tap")
+		render())
+	var rows := column(8, [tabs])
+	if tab == "projects":
+		for p in Game.data.city.projects:
+			var done := Game.has_project(p.id)
+			var right: Control = label("Built", 16, Color("#35a05a"), head) if done else _mini("pc_" + p.id, p.cost, func(): Game.build(p.id))
+			rows.add_child(_item(p.icon, p.name, _wrap("%s All income x%s." % [p.text, str(p.mult)]), right))
+		return rows
+	var call := _line("", func():
+		var j: Dictionary = main.services.job
+		if j.is_empty(): return
+		sound("tap")
+		main.look(j.q.x, j.q.z, 50))
+	w.call = call
+	w.call_pic = icon("fire", 30)
+	w.call_n = label("", 16, INK, head)
+	w.call_t = label("", 13, SOFT)
+	call.get_child(0).get_child(0).queue_free()
+	call.get_child(0).add_child(row(10, [w.call_pic, column(-2, [w.call_n, w.call_t])]))
+	call.custom_minimum_size.y = 56
+	rows.add_child(call)
+	var sv: Dictionary = Game.world.service
+	for v in Game.world.services:
+		var lv := Game.service(v.id)
+		var g: int = sv.gems[lv]
+		var text := "Level %d, %d gem%s per call." % [lv, g, "" if g == 1 else "s"]
+		if lv < sv.max:
+			var n := lv + 1
+			text += "\nNext: " + ("%d gems per call" % sv.gems[n] if sv.gems[n] > g else "bigger station" if sv.looks.has(n) else "faster crew")
+		var right: Control = label("Max", 16, Color("#35a05a"), head) if lv >= sv.max else _mini("sc_" + v.id, Game.service_cost(v.id), func(): Game.improve(v.id))
+		rows.add_child(_item(v.id, v.name, _wrap(text), right))
+	rows.add_child(_wrap("Each call earns gems once it is dealt with. Higher levels are quicker on the scene."))
+	return rows
+
+func _p_festa() -> Control:
+	var f: Dictionary = Game.data.festa
+	var top := panel(SAND, 14, 12, 10, [row(12, [icon("festa", 52), _wrap("Throw a street party and every attraction earns double. Parties stack up to %d minutes." % (f.max / 60), 15, INK)])])
+	w.fl = label("", 19, INK, head)
+	w.fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var go := press(row(8, [wide(label("Add %d minutes" % (f.seconds / 60), 21, BROWN, head)), icon("gem", 30), label(str(int(f.gems)), 21, BROWN, head)]), 56, GOLD, GOLD2, func(): Game.start_festa())
+	w.fb = go
+	return column(10, [top, w.fl, go, _wrap("Gems come from goals, city services and %s, who strolls through town every minute or two." % Game.data.vip.name)])
+
+func _p_goals() -> Control:
+	var list := Game.open_goals()
+	if list.is_empty(): return column(8, [_wrap("Every goal reached. %s is yours." % Game.data.city.name, 15, INK)])
+	var rows := column(8, [])
+	for o in list:
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(0, 10)
+		bar.max_value = 1
+		bar.step = 0.001
+		bar.add_theme_stylebox_override("background", style(Color("#ecd5aa"), 5))
+		bar.add_theme_stylebox_override("fill", style(GOLD, 5))
+		w["qb_%d" % o.i] = bar
+		w["qt_%d" % o.i] = label("", 13, SOFT)
+		var b := _mini(str(int(o.q.gems)), 0, func():
+			if Game.claim(o.i):
+				sound("vip")
+				render(), true)
+		w["qc_%d" % o.i] = b
+		rows.add_child(panel(SAND, 14, 12, 9, [row(10, [wide(column(4, [_wrap(o.q.text, 16, INK), bar, w["qt_%d" % o.i]])), b])]))
+	rows.add_child(_wrap("%d of %d goals reached" % [Game.s.quests.size(), Game.data.city.goals.size()]))
+	return rows
+
+## Five times a second.
+func refresh() -> void:
+	w.coins.text = Game.fmt(Game.coins)
+	w.rate.text = Game.fmt(Game.per_sec()) + "/s"
+	w.gems.text = str(Game.gems)
+	w.fps.text = "%d fps" % Engine.get_frames_per_second() if show_fps else ""
+	var h := Game.hour()
+	w.time.text = "%d:%d0" % [int(h), int(fmod(h, 1) * 6)]
+	w.sun.texture = load("res://icons/%s.svg" % ("moon" if h < 6 or h >= 19.5 else "sun"))
+	w.gem.position.x = w.gear.position.x - 8 - w.gem.size.x
+	for id in tags: _refresh_tag(id)
+	w.party.visible = Game.w.festa > 0
+	w.party_t.text = "2x " + Game.fmt_time(Game.w.festa)
+	for m in dock:
+		var on: bool = main.globe.on if m == "world" else mode == m and not main.globe.on
+		dock[m].tag.add_theme_stylebox_override("panel", style(RED if on else NIGHT, 9, 9, 1))
+		dock[m].pic.position.y = -5.0 if on else 0.0
+	var badges := {
+		"list": Game.sites.filter(func(id): return not Game.lv(id) and Game.coins >= Game.site(id).unlock).size(),
+		"projects": Game.data.city.projects.filter(func(p): return not Game.has_project(p.id) and Game.coins >= p.cost).size(),
+		"world": Game.cities.keys().filter(func(c): return not Game.w.cities.has(c) and Game.is_open_city(c)).size(),
+		"goals": Game.open_goals().filter(func(o): return o.done).size()}
+	for m in badges:
+		dock[m].badge.visible = badges[m] > 0
+		dock[m].n.text = str(badges[m])
+	if main.globe.on: _refresh_world()
+	if not sheet: return
+	if _key() != key:
+		render()
+		return
+	for q in prices:
+		if not q[2]: q[0].disabled = Game.coins < q[1]   # gem buttons are goals, checked below
+	if mode == "projects" and tab == "services":
+		var j: Dictionary = main.services.job
+		w.call.visible = not j.is_empty()
+		if not j.is_empty():
+			var v: Dictionary = Game.service_info(j.id)
+			w.call_pic.texture = load("res://icons/%s.svg" % j.id)
+			w.call_n.text = v.event
+			w.call_t.text = v.busy if j.post.state == "work" else v.going
+	if mode == "festa":
+		var f: Dictionary = Game.data.festa
+		w.fl.text = "Party on for " + Game.fmt_time(Game.w.festa) if Game.w.festa > 0 else "No party right now"
+		w.fb.disabled = Game.gems < f.gems or Game.w.festa + f.seconds > f.max + 1
+	if mode == "goals":
+		for o in Game.open_goals():
+			if not w.has("qb_%d" % o.i): continue
+			w["qb_%d" % o.i].value = float(o.have) / o.want
+			w["qt_%d" % o.i].text = "%s of %s" % [Game.fmt(o.have), Game.fmt(o.want)]
+			w["qc_%d" % o.i].disabled = not o.done
+	if mode == "list":
+		for id in Game.sites:
+			var s: Dictionary = Game.site(id)
+			var l := Game.lv(id)
+			w["ll_" + id].text = "Not open yet" if not l else "Level %d, %d star%s, %s" % [l, Game.site_stars(id), "" if Game.site_stars(id) == 1 else "s", "always open" if not s.has("hours") else "open until " + Game.clock_text(s.hours[1]) if Game.is_open(id) else "opens at " + Game.clock_text(s.hours[0])]
+			if l: w["lr_" + id].text = Game.fmt(Game.rate(id))
+		return
+	if mode != "land": return
+	var lv := Game.lv(land)
+	if not lv:
+		w.unlock.disabled = Game.coins < Game.site(land).unlock
+		return
+	var st := Game.stage(land)
+	var nx := Game.next_look(lv)
+	var from: int = lv / 50 * 50 if lv >= 100 else int(Game.data.stageLevels[st - 1])
+	var n := Game.amount(land, buy)
+	var c := Game.cost(land, n)
+	w.lv.text = "Level %d" % lv
+	var stars := Game.site_stars(land)
+	for i in 5: w.pstars[i].modulate = Color.WHITE if i < stars else Color(0.5, 0.4, 0.35, 0.3)
+	w.pnext.text = "  All five stars" if stars >= 5 else "  Next star at level %d" % Game.next_star(lv)
+	if w.has("collect") and is_instance_valid(w.collect) and Game.is_fountain(land) and not Game.guides.has(land):
+		w.pot.text = Game.fmt(Game.pot(land))
+		w.potn.text = "The water is full" if Game.pot(land) >= Game.pot_cap(land) * 0.999 else "Holds up to " + Game.fmt(Game.pot_cap(land))
+		w.collect.disabled = Game.pot(land) < 1
+	w.goal.text = "x2 income at %d" % nx if lv >= 100 else "%s at %d, income x%d" % [Game.data.city.stages[st], nx, Game.data.stageMult[st]]
+	w.bar.value = float(lv - from) / (nx - from)
+	w.per.text = Game.fmt(Game.payout(land))
+	w.tour.text = "%ss" % str(Game.tour_time(land)).trim_suffix(".0")
+	w.ps.text = Game.fmt(Game.rate(land))
+	var s: Dictionary = Game.site(land)
+	var on := Game.is_open(land)
+	w.oh.text = "Open day and night" if not s.has("hours") else "Open until " + Game.clock_text(s.hours[1]) if on else "Closed, opens at " + Game.clock_text(s.hours[0])
+	w.oh_icon.texture = load("res://icons/%s.svg" % ("sun" if on else "moon"))
+	w.next.text = "Upgrade +%d" % n
+	w.gain.text = "+%s per second" % Game.fmt((Game.payout(land, lv + n) - Game.payout(land)) / Game.tour_time(land))
+	w.cost.text = Game.fmt(c)
+	w.buy.disabled = Game.coins < c
+	if not Game.guides.has(land): w.hire.disabled = Game.coins < s.guide
+
+func w_alert_pic() -> TextureRect:
+	w.alert_pic = icon("fire", 32)
+	return w.alert_pic
+
+# ---- the world ----
+var world_box: Control
+var pin_tags := {}
+var cards := {}
+
+func open_world() -> void:
+	if main.globe.on: return
+	close()
+	main.open_world()
+	labels.visible = false
+	world_box = Control.new()
+	world_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	world_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(world_box)
+	root.move_child(world_box, labels.get_index() + 1)   # under the counters and the bottom bar
+	w.stars = label("", 26, Color.WHITE, head)
+	w.stars_t = label("", 16, Color.WHITE, head)
+	var how := label("Sights earn stars at levels 10, 25, 50, 100 and 200. Stars open new cities and raise income everywhere.", 13, Color("#ffe9c0"))
+	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	how.custom_minimum_size.x = 260
+	w.how = column(6, [panel(NIGHT, 20, 16, 5, [row(7, [icon("star", 32), w.stars, w.stars_t])]), how])
+	w.how.alignment = BoxContainer.ALIGNMENT_BEGIN
+	w.how.get_child(0).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	world_box.add_child(w.how)
+	pin_tags = {}
+	cards = {}
+	var strip := row(10, [])
+	var order: Array = Game.cities.keys()
+	order.sort_custom(func(a, b): return Game.meta(a).stars < Game.meta(b).stars)
+	for c in order:
+		var m: Dictionary = Game.meta(c)
+		var small := label("", 12, Color("#ffe9c0"))
+		var name := label(m.name, 17, Color.WHITE, head)
+		for l in [name, small]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var tag := press(column(-3, [name, small]), 44, NIGHT, NIGHT, pick.bind(c), 16, 12)
+		tag.custom_minimum_size.x = 110
+		world_box.add_child(tag)
+		pin_tags[c] = {"node": tag, "small": small}
+		# the card below
+		var pic := picture("res://icons/%s_%s_5.png" % [c, m.hero], Vector2(76, 60))
+		var info := label("", 13, SOFT)
+		var go_l := label("", 18, BROWN, head)
+		var go_c := cash("wc_" + c, 16, BROWN)
+		var go := press(row(8, [wide(go_l), go_c]), 46, GOLD, GOLD2, func(): main.travel(c), 14, 12)
+		var body := column(6, [row(8, [pic, wide(column(0, [label(m.name, 20, INK, head), _wrap(m.text, 12)]))]), info, go])
+		var card := PanelContainer.new()
+		card.custom_minimum_size = Vector2(250, 0)
+		var back := Button.new()
+		back.flat = true
+		back.focus_mode = Control.FOCUS_NONE
+		back.pressed.connect(pick.bind(c))
+		card.add_child(back)
+		card.add_child(body)
+		strip.add_child(card)
+		cards[c] = {"node": card, "info": info, "go": go, "go_l": go_l, "go_c": go_c}
+	var scroll := ScrollContainer.new()
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	var pad := MarginContainer.new()
+	for s in ["left", "right"]: pad.add_theme_constant_override("margin_" + s, 12)
+	pad.add_child(strip)
+	scroll.add_child(pad)
+	world_box.add_child(scroll)
+	w.cards = scroll
+	w.strip = strip
+	_refresh_world()
+	pick(Game.city, false)
+
+func close_world() -> void:
+	if not main.globe.on or main.flying: return
+	main.close_world()
+	if world_box: world_box.queue_free()
+	world_box = null
+	labels.visible = true
+
+func pick(c: String, tap := true) -> void:
+	if tap: sound("tap")
+	main.globe.look(c)
+	for k in cards:
+		var st := style(PAPER, 18, 12, 10)
+		st.border_color = GOLD if k == c else Color.WHITE
+		st.set_border_width_all(4)
+		cards[k].node.add_theme_stylebox_override("panel", st)
+	if is_instance_valid(w.get("cards")): w.cards.ensure_control_visible.call_deferred(cards[c].node)
+
+func _refresh_world() -> void:
+	var all := Game.stars()
+	w.stars.text = str(all)
+	w.stars_t.text = "star" if all == 1 else "stars"
+	for c in cards:
+		var m: Dictionary = Game.meta(c)
+		var q: Dictionary = cards[c]
+		var open := Game.is_open_city(c)
+		var been: bool = Game.w.cities.has(c)
+		var waiting := Game.waiting_in(c)
+		if open:
+			q.info.text = "%d of %d stars" % [Game.stars_in(c), m.order.size() * 5]
+			if been: q.info.text += ",  %s per second" % Game.fmt(Game.income_in(c) * (1.0 if c == Game.city else Game.data.offline.rate))
+		else: q.info.text = "Opens at %d stars. You have %d." % [m.stars, all]
+		q.go.disabled = c == Game.city or not open
+		q.go_l.text = "You are here" if c == Game.city else "Travel" if open else "%d more star%s" % [m.stars - all, "" if m.stars - all == 1 else "s"]
+		q.go_c.visible = open and c != Game.city and waiting >= 1
+		w["wc_" + c].text = "+" + Game.fmt(waiting)
+		pin_tags[c].small.text = "You are here" if c == Game.city else ("+%s bank notes" % Game.fmt(waiting) if been else "New city") if open else "Locked"
+		pin_tags[c].node.modulate.a = 1.0 if open else 0.7
+
+## Every frame while the globe is open: names over the cities, and the globe kept clear of the cards.
+func _world_frame() -> void:
+	if not world_box: return
+	var s: Vector2 = main.size()
+	var a := _inset()
+	var top := maxf(10, a.position.y)
+	var how: Control = w.how
+	how.reset_size()
+	how.position = Vector2((s.x - how.size.x) / 2, top + (52 if s.x < 620 else 0))
+	var sc: ScrollContainer = w.cards
+	var strip_w: float = w.strip.get_combined_minimum_size().x + 24
+	sc.custom_minimum_size = Vector2(minf(s.x, strip_w), w.strip.get_combined_minimum_size().y)
+	sc.reset_size()
+	sc.position = Vector2(maxf(0, (s.x - strip_w) / 2), w.dock.position.y - 6 - sc.size.y)
+	var hb := how.position.y + how.size.y
+	main.globe.lift = s.y / 2 - (hb + sc.position.y) / 2
+	main.globe.band = sc.position.y - hb
+	for c in pin_tags:
+		var t: Control = pin_tags[c].node
+		var p: Array = main.globe.spot(c)
+		t.visible = p[1] and p[0].y > hb + 30 and p[0].y < sc.position.y
+		t.reset_size()
+		t.position = (p[0] - Vector2(t.size.x / 2, t.size.y)).round()
+
+# ---- the curtain while a city is built ----
+## Drawn over everything and kept by Game, so it stays up while the scene is rebuilt. Returns the line for earnings.
+func curtain(c: String) -> Label:
+	var m: Dictionary = Game.meta(c)
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	layer.name = "Curtain"
+	var veil := ColorRect.new()
+	veil.color = RED
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var note := label("", 17, Color.WHITE, head)
+	var box := column(4, [label(m.name, 54, Color.WHITE, head), label(m.tagline, 18, Color("#ffe9c0")), note])
+	for l in box.get_children(): l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	veil.add_child(box)
+	layer.add_child(veil)
+	Game.add_child(layer)
+	veil.modulate.a = 0
+	veil.create_tween().tween_property(veil, "modulate:a", 1.0, 0.3)
+	return note
+
+func _lift_curtain() -> void:
+	var layer := Game.get_node_or_null("Curtain")
+	if not layer: return
+	layer.name = "Going"
+	sound("stage")
+	var veil: Control = layer.get_child(0)
+	var t := veil.create_tween()
+	t.tween_interval(0.6 if veil.get_child(0).get_child(2).text else 0.25)
+	t.tween_property(veil, "modulate:a", 0.0, 0.5)
+	t.tween_callback(layer.queue_free)
+
+# ---- tiny synth ----
+const NOTES := {"coin": [[988, 0.0, 0.09], [1319, 0.06, 0.16]], "up": [[523, 0.0, 0.14], [659, 0.05, 0.14], [784, 0.1, 0.14]], "tap": [[620, 0.0, 0.06]],
+	"stage": [[392, 0.0, 0.5], [523, 0.12, 0.5], [659, 0.24, 0.5], [784, 0.36, 0.5], [1047, 0.5, 0.5]],
+	"fly": [[262, 0.0, 0.5], [330, 0.16, 0.5], [392, 0.32, 0.5], [494, 0.48, 0.5], [587, 0.64, 0.5], [740, 0.8, 0.5]],
+	"vip": [[784, 0.0, 0.25], [988, 0.07, 0.25], [1175, 0.14, 0.25], [1568, 0.21, 0.25]]}
+var waves := {}
+func sound(n: String) -> void:
+	if muted or not main.shot.is_empty(): return
+	if not waves.has(n):
+		var total := 0.0
+		for q in NOTES[n]: total = maxf(total, q[1] + q[2])
+		var data := PackedByteArray()
+		data.resize(int(total * 22050) * 2)
+		for i in data.size() / 2:
+			var t := i / 22050.0
+			var v := 0.0
+			for q in NOTES[n]:
+				var a: float = t - q[1]
+				if a > 0 and a < q[2]: v += asin(sin(TAU * q[0] * a)) / (PI / 2) * minf(1, a * 100) * pow(0.001, a / q[2]) * 0.2
+			data.encode_s16(i * 2, int(clampf(v, -1, 1) * 32767))
+		var s := AudioStreamWAV.new()
+		s.format = AudioStreamWAV.FORMAT_16_BITS
+		s.mix_rate = 22050
+		s.data = data
+		waves[n] = s
+	player.stream = waves[n]
+	player.play()
