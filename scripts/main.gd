@@ -118,13 +118,21 @@ func mesh(model: String, parent: Node3D = self, cast := true, material: Material
 
 func _build_town() -> void:
 	for q in Game.data.statics: mesh(q.name, self, q.cast)
+	if Game.has_res("city_infill"): mesh("city_infill", self, true)
 	for q in Game.data.trees:
+		var kept: Array = []
+		for i in q.at.size() / 16:
+			var a: Array = q.at.slice(i * 16, i * 16 + 16)
+			if Game.city == "rome" and pow(pow(absf(a[12] - 2.0) / 162.0, 2.8) + pow(absf(a[14]) / 140.0, 2.8), 1.0 / 2.8) < 1.0:
+				continue   # clear meadow trees inside Rome's expanded urban skyline
+			kept.append(a)
+		if kept.is_empty(): continue
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = Game.res(q.name)
-		mm.instance_count = q.at.size() / 16
-		for i in mm.instance_count:
-			var a: Array = q.at.slice(i * 16, i * 16 + 16)
+		mm.instance_count = kept.size()
+		for i in kept.size():
+			var a: Array = kept[i]
 			mm.set_instance_transform(i, Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10])), Vector3(a[12], a[13], a[14])))
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
