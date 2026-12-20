@@ -61,7 +61,8 @@ class Place:
 	var t := 0.0
 	var adm := 0.0
 	var open := true
-	var fountain := false   # no queue: visitors walk up to the water, toss a coin and go
+	var fountain := false   # coin-tossing fountain (no flag on keeper)
+	var no_queue := false   # no queue: visitors walk straight in
 
 var list: Array[Person] = []
 var places := {}
@@ -117,6 +118,7 @@ func setup() -> void:
 		h.s = Game.site(id)
 		h.dir = Vector2(h.s.dir[0], h.s.dir[1])
 		h.fountain = Game.is_fountain(id)
+		h.no_queue = not Game.has_queue(id)
 		for p in h.s.slots: h.slots.append(Vector2(p[0], p[1]))
 		places[id] = h
 
@@ -212,7 +214,7 @@ func map(h: Place) -> Dictionary: return h.s.stages[maxi(1, look(h))]
 ## How many people an attraction holds right now, and how long its queue gets: scaled by time of day and public interest, none when closed.
 func _crowd() -> float: return minf(1.0, Game.busy() / 1.35) * Game.demand_scale()
 func cap_of(h: Place) -> int: return maxi(1, roundi(Game.data.group[look(h)] * crowd)) if Game.is_open(h.id) else 0
-func line_of(h: Place) -> int: return 0 if h.fountain else mini(h.slots.size(), maxi(1, roundi(mini(4 + look(h), h.slots.size()) * crowd))) if Game.is_open(h.id) else 0
+func line_of(h: Place) -> int: return 0 if h.no_queue else mini(h.slots.size(), maxi(1, roundi(mini(4 + look(h), h.slots.size()) * crowd))) if Game.is_open(h.id) else 0
 
 func spot_at(h: Place, i: int) -> Vector3:
 	var q: Array = map(h).spots[i]
@@ -406,7 +408,7 @@ func _think(p: Person, h: Place, t: float, dt: float) -> void:
 		match p.state:
 			"walk":
 				h.coming -= 1
-				if h.fountain:   # straight on along the old line to the water
+				if h.no_queue:   # straight on along the old line into the site
 					walk_in(p, h)
 					return
 				p.state = "queue"

@@ -163,7 +163,7 @@ func refresh(id: String) -> bool:
 	v.look = s
 	v.body.mesh = Game.res("%s_%d" % [id, s])
 	extras.set_spin(id, v.node, v.s.stages[s], s)
-	v.carpet.visible = s > 0 and not Game.is_fountain(id)   # a fountain has no queue to roll the carpet out for
+	v.carpet.visible = s > 0 and Game.has_queue(id)   # no queue, no red carpet
 	jets = []
 	flames = []
 	for k in Game.sites:
