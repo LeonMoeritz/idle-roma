@@ -277,7 +277,7 @@ func travel(c: String) -> void:
 	var note := ui.curtain(c)
 	await get_tree().create_timer(0.38).timeout
 	Game.travel(c)
-	if Game.away > 0: note.text = "+%s bank notes while you were away" % Game.fmt(Game.away)
+	if Game.away > 0: note.text = Game.t("+%s bank notes while you were away") % Game.fmt(Game.away)
 	Game.away = 0
 	get_tree().reload_current_scene()
 

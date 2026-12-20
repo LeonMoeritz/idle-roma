@@ -15,9 +15,10 @@ signal claimed(i: int)
 signal entered(city: String)
 signal tossed(id: String, coins: float)   # a visitor threw a coin into a fountain
 signal collected(id: String, coins: float)
+signal lang_changed
 
 const SAVE := "user://save.json"
-const SHARED := ["gems", "festa", "muted", "seen", "day"]   # the same in every city; coins stay local
+const SHARED := ["gems", "festa", "muted", "seen", "day", "lang"]   # the same in every city; coins stay local
 ## A sight earns its stars at these levels: none when it opens, five at the top.
 const STAR_LEVELS := [10, 25, 50, 100, 200]
 ## Fountains: no queue, visitors toss coins in. The coins wait in the water until you collect them,
@@ -29,6 +30,7 @@ const UNITS := ["", "K", "M", "B", "T", "aa", "ab", "ac", "ad", "ae", "af", "ag"
 var world: Dictionary              # rules shared by every city
 var cities: Dictionary             # a short summary of every city
 var data: Dictionary               # the city on screen, with the shared rules mixed in
+var de: Dictionary = {}            # German translations from data/de.json
 var city := "rome"
 var sites: Array[String] = []      # attractions of the city on screen, cheapest first
 var w := {}                        # the whole save
@@ -37,6 +39,8 @@ var tours := {}
 var away := 0.0                    # bank notes earned while away, to show once
 var away_for := 0.0
 var saving := true
+var lang: String:
+	get: return str(w.get("lang", "en"))
 
 # The city on screen, read and written as before the world map.
 var coins: float:
@@ -58,6 +62,7 @@ var guides: Dictionary:
 func _ready() -> void:
 	world = _json("res://data/world.json")
 	cities = _json("res://data/cities.json")
+	if FileAccess.file_exists("res://data/de.json"): de = _json("res://data/de.json")
 	_load()
 
 func _json(path: String) -> Dictionary: return JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -69,7 +74,7 @@ func has_res(name: String) -> bool: return ResourceLoader.exists("res://models/%
 func meta(c := city) -> Dictionary: return cities[c]
 
 # ---- saving ----
-func fresh_world() -> Dictionary: return {"v": 2, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "cities": {}}
+func fresh_world() -> Dictionary: return {"v": 2, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "lang": "en", "cities": {}}
 func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "projects": {}, "services": {}, "calls": 0, "quests": {}, "vips": 0, "pots": {}, "last": now()}
 
 func _load() -> void:
@@ -78,6 +83,7 @@ func _load() -> void:
 	if d is Dictionary and d.get("v") == 1:   # the first Godot version held Rome only
 		d = {"v": 2, "city": "rome", "gems": d.get("gems", 15), "day": d.get("day", w.day), "seen": true, "cities": {"rome": {"coins": d.get("coins", 20.0), "levels": d.get("levels", {}), "guides": d.get("guides", {}), "last": d.get("last", now())}}}
 	if d is Dictionary and d.get("v") == 2: w.merge(d, true)
+	if w.get("lang", "en") not in ["en", "de"]: w.lang = "en"
 	if not cities.has(w.city): w.city = "rome"
 	enter(w.city)
 
@@ -332,11 +338,60 @@ func tick(dt: float) -> void:
 		if w.festa == 0: festa_ended.emit()
 
 # ---- words ----
+func set_lang(code: String) -> void:
+	if code not in ["en", "de"] or lang == code: return
+	w.lang = code
+	save()
+	lang_changed.emit()
+
+func t(key: String) -> String:
+	return str(de.get("ui", {}).get(key, key)) if lang == "de" else key
+
+func _t_city(c := city) -> Dictionary:
+	return de.get("cities", {}).get(c, {}) if lang == "de" else {}
+
+func city_name(c := city) -> String: return str(_t_city(c).get("name", meta(c).name))
+func city_tagline(c := city) -> String: return str(_t_city(c).get("tagline", meta(c).tagline))
+func city_text(c := city) -> String: return str(_t_city(c).get("text", meta(c).text))
+
+func stage_name(i: int, c := city) -> String:
+	var list: Array = _t_city(c).get("stages", [])
+	return str(list[i]) if i < list.size() else str(meta(c).stages[i])
+
+func site_name(id: String) -> String:
+	return str(_t_city().get("sites", {}).get(id, {}).get("name", site(id).name))
+
+func site_fact(id: String) -> String:
+	return str(_t_city().get("sites", {}).get(id, {}).get("fact", site(id).fact))
+
+func project_name(p: Dictionary) -> String:
+	return str(_t_city().get("projects", {}).get(p.id, {}).get("name", p.name))
+
+func project_text(p: Dictionary) -> String:
+	return str(_t_city().get("projects", {}).get(p.id, {}).get("text", p.text))
+
+func service_text(id: String, field: String, fallback: String) -> String:
+	if lang != "de": return fallback
+	return str(de.get("world", {}).get("services", {}).get(id, {}).get(field, fallback))
+
+func goal_text(txt: String) -> String:
+	return str(_t_city().get("goals", {}).get(txt, txt))
+
+func vip_name(cap := false) -> String:
+	var k := "cap" if cap else "name"
+	return str(_t_city().get("vip", {}).get(k, data.vip[k]))
+
+func bubble_lines(kind: String) -> Array:
+	if lang == "de":
+		if kind == "queue": return de.get("world", {}).get("queue", data.queue)
+		return _t_city().get(kind, data.city[kind])
+	return data.queue if kind == "queue" else data.city[kind]
+
 func fmt(n: float) -> String:
 	if n < 1000: return "%.1f" % n if n < 10 and fmod(n, 1) > 0.05 else str(floori(n))
 	var u := mini(UNITS.size() - 1, floori(log(n) / log(1000) + 1e-9)); var v := n / pow(1000, u)
 	return (str(floori(v)) if v >= 100 else str(floorf(v * 10) / 10) if v >= 10 else str(floorf(v * 100) / 100)).trim_suffix(".0") + UNITS[u]
 func fmt_time(sec: float) -> String:
-	var t := ceili(sec); var h := t / 3600; var m := (t / 60) % 60
-	return "%dh %dm" % [h, m] if h else "%dm %02ds" % [m, t % 60] if m else "%ds" % t
+	var s_int := ceili(sec); var h := s_int / 3600; var m := (s_int / 60) % 60
+	return t("%dh %dm") % [h, m] if h else t("%dm %02ds") % [m, s_int % 60] if m else t("%ds") % s_int
 func clock_text(h: float) -> String: return "%d:00" % (int(h) % 24)

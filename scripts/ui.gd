@@ -70,6 +70,7 @@ func _ready() -> void:
 	_make_top()
 	add_child(player)
 	muted = Game.w.muted
+	Game.lang_changed.connect(_apply_lang)
 	if Game.away > 0: show_panel("away")
 	_lift_curtain()
 	get_window().size_changed.connect(_layout)
@@ -186,7 +187,9 @@ func _make_top() -> void:
 	w.party_t = label("", 17, BROWN, head)
 	w.party = panel(GOLD, 18, 9, 4, [row(5, [icon("festa", 26), w.party_t])])
 	# over the map: the famous guest, and whatever the city services are dealing with
-	w.vip = press(row(4, [icon("star", 20), label(Game.data.vip.cap, 15, BROWN, head)]), 34, GOLD, GOLD2, func(): main.greet_vip(), 17, 10)
+	var vip_l := label(Game.vip_name(true), 15, BROWN, head)
+	w.vip_label = vip_l
+	w.vip = press(row(4, [icon("star", 20), vip_l]), 34, GOLD, GOLD2, func(): main.greet_vip(), 17, 10)
 	w.alert = press(w_alert_pic(), 44, Color.WHITE, Color("#cf2b34"), func():
 		tab = "services"
 		close_world()
@@ -202,13 +205,24 @@ const DOCK := [["list", "temple", "Sights"], ["projects", "crane", "Build"], ["w
 var tab := "projects"   # Build: projects or services
 var dock := {}
 
+func _dock_text(id: String, fallback: String) -> String:
+	return Game.t("dock_" + id) if Game.lang == "de" else fallback
+
+func _apply_lang() -> void:
+	if is_instance_valid(w.get("vip_label")): w.vip_label.text = Game.vip_name(true)
+	for q in DOCK:
+		if dock.has(q[0]): dock[q[0]].label.text = _dock_text(q[0], q[2])
+	if sheet: render()
+	if main.globe.on: _refresh_world()
+
 func _make_dock() -> void:
 	var bar := HBoxContainer.new()
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	for q in DOCK:
 		var pic := picture("res://icons/%s_s.svg" % q[1], Vector2(58, 58))
-		var tag := panel(NIGHT, 9, 9, 1, [label(q[2], 13, Color.WHITE)])
+		var tag_l := label(_dock_text(q[0], q[2]), 13, Color.WHITE)
+		var tag := panel(NIGHT, 9, 9, 1, [tag_l])
 		tag.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		var c := column(-5, [pic, tag])
 		c.alignment = BoxContainer.ALIGNMENT_END
@@ -240,7 +254,7 @@ func _make_dock() -> void:
 			if mode == q[0]: close()
 			else: show_panel(q[0]))
 		bar.add_child(b)
-		dock[q[0]] = {"button": b, "tag": tag, "badge": badge, "n": n, "pic": pic, "name": q[2]}
+		dock[q[0]] = {"button": b, "tag": tag, "label": tag_l, "badge": badge, "n": n, "pic": pic, "name": q[2]}
 	w.dock = bar
 	root.add_child(bar)
 
@@ -418,7 +432,7 @@ func _talk(dt: float) -> void:
 			if who.is_empty(): continue
 			b.p = who.pick_random()
 			b.next = 3.2
-			var lines: Array = Game.data.city.guides if b.p.state == "guide" else Game.data.queue if b.p.state == "queue" else Game.data.city.tourists
+			var lines: Array = Game.bubble_lines("guides" if b.p.state == "guide" else "queue" if b.p.state == "queue" else "tourists")
 			b.label.text = lines.pick_random()
 		if b.p: _put(b.node, b.p.pos + Vector3.UP * 1.75 * b.p.size, Vector2(0.5, 1.3))
 
@@ -459,7 +473,7 @@ func render() -> void:
 	if sheet: sheet.queue_free()
 	var x := press(label("×", 30, Color.WHITE, head), 40, Color.TRANSPARENT, Color.TRANSPARENT, close, 0, 12)
 	x.custom_minimum_size.x = 44
-	var title: String = {"land": Game.site(land).name if land else "", "settings": "Settings", "away": "Welcome back", "list": "Sights", "projects": "Build", "festa": "Festa", "goals": "Goals"}[mode]
+	var title: String = {"land": Game.site_name(land) if land else "", "settings": Game.t("Settings"), "away": Game.t("Welcome back"), "list": Game.t("Sights"), "projects": Game.t("Build"), "festa": Game.t("Festa"), "goals": Game.t("Goals")}[mode]
 	var bar := PanelContainer.new()
 	var st := style(RED, 0, 16, 2, RED2, 4)
 	st.corner_radius_top_left = 15; st.corner_radius_top_right = 15
@@ -490,12 +504,12 @@ func render() -> void:
 	get_tree().process_frame.connect(_layout, CONNECT_ONE_SHOT)   # again once wrapped text knows its height
 
 func _p_away() -> Control:
-	var t := label("The ticket booths kept working at half pace while you were away.", 16)
+	var t := label(Game.t("The ticket booths kept working at half pace while you were away."), 16)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var c := cash("earned", 30, Color("#7d2f86"))
 	w.earned.text = "+" + Game.fmt(Game.away)
 	c.alignment = BoxContainer.ALIGNMENT_CENTER
-	return column(10, [t, c, press(label("Back to Rome", 21, BROWN, head), 56, GOLD, GOLD2, close)])
+	return column(10, [t, c, press(label(Game.t("Back to %s") % Game.city_name(), 21, BROWN, head), 56, GOLD, GOLD2, close)])
 
 func _p_land() -> Control:
 	var s: Dictionary = Game.site(land)
@@ -505,18 +519,18 @@ func _p_land() -> Control:
 		var pic := picture("res://icons/%s_%s_%d.png" % [Game.city, land, i + 1], Vector2(0, 54))
 		if i > st: pic.modulate = Color(0, 0, 0, 0.22)
 		elif i == st: pic.modulate.a = 0.8
-		var a := label(Game.data.city.stages[i], 14, INK, head)
-		var b := label("Level %d" % Game.data.stageLevels[i], 12, SOFT)
+		var a := label(Game.stage_name(i), 14, INK, head)
+		var b := label(Game.t("Level %d") % Game.data.stageLevels[i], 12, SOFT)
 		for l in [a, b]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var card := panel(Color("#ffe184") if i + 1 == st else SAND, 11, 2, 4, [column(0, [pic, a, b])])
 		card.size_flags_stretch_ratio = 1
 		strip.add_child(wide(card))
-	var fact := label(s.fact, 14, SOFT)
+	var fact := label(Game.site_fact(land), 14, SOFT)
 	fact.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not st:
 		var price := cash("price", 23, BROWN)
 		w.price.text = Game.fmt(s.unlock)
-		w.unlock = press(row(8, [wide(label("Open this attraction", 21, BROWN, head)), price]), 56, GOLD, GOLD2, func(): Game.unlock(land))
+		w.unlock = press(row(8, [wide(label(Game.t("Open this attraction"), 21, BROWN, head)), price]), 56, GOLD, GOLD2, func(): Game.unlock(land))
 		return column(9, [fact, strip, w.unlock])
 	w.lv = label("", 21, INK, head)
 	w.bar = ProgressBar.new()
@@ -531,7 +545,7 @@ func _p_land() -> Control:
 	w.tour = label("", 18, INK, head)
 	var stats := row(6, [])
 	var fountain := Game.is_fountain(land)
-	for q in [["Per coin" if fountain else "Per tour", cash("per", 18)], ["Coin every" if fountain else "Tour time", w.tour], ["Per second", cash("ps", 18)]]:
+	for q in [[Game.t("Per coin" if fountain else "Per tour"), cash("per", 18)], [Game.t("Coin every" if fountain else "Tour time"), w.tour], [Game.t("Per second"), cash("ps", 18)]]:
 		var c := panel(SAND, 11, 9, 4, [column(0, [label(q[0], 13, SOFT), q[1]])])
 		c.size_flags_stretch_ratio = 1
 		c.custom_minimum_size.x = 100
@@ -546,18 +560,18 @@ func _p_land() -> Control:
 	w.pstars = []
 	for i in 5: w.pstars.append(icon("star", 24))
 	w.pnext = label("", 14, SOFT)
-	var kids := [row(12, [w.lv, wide(w.bar)]), w.goal, row(2, w.pstars + [Control.new(), w.pnext]), strip, stats, row(7, [w.oh_icon, w.oh]), _segments([["1", "x1"], ["10", "x10"], ["next", "Next look"], ["max", "Max"]], buy, func(v):
+	var kids := [row(12, [w.lv, wide(w.bar)]), w.goal, row(2, w.pstars + [Control.new(), w.pnext]), strip, stats, row(7, [w.oh_icon, w.oh]), _segments([["1", Game.t("x1")], ["10", Game.t("x10")], ["next", Game.t("Next look")], ["max", Game.t("Max")]], buy, func(v):
 		buy = v
 		sound("tap")
 		render()), w.buy]
 	if fountain and not Game.guides.has(land):
 		w.potn = label("", 13, SOFT)
-		w.collect = press(row(8, [icon("cash", 34), wide(column(-3, [label("Collect the coins", 17, BROWN, head), w.potn])), cash("pot", 20, BROWN)]), 56, GOLD, GOLD2, func(): Game.collect(land))
+		w.collect = press(row(8, [icon("cash", 34), wide(column(-3, [label(Game.t("Collect the coins"), 17, BROWN, head), w.potn])), cash("pot", 20, BROWN)]), 56, GOLD, GOLD2, func(): Game.collect(land))
 		kids.insert(4, w.collect)
 	if Game.guides.has(land):
-		kids.append(row(10, [icon("guide", 36), _wrap(("%s collects the coins for you." if fountain else "%s leads the tours here. Twice the speed.") % s.guideName, 14, INK)]))
+		kids.append(row(10, [icon("guide", 36), _wrap(Game.t("%s collects the coins for you." if fountain else "%s leads the tours here. Twice the speed.") % s.guideName, 14, INK)]))
 	else:
-		w.hire = press(row(8, [icon("guide", 36), wide(column(-3, [label("Hire " + s.guideName, 15), label("Collects the coins for you" if fountain else "Tours run twice as fast", 13, SOFT)])), cash("guide", 18)]), 50, Color("#f6dfb4"), Color("#f6dfb4"), func(): Game.hire(land))
+		w.hire = press(row(8, [icon("guide", 36), wide(column(-3, [label(Game.t("Hire %s") % s.guideName, 15), label(Game.t("Collects the coins for you" if fountain else "Tours run twice as fast"), 13, SOFT)])), cash("guide", 18)]), 50, Color("#f6dfb4"), Color("#f6dfb4"), func(): Game.hire(land))
 		w.guide.text = Game.fmt(s.guide)
 		kids.append(w.hire)
 	return column(8, kids)
@@ -576,35 +590,39 @@ func _segments(list: Array, on: String, pick: Callable) -> Control:
 func _line(t: String, action: Callable, color := Color("#f6dfb4")) -> Button: return press(label(t, 15), 46, color, color, action)
 
 func _p_settings() -> Control:
-	var help := label("Drag to move, pinch to zoom, twist two fingers to turn the map." if DisplayServer.is_touchscreen_available() else "Drag to move, scroll to zoom. Turn the map with a right-click drag, or Q and E.", 14, SOFT)
+	var help := label(Game.t("Drag to move, pinch to zoom, twist two fingers to turn the map." if DisplayServer.is_touchscreen_available() else "Drag to move, scroll to zoom. Turn the map with a right-click drag, or Q and E."), 14, SOFT)
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var tools := [help,
-		_line("Sound: %s" % ("off" if muted else "on"), func(): muted = not muted; Game.w.muted = muted; sound("tap"); render()),
-		_line("Frame rate: %s" % ("shown" if show_fps else "hidden"), func(): show_fps = not show_fps; render()),
-		label("Sharpness of the city (lower is faster)", 14, SOFT),
-		_segments([["1", "Full"], ["0.75", "75%"], ["0.5", "50%"]], str(get_viewport().scaling_3d_scale).trim_suffix(".0"), func(v):
+		label(Game.t("Language"), 14, SOFT),
+		_segments([["en", "English"], ["de", "Deutsch"]], Game.lang, func(v):
+			sound("tap")
+			Game.set_lang(v)),
+		_line(Game.t("Sound: off" if muted else "Sound: on"), func(): muted = not muted; Game.w.muted = muted; sound("tap"); render()),
+		_line(Game.t("Frame rate: shown" if show_fps else "Frame rate: hidden"), func(): show_fps = not show_fps; render()),
+		label(Game.t("Sharpness of the city (lower is faster)"), 14, SOFT),
+		_segments([["1", Game.t("Full")], ["0.75", "75%"], ["0.5", "50%"]], str(get_viewport().scaling_3d_scale).trim_suffix(".0"), func(v):
 			get_viewport().scaling_3d_scale = float(v)
 			sound("tap")
 			render()),
-		label("Prototype tools", 19, RED2, head), label("Look at both attractions at a given stage", 14, SOFT),
-		_segments([["0", "Off"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"]], str(main.preview), func(v):
+		label(Game.t("Prototype tools"), 19, RED2, head), label(Game.t("Look at both attractions at a given stage"), 14, SOFT),
+		_segments([["0", Game.t("Off")], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"]], str(main.preview), func(v):
 			main.set_preview(int(v))
 			render()),
-		label("Time of day", 14, SOFT),
-		_segments([["6", "Dawn"], ["12", "Noon"], ["18.3", "Sunset"], ["21", "Evening"], ["1", "Night"]], "", func(v):
+		label(Game.t("Time of day"), 14, SOFT),
+		_segments([["6", Game.t("Dawn")], ["12", Game.t("Noon")], ["18.3", Game.t("Sunset")], ["21", Game.t("Evening")], ["1", Game.t("Night")]], "", func(v):
 			Game.day = float(v) * 30
 			sound("tap")),
-		_line("Add an hour of income", func():
+		_line(Game.t("Add an hour of income"), func():
 			Game.earn(maxf(1000, Game.income_in(Game.city) * 3600))
 			sound("coin")),
-		_line("Add 50 gems", func():
+		_line(Game.t("Add 50 gems"), func():
 			Game.w.gems += 50
 			sound("vip")),
-		_line("Every city is open" if Game.w.openAll else "Open every city", func():
+		_line(Game.t("Every city is open" if Game.w.openAll else "Open every city"), func():
 			Game.w.openAll = true
 			sound("vip")
 			render()),
-		_line("Tap again to erase all progress" if sure else "Start over", func():
+		_line(Game.t("Tap again to erase all progress" if sure else "Start over"), func():
 			if not sure:
 				sure = true
 				render()
@@ -623,11 +641,11 @@ func _p_list() -> Control:
 		var info := label("", 13, SOFT)
 		w["ll_" + id] = info
 		var right: Control
-		if lv: right = column(-4, [cash("lr_" + id, 18), label("per second", 12, SOFT)])
+		if lv: right = column(-4, [cash("lr_" + id, 18), label(Game.t("per second"), 12, SOFT)])
 		else:
 			right = cash("lu_" + id, 18)
 			w["lu_" + id].text = Game.fmt(s.unlock)
-		rows.add_child(press(row(10, [pic, wide(column(-2, [label(s.name, 17, INK, head), info])), right]), 68, SAND, SAND, open.bind(id), 14, 8))
+		rows.add_child(press(row(10, [pic, wide(column(-2, [label(Game.site_name(id), 17, INK, head), info])), right]), 68, SAND, SAND, open.bind(id), 14, 8))
 	return rows
 
 func _wrap(t: String, size := 13, color := SOFT) -> Label:
@@ -649,7 +667,7 @@ func _item(pic: String, title: String, text: Control, right: Control) -> Control
 	return panel(SAND, 14, 10, 8, [row(10, [icon(pic, 40), wide(column(0, [label(title, 17, INK, head), text])), right])])
 
 func _p_projects() -> Control:
-	var tabs := _segments([["projects", "Projects"], ["services", "Services"]], tab, func(v):
+	var tabs := _segments([["projects", Game.t("Projects")], ["services", Game.t("Services")]], tab, func(v):
 		tab = v
 		sound("tap")
 		render())
@@ -657,8 +675,8 @@ func _p_projects() -> Control:
 	if tab == "projects":
 		for p in Game.data.city.projects:
 			var done := Game.has_project(p.id)
-			var right: Control = label("Built", 16, Color("#35a05a"), head) if done else _mini("pc_" + p.id, p.cost, func(): Game.build(p.id))
-			rows.add_child(_item(p.icon, p.name, _wrap("%s All income x%s." % [p.text, str(p.mult)]), right))
+			var right: Control = label(Game.t("Built"), 16, Color("#35a05a"), head) if done else _mini("pc_" + p.id, p.cost, func(): Game.build(p.id))
+			rows.add_child(_item(p.icon, Game.project_name(p), _wrap(Game.t("%s All income x%s.") % [Game.project_text(p), str(p.mult)]), right))
 		return rows
 	var call := _line("", func():
 		var j: Dictionary = main.services.job
@@ -677,27 +695,28 @@ func _p_projects() -> Control:
 	for v in Game.world.services:
 		var lv := Game.service(v.id)
 		var g: int = sv.gems[lv]
-		var text := "Level %d, %d gem%s per call." % [lv, g, "" if g == 1 else "s"]
+		var txt := Game.t("Level %d, %d gem per call." if g == 1 else "Level %d, %d gems per call.") % [lv, g]
 		if lv < sv.max:
 			var n := lv + 1
-			text += "\nNext: " + ("%d gems per call" % sv.gems[n] if sv.gems[n] > g else "bigger station" if sv.looks.has(n) else "faster crew")
-		var right: Control = label("Max", 16, Color("#35a05a"), head) if lv >= sv.max else _mini("sc_" + v.id, Game.service_cost(v.id), func(): Game.improve(v.id))
-		rows.add_child(_item(v.id, v.name, _wrap(text), right))
-	rows.add_child(_wrap("Each call earns gems once it is dealt with. Higher levels are quicker on the scene."))
+			var ng: int = sv.gems[n]
+			txt += "\n" + Game.t("Next: ") + (Game.t("%d gem per call" if ng == 1 else "%d gems per call") % ng if ng > g else Game.t("bigger station") if sv.looks.has(n) else Game.t("faster crew"))
+		var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), head) if lv >= sv.max else _mini("sc_" + v.id, Game.service_cost(v.id), func(): Game.improve(v.id))
+		rows.add_child(_item(v.id, Game.service_text(v.id, "name", v.name), _wrap(txt), right))
+	rows.add_child(_wrap(Game.t("Each call earns gems once it is dealt with. Higher levels are quicker on the scene.")))
 	return rows
 
 func _p_festa() -> Control:
 	var f: Dictionary = Game.data.festa
-	var top := panel(SAND, 14, 12, 10, [row(12, [icon("festa", 52), _wrap("Throw a street party and every attraction earns double. Parties stack up to %d minutes." % (f.max / 60), 15, INK)])])
+	var top := panel(SAND, 14, 12, 10, [row(12, [icon("festa", 52), _wrap(Game.t("Throw a street party and every attraction earns double. Parties stack up to %d minutes.") % (f.max / 60), 15, INK)])])
 	w.fl = label("", 19, INK, head)
 	w.fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var go := press(row(8, [wide(label("Add %d minutes" % (f.seconds / 60), 21, BROWN, head)), icon("gem", 30), label(str(int(f.gems)), 21, BROWN, head)]), 56, GOLD, GOLD2, func(): Game.start_festa())
+	var go := press(row(8, [wide(label(Game.t("Add %d minutes") % (f.seconds / 60), 21, BROWN, head)), icon("gem", 30), label(str(int(f.gems)), 21, BROWN, head)]), 56, GOLD, GOLD2, func(): Game.start_festa())
 	w.fb = go
-	return column(10, [top, w.fl, go, _wrap("Gems come from goals, city services and %s, who strolls through town every minute or two." % Game.data.vip.name)])
+	return column(10, [top, w.fl, go, _wrap(Game.t("Gems come from goals, city services and %s, who strolls through town every minute or two.") % Game.vip_name())])
 
 func _p_goals() -> Control:
 	var list := Game.open_goals()
-	if list.is_empty(): return column(8, [_wrap("Every goal reached. %s is yours." % Game.data.city.name, 15, INK)])
+	if list.is_empty(): return column(8, [_wrap(Game.t("Every goal reached. %s is yours.") % Game.city_name(), 15, INK)])
 	var rows := column(8, [])
 	for o in list:
 		var bar := ProgressBar.new()
@@ -714,8 +733,8 @@ func _p_goals() -> Control:
 				sound("vip")
 				render(), true)
 		w["qc_%d" % o.i] = b
-		rows.add_child(panel(SAND, 14, 12, 9, [row(10, [wide(column(4, [_wrap(o.q.text, 16, INK), bar, w["qt_%d" % o.i]])), b])]))
-	rows.add_child(_wrap("%d of %d goals reached" % [Game.s.quests.size(), Game.data.city.goals.size()]))
+		rows.add_child(panel(SAND, 14, 12, 9, [row(10, [wide(column(4, [_wrap(Game.goal_text(o.q.text), 16, INK), bar, w["qt_%d" % o.i]])), b])]))
+	rows.add_child(_wrap(Game.t("%d of %d goals reached") % [Game.s.quests.size(), Game.data.city.goals.size()]))
 	return rows
 
 ## Five times a second.
@@ -756,23 +775,25 @@ func refresh() -> void:
 		if not j.is_empty():
 			var v: Dictionary = Game.service_info(j.id)
 			w.call_pic.texture = load("res://icons/%s.svg" % j.id)
-			w.call_n.text = v.event
-			w.call_t.text = v.busy if j.post.state == "work" else v.going
+			w.call_n.text = Game.service_text(j.id, "event", v.event)
+			w.call_t.text = Game.service_text(j.id, "busy", v.busy) if j.post.state == "work" else Game.service_text(j.id, "going", v.going)
 	if mode == "festa":
 		var f: Dictionary = Game.data.festa
-		w.fl.text = "Party on for " + Game.fmt_time(Game.w.festa) if Game.w.festa > 0 else "No party right now"
+		w.fl.text = Game.t("Party on for %s") % Game.fmt_time(Game.w.festa) if Game.w.festa > 0 else Game.t("No party right now")
 		w.fb.disabled = Game.gems < f.gems or Game.w.festa + f.seconds > f.max + 1
 	if mode == "goals":
 		for o in Game.open_goals():
 			if not w.has("qb_%d" % o.i): continue
 			w["qb_%d" % o.i].value = float(o.have) / o.want
-			w["qt_%d" % o.i].text = "%s of %s" % [Game.fmt(o.have), Game.fmt(o.want)]
+			w["qt_%d" % o.i].text = Game.t("%s of %s") % [Game.fmt(o.have), Game.fmt(o.want)]
 			w["qc_%d" % o.i].disabled = not o.done
 	if mode == "list":
 		for id in Game.sites:
 			var s: Dictionary = Game.site(id)
 			var l := Game.lv(id)
-			w["ll_" + id].text = "Not open yet" if not l else "Level %d, %d star%s, %s" % [l, Game.site_stars(id), "" if Game.site_stars(id) == 1 else "s", "always open" if not s.has("hours") else "open until " + Game.clock_text(s.hours[1]) if Game.is_open(id) else "opens at " + Game.clock_text(s.hours[0])]
+			var st_n := Game.site_stars(id)
+			var open_s := Game.t("always open") if not s.has("hours") else Game.t("open until %s") % Game.clock_text(s.hours[1]) if Game.is_open(id) else Game.t("opens at %s") % Game.clock_text(s.hours[0])
+			w["ll_" + id].text = Game.t("Not open yet") if not l else Game.t("Level %d, %d star, %s" if st_n == 1 else "Level %d, %d stars, %s") % [l, st_n, open_s]
 			if l: w["lr_" + id].text = Game.fmt(Game.rate(id))
 		return
 	if mode != "land": return
@@ -785,25 +806,25 @@ func refresh() -> void:
 	var from: int = lv / 50 * 50 if lv >= 100 else int(Game.data.stageLevels[st - 1])
 	var n := Game.amount(land, buy)
 	var c := Game.cost(land, n)
-	w.lv.text = "Level %d" % lv
+	w.lv.text = Game.t("Level %d") % lv
 	var stars := Game.site_stars(land)
 	for i in 5: w.pstars[i].modulate = Color.WHITE if i < stars else Color(0.5, 0.4, 0.35, 0.3)
-	w.pnext.text = "  All five stars" if stars >= 5 else "  Next star at level %d" % Game.next_star(lv)
+	w.pnext.text = Game.t("  All five stars") if stars >= 5 else Game.t("  Next star at level %d") % Game.next_star(lv)
 	if w.has("collect") and is_instance_valid(w.collect) and Game.is_fountain(land) and not Game.guides.has(land):
 		w.pot.text = Game.fmt(Game.pot(land))
-		w.potn.text = "The water is full" if Game.pot(land) >= Game.pot_cap(land) * 0.999 else "Holds up to " + Game.fmt(Game.pot_cap(land))
+		w.potn.text = Game.t("The water is full") if Game.pot(land) >= Game.pot_cap(land) * 0.999 else Game.t("Holds up to %s") % Game.fmt(Game.pot_cap(land))
 		w.collect.disabled = Game.pot(land) < 1
-	w.goal.text = "x2 income at %d" % nx if lv >= 100 else "%s at %d, income x%d" % [Game.data.city.stages[st], nx, Game.data.stageMult[st]]
+	w.goal.text = Game.t("x2 income at %d") % nx if lv >= 100 else Game.t("%s at %d, income x%d") % [Game.stage_name(st), nx, Game.data.stageMult[st]]
 	w.bar.value = float(lv - from) / (nx - from)
 	w.per.text = Game.fmt(Game.payout(land))
 	w.tour.text = "%ss" % str(Game.tour_time(land)).trim_suffix(".0")
 	w.ps.text = Game.fmt(Game.rate(land))
 	var s: Dictionary = Game.site(land)
 	var on := Game.is_open(land)
-	w.oh.text = "Open day and night" if not s.has("hours") else "Open until " + Game.clock_text(s.hours[1]) if on else "Closed, opens at " + Game.clock_text(s.hours[0])
+	w.oh.text = Game.t("Open day and night") if not s.has("hours") else Game.t("Open until %s") % Game.clock_text(s.hours[1]) if on else Game.t("Closed, opens at %s") % Game.clock_text(s.hours[0])
 	w.oh_icon.texture = load("res://icons/%s.svg" % ("sun" if on else "moon"))
-	w.next.text = "Upgrade +%d" % n
-	w.gain.text = "+%s per second" % Game.fmt((Game.payout(land, lv + n) - Game.payout(land)) / Game.tour_time(land))
+	w.next.text = Game.t("Upgrade +%d") % n
+	w.gain.text = Game.t("+%s per second") % Game.fmt((Game.payout(land, lv + n) - Game.payout(land)) / Game.tour_time(land))
 	w.cost.text = Game.fmt(c)
 	w.buy.disabled = Game.coins < c
 	if not Game.guides.has(land): w.hire.disabled = Game.coins < s.guide
@@ -829,7 +850,8 @@ func open_world() -> void:
 	root.move_child(world_box, labels.get_index() + 1)   # under the counters and the bottom bar
 	w.stars = label("", 26, Color.WHITE, head)
 	w.stars_t = label("", 16, Color.WHITE, head)
-	var how := label("Sights earn stars at levels 10, 25, 50, 100 and 200. Stars open new cities and raise income everywhere.", 13, Color("#ffe9c0"))
+	var how := label(Game.t("Sights earn stars at levels 10, 25, 50, 100 and 200. Stars open new cities and raise income everywhere."), 13, Color("#ffe9c0"))
+	w.how_l = how
 	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	how.custom_minimum_size.x = 260
@@ -845,19 +867,21 @@ func open_world() -> void:
 	for c in order:
 		var m: Dictionary = Game.meta(c)
 		var small := label("", 12, Color("#ffe9c0"))
-		var name := label(m.name, 17, Color.WHITE, head)
+		var name := label(Game.city_name(c), 17, Color.WHITE, head)
 		for l in [name, small]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var tag := press(column(-3, [name, small]), 44, NIGHT, NIGHT, pick.bind(c), 16, 12)
 		tag.custom_minimum_size.x = 110
 		world_box.add_child(tag)
-		pin_tags[c] = {"node": tag, "small": small}
+		pin_tags[c] = {"node": tag, "name": name, "small": small}
 		# the card below
 		var pic := picture("res://icons/%s_%s_5.png" % [c, m.hero], Vector2(76, 60))
 		var info := label("", 13, SOFT)
 		var go_l := label("", 18, BROWN, head)
 		var go_c := cash("wc_" + c, 16, BROWN)
 		var go := press(row(8, [wide(go_l), go_c]), 46, GOLD, GOLD2, func(): main.travel(c), 14, 12)
-		var body := column(6, [row(8, [pic, wide(column(0, [label(m.name, 20, INK, head), _wrap(m.text, 12)]))]), info, go])
+		var title_l := label(Game.city_name(c), 20, INK, head)
+		var desc_l := _wrap(Game.city_text(c), 12)
+		var body := column(6, [row(8, [pic, wide(column(0, [title_l, desc_l]))]), info, go])
 		var card := PanelContainer.new()
 		card.custom_minimum_size = Vector2(250, 0)
 		var back := Button.new()
@@ -867,7 +891,7 @@ func open_world() -> void:
 		card.add_child(back)
 		card.add_child(body)
 		strip.add_child(card)
-		cards[c] = {"node": card, "info": info, "go": go, "go_l": go_l, "go_c": go_c}
+		cards[c] = {"node": card, "title": title_l, "desc": desc_l, "info": info, "go": go, "go_l": go_l, "go_c": go_c}
 	var scroll := ScrollContainer.new()
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
@@ -901,22 +925,27 @@ func pick(c: String, tap := true) -> void:
 func _refresh_world() -> void:
 	var all := Game.stars()
 	w.stars.text = str(all)
-	w.stars_t.text = "star" if all == 1 else "stars"
+	w.stars_t.text = Game.t("star" if all == 1 else "stars")
+	if is_instance_valid(w.get("how_l")): w.how_l.text = Game.t("Sights earn stars at levels 10, 25, 50, 100 and 200. Stars open new cities and raise income everywhere.")
 	for c in cards:
 		var m: Dictionary = Game.meta(c)
 		var q: Dictionary = cards[c]
+		q.title.text = Game.city_name(c)
+		q.desc.text = Game.city_text(c)
+		pin_tags[c].name.text = Game.city_name(c)
 		var open := Game.is_open_city(c)
 		var been: bool = Game.w.cities.has(c)
 		var waiting := Game.waiting_in(c)
 		if open:
-			q.info.text = "%d of %d stars" % [Game.stars_in(c), m.order.size() * 5]
-			if been: q.info.text += ",  %s per second" % Game.fmt(Game.income_in(c) * (1.0 if c == Game.city else Game.data.offline.rate))
-		else: q.info.text = "Opens at %d stars. You have %d." % [m.stars, all]
+			q.info.text = Game.t("%d of %d stars") % [Game.stars_in(c), m.order.size() * 5]
+			if been: q.info.text += Game.t(",  %s per second") % Game.fmt(Game.income_in(c) * (1.0 if c == Game.city else Game.data.offline.rate))
+		else: q.info.text = Game.t("Opens at %d stars. You have %d.") % [m.stars, all]
 		q.go.disabled = c == Game.city or not open
-		q.go_l.text = "You are here" if c == Game.city else "Travel" if open else "%d more star%s" % [m.stars - all, "" if m.stars - all == 1 else "s"]
+		var need: int = int(m.stars) - all
+		q.go_l.text = Game.t("You are here") if c == Game.city else Game.t("Travel") if open else Game.t("%d more star" if need == 1 else "%d more stars") % need
 		q.go_c.visible = open and c != Game.city and waiting >= 1
 		w["wc_" + c].text = "+" + Game.fmt(waiting)
-		pin_tags[c].small.text = "You are here" if c == Game.city else ("+%s bank notes" % Game.fmt(waiting) if been else "New city") if open else "Locked"
+		pin_tags[c].small.text = Game.t("You are here") if c == Game.city else (Game.t("+%s bank notes") % Game.fmt(waiting) if been else Game.t("New city")) if open else Game.t("Locked")
 		pin_tags[c].node.modulate.a = 1.0 if open else 0.7
 
 ## Every frame while the globe is open: names over the cities, and the globe kept clear of the cards.
@@ -946,7 +975,6 @@ func _world_frame() -> void:
 # ---- the curtain while a city is built ----
 ## Drawn over everything and kept by Game, so it stays up while the scene is rebuilt. Returns the line for earnings.
 func curtain(c: String) -> Label:
-	var m: Dictionary = Game.meta(c)
 	var layer := CanvasLayer.new()
 	layer.layer = 50
 	layer.name = "Curtain"
@@ -954,7 +982,7 @@ func curtain(c: String) -> Label:
 	veil.color = RED
 	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var note := label("", 17, Color.WHITE, head)
-	var box := column(4, [label(m.name, 54, Color.WHITE, head), label(m.tagline, 18, Color("#ffe9c0")), note])
+	var box := column(4, [label(Game.city_name(c), 54, Color.WHITE, head), label(Game.city_tagline(c), 18, Color("#ffe9c0")), note])
 	for l in box.get_children(): l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	veil.add_child(box)
