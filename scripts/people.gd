@@ -209,9 +209,10 @@ func put_at(p: Person, a: Vector3) -> void:
 func xyz(v: Vector4) -> Vector3: return Vector3(v.x, v.y, v.z)
 func look(h: Place) -> int: return stage_of.call(h.id)
 func map(h: Place) -> Dictionary: return h.s.stages[maxi(1, look(h))]
-## How many people an attraction holds right now, and how long its queue gets: fewer at night, none when it is closed.
+## How many people an attraction holds right now, and how long its queue gets: scaled by time of day and public interest, none when closed.
+func _crowd() -> float: return minf(1.0, Game.busy() / 1.35) * Game.demand_scale()
 func cap_of(h: Place) -> int: return maxi(1, roundi(Game.data.group[look(h)] * crowd)) if Game.is_open(h.id) else 0
-func line_of(h: Place) -> int: return 0 if h.fountain else maxi(1, roundi(mini(4 + look(h), h.slots.size()) * crowd)) if Game.is_open(h.id) else 0
+func line_of(h: Place) -> int: return 0 if h.fountain else mini(h.slots.size(), maxi(1, roundi(mini(4 + look(h), h.slots.size()) * crowd))) if Game.is_open(h.id) else 0
 
 func spot_at(h: Place, i: int) -> Vector3:
 	var q: Array = map(h).spots[i]
@@ -345,7 +346,7 @@ func step(p: Person, dt: float) -> bool:
 	return false
 
 func update(t: float, dt: float) -> void:
-	crowd = minf(1, Game.busy() / 1.35)
+	crowd = _crowd()
 	for id in places:
 		if look(places[id]): _run_place(places[id], dt)
 	for n in range(list.size() - 1, -1, -1):
@@ -449,7 +450,7 @@ func _draw_person(p: Person, t: float, dt: float) -> void:
 func seed_crowd(id: String) -> void:
 	var h: Place = places[id]
 	if not look(h): return
-	crowd = minf(1, Game.busy() / 1.35)
+	crowd = _crowd()
 	h.open = Game.is_open(id)
 	for i in range(h.inside.size(), roundi(cap_of(h) * 0.7)):
 		var p := make(h, "look")

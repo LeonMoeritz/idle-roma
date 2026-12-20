@@ -21,6 +21,10 @@ const SAVE := "user://save.json"
 const SHARED := ["gems", "festa", "muted", "seen", "day", "lang"]   # the same in every city; coins stay local
 ## A sight earns its stars at these levels: none when it opens, five at the top.
 const STAR_LEVELS := [10, 25, 50, 100, 200]
+## Public interest (city demand) regulates how many tourists visit the city.
+## Starts at BASE_INTEREST%; each star in the city adds STAR_INTEREST%. Public transport plugs into transport_interest().
+const BASE_INTEREST := 35.0
+const STAR_INTEREST := 3.0
 ## Fountains: no queue, visitors toss coins in. The coins wait in the water until you collect them,
 ## or until a keeper is hired who collects them for you. The water holds this many seconds of coins.
 const FOUNTAINS := ["trevi"]
@@ -147,6 +151,16 @@ func stars() -> int:
 	return n
 func is_open_city(c: String) -> bool: return w.openAll or w.cities.has(c) or stars() >= meta(c).stars
 func fame(c := city) -> float: return 1 + world.starBonus * (stars() - stars_in(c))
+func transport_interest(_c := city) -> float: return 0.0   # hook for future public transport
+func interest_parts(c := city) -> Dictionary:
+	var st := stars_in(c)
+	var from_stars := st * STAR_INTEREST
+	var from_transport := transport_interest(c)
+	var total := BASE_INTEREST + from_stars + from_transport
+	return {"base": BASE_INTEREST, "stars_count": st, "stars": from_stars, "transport": from_transport, "total": total}
+func interest(c := city) -> float: return interest_parts(c).total
+## Scales the overall number of tourists across sights and queues from public interest.
+func demand_scale(c := city) -> float: return clampf(interest(c) / 100.0, 0.35, 1.5)
 func income_in(c: String) -> float:
 	if not w.cities.has(c): return 0
 	var q: Dictionary = w.cities[c]
