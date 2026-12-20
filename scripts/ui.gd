@@ -777,9 +777,11 @@ func refresh() -> void:
 	w.sun.texture = load("res://icons/%s.svg" % ("moon" if h < 6 or h >= 19.5 else "sun"))
 	w.interest_l.text = "%d%%" % roundi(Game.interest())
 	w.interest.position.x = w.clock.position.x + w.clock.size.x + 8
+	w.clock.visible = not main.globe.on
+	w.interest.visible = not main.globe.on
 	w.gem.position.x = w.gear.position.x - 8 - w.gem.size.x
 	for id in tags: _refresh_tag(id)
-	w.party.visible = Game.w.festa > 0
+	w.party.visible = Game.w.festa > 0 and not main.globe.on
 	w.party_t.text = "2x " + Game.fmt_time(Game.w.festa)
 	for m in dock:
 		var on: bool = main.globe.on if m == "world" else mode == m and not main.globe.on
@@ -868,57 +870,176 @@ func w_alert_pic() -> TextureRect:
 var world_box: Control
 var pin_tags := {}
 var cards := {}
+var card_touch := -1
+var card_mouse := false
+var card_dragging := false
+var card_moved := 0.0
+var card_pos := 0.0
+var card_vel := 0.0
+var card_last_t := 0
+var card_block_until := 0
+
+func _card_max_scroll() -> float:
+	if not is_instance_valid(w.get("cards")) or not is_instance_valid(w.get("strip")): return 0.0
+	return maxf(0.0, w.strip.get_combined_minimum_size().x + 24.0 - w.cards.size.x)
+
+func _input(e: InputEvent) -> void:
+	if not world_box or not is_instance_valid(w.get("cards")): return
+	var sc: ScrollContainer = w.cards
+	var box := sc.get_global_rect()
+	if e is InputEventScreenTouch:
+		main.last_touch = Time.get_ticks_msec()
+		if e.pressed:
+			if card_touch < 0 and box.has_point(e.position):
+				card_touch = e.index
+				card_dragging = false
+				card_moved = 0.0
+				card_vel = 0.0
+				card_pos = float(sc.scroll_horizontal)
+				card_last_t = Time.get_ticks_msec()
+		elif e.index == card_touch:
+			if card_dragging:
+				card_block_until = Time.get_ticks_msec() + 180
+				get_viewport().set_input_as_handled()
+			card_touch = -1
+			card_dragging = false
+	elif e is InputEventScreenDrag and e.index == card_touch:
+		main.last_touch = Time.get_ticks_msec()
+		card_moved += e.relative.length()
+		if not card_dragging and card_moved > main._slop():
+			card_dragging = true
+			card_pos = float(sc.scroll_horizontal)
+			card_last_t = Time.get_ticks_msec()
+		if card_dragging:
+			var now_t := Time.get_ticks_msec()
+			var dt_s := maxf(0.008, (now_t - card_last_t) / 1000.0)
+			card_last_t = now_t
+			card_pos = clampf(card_pos - e.relative.x, 0.0, _card_max_scroll())
+			sc.scroll_horizontal = roundi(card_pos)
+			card_vel = lerpf(card_vel, -e.relative.x / dt_s, 0.5)
+			get_viewport().set_input_as_handled()
+	elif e is InputEventMouse and (e.device == InputEvent.DEVICE_ID_EMULATION or Time.get_ticks_msec() - main.last_touch < 1000):
+		return
+	elif e is InputEventMouseButton:
+		if not box.has_point(e.position):
+			if not e.pressed: card_mouse = false
+			return
+		if e.pressed and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+			card_vel = 0.0
+			var step := -60.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 60.0
+			card_pos = clampf(float(sc.scroll_horizontal) + step, 0.0, _card_max_scroll())
+			sc.scroll_horizontal = roundi(card_pos)
+			get_viewport().set_input_as_handled()
+		elif e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				card_mouse = true
+				card_dragging = false
+				card_moved = 0.0
+				card_vel = 0.0
+				card_pos = float(sc.scroll_horizontal)
+				card_last_t = Time.get_ticks_msec()
+			else:
+				if card_mouse and card_dragging:
+					card_block_until = Time.get_ticks_msec() + 180
+					get_viewport().set_input_as_handled()
+				card_mouse = false
+				card_dragging = false
+	elif e is InputEventMouseMotion and card_mouse:
+		card_moved += e.relative.length()
+		if not card_dragging and card_moved > 7.0:
+			card_dragging = true
+			card_pos = float(sc.scroll_horizontal)
+			card_last_t = Time.get_ticks_msec()
+		if card_dragging:
+			var now_t := Time.get_ticks_msec()
+			var dt_s := maxf(0.008, (now_t - card_last_t) / 1000.0)
+			card_last_t = now_t
+			card_pos = clampf(card_pos - e.relative.x, 0.0, _card_max_scroll())
+			sc.scroll_horizontal = roundi(card_pos)
+			card_vel = lerpf(card_vel, -e.relative.x / dt_s, 0.5)
+			get_viewport().set_input_as_handled()
+
+func _style_pin_tag(c: String) -> void:
+	if not pin_tags.has(c): return
+	var pt: Dictionary = pin_tags[c]
+	var sel: bool = c == main.globe.sel
+	var open := Game.is_open_city(c)
+	pt.small.visible = sel
+	pt.name.add_theme_font_size_override("font_size", 13 if sel else 12)
+	var st := style(NIGHT, 12, 9 if sel else 8, 3 if sel else 2)
+	if sel:
+		st.border_color = GOLD
+		st.set_border_width_all(2)
+	pt.node.add_theme_stylebox_override("panel", st)
+	pt.node.modulate.a = 1.0 if (open or sel) else 0.78
+	if sel: pt.node.move_to_front()
 
 func open_world() -> void:
 	if main.globe.on: return
 	close()
 	main.open_world()
 	labels.visible = false
+	card_touch = -1
+	card_mouse = false
+	card_dragging = false
+	card_vel = 0.0
+	card_pos = 0.0
 	world_box = Control.new()
 	world_box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	world_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(world_box)
 	root.move_child(world_box, labels.get_index() + 1)   # under the counters and the bottom bar
-	w.stars = label("", 26, Color.WHITE, head)
-	w.stars_t = label("", 16, Color.WHITE, head)
-	var how := label(Game.t("Sights earn stars at levels 10, 25, 50, 100 and 200. Stars open new cities and raise income everywhere."), 13, Color("#ffe9c0"))
+	w.stars = label("", 24, Color.WHITE, head)
+	w.stars_t = label("", 15, Color.WHITE, head)
+	var how := label(Game.t("Sights earn stars at levels 10, 25, 50, 100 and 200. Stars open new cities and raise income everywhere."), 12, Color("#ffe9c0"))
 	w.how_l = how
 	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	how.custom_minimum_size.x = 260
-	w.how = column(6, [panel(NIGHT, 20, 16, 5, [row(7, [icon("star", 32), w.stars, w.stars_t])]), how])
+	w.how = column(4, [panel(NIGHT, 18, 14, 4, [row(6, [icon("star", 26), w.stars, w.stars_t])]), how])
 	w.how.alignment = BoxContainer.ALIGNMENT_BEGIN
 	w.how.get_child(0).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	world_box.add_child(w.how)
 	pin_tags = {}
 	cards = {}
-	var strip := row(10, [])
+	var strip := row(8, [])
 	var order: Array = Game.cities.keys()
 	order.sort_custom(func(a, b): return Game.meta(a).stars < Game.meta(b).stars)
 	for c in order:
 		var m: Dictionary = Game.meta(c)
-		var small := label("", 12, Color("#ffe9c0"))
-		var name := label(Game.city_name(c), 17, Color.WHITE, head)
+		var small := label("", 10, Color("#ffe9c0"))
+		var name := label(Game.city_name(c), 12, Color.WHITE, head)
 		for l in [name, small]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var tag := press(column(-3, [name, small]), 44, NIGHT, NIGHT, pick.bind(c), 16, 12)
-		tag.custom_minimum_size.x = 110
+		var tag := panel(NIGHT, 12, 8, 2, [column(-2, [name, small])])
+		var tb := Button.new()
+		tb.flat = true
+		tb.focus_mode = Control.FOCUS_NONE
+		tb.pressed.connect(pick.bind(c))
+		tag.add_child(tb)
 		world_box.add_child(tag)
 		pin_tags[c] = {"node": tag, "name": name, "small": small}
 		# the card below
-		var pic := picture("res://icons/%s_%s_5.png" % [c, m.hero], Vector2(76, 60))
-		var info := label("", 13, SOFT)
-		var go_l := label("", 18, BROWN, head)
-		var go_c := cash("wc_" + c, 16, BROWN)
-		var go := press(row(8, [wide(go_l), go_c]), 46, GOLD, GOLD2, func(): main.travel(c), 14, 12)
-		var title_l := label(Game.city_name(c), 20, INK, head)
+		var pic := picture("res://icons/%s_%s_5.png" % [c, m.hero], Vector2(68, 54))
+		var info := label("", 12, SOFT)
+		var go_l := label("", 17, BROWN, head)
+		var go_c := cash("wc_" + c, 15, BROWN)
+		var go := press(row(6, [wide(go_l), go_c]), 42, GOLD, GOLD2, func():
+			if Time.get_ticks_msec() < card_block_until or card_dragging: return
+			main.travel(c), 13, 10)
+		go.mouse_filter = Control.MOUSE_FILTER_PASS
+		var title_l := label(Game.city_name(c), 19, INK, head)
 		var desc_l := _wrap(Game.city_text(c), 12)
-		var body := column(6, [row(8, [pic, wide(column(0, [title_l, desc_l]))]), info, go])
+		var body := column(5, [row(8, [pic, wide(column(0, [title_l, desc_l]))]), info, go])
 		var card := PanelContainer.new()
-		card.custom_minimum_size = Vector2(250, 0)
+		card.custom_minimum_size = Vector2(236, 0)
+		card.mouse_filter = Control.MOUSE_FILTER_PASS
 		var back := Button.new()
 		back.flat = true
 		back.focus_mode = Control.FOCUS_NONE
-		back.pressed.connect(pick.bind(c))
+		back.mouse_filter = Control.MOUSE_FILTER_PASS
+		back.pressed.connect(func():
+			if Time.get_ticks_msec() < card_block_until or card_dragging: return
+			pick(c))
 		card.add_child(back)
 		card.add_child(body)
 		strip.add_child(card)
@@ -926,7 +1047,10 @@ func open_world() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.follow_focus = false
+	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
 	var pad := MarginContainer.new()
+	pad.mouse_filter = Control.MOUSE_FILTER_PASS
 	for s in ["left", "right"]: pad.add_theme_constant_override("margin_" + s, 12)
 	pad.add_child(strip)
 	scroll.add_child(pad)
@@ -941,16 +1065,22 @@ func close_world() -> void:
 	main.close_world()
 	if world_box: world_box.queue_free()
 	world_box = null
+	card_touch = -1
+	card_mouse = false
+	card_dragging = false
+	card_vel = 0.0
 	labels.visible = true
 
 func pick(c: String, tap := true) -> void:
 	if tap: sound("tap")
 	main.globe.look(c)
+	card_vel = 0.0
 	for k in cards:
-		var st := style(PAPER, 18, 12, 10)
+		var st := style(PAPER, 16, 11, 9)
 		st.border_color = GOLD if k == c else Color.WHITE
 		st.set_border_width_all(4)
 		cards[k].node.add_theme_stylebox_override("panel", st)
+	for k in pin_tags: _style_pin_tag(k)
 	if is_instance_valid(w.get("cards")): w.cards.ensure_control_visible.call_deferred(cards[c].node)
 
 func _refresh_world() -> void:
@@ -977,9 +1107,9 @@ func _refresh_world() -> void:
 		q.go_c.visible = open and c != Game.city and waiting >= 1
 		w["wc_" + c].text = "+" + Game.fmt(waiting)
 		pin_tags[c].small.text = Game.t("You are here") if c == Game.city else (Game.t("+%s bank notes") % Game.fmt(waiting) if been else Game.t("New city")) if open else Game.t("Locked")
-		pin_tags[c].node.modulate.a = 1.0 if open else 0.7
+		_style_pin_tag(c)
 
-## Every frame while the globe is open: names over the cities, and the globe kept clear of the cards.
+## Every frame while the globe is open: names over the cities (kept apart), card momentum, and globe framing.
 func _world_frame() -> void:
 	if not world_box: return
 	var s: Vector2 = main.size()
@@ -987,21 +1117,68 @@ func _world_frame() -> void:
 	var top := maxf(10, a.position.y)
 	var how: Control = w.how
 	how.reset_size()
-	how.position = Vector2((s.x - how.size.x) / 2, top + (52 if s.x < 620 else 0))
+	how.position = Vector2((s.x - how.size.x) / 2, top + (50 if s.x < 620 else 0))
 	var sc: ScrollContainer = w.cards
 	var strip_w: float = w.strip.get_combined_minimum_size().x + 24
 	sc.custom_minimum_size = Vector2(minf(s.x, strip_w), w.strip.get_combined_minimum_size().y)
 	sc.reset_size()
 	sc.position = Vector2(maxf(0, (s.x - strip_w) / 2), w.dock.position.y - 6 - sc.size.y)
+	# smooth inertia glide after a touch/mouse swipe on the city cards
+	if not card_dragging:
+		var dt := get_process_delta_time()
+		if absf(card_vel) > 4.0:
+			var max_sc := _card_max_scroll()
+			card_pos += card_vel * dt
+			if card_pos < 0.0:
+				card_pos = 0.0
+				card_vel = 0.0
+			elif card_pos > max_sc:
+				card_pos = max_sc
+				card_vel = 0.0
+			sc.scroll_horizontal = roundi(card_pos)
+			card_vel *= exp(-dt * 5.5)
+		else:
+			card_vel = 0.0
+			card_pos = float(sc.scroll_horizontal)
 	var hb := how.position.y + how.size.y
 	main.globe.lift = s.y / 2 - (hb + sc.position.y) / 2
 	main.globe.band = sc.position.y - hb
+	# project visible tags and push overlapping tags apart
+	var shown: Array = []
 	for c in pin_tags:
 		var t: Control = pin_tags[c].node
 		var p: Array = main.globe.spot(c)
-		t.visible = p[1] and p[0].y > hb + 30 and p[0].y < sc.position.y
+		t.visible = p[1] and p[0].y > hb + 16 and p[0].y < sc.position.y
+		if not t.visible: continue
 		t.reset_size()
-		t.position = (p[0] - Vector2(t.size.x / 2, t.size.y)).round()
+		var pos := Vector2(p[0].x - t.size.x / 2, p[0].y - t.size.y)
+		shown.append({"c": c, "node": t, "pos": pos, "size": t.size, "sel": c == main.globe.sel})
+	var gap := 6.0
+	var lo_y := hb + 4.0
+	var hi_y := sc.position.y - 6.0
+	var lo_x := maxf(6.0, a.position.x)
+	var hi_x := minf(s.x - 6.0, a.end.x)
+	for _pass in 6:
+		shown.sort_custom(func(u, v): return u.pos.y < v.pos.y)
+		for i in shown.size():
+			var u: Dictionary = shown[i]
+			u.pos.x = clampf(u.pos.x, lo_x, maxf(lo_x, hi_x - u.size.x))
+			u.pos.y = clampf(u.pos.y, lo_y, maxf(lo_y, hi_y - u.size.y))
+			for j in range(i + 1, shown.size()):
+				var v: Dictionary = shown[j]
+				var ru := Rect2(u.pos, u.size).grow(gap * 0.5)
+				var rv := Rect2(v.pos, v.size).grow(gap * 0.5)
+				if not ru.intersects(rv): continue
+				var oy := minf(ru.end.y, rv.end.y) - maxf(ru.position.y, rv.position.y)
+				if u.sel and not v.sel: v.pos.y += oy
+				elif v.sel and not u.sel: u.pos.y -= oy
+				else:
+					u.pos.y -= oy * 0.5
+					v.pos.y += oy * 0.5
+				u.pos.y = clampf(u.pos.y, lo_y, maxf(lo_y, hi_y - u.size.y))
+				v.pos.y = clampf(v.pos.y, lo_y, maxf(lo_y, hi_y - v.size.y))
+	for item in shown:
+		item.node.position = item.pos.round()
 
 # ---- the curtain while a city is built ----
 ## Drawn over everything and kept by Game, so it stays up while the scene is rebuilt. Returns the line for earnings.
