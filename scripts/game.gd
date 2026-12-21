@@ -86,22 +86,6 @@ func _json(path: String) -> Dictionary: return JSON.parse_string(FileAccess.get_
 func now() -> float: return Time.get_unix_time_from_system()
 func site(id: String) -> Dictionary: return data.sites[id]
 ## A model of the city on screen.
-## How high the ground is there. The shaders lift everything by the same amount (shaders/hills.gdshaderinc).
-var hills: PackedFloat32Array
-func hill(x: float, z: float) -> float:
-	var u := clampf((x + 400) / 4, 0, 199.999)
-	var v := clampf((z + 400) / 4, 0, 199.999)
-	var i := int(u)
-	var o := int(v) * 201 + i
-	u -= i
-	v -= int(v)
-	var a := hills[o + 1]
-	var b := hills[o + 201]
-	if u + v < 1: return hills[o] + (a - hills[o]) * u + (b - hills[o]) * v
-	var d := hills[o + 202]
-	return d + (b - d) * (1 - u) + (a - d) * (1 - v)
-func lift(p: Vector3) -> Vector3: return p + Vector3.UP * hill(p.x, p.z)
-
 func res(name: String) -> Resource: return load("res://models/%s/%s.res" % [city, name])
 func has_res(name: String) -> bool: return ResourceLoader.exists("res://models/%s/%s.res" % [city, name])
 func meta(c := city) -> Dictionary: return cities[c]

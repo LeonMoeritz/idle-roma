@@ -76,7 +76,7 @@ func look(id: String) -> int: return [0, 1, 1, 2, 3, 3][main.preview] if main.pr
 func post_at(from: Vector3, dir: Vector3) -> String:
 	for id in posts:
 		var d: Dictionary = posts[id].d
-		var tr := Transform3D(Basis(Vector3.UP, d.ry), Game.lift(Vector3(d.x, 0, d.z))).affine_inverse()
+		var tr := Transform3D(Basis(Vector3.UP, d.ry), Vector3(d.x, 0, d.z)).affine_inverse()
 		var w: Dictionary = Game.data.station
 		if AABB(Vector3(-w.w / 2, 0, -w.d / 2), Vector3(w.w, 6, w.d)).intersects_ray(tr * from, tr.basis * dir) != null: return id
 	return ""
