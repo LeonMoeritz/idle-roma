@@ -80,10 +80,10 @@ func _lay(w: Track, tr: Transform3D, side: float, along: float) -> void:
 	var x: float = q.ramp + q.lane * side
 	var foot: float = q.foot
 	var top: float = q.top
-	var low := 0.02 - float(q.deep)
+	var low := 0.12 - float(q.deep)
 	w.add(tr * Vector3(x, low, foot - HIDDEN))
 	w.add(tr * Vector3(x, low, foot))
-	w.add(tr * Vector3(x, 0.03, top))
+	w.add(tr * Vector3(x, 0.12, top))
 	w.gate = w.cum[-1]
 	var l: Traffic.Way = traffic.lanes[d.lane.a + ">" + d.lane.b]
 	var E := traffic.at(l, along)
@@ -96,7 +96,7 @@ func _lay(w: Track, tr: Transform3D, side: float, along: float) -> void:
 	for i in range(1, 17):
 		var t := i / 16.0
 		var p := a.bezier_interpolate(b, c, E, t)
-		w.add(Vector3(p.x, lerpf(0.03, 0.125, minf(1, t * 3)), p.y))
+		w.add(Vector3(p.x, lerpf(0.12, 0.125, minf(1, t * 3)), p.y))
 
 func _below(g: Guest, rest: float) -> void:
 	traffic.let_out(g.c)
