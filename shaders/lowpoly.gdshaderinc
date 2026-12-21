@@ -60,6 +60,7 @@ void vertex() {
 	if (COLOR.g > COLOR.r * 1.15 && COLOR.g > COLOR.b) {
 		float h = fract(sin(dot(MODEL_MATRIX[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
 		tint = mix(vec3(0.82, 1.0, 0.8), vec3(1.16, 1.05, 0.72), h) * (0.86 + 0.28 * fract(h * 7.31));
+		tint *= 0.8 + 0.25 * smoothstep(0.6, 3.0, VERTEX.y);   // the crown is darker underneath, where the leaves shade each other
 	}
 #endif
 #ifdef PERSON
