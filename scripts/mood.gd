@@ -1,0 +1,80 @@
+class_name Mood extends Node3D
+## What makes the valley of Bad Gastein feel alive: mist in the morning, paragliders over the slopes by day,
+## and snow showers while it is winter outside. Every other city has none of this.
+
+const MIST := [[-1, -52], [-6, -30], [3, -8], [11, 14], [10, 38], [-38, 44], [-66, 8], [-28, -34], [40, 50], [74, 10], [70, -30], [-52, 34]]   # over the river and at the foot of the mountains
+const FLAKES := 650
+var mist: MultiMeshInstance3D
+var snow: MultiMeshInstance3D
+var gliders: Array[MeshInstance3D] = []
+var force := -1.0        # for pictures: how hard it snows
+
+func _field(shader: String, n: int) -> MultiMeshInstance3D:
+	var m := MultiMeshInstance3D.new()
+	m.multimesh = MultiMesh.new()
+	m.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	m.multimesh.use_custom_data = true
+	m.multimesh.use_colors = true
+	m.multimesh.mesh = QuadMesh.new()
+	m.multimesh.instance_count = n
+	m.custom_aabb = AABB(Vector3(-500, -50, -500), Vector3(1000, 300, 1000))
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.material_override = ShaderMaterial.new()
+	m.material_override.shader = load(shader)
+	m.visible = false
+	add_child(m)
+	return m
+
+func setup(mat: Material) -> void:
+	if not Game.data.get("valley", false): return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	mist = _field("res://shaders/mist.gdshader", MIST.size())
+	for i in MIST.size():
+		mist.multimesh.set_instance_color(i, Color.WHITE)
+		mist.multimesh.set_instance_custom_data(i, Color(rng.randf(), 34 + rng.randf() * 20, 8 + rng.randf() * 5, 0))
+	snow = _field("res://shaders/snow.gdshader", FLAKES)
+	for i in FLAKES:
+		snow.multimesh.set_instance_color(i, Color.WHITE)
+		snow.multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3(rng.randf(), rng.randf(), rng.randf())))
+	for i in 3:
+		var g := MeshInstance3D.new()
+		g.mesh = Game.res("glider%d" % i)
+		g.material_override = mat
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(g)
+		gliders.append(g)
+
+## Snow falls from December to February by the calendar of the phone, in showers with sunshine in between.
+func _snowing(t: float) -> float:
+	if force >= 0: return force
+	if Time.get_datetime_dict_from_system().month not in [12, 1, 2]: return 0.0
+	return smoothstep(0.1, 0.6, sin(t * 0.021 + 1.2))
+
+func update(t: float, focus: Vector3, dist: float, eye: Vector3, night: float, on: bool) -> void:
+	if mist == null: return
+	visible = on
+	if not on: return
+	var h := Game.hour()
+	var fog := smoothstep(4.6, 6.2, h) * (1 - smoothstep(8.0, 10.2, h))
+	mist.visible = fog > 0.01
+	if mist.visible:
+		mist.material_override.set_shader_parameter("strength", fog)
+		for i in MIST.size():
+			mist.multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3(MIST[i][0] + sin(t * 0.05 + i * 2) * 5, 2.6 + sin(t * 0.09 + i) * 0.5, MIST[i][1] + cos(t * 0.04 + i) * 4)))
+	var fall := _snowing(t)
+	snow.visible = fall > 0.02
+	if snow.visible:
+		snow.material_override.set_shader_parameter("strength", fall)
+		snow.material_override.set_shader_parameter("focus", focus)
+		snow.material_override.set_shader_parameter("span", dist * 0.95)
+	for i in gliders.size():                             # wide circles in the warm air over the slopes, banking into the turn
+		var g := gliders[i]
+		var a := t * (0.075 + i * 0.012) * (-1 if i == 1 else 1) + i * 2.3
+		var c: Vector3 = [Vector3(-58, 34, -20), Vector3(46, 30, -34), Vector3(-34, 40, 30)][i]
+		var r := 17.0 + i * 3
+		g.position = c + Vector3(cos(a) * r, sin(t * 0.13 + i) * 3, sin(a) * r * 0.8)
+		var ahead := Vector3(-sin(a), 0, cos(a) * 0.8) * (-1 if i == 1 else 1)
+		var size := (1 - smoothstep(0.35, 0.6, night)) * smoothstep(0.33, 0.56, g.position.distance_to(eye) / dist)
+		g.visible = size > 0.02
+		g.basis = Basis(Vector3.UP, atan2(ahead.x, ahead.z)) * Basis(Vector3.BACK, 0.22 * (-1 if i == 1 else 1)) * Basis.from_scale(Vector3.ONE * maxf(0.01, size) * 1.15)
