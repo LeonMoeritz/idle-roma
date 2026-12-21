@@ -343,7 +343,7 @@ func _make_tag(id: String) -> void:
 		var c := Vector2(13, 13)
 		pie.draw_circle(c, 13, Color("#2a121d"), true, -1, true)
 		pie.draw_circle(c, 10, Color("#6b5060"), true, -1, true)
-		var p: float = Game.tours.get(id, 0.0)
+		var p: float = minf(1.0, float(main.people.shown(id)) / maxi(1, Game.tourism.cap_of(id)))
 		if p > 0.01:
 			var pts := PackedVector2Array([c])
 			for i in 25: pts.append(c + Vector2.from_angle(-PI / 2 + TAU * p * i / 24) * 10)
@@ -411,7 +411,7 @@ func _refresh_tag(id: String) -> void:
 	var state := ("can" if can else "locked") if not lv else "closed" if not Game.is_open(id) else "coins" if coins else "open"
 	t.pie.visible = lv > 0 and not Game.is_fountain(id)
 	t.up.visible = lv > 0 and can
-	t.n.text = Game.fmt(s.unlock) if not lv else Game.clock_text(s.hours[0]) if state == "closed" else Game.fmt(Game.pot(id)) if coins else "%d/%d" % [Game.tourism.inside(id), Game.tourism.cap_of(id)]
+	t.n.text = Game.fmt(s.unlock) if not lv else Game.clock_text(s.hours[0]) if state == "closed" else Game.fmt(Game.pot(id)) if coins else "%d/%d" % [main.people.shown(id), Game.tourism.cap_of(id)]
 	var st := Game.site_stars(id)
 	t.line.visible = lv > 0
 	state += str(st)
@@ -941,7 +941,12 @@ func _refresh_stats() -> void:
 	w.st_spend.text = Game.fmt(T.avg_spend()) if int(st.left) else "-"
 	w.st_total.text = Game.fmt(float(int(st.left) + T.in_city()))
 	var move_mode := Game.t("Bus service active") if Game.has_project("bus") else Game.t("Walking on foot")
-	w.st_live.text = Game.t("%d sightseeing · %d in queues · %d moving (%s)") % [T.sightseeing(), T.queued(), T.walking(), move_mode]
+	var seen := 0   # the people one can see and count at the sights
+	var lined := 0
+	for id in Game.sites:
+		seen += main.people.shown(id)
+		lined += main.people.waiting(id)
+	w.st_live.text = Game.t("%d sightseeing · %d in queues · %d moving (%s)") % [seen, lined, maxi(0, T.in_city() - seen - lined), move_mode]
 	var arr := 0
 	for m in Tourism.MODES: arr += int(st.arrived[m])
 	for m in Tourism.MODES:
@@ -966,7 +971,7 @@ func _refresh_stats() -> void:
 		var n := int(st.visits.get(id, 0))
 		w["sm_" + id].value = float(n) / top
 		w["sv_" + id].text = Game.t("%s visits") % Game.fmt(n)
-		w["sx_" + id].text = Game.t("%s earned, %d skipped for the queue, %d gave up. Now %d inside, %d waiting.") % [Game.fmt(float(st.income.get(id, 0.0))), int(st.skipped.get(id, 0)), int(st.gave_up.get(id, 0)), T.inside(id), T.queue_len(id)]
+		w["sx_" + id].text = Game.t("%s earned, %d skipped for the queue, %d gave up. Now %d inside, %d waiting.") % [Game.fmt(float(st.income.get(id, 0.0))), int(st.skipped.get(id, 0)), int(st.gave_up.get(id, 0)), main.people.shown(id), main.people.waiting(id)]
 	w.st_tip.text = T.advice()
 	for q in [["ch_inc", st.hist_inc], ["ch_tou", st.hist_tou]]:
 		var vals: Array = q[1]
@@ -1072,9 +1077,9 @@ func refresh() -> void:
 	w.ps.text = Game.fmt(T.site_rate(land))
 	var visits_n := int(T.stats().visits.get(land, 0))
 	if Game.has_queue(land):
-		w.crowd_l.text = Game.t("%d/%d inside · %d waiting · %s visits") % [T.inside(land), T.cap_of(land), T.queue_len(land), Game.fmt(visits_n)]
+		w.crowd_l.text = Game.t("%d/%d inside · %d waiting · %s visits") % [main.people.shown(land), T.cap_of(land), main.people.waiting(land), Game.fmt(visits_n)]
 	else:
-		w.crowd_l.text = Game.t("%d/%d visitors · %s visits") % [T.inside(land), T.cap_of(land), Game.fmt(visits_n)]
+		w.crowd_l.text = Game.t("%d/%d visitors · %s visits") % [main.people.shown(land), T.cap_of(land), Game.fmt(visits_n)]
 	var s: Dictionary = Game.site(land)
 	var on := Game.is_open(land)
 	w.oh.text = Game.t("Open day and night") if not s.has("hours") else Game.t("Open until %s") % Game.clock_text(s.hours[1]) if on else Game.t("Closed, opens at %s") % Game.clock_text(s.hours[0])
