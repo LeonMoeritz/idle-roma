@@ -2,26 +2,80 @@
    Both are modelled in the frame of their own plot, with the front facing +z (station) or -z (airport). */
 const TR = { glass: '#9fd8ea', steel: '#e9eef2', dark: '#4a5566', stone: '#f6e3bd', trim: '#fff6e4', green: '#2f8f5b', red: '#c9372f' };
 
+/* Rounded/chamfered rectangle outline in XZ for forecourts, aprons, and clearings. */
+function trChamfer(cx, cz, w, d, c, flatTop = false, flatBot = false) {
+  const hw = w / 2, hd = d / 2, ct = flatTop ? 0 : c, cb = flatBot ? 0 : c, pts = [];
+  if (ct) pts.push([cx - hw + ct, cz - hd], [cx + hw - ct, cz - hd], [cx + hw, cz - hd + ct]);
+  else pts.push([cx - hw, cz - hd], [cx + hw, cz - hd]);
+  if (cb) pts.push([cx + hw, cz + hd - cb], [cx + hw - cb, cz + hd], [cx - hw + cb, cz + hd], [cx - hw, cz + hd - cb]);
+  else pts.push([cx + hw, cz + hd], [cx - hw, cz + hd]);
+  if (ct) pts.push([cx - hw, cz - hd + ct]);
+  return pts;
+}
+/* Irregular low-poly organic patch in XZ, optionally clipped flat against one edge (minZ or maxZ). */
+function trBlob(cx, cz, rx, rz, n, seed, wob = 0.22, clip = null) {
+  const r = rng(seed), pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2, q = 1 + (r() - 0.5) * 2 * wob;
+    let x = cx + Math.cos(a) * rx * q, z = cz + Math.sin(a) * rz * q;
+    if (clip && clip.minZ != null && z < clip.minZ) z = clip.minZ;
+    if (clip && clip.maxZ != null && z > clip.maxZ) z = clip.maxZ;
+    pts.push([x, z]);
+  }
+  return pts;
+}
+
 /* embankment and three tracks, running out to the horizon */
 function buildRails(k) {
-  const far = -300; k.quad([-8.4, 0.06, -9], [8.4, 0.06, -9], [8.4, 0.06, far], [-8.4, 0.06, far], '#b3a294'); for (const s of [-1, 1]) k.quad([s * 8.4, 0.06, -9], [s * 8.4, 0.06, far], [s * 11, -1.6, far], [s * 11, -1.6, -9], '#9dbd5c');
+  const far = -300, start = 0.6;
+  /* Blended gravel bed extending cleanly beneath the station platforms. */
+  k.quad([-8.4, 0.06, start], [8.4, 0.06, start], [8.4, 0.06, far], [-8.4, 0.06, far], '#b3a294');
+  for (let z = start; z > far + 10; z -= 14) {
+    k.quad([-8.2, 0.068, z - 2], [-3.2, 0.068, z - 2], [-3.2, 0.068, z - 10], [-8.2, 0.068, z - 10], z % 28 === 0 ? '#a89789' : '#bfb0a1');
+    k.quad([3.0, 0.068, z - 5], [8.1, 0.068, z - 5], [8.1, 0.068, z - 13], [3.0, 0.068, z - 13], z % 28 === 0 ? '#bfb0a1' : '#a89789');
+  }
+  /* Tapered grassy embankment slopes matching the Tuscan meadow palette. */
+  for (const s of [-1, 1]) {
+    k.quad([s * 8.4, 0.06, start], [s * 8.4, 0.06, far], [s * 11.4, -1.6, far], [s * 11.4, -1.6, start], '#8ebe4c');
+    k.quad([s * 8.4, 0.062, start], [s * 9.3, -0.25, start], [s * 9.3, -0.25, far], [s * 8.4, 0.062, far], '#a19584');
+  }
   for (const x of [-5, 0, 5]) { for (const r of [-0.62, 0.62]) k.box(x + r, 0.12, (far + 1) / 2, 0.12, 0.14, -far + 1, '#6d6a78'); for (let z = 0; z > -130; z -= 1.3) k.quad([x - 1, 0.115, z], [x + 1, 0.115, z], [x + 1, 0.115, z - 0.42], [x - 1, 0.115, z - 0.42], '#86604a'); }
   for (let z = -22; z > -130; z -= 16) { for (const x of [-7.6, 7.6]) k.cyl(x, 0, z, 0.08, 0.12, 4.4, 5, TR.dark); k.box(0, 4.3, z, 15.4, 0.14, 0.14, TR.dark); }
 }
 function buildScaffold(k, x) { for (const a of [-3, 0, 3]) for (const z of [-1, 1]) k.cyl(x + a, 0, z, 0.08, 0.08, 3.4, 5, C.wood); for (const y of [1.2, 2.4]) k.box(x, y, 0, 6.6, 0.12, 2.4, C.ochre); }
 function buildTermini(k, s) {
-  k.box(0, -1.4, -0.4, 27, 1.44, 21, s < 0 ? '#b98a55' : '#ead6b0');
-  if (s < 0) { k.rubble(-7, 3, 3, 9, C.trav); k.rubble(7, -2, 3, 8, C.travDark); buildScaffold(k, 0); for (const x of [-12.8, -6.4, 0, 6.4, 12.8]) k.box(x, 0, 9.6, 0.2, 1, 0.2, C.wood); for (const y of [0.35, 0.75]) k.box(0, y, 9.6, 25.8, 0.14, 0.1, y > 0.5 ? C.red : C.white); return; }
+  k.ao = false;
+  if (s < 0) {
+    /* Organic construction clearing flush along the street fence, layered above city paving (0.048) and below ballast (0.06). */
+    k.slab(trBlob(0, 2.6, 12.6, 7.6, 16, 41, 0.16, { maxZ: 9.6 }), 0.049, 0, '#bc9059');
+    k.slab(trBlob(-1.5, 2.4, 9.2, 5.4, 14, 42, 0.2, { maxZ: 9.2 }), 0.053, 0, '#ae824d');
+    k.slab(trBlob(-5.5, 4.8, 3.4, 2.2, 9, 43, 0.22), 0.056, 0, '#d6bc8e');
+    k.slab(trBlob(6.2, 3.8, 2.8, 2.1, 8, 44, 0.22), 0.056, 0, '#cfb282');
+    k.ao = true;
+    k.rubble(-7, 3, 3, 9, C.trav); k.rubble(7, -2, 3, 8, C.travDark); buildScaffold(k, 0);
+    for (const x of [-11.4, -5.7, 0, 5.7, 11.4]) k.box(x, 0, 9.6, 0.2, 1, 0.2, C.wood);
+    for (const y of [0.35, 0.75]) k.box(0, y, 9.6, 23, 0.14, 0.1, y > 0.5 ? C.red : C.white);
+    return;
+  }
   const H = 3 + Math.min(3, s) * 0.55 + (s > 3 ? 0.6 : 0), W = 15 + Math.min(4, s) * 2.2, gold = s >= 5, metal = gold ? C.gold : TR.steel;
+  const long = 14 + s;
+  /* Shaped travertine forecourt hugging the head house and meeting the street sidewalk cleanly. */
+  const pW = W + 3.6;
+  k.slab(trChamfer(0, 5.5, pW, 8.2, 2.2, false, true), 0.052, 0.05, '#ead6b0', '#c9ae86');
+  k.slab(trChamfer(0, 5.7, pW - 1.2, 7.2, 1.8, false, true), 0.058, 0, '#f4e4c4');
+  for (let i = -3; i <= 3; i++) k.slab(trBlob(i * (pW / 8.5), 7.6 + (i % 2) * 0.45, 1.2, 0.65, 6, 60 + i, 0.2), 0.064, 0, i % 2 ? '#e3ca9e' : '#f8ecd0');
+  /* Narrow travertine footing beside the track platforms so meadow grass meets the station edge naturally. */
+  k.slab(trChamfer(0, 1.2 - long / 2, 19.6, long + 1.2, 1.4, false, true), 0.044, 0.04, '#c8b8a2', '#9fb662');
+  k.ao = true;
   /* head house: a travertine front with a clock in the middle */
   k.box(0, 0.04, 3.4, W, H, 5, TR.stone); k.box(0, 0.04, 3.4, W + 0.2, 0.5, 5.2, '#a5402f'); k.box(0, H, 3.4, W + 0.6, 0.35, 5.6, gold ? C.gold : TR.trim); const n = Math.round(W / 1.9);
   for (let i = 0; i < n; i++) { const x = (i + 0.5) / n * W - W / 2; if (Math.abs(x) < 2.6) continue; k.box(x, 0.1, 5.93, 1.25, 1.9, 0.12, TR.trim); k.lit(dusk(0.02, 0.3), () => k.box(x, 0.12, 5.98, 0.95, 1.7, 0.12, '#4b6f86')); if (H > 4) k.lit(dusk(0.02, 0.6), () => k.box(x, 2.9, 5.93, 0.9, 0.8, 0.12, '#4b6f86')); }
   for (const e of [-1, 1]) for (const z of [1.9, 3.4, 4.9]) for (let y = 1; y < H - 1; y += 1.7) k.lit(dusk(0.02, 0.6), () => k.box(e * W / 2, y, z, 0.12, 0.9, 0.8, '#4b6f86')); for (const x of [-1, 1]) k.box(x * W * 0.32, H + 0.35, 3.4, W * 0.22, 0.4, 3, TR.glass);
   k.box(0, 0.04, 3.6, 4.2, H + 1.3, 5.3, '#e9b26c'); k.gable(0, H + 1.34, 3.6, 4.6, 1, 5.5, gold ? C.gold : C.terra); k.cyl(0, H + 0.4, 6.24, 0.78, 0.78, 0.14, 16, TR.trim, { rx: Math.PI / 2 }); k.box(0, H + 0.4, 6.42, 0.09, 0.55, 0.05, C.dark); k.box(0.17, H + 0.4, 6.42, 0.42, 0.09, 0.05, C.dark); k.box(0, 0.1, 6.24, 2.4, 2.2, 0.12, C.dark);
   if (s >= 3) for (let i = 0; i < 12; i++) { const a = (i / 12 - 0.5) * W, b = ((i + 1) / 12 - 0.5) * W; k.quad([a, 3.3, 6], [b, 3.3, 6], [b, 2.75, 8.6], [a, 2.75, 8.6], i % 2 ? TR.steel : TR.trim); if (i % 3 === 1) k.cyl(a, 0.04, 8.2, 0.09, 0.09, 2.8, 5, TR.dark); }
-  for (const x of [-12.2, 12.2]) { k.lamp(x, 8.8, 2.8, 0.04); if (s >= 2) k.tree(x, 5.6, 0.95, 0.04); }
+  const lx = Math.min(11.6, W / 2 + 1.1); for (const x of [-lx, lx]) { k.lamp(x, 8.6, 2.8, 0.04); if (s >= 2) k.tree(x, 5.6, 0.95, 0.04); }
   /* platforms beside the tracks, under shelters at first, later under one glass hall */
-  const long = 14 + s; for (const x of [-7.6, -2.5, 2.5, 7.6]) { const wd = Math.abs(x) > 5 ? 1.6 : 2.6; k.box(x, 0.04, 1 - long / 2, wd, 0.62, long, '#d9c9ae'); k.box(x, 0.64, 1 - long / 2, wd + 0.1, 0.05, long + 0.1, TR.trim); k.lamp(x, 1.6 - long, 2, 0.66); }
+  for (const x of [-7.6, -2.5, 2.5, 7.6]) { const wd = Math.abs(x) > 5 ? 1.6 : 2.6; k.box(x, 0.04, 1 - long / 2, wd, 0.62, long, '#d9c9ae'); k.box(x, 0.64, 1 - long / 2, wd + 0.1, 0.05, long + 0.1, TR.trim); k.lamp(x, 1.6 - long, 2, 0.66); }
   if (s < 2) for (const x of [-2.5, 2.5]) { const l = 6 + s * 3; for (let z = 0; z <= l; z += 3) k.cyl(x, 0.66, -z, 0.09, 0.09, 2.2, 5, TR.green); k.gable(x, 2.8, -l / 2, 3.2, 0.7, l + 1, C.terra); }
   else {
     const l = [0, 0, 7.5, 11, 12.5, 13.5][s], r = 9.4, up = [0, 0, 4.4, 5.2, 6.4, 7.4][s], N = 10, bays = Math.round(l / 1.8), P = (i, z, g = 0) => { const a = Math.PI * i / N; return [-Math.cos(a) * (r + g), 0.9 + Math.sin(a) * (up + g), z]; }, at = (b) => 0.9 - b * l / bays;
@@ -48,13 +102,51 @@ function buildTrain(k) {   // three cars, the front at z = 0 pointing to +z
 }
 /* the frame sits in the middle of the terminal; the apron lies behind it, then the taxiway and the runway at z = 27 */
 function buildAirport(k, s) {
-  k.box(-15, -1.5, 17.5, 82, 1.52, 51, '#97c950');
-  if (s < 0) { k.box(0, -1.4, 0, 34, 1.44, 13, '#b98a55'); k.rubble(-8, 0, 3.4, 9, C.trav); buildScaffold(k, 5); for (const y of [0.35, 0.75]) k.box(0, y, -6.6, 34, 0.14, 0.1, y > 0.5 ? C.red : C.white); k.box(-15, 0, 27, 74, 0.06, 8.4, '#c9b27a'); }
-  k.cyl(24, 0, 20, 0.07, 0.1, 3.2, 5, C.white); k.wave(0.05, () => k.cyl(24.8, 3, 20, 0.12, 0.32, 1.5, 7, '#ff8a3c', { rz: Math.PI / 2 })); if (s < 0) return;
-  k.box(-6, 0, 11, 60, 0.12, 10.5, '#c9c3bd'); k.box(-15, 0, 27, 78, 0.12, 8.4, '#77727e'); for (const x of [-31, 18]) k.box(x, 0, 19.5, 6, 0.11, 8, '#a8a2a4');
-  for (let x = -46; x <= 16; x += 6) k.box(x, 0.12, 27, 3, 0.04, 0.36, C.white); for (const x of [-52, 22]) for (let i = 0; i < 6; i++) k.box(x, 0.12, 24.2 + i * 1.12, 2.6, 0.04, 0.5, C.white); for (let x = -52; x <= 23; x += 7.5) for (const z of [22.4, 31.6]) k.lit(-2.2, () => k.box(x, 0.02, z, 0.24, 0.24, 0.24, '#ffe9a3')); for (let x = -30; x <= 20; x += 5) k.box(x, 0.12, 15.6, 2.4, 0.04, 0.16, C.gold);
+  k.ao = false;
+  /* Soft organic mowed-meadow variation integrated directly over the flat Tuscan terrain (no rectangular grass slab). */
+  const meadows = [
+    [-22, 18, 16, 9, 81, '#8cc049'], [-4, 19, 14, 8, 82, '#99c954'], [15, 20, 12, 7.5, 83, '#8ab947'],
+    [-34, 6, 10, 6.5, 84, '#98c852'], [18, 3, 9.5, 6, 85, '#8cbe48'], [-14, 34, 18, 5.5, 86, '#96c751'],
+    [-40, 29, 11, 6, 87, '#8cc049'], [16, 33, 10, 5.5, 88, '#9bc956']
+  ];
+  for (const [mx, mz, rx, rz, sd, col] of meadows) k.slab(trBlob(mx, mz, rx, rz, 10, sd, 0.24), 0.012 + (sd % 3) * 0.004, 0, col);
+  if (s < 0) {
+    /* Unopened site: organic construction clearing + softly graded dirt airstrip instead of harsh rectangles. */
+    k.slab(trBlob(0, 0.2, 16.5, 7.2, 16, 91, 0.18, { minZ: -6.6 }), 0.049, 0, '#bc9059');
+    k.slab(trBlob(-2.5, 0.4, 11.8, 4.8, 12, 92, 0.22, { minZ: -6.0 }), 0.053, 0, '#ae824d');
+    k.slab(trBlob(-7.5, 0.8, 4.6, 2.5, 9, 93, 0.22), 0.056, 0, '#d4ba8b');
+    k.slab(trBlob(6.2, -0.6, 4.2, 2.2, 8, 94, 0.24), 0.056, 0, '#ceb180');
+    /* Unpaved dirt airstrip with tapered gravel verge and subtle longitudinal wheel ruts. */
+    k.slab(trChamfer(-15, 27, 77, 10.6, 2.6), 0.024, 0, '#b5a27a');
+    k.slab(trChamfer(-15, 27, 73, 8.2, 1.8), 0.04, 0, '#c8b07b');
+    for (const dz of [-1.8, 1.8]) k.slab(trChamfer(-15, 27 + dz, 66, 1.55, 0.7), 0.048, 0, '#b89e6d');
+    k.slab(trBlob(-26, 27.4, 9.5, 2.0, 10, 102, 0.18), 0.046, 0, '#bfa674');
+    k.slab(trBlob(4, 26.6, 8.2, 1.9, 10, 103, 0.18), 0.046, 0, '#bfa674');
+    k.ao = true;
+    k.rubble(-8, 0, 3.4, 9, C.trav); buildScaffold(k, 5);
+    for (const y of [0.35, 0.75]) k.box(0, y, -6.6, 29, 0.14, 0.1, y > 0.5 ? C.red : C.white);
+    k.cyl(24, 0, 20, 0.07, 0.1, 3.2, 5, C.white); k.wave(0.05, () => k.cyl(24.8, 3, 20, 0.12, 0.32, 1.5, 7, '#ff8a3c', { rz: Math.PI / 2 }));
+    return;
+  }
+  /* Runway with tapered compacted-gravel verge so dark tarmac blends naturally into the meadow. */
+  k.slab(trChamfer(-15, 27, 81.5, 11.4, 2.8), 0.036, 0, '#b2a68f');
+  k.slab(trChamfer(-15, 27, 79.4, 9.6, 1.6), 0.055, 0, '#9a938d');
+  k.box(-15, 0.055, 27, 78, 0.065, 8.4, '#77727e');
+  /* Chamfered apron concrete pad + taxiway links with flared joints and subtle panel variation. */
+  k.slab(trChamfer(-6, 11, 61.6, 12.2, 2.4), 0.038, 0, '#b8b0a3');
+  k.slab(trChamfer(-6, 11, 59.8, 10.6, 1.8), 0.105, 0.06, '#c9c3bd', '#a9a29a');
+  for (const [px, pz, pw, pd, col] of [[-24, 11, 14, 8.6, '#d3cdc6'], [-4, 10.8, 15, 8.8, '#c2bcb6'], [14, 11.2, 13, 8.2, '#d1cbc4']]) k.slab(trChamfer(px, pz, pw, pd, 0.9), 0.114, 0, col);
+  for (const x of [-31, 18]) {
+    k.slab([[x - 4.4, 15.6], [x + 4.4, 15.6], [x + 3.1, 18], [x + 3.1, 21.2], [x + 4.6, 23.2], [x - 4.6, 23.2], [x - 3.1, 21.2], [x - 3.1, 18]], 0.102, 0.05, '#a8a2a4', '#948e8e');
+  }
+  k.ao = true;
+  k.cyl(24, 0, 20, 0.07, 0.1, 3.2, 5, C.white); k.wave(0.05, () => k.cyl(24.8, 3, 20, 0.12, 0.32, 1.5, 7, '#ff8a3c', { rz: Math.PI / 2 }));
+  for (let x = -46; x <= 16; x += 6) k.box(x, 0.12, 27, 3, 0.04, 0.36, C.white); for (const x of [-52, 22]) for (let i = 0; i < 6; i++) k.box(x, 0.12, 24.2 + i * 1.12, 2.6, 0.04, 0.5, C.white); for (let x = -52; x <= 23; x += 7.5) for (const z of [22.4, 31.6]) k.lit(-2.2, () => k.box(x, 0.04, z, 0.24, 0.24, 0.24, '#ffe9a3')); for (let x = -30; x <= 20; x += 5) k.box(x, 0.12, 15.6, 2.4, 0.04, 0.16, C.gold);
   /* terminal: longer and higher with every star */
-  const W = [12, 17, 22, 27, 32, 35][s], H = [2.8, 3.1, 3.5, 3.9, 4.4, 4.8][s], gold = s >= 5, trim = gold ? C.gold : TR.green, n = Math.round(W / 1.6), N = 14; k.box(0, 0, -0.5, W + 2, 0.12, 12.6, '#e9dcc2'); k.box(0, 0.1, 0, W, H, 7.4, s < 2 ? TR.stone : TR.steel); k.box(0, 0.1, 0, W + 0.1, 0.45, 7.5, s < 2 ? '#a5402f' : '#8fa3b5');
+  const W = [12, 17, 22, 27, 32, 35][s], H = [2.8, 3.1, 3.5, 3.9, 4.4, 4.8][s], gold = s >= 5, trim = gold ? C.gold : TR.green, n = Math.round(W / 1.6), N = 14;
+  k.slab(trChamfer(0, -0.5, W + 2.8, 12.8, 1.8, true, true), 0.1, 0.08, '#e9dcc2', '#c9ae86');
+  k.slab(trChamfer(0, -4.6, W + 0.6, 4.2, 1.2, true, false), 0.106, 0, '#f4e5c8');
+  k.box(0, 0.1, 0, W, H, 7.4, s < 2 ? TR.stone : TR.steel); k.box(0, 0.1, 0, W + 0.1, 0.45, 7.5, s < 2 ? '#a5402f' : '#8fa3b5');
   for (let i = 0; i < n; i++) for (const z of [-3.72, 3.72]) k.lit(dusk(0.02, 0.25), () => k.box((i + 0.5) / n * W - W / 2, 0.75, z, W / n - 0.3, H - 1.5, 0.12, i % 2 ? '#5f97b0' : '#6ea6bd'));
   if (s < 2) k.hip(0, H + 0.1, 0, W + 1, 1.3, 8.6, C.terra); else for (let i = 0; i < N; i++) {
     const f = (j) => [(j / N - 0.5) * (W + 1.6), H + 0.5 + Math.abs(Math.sin(j / N * Math.PI * (s >= 4 ? 4 : 3))) * (0.7 + s * 0.12)], [a, y] = f(i), [b, q] = f(i + 1);
