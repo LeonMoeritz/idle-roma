@@ -105,6 +105,12 @@ void fragment() {
 	NORMAL = n;
 	vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	vec3 c = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb)) * tint;
+	// meadows are never one green: on flat grass, broad patches a little lighter or darker, a little yellower or lusher
+	if (wn.y > 0.85 && COLOR.g > COLOR.r * 1.15 && COLOR.g > COLOR.b) {
+		vec2 q = at.xz / 9.0;
+		float m = sin(q.x + 0.6 * sin(q.y * 0.7)) * sin(q.y * 0.83 + 0.5 * sin(q.x * 0.9 + 1.0));
+		c *= mix(vec3(1.0), m > 0.0 ? vec3(1.12, 1.08, 0.84) : vec3(0.88, 0.93, 0.92), abs(m));
+	}
 	vec3 f = mix(g_down, g_up, 0.5 * wn.y + 0.5) / PI;
 	vec3 add = vec3(0.0);
 	if (glow > 0.0) f += glow * mix(1.0, glow < 0.195 ? 0.3 : glow < 0.3 ? 3.0 : 1.5, g_night);
