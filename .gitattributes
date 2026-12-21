@@ -1,0 +1,31 @@
+# Text immer mit LF ins Repo (Windows und Mac/Linux arbeiten zusammen)
+* text=auto eol=lf
+
+# Godot- und Code-Dateien
+*.gd text eol=lf
+*.gdshader text eol=lf
+*.gdshaderinc text eol=lf
+*.tscn text eol=lf
+*.tres text eol=lf
+*.godot text eol=lf
+*.cfg text eol=lf
+*.import text eol=lf
+*.uid text eol=lf
+*.json text eol=lf
+*.js text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+
+# Binärdateien: nie umwandeln, nie zusammenführen
+*.res binary
+*.bin binary
+*.png binary
+*.jpg binary
+*.webp binary
+*.ttf binary
+*.otf binary
+*.wav binary
+*.ogg binary
+*.mp3 binary
+*.glb binary
+*.zip binary

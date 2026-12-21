@@ -1,0 +1,57 @@
+# Idle World
+
+Ein Low-Poly-Idle-Spiel in Godot: Restauriere die berühmten Sehenswürdigkeiten von Rom, Paris, Kairo, Kyoto und Bad Gastein.
+
+Spielbare Web-Version (wird bei jedem Merge in `main` neu gebaut): GitHub Pages dieses Repos.
+
+## Einrichten (einmalig)
+
+1. **Godot 4.8 (stable)** installieren: <https://godotengine.org/download/archive/4.8-stable/>.
+   Genau diese Version nehmen, sonst schreibt Godot beim Öffnen viele Dateien um und es gibt unnötige Konflikte.
+2. Repo klonen:
+   ```bash
+   git clone https://github.com/LeonMoeritz/idle-roma.git
+   cd idle-roma
+   ```
+3. Godot starten, **Importieren** → `project.godot` wählen. Beim ersten Öffnen baut Godot seinen Cache im Ordner `.godot/` (steht in `.gitignore`, wird nie committet).
+4. Mit **F5** spielen.
+
+Ohne Editor geht es auch:
+```bash
+godot --headless --path . --import
+```
+```bash
+godot --path .
+```
+
+## Projektaufbau
+
+| Ordner | Inhalt |
+| --- | --- |
+| `scripts/` | Das ganze Spiel in GDScript (`main.gd` Szene und Kamera, `game.gd` Regeln und Spielstand, `ui.gd` Menüs, …) |
+| `shaders/` | Low-Poly-Shader, Halos, Lichtstrahlen |
+| `data/` | Städte als JSON plus Laufkarten (`*_walk.bin`) – **erzeugt**, nicht von Hand ändern |
+| `models/` | Meshes je Stadt (`*.res`) – **erzeugt** |
+| `icons/` | Bilder der Sehenswürdigkeiten – **erzeugt** |
+| `tools/web/` | Die Web-Version, aus der Städte und Modelle exportiert werden |
+| `tools/` | Exporter (`export.js`, `receive.py`, `build_models.gd`) und Build-Helfer |
+
+Wie eine Stadt von der Web-Version nach Godot kommt, und Regeln für Aussehen und Spiel: siehe [PORTING.md](PORTING.md).
+
+## Zusammenarbeit
+
+Kurz: nie direkt auf `main` pushen, sondern Branch → Pull Request → Review → Merge. Details in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Bilder zum Prüfen
+
+Das Spiel kann ohne Bedienung Screenshots machen, z. B.:
+```bash
+godot --path . -- shot=check.png hour=12 look=4 open=trevi run=20
+```
+Weitere Schalter stehen in `scripts/main.gd` (`_read_args`).
+
+## Build und Deployment
+
+`.github/workflows/deploy-web.yml` baut bei jedem Pull Request die Web-Version (als Test) und veröffentlicht sie bei jedem Push auf `main` über GitHub Pages.
+
+Hinweis: In `export_presets.cfg` steht ein lokaler Windows-Pfad zur Export-Vorlage. Für einen eigenen Web-Export die Vorlagen über *Editor → Export-Vorlagen verwalten* installieren und `custom_template/release` lokal leer lassen; die CI macht das automatisch.
