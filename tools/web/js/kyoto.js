@@ -211,7 +211,7 @@ const KYOTO_THEME = {
 };
 
 CITIES.push((() => {
-  const projects = makeProjects({ gelato: ['Mochi stands', 'Soft rice cakes by every queue.'], lights: ['Lanterns and tea houses', 'Matcha under paper lanterns.'], vespa: ['Scooter hire', 'Scooters hum down the old lanes.'], bus: ['Sightseeing bus', 'An open-top bus links the temples.'], boats: ['River boats', 'Lantern boats drift past the blossoms.'], balloon: ['Balloon rides', 'Float above the temple roofs.'] });
+  const projects = makeProjects({ gelato: ['Mochi stands', 'Soft rice cakes by every queue.'], lights: ['Lanterns and tea houses', 'Matcha under paper lanterns.'], vespa: ['Scooter hire', 'Scooters hum down the old lanes.'], boats: ['River boats', 'Lantern boats drift past the blossoms.'], balloon: ['Balloon rides', 'Float above the temple roofs.'] });
   const goals = makeGoals(KYOTO_SITES, projects, 'the shogun', 'Imperial');
   return {
     id: 'kyoto', name: 'Kyoto', country: 'Japan', lat: 35, lon: 135.8, stars: 28, hero: 'castle', tagline: 'Raking the gravel', text: 'Temples and blossoms under a snowy peak.', stages: ['Overgrown', 'Repaired', 'Restored', 'Grand', 'Imperial'], landmarks: KYOTO_SITES, projects, quests: goals, plan: kyotoPlan, theme: KYOTO_THEME,

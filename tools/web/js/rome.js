@@ -172,7 +172,7 @@ CITIES.push({
   id: 'rome', name: 'Rome', country: 'Italy', lat: 41.9, lon: 12.5, stars: 0, hero: 'colosseum', tagline: 'Laying the cobblestones',
   text: 'Fountains, forums and one very large arena.', stages: ['Ruin', 'Repaired', 'Restored', 'Grand', 'Imperial'], landmarks: ROME_SITES, goals: ROME_GOALS, quests: ROME_GOALS, plan: romePlan, theme: ROME_THEME,
   traffic: { cinque: 19, berlina: 14, taxi: 8, van: 8, ape: 6, vespa: 8, bus: 1 },
-  projects: makeProjects({ gelato: ['Gelato carts', 'Carts on every corner.'], lights: ['Cafes and fairy lights', 'Terrace tables along the main road.'], vespa: ['Vespa rental', 'Scooters buzz through the streets.'], bus: ['Hop-on bus', 'An open-top bus loops the city.'], boats: ['Tiber boats', 'River cruises between the bridges.'], balloon: ['Balloon rides', 'Hot-air balloons over the rooftops.'] }),
+  projects: makeProjects({ gelato: ['Gelato carts', 'Carts on every corner.'], lights: ['Cafes and fairy lights', 'Terrace tables along the main road.'], vespa: ['Vespa rental', 'Scooters buzz through the streets.'], boats: ['Tiber boats', 'River cruises between the bridges.'], balloon: ['Balloon rides', 'Hot-air balloons over the rooftops.'] }),
   guideLines: ['I need a raise...', 'This way, please!', 'No touching!', 'Follow the flag!', 'Gelato after this.', 'Any questions?', 'Mamma mia.', 'Watch your step!'],
   touristLines: ['Bellissimo!', 'Wow!', 'Selfie time!', 'My feet...', 'So old!', 'Pizza next?', 'Ciao!', 'Photo, please?'],
   vip: { name: 'the emperor', cap: 'The emperor', from: ['gateNE', 'gateN', 'gateNW'], to: ['gateS', 'gateSE', 'gateSW'], mid: ['trevi', 'forum', 'pantheon'],

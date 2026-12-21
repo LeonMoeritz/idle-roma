@@ -270,7 +270,7 @@ const PARIS_THEME = {
 };
 
 CITIES.push((() => {
-  const projects = makeProjects({ gelato: ['Crêpe stands', 'Warm crêpes by every queue.'], lights: ['Cafés and fairy lights', 'The City of Light earns its name.'], vespa: ['Scooter hire', 'Scooters zip along the boulevards.'], bus: ['Sightseeing bus', 'An open-top bus circles the centre.'], boats: ['Seine cruises', 'Glass boats glide between the bridges.'], balloon: ['Balloon rides', 'Where hot-air balloons were invented.'] });
+  const projects = makeProjects({ gelato: ['Crêpe stands', 'Warm crêpes by every queue.'], lights: ['Cafés and fairy lights', 'The City of Light earns its name.'], vespa: ['Scooter hire', 'Scooters zip along the boulevards.'], boats: ['Seine cruises', 'Glass boats glide between the bridges.'], balloon: ['Balloon rides', 'Where hot-air balloons were invented.'] });
   const goals = makeGoals(PARIS_SITES, projects, 'the empress', 'Royal');
   return {
     id: 'paris', name: 'Paris', country: 'France', lat: 48.8, lon: 2.3, pin: [51, -2], stars: 6, hero: 'eiffel', tagline: 'Warming up the croissants', text: 'Grand boulevards and one famous tower.', stages: ['Old', 'Repaired', 'Restored', 'Grand', 'Royal'], landmarks: PARIS_SITES, projects, quests: goals, plan: parisPlan, theme: PARIS_THEME,

@@ -45,7 +45,9 @@ class Car:
 	var tint := Color.WHITE
 	var mesh: Node3D          # Vespas, the bus and service vehicles are models of their own
 	var on := true            # in the streets at all
-	var loop := false         # the bus goes round and round
+	var loop := false         # a bus goes round and round
+	var served: Buses.Stop    # the stop it is at, or has just left
+	var dwell := 0.0          # how much longer it stays
 	var service := false      # driven from stop to stop by services.gd
 	var size := 1.0
 	var stop := 0.0
@@ -62,6 +64,9 @@ class Zebra:
 
 const BOX := AABB(Vector3(-400, -10, -400), Vector3(800, 60, 800))
 var people: People
+var buses: Buses
+var signals: Signals
+var halts := {}                     # part of the bus round -> stops on it
 var ways: Array[Way] = []
 var lanes := {}
 var turns := {}
@@ -139,7 +144,10 @@ func setup() -> void:
 	var counts: Dictionary = Game.data.traffic.counts
 	var colors := [["#55c7b0", "#d92f36"], ["#d92f36", "#ffffff"], ["#ffc629", "#2f62c9"], ["#7aa7ff", "#ffc629"], ["#ffffff", "#d92f36"], ["#f58ab0", "#ffffff"]]
 	for i in mini(int(counts.get("vespa", 0)), 6): _own("vespa", "res://models/vespa%d.res" % i, 0.65, 6.6 + randf())
-	if counts.get("bus", 0): _own("bus", "res://models/bus.res", 2.35, 4.4).loop = true
+	for i in int(Game.data.bus.count):
+		var c := _own("bus", "res://models/bus.res", 2.35, 4.6)
+		c.loop = true
+		c.i = i
 	for id in Game.data.get("services", {}):
 		var c := _own(id, "res://models/truck_%s.res" % id, Game.data.serviceLook[id].len / 2, 6.6)
 		c.service = true
@@ -170,7 +178,7 @@ func _own(kind: String, model: String, half: float, top: float) -> Car:
 	cars.append(c)
 	return c
 
-## Vespas and the bus come with their city projects.
+## Vespas and the buses come with their city projects.
 func show_kind(kind: String, on: bool) -> void:
 	for c in cars:
 		if c.kind != kind or c.on == on: continue
@@ -345,17 +353,33 @@ func _release(c: Car) -> void:
 
 func start(c: Car, anywhere := false) -> void:
 	_release(c)
-	c.segs = segments(Game.data.extras.bus, true) if c.loop else trip()
+	c.segs = segments(Game.data.bus.route, true) if c.loop else trip()
 	if c.segs.is_empty():
 		c.wait = 2
 		return
 	c.si = 0; c.d = 0.1; c.v = 0; c.still = 0; c.blocked = 0; c.gone = 0; c.ry = INF; c.shown = 0; c.done = 0.1; c.total = 0
 	for s in c.segs: c.total += s.length
 	if not c.mesh: c.tint = Color(Game.data.cars[c.kind].colors.pick_random()).srgb_to_linear()
-	if anywhere or c.loop:
+	if c.loop:   # spread over the whole round
+		c.served = null
+		c.dwell = 0
+		var want: float = c.total * c.i / Game.data.bus.count
+		for t in 60:
+			var d := fmod(want + t * 4.0, c.total)
+			var i := 0
+			while d > c.segs[i].length:
+				d -= c.segs[i].length
+				i += 1
+			var s := c.segs[i]
+			if s.node != "" or d < c.half + 0.5 or d > s.length - c.half - 0.3 or not room_at(s, d, c.half): continue
+			c.si = i
+			c.d = d
+			c.shown = 1
+			break
+	elif anywhere:
 		for t in 30:
 			var n := c.segs.size()
-			var i := 2 + randi() % (n - 4) if n > 4 and randf() < 0.75 and not c.loop else randi() % n
+			var i := 2 + randi() % (n - 4) if n > 4 and randf() < 0.75 else randi() % n
 			var s := c.segs[i]
 			var d := randf() * s.length
 			if s.node != "" or d < c.half + 0.5 or d > s.length - c.half - 0.3 or not room_at(s, d, c.half): continue
@@ -392,7 +416,7 @@ func next(c: Car, n := 1) -> Way:
 	return c.segs[c.si + n] if c.si + n >= 0 and c.si + n < c.segs.size() else null
 
 ## Does this crossing belong to the cars right now?
-func taken(i: int) -> bool: return zebras[i - 1].car or zebras[i - 1].turn > 0
+func taken(i: int) -> bool: return zebras[i - 1].car or zebras[i - 1].turn > 0 or signals.cars_first(i - 1)
 
 func gap_ahead(c: Car) -> float:
 	var best := 99.0
@@ -446,11 +470,12 @@ func let_go(c: Car, zs: Array, dt: float) -> void:
 	c.blocked = 0
 
 ## Room to turn in: nobody on a clashing path or on a crossing, space to leave the junction, and the roundabout goes first.
-func may_enter(c: Car, t: Way) -> bool:
+func may_enter(c: Car, t: Way, through := false) -> bool:
 	if not holds.has(t.node): holds[t.node] = []
 	var h: Array = holds[t.node]
 	for q in h:
 		if q[0] == c: return true
+	if not c.service and not through and not signals.open(t.node, t.from.a): return false
 	for q in h:
 		if t.clash.has(q[1].i): return false
 	if c.service and c.still > 5:   # blue light: everybody else waits
@@ -487,7 +512,7 @@ func may_enter(c: Car, t: Way) -> bool:
 				if u.from.length - o.d < 3.6 and o.v > 0.3 and next(o) == u: return false
 	# a street too short to wait in: only go when the way through the junction behind it is free as well
 	var on := next(c, 3)
-	if short and on and on.node != "" and on != t and not may_enter(c, on): return false
+	if short and on and on.node != "" and on != t and not may_enter(c, on, true): return false
 	h.append([c, t])
 	c.held.append(t.node)
 	for q in t.zebras: zebras[int(q[0])].car = true
@@ -511,7 +536,13 @@ func update(t: float, dt: float, night: float) -> void:
 	for p in people.list:
 		var i := people.zebra(p.pos.x, p.pos.z) if p.pos.y < 0.2 and not p.hidden else 0
 		if i: zebras[i - 1].busy = true
-		if p.asks: zebras[p.asks - 1].ask = true
+		elif p.into: zebras[p.into - 1].busy = true
+		if p.asks and not signals.cars_first(p.asks - 1):
+			var z := zebras[p.asks - 1]
+			z.ask = true
+			if signals.on and p.held > 9:   # red for the cars, and still no chance to cross: no more turning cars for a moment
+				z.turn = 0
+				z.rest = 4
 	var driving := 0
 	for z in zebras:
 		if z.turn > 0: z.turn -= dt
@@ -553,6 +584,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 		if left < c.half + 1 + c.v * c.v / 9 and not may_enter(c, nx): gap = minf(gap, left - c.half + 0.7)
 	var last := c.service and c.si == c.segs.size() - 1
 	if last: vmax = minf(vmax, sqrt(maxf(0, c.stop - c.d) * 9) + 0.12)   # roll up to the spot
+	if c.loop: vmax = minf(vmax, _to_stop(c, dt))
 	# Crossings: stop in front of one when people are on it or have been waiting, and when there is no room behind it.
 	var base := -c.d
 	for n in range(-1, 3):
@@ -587,7 +619,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 	if gap < 0.3 and reason: c.v = 0
 	if c.v > 1: c.blocked = 0
 	c.still = c.still + dt if c.v < 0.08 else 0.0
-	if c.still > 16 and c.gone == 0 and not c.service: c.gone = 0.01
+	if c.still > (45 if signals.on else 16) and c.gone == 0 and not c.service: c.gone = 0.01
 	c.d += c.v * dt
 	c.done += c.v * dt
 	var cur := s
@@ -638,6 +670,23 @@ func _drive(c: Car, t: float, dt: float) -> void:
 		return
 	sets[c.kind].set_instance_transform(c.i, Transform3D(b, Vector3(c.pos.x, y, c.pos.y)))
 	sets[c.kind].set_instance_custom_data(c.i, c.tint)
+
+## How fast a bus may go because of the next stop.
+func _to_stop(c: Car, dt: float) -> float:
+	if c.dwell > 0:
+		c.dwell -= dt
+		c.still = 0
+		c.v = 0
+		return 0.0
+	if c.served and c.served.si != c.si: c.served = null
+	for s: Buses.Stop in halts.get(c.si, []):
+		if s == c.served or s.d < c.d - 0.3 or not buses.wanted(s): continue
+		if c.d >= s.d - 0.08:
+			c.served = s
+			c.dwell = buses.pull_up(s)
+			return 0.0
+		return sqrt((s.d - c.d) * 7) + 0.12
+	return INF
 
 func _hide(c: Car) -> void:
 	if c.mesh:

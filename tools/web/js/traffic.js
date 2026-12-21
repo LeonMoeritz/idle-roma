@@ -26,9 +26,11 @@ function vespaMesh(color, helmet) {
   const q = new Kit(63); q.box(0, 0.22, -0.28, 0.34, 0.4, 0.75, color); q.box(0, 0.2, 0.1, 0.36, 0.08, 0.6, color); q.box(0, 0.25, 0.42, 0.4, 0.62, 0.08, color, { rx: -0.2 }); q.box(0, 0.62, -0.28, 0.28, 0.1, 0.6, C.dark); for (const z of [-0.45, 0.5]) q.cyl(-0.06, 0.18, z, 0.19, 0.19, 0.12, 8, C.iron, { rz: -Math.PI / 2 }); q.box(0, 0.88, 0.38, 0.6, 0.06, 0.08, C.iron); q.lit(0.8, () => q.ball(0, 0.8, 0.47, 0.1, '#fff3bd', { detail: 0 }));
   q.box(0, 0.7, -0.2, 0.36, 0.45, 0.26, C.white); q.ball(0, 1.32, -0.18, 0.22, '#f3c39b'); q.dome(0, 1.34, -0.18, 0.26, 0.24, 8, helmet); for (const d of [-1, 1]) { q.box(d * 0.22, 0.88, 0.05, 0.1, 0.1, 0.55, C.white); q.box(d * 0.15, 0.4, 0, 0.14, 0.32, 0.16, C.blue); } return q.mesh();
 }
-function busMesh() {
-  const k = new Kit(64); k.box(0, 0.35, 0, 1.6, 1.3, 4.6, C.red); k.box(0, 0.95, 0.1, 1.66, 0.55, 4, '#3a3f57'); k.box(0, 1.65, 0, 1.65, 0.12, 4.7, C.gold); for (const [x, z, a, b] of [[0.77, 0, 0.1, 4.6], [-0.77, 0, 0.1, 4.6], [0, 2.25, 1.6, 0.1], [0, -2.25, 1.6, 0.1]]) k.box(x, 1.75, z, a, 0.5, b, C.red); for (const z of [-1.4, 1.5]) for (const x of [-0.82, 0.62]) k.cyl(x, 0.38, z, 0.38, 0.38, 0.2, 10, C.iron, { rz: -Math.PI / 2 });
-  for (let i = 0; i < 8; i++) { const x = i % 2 ? 0.38 : -0.38, z = -1.6 + Math.floor(i / 2) * 1.05; k.box(x, 1.75, z, 0.36, 0.5, 0.26, [C.blue, C.gold, C.white, C.pink][i % 4]); k.ball(x, 2.45, z, 0.2, ['#f3c39b', '#9b6546', '#d69a6d'][i % 3]); k.dome(x, 2.48, z, 0.24, 0.2, 7, [C.dark, C.ochre, C.redDark][i % 3]); } k.lit(0.7, () => { for (const x of [-0.5, 0.5]) k.box(x, 0.6, 2.3, 0.25, 0.2, 0.06, '#fff3bd'); }); return k.mesh();
+function busMesh() {   // a city bus: doors on its right (-x), a lit number in front
+  const k = new Kit(64); k.box(0, 0.35, 0, 1.62, 0.75, 4.7, C.red); k.box(0, 1.1, 0, 1.6, 0.85, 4.66, '#3a4a66'); k.box(0, 1.95, 0, 1.64, 0.32, 4.7, C.red); k.box(0, 2.27, 0, 1.4, 0.1, 4.4, '#f4f1ea'); k.box(0, 2.37, -0.9, 0.9, 0.2, 1.3, '#dfe3e8'); k.box(0, 0.62, 0, 1.66, 0.14, 4.74, C.gold);
+  for (const x of [-0.81, 0.81]) for (let i = 0; i < 5; i++) { const z = -2.25 + i * 1.125; k.box(x, 1.1, z, 0.05, 0.85, 0.14, C.red); if (i < 4) k.lit(-0.5, () => k.box(x, 1.16, z + 0.56, 0.03, 0.7, 0.92, '#8fcbe0')); } for (const z of [0.65, -1.05]) { k.box(-0.83, 0.42, z, 0.05, 1.45, 0.78, '#dfe3e8'); k.box(-0.85, 0.6, z, 0.05, 1.2, 0.62, '#3a4a66'); }
+  k.box(0, 1.1, 2.34, 1.4, 0.8, 0.06, '#8fcbe0'); k.lit(-1.5, () => k.box(0, 2, 2.36, 1.1, 0.22, 0.06, C.gold)); for (const z of [-1.5, 1.55]) for (const x of [-0.84, 0.64]) k.cyl(x, 0.38, z, 0.38, 0.38, 0.2, 10, C.iron, { rz: -Math.PI / 2 });
+  k.lit(0.7, () => { for (const x of [-0.55, 0.55]) k.box(x, 0.5, 2.36, 0.26, 0.2, 0.06, '#fff3bd'); }); k.lit(0.25, () => { for (const x of [-0.55, 0.55]) k.box(x, 0.55, -2.36, 0.24, 0.18, 0.06, '#ff5a4a'); }); return k.mesh();
 }
 
 function buildTraffic(scene, people, world) {

@@ -47,13 +47,15 @@ function buildWorld(scene) {
   for (const e of town) if (e.pave > 5) for (const p of e.pts) for (const s of [1, -1]) { if (R() < 0.45) continue; const o = s * (3.6 + R() * (e.pave - 4.4)); blob(p[0] + p[2] * o, p[1] + p[3] * o, 0.4 + R() * 0.75, 0.04 + R() * 0.008, T.stones[Math.floor(R() * 3)], 5, 0.7); }
 
   /* ---- streets: all pavements first, then all carriageways slightly higher, so crossings join up by themselves ---- */
-  const disc = (x, z, r, y, color) => g.slab(arcPts(x, z, r, r, 0, PI2, 20).slice(0, -1), y, 0, color), cross = Object.keys(NODES).filter((n) => Streets.deg[n] > 2);
+  const cross = Object.keys(NODES).filter((n) => Streets.deg[n] > 2);
+  /* Where streets meet at a wide angle, a straight-edged corner closes the gap on the outside; everywhere else their edges simply run into each other. */
+  const arms = {}; for (const e of town) for (const [n, P, Q] of [[e.a, e.pts[0], e.pts[1]], [e.b, e.pts.at(-1), e.pts.at(-2)]]) { const s = (Q[0] - P[0]) * P[3] - (Q[1] - P[1]) * P[2] > 0 ? 1 : -1; (arms[n] = arms[n] || []).push(Math.atan2(-P[2] * s, P[3] * s)); }
+  const corners = (w, y, color) => { for (const n of cross) { const [x, z] = NODES[n], A = arms[n].slice().sort((a, b) => a - b), at = (a, r) => [x + Math.cos(a) * r, z + Math.sin(a) * r]; A.forEach((a, i) => { const b = i + 1 < A.length ? A[i + 1] : A[0] + PI2, over = b - a - Math.PI; if (over < 0.0005) return; const c = over < 1.75 ? [at((a + b) / 2, w / Math.cos(over / 2))] : []; g.slab([at((a + b) / 2 + Math.PI, 0.15), at(a + Math.PI / 2 - 0.06, w), at(a + Math.PI / 2, w), ...c, at(b - Math.PI / 2, w), at(b - Math.PI / 2 + 0.06, w)], y, 0, color); }); } };
   for (const e of town) { ribbon(e.pts, -ROAD.walk, ROAD.walk, 0.1, T.walk); for (const s of [-1, 1]) for (let i = 0; i < e.pts.length - 1; i++) { const P = e.pts[i], Q = e.pts[i + 1], w = s * ROAD.walk; g.quad([P[0] + P[2] * w, 0.1, P[1] + P[3] * w], [Q[0] + Q[2] * w, 0.1, Q[1] + Q[3] * w], [Q[0] + Q[2] * w, 0, Q[1] + Q[3] * w], [P[0] + P[2] * w, 0, P[1] + P[3] * w], T.kerb); } }
-  for (const n of cross) disc(...NODES[n], 4.1, 0.1, T.walk);
-  for (const e of town) ribbon(e.pts, -ROAD.kerb, ROAD.kerb, 0.112, T.kerb); for (const n of cross) disc(...NODES[n], 2.95, 0.112, T.kerb);
-  for (const e of town) ribbon(e.pts, -ROAD.lane, ROAD.lane, 0.124, T.tar); for (const n of cross) disc(...NODES[n], 2.76, 0.124, T.tar);
+  corners(ROAD.walk, 0.1, T.walk); for (const e of town) ribbon(e.pts, -ROAD.kerb, ROAD.kerb, 0.112, T.kerb); corners(ROAD.kerb, 0.112, T.kerb);
+  for (const e of town) ribbon(e.pts, -ROAD.lane, ROAD.lane, 0.124, T.tar); corners(ROAD.lane, 0.124, T.tar);
   const onStreet = (p, t, o, len, wid, y, color) => { const dx = p[3], dz = -p[2], x = p[0] + p[2] * o, z = p[1] + p[3] * o, a = len / 2, b = wid / 2; g.quad([x - dx * a - p[2] * b, y, z - dz * a - p[3] * b], [x + dx * a - p[2] * b, y, z + dz * a - p[3] * b], [x + dx * a + p[2] * b, y, z + dz * a + p[3] * b], [x - dx * a + p[2] * b, y, z - dz * a + p[3] * b], color); };
-  const zebras = [], zebra = (p) => { zebras.push(p); for (let i = 0; i < 5; i++) onStreet(p, 0, -1.5 + i * 0.75, 1.15, 0.4, 0.14, '#fffaf0'); };
+  const zebras = [], zebra = (p, arm) => { zebras.push(p); if (arm) p.arm = arm; for (let i = 0; i < 5; i++) onStreet(p, 0, -1.5 + i * 0.75, 1.15, 0.4, 0.14, '#fffaf0'); };
   for (const e of town) {
     const n = e.pts.length, A = Streets.deg[e.a] > 2, B = Streets.deg[e.b] > 2, step = e.len / (n - 1), gap = (i) => Math.min(A ? i * step : 99, B ? (n - 1 - i) * step : 99);
     e.pts.forEach((p, i) => {
@@ -61,7 +63,7 @@ function buildWorld(scene) {
       /* a few darker setts and lighter slabs so long stretches are not one flat colour */
       if (R() < 0.35) onStreet(p, 0, (R() - 0.5) * 3, 0.6 + R() * 0.6, 0.4 + R() * 0.4, 0.13, T.setts[R() < 0.5 ? 0 : 1]); if (!e.bridge) for (const s of [-1, 1]) if (R() < 0.3) onStreet(p, 0, s * 2.55, 0.7, 0.75, 0.106, T.slabs[R() < 0.5 ? 0 : 1]);
     });
-    if (e.ring) continue; for (const at of [e.cross[0], e.cross[1] && e.len - e.cross[1]]) if (at) zebra(Streets.cut(e.pts, at, 0.01)[0]);
+    if (e.ring) continue; [e.cross[0], e.cross[1] && e.len - e.cross[1]].forEach((at, end) => { if (at) zebra(Streets.cut(e.pts, at, 0.01)[0], [e, end]); });
   }
   for (const l of LANDMARKS) { const e = town.find((q) => q.b === l.road); if (e && Streets.deg[l.road] < 3) zebra(e.pts.at(-1)); }
   const ground = g.mesh({ cast: false }); scene.add(ground);
@@ -104,6 +106,7 @@ function buildWorld(scene) {
   for (const l of LANDMARKS) for (const o of [4.2, -4.2, 5.6, -5.6, 7, -7]) { if (Math.abs(o + l.exit) < 2.3) continue; /* not in front of the exit */ const [x, z] = toWorld(l, l.gate[0] + l.q[0] * 2.4 + l.q[1] * o, l.gate[1] + l.q[1] * 2.4 + l.q[0] * o); if (Streets.nearest(x, z).d < 4.1 || !onLand(x, z, 3) || inRiver(x, z, 1.5) || LANDMARKS.some((m) => Math.hypot(m.x - x, m.z - z) < m.d / 2 - 1)) continue; carts.push([x, z, l.ry]); markDisc(x, z, 1.5); break; }
   /* fire brigade, police, hospital and street cleaning get their places before the houses do (models in services.js) */
   const stations = placeStations(free, markBox, veils, zebras), atDoor = (x, z) => stations.some((q) => { const dx = x - q.x, dz = z - q.z, c = Math.cos(q.ry), s = Math.sin(q.ry); return Math.abs(c * dx - s * dz - STATION.door) < 1.9 && s * dx + c * dz > 0; });
+  const stops = placeStops(free, markBox, atDoor, zebras), lights = placeLights(), nearLight = (x, z) => lights.some((j) => j.arms.some((a) => a.post && Math.hypot(a.post.x - x, a.post.z - z) < 0.9));
   for (const e of town) if (e.pave >= 8 && !e.ring) for (let i = 9; i < e.pts.length - 6; i += 15) for (const s of [1, -1]) { const p = e.pts[i], x = p[0] + p[2] * 4.6 * s, z = p[1] + p[3] * 4.6 * s; if (cafes.length < 14 && free(x, z, 2.4, 2.4)) { cafes.push([x, z]); markDisc(x, z, 1.4); break; } }
 
   /* houses: rows along both sides of every street, turned to face it, then a second row behind */
@@ -121,7 +124,7 @@ function buildWorld(scene) {
   if (!T.blocks) for (let i = 0; i < 1500 && houses < T.houseMax; i++) { const x = MAP.x + (R() - 0.5) * 150, z = (R() - 0.5) * 126, n = Streets.nearest(x, z); if (n.d > 17) continue; put(x, z, 3.4 + R() * 1.4, 3.4 + R(), Math.atan2(n.x - x, n.z - z)); }
 
   /* street lamps stand clear of the trees; they are there from the first day and light up at dusk */
-  const lamps = []; for (const e of town) if (!e.bridge) for (let i = 5, s = 1; i < e.pts.length - 4; i += 9, s = -s) { const p = e.pts[i], x = p[0] + p[2] * 3.3 * s, z = p[1] + p[3] * 3.3 * s; if (!LANDMARKS.some((l) => { const [a, b] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); return Math.hypot(a - x, b - z) < 3.4; }) && !atDoor(x, z)) lamps.push([x, z]); }
+  const lamps = []; for (const e of town) if (!e.bridge) for (let i = 5, s = 1; i < e.pts.length - 4; i += 9, s = -s) { const p = e.pts[i], x = p[0] + p[2] * 3.3 * s, z = p[1] + p[3] * 3.3 * s; if (!LANDMARKS.some((l) => { const [a, b] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); return Math.hypot(a - x, b - z) < 3.4; }) && !atDoor(x, z) && Streets.nearest(x, z).d > 2.7 && !nearLight(x, z) && !stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.6)) lamps.push([x, z]); }
 
   /* trees fill whatever is left, kept low where they would hide an attraction from the camera */
   for (let i = 0; i < 1500 * area; i++) { const x = MAP.x + (R() - 0.5) * 2 * MAP.a, z = (R() - 0.5) * 2 * MAP.b, q = R(), s = 0.75 + R() * 0.45; if (!free(x, z, 1.8, 1.8)) continue; if (veils(x, z, 6)) { if (q < 0.5) { k.bush(x, z, s * 1.1, 0.02, q < 0.12 ? C.pink : null); markDisc(x, z, 1.7); } continue; } T.tree(k, x, z, q, s); markDisc(x, z, 1.4); }
@@ -151,6 +154,9 @@ function buildWorld(scene) {
   const group = {}, add = (id, mesh) => { (group[id] = group[id] || new THREE.Group()).add(mesh); return mesh; };
   const gk = new Kit(61); carts.forEach(([x, z, r], i) => gk.at(x, 0.1, z, r, (q) => { q.box(0, 0.35, 0, 1.6, 0.75, 0.9, [C.pink, '#7fd6c2', C.cream][i % 3]); q.box(0, 1.1, 0, 1.7, 0.1, 1, C.white); for (const d of [-0.5, 0.5]) q.cyl(d, 0.3, 0.5, 0.3, 0.3, 0.08, 10, C.iron, { rx: Math.PI / 2 }); q.cyl(0, 1.1, 0, 0.05, 0.05, 1.5, 5, C.woodDark); for (let j = 0; j < 8; j++) { const a = j / 8 * 6.2832, b = (j + 1) / 8 * 6.2832; q.raw([0, 3, 0, Math.cos(a) * 1.3, 2.45, Math.sin(a) * 1.3, Math.cos(b) * 1.3, 2.45, Math.sin(b) * 1.3], j % 2 ? C.white : [C.pink, '#35b89a', C.red][i % 3]); } for (const [d, cc] of [[-0.45, C.pink], [0, '#fff0c2'], [0.45, '#8ee0b0']]) { q.cyl(d, 1.2, 0.2, 0.14, 0.02, 0.3, 6, C.ochre); q.ball(d, 1.55, 0.2, 0.17, cc, { detail: 0 }); } })); solid.push(add('gelato', gk.mesh()));
 
+  const sk = new Kit(63); for (const q of stops) sk.at(q.x, 0, q.z, q.ry, () => buildStop(sk)); solid.push(add('bus', sk.mesh()));
+  const tk = new Kit(64); for (const j of lights) for (const a of j.arms) if (a.post) tk.at(a.post.x, 0, a.post.z, a.post.ry, () => buildLight(tk)); solid.push(add('signals', tk.mesh()));
+
   /* cafe tables under a square of fairy lights */
   const lk = new Kit(62);
   cafes.forEach(([x, z], i) => { const c4 = [[-1.15, -1.15], [1.15, -1.15], [1.15, 1.15], [-1.15, 1.15]]; lk.mark(x, 2.3, z, '#ffab52', 1.25); c4.forEach(([a, b], j) => { const [c, e] = c4[(j + 1) % 4]; lk.cyl(x + a, 0.05, z + b, 0.04, 0.05, 2.75, 5, C.woodDark); lk.lit(-2.3, () => { for (let q = 0; q < 5; q++) { const u = (q + 0.5) / 5; lk.ball(x + a + (c - a) * u, 2.76 - Math.sin(u * Math.PI) * 0.3, z + b + (e - b) * u, 0.075, ['#ffe9ae', '#ffd27a', '#fff6dc'][q % 3], { detail: 0 }); } }); }); lk.cyl(x, 0.05, z, 0.06, 0.2, 0.8, 6, C.iron); lk.cyl(x, 0.85, z, 0.5, 0.5, 0.06, 10, C.white); lk.cyl(x, 0.9, z, 0.04, 0.04, 1.5, 5, C.woodDark); lk.cyl(x, 2.2, z, 0.05, 1.2, 0.55, 8, i % 2 ? C.red : C.cream); for (let j = 0; j < 3; j++) lk.at(x, 0, z, i + j * 2.1, () => { lk.box(0, 0.05, 0.9, 0.4, 0.45, 0.4, C.ochre); lk.box(0, 0.5, 1.08, 0.4, 0.5, 0.08, C.ochre); }); });
@@ -160,7 +166,7 @@ function buildWorld(scene) {
   for (const id in group) { group[id].visible = false; scene.add(group[id]); }
 
   return {
-    carpets, transit, houses, homes, stations, lamps, ground, land, free, glows, cafeGlows: lk.glows,
+    carpets, transit, stops, lights, houses, homes, stations, lamps, ground, land, free, glows, cafeGlows: lk.glows,
     /* for the walking map: crossings as [x, z, nx, nz] and everything that stands in the streets */
     zebras, solid, group,
     show(id, on) { if (group[id]) group[id].visible = on; },

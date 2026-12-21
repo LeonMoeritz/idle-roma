@@ -33,3 +33,11 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 ## Rome's layout
 - tools/web/js/rome.js romePlan(): the real map, much simplified. North is up. S-shaped Tiber, Vatican and Castel Sant'Angelo west, Piazza Venezia in the middle, Forum beside the Colosseum, Circus Maximus south, Termini east, airport south-west.
 - Houses come only from tools/web/js/blocks.js: wall to wall along the streets, with courtyards behind. No houses away from a street, no loose arches or aqueducts.
+
+## Junctions, bus service and traffic lights
+- Name: the game is called Idle World. `project.godot` keeps the save folder of the first name (Idle Roma) on purpose; changing it loses everybody's progress.
+- Junctions have no discs. The street ribbons run into each other, and `corners()` in `world.js` closes the gap where two streets meet at a wide angle.
+- `tools/web/js/stops.js` places bus stops (one per sight, station and airport) and light posts before the houses, so they keep clear of exits, garages and crossings. On bridges posts stand on the parapet: on the pavement they would cut the walking map in two.
+- `export.js` writes `bus` (shortest round through all stops) and `signals` (which streets are green together) into `data/<city>.json`.
+- `scripts/buses.gd` knows the stops and passengers, `scripts/signals.gd` the phases; `traffic.gd` and `people.gd` ask them. Both are ordinary city projects (`bus`, `signals`) without levels.
+- Checks: `buy=signals,bus` pays for projects, `bus=1` looks at a bus, `off=bus,signals` leaves them out with `look=5`, `where=1` prints every touch between car and person.

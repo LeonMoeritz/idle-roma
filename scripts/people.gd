@@ -23,6 +23,7 @@ class Person:
 	var show := 1.0
 	var out := 1.0
 	var hidden := false
+	var stop: Buses.Stop     # the bus stop this person uses
 	var moving := false
 	var wob := 0.1
 	var path := PackedVector4Array()   # w = 1: step inside here
@@ -38,6 +39,7 @@ class Person:
 	var ready := false
 	var held := 0.0
 	var asks := 0
+	var into := 0            # the crossing this person is about to step on
 	var cheer := 0.0
 	var hop := 0.0
 	var looks := Color()
@@ -67,6 +69,7 @@ class Place:
 var list: Array[Person] = []
 var places := {}
 var traffic: Traffic
+var buses: Buses
 var stage_of: Callable       # id -> look on screen
 var blocked: Callable        # (x, z) -> is this the driveway of a garage in use?
 var mm := MultiMesh.new()
@@ -206,6 +209,7 @@ func make(place: Place, state: String) -> Person:
 func drop(p: Person) -> void:
 	if p.robe: p.robe.queue_free()
 	if p == vip: vip = null
+	if p.stop: p.stop.waiting.erase(p)
 	list.erase(p)
 	free_ids.append(p.i)
 	_off(p.i)
@@ -251,6 +255,11 @@ func choose(h: Place) -> int:
 	return best
 
 func arrive(h: Place) -> void:
+	var s: Buses.Stop = buses.of.get(h.id) if buses.on else null
+	if s and s.due < Buses.ROOM - 1 and randf() < Buses.SHARE:   # this one comes with the next bus
+		s.due += 1
+		h.coming += 1
+		return
 	var pts := route(h, "tail")
 	if pts.is_empty(): return
 	var p := make(h, "walk")
@@ -267,6 +276,14 @@ func leave(p: Person) -> void:
 		return
 	h.inside.erase(p)
 	p.state = "leave"
+	var s: Buses.Stop = buses.of.get(h.id) if buses.on and randf() < Buses.SHARE else null
+	if s:
+		var by_bus: Array = h.s.routes["exit%d" % maxi(1, look(h))].get("bus", [])
+		var spot := buses.join(s, p) if not by_bus.is_empty() else Vector4.INF
+		if spot != Vector4.INF:
+			p.state = "to_stop"
+			way = points(by_bus.pick_random())
+			way.insert(0, spot)
 	var a := points(map(h).leave[p.spot])
 	p.yard = a.size()
 	a.append_array(stroll(reversed(way), p.wob))
@@ -333,7 +350,9 @@ func step(p: Person, dt: float) -> bool:
 		else:
 			var f := 0.65 / maxf(0.001, d)
 			i = zebra(p.pos.x + dx * f, p.pos.z + dz * f)
-		if i and not zebra(p.pos.x, p.pos.z) and traffic.taken(i):
+		p.into = i if i and not zebra(p.pos.x, p.pos.z) else 0
+		if p.into and traffic.taken(i):
+			p.into = 0
 			p.moving = false
 			p.held += dt
 			p.asks = i if p.held > 0.5 else 0
@@ -409,6 +428,18 @@ func _run_place(h: Place, dt: float) -> void:
 		h.guide = null
 
 func _think(p: Person, h: Place, t: float, dt: float) -> void:
+	if p.state in ["to_stop", "wait", "board", "off"]:   # bus passengers
+		if not step(p, dt): return
+		if p.state == "to_stop":
+			p.state = "wait"
+			p.t = 150
+			var d := p.stop.door - p.stop.stand
+			p.want = atan2(d.x, d.y) + (randf() - 0.5) * 1.2
+		elif p.state != "wait": p.state = "gone"
+		else:
+			p.t -= dt
+			if p.t < 0: p.state = "gone"
+		return
 	if not h:   # crews, the thief, the sick visitor and the VIP walk where they are sent
 		if p.state != "gone" and not p.lie and step(p, dt) and p.kind == "vip": p.state = "gone"
 		if not p.moving and p.goal != Vector2.INF and not p.back: p.want = atan2(p.goal.x - p.pos.x, p.goal.y - p.pos.z)
@@ -497,7 +528,7 @@ func reseat(id: String) -> void:
 		face(p, h)
 		p.ry = p.want
 	for p in list:
-		if p.place == h and p.state == "leave" and p.leg < p.yard:
+		if p.place == h and p.state in ["leave", "to_stop"] and p.leg < p.yard:
 			go(p, p.path.slice(p.yard))
 			put_at(p, xyz(p.path[0]))
 			p.yard = 0
@@ -550,6 +581,7 @@ func cheer(id: String, sec: float) -> void:
 	for p in places[id].inside: p.cheer = sec
 
 func clear_all() -> void:
+	if buses: buses.reset()
 	while not list.is_empty(): drop(list[0])
 	for id in places:
 		var h: Place = places[id]

@@ -18,7 +18,7 @@ signal tossed(id: String, coins: float)   # a visitor threw a coin into a founta
 signal collected(id: String, coins: float)
 signal lang_changed
 
-const SAVE := "user://save.json"
+const SAVE := "user://save.json"   # the folder keeps the game's first name (project.godot), or old saves would be lost
 const SHARED := ["gems", "festa", "muted", "seen", "day", "lang"]   # the same in every city; coins stay local
 ## A sight earns its stars at these levels: none when it opens, five at the top.
 const STAR_LEVELS := [10, 25, 50, 100, 200]

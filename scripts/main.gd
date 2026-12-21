@@ -29,6 +29,8 @@ var mat := ShaderMaterial.new()
 var night := Night.new()
 var people := People.new()
 var traffic := Traffic.new()
+var signals := Signals.new()
+var buses := Buses.new()
 var fx := Fx.new()
 var extras := Extras.new()
 var services := Services.new()
@@ -72,12 +74,15 @@ func _ready() -> void:
 	eye.projection = Camera3D.PROJECTION_FRUSTUM
 	add_child(eye)
 	_build_town()
-	for n in [night, people, traffic, fx, extras, services, transit, globe]: add_child(n)
+	for n in [night, people, traffic, signals, fx, extras, services, transit, globe]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	_start_camera()
 	night.setup(sun, env)
 	people.traffic = traffic
+	people.buses = buses
+	traffic.buses = buses
+	traffic.signals = signals
 	people.stage_of = stage
 	traffic.people = people
 	traffic.mat = mat
@@ -89,7 +94,9 @@ func _ready() -> void:
 	people.blocked = services.blocked
 	_read_args()
 	people.setup()
+	signals.setup()
 	traffic.setup()
+	buses.setup(people, traffic)
 	services.setup(mat)
 	transit.main = self
 	transit.setup(mat)
@@ -210,7 +217,11 @@ func _start_camera() -> void:
 ## What city projects add to the streets.
 func _projects() -> void:
 	extras.refresh()
-	for k in ["vespa", "bus"]: traffic.show_kind(k, Game.has_project(k) or preview == 5)
+	for k in ["vespa", "bus"]: traffic.show_kind(k, _has(k))
+	buses.on = _has("bus")
+	signals.show_all(_has("signals"))
+
+func _has(id: String) -> bool: return Game.has_project(id) or preview == 5 and id not in shot.get("off", "").split(",")
 
 func _on_improved(id: String) -> void:
 	services.refresh()
@@ -519,6 +530,8 @@ func _process(real: float) -> void:
 	if globe.on: night.update(12)
 	else: night.update()
 	people.update(clock, dt)
+	signals.update(dt)
+	buses.update(dt)
 	traffic.update(clock, dt, night.night)
 	services.update(clock, dt)
 	transit.update(dt)
@@ -607,6 +620,9 @@ func _take_shot() -> void:
 	shot.n += 1
 	if shot.n == 2:
 		if shot.has("call"): print("incident ", services.happen(shot.call))
+		if shot.has("buy"):   # projects are paid for as in the game
+			Game.coins = 1e12
+			for id in shot.buy.split(","): print("built ", id, " ", Game.build(id), ", again ", Game.build(id), ", income x", snappedf(Game.city_mult(), 0.01))
 		if shot.has("vip"):
 			people.spawn_vip()
 			vip_in = 999
@@ -618,6 +634,11 @@ func _take_shot() -> void:
 			aim.x = q.x; aim.z = q.z; aim.dist = 40
 		if shot.has("vip") and people.vip:
 			aim.x = people.vip.pos.x; aim.z = people.vip.pos.z; aim.dist = 36
+		if shot.has("bus"):   # look at a bus, best one that is at a stop
+			var all := traffic.cars.filter(func(c): return c.loop and c.pos != Vector2.INF)
+			all.sort_custom(func(a, b): return a.dwell > b.dwell)
+			if not all.is_empty():
+				aim.x = all[0].pos.x; aim.z = all[0].pos.y
 		if shot.has("open"): ui.open(shot.open)
 		if shot.has("tab"): ui.tab = shot.tab
 		if shot.has("panel"): ui.show_panel(shot.panel)
@@ -649,6 +670,8 @@ func _simulate(steps: int) -> void:
 		var t0 := Time.get_ticks_usec()
 		people.update(clock, 0.05)
 		var t1 := Time.get_ticks_usec()
+		signals.update(0.05)
+		buses.update(0.05)
 		traffic.update(clock, 0.05, night.night)
 		var t2 := Time.get_ticks_usec()
 		services.update(clock, 0.05)
@@ -672,18 +695,21 @@ func _simulate(steps: int) -> void:
 				var d := Vector2(q.pos.x, q.pos.z) - (c.pos as Vector2)
 				if d.length() > 2: continue
 				var f := Vector2(sin(c.ry), cos(c.ry))
-				if absf(d.dot(f)) < c.half and absf(d.cross(f)) < 0.6: r["car hits person"] += 1
+				if absf(d.dot(f)) < c.half and absf(d.cross(f)) < 0.6:
+					r["car hits person"] += 1
+					if shot.has("where"): print("hit by ", c.kind, " v ", snappedf(c.v, 0.1), " still ", snappedf(c.still, 0.1), " at ", c.pos, " along ", snappedf(d.dot(f), 0.1), " person ", q.state, " ", q.kind, " ", q.pos.snappedf(0.1), " moving ", q.moving, " crossing ", people.zebra(q.pos.x, q.pos.z), " in turn ", c.segs[c.si].node if not c.segs.is_empty() else "")
 			var cell := people.cell(q.pos.x, q.pos.z)
-			if q.state in ["walk", "leave"] and q.leg >= q.yard and cell >= 0 and people.ok[cell] == 0:
+			if q.state in ["walk", "leave", "to_stop", "off"] and q.leg >= q.yard and cell >= 0 and people.ok[cell] == 0:
 				r["on road"] += 1
 				if shot.has("where"): print("off by ", _off_by(q.pos), " ", q.state, " ", q.pos.snappedf(0.1), " leg ", q.leg - q.yard)
-			if q.state in ["walk", "leave"] and not q.moving:
+			if q.state in ["walk", "leave", "to_stop", "off"] and not q.moving:
 				stuck[q] = stuck.get(q, 0) + 1
 				if stuck[q] == 100:
 					r["waiting > 20 s"] += 1
 					if shot.has("where"): print("stuck ", q.state, " ", q.pos.snappedf(0.1), " held ", q.held, " hidden ", q.hidden)
 			else: stuck.erase(q)
 	for id in Game.sites: r[id] = [people.places[id].inside.size(), people.places[id].queue.size()]
+	if buses.on: print("bus: got on ", buses.rode, ", got off ", buses.came, ", waiting ", buses.stops.map(func(s): return "%s %d" % [s.id, s.waiting.size()]))
 	print("simulated ", steps / 20, " s: ", r, " script per frame ", busy / maxi(1, steps), " us (people, traffic, rest: ", part.map(func(v): return v / maxi(1, steps)), "), total ", (Time.get_ticks_usec() - start) / 1000, " ms")
 ## How far a point is from the nearest place where people may walk.
 func _off_by(p: Vector3) -> float:

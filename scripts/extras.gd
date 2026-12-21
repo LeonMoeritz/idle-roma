@@ -20,13 +20,15 @@ func _part(model: String, parent: Node3D, cast := true) -> MeshInstance3D:
 
 func setup(material: Material) -> void:
 	mat = material
-	for id in ["gelato", "lights", "boats", "balloon"]:
+	for id in ["gelato", "lights", "signals", "bus", "boats", "balloon"]:
 		var g := Node3D.new()
 		g.visible = false
 		add_child(g)
 		groups[id] = g
 	_part("gelato", groups.gelato)
 	_part("cafes", groups.lights)
+	_part("lights", groups.signals)
+	_part("bus_stops", groups.bus)
 	for i in 2:
 		if Game.has_res("boat%d" % i): boats.append(_part("boat%d" % i, groups.boats))
 	for i in 3:

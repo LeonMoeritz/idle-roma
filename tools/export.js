@@ -56,7 +56,15 @@ async function exportCity() {
   await mesh(M('gelato'), G.gelato.children.map((m) => [m.geometry, m.matrixWorld])); await mesh(M('cafes'), G.lights.children.map((m) => [m.geometry, m.matrixWorld]));
   for (let i = 0; i < G.boats.children.length; i++) await mesh(M('boat' + i), [[G.boats.children[i].geometry, null]]);
   for (let i = 0; i < G.balloon.children.length; i++) await mesh(M('balloon' + i), [[G.balloon.children[i].geometry, null]]);
-  const plan = CITY.plan(); D.extras.boats = plan.boats; D.extras.balloons = G.balloon.children.map((m) => m.userData); D.extras.river = { x: RIVER.x, amp: RIVER.amp, freq: RIVER.freq, phase: RIVER.phase, y: WATER_Y }; D.extras.bus = BUS_ROUTE;
+  const plan = CITY.plan(); D.extras.boats = plan.boats; D.extras.balloons = G.balloon.children.map((m) => m.userData); D.extras.river = { x: RIVER.x, amp: RIVER.amp, freq: RIVER.freq, phase: RIVER.phase, y: WATER_Y }; 
+  /* ---- bus stops, the round that joins them in the shortest order, and the traffic lights ---- */
+  await mesh(M('bus_stops'), G.bus.children.map((m) => [m.geometry, m.matrixWorld])); await mesh(M('lights'), G.signals.children.map((m) => [m.geometry, m.matrixWorld])); await mesh('bus', [[busMesh().geometry, null]]);
+  { const T = view.traffic, S = W.stops.map((q) => { const [a, b] = q.s > 0 ? [q.e.a, q.e.b] : [q.e.b, q.e.a]; return { a, b, d: T.nearest(T.lane(a, b), ...q.mid) }; }), n = S.length, way = S.map((p, i) => S.map((q, j) => i === j ? null : T.plan(p, q))), cost = way.map((r, i) => r.map((s, j) => s ? s.reduce((a, q) => a + q.len, 0) - S[i].d - T.lane(S[j].a, S[j].b).len + S[j].d : 1e9));
+    const best = new Map([['1|0', [0, null]]]); for (let m = 1; m < 1 << n; m += 2) for (let i = 0; i < n; i++) { const c = best.get(m + '|' + i); if (!c) continue; for (let j = 1; j < n; j++) if (!(m >> j & 1)) { const k = (m | 1 << j) + '|' + j, d = c[0] + cost[i][j]; if (!best.has(k) || d < best.get(k)[0]) best.set(k, [d, m + '|' + i]); } }
+    let end = null; for (let i = 1; i < n; i++) { const k = (1 << n) - 1 + '|' + i, d = best.get(k)[0] + cost[i][0]; if (!end || d < end[0]) end = [d, k]; } if (end[0] > 1e8) throw Error('no bus round'); const order = []; for (let k = end[1]; k; k = best.get(k)[1]) order.unshift(+k.split('|')[1]);
+    const ids = [], stops = []; order.forEach((i, o) => { const j = order[(o + 1) % n], q = W.stops[i], legs = way[i][j].filter((s) => !s.node); stops.push({ id: q.id, hub: q.hub, leg: ids.length, d: r3(S[i].d), stand: q.stand.map(r3), door: q.door.map(r3), along: q.along.map(r3), ry: r3(q.ry) }); for (const l of legs.slice(0, -1)) ids.push(l.a); });
+    D.bus = { route: ids, stops, count: P === 'rome' ? 5 : 3, length: r3(end[0]) }; }
+  D.signals = W.lights.map((j) => ({ node: j.n, phases: j.phases, arms: j.arms.map((a) => ({ from: a.from, phase: a.phase, zebra: W.zebras.findIndex((z) => z.arm && z.arm[0] === a.e && z.arm[1] === a.end), post: a.post ? [a.post.x, a.post.z, a.post.ry].map(r3) : null })) })); D.lightY = LIGHT_Y;
   /* ---- station and airport: the empty site, then one look for each number of stars; what moves there is separate ---- */
   D.map = { x: MAP.x, z: MAP.z, a: MAP.a, b: MAP.b };
   if (TRANSIT[P]) {
@@ -75,6 +83,7 @@ async function exportCity() {
   const inst = kids.slice(1 + n), bodies = inst.filter((m) => m.isInstancedMesh && !m.material.isShaderMaterial); await mesh(M('toga'), [[bodies[8].geometry, null]]);
   D.vip = { name: CITY.vip.name, cap: CITY.vip.cap, walks: [] };
   for (let i = 0; i < 12; i++) { const a = CITY.vip.from[i % 3], b = CITY.vip.to[(i * 2 + 1) % CITY.vip.to.length], [mx, mz] = NODES[CITY.vip.mid[i % CITY.vip.mid.length]], k = i % 3, A = pth.route(a, k, mx, mz), B = pth.route(b, k, mx, mz); if (A && B) D.vip.walks.push([round(A), round(B)]); }
+  for (const q of D.bus.stops) if (q.hub) q.walk = round(view.people.paths.route(q.hub, 0, ...q.stand) || []);
   /* ---- attractions ---- */
   const PP = view.people, paths = PP.paths, glowsOf = {};
   for (const l of LANDMARKS) {
@@ -88,7 +97,7 @@ async function exportCity() {
     }
     await mesh(M(l.id + '_carpet'), [[W.carpets[l.id].geometry, null]]); if (view.sites[l.id].shut) await mesh(M(l.id + '_closed'), [[view.sites[l.id].shut.geometry, null]]);
     const h = PP.places[l.id]; Object.assign(s, { head: [h.gx, h.gz], dir: [h.dx, h.dz], slots: h.slots, tail: h.tail, post: h.post, routes: {} });
-    const goals = [['tail', h.tail], ...s.stages.slice(1).map((t, i) => ['exit' + (i + 1), t.exit])]; for (const [g, [x, z]] of goals) { s.routes[g] = {}; for (const e of new Set(ENTRANCES)) s.routes[g][e] = [0, 1, 2].map((k) => round(paths.route(e, k, x, z) || [])); }
+    const goals = [['tail', h.tail], ...s.stages.slice(1).map((t, i) => ['exit' + (i + 1), t.exit])]; for (const [g, [x, z]] of goals) { s.routes[g] = {}; for (const e of new Set(ENTRANCES)) s.routes[g][e] = [0, 1, 2].map((k) => round(paths.route(e, k, x, z) || [])); if (W.stops.some((q) => q.id === l.id)) s.routes[g].bus = [0, 1].map((k) => round(paths.route('bus_' + l.id, k, x, z) || [])).filter((q) => q.length); }
     view.select(l); const rim = kids[0].children.at(-1); await mesh(M(l.id + '_frame'), [[rim.geometry, null]]); for (let q = 1; q <= 5; q++) { UI.makeThumb(l, q); const b = await (await fetch(UI.thumbs[l.id + q])).blob(); await send(`icons/${P}_${l.id}_${q}.png`, b); }
   }
   view.select(null); D.entrances = ENTRANCES;
