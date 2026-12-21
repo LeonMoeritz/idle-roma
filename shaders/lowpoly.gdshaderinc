@@ -9,11 +9,17 @@ global uniform vec3 g_up;
 global uniform vec3 g_down;
 global uniform vec3 g_haze;
 global uniform vec2 g_fog;
+global uniform sampler2D g_around : filter_linear_mipmap, repeat_disable;    // the blurred city beyond the border, alpha = distance to it
+global uniform sampler2D g_around_lit : filter_linear_mipmap, repeat_disable;   // its lights at night
+global uniform float g_border;                    // 0 = no border (the globe)
 uniform vec4 flood = vec4(0.0, 0.0, 0.0, 1.0);   // floodlight colour, and how high it reaches
 uniform float shade = 1.0;                        // 0 = shadows of others do not fall on it
+uniform float shine = 0.0;                        // a band of gold runs over it: the famous guest
 varying vec3 at;
 varying float glow;
 varying vec3 tint;
+varying flat float lamp_on;   // is this window lit?
+varying float beyond;         // 1 = past the border: only the blurred city is left
 
 #ifdef PERSON
 uniform vec3 skin[6];
@@ -27,6 +33,12 @@ uniform vec3 packs[6];
 void vertex() {
 	glow = UV.y;
 	tint = vec3(1.0);
+	// Few windows are lit. Each has its own number (UV.y); a third of them change their mind now and then.
+	lamp_on = 0.0;
+	if (UV.y < 0.0 && UV.y > -1.0) {
+		float id = floor(-UV.y * 4096.0 + 0.5), a = fract(id * 0.61803), b = fract(id * 0.75488), when = floor(g_time / (22.0 + 50.0 * b) + a * 9.0);
+		lamp_on = step(fract(a * 7.31 + b * 3.17 + (b < 0.34 ? fract(when * 0.38197) : 0.0)), g_win * 0.26);
+	}
 	if (UV.x > 0.0) {
 		float w = sin(g_time * 2.4 + VERTEX.x * 0.9 + VERTEX.y * 1.1 + VERTEX.z * 0.7) * UV.x;
 		VERTEX.x += w; VERTEX.z += w * 0.6;
@@ -65,6 +77,10 @@ varying vec3 lit;   // how much light falls on it apart from the sun, per channe
 
 vec3 encode(vec3 v) { return pow(max(v, vec3(0.0)), vec3(1.0 / 2.2)); }
 
+// The picture covers 800 x 800 metres; past its edge it is mirrored.
+vec2 spot(vec2 q) { return 1.0 - abs(fract(q / 1600.0 + 0.25) * 2.0 - 1.0); }
+vec4 around(vec2 q) { return texture(g_around, spot(q)); }
+
 void fragment() {
 	vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	if (dot(n, VIEW) < 0.0) n = -n;
@@ -74,12 +90,36 @@ void fragment() {
 	vec3 f = mix(g_down, g_up, 0.5 * wn.y + 0.5) / PI;
 	vec3 add = vec3(0.0);
 	if (glow > 0.0) f += glow * mix(1.0, glow < 0.195 ? 0.3 : glow < 0.3 ? 3.0 : 1.5, g_night);
-	else if (glow > -1.0) add = vec3(1.0, 0.56, 0.17) * step(0.001, -glow) * smoothstep(-glow - 0.02, -glow, g_win);
+	else if (glow > -1.0) add = vec3(1.0, 0.56, 0.17) * lamp_on;
 	else f += (-glow - 1.0) * g_night;
+	if (shine > 0.0) {
+		float k = shine * (0.3 + 0.7 * pow(0.5 + 0.5 * sin(g_time * 3.0 - at.y * 2.6 + at.x * 0.9), 4.0));
+		c = mix(c, vec3(1.0, 0.55, 0.06), k);
+		add += vec3(0.22, 0.05, 0.0) * k;
+	}
 	if (g_night > 0.0) {
 		vec3 lamp = texture(g_lamps, (at.xz - g_box.xy) * g_box.zw).rgb * (1.0 - smoothstep(2.6, 8.5, at.y));
 		vec3 wash = flood.rgb * (0.22 + 0.9 * exp(-max(0.0, at.y) / flood.w)) * (0.8 + 0.28 * dot(wn, vec3(-0.6, 0.0, 0.8)) - 0.4 * max(0.0, wn.y));
 		f += (lamp * (0.8 + 0.2 * wn.y) + max(vec3(0.0), wash)) * g_night;
+	}
+	// Past the border everything takes on the picture of the blurred city that lies behind it, so nothing sharp sticks out.
+	beyond = 0.0;
+	if (g_border > 0.0 && at.y < 6.0) {
+		float d = (around(at.xz).a * 255.0 - 128.0) / 8.0, line = fwidth(d);
+		beyond = smoothstep(-line, line + 0.05, d) * (1.0 - smoothstep(4.5, 6.0, at.y));
+		if (d > -1.1) {
+			vec3 ray = at - CAMERA_POSITION_WORLD;
+			vec2 q = CAMERA_POSITION_WORLD.xz - ray.xz * CAMERA_POSITION_WORLD.y / min(ray.y, -0.001);
+			vec3 far = pow(around(q).rgb, vec3(2.2));
+			vec3 up = mix(g_down, g_up, 0.94) / PI;
+			c = mix(c, far, beyond);
+			f = mix(f, up, beyond);
+			add = mix(add, pow(texture(g_around_lit, spot(q)).rgb, vec3(2.2)) * g_night, beyond);
+			NORMAL = normalize(mix(n, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, beyond));
+			// a pale kerb marks the border on the ground
+			float kerb = smoothstep(-0.9 - line, -0.9 + line, d) * (1.0 - smoothstep(-line, line, d)) * step(0.75, wn.y) * step(-1.0, at.y) * step(at.y, 3.0);
+			c = mix(c, vec3(0.80, 0.70, 0.52), kerb);
+		}
 	}
 	lit = f;
 #ifdef OPENGL
@@ -96,7 +136,7 @@ void fragment() {
 }
 
 void light() {
-	vec3 sun = max(0.0, dot(NORMAL, LIGHT)) * mix(1.0, ATTENUATION, shade) * LIGHT_COLOR / PI;
+	vec3 sun = max(0.0, dot(NORMAL, LIGHT)) * mix(1.0, ATTENUATION, shade * (1.0 - beyond)) * LIGHT_COLOR / PI;
 #ifdef OPENGL
 	DIFFUSE_LIGHT += encode(lit + sun * 0.25) - encode(lit);   // the sun arrives about four times stronger here (measured)
 #else

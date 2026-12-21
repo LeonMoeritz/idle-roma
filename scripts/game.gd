@@ -15,6 +15,7 @@ signal festa_ended
 signal claimed(i: int)
 signal entered(city: String)
 signal tossed(id: String, coins: float)   # a visitor threw a coin into a fountain
+signal rose_sold
 signal collected(id: String, coins: float)
 signal lang_changed
 
@@ -196,7 +197,7 @@ func income_in(c: String) -> float:
 	for id in meta(c).order:
 		var l := int(q.levels.get(id, 0))
 		var x: Dictionary = meta(c).sites[id]
-		if l: t += x.income * l * level_mult(l) * m * day_share(x) / (x.time / (2.0 if q.get("guides", {}).has(id) and not is_fountain(id) else 1.0))
+		if l: t += x.income * l * level_mult(l) * m * day_share(x) / (x.time / (2.0 if q.get("guides", {}).has(id) and not is_fountain(id) and not sells(id) else 1.0))
 	return t
 func efficiency(c := city) -> float:
 	if not w.cities.has(c): return 0.75
@@ -247,7 +248,7 @@ func city_mult() -> float:
 func payout(id: String, level := -1) -> float:
 	var l := lv(id) if level < 0 else level
 	return site(id).income * l * level_mult(l) * city_mult() * busy()
-func tour_time(id: String) -> float: return site(id).time / (2.0 if s.guides.has(id) and not is_fountain(id) else 1.0)
+func tour_time(id: String) -> float: return site(id).time / (2.0 if s.guides.has(id) and not is_fountain(id) and not sells(id) else 1.0)
 func rate(id: String) -> float: return payout(id) / tour_time(id) if lv(id) and is_open(id) else 0.0
 func per_sec() -> float: return sites.reduce(func(t, id): return t + rate(id), 0.0)
 func cost(id: String, n := 1) -> float:
@@ -288,6 +289,12 @@ func take(id: String, c: float) -> void:
 
 # ---- fountains ----
 func is_fountain(id: String) -> bool: return id in FOUNTAINS
+## Here the one you hire is no guide: he sells roses to the visitors, one gem each.
+const SELLERS := ["steps"]
+func sells(id: String) -> bool: return id in SELLERS
+func sell_rose() -> void:
+	w.gems += 1
+	rose_sold.emit()
 func has_queue(id: String) -> bool: return id not in NO_QUEUE
 func pot(id: String) -> float: return float(s.get("pots", {}).get(id, 0.0))
 func pot_cap(id: String) -> float: return payout(id) / tour_time(id) * POT_SECONDS
@@ -451,6 +458,7 @@ func vip_name(cap := false) -> String:
 	return str(_t_city().get("vip", {}).get(k, data.vip[k]))
 
 func bubble_lines(kind: String) -> Array:
+	if kind == "roses": return [t("Una rosa, signora?"), t("Fresh roses! Bellissime!"), t("A rose for amore?"), t("Ciao bella, a rose?")]
 	if lang == "de":
 		if kind == "queue": return de.get("world", {}).get("queue", data.queue)
 		return _t_city().get(kind, data.city[kind])

@@ -87,7 +87,12 @@ func _ready() -> void:
 	people.stage_of = stage
 	traffic.people = people
 	traffic.mat = mat
-	people.robe_mat = mat
+	var gold := ShaderMaterial.new()   # the famous guest has no label: a shimmer gives him away
+	gold.shader = mat.shader
+	gold.set_shader_parameter("shine", 1.0)
+	people.robe_mat = gold
+	people.rose_mat = mat
+	people.rose_bought.connect(_on_rose)
 	services.main = self
 	services.people = people
 	services.traffic = traffic
@@ -134,7 +139,19 @@ func mesh(model: String, parent: Node3D = self, cast := true, material: Material
 	return m
 
 func _build_town() -> void:
-	for q in Game.data.statics: mesh(q.name, self, q.cast)
+	for q in Game.data.statics:
+		if Game.res(q.name).get_surface_count(): mesh(q.name, self, q.cast)
+	# Past the border lies the rest of the city, out of focus: one flat sheet, coloured by the shader (see tools/outskirts.py).
+	RenderingServer.global_shader_parameter_set("g_around", load("res://textures/%s_around.png" % Game.city))
+	RenderingServer.global_shader_parameter_set("g_around_lit", load("res://textures/%s_lights.png" % Game.city))
+	var sheet := MeshInstance3D.new()
+	var flat := PlaneMesh.new()
+	flat.size = Vector2(3000, 3000)
+	sheet.mesh = flat
+	sheet.position.y = -4
+	sheet.material_override = mat
+	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sheet)
 	for q in Game.data.trees:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -272,6 +289,16 @@ func _on_tossed(id: String, _c: float) -> void:
 	var sec := 0.55 + Vector2(to.x - p.pos.x, to.z - p.pos.z).length() * 0.06
 	fx.throw(p.pos + Vector3(0, 1.25 * p.size, 0), to, "#ffc629", sec)
 	get_tree().create_timer(sec).timeout.connect(func(): fx.burst(to, 7, ["#ffffff", "#bfe9ff", "#8fd3f5"], {"speed": 1.6, "up": 1.4, "spread": 0.5, "life": 0.55, "size": 0.12}))
+
+## Matteo hands over a rose: it flies from his hand to the visitor, and a gem comes in.
+func _on_rose(seller: People.Person, buyer: People.Person) -> void:
+	await get_tree().create_timer(0.7).timeout
+	if not is_instance_valid(people) or seller.state == "gone" or buyer.state == "gone": return
+	fx.throw(seller.pos + Vector3(0, 1.15, 0), buyer.pos + Vector3(0, 0.95 * buyer.size, 0), "#e0213a", 0.45, 0.2)
+	await get_tree().create_timer(0.45).timeout
+	people.give_rose(buyer)
+	Game.sell_rose()
+	ui.float_text(seller.pos + Vector3(0, 2.2, 0), "+1", "gem")
 
 ## The coins are scooped out of the water.
 func _on_collected(id: String, c: float) -> void:
@@ -524,6 +551,7 @@ func _process(real: float) -> void:
 	var dt := minf(real, 0.05)
 	clock += dt
 	RenderingServer.global_shader_parameter_set("g_time", clock)
+	RenderingServer.global_shader_parameter_set("g_border", 0.0 if globe.on else 1.0)
 	if shot.is_empty(): Game.tick(minf(real, 60))
 	for id in Game.sites:
 		var v: Site = sites[id]
@@ -570,6 +598,8 @@ func _gleam(dt: float) -> void:
 	gleam_in -= dt
 	if gleam_in > 0: return
 	gleam_in = 0.35
+	if people.vip and people.vip.state != "gone":
+		fx.burst(people.vip.pos + Vector3(0, 0.4 + randf() * 1.6, 0), 2, ["#ffc629", "#fff3bd"], {"w": 0.9, "d": 0.9, "speed": 0.7, "up": 0.9, "spread": 0.3, "life": 1.1, "size": 0.11, "g": -0.5})
 	for id in Game.sites:
 		if Game.site_stars(id) < 5: continue
 		var s: Dictionary = Game.site(id)
@@ -636,7 +666,12 @@ func _take_shot() -> void:
 		if shot.has("vip"):
 			people.spawn_vip()
 			vip_in = 999
+		if shot.has("hire"): Game.s.guides[shot.hire] = 1
 		_simulate(int(float(shot.get("run", "10")) * 20))   # let the city run for a while first
+		if shot.has("rose"):   # until Matteo sells one
+			for i in 4000:
+				_simulate(1)
+				if people.list.any(func(q): return q.buy > 0): break
 		if shot.has("park"):   # until a car is on the ramp: park=up or park=down
 			_simulate(4000, func(): return parking.guests.any(func(g): return g.state == shot.park and g.s > 5.5))
 		if shot.has("call"):
