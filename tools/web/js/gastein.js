@@ -107,19 +107,12 @@ function grandHotel(k, w, d, fl, o = {}) {
 }
 
 /* ---------- 1 Gastein Waterfall, 18 x 16 ---------- */
-const FALL_H = [6, 6.8, 7.6, 8.4, 9, 9.6], FALL_W = [1, 1.25, 1.45, 1.65, 1.85, 2.05], FALL_BASE = -0.35, fallX = (z) => 0.2 + Math.sin(z * 0.75) * 0.55;
+const FALL_H = [8.6, 8.6, 8.6, 8.6, 8.6, 8.6], FALL_W = [1.1, 1.3, 1.45, 1.65, 1.85, 2.05], FALL_BASE = -0.35, fallX = (z) => 0.2 + Math.sin(z * 0.75) * 0.55;
 /* the bed of the water from the back to the pool: three drops with short ledges between them; height from 0 to 1 */
 const FALL_P = [[-7, 1], [-5.7, 0.98], [-5, 0.7], [-4, 0.66], [-3.3, 0.36], [-2.3, 0.32], [-1.7, 0.02], [9, 0]];
 const fallY = (s, z) => { let i = 0; while (i < FALL_P.length - 2 && FALL_P[i + 1][0] < z) i++; const [a, p] = FALL_P[i], [b, q] = FALL_P[i + 1]; return FALL_BASE + (FALL_H[s] - FALL_BASE) * mix(p, q, clamp01((z - a) / (b - a))); };
-/* Above the rock in town the water comes down a ridge of the mountain. tools/outskirts.py makes that ridge with the same rise (ridgeY), 2 m lower. */
-const BACK = { half: 9, len: 50, foot: -7.1 }, ridgeY = (t) => 5 + 0.42 * t + 0.8 * Math.sin(t * 0.45), upperY = (s, z) => { const t = BACK.foot - z; return ridgeY(t) + (FALL_H[s] - 4.9) * (1 - smooth(0, 40, t)); };
-function upperRock(s) {
-  const w = FALL_W[s];
-  return (x, z) => {
-    const t = Math.max(0, BACK.foot - z), Yc = upperY(s, z), b = bump(x * 0.8, z * 0.8), d = Math.abs(x - fallX(z)), val = mix(Yc - 0.15, Yc + mix(FALL_H[s] * 0.14, 1.5, smooth(0, 10, t)) + b * 0.55, smooth(w, w + 1.1, d));
-    const low = mix(0, Yc - 5, smooth(4, 10, t)), e = 1 - smooth(mix(4.6, 6, smooth(0, 8, t)), mix(8.1, 9, smooth(0, 8, t)), Math.abs(x) + b * 0.5); return low + (val - low) * e - 7 * smooth(BACK.len - 5, BACK.len, t);
-  };
-}
+/* Above the rock the stream comes down a gully of the mountain: Brook in tools/outskirts.py makes it, from this height on. */
+const BACK = { half: 9, len: 50, foot: -7.1 };
 function fallRock(s) {
   const Ht = FALL_H[s], w = FALL_W[s];
   return (x, z) => {
@@ -132,21 +125,19 @@ function fallRock(s) {
 const FALLS_STREET = -0.15;   // which way the street runs there
 const FALLS = { x: 20, z: -36, ry: -0.25, road: 13.8 };
 function buildFalls(k, look, out = {}) {
-  const s = Math.max(0, look), H = fallRock(s), U = upperRock(s), w = FALL_W[s], stone = s >= 5 ? '#e9e6dc' : GA.stone, iron = '#3f4a5e'; out.move = out.move || null;
+  const s = Math.max(0, look), H = fallRock(s), w = FALL_W[s], stone = s >= 5 ? '#e9e6dc' : GA.stone, iron = '#3f4a5e'; out.move = out.move || null;
   field(k, -8.3, 8.3, 18, -7.8, 2, 13, H, (x, y, z, up) => up > 0.72 && Math.abs(x - fallX(z)) > w + 0.5 ? (k.rand() < 0.5 ? GA.moss : GA.mossD) : k.rand() < 0.35 ? GA.rockL : k.rand() < 0.5 ? GA.rock : GA.rockD);
-  field(k, -9.2, 9.2, 13, BACK.foot - BACK.len, -7.7, 26, U, (x, y, z, up) => Math.abs(x - fallX(z)) > w + 0.7 && up > 0.7 ? (k.rand() < 0.5 ? '#6fae49' : GA.moss) : k.rand() < 0.4 ? GA.rockL : k.rand() < 0.5 ? GA.rock : GA.rockD);
-  for (let i = 0; i < 26; i++) { const z = -10 - i * 1.5, e = i % 2 ? 1 : -1, x = e * (4.6 + k.rand() * 2.6); k.fir(x, z, 0.7 + k.rand() * 0.5, U(x, z) - 0.3); }
   for (const [x, z, q] of [[-5, -5.4, 0.8], [4.9, -5.2, 0.95], [3.9, -3, 0.62], [6, -3.2, 0.7], [-4.4, -3.4, 0.75], [-6, -2.6, 0.6]]) k.fir(x, z, q, H(x, z) - 0.15);
   /* the water in one piece from the mountain to the pool, white where it drops */
-  const Yw = (z) => z > BACK.foot ? fallY(s, z) : upperY(s, z), top = BACK.foot - BACK.len + 5, zs = []; for (let z = -1.35; z > -6.8; z -= 0.3) zs.push(z); for (let z = -7.1; z > top; z -= 0.8) zs.push(z);
+  const Yw = (z) => fallY(s, z), zs = []; for (let z = -1.35; z > -7.3; z -= 0.29) zs.push(z);
   const ao = k.ao; k.ao = false; k.glow = s >= 4 ? 0.23 : 0.14;
-  for (let i = 0; i < zs.length - 1; i++) { const b = zs[i], a = zs[i + 1], steep = (Yw(a) - Yw(b)) / (b - a) > 0.75, P = (z, j) => [fallX(z) + (j / 2 - 1) * w, Yw(z) + 0.26, z + 0.1]; for (let j = 0; j < 4; j++) k.quad(P(a, j), P(b, j), P(b, j + 1), P(a, j + 1), steep ? (j % 2 ? '#ffffff' : GA.fall) : j % 2 ? GA.fallB : '#b5e9fa', () => steep ? 0 : -0.03); }
+  for (let i = 0; i < zs.length - 1; i++) { const b = zs[i], a = zs[i + 1], steep = (Yw(a) - Yw(b)) / (b - a) > 0.75, P = (z, j) => [fallX(z) + (j / 2 - 1) * mix(1.3, w, smooth(-7, -5.2, z)), Yw(z) + 0.26, z + 0.1]; for (let j = 0; j < 4; j++) k.quad(P(a, j), P(b, j), P(b, j + 1), P(a, j + 1), steep ? (j % 2 ? '#ffffff' : GA.fall) : j % 2 ? GA.fallB : '#b5e9fa', () => steep ? 0 : -0.03); }
   k.glow = 0; k.ao = ao;
   for (const [z, n] of [[-4.6, 5], [-2.9, 5], [-1.2, 9]]) for (let i = 0; i < n; i++) k.ball(fallX(z) + (i / (n - 1) - 0.5) * w * 2, fallY(s, z) + 0.22, z + 0.15 + (i % 2) * 0.2, 0.3 + (i % 3) * 0.08, '#ffffff', { detail: 0, sy: 0.7 });
   /* foam that rides the water all the way down, and on through the town */
   if (out.move) {
     const run = zs.slice().reverse().map((z) => [fallX(z), Yw(z) + 0.42, z + 0.14]), c = Math.cos(FALLS.ry), n = Math.sin(FALLS.ry), stream = STREAM.slice(1).map(([x, z, , y]) => { const dx = x - FALLS.x, dz = z - FALLS.z; return [c * dx - n * dz, y + 0.08, n * dx + c * dz]; });
-    for (let i = 0; i < 3; i++) mover(k, out, { mode: 'fall', n: 26 + s * 3, sec: 15 + i * 1.3, off: i * 0.013, pts: [...run.map(([x, y, z]) => [x + (i - 1) * w * 0.6, y, z]), ...stream.map(([x, y, z]) => [x + (i - 1) * 0.8, y, z])] }, (q) => { q.ao = false; q.glow = 0.24; q.ball(0, 0, 0, 0.2, '#ffffff', { detail: 0, sx: 1.3, sy: 0.9 }); q.ball(0.24, 0.05, 0.05, 0.13, GA.fall, { detail: 0 }); q.glow = 0; q.ao = true; });
+    for (let i = 0; i < 3; i++) mover(k, out, { mode: 'fall', n: 38 + s * 4, sec: 25 + i * 1.7, off: i * 0.013, pts: [...run.map(([x, y, z]) => [x + (i - 1) * w * 0.6, y, z]), ...stream.map(([x, y, z]) => [x + (i - 1) * 0.8, y, z])] }, (q) => { q.ao = false; q.glow = 0.24; q.ball(0, 0, 0, 0.2, '#ffffff', { detail: 0, sx: 1.3, sy: 0.9 }); q.ball(0.24, 0.05, 0.05, 0.13, GA.fall, { detail: 0 }); q.glow = 0; q.ao = true; });
     out.jets = [-1, 0, 1].map((i) => [fallX(-1.3) + i * w * 0.7, 0, -0.9, i * 0.5, 0.7, 0.4 + s * 0.09, 6 + s]);
   }
   /* boulders in the pool */
