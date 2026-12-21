@@ -11,6 +11,8 @@ global uniform vec3 g_haze;
 global uniform vec2 g_fog;
 global uniform sampler2D g_edge : filter_linear, repeat_disable;   // distance to the border of the centre: 128 = on it, one step = 1.5 metres
 global uniform float g_border;                    // 0 = no border (the globe)
+#include "res://shaders/hills.gdshaderinc"
+uniform float level = 0.0;                        // 1 = stands upright on a slope as a whole (houses)
 uniform vec4 flood = vec4(0.0, 0.0, 0.0, 1.0);   // floodlight colour, and how high it reaches
 uniform float shade = 1.0;                        // 0 = shadows of others do not fall on it
 uniform float shine = 0.0;                        // a band of gold runs over it: the famous guest
@@ -67,7 +69,10 @@ void vertex() {
 	if (part > 2 && part < 7) VERTEX += vec3(0.0, 0.47, 0.01);
 	if (!show) VERTEX = vec3(0.0);
 #endif
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;   // as if the ground were flat: lamps and the border count on that
+	float up = g_border > 0.0 ? hill(mix(at.xz, MODEL_MATRIX[3].xz, level)) : 0.0;
+	VERTEX = (VIEW_MATRIX * vec4(at.x, at.y + up, at.z, 1.0)).xyz;
+	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 // The simpler OpenGL mode (web builds) shows its result as it is, without turning linear light into screen colours.
@@ -84,6 +89,10 @@ void fragment() {
 	if (dot(n, VIEW) < 0.0) n = -n;
 	NORMAL = n;
 	vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
+	if (wn.y > 0.9 && g_border > 0.0) {   // a street up a hill catches more or less light than it really would: slopes are easier to see
+		wn = normalize(vec3(wn.x * 2.7, wn.y, wn.z * 2.7));
+		NORMAL = (VIEW_MATRIX * vec4(wn, 0.0)).xyz;
+	}
 	vec3 c = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb)) * tint;
 	vec3 f = mix(g_down, g_up, 0.5 * wn.y + 0.5) / PI;
 	vec3 add = vec3(0.0);

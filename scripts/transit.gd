@@ -84,7 +84,7 @@ func height(id: String) -> float: return places[id].d.tall[places[id].look]
 func place_at(from: Vector3, dir: Vector3) -> String:
 	for id in places:
 		var p: Place = places[id]
-		var inv := Transform3D(Basis(Vector3.UP, p.d.ry), p.node.position).affine_inverse()
+		var inv := Transform3D(Basis(Vector3.UP, p.d.ry), Game.lift(p.node.position)).affine_inverse()
 		if AABB(Vector3(-p.d.w / 2, 0, -p.d.d / 2), Vector3(p.d.w, 5, p.d.d)).intersects_ray(inv * from, inv.basis * dir) != null: return id
 	return ""
 

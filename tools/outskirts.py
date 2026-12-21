@@ -2,12 +2,14 @@
    of town. They stand right behind a ring avenue and dissolve into the haze (see lowpoly.gdshaderinc).
    python tools/outskirts.py [city ...]     reads data/<city>.json and writes
      tools/raw/<city>/around_*.bin   ground and houses, for tools/build_models.gd
+     tools/raw/<city>/hills.f32      how high the ground is, a point every 4 metres (everything is lifted by the shader)
+     tools/raw/<city>/static*.what   what build_models.gd does with each triangle: 0 drop, 1 keep, 2 open country (paved near the border)
      tools/raw/<city>/edge.f32       distance to the border, where build_models.gd cuts the ground of the centre
      textures/<city>_edge.png        the same for the shader: grey 128 = on the border, one step = 1.5 metres
      data/<city>.json                "around" (where the houses stand), and trees and lamps out there"""
-import json, math, random, sys
+import glob, json, math, os, random, sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 HALF, OUT = 400.0, 1024      # all of this covers 800 x 800 metres
 SEEN = 150                   # nothing is left to see this far behind the border
@@ -46,7 +48,7 @@ def house(city, S, wall, windows):
         A = [(-x, y0, -z), (x, y0, -z), (x, y0, z), (-x, y0, z)]; B = [(-x2, y1, -z2), (x2, y1, -z2), (x2, y1, z2), (-x2, y1, z2)]
         for i in range(4): j = (i + 1) % 4; m.quad(A[i], A[j], B[j], B[i], col, 0.0, tag)
         return B
-    box(0.5, 0.5, 0, 1)
+    box(0.5, 0.5, -0.55, 1)      # deep enough for a slope
     if city == 'cairo':
         m.quad((-.46, .93, -.46), (.46, .93, -.46), (.46, .93, .46), (-.46, .93, .46), W, 0.0, 1.0)
         for x0, z0, x1, z1 in ((-.5, -.5, .5, -.46), (-.5, .46, .5, .5), (-.5, -.46, -.46, .46), (.46, -.46, .5, .46)): m.quad((x0, 1, z0), (x1, 1, z0), (x1, 1, z1), (x0, 1, z1), c)
@@ -96,6 +98,71 @@ def border(city, m, n=OUT // 4):
         k = 16; h = np.maximum(k - np.abs(d - e), 0) / k; d = np.minimum(d, e) - h * h * k / 4   # flows into the round border
     return d
 
+HILLS = {   # how high and wide: in the centre, and around it
+    'rome': (30, 26, 20, 66), 'paris': (25, 26, 16, 66), 'cairo': (21, 26, 15, 70), 'kyoto': (28, 26, 28, 62),
+}
+BAND = {'rome': 34, 'paris': 31, 'cairo': 31, 'kyoto': 31}    # this far inside the border the open country is built over
+
+def hills(city, D, dist):
+    """The height of the ground on a grid of 4 metres. Flat: the river, sights, stations; everything else rolls."""
+    N = 201; c = np.arange(N) * 4 - 400.0; X, Z = np.meshgrid(c, c); R = random.Random(city + '7'); m = D['map']; hi, wide, far, broad = HILLS[city]
+    # the river runs in a valley: the ground climbs on both sides, to hills in the centre and higher ones around it
+    r = D['extras']['river']; away = abs(X - (r['x'] + r['amp'] * np.sin((Z + r['phase']) * r['freq']))); e = np.array([[dist(x, z) for x in c] for z in c])
+    raw = hi * 0.62 * (1 - np.exp(-((np.maximum(away - 9, 0) / wide) ** 1.3)))
+    for ring, n, a, w in ((0.62, 7, hi * 0.6, wide), (1.75, 9, far, broad), (2.7, 13, far, broad)):
+        for i in range(n):
+            t = (i + 0.3 + R.random() * 0.4) / n * 2 * math.pi; x, z = m['x'] + math.cos(t) * m['a'] * ring, m['z'] + math.sin(t) * m['b'] * ring
+            raw += a * (0.5 + 0.7 * R.random()) * np.exp(-((X - x) ** 2 + (Z - z) ** 2) / (2 * (w * 0.5) ** 2))
+    raw *= np.clip((385 - np.maximum(abs(X), abs(Z))) / 70, 0, 1)
+    r = D['extras']['river']; bed = abs(X - (r['x'] + r['amp'] * np.sin((Z + r['phase']) * r['freq']))) < (10.5 if city != 'cairo' else 13)
+    flat = []
+    def box(x, z, ry, w, d, more=None):
+        u, v = X - x, Z - z; q = (abs(u * math.cos(ry) - v * math.sin(ry)) < w / 2 + 4) & (abs(u * math.sin(ry) + v * math.cos(ry)) < d / 2 + 4)
+        flat.append(q if more is None else q | more)
+    for id, s in D['sites'].items():
+        p = f'tools/raw/{city}/{id}_carpet.bin'; more = np.zeros((N, N), bool)
+        if os.path.exists(p):
+            for x, z in np.fromfile(p, np.float32)[1:].reshape(-1, 9)[:, [0, 2]]: more |= (abs(X - x) < 4) & (abs(Z - z) < 4)
+        box(s['x'], s['z'], s['ry'], s['w'], s['d'], more)
+    for t in D['transit']: box(t['x'], t['z'], t['ry'], t['w'], t['d'], (abs(Z - t['z']) < 13) & (X > t['x'] - 6) if t['kind'] == 'train' else None)
+    for s in D['services'].values(): box(s['x'], s['z'], s['ry'], 7, 6)
+    for x0, z0, x1, z1 in PLACES.get(city, [])[:1]: flat.append((X > x0 - 5) & (X < x1 + 5) & (Z > z0 - 5) & (Z < z1 + 5))
+    # areas that touch each other become one
+    i = 0
+    while i < len(flat):
+        j = next((j for j in range(i + 1, len(flat)) if (flat[i] & flat[j]).any()), None)
+        if j is None: i += 1
+        else: flat[i] = flat[i] | flat.pop(j); i = 0
+    print(city, 'flat areas', len(flat), [int(q.sum() * 16) for q in flat], 'at the river', sum((q & bed).any() for q in flat))
+    h = raw.copy(); k = 2.0
+    for _ in range(500):
+        g = np.pad(h, 1, mode='edge'); h = (raw + k * (g[:-2, 1:-1] + g[2:, 1:-1] + g[1:-1, :-2] + g[1:-1, 2:])) / (1 + 4 * k)
+        h[bed] = 0
+        for q in flat: h[q] = 0 if (q & bed).any() else h[q].mean()
+    # never steeper than a street can be: in the centre 38 metres in 100, further out up to 44
+    rise = 4 * (0.38 + 0.06 * np.clip((e - 5) / 40, 0, 1))
+    def gentle(h):
+        for _ in range(400):
+            old = h; g = np.pad(h, 1, mode='edge')
+            for a, b, l in ((0, 1, 1), (2, 1, 1), (1, 0, 1), (1, 2, 1), (0, 0, 1.3), (2, 2, 1.3), (0, 2, 1.3), (2, 0, 1.3)): h = np.minimum(h, g[a:a + N, b:b + N] + rise * l)
+            h = np.where(bed, 0, h)
+            for q in flat: h[q] = h[q].min()
+            if abs(h - old).max() < 1e-4: break
+        return h
+    h = gentle(np.maximum(h, 0))
+    for _ in range(3):      # round off the ridges
+        g = np.pad(h, 1, mode='edge'); keep = bed.copy()
+        for q in flat: keep |= q
+        h = np.where(keep, h, (4 * h + g[:-2, 1:-1] + g[2:, 1:-1] + g[1:-1, :-2] + g[1:-1, 2:]) / 8)
+    h = gentle(h).round(3); h[h < 0.04] = 0
+    # around the centre large flat faces are enough
+    big = h.copy(); q = np.arange(N) % 4 / 4; i0 = np.minimum(np.arange(N) // 4 * 4, N - 5); u, v = np.meshgrid(np.where(np.arange(N) == N - 1, 1.0, q), np.where(np.arange(N) == N - 1, 1.0, q)); I, J = np.meshgrid(i0, i0)
+    o, a, b, f = h[J, I], h[J, I + 4], h[J + 4, I], h[J + 4, I + 4]
+    big = np.where(u + v <= 1, o + (a - o) * u + (b - o) * v, f + (b - f) * (1 - u) + (a - f) * (1 - v)); h = np.where((e > 16) & (away > 34), big, h)
+    h.astype(np.float32).tofile(f'tools/raw/{city}/hills.f32')
+    sl = np.hypot(np.diff(h, axis=1)[:-1], np.diff(h, axis=0)[:, :-1]) / 4; e = e[:-1, :-1]; t = h[:-1, :-1]
+    print(city, 'hills: centre up to', t[e < 0].max(), 'steepest', sl[e < 0].max().round(2), '| around up to', t[(e > 0) & (e < 100)].max(), 'steepest', sl[(e > 0) & (e < 100)].max().round(2), '| sights', {id: float(h[int(round((q['z'] + 400) / 4)), int(round((q['x'] + 400) / 4))].round(1)) for id, q in D['sites'].items()})
+
 def build(city):
     D = json.load(open(f'data/{city}.json', encoding='utf-8')); S = STYLE[city]; R = random.Random(7); m = D['map']; raw = f'tools/raw/{city}/'
     d = border(city, m); g = Mesh()
@@ -107,6 +174,57 @@ def build(city):
     def slope(x, z):
         a, b = dist(x + 1.5, z) - dist(x - 1.5, z), dist(x, z + 1.5) - dist(x, z - 1.5); l = math.hypot(a, b) or 1; return a / l, b / l
     keep = np.zeros((OUT, OUT), bool); laned = np.zeros((OUT, OUT), bool)
+    hills(city, D, dist)
+    # ---- the centre as it is: what stands there, and the farms and fields at its edge that make room for houses
+    r = D['extras']['river']; bed = lambda x, z: r['x'] + r['amp'] * math.sin((z + r['phase']) * r['freq']) - x
+    exits = [[tuple(p[:2]) for p in q['pts']][-30:] for q in D['traffic']['paths'] if str(q.get('b')).startswith('far')]
+    open_ = Image.new('L', (OUT, OUT)); green = ImageDraw.Draw(open_)
+    busy = Image.new('L', (OUT, OUT)); ink = ImageDraw.Draw(busy); px = lambda x, z: ((x + HALF) / 2 / HALF * OUT, (z + HALF) / 2 / HALF * OUT)
+    places = PLACES.get(city, []); inside = lambda x, z, more=0: any(x0 - more < x < x1 + more and z0 - more < z < z1 + more for x0, z0, x1, z1 in places)
+    for f in glob.glob(raw + 'static*.bin'):
+        v = np.fromfile(f, np.float32)[1:].reshape(-1, 3, 9); what = np.ones(len(v), np.uint8); lo, hi = v[:, :, 1].min(1), v[:, :, 1].max(1); mid = v[:, :, :3].mean(1); land = abs(v[:, :, 0]).max() > 250 and not inside(*mid[abs(mid[:, 0]).argmax()][[0, 2]], 200) if city == 'rome' else abs(v[:, :, 0]).max() > 250
+        near = np.array([dist(x, z) for x, z in mid[:, [0, 2]]])
+        if land:
+            c = v[:, 0, 3:6]; road = (lo > 0.06) & (hi < 0.2)
+            country = ~road & (hi > -0.05) & ((c[:, 1] > c[:, 0] * 1.05) & (c[:, 1] > c[:, 2] * 1.4) | (city == 'cairo') & (c[:, 2] < c[:, 0] * 0.66) | (near > -14))
+            what[country] = 2; solid = road
+            for t in v[country]:
+                if max(dist(p[0], p[2]) for p in t) > -60: green.polygon([px(p[0], p[2]) for p in t], fill=255)
+            for t in v[(lo > 0.03) & (lo < 0.2) & ~road & ~country]: ink.polygon([px(p[0], p[2]) for p in t], fill=255)
+        else:
+            # what touches seen from above stays or goes together: farms, huts and their fences, but no gates over a street
+            solid = hi > 0.3; loose = Image.new('L', (3200, 2400)); lk = ImageDraw.Draw(loose); at4 = lambda x, z: ((x + 200) * 8, (z + 150) * 8)
+            sel = np.where((near > -34) & (near < 40) & (abs(mid[:, 0]) < 199) & (abs(mid[:, 2]) < 149))[0]
+            for i in sel: lk.polygon([at4(p[0], p[2]) for p in v[i]], fill=255, outline=255)
+            left = loose.filter(ImageFilter.MaxFilter(3)); seen = {}
+            for i in sel:
+                a = tuple(int(q) for q in at4(mid[i, 0], mid[i, 2])); c = left.getpixel(a)
+                if c == 255: c = len(seen) % 250 + 1; seen[len(seen)] = c; ImageDraw.floodfill(left, a, c)
+                seen.setdefault(('g', c), []).append(i)
+            for q, w in seen.items():
+                if not isinstance(q, tuple): continue
+                x, z = mid[w][:, [0, 2]].mean(0)
+                if near[w].min() > -20 and near[w].mean() > -17 and abs(bed(x, z)) > 12 and not inside(x, z, 6) and not any(abs(mid[w][:, 0] - a) .min() < 5 and abs(mid[w][:, 2] - b).min() < 5 for r_ in exits for a, b in r_): what[w] = 0
+            solid &= what == 1
+            c = v[:, 0, 3:6]; lawn = (what == 1) & (hi < 0.06) & (lo > -0.05) & (near > -75) & (c[:, 1] > c[:, 0] * 1.05) & (c[:, 1] > c[:, 2] * 1.4)
+            what[lawn] = 2
+            for t in v[lawn]: green.polygon([px(p[0], p[2]) for p in t], fill=255)
+        what.tofile(f[:-4] + '.what')
+        for t in v[solid]:
+            if max(dist(p[0], p[2]) for p in t) > -60: ink.polygon([px(p[0], p[2]) for p in t], fill=255)
+    for x0, z0, x1, z1 in places: ink.rectangle([*px(x0, z0), *px(x1, z1)], fill=255)
+    for t in D['transit']: ink.ellipse([*px(t['x'] - t['w'] / 2, t['z'] - t['w'] / 2), *px(t['x'] + t['w'] / 2, t['z'] + t['w'] / 2)], fill=255)
+    # never on a sight, its way in, a station or a street
+    def block(x, z, ry, w, d): c_, s_ = math.cos(ry), math.sin(ry); ink.polygon([px(x + a * c_ + b * s_, z - a * s_ + b * c_) for a, b in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))], fill=255)
+    for id, q in D['sites'].items():
+        block(q['x'], q['z'], q['ry'], q['w'] + 7, q['d'] + 7); p = raw + id + '_carpet.bin'
+        if os.path.exists(p):
+            for a, b in np.fromfile(p, np.float32)[1:].reshape(-1, 9)[:, [0, 2]]: ink.ellipse([*px(a - 2, b - 2), *px(a + 2, b + 2)], fill=255)
+    for q in D['services'].values(): block(q['x'], q['z'], q['ry'], 14, 13)
+    for q in D['traffic']['paths']:
+        for a, b in [p[:2] for p in q['pts']]: ink.ellipse([*px(a - 4.6, b - 4.6), *px(a + 4.6, b + 4.6)], fill=255)
+    for i in range(-300, 300, 2): x = i + bed(i, i); ink.ellipse([*px(x - 9.5, i - 9.5), *px(x + 9.5, i + 9.5)], fill=255)
+    busy = np.asarray(busy.filter(ImageFilter.MaxFilter(3))) > 0; busy |= np.asarray(open_.filter(ImageFilter.MaxFilter(3))) == 0
     def mark(x, z, r, to):
         i, j, q = int((x + HALF) / 2 / HALF * OUT), int((z + HALF) / 2 / HALF * OUT), int(r / 2 / HALF * OUT) + 1
         if 0 <= i < OUT and 0 <= j < OUT: to[max(0, j - q):j + q + 1, max(0, i - q):i + q + 1] = True
@@ -189,6 +307,7 @@ def build(city):
         if w * (0.8 + R.random() * 0.4) > h: c = x0 + w * k; cuts.append(((c, z0), (c, z1), wide)); cut(x0, z0, c, z1, deep + 1); cut(c, z0, x1, z1, deep + 1)
         else: c = z0 + h * k; cuts.append(((x0, c), (x1, c), wide)); cut(x0, z0, x1, c, deep + 1); cut(x0, c, x1, z1, deep + 1)
     cut(-460, -460, 460, 460, 0)
+    cuts = [q for q in cuts if q[2] > 4 or min(dist(*bend(*q[0])), dist(*bend(*q[1])), dist(*bend((q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2))) < 45]     # far off the smallest lanes cannot be told apart
     lanes = [([bend(a[0] + (b[0] - a[0]) * i / 40, a[1] + (b[1] - a[1]) * i / 40) for i in range(41)], w) for a, b, w in cuts]
     for q, w in lanes: strip(q, -w / 2, w / 2, -0.09 if w < 4 else -0.06 if w < 5 else -0.03, rgb(S['lane']) if w < 5 else rgb(S['tar']), 18); along([p for p in q if dist(*p) > 19], w / 2 + 3, laned)
     for i in range(0, len(avenue) - 1, 2):
@@ -202,6 +321,39 @@ def build(city):
     def tree(x, z, s=1.0):
         a = R.random() * 6.28; k = s * (0.75 + R.random() * 0.5); co, si = math.cos(a) * k, math.sin(a) * k
         trees[R.choice(S['trees'])].extend([round(v, 3) for v in (co, 0, -si, 0, 0, k, 0, 0, si, 0, co, 0, x, -0.1, z, 1)])
+    # the old edge of town: rows of houses up to the avenue, with a lane between them
+    built = []
+    def fits(x, z, nx, nz, w, d):
+        for a in np.arange(-w / 2, w / 2 + 0.1, 0.8):
+            for b in np.arange(-d / 2, d / 2 + 0.1, 0.8):
+                if taken(x - nz * a + nx * b, z + nx * a + nz * b, busy): return False
+        return True
+    lane = ring(-15.6)
+    for i, (a, b) in enumerate(zip(lane, lane[1:] + lane[:1])):
+        if fits((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, *slope(*a), 2.4, 3.4): strip([a, b], -1.7, 1.7, 0.05, rgb(S['lane']))
+    for level in (-4.6, -11.0, -20.4, -26.8, -33.2, -39.6):
+        if level < -BAND[city] - 2: break
+        line = ring(level); gone = 9
+        for a, b in zip(line, line[1:]):
+            gone += math.dist(a, b)
+            if gone < 6.6: continue
+            nx, nz = slope(*b); w = 6.3 + R.random() * 0.4; deep = 5.6 + R.random() * 0.6
+            if not fits(*b, nx, nz, w, deep): gone = 5; continue
+            gone = 0
+            if R.random() < 0.06: continue
+            built.append(b)
+            home(*b, math.atan2(nx, nz), w, (S['high'][0] + R.random() * (S['high'][1] - S['high'][0])) * 0.85, deep)
+            ink2 = [(b[0] - nz * s * w / 2 + nx * t * deep / 2, b[1] + nx * s * w / 2 + nz * t * deep / 2) for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            q = Image.fromarray(busy); ImageDraw.Draw(q).polygon([px(*p) for p in ink2], fill=1); busy = np.array(q)
+    groves = np.array([(t['at'][i + 12], t['at'][i + 14]) for t in D['trees'] for i in range(0, len(t['at']), 16) if dist(t['at'][i + 12], t['at'][i + 14]) < -2.2])
+    for z in range(-150, 151, 2):       # what is still open: single houses, but none in a park
+        for x in range(-150, 151, 2):
+            if not -BAND[city] - 2 < dist(x, z) < -4 or taken(x, z, busy) or (np.hypot(groves[:, 0] - x, groves[:, 1] - z) < 8).sum() > 2: continue
+            nx, nz = slope(x, z); w = next((w for w in (6.4, 5.2) if fits(x, z, nx, nz, w, w * 0.9)), 0)
+            if not w: continue
+            built.append((x, z)); home(x, z, math.atan2(nx, nz), w, (S['high'][0] + R.random() * (S['high'][1] - S['high'][0])) * 0.8, w * 0.88)
+            q = Image.fromarray(busy); ImageDraw.Draw(q).polygon([px(x - nz * s * w / 2 + nx * t * w * 0.45, z + nx * s * w / 2 + nz * t * w * 0.45) for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))], fill=1); busy = np.array(q)
+    near_built = lambda x, z: any(abs(x - p[0]) < 4.6 and abs(z - p[1]) < 4.6 for p in built)
     front = ring(11.8); gone = 0; row = []
     for a, b in zip(front, front[1:]):
         gone += math.dist(a, b)
@@ -238,7 +390,7 @@ def build(city):
     for v in range(3): house(city, S, v, True).save(raw + f'around_house{v}.bin'); house(city, S, v, False).save(raw + f'around_far{v}.bin')
     D['around'] = {'roofs': S['roofs'], 'houses': homes}
     # ---- trees and lamps: those of the centre, and new ones out here
-    for t, more in zip(D['trees'], trees): a = t['at']; t['at'] = [v for i in range(0, len(a), 16) if dist(a[i + 12], a[i + 14]) < -2.2 for v in a[i:i + 16]] + more
+    for t, more in zip(D['trees'], trees): a = t['at']; t['at'] = [v for i in range(0, len(a), 16) if dist(a[i + 12], a[i + 14]) < -2.2 and not near_built(a[i + 12], a[i + 14]) for v in a[i:i + 16]] + more
     D['halos'] = [h for h in D['halos'] if dist(h[0], h[2]) < 0]
     for pts, o in [(avenue, 3.6)] + [(q, 2.6) for q in roads]:
         gone = 0
