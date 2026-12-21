@@ -174,16 +174,25 @@ func stroll(pts: PackedVector4Array, wob: float) -> PackedVector4Array:
 
 ## Where somebody enters or leaves town. The station and the airport join in once they are open, and are used more with every star.
 var transit_level := Callable()
-func _gate() -> String:
+func _gate(routes: Dictionary = {}) -> String:
 	var all := Game.data.entrances as Array
+	var hub_nodes := {}
 	for t in Game.data.get("transit", []):
 		all = all.filter(func(e): return e != t.node)
-		if transit_level.is_valid() and randf() < transit_level.call(t.id) * 0.06: return t.node
+		var mode := "car" if t.kind == "parking" else "train" if t.kind == "train" else "plane"
+		var l: int = transit_level.call(t.id) if transit_level.is_valid() else 0
+		if l > 0 and (routes.is_empty() or routes.has(t.node)): hub_nodes[mode] = t.node
+	var r := randf()
+	for mode in hub_nodes:
+		var sh := Game.tourism.mode_share(mode) * (0.75 if mode == "car" else 1.0)
+		if r < sh: return hub_nodes[mode]
+		r -= sh
 	return all.pick_random()
 
 func route(h: Place, goal: String) -> PackedVector4Array:
-	var gate := _gate()
-	return points(h.s.routes[goal][gate].pick_random())
+	var rts: Dictionary = h.s.routes[goal]
+	var gate := _gate(rts)
+	return points(rts[gate].pick_random())
 
 func reversed(a: PackedVector4Array) -> PackedVector4Array:
 	var b := a.duplicate()
@@ -224,10 +233,10 @@ func put_at(p: Person, a: Vector3) -> void:
 func xyz(v: Vector4) -> Vector3: return Vector3(v.x, v.y, v.z)
 func look(h: Place) -> int: return stage_of.call(h.id)
 func map(h: Place) -> Dictionary: return h.s.stages[maxi(1, look(h))]
-## How many people an attraction holds right now, and how long its queue gets: scaled by time of day and public interest, none when closed.
+## How many people an attraction shows right now, and how long its queue is: what the tourists in tourism.gd do, none when closed.
 func _crowd() -> float: return minf(1.0, Game.busy() / 1.35) * Game.demand_scale()
-func cap_of(h: Place) -> int: return maxi(1, roundi(Game.data.group[look(h)] * crowd)) if Game.is_open(h.id) else 0
-func line_of(h: Place) -> int: return 0 if h.no_queue else mini(h.slots.size(), maxi(1, roundi(mini(4 + look(h), h.slots.size()) * crowd))) if Game.is_open(h.id) else 0
+func cap_of(h: Place) -> int: return mini(map(h).spots.size(), Game.tourism.inside(h.id)) if Game.is_open(h.id) else 0
+func line_of(h: Place) -> int: return 0 if h.no_queue else mini(h.slots.size(), Game.tourism.queue_len(h.id)) if Game.is_open(h.id) else 0
 
 func spot_at(h: Place, i: int) -> Vector3:
 	var q: Array = map(h).spots[i]
@@ -403,9 +412,10 @@ func _run_place(h: Place, dt: float) -> void:
 		if h.open:
 			for p in h.inside: p.t = minf(p.t, 0.5 + randf() * 7)
 	h.open = open
-	if open and h.inside.size() + h.queue.size() + h.coming < cap + line_of(h) + 2 and h.t <= 0:
+	if open and h.inside.size() + h.queue.size() + h.coming < cap + line_of(h) and h.t <= 0:
 		arrive(h)
 		h.t = 0.35 + randf() * 0.7
+	while h.queue.size() > line_of(h) + 1: go_home(h.queue.pop_back(), h)
 	for n in h.queue.size():
 		var p := h.queue[n]
 		if p.slot == n: continue
@@ -469,7 +479,7 @@ func _think(p: Person, h: Place, t: float, dt: float) -> void:
 		p.t -= dt
 		p.cheer -= dt
 		p.hop = maxf(0, sin(t * 7 + p.i) * (0.22 if p.cheer > 0 else 0.0))
-		if p.t <= 0 and h.inside.size() > cap_of(h) * 0.5:
+		if p.t <= 0 and h.inside.size() > cap_of(h):
 			p.hop = 0
 			leave(p)
 
@@ -494,7 +504,7 @@ func seed_crowd(id: String) -> void:
 	if not look(h): return
 	crowd = _crowd()
 	h.open = Game.is_open(id)
-	for i in range(h.inside.size(), roundi(cap_of(h) * 0.7)):
+	for i in range(h.inside.size(), cap_of(h)):
 		var p := make(h, "look")
 		if not p: return
 		p.t = 3 + randf() * 10
