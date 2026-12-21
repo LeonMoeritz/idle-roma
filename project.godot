@@ -70,6 +70,18 @@ g_haze={
 "type": "vec3",
 "value": Vector3(1, 1, 1)
 }
+g_around={
+"type": "sampler2D",
+"value": ""
+}
+g_around_lit={
+"type": "sampler2D",
+"value": ""
+}
+g_border={
+"type": "float",
+"value": 0.0
+}
 g_fog={
 "type": "vec2",
 "value": Vector2(100, 500)

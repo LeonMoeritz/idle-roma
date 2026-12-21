@@ -159,7 +159,7 @@ func press(content: Control, height: int, color: Color, edge: Color, action: Cal
 	m.add_theme_constant_override("margin_bottom", edge_h)
 	_fill(m, [content])
 	b.add_child(m)
-	b.pressed.connect(action)
+	b.pressed.connect(func(): if Time.get_ticks_msec() > sheet_block: action.call())   # not at the end of a swipe
 	return b
 
 # ---- top of the screen ----
@@ -217,16 +217,12 @@ func _make_top() -> void:
 	w.fps.add_theme_constant_override("outline_size", 4)
 	w.party_t = label("", 17, BROWN, head)
 	w.party = panel(GOLD, 18, 9, 4, [row(5, [icon("festa", 26), w.party_t])])
-	# over the map: the famous guest, and whatever the city services are dealing with
-	var vip_l := label(Game.vip_name(true), 15, BROWN, head)
-	w.vip_label = vip_l
-	w.vip = press(row(4, [icon("star", 20), vip_l]), 34, GOLD, GOLD2, func(): main.greet_vip(), 17, 10)
+	# over the map: whatever the city services are dealing with
 	w.alert = press(w_alert_pic(), 44, Color.WHITE, Color("#cf2b34"), func():
 		tab = "services"
 		close_world()
 		show_panel("projects"), 22, 6)
 	w.alert.custom_minimum_size.x = 44
-	labels.add_child(w.vip)
 	labels.add_child(w.alert)
 	for n in ["top", "party", "fps"]: root.add_child(w[n])
 	_make_dock()
@@ -240,7 +236,6 @@ func _dock_text(id: String, fallback: String) -> String:
 	return Game.t("dock_" + id) if Game.lang == "de" else fallback
 
 func _apply_lang() -> void:
-	if is_instance_valid(w.get("vip_label")): w.vip_label.text = Game.vip_name(true)
 	for q in DOCK:
 		if dock.has(q[0]): dock[q[0]].label.text = _dock_text(q[0], q[2])
 	if sheet: render()
@@ -331,15 +326,19 @@ func _layout() -> void:
 	if not sheet: return
 	var wdt := minf(460, s.x - 20) if narrow else 410.0
 	var tall := minf(s.y * 0.6, 560) if narrow else s.y - 90
+	var alone := mode == "settings"   # the bars are gone: the panel stands in the middle and may use their room
+	if alone: tall = minf(a.size.y - 24, 720)
 	var body: ScrollContainer = w.scroll
 	sheet.custom_minimum_size = Vector2(wdt, 0)
-	body.custom_minimum_size = Vector2(wdt - 8, minf(w.body.get_combined_minimum_size().y, tall - 60))
+	body.custom_minimum_size = Vector2(wdt - 15, minf(w.body.get_combined_minimum_size().y, tall - 76))
 	sheet.reset_size()
 	sheet.size.x = wdt
 	sheet.position = Vector2((s.x - sheet.size.x) / 2, bar.position.y - 4 - sheet.size.y) if narrow else Vector2(s.x - sheet.size.x - 18, s.y - sheet.size.y - 18)
+	if alone: sheet.position = a.position + (a.size - sheet.size) / 2
+	w.scroll.scroll_vertical = roundi(sheet_pos)
 	# centre the attraction in what the panel leaves free
-	main.aim.side = 0.0 if narrow else 212.0
-	main.aim.lift = maxf(0, (s.y / 2 - (80 + sheet.position.y) / 2) / s.y * 2 * tan(main.fov() / 2) / sin(main.TILT)) if narrow else 0.0
+	main.aim.side = 0.0 if narrow or alone else 212.0
+	main.aim.lift = maxf(0, (s.y / 2 - (80 + sheet.position.y) / 2) / s.y * 2 * tan(main.fov() / 2) / sin(main.TILT)) if narrow and not alone else 0.0
 
 # ---- labels over the attractions ----
 func _make_tag(id: String) -> void:
@@ -473,9 +472,11 @@ func _below_bar(node: Control) -> bool:
 	node.visible = not w.top.get_rect().intersects(node.get_rect())
 	return node.visible
 
-## Zoomed far out, the labels and pop-ups over the city fade away.
 const FADE := Vector2(118, 138)
+## Zoomed far out, the labels and pop-ups over the city fade away.
 func update(dt: float) -> void:
+	_sheet_glide(dt)
+	_fade_bars(dt)
 	labels.modulate.a = 1 - smoothstep(FADE.x, FADE.y, main.cam.dist)
 	labels.visible = labels.modulate.a > 0.01 and not main.globe.on
 	every -= dt
@@ -496,8 +497,6 @@ func update(dt: float) -> void:
 		f.node.visible = f.node.visible and labels.modulate.a > 0
 		f.node.modulate.a = (1.3 - f.t) / 0.4 if f.t > 0.9 else 1.0
 	_talk(dt)
-	var v: People.Person = main.people.vip
-	w.vip.visible = v != null and v.state != "gone" and not main.globe.on and _put(w.vip, v.pos + Vector3.UP * 2.9, Vector2(0.5, 1))
 	var j: Dictionary = main.services.job
 	w.alert.visible = not j.is_empty() and not main.globe.on and _put(w.alert, Vector3(j.q.x, j.q.h + 2.6 if j.q.get("house") else 2.5, j.q.z), Vector2(0.5, 1))
 	if w.alert.visible:
@@ -528,7 +527,7 @@ func _talk(dt: float) -> void:
 			if who.is_empty(): continue
 			b.p = who.pick_random()
 			b.next = 3.2
-			var lines: Array = Game.bubble_lines("guides" if b.p.state == "guide" else "queue" if b.p.state == "queue" else "tourists")
+			var lines: Array = Game.bubble_lines("roses" if b.p.state == "guide" and Game.sells(b.p.place.id) else "guides" if b.p.state == "guide" else "queue" if b.p.state == "queue" else "tourists")
 			b.label.text = lines.pick_random()
 		if b.p: _put(b.node, b.p.pos + Vector3.UP * 1.75 * b.p.size, Vector2(0.5, 1.3))
 
@@ -541,6 +540,9 @@ func open(id: String) -> void:
 	show_panel("land")
 
 func close() -> void:
+	sheet_of = ""
+	sheet_touch = -1
+	sheet_mouse = false
 	mode = ""
 	land = ""
 	main.select("")
@@ -576,13 +578,32 @@ func render() -> void:
 	bar.add_theme_stylebox_override("panel", st)
 	bar.add_child(row(4, [wide(label(title, 25, Color.WHITE, head)), x]))
 	var body := MarginContainer.new()
-	for s in ["left", "right"]: body.add_theme_constant_override("margin_" + s, 14)
-	for s in ["top", "bottom"]: body.add_theme_constant_override("margin_" + s, 12)
+	body.add_theme_constant_override("margin_left", 14)
+	body.add_theme_constant_override("margin_right", 7)
+	for s in ["top", "bottom"]: body.add_theme_constant_override("margin_" + s, 4)
 	body.add_child(call("_p_" + mode))
 	wide(body)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = false
 	scroll.add_child(body)
+	var sb := scroll.get_v_scroll_bar()   # thin, round and clear of the edge of the panel
+	var rail := StyleBoxEmpty.new()
+	rail.content_margin_left = 3; rail.content_margin_right = 3
+	sb.add_theme_stylebox_override("scroll", rail)
+	for q in [["grabber", "#d9bd8c"], ["grabber_highlight", "#cfae78"], ["grabber_pressed", "#c29d62"]]: sb.add_theme_stylebox_override(q[0], style(Color(q[1]), 3))
+	sb.scrolling.connect(func(): sheet_pos = sb.value; sheet_vel = 0.0; sheet_goal = -1.0)
+	var now := mode + land + tab
+	if now != sheet_of:   # another panel starts at the top, the same one stays where it was
+		sheet_of = now
+		sheet_pos = 0.0
+	sheet_vel = 0.0
+	sheet_goal = -1.0
+	var framed := MarginContainer.new()
+	framed.add_theme_constant_override("margin_right", 7)
+	framed.add_theme_constant_override("margin_bottom", 8)
+	framed.add_theme_constant_override("margin_top", 8)
+	framed.add_child(scroll)
 	w.scroll = scroll
 	w.body = body
 	sheet = PanelContainer.new()
@@ -593,7 +614,7 @@ func render() -> void:
 	box.shadow_size = 6
 	box.shadow_offset = Vector2(0, 5)
 	sheet.add_theme_stylebox_override("panel", box)
-	sheet.add_child(column(0, [bar, scroll]))
+	sheet.add_child(column(0, [bar, framed]))
 	root.add_child(sheet)
 	refresh()
 	_layout.call_deferred()
@@ -657,9 +678,9 @@ func _p_land() -> Control:
 		w.collect = press(row(8, [icon("cash", 34), wide(column(-3, [label(Game.t("Collect the coins"), 17, BROWN, head), w.potn])), cash("pot", 20, BROWN)]), 56, GOLD, GOLD2, func(): Game.collect(land))
 		kids.insert(3, w.collect)
 	if Game.guides.has(land):
-		kids.append(row(10, [icon("guide", 36), _wrap(Game.t("%s collects the coins for you." if fountain else "%s leads the tours here. Twice the speed.") % s.guideName, 14, INK)]))
+		kids.append(row(10, [icon("rose" if Game.sells(land) else "guide", 36), _wrap(Game.t("%s collects the coins for you." if fountain else "%s sells roses in front of the steps. Each rose brings 1 gem." if Game.sells(land) else "%s leads the tours here. Twice the speed.") % s.guideName, 14, INK)]))
 	else:
-		w.hire = press(row(8, [icon("guide", 36), wide(column(-3, [label(Game.t("Hire %s") % s.guideName, 15), label(Game.t("Collects the coins for you" if fountain else "Tours run twice as fast"), 13, SOFT)])), cash("guide", 18)]), 50, Color("#f6dfb4"), Color("#f6dfb4"), func(): Game.hire(land))
+		w.hire = press(row(8, [icon("rose" if Game.sells(land) else "guide", 36), wide(column(-3, [label(Game.t("Hire %s") % s.guideName, 15), label(Game.t("Collects the coins for you" if fountain else "Sells roses, 1 gem each" if Game.sells(land) else "Tours run twice as fast"), 13, SOFT)])), cash("guide", 18)]), 50, Color("#f6dfb4"), Color("#f6dfb4"), func(): Game.hire(land))
 		w.guide.text = Game.fmt(s.guide)
 		kids.append(w.hire)
 	return column(8, kids)
@@ -827,7 +848,7 @@ func _p_festa() -> Control:
 	w.fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var go := press(row(8, [wide(label(Game.t("Add %d minutes") % (f.seconds / 60), 21, BROWN, head)), icon("gem", 30), label(str(int(f.gems)), 21, BROWN, head)]), 56, GOLD, GOLD2, func(): Game.start_festa())
 	w.fb = go
-	return column(10, [top, w.fl, go, _wrap(Game.t("Gems come from goals, city services and %s, who strolls through town every minute or two.") % Game.vip_name())])
+	return column(10, [top, w.fl, go, _wrap(Game.t("Gems come from goals, city services and %s, who strolls through town now and then. Look for a golden shimmer and tap it.") % Game.vip_name())])
 
 func _p_goals() -> Control:
 	var list := Game.open_goals()
@@ -1121,7 +1142,98 @@ func _card_max_scroll() -> float:
 	if not is_instance_valid(w.get("cards")) or not is_instance_valid(w.get("strip")): return 0.0
 	return maxf(0.0, w.strip.get_combined_minimum_size().x + 24.0 - w.cards.size.x)
 
+# ---- scrolling in every panel: follows the finger, glides on and comes to rest ----
+var sheet_of := ""         # which panel the position belongs to
+var sheet_pos := 0.0
+var sheet_vel := 0.0
+var sheet_goal := -1.0     # where the mouse wheel is taking it
+var sheet_touch := -1
+var sheet_mouse := false
+var sheet_drag := false
+var sheet_moved := 0.0
+var sheet_t := 0
+var sheet_block := 0       # buttons do nothing until then: that touch was a swipe
+
+func _sheet_max() -> float: return maxf(0.0, w.body.get_combined_minimum_size().y - w.scroll.size.y)
+
+func _sheet_hold() -> void:
+	sheet_drag = false
+	sheet_moved = 0.0
+	if absf(sheet_vel) > 60: sheet_block = Time.get_ticks_msec() + 250   # a touch only stops the glide
+	sheet_vel = 0.0
+	sheet_goal = -1.0
+	sheet_t = Time.get_ticks_msec()
+
+func _sheet_move(d: Vector2, slop: float) -> void:
+	sheet_moved += d.y
+	if not sheet_drag:
+		if absf(sheet_moved) < slop or _sheet_max() <= 0: return
+		sheet_drag = true
+		d.y = sheet_moved - signf(sheet_moved) * slop   # no jump when it starts
+	var now := Time.get_ticks_msec()
+	sheet_vel = lerpf(sheet_vel, -d.y / maxf(0.008, (now - sheet_t) / 1000.0), 0.4)
+	sheet_t = now
+	sheet_pos = clampf(sheet_pos - d.y, 0.0, _sheet_max())
+	sheet_block = now + 200
+	get_viewport().set_input_as_handled()
+
+func _sheet_free() -> void:
+	if sheet_drag:
+		sheet_block = Time.get_ticks_msec() + 200
+		if Time.get_ticks_msec() - sheet_t > 90: sheet_vel = 0.0   # the finger rested before it let go
+	sheet_drag = false
+
+func _sheet_input(e: InputEvent) -> void:
+	var box: Rect2 = w.scroll.get_global_rect()
+	if e is InputEventScreenTouch:
+		if e.pressed and sheet_touch < 0 and box.has_point(e.position):
+			sheet_touch = e.index
+			_sheet_hold()
+		elif not e.pressed and e.index == sheet_touch:
+			sheet_touch = -1
+			_sheet_free()
+	elif e is InputEventScreenDrag:
+		if e.index == sheet_touch: _sheet_move(e.relative, 8.0)
+	elif e is InputEventMouse and (e.device == InputEvent.DEVICE_ID_EMULATION or sheet_touch >= 0): return
+	elif e is InputEventMouseButton:
+		var wheel: float = {MOUSE_BUTTON_WHEEL_UP: -1.0, MOUSE_BUTTON_WHEEL_DOWN: 1.0}.get(e.button_index, 0.0)
+		if wheel and e.pressed and box.has_point(e.position):
+			sheet_goal = clampf((sheet_goal if sheet_goal >= 0 else sheet_pos) + wheel * 90, 0.0, _sheet_max())
+			sheet_vel = 0.0
+			get_viewport().set_input_as_handled()
+		elif e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed and box.has_point(e.position) and not (w.scroll.get_v_scroll_bar() as Control).get_global_rect().has_point(e.position):
+				sheet_mouse = true
+				_sheet_hold()
+			elif not e.pressed and sheet_mouse:
+				sheet_mouse = false
+				_sheet_free()
+	elif e is InputEventMouseMotion and sheet_mouse: _sheet_move(e.relative, 6.0)
+
+func _sheet_glide(dt: float) -> void:
+	if not sheet: return
+	if sheet_goal >= 0:
+		sheet_pos = lerpf(sheet_pos, sheet_goal, 1 - exp(-dt * 14))
+		if absf(sheet_goal - sheet_pos) < 0.5:
+			sheet_pos = sheet_goal
+			sheet_goal = -1.0
+	elif not sheet_drag and absf(sheet_vel) > 5:
+		sheet_pos += sheet_vel * dt
+		sheet_vel *= exp(-dt * 3.2)
+		if sheet_pos <= 0 or sheet_pos >= _sheet_max(): sheet_vel = 0.0
+	elif not sheet_drag: return
+	sheet_pos = clampf(sheet_pos, 0.0, _sheet_max())
+	w.scroll.scroll_vertical = roundi(sheet_pos)
+
+## While the settings are open there is nothing else on the screen: the bars fade out and come back afterwards.
+var bars := 1.0
+func _fade_bars(dt: float) -> void:
+	bars = move_toward(bars, 0.0 if mode == "settings" else 1.0, dt * 6)
+	for n in ["top", "party", "dock"]: w[n].modulate.a = bars
+	for n in ["top", "dock"]: w[n].visible = bars > 0.01
+
 func _input(e: InputEvent) -> void:
+	if sheet and not world_box: _sheet_input(e)
 	if not world_box or not is_instance_valid(w.get("cards")): return
 	var sc: ScrollContainer = w.cards
 	var box := sc.get_global_rect()
