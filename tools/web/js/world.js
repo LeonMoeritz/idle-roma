@@ -46,7 +46,7 @@ function buildWorld(scene) {
   const ribbon = (pts, a, b, y, color) => { for (let i = 0; i < pts.length - 1; i++) { const P = pts[i], Q = pts[i + 1], f = (p, o) => [p[0] + p[2] * o, y, p[1] + p[3] * o], at = (o, j) => typeof o === 'function' ? o(j) : o; g.quad(f(P, at(a, i)), f(Q, at(a, i + 1)), f(Q, at(b, i + 1)), f(P, at(b, i)), color); } };
   town.forEach((e, n) => {
     if (!e.pave) return; const wob = (i, s) => e.pave * (0.86 + 0.18 * Math.sin(i * 0.42 + n * 2 + s) + 0.08 * Math.sin(i * 1.3 + s * 3)), lim = [1, -1].map((s) => e.pts.map((p, i) => s * reach(p[0], p[1], p[2] * s, p[3] * s, wob(i, s))));
-    ribbon(e.pts, (i) => lim[1][i], (i) => lim[0][i], 0.03, T.pave);
+    e.lim = lim; ribbon(e.pts, (i) => lim[1][i], (i) => lim[0][i], 0.03, T.pave);
   });
   for (const c of RINGS) g.slab(arcPts(c.x, c.z, c.r - 2.6, c.r - 2.6, 0, PI2, 40).slice(0, -1), 0.034, 0, T.pave);
   for (const l of LANDMARKS) { const P = PLOTS[l.id], big = { w: P.w + 4, d: P.d + 4, rf: P.rf + 2, rb: P.rb + 2 }; if (!l.inRing) g.slab(plotOutline(big).map(([x, z]) => toWorld(l, x, z)).map(([x, z]) => { while (inRiver(x, z, 0.3)) x += x > riverX(z) ? 0.2 : -0.2; return [x, z]; }), 0.034, 0, T.pave); }
@@ -54,9 +54,9 @@ function buildWorld(scene) {
   if (T.calm) {
     const land = (x, z, o) => onLand(x, z, 1.2) && !inRiver(x, z, 0.5) && Streets.nearest(x, z).d > o - 0.25;   // stops where the paving of the next street begins
     for (const e of town) if (e.pave > 5 && !e.bridge) for (const s of [1, -1]) for (let i = 0; i < e.pts.length - 1; i++) {
-      const P = e.pts[i], Q = e.pts[i + 1], at = (p, o) => Object.assign([p[0] + p[2] * o * s, 0.037, p[1] + p[3] * o * s], { o }), put = (a, b, c, d, col) => { const q = [a, b, c, d]; if (q.every((v) => land(v[0], v[2], v.o))) s > 0 ? g.quad(a, b, c, d, col) : g.quad(d, c, b, a, col); };
+      const P = e.pts[i], Q = e.pts[i + 1], L = e.lim[s > 0 ? 0 : 1], end = Math.min(Math.abs(L[i]), Math.abs(L[i + 1])) - 0.15, to = Math.min(end, 7.4), at = (p, o) => Object.assign([p[0] + p[2] * o * s, 0.037, p[1] + p[3] * o * s], { o }), put = (a, b, c, d, col) => { const q = [a, b, c, d]; if (q.every((v) => v.o <= end && land(v[0], v[2], v.o))) s > 0 ? g.quad(a, b, c, d, col) : g.quad(d, c, b, a, col); };
       put(at(P, 3.75), at(Q, 3.75), at(Q, 4.05), at(P, 4.05), T.calm.course); put(at(P, 7.4), at(Q, 7.4), at(Q, 7.6), at(P, 7.6), T.calm.joint);
-      if (i % 3 === 0) { const l = Math.hypot(Q[0] - P[0], Q[1] - P[1]), M = P.map((v, j) => v + (Q[j] - v) * 0.13 / l); put(at(P, 4.05), at(M, 4.05), at(M, 7.4), at(P, 7.4), T.calm.joint); }
+      if (i % 3 === 0 && to > 4.6) { const l = Math.hypot(Q[0] - P[0], Q[1] - P[1]), M = P.map((v, j) => v + (Q[j] - v) * 0.13 / l); put(at(P, 4.05), at(M, 4.05), at(M, to), at(P, to), T.calm.joint); }
     }
     for (const l of LANDMARKS) {
       const P = PLOTS[l.id], out = (m) => plotOutline({ w: P.w + m, d: P.d + m, rf: P.rf + m / 2, rb: P.rb + m / 2 }).map(([x, z]) => toWorld(l, x, z)).map(([x, z]) => { while (inRiver(x, z, 0.3)) x += x > riverX(z) ? 0.2 : -0.2; return [x, z]; });
@@ -147,7 +147,7 @@ function buildWorld(scene) {
 
   /* houses: rows along both sides of every street, turned to face it, then a second row behind */
   const housesFrom = k.pos.length, houseKits = [];
-  if (T.blocks) { const b = buildBlocks({ R, town, used, cell, mark, markDisc, markBox, inRiver, free, veils, atDoor, fill: T.fill }); houses = b.houses; homes.push(...b.homes); extraKits.push(...b.kits); houseKits.push(...b.kits); }
+  if (T.blocks) { const b = buildBlocks({ R, town, used, cell, mark, markDisc, markBox, inRiver, free, veils, atDoor, spots: T.spots }); houses = b.houses; homes.push(...b.homes); extraKits.push(...b.kits); houseKits.push(...b.kits); }
   /* height of the finished roof above a spot: the house is the last thing added to the model */
   const roofAt = (from, x, z) => { const P = k.pos; let best = 0; for (let i = from; i < P.length; i += 9) { const ax = P[i], az = P[i + 2], bx = P[i + 3] - ax, bz = P[i + 5] - az, cx = P[i + 6] - ax, cz = P[i + 8] - az, D = bx * cz - cx * bz; if (Math.abs(D) < 1e-6) continue; const u = ((x - ax) * cz - cx * (z - az)) / D, v = (bx * (z - az) - (x - ax) * bz) / D; if (u < 0 || v < 0 || u + v > 1) continue; best = Math.max(best, P[i + 1] + u * (P[i + 4] - P[i + 1]) + v * (P[i + 7] - P[i + 1])); } return best; };
   const put = (x, z, w1, d1, ry, where) => {
@@ -172,6 +172,8 @@ function buildWorld(scene) {
     return false;
   };
   for (let i = cafes.length - 1; i >= 0; i--) if (cafeHit(cafes[i])) cafes.splice(i, 1);
+
+  if (T.spots && !T.blocks) fillTown(T.spots, () => k, { free, markBox, veils, atDoor });
 
   /* street lamps stand clear of the trees; they are there from the first day and light up at dusk */
   const lamps = []; for (const e of town) if (!e.bridge) for (let i = 5, s = 1; i < e.pts.length - 4; i += 9, s = -s) { const p = e.pts[i], x = p[0] + p[2] * 3.3 * s, z = p[1] + p[3] * 3.3 * s; if (!LANDMARKS.some((l) => { const [a, b] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); return Math.hypot(a - x, b - z) < 3.4; }) && !atDoor(x, z) && !inStream(x, z, 0.7) && Streets.nearest(x, z).d > 2.7 && !nearLight(x, z) && !stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.6) && !cafes.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.6)) lamps.push([x, z]); }

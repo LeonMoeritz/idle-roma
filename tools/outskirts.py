@@ -15,10 +15,10 @@ SEEN = 150                   # nothing is left to see this far behind the border
 PAD = {'rome': 7, 'paris': 11, 'cairo': 11, 'kyoto': 11, 'gastein': 11}   # from the edge of town to the border
 STYLE = {   # colours of the ground as in the centre; roofs are tints; high = height of the walls
     'rome': dict(ground='#ecd3a4', kerb='#f6e8ca', tar='#948c97', lane='#b3a596', grass='#93c553', roofs=['#dc8253', '#cd6a44', '#e7a96a', '#c9654c', '#e39a72'], water='#3fb0b4', walls=['#ecd9b4', '#e2b98a', '#d99a78'], park=0.09, high=(3.4, 6.0), trees=[0, 0, 2]),
-    'paris': dict(ground='#e6dac3', kerb='#f3ead8', tar='#8b909e', lane='#aeaba6', grass='#8fc256', roofs=['#6d7b95', '#5f6d88', '#7c89a0', '#66738c'], walls=['#efe5cf', '#e6d8bb', '#f3ecdc'], park=0.10, high=(4.2, 5.8), trees=[0, 0, 1]),
-    'cairo': dict(ground='#f0d7a6', kerb='#f8e6c2', tar='#a1928c', lane='#c4ad8a', grass='#b7bf66', roofs=['#e8cf9d', '#dcbc83', '#f0dcb0', '#cfe0d8', '#e3c28d'], walls=['#e3c493', '#d3ab74', '#efdcb4'], park=0.05, high=(2.8, 5.2), trees=[0, 0, 0]),
-    'kyoto': dict(ground='#e6e3d8', kerb='#d4d0c2', tar='#878994', lane='#aeada6', grass='#86bb55', roofs=['#4d5a6d', '#445063', '#58667a', '#657286'], walls=['#e6dcc6', '#a98767', '#8a6a50'], park=0.17, high=(2.4, 3.4), trees=[0, 0, 1]),
-    'gastein': dict(ground='#86c257', kerb='#a5a396', tar='#878b95', lane='#c9c4b0', grass='#7ab84e', roofs=['#6f5a4c', '#7d6a5c', '#5e5650', '#80503c'], walls=['#f3ead6', '#a8754a', '#8a5a38'], park=0, high=(3.4, 5.2), trees=[0], shore='#a9adb0', water='#4cc3e0'),
+    'paris': dict(ground='#e6dac3', kerb='#f3ead8', tar='#8b909e', lane='#aeaba6', grass='#8fc256', roofs=['#8294ac', '#6f809b', '#93a1b4', '#8a90a8', '#a3adb8'], water='#4f9fb6', walls=['#efe5cf', '#e6d8bb', '#f3ecdc'], park=0.10, high=(4.2, 5.8), trees=[0, 0, 1]),
+    'cairo': dict(ground='#f0d7a6', kerb='#f8e6c2', tar='#a1928c', lane='#c4ad8a', grass='#b7bf66', roofs=['#f6e6c2', '#ead2a4', '#e2bf98', '#f1dcb6', '#d8bd98'], water='#3a90bc', walls=['#e3c493', '#d3ab74', '#efdcb4'], park=0.05, high=(2.8, 5.2), trees=[0, 0, 0]),
+    'kyoto': dict(ground='#e6e3d8', kerb='#d4d0c2', tar='#878994', lane='#aeada6', grass='#86bb55', roofs=['#62718a', '#74829a', '#6a7c7c', '#83786e', '#566379'], water='#5ab5a5', walls=['#e6dcc6', '#a98767', '#8a6a50'], park=0.17, high=(2.4, 3.4), trees=[0, 0, 1]),
+    'gastein': dict(ground='#86c257', kerb='#a5a396', tar='#878b95', lane='#c9c4b0', grass='#7ab84e', roofs=['#8a6a54', '#a07658', '#74675e', '#97604a', '#b0875f'], walls=['#f3ead6', '#a8754a', '#8a5a38'], park=0, high=(3.4, 5.2), trees=[0], shore='#a9adb0', water='#4cc3e0'),
 }
 ALPINE = {'gastein': 0.2}        # mountains instead of more city; how fast they fade compared with the city
 SHORE, WATER = '#d8cba6', '#38c0f0'
@@ -244,15 +244,17 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         valley = min(step(10, 32, road), step(18, 42, np.hypot(bed[:, 0] - x, bed[:, 1] - z).min()))
         # green meadows first, then the forest, steeper and steeper; above it sharp ridges of rock with a cap of snow
         ridge = 1 - abs(noise(x / 52 + 7, z / 52 + 3) * 2 - 1); crag = 1 - abs(noise(x / 23 + 30, z / 23 + 11) * 2 - 1); soft = noise(x / 30 + 9, z / 30 + 21)
-        up = 0.34 * min(e - 2, 26) * (0.55 + 0.9 * soft) + 0.72 * max(0, min(e, 62) - 24) * (0.62 + 0.55 * ridge) + max(0, e - 58) * (0.35 + 0.75 * ridge ** 1.6)
-        peak = 30 * ridge ** 2.2 * step(34, 80, e) + 7 * (crag - 0.5) * step(24, 60, e)
-        return done(max(hill, flat + 0.38 + min((up + peak) * (0.08 * step(10, 18, road) + 0.92 * valley), 0.68 * (e - 1), 54 + 34 * ridge ** 1.5 + 6 * crag)))
+        up = 0.46 * min(e - 2, 20) * (0.55 + 0.9 * soft) + 0.86 * max(0, min(e, 62) - 18) * (0.66 + 0.55 * ridge) + max(0, e - 58) * (0.45 + 0.85 * ridge ** 1.6)
+        for at_, where, tall in ((0.42, 5, 5.5), (0.55, 17, 7.5), (0.5, 29, 8.0)):                  # walls of rock across the slope, broken by the forest
+            wall = noise(x / 31 + where, z / 31 + 2 * where); up += tall * step(0.0, 2.6, e - 12 - where * 1.35 - 9 * noise(x / 17 + where, z / 17)) * step(at_, at_ + 0.12, wall)
+        peak = 40 * ridge ** 2.2 * step(34, 80, e) + 7 * (crag - 0.5) * step(24, 60, e)
+        return done(max(hill, flat + 0.38 + min((up + peak) * (0.08 * step(10, 18, road) + 0.92 * valley), 0.82 * (e - 1), 66 + 44 * ridge ** 1.5 + 6 * crag)))
     pads = []                                   # places of the huts: level ground that runs out softly into the slope
     def height(x, z):
         y = natural(x, z)
         for r, p in sorted(((r, p) for p in pads if (r := math.hypot(p[0] - x, p[1] - z)) < 12.5), reverse=True): k = 1 - step(6.0, 12.5, r); y = y * (1 - k) + p[2] * k
         return y
-    lush = [rgb(c) for c in ('#86c257', '#7ab84e', '#6fae49')]; dark = [rgb(c) for c in ('#5f9f50', '#579449', '#69a857')]; rock = [rgb(c) for c in ('#8f959d', '#7f8690', '#a1a7af')]; snow = [rgb(c) for c in ('#f7fbff', '#e6eff8', '#eef5fc')]
+    lush = [rgb(c) for c in ('#7dba52', '#70ad4a', '#64a045')]; dark = [rgb(c) for c in ('#5f9f50', '#579449', '#69a857')]; rock = [rgb(c) for c in ('#8f959d', '#7f8690', '#a1a7af')]; snow = [rgb(c) for c in ('#f7fbff', '#e6eff8', '#eef5fc')]
     spot = {}
     def at(i, j):
         if (i, j) not in spot:
@@ -260,7 +262,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
             if e > 16: x += (q.random() - 0.5) * 3.4; z += (q.random() - 0.5) * 3.4      # no straight rows of corners
             spot[(i, j)] = (x, height(x, z), z)
         return spot[(i, j)]
-    SNOW = lambda x, z: 25 + 8 * noise(x / 21, z / 21)       # height of the snow line: well above every hut
+    SNOW = lambda x, z: 28 + 8 * noise(x / 21, z / 21)       # height of the snow line: well above every hut
     wood_floor = [rgb(c) for c in ('#4f8f48', '#478442', '#578f4b')]; alpine = [rgb(c) for c in ('#9dbb62', '#8fae5c')]
     def paint(a, b, c):
         u, v = np.subtract(b, a), np.subtract(c, a); nn = np.cross(u, v); up = abs(nn[1]) / (np.linalg.norm(nn) or 1); x, y, z = ((a[k] + b[k] + c[k]) / 3 for k in range(3)); line = SNOW(x, z)
@@ -306,7 +308,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         if not 5 < e < 36 or R.random() < e / 48 or not free(x, z, 4) or any(math.dist((x, z), p) < 13.5 for p in homes): continue
         a, b = dist(x + 2, z) - dist(x - 2, z), dist(x, z + 2) - dist(x, z - 2); ry = math.atan2(-a, -b) + R.uniform(-.3, .3)
         co, si = math.cos(ry), math.sin(ry); h = [natural(x + p * 3.7 * co + q * 3.4 * si, z - p * 3.7 * si + q * 3.4 * co) for p in (-1, 0, 1) for q in (-1, 0, 1)]
-        if z < -78 and -30 < x < 32 or h[4] > SNOW(x, z) - 11 or max(h) - min(h) > 3.4 or brook.near(x, z)[0] < 15 or any(q[0] < 24 and abs(q[1]) < 16 and q[0] > -8 for q in (portal(x, z),)): continue
+        if z < -78 and -30 < x < 32 or h[4] > SNOW(x, z) - 11 or max(h) - min(h) > 4.4 or brook.near(x, z)[0] < 15 or any(q[0] < 24 and abs(q[1]) < 16 and q[0] > -8 for q in (portal(x, z),)): continue
         y = max(0.0, sum(h) / 9 - 0.15); pads.append((x, z, y)); homes.append((x, z)); doors.append((x + 4.3 * si, z + 4.3 * co, x, z, 3.7))
         near(x, y - 0.12, z, ry); count['huts'] += 1
         if count['huts'] >= 46: break
@@ -392,11 +394,24 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         if not -28 < e < 190 or R.random() < max(0, e - 40) / 120 or e < 9 and busy(x, z) and not (brook.near(x, z)[0] < 30 and ground(x, z) > 1.2): continue
         wood = noise(x / 26 + 3, z / 26 + 50)
         if brook.near(x, z)[0] < 11: wood += 0.25          # firs line the stream
-        if wood < 0.36 + max(0, 16 - e) * 0.011 * (brook.near(x, z)[0] > 30) or not free(x, z, 1.5) or np.hypot(trod[:, 0] - x, trod[:, 1] - z).min() < 2.3 or np.hypot(H[:, 0] - x, H[:, 1] - z).min() < 6.2: continue
-        y = ground(x, z)
+        if wood < 0.2 + max(0, 16 - e) * 0.011 * (brook.near(x, z)[0] > 30) or not free(x, z, 1.5) or np.hypot(trod[:, 0] - x, trod[:, 1] - z).min() < 2.3 or np.hypot(H[:, 0] - x, H[:, 1] - z).min() < 6.2: continue
+        around = [ground(x + p, z + q) for p, q in ((0, 0), (.7, 0), (-.7, 0), (0, .7), (0, -.7))]; y = min(around)
+        if max(around) - y > 2.4: continue             # not on a bare wall of rock
         if y > SNOW(x, z) + 1 or y > SNOW(x, z) - 6 and R.random() < 0.55: continue
         k = 0.8 + R.random() * 0.75; a = R.random() * 6.28; co, si = math.cos(a) * k, math.sin(a) * k
         (white if y > SNOW(x, z) - 6 * R.random() else green).extend(round(v, 3) for v in (co, 0, -si, 0, 0, k, 0, 0, si, 0, co, 0, x, max(-0.1, y - 0.5), z, 1))
+    # ribs of bare rock that break through the slopes, each with a few steep blocks side by side
+    def crag(x, z, size):
+        turn = R.uniform(0, 3.14); y0 = ground(x, z)
+        for k in range(R.choice((3, 4, 5))):
+            o = (k - 1.5) * size * 0.9; a, b = x + math.cos(turn) * o + R.uniform(-.4, .4), z + math.sin(turn) * o + R.uniform(-.4, .4); r = size * R.uniform(0.6, 1.1); h = size * R.uniform(1.0, 2.3); y = min(ground(a + p, b + q) for p in (-r, r) for q in (-r, r)) - 0.4; n_ = 6; c = R.choice(rock)
+            base = [(a + math.cos(i * 1.047 + turn) * r * R.uniform(.85, 1.1), y, b + math.sin(i * 1.047 + turn) * r * R.uniform(.85, 1.1)) for i in range(n_)]; top = [(a + (p[0] - a) * R.uniform(.3, .62), max(y0, y) + h * R.uniform(.72, 1.0), b + (p[2] - b) * R.uniform(.3, .62)) for p in base]; tip = (a, max(y0, y) + h * 1.12, b)
+            for i in range(n_): j = (i + 1) % n_; q = R.choice(rock); g.quad(base[i], base[j], top[j], top[i], q); g.tri(top[i], top[j], tip, R.choice(alpine) if h < size * 1.5 else R.choice(rock))
+    ribs = 0; stand = [(0.0, 0.0)]; T_ = np.array([(green + white)[i + 12: i + 15: 2] for i in range(0, len(green + white), 16)])
+    for _ in range(9000):
+        x, z = R.uniform(-150, 150), R.uniform(-140, 140); e = dist(x, z); size = R.uniform(1.1, 2.3)
+        if not 5 < e < 60 or ribs >= 80 or not free(x, z, 4.5) or ground(x, z) < 1.2 or np.hypot(trod[:, 0] - x, trod[:, 1] - z).min() < 6 or np.hypot(H[:, 0] - x, H[:, 1] - z).min() < 10.5 or brook.near(x, z)[0] < 8 or min(math.dist((x, z), q) for q in stand) < 9 or ground(x, z) > SNOW(x, z) - 6 or np.hypot(T_[:, 0] - x, T_[:, 1] - z).min() < 1.6 or np.hypot(solid[:, 0] - x, solid[:, 1] - z).min() < 13: continue
+        crag(x, z, size); stand.append((x, z)); ribs += 1
     # boulders, bushes and flowers on the meadows
     petals = [rgb(c) for c in ('#ffffff', '#ffd84d', '#f7a8c9', '#b9a4f0')]; bush = [rgb(c) for c in ('#5f9f50', '#6fae49', '#4f8f48')]; away = lambda x, z, r: free(x, z, 1) and np.hypot(trod[:, 0] - x, trod[:, 1] - z).min() > 1.4 + r and np.hypot(H[:, 0] - x, H[:, 1] - z).min() > 5.6 + r
     for _ in range(2600):
@@ -409,7 +424,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         elif kind < 0.3 and R.random() < 0.5: stone(x, y - 0.12, z, R.uniform(0.3, 1.1), R.choice(rock))
         elif R.random() < 0.35: stone(x, y - 0.1, z, R.uniform(0.5, 1.0), R.choice(bush))
     buried = lambda x, z: ground(x, z) > 0.3
-    print(city, 'mountains:', count, 'paths', ways_, 'of', len(doors), 'firs', len(green) // 16, 'with snow', len(white) // 16, 'highest', round(max(p[1] for p in spot.values())))
+    print(city, 'mountains:', count, 'ribs of rock', ribs, 'paths', ways_, 'of', len(doors), 'firs', len(green) // 16, 'with snow', len(white) // 16, 'highest', round(max(p[1] for p in spot.values())))
     return (green, white), buried
 
 BAND = {'rome': 34, 'paris': 31, 'cairo': 31, 'kyoto': 31, 'gastein': 31}    # this far inside the border the open country is built over

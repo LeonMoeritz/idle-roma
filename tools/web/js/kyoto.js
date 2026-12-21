@@ -170,11 +170,35 @@ function kyotoPlan() {
 }
 
 const KYOTO_WOOD = ['#8a5a3c', '#9c6a44', '#74492f', '#a87850'], NOREN = ['#2f4f8a', '#c8402e', '#5a3d7a', '#2f7a6a'];
+/* Kyoto: clear, gentle light, evenings in plum and pink. Same columns as SKY in night.js. */
+const KYOTO_LIGHT = (() => { const N = ['#93a8ff', 0.5, '#7688e0', '#332c5c', 0.95, '#141d44', 1, 1], D = ['#fff3dc', 3.05, '#c8deff', '#dccbb2', 1.72, '#ffffff', 0, 0]; return { sun: [-0.6, 0.88, 0.62], sky: [
+  [0, ...N], [4.7, ...N], [6, '#ffab8c', 1.05, '#b3aee8', '#80607f', 1.2, '#cf9fb2', 0.75, 0.5], [7.4, '#ffdfbe', 2.6, '#d4e0ff', '#dcbda8', 1.58, '#ffeae0', 0.4, 0], [9.2, ...D], [16, ...D],
+  [17.6, '#ffd0a0', 3.2, '#d6ccf4', '#e4b4a0', 1.52, '#ffdcd2', 0.45, 0], [18.6, '#ffc49a', 3.1, '#cbbfea', '#dcaca0', 1.42, '#f8d2cc', 0.55, 0.08], [19.5, '#fa809a', 1.35, '#a894e6', '#865a92', 1.14, '#c88cb8', 0.85, 0.55], [20.6, ...N], [24, ...N]] }; })();
+/* What fills the open ground, see places.js */
+const KYOTO_SPOTS = [
+  /* a raked gravel garden with stones on moss */
+  { n: 10, w: 6.2, d: 4.6, gap: 26, make(k) { k.box(0, 0.02, 0, 6, 0.07, 4.4, KY.gravel); for (let i = 0; i < 8; i++) k.box(0, 0.09, -1.85 + i * 0.53, 5.5, 0.03, 0.09, '#d6d1c2'); LOW_WALL(k, 6.2, 4.6, '#b9b5a6', 0.24); for (const [x, z, s] of [[-1.5, -0.5, 0.8], [1.2, 0.6, 0.62], [2, -1.1, 0.4]]) { k.cyl(x, 0.08, z, s * 1.35, s * 1.5, 0.12, 9, KY.moss); k.ball(x, 0.3, z, s * 0.75, KY.stoneD, { detail: 0, sy: 1.1 }); k.ball(x + s * 0.7, 0.2, z + 0.2, s * 0.4, KY.stone, { detail: 0 }); } } },
+  /* a koi pond */
+  { n: 8, w: 5.4, d: 4.6, gap: 28, make(k) { k.box(0, 0.02, 0, 5.2, 0.07, 4.4, KY.moss); k.cyl(0, 0.05, 0, 1.75, 1.8, 0.1, 12, KY.stoneD); k.lit(0.1, () => k.cyl(0, 0.12, 0, 1.55, 1.55, 0.06, 12, '#5fc0b4')); for (const [x, z, a, c] of [[-0.5, 0.3, 0.4, '#ff7a3a'], [0.5, -0.4, 2, '#ffffff'], [0.3, 0.7, 1.2, '#ff7a3a']]) k.box(x, 0.18, z, 0.4, 0.03, 0.14, c, { ry: a }); for (let i = 0; i < 9; i++) k.ball(Math.cos(i * 0.7) * 1.75, 0.14, Math.sin(i * 0.7) * 1.75, 0.26 + (i % 3) * 0.07, i % 2 ? KY.stone : KY.stoneD, { detail: 0, sy: 0.7 }); stoneLantern(k, -1.95, -1.55, 0.75, 0.08); k.bush(2, 1.5, 0.75, 0.08, '#f06a9c'); } },
+  /* tea in the open: red benches under a red parasol */
+  { n: 14, w: 4.8, d: 3.6, gap: 17, make(k) { k.box(0, 0.02, 0, 4.6, 0.07, 3.4, '#cfc9b8'); for (const x of [-1.3, 1.3]) { k.box(x, 0.08, 0.1, 1.5, 0.34, 1.1, KY.wood); k.box(x, 0.42, 0.1, 1.54, 0.06, 1.14, KY.red); k.box(x, 0.48, 0.1, 0.5, 0.1, 0.35, '#fbf6ea'); } k.cyl(0, 0.08, -0.7, 0.06, 0.07, 2.5, 5, KY.woodD); k.cyl(0, 2.1, -0.7, 0, 1.75, 0.55, 12, KY.red); k.cyl(0, 2.06, -0.7, 1.76, 1.76, 0.06, 12, '#fbf6ea'); } },
+  /* a wayside shrine behind a small gate */
+  { n: 7, w: 3.6, d: 4.4, gap: 34, make(k) { k.box(0, 0.02, 0, 3.4, 0.07, 4.2, '#b9d088'); k.box(0, 0.05, 0.4, 0.9, 0.08, 3.2, KY.stone); k.torii(0, 1.1, 2, 1.9, KY.red); k.box(0, 0.08, -1.3, 1.3, 0.4, 1.1, KY.stoneD); k.box(0, 0.48, -1.3, 0.9, 0.8, 0.75, KY.wood); k.box(0, 0.62, -0.9, 0.5, 0.5, 0.05, '#fbf6ea'); k.jroof(0, 1.3, -1.3, 1.7, 1.5, 0.6, KY.tile, { up: 0.12 }); for (const x of [-1.2, 1.2]) stoneLantern(k, x, -0.3, 0.62, 0.08); } },
+  /* bamboo behind a fence */
+  { n: 12, w: 4.6, d: 2.6, gap: 17, tall: true, make(k, r) { k.box(0, 0.02, 0, 4.4, 0.08, 2.4, '#a9c878'); for (const x of [-1.4, 0, 1.4]) k.bamboo(x, -0.2, 0.62 + r() * 0.12, 0.08); k.rail(-2.1, 1, 2.1, 1, 0.05, 0.55, '#c9a869', { gap: 0.5, post: 0.09, cap: 0.08, capW: 0.1 }); } },
+  /* clipped rows of tea */
+  { n: 14, w: 5, d: 4, gap: 15, make(k) { k.box(0, 0.02, 0, 4.8, 0.08, 3.8, '#8f7a58'); for (let i = 0; i < 4; i++) { k.box(0, 0.08, -1.35 + i * 0.9, 4.4, 0.42, 0.52, i % 2 ? '#5f9f4c' : '#6cab54'); k.box(0, 0.5, -1.35 + i * 0.9, 4.2, 0.12, 0.34, '#7fbb60'); } } },
+  SPOT.market(8, 28, ['#2f4f8a', '#c8402e', '#5a3d7a'], ['#ff9a4a', '#7db84c', '#f0a0b8', '#e8dcc0']),
+  SPOT.tree(38, 7.5, KY.stone, (k, r) => { const q = r(); q < 0.45 ? k.blossom(0, 0, 0.8, 0.3) : q < 0.7 ? maple(k, 0, 0, 0.8, 0.3) : pine(k, 0, 0, 0.8, 0.3); }, [C.pink, '#ffffff', '#e8dcf2']),
+  SPOT.bed(32, 8, KY.stone, [C.pink, '#ffffff', '#c9b0e8'], (k, r) => { if (r() < 0.55) { k.cyl(0, 0.02, 0, 1, 1.05, 0.12, 9, KY.moss); stoneLantern(k, 0, 0, 0.75, 0.12); k.ball(0.75, 0.15, 0.3, 0.28, KY.stoneD, { detail: 0 }); } else { k.bench(0, 0, 0, 0.05); k.ball(1.15, 0.2, 0, 0.34, '#5f9f4c', { detail: 1 }); } })
+];
+const KYOTO_ROOFS = ['#62718a', '#74829a', '#6a7c7c', '#83786e', '#566379', '#8a939f'];
 const KYOTO_THEME = {
+  calm: { course: '#b7b3a3', joint: '#c5c1b2', trim: '#f4f1e8', square: '#b9b4a6' }, spots: KYOTO_SPOTS, water: ['#48a394', '#54afa0', '#63bcab', '#aadfd0', '#ecf9f3'],
   grass: '#8fc75c', blobs: ['#a0d46c', '#7db84f'], pave: '#d4d0c2', stones: ['#e6e3d8', '#bfbbac', '#dcd8cb'], walk: '#e6e3d8', slabs: ['#d2cec0', '#f3f1ea'], kerb: '#a5a294', tar: '#878994', setts: ['#7d7f8b', '#94969f'], bank: '#b5b2a4', wall: '#d9d6ca', flowers: [C.pink, '#ffd6e5', '#ffffff', KY.red],
   floors: (R, town) => R() < (town ? 0.7 : 0.4) ? 2 : 1, houseMax: 98,
   house(k, R, w, d, fl) {
-    const wd = KYOTO_WOOD[Math.floor(R() * 4)], fh = 1.6, h = fl * fh + 0.2, nr = NOREN[Math.floor(R() * 4)], tl = R() < 0.7 ? KY.tile : R() < 0.5 ? '#6f7c70' : '#75685e', tr = '#465166';
+    const wd = KYOTO_WOOD[Math.floor(R() * 4)], fh = 1.6, h = fl * fh + 0.2, nr = NOREN[Math.floor(R() * 4)], tl = shadeOf(k, KYOTO_ROOFS), tr = '#465166';
     k.box(0, 0.03, 0, w + 0.9, 0.1, d + 0.9, '#bfbbac'); k.box(0, 0.1, 0, w, 0.3, d, KY.stone); k.box(0, 0.4, 0, w, h - 0.3, d, KY.plaster); k.box(0, 0.4, 0, w + 0.06, fh * 0.5, d + 0.06, wd);
     for (const [ry, L, D, front] of [[0, w, d, 1], [Math.PI / 2, d, w], [Math.PI, w, d], [-Math.PI / 2, d, w]]) k.at(0, 0, 0, ry, () => {
       for (const x of [-L / 2, L / 2]) k.box(x, 0.1, D / 2, 0.18, h, 0.18, wd); for (let f = 0; f < fl; f++) { k.box(0, (f + 1) * fh + 0.02, D / 2, L, 0.14, 0.14, wd); const n = Math.max(2, Math.round(L / 1.5)); for (let i = 0; i < n; i++) { const x = -L / 2 + (i + 0.5) * L / n, y = 0.62 + f * fh, g = R() < 0.28; if (front && !f && i === Math.floor(n / 2)) { k.box(x, 0.12, D / 2 + 0.03, 0.95, 1.35, 0.08, '#4a3226'); for (const e of [-0.3, 0, 0.3]) k.wave(0.015, () => k.box(x + e, 0.95, D / 2 + 0.12, 0.28, 0.55, 0.04, nr)); continue; } k.lit(g ? -0.02 : dusk(), () => k.box(x, y, D / 2 + 0.03, 0.95, 0.8, 0.06, '#fffdf4')); for (let j = 0; j < 4; j++) k.box(x - 0.36 + j * 0.24, y, D / 2 + 0.07, 0.06, 0.8, 0.04, wd); k.box(x, y + 0.38, D / 2 + 0.07, 0.95, 0.05, 0.04, wd); } }
@@ -214,7 +238,7 @@ CITIES.push((() => {
   const projects = makeProjects({ gelato: ['Mochi stands', 'Soft rice cakes by every queue.'], lights: ['Lanterns and tea houses', 'Matcha under paper lanterns.'], vespa: ['Scooter hire', 'Scooters hum down the old lanes.'], boats: ['River boats', 'Lantern boats drift past the blossoms.'], balloon: ['Balloon rides', 'Float above the temple roofs.'] });
   const goals = makeGoals(KYOTO_SITES, projects, 'the shogun', 'Imperial');
   return {
-    id: 'kyoto', name: 'Kyoto', country: 'Japan', lat: 35, lon: 135.8, stars: 28, hero: 'castle', tagline: 'Raking the gravel', text: 'Temples and blossoms under a snowy peak.', stages: ['Overgrown', 'Repaired', 'Restored', 'Grand', 'Imperial'], landmarks: KYOTO_SITES, projects, quests: goals, plan: kyotoPlan, theme: KYOTO_THEME,
+    id: 'kyoto', light: KYOTO_LIGHT, name: 'Kyoto', country: 'Japan', lat: 35, lon: 135.8, stars: 28, hero: 'castle', tagline: 'Raking the gravel', text: 'Temples and blossoms under a snowy peak.', stages: ['Overgrown', 'Repaired', 'Restored', 'Grand', 'Imperial'], landmarks: KYOTO_SITES, projects, quests: goals, plan: kyotoPlan, theme: KYOTO_THEME,
     traffic: { cinque: 13, berlina: 11, taxi: 7, van: 7, ape: 3, vespa: 5, bus: 1 },
     guideLines: ['This way, please!', 'Shoes off, please!', 'Follow the flag!', 'Matcha after this.', 'Any questions?', 'Quiet in the garden!', 'Mind the step!'], touristLines: ['Sugoi!', 'Wow!', 'Selfie time!', 'My feet...', 'So peaceful!', 'Ramen next?', 'Konnichiwa!', 'Photo, please?'],
     vip: { name: 'the shogun', cap: 'The shogun', from: ['gateN', 'gateNE', 'gateNW'], to: ['gateS', 'gateSE', 'gateSW'], mid: ['gN', 'inari', 'bE1'],

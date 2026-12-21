@@ -127,12 +127,12 @@ void light() {
 #else
 	DIFFUSE_LIGHT += sun;
 #endif
-	if (wet > 0.5) {   // glitter: little diamonds that flash up and fade, thickest where the water mirrors the sun
+	if (wet > 0.5) {   // glitter: a few small, soft diamonds that flash up and fade, thickest where the water mirrors the sun
 		float band = pow(max(0.0, dot(NORMAL, normalize(LIGHT + VIEW))), 6.0) * mix(1.0, ATTENUATION, shade);
 		vec2 q = mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071)) * at.xz * 1.6, cell = floor(q), f = fract(q) - 0.5;
-		float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453), life = fract(g_time * (0.35 + 0.4 * h) + h * 17.0);
-		float size = step(0.55, h) * smoothstep(0.0, 0.12, life) * (1.0 - smoothstep(0.12, 0.45, life)) * 0.32;
+		float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453), life = fract(g_time * (0.16 + 0.16 * h) + h * 17.0);
+		float size = step(0.86, h) * smoothstep(0.0, 0.12, life) * (1.0 - smoothstep(0.12, 0.45, life)) * 0.22;
 		float spark = 1.0 - step(size, abs(f.x) + abs(f.y));
-		SPECULAR_LIGHT += (spark * 2.2) * band * LIGHT_COLOR;
+		SPECULAR_LIGHT += (spark * 0.8) * band * LIGHT_COLOR;
 	}
 }
