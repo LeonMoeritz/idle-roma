@@ -149,13 +149,13 @@ def build(city):
             if max(dist(p[0], p[2]) for p in t) > -60: ink.polygon([px(p[0], p[2]) for p in t], fill=255)
     for x0, z0, x1, z1 in places: ink.rectangle([*px(x0, z0), *px(x1, z1)], fill=255)
     for t in D['transit']: ink.ellipse([*px(t['x'] - t['w'] / 2, t['z'] - t['w'] / 2), *px(t['x'] + t['w'] / 2, t['z'] + t['w'] / 2)], fill=255)
-    # never on a sight, its way in, a station or a street
+    # never on a sight, its way in, a plot of tools/plots.py or a street
     def block(x, z, ry, w, d): c_, s_ = math.cos(ry), math.sin(ry); ink.polygon([px(x + a * c_ + b * s_, z - a * s_ + b * c_) for a, b in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))], fill=255)
     for id, q in D['sites'].items():
         block(q['x'], q['z'], q['ry'], q['w'] + 7, q['d'] + 7); p = raw + id + '_carpet.bin'
         if os.path.exists(p):
             for a, b in np.fromfile(p, np.float32)[1:].reshape(-1, 9)[:, [0, 2]]: ink.ellipse([*px(a - 2, b - 2), *px(a + 2, b + 2)], fill=255)
-    for q in D['services'].values(): block(q['x'], q['z'], q['ry'], 14, 13)
+    for q in D['plots']: block(q['x'], q['z'], q['ry'], 14, 13)
     for q in D['traffic']['paths']:
         for a, b in [p[:2] for p in q['pts']]: ink.ellipse([*px(a - 4.6, b - 4.6), *px(a + 4.6, b + 4.6)], fill=255)
     for i in range(-300, 300, 2): x = i + bed(i, i); ink.ellipse([*px(x - 9.5, i - 9.5), *px(x + 9.5, i + 9.5)], fill=255)

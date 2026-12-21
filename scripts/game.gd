@@ -8,7 +8,6 @@ signal unlocked(id: String)
 signal hired(id: String)
 signal paid(id: String, coins: float)
 signal built(id: String)
-signal improved(id: String)
 signal transit_built(id: String)
 signal festa_started
 signal festa_ended
@@ -92,7 +91,7 @@ func meta(c := city) -> Dictionary: return cities[c]
 
 # ---- saving ----
 func fresh_world() -> Dictionary: return {"v": 2, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "lang": "en", "cities": {}}
-func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "projects": {}, "services": {}, "transit": {"parking": 1}, "stats": {}, "calls": 0, "quests": {}, "vips": 0, "pots": {}, "last": now()}
+func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "projects": {}, "transit": {"parking": 1}, "stats": {}, "quests": {}, "vips": 0, "pots": {}, "last": now()}
 
 func _load() -> void:
 	w = fresh_world()
@@ -127,7 +126,7 @@ func enter(c: String, travelling := false) -> void:
 	fresh.merge(w.cities.get(c, {}), true)
 	s = fresh
 	w.cities[c] = s
-	for k in ["levels", "guides", "services", "transit"]:
+	for k in ["levels", "guides", "transit"]:
 		for id in s[k]: s[k][id] = int(s[k][id])
 	if int(s.transit.get("parking", 0)) < 1: s.transit.parking = 1
 	tours = {}
@@ -341,24 +340,6 @@ func build_transit(id: String) -> bool:
 	transit_built.emit(id)
 	return true
 
-# ---- city services ----
-func service_info(id: String) -> Dictionary:
-	for v in world.services:
-		if v.id == id: return v
-	return {}
-func service(id: String) -> int: return int(s.services.get(id, 1))
-func service_look(id: String) -> int: return world.service.looks.filter(func(v): return service(id) >= v).size()
-func service_cost(id: String) -> float: return service_info(id).cost * pow(world.service.growth, service(id) - 1)
-func improve(id: String) -> bool:
-	if service(id) >= world.service.max or not spend(service_cost(id)): return false
-	s.services[id] = service(id) + 1; improved.emit(id); return true
-## An incident has been dealt with.
-func solved(id: String) -> int:
-	var g: int = world.service.gems[service(id)]
-	w.gems += g
-	s.calls += 1
-	return g
-
 # ---- festa, VIPs and goals ----
 func start_festa() -> bool:
 	if gems < data.festa.gems or w.festa + data.festa.seconds > data.festa.max + 1: return false
@@ -445,10 +426,6 @@ func project_text(p: Dictionary) -> String:
 
 func transit_name(t: Dictionary) -> String: return str(_t_city().get("transit", {}).get(t.id, {}).get("name", t.name))
 func transit_text(t: Dictionary) -> String: return str(_t_city().get("transit", {}).get(t.id, {}).get("text", t.text))
-
-func service_text(id: String, field: String, fallback: String) -> String:
-	if lang != "de": return fallback
-	return str(de.get("world", {}).get("services", {}).get(id, {}).get(field, fallback))
 
 func goal_text(txt: String) -> String:
 	return str(_t_city().get("goals", {}).get(txt, txt))

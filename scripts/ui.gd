@@ -217,19 +217,12 @@ func _make_top() -> void:
 	w.fps.add_theme_constant_override("outline_size", 4)
 	w.party_t = label("", 17, BROWN, head)
 	w.party = panel(GOLD, 18, 9, 4, [row(5, [icon("festa", 26), w.party_t])])
-	# over the map: whatever the city services are dealing with
-	w.alert = press(w_alert_pic(), 44, Color.WHITE, Color("#cf2b34"), func():
-		tab = "services"
-		close_world()
-		show_panel("projects"), 22, 6)
-	w.alert.custom_minimum_size.x = 44
-	labels.add_child(w.alert)
 	for n in ["top", "party", "fps"]: root.add_child(w[n])
 	_make_dock()
 
 # ---- bottom bar ----
 const DOCK := [["list", "temple", "Sights"], ["projects", "crane", "Build"], ["world", "globe", "World"], ["festa", "festa", "Festa"], ["goals", "goals", "Goals"]]
-var tab := "projects"   # Build: projects or services
+var tab := "projects"   # Build: projects or transit
 var dock := {}
 
 func _dock_text(id: String, fallback: String) -> String:
@@ -449,14 +442,6 @@ func open_transit(id: String) -> void:
 	main.focus_transit(id)
 	show_panel("projects")
 
-## A station was tapped: the services list, with the camera on the station.
-func open_service(id: String) -> void:
-	sound("tap")
-	tab = "services"
-	var d: Dictionary = Game.data.services[id]
-	main.look(d.x, d.z, 58)
-	show_panel("projects")
-
 func _put(node: Control, at: Vector3, anchor: Vector2) -> bool:
 	var ok: bool = not main.eye.is_position_behind(at)
 	var p: Vector2 = main.eye.unproject_position(at)
@@ -497,11 +482,6 @@ func update(dt: float) -> void:
 		f.node.visible = f.node.visible and labels.modulate.a > 0
 		f.node.modulate.a = (1.3 - f.t) / 0.4 if f.t > 0.9 else 1.0
 	_talk(dt)
-	var j: Dictionary = main.services.job
-	w.alert.visible = not j.is_empty() and not main.globe.on and _put(w.alert, Vector3(j.q.x, j.q.h + 2.6 if j.q.get("house") else 2.5, j.q.z), Vector2(0.5, 1))
-	if w.alert.visible:
-		if w.alert_pic.texture.resource_path.get_file() != j.id + ".svg": w.alert_pic.texture = load("res://icons/%s.svg" % j.id)
-		w.alert.modulate.a = 0.75 if j.post.state == "work" else 1.0
 	_world_frame()
 
 ## Speech bubbles: a few a minute, and only where nothing else is written.
@@ -562,7 +542,7 @@ func show_panel(m: String) -> void:
 
 func _key() -> String:
 	var s := Game.s
-	var k: String = mode + tab + str([s.levels.size(), s.projects.size(), s.quests.size(), s.services.values(), s.transit.values(), roundi(Game.interest())])
+	var k: String = mode + tab + str([s.levels.size(), s.projects.size(), s.quests.size(), s.transit.values(), roundi(Game.interest())])
 	return k + (land + str(Game.stage(land)) + str(Game.guides.has(land)) if land else "")
 
 func render() -> void:
@@ -779,7 +759,7 @@ func _item(pic: String, title: String, text: Control, right: Control) -> Control
 	return panel(SAND, 14, 10, 8, [row(10, [icon(pic, 40), wide(column(0, [wide(title_l), text])), right])])
 
 func _p_projects() -> Control:
-	var tabs := _segments([["projects", Game.t("Projects")], ["services", Game.t("Services")], ["transit", Game.t("Transport")]], tab, func(v):
+	var tabs := _segments([["projects", Game.t("Projects")], ["transit", Game.t("Transport")]], tab, func(v):
 		tab = v
 		sound("tap")
 		render())
@@ -813,32 +793,6 @@ func _p_projects() -> Control:
 			var body := column(3, [row(2, stars), _wrap(txt)] if l else [_wrap(txt)])
 			rows.add_child(_item(t.kind, Game.transit_name(t), body, right))
 		return rows
-	var call := _line("", func():
-		var j: Dictionary = main.services.job
-		if j.is_empty(): return
-		sound("tap")
-		main.look(j.q.x, j.q.z, 50))
-	w.call = call
-	w.call_pic = icon("fire", 30)
-	w.call_n = label("", 16, INK, head)
-	w.call_n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	w.call_t = _wrap("", 13, SOFT)
-	call.get_child(0).get_child(0).queue_free()
-	call.get_child(0).add_child(row(10, [w.call_pic, wide(column(-2, [wide(w.call_n), w.call_t]))]))
-	call.custom_minimum_size.y = 56
-	rows.add_child(call)
-	var sv: Dictionary = Game.world.service
-	for v in Game.world.services:
-		var lv := Game.service(v.id)
-		var g: int = sv.gems[lv]
-		var txt := Game.t("Level %d, %d gem per call." if g == 1 else "Level %d, %d gems per call.") % [lv, g]
-		if lv < sv.max:
-			var n := lv + 1
-			var ng: int = sv.gems[n]
-			txt += "\n" + Game.t("Next: ") + (Game.t("%d gem per call" if ng == 1 else "%d gems per call") % ng if ng > g else Game.t("bigger station") if sv.looks.has(n) else Game.t("faster crew"))
-		var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), head) if lv >= sv.max else _mini("sc_" + v.id, Game.service_cost(v.id), func(): Game.improve(v.id))
-		rows.add_child(_item(v.id, Game.service_text(v.id, "name", v.name), _wrap(txt), right))
-	rows.add_child(_wrap(Game.t("Each call earns gems once it is dealt with. Higher levels are quicker on the scene.")))
 	return rows
 
 func _p_festa() -> Control:
@@ -848,7 +802,7 @@ func _p_festa() -> Control:
 	w.fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var go := press(row(8, [wide(label(Game.t("Add %d minutes") % (f.seconds / 60), 21, BROWN, head)), icon("gem", 30), label(str(int(f.gems)), 21, BROWN, head)]), 56, GOLD, GOLD2, func(): Game.start_festa())
 	w.fb = go
-	return column(10, [top, w.fl, go, _wrap(Game.t("Gems come from goals, city services and %s, who strolls through town now and then. Look for a golden shimmer and tap it.") % Game.vip_name())])
+	return column(10, [top, w.fl, go, _wrap(Game.t("Gems come from goals and %s, who strolls through town now and then. Look for a golden shimmer and tap it.") % Game.vip_name())])
 
 func _p_goals() -> Control:
 	var list := Game.open_goals()
@@ -1052,14 +1006,6 @@ func refresh() -> void:
 		return
 	for q in prices:
 		if not q[2]: q[0].disabled = Game.coins < q[1]   # gem buttons are goals, checked below
-	if mode == "projects" and tab == "services":
-		var j: Dictionary = main.services.job
-		w.call.visible = not j.is_empty()
-		if not j.is_empty():
-			var v: Dictionary = Game.service_info(j.id)
-			w.call_pic.texture = load("res://icons/%s.svg" % j.id)
-			w.call_n.text = Game.service_text(j.id, "event", v.event)
-			w.call_t.text = Game.service_text(j.id, "busy", v.busy) if j.post.state == "work" else Game.service_text(j.id, "going", v.going)
 	if mode == "stats": _refresh_stats()
 	if mode == "festa":
 		var f: Dictionary = Game.data.festa
@@ -1121,9 +1067,7 @@ func refresh() -> void:
 	w.buy.disabled = Game.coins < c
 	if not Game.guides.has(land): w.hire.disabled = Game.coins < s.guide
 
-func w_alert_pic() -> TextureRect:
-	w.alert_pic = icon("fire", 32)
-	return w.alert_pic
+
 
 # ---- the world ----
 var world_box: Control
