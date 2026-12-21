@@ -15,6 +15,8 @@ function buildWorld(scene) {
   for (const l of LANDMARKS) {
     markBox(l.x, l.z, l.w + 1, l.d + 1, l.ry); const [gx, gz] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); markBox(gx, gz, 7, 7, l.ry);
   }
+  for (const l of LANDMARKS) if (l.mount) markBox(...toWorld(l, 0, l.mount.foot - 24), l.mount.half * 2 - 6, 50, l.ry);
+  for (const t of TRANSIT[CITY.id] || []) if (t.line) { const q = t.line; markBox(q.x - 0.5, 0, 8.5, MAP.b * 2 + 8, 0); q.cross = []; for (const e of Streets.edges) for (let i = 1; i < e.pts.length; i++) { const [a, b] = [e.pts[i - 1], e.pts[i]]; if ((a[0] - q.x) * (b[0] - q.x) < 0) q.cross.push(a[1] + (b[1] - a[1]) * (q.x - a[0]) / (b[0] - a[0])); } q.cross.sort((a, b) => a - b); }
   for (const t of TRANSIT[CITY.id] || []) markBox(...toWorld(t, t.box[0], t.box[1]), t.box[2] + 1, t.box[3] + 1, t.ry);
   for (const e of Streets.edges) for (const p of e.pts) markDisc(p[0], p[1], ROAD.walk + 0.45);
   if (PIAZZA) markDisc(PIAZZA.x, PIAZZA.z, PIAZZA.r); for (const r of RINGS) markDisc(r.x, r.z, r.r);
@@ -162,7 +164,9 @@ function buildWorld(scene) {
   if (parking) { const b = new Kit(8); b.at(parking.x, 0, parking.z, parking.ry, () => b.box(0, 0.1, 0, PARK.w - 0.1, 2.4, PARK.d - 0.1, C.white)); solid.push(b.mesh()); const m = new Kit(92); m.at(parking.x, 0, parking.z, parking.ry, () => parking.build(m, 3)); const o = m.mesh(); o.userData.transit = 'parking'; transit.push(o); scene.add(o); }
   if (stations.length) { const b = new Kit(8); for (const q of stations) b.at(q.x, 0, q.z, q.ry, () => b.box(0, 0.1, 0, STATION.w - 0.1, 2.4, 5.9, C.white)); solid.push(b.mesh()); }
   /* the railway is always there; station and airport are drawn half way up here, the exporter takes every look */
-  if (TRANSIT[CITY.id]) { const r = new Kit(91), [t] = TRANSIT[CITY.id]; r.ao = false; r.at(t.x, 0, t.z, t.ry, () => buildRails(r)); scene.add(r.mesh({ cast: false })); for (const q of TRANSIT[CITY.id]) { const m = new Kit(92); m.at(q.x, 0, q.z, q.ry, () => q.build(m, 3)); const o = m.mesh(); o.userData.transit = q.id; transit.push(o); scene.add(o); } }
+  if (TRANSIT[CITY.id]) { const r = new Kit(91), [t] = TRANSIT[CITY.id]; r.ao = false; if (!t.line) { r.at(t.x, 0, t.z, t.ry, () => buildRails(r)); scene.add(r.mesh({ cast: false })); }
+    else { /* nobody walks along the line, only over its crossings; the rails and tunnels are made by tools/outskirts.py */ const q = t.line, b = new Kit(8), stops = [-MAP.b - 6, ...q.cross, MAP.b + 6]; for (let i = 1; i < stops.length; i++) { const z0 = stops[i - 1] + (i > 1 ? 6 : 0), z1 = stops[i] - (i < stops.length - 1 ? 6 : 0); b.box(q.x, 0.1, (z0 + z1) / 2, q.half * 2, 2.4, z1 - z0, C.white); } solid.push(b.mesh()); }
+    for (const q of TRANSIT[CITY.id]) { const m = new Kit(92); m.at(q.x, 0, q.z, q.ry, () => q.build(m, 3)); const o = m.mesh(); o.userData.transit = q.id; transit.push(o); scene.add(o); } }
   const land = buildLand(scene);
 
   /* ---- city projects: hidden until bought ---- */

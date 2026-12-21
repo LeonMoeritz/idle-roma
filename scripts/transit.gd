@@ -18,6 +18,20 @@ class Place:
 	var pop := 1.0
 	var tr: Transform3D             # from the building's own frame to the city
 
+## A train that runs through the whole town, on a line with a tunnel at each end.
+class Through:
+	var node: MeshInstance3D
+	var x := 0.0
+	var dir := 1.0                  # 1 = towards +z
+	var t := 0.0                    # seconds since it set off inside the mountain; below zero = still waiting
+	var dwell := 0.0                # how long it stands at the platform, 0 = runs through
+
+class Barrier:
+	var arm: MeshInstance3D
+	var z := 0.0                    # the crossing it belongs to
+	var side := 1.0
+	var up := 1.0
+
 class Train:
 	var node: MeshInstance3D
 	var x := 0.0
@@ -33,6 +47,14 @@ var plane: MeshInstance3D
 var phase := 0
 var clock := 0.0
 var rest := 4.0
+var line := {}                     # the line through the town, empty in cities with a terminus
+var runs: Array[Through] = []
+var barriers: Array[Barrier] = []
+var closed := {}                   # crossing -> a train is near
+
+const PACE := 12.0
+const BRAKE := 2.4
+const LONG := 15.4
 
 func setup(material: Material) -> void:
 	mat = material
@@ -47,7 +69,8 @@ func setup(material: Material) -> void:
 		p.node.add_child(p.body)
 		add_child(p.node)
 		places[p.id] = p
-		if d.kind == "train":
+		if d.has("line"): _lay_line(d)
+		elif d.kind == "train":
 			for i in TRACKS.size():
 				var q := Train.new()
 				q.node = _part("train")
@@ -96,8 +119,83 @@ func update(dt: float) -> void:
 			var u := maxf(0, p.pop)
 			var w := sin(u * PI * 3) * (1 - u) * 0.12
 			p.node.scale = Vector3(1 - w * 0.5, (1 + w) * (0.05 + (p.pop + 0.6) / 0.6 * 0.95 if p.pop < 0 else 1.0), 1 - w * 0.5)
-		if p.d.kind == "train": _run_trains(p, dt)
+		if p.d.has("line"): _run_line(p, dt)
+		elif p.d.kind == "train": _run_trains(p, dt)
 		elif p.d.kind == "plane": _fly(p, dt)
+
+func _lay_line(d: Dictionary) -> void:
+	line = d.line
+	for i in line.tracks.size():
+		var q := Through.new()
+		q.node = _part("train")
+		q.x = line.x + line.tracks[i]
+		q.t = -2.0
+		runs.append(q)
+	for c in line.cross: closed[c] = false
+	for g in line.gates:
+		var b := Barrier.new()
+		b.side = 1.0 if g[2] == 0 else -1.0
+		b.z = line.cross.reduce(func(m, c): return c if absf(c - g[1]) < absf(m - g[1]) else m)
+		var post := _part("barrier_post")
+		post.position = Vector3(g[0], 0.05, g[1])
+		post.visible = true
+		b.arm = _part("barrier_arm")
+		b.arm.visible = true
+		b.arm.position = Vector3(g[0], 1.15, g[1])
+		barriers.append(b)
+
+## Where the front of a train is, measured along its way from the middle of the platform, t seconds after it set off.
+func _front(q: Through, t: float) -> float:
+	var from: float = (line.portals[0] - line.stop if q.dir > 0 else line.stop - line.portals[1]) - 24.0
+	if q.dwell <= 0: return from + PACE * t
+	var slow := PACE * PACE / 2 / BRAKE
+	var halt := LONG / 2
+	var there: float = (halt - slow - from) / PACE       # when it starts to brake
+	if t < there: return from + PACE * t
+	t -= there
+	var need := PACE / BRAKE
+	if t < need: return halt - slow + PACE * t - BRAKE * t * t / 2
+	t -= need + q.dwell
+	if t < 0: return halt
+	return halt + (BRAKE * t * t / 2 if t < need else slow + PACE * (t - need))
+
+func _run_line(p: Place, dt: float) -> void:
+	for c in closed: closed[c] = false
+	for i in runs.size():
+		var q := runs[i]
+		if q.t < 0 and q.t + dt >= 0: q.dwell = 6.0 + randf() * 4 if p.look >= 1 else 0.0
+		q.t += dt
+		var s := _front(q, q.t)
+		var end: float = (line.portals[1] - line.stop if q.dir > 0 else line.stop - line.portals[0]) + LONG + 2
+		if s > end:                                   # a single track: the next one comes the other way
+			q.t = -(2.5 + randf() * 4 + (6 - maxi(p.look, 0)) * 3)
+			q.dir = -q.dir
+			s = _front(q, q.t)
+		q.node.visible = q.t >= 0
+		if q.node.visible: q.node.transform = Transform3D(Basis(Vector3.UP, 0.0 if q.dir > 0 else PI), Vector3(q.x, 0.24, line.stop + s * q.dir))
+		if q.t < -8: continue
+		for c in closed:                              # the barriers go down in time for everybody to get off the track
+			var at: float = (c - line.stop) * q.dir
+			for k in 17:
+				var f := _front(q, q.t + k * 0.5)
+				if q.t + k * 0.5 >= 0 and f > at - 5 and f - LONG < at + 5: closed[c] = true
+	for b in barriers:
+		b.up = move_toward(b.up, 0.0 if closed[b.z] else 1.0, dt * (0.45 if closed[b.z] else 0.7))
+		b.arm.basis = Basis(Vector3.UP, 0.0 if b.side > 0 else PI) * Basis(Vector3.RIGHT, -1.35 * smoothstep(0, 1, b.up))
+
+## Is this on the track while the barriers are down?
+func shut(x: float, z: float) -> bool:
+	if line.is_empty() or absf(x - line.x) > 3.4: return false
+	for c in closed: if closed[c] and absf(z - c) < 9: return true
+	return false
+
+## Is something of this size in the way of a train right now? (only for the test in main.gd)
+func under_train(x: float, z: float, half: float) -> bool:
+	for q in runs:
+		var f := _front(q, q.t)
+		var at: float = (z - line.stop) * q.dir
+		if q.t >= 0 and absf(x - q.x) < 1.2 + half and at < f + 0.3 and at > f - LONG - 0.3: return true
+	return false
 
 ## One platform in use at the start, all three from two stars on; the breaks between trains get shorter.
 func _run_trains(p: Place, dt: float) -> void:

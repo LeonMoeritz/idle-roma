@@ -90,4 +90,5 @@ def build(city):
     open(name, 'w', encoding='utf-8', newline='').write(json.dumps(data, ensure_ascii=False, separators=(',', ':')))
     print(city, len(all_), 'single houses,', len(fit), 'fit, triangles', len(v) // 27)
 
-for c in sys.argv[1:] or ['rome', 'paris', 'cairo', 'kyoto']: build(c)
+if __name__ == '__main__':
+    for c in sys.argv[1:] or ['rome', 'paris', 'gastein', 'cairo', 'kyoto']: build(c)

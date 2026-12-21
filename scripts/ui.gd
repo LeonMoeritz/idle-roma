@@ -331,7 +331,7 @@ func _layout() -> void:
 	w.scroll.scroll_vertical = roundi(sheet_pos)
 	# centre the attraction in what the panel leaves free
 	main.aim.side = 0.0 if narrow or alone else 212.0
-	main.aim.lift = maxf(0, (s.y / 2 - (80 + sheet.position.y) / 2) / s.y * 2 * tan(main.fov() / 2) / sin(main.TILT)) if narrow and not alone else 0.0
+	main.aim.lift = maxf(0, (s.y / 2 - (80 + sheet.position.y) / 2) / s.y * 2 * tan(main.fov() / 2) / sin(main.tilt)) if narrow and not alone else 0.0
 
 # ---- labels over the attractions ----
 func _make_tag(id: String) -> void:

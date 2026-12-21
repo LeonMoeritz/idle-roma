@@ -7,3 +7,4 @@ models/_b.gd
 # Builds
 *.pck
 *.wasm
+__pycache__/

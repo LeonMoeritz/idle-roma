@@ -21,6 +21,7 @@ class Way:
 	var bend := 0.0
 	var clash := {}
 	var turns: Array[Way] = []
+	var tracks: Array = []   # where it crosses the railway: [from, to, middle]
 
 class Car:
 	var kind := ""
@@ -65,6 +66,7 @@ const BOX := AABB(Vector3(-400, -10, -400), Vector3(800, 60, 800))
 var people: People
 var buses: Buses
 var signals: Signals
+var shut := Callable()               # (x, z) -> are the barriers of a level crossing down here?
 var halts := {}                     # part of the bus round -> stops on it
 var ways: Array[Way] = []
 var lanes := {}
@@ -93,6 +95,7 @@ func setup() -> void:
 		w.cum.append(0)
 		for i in range(1, w.pts.size()): w.cum.append(w.cum[-1] + w.pts[i].distance_to(w.pts[i - 1]))
 		w.length = w.cum[-1]
+		_find_tracks(w)
 		w.zebras = q.zebras
 		w.zebras.sort_custom(func(a, b): return a[1] < b[1])   # in driving order
 		if q.has("node"):
@@ -475,6 +478,10 @@ func may_enter(c: Car, t: Way, through := false) -> bool:
 	for q in h:
 		if q[0] == c: return true
 	if not through and not signals.open(t.node, t.from.a): return false
+	if not t.to.tracks.is_empty() and t.to.tracks[0][0] < c.half * 2 + 1.4:   # the barrier right behind the junction
+		var k: Array = t.to.tracks[0]
+		if shut.call(k[2].x, k[2].y): return false
+		for o in t.to.cars: if o.d - o.half < k[1] + c.half * 2 + 0.9: return false
 	for q in h:
 		if t.clash.has(q[1].i): return false
 	# keep the junction clear: there must be a place for this car behind it even if everybody there has to stop
@@ -566,6 +573,28 @@ func update(t: float, dt: float, night: float) -> void:
 		var front := c.size if c.mesh else c.half
 		beams.set_instance_transform(i, Transform3D(b.scaled(Vector3(0.55 if front < 0.8 else 1.0, 1, 1)), Vector3(c.pos.x, 0.165, c.pos.y) + b.z * (front - 0.1)))
 
+## Would this car have to stop on the rails, because the street behind them is full or its junction is closed?
+func _no_room(c: Car, q: Way, k: Array, n: int) -> bool:
+	var size := c.half * 2 + 0.9
+	var room: float = q.length - k[1]
+	if room < size:                                 # straight into the junction
+		var t := next(c, n + 1)
+		return t != null and t.node != "" and not may_enter(c, t)
+	for o in q.cars:
+		if o != c and (n > 0 or o.d > c.d): room -= o.half * 2 + 0.9
+	return room < size
+
+func _find_tracks(w: Way) -> void:
+	for d in Game.data.get("transit", []):
+		if not d.has("line"): continue
+		var on := -1
+		for i in w.pts.size():
+			var near: bool = absf(w.pts[i].x - d.line.x) < 3.8
+			if near and on < 0: on = i
+			if on >= 0 and (not near or i == w.pts.size() - 1):
+				w.tracks.append([w.cum[on], w.cum[i], w.pts[(on + i) / 2]])
+				on = -1
+
 func _drive(c: Car, t: float, dt: float) -> void:
 	var s := c.segs[c.si]
 	var left := s.length - c.d
@@ -589,6 +618,16 @@ func _drive(c: Car, t: float, dt: float) -> void:
 			if n < 0: continue
 			break
 		var from := -c.d - q.length if n < 0 else base
+		for k in q.tracks:                          # a level crossing: wait at the barrier, and never stop on the rails
+			var near: float = from + k[0] - c.half - 0.5
+			if near < 0 or near > 10: continue
+			var room: float = from + k[1] + c.half + 0.6
+			var down: bool = shut.call(k[2].x, k[2].y) and near > c.v * c.v / 30 - 0.2
+			if down and near < 1: c.still = 0       # patient, as long as the train takes
+			if down or gap < room or _no_room(c, q, k, n):
+				if near + 0.6 < gap:
+					gap = near + 0.6
+					reason = true
 		for k in q.zebras:
 			var z := zebras[int(k[0])]
 			var mid: float = from + k[1]

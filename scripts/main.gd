@@ -5,6 +5,7 @@ const SUN := Vector3(-0.46, 1, 0.62)
 const DUST := ["#fff3dc", "#e9cfa2", "#d9bf92"]
 const CONFETTI := ["#d92f36", "#ffc629", "#ffffff", "#7d2f86", "#35b89a", "#ff6fa3"]
 const TILT := 0.74
+var tilt := TILT      # flatter from far away where there are mountains to see
 
 class Site:
 	var id := ""
@@ -92,13 +93,14 @@ func _ready() -> void:
 	people.robe_mat = gold
 	people.rose_mat = mat
 	people.rose_bought.connect(_on_rose)
-	people.blocked = func(x: float, z: float) -> bool: return parking.blocked(x, z)
+	people.blocked = func(x: float, z: float) -> bool: return parking.blocked(x, z) or transit.shut(x, z)
 	_read_args()
 	people.setup()
 	signals.setup()
 	traffic.setup()
 	buses.setup(people, traffic)
 	transit.main = self
+	traffic.shut = transit.shut
 	transit.setup(mat)
 	people.transit_level = transit.level
 	parking.traffic = traffic
@@ -415,19 +417,21 @@ func limit() -> void:
 
 func focus(id: String) -> void:
 	var v: Site = sites[id]
-	var back := maxf(0, height(id) - 10) / 2 / tan(TILT)
+	var back := maxf(0, height(id) - 10) / 2 / tan(TILT) + (20.0 if v.s.has("mount") else 0.0)
 	aim.x = v.s.x - sin(aim.az) * back
 	aim.z = v.s.z - cos(aim.az) * back
 	aim.dist = minf(aim.dist, (maxf(maxf(v.s.w, v.s.d), height(id) * 1.05) + 14) * (2.1 if tall() else 1.75))
+	if v.s.has("mount"): aim.dist = 125.0 if tall() else 105.0   # the whole slope
 	limit()
 
 func fov() -> float: return deg_to_rad(34 if tall() else 28)
 
 func _place_camera(dt: float) -> void:
 	for k in cam: cam[k] += (aim[k] - cam[k]) * (1 - exp(-dt * 7))
+	tilt = TILT - (0.13 * smoothstep(80, 200, cam.dist) if Game.data.get("valley", false) else 0.0)
 	var out := Vector3(sin(cam.az), 0, cos(cam.az))
 	var mid: Vector3 = Vector3(cam.x, 0, cam.z) + out * cam.lift * cam.dist
-	eye.look_at_from_position(mid + out * cos(TILT) * cam.dist + Vector3.UP * sin(TILT) * cam.dist, mid + Vector3.UP)
+	eye.look_at_from_position(mid + out * cos(tilt) * cam.dist + Vector3.UP * sin(tilt) * cam.dist, mid + Vector3.UP)
 	# Depth has limited precision: start it as far out as the zoom allows, or distant surfaces flicker into each other.
 	eye.near = maxf(5, cam.dist * 0.2)
 	eye.size = 2 * eye.near * tan(fov() / 2)
@@ -543,6 +547,10 @@ func _tap(p: Vector2) -> void:
 		var v: Site = sites[id]
 		var inv := v.node.global_transform.affine_inverse()
 		var hit = AABB(Vector3(-v.s.w / 2, 0, -v.s.d / 2), Vector3(v.s.w, 6, v.s.d)).intersects_ray(inv * from, inv.basis * dir)
+		if hit == null and v.s.has("mount"):              # the slope on the mountain belongs to it as well
+			for i in 6:
+				hit = AABB(Vector3(-15, 1.0 + i * 6, -20.0 - i * 13), Vector3(30, 5, 13)).intersects_ray(inv * from, inv.basis * dir)
+				if hit != null: break
 		if hit != null and (hit as Vector3).distance_to(inv * from) < near:
 			near = (hit as Vector3).distance_to(inv * from)
 			best = id
@@ -707,7 +715,7 @@ func _take_shot() -> void:
 
 ## Runs the city without drawing it and counts everything that should not happen.
 func _simulate(steps: int, until := Callable()) -> void:
-	var r := {"trips": 0, "car hits car": 0, "car hits person": 0, "waiting > 20 s": 0, "in": 0, "left": 0, "on road": 0}
+	var r := {"trips": 0, "car hits car": 0, "car hits person": 0, "waiting > 20 s": 0, "in": 0, "left": 0, "on road": 0, "train hits": 0}
 	var before := {}
 	var stuck := {}
 	var start := Time.get_ticks_usec()
@@ -734,6 +742,11 @@ func _simulate(steps: int, until := Callable()) -> void:
 		for c in traffic.cars:
 			if before.get(c) == true and c.segs.is_empty(): r.trips += 1
 			before[c] = not c.segs.is_empty()
+		for c in on:
+			if not transit.under_train(c.pos.x, c.pos.y, c.half): continue
+			r["train hits"] += 1
+			if shot.has("where"): print("train hits ", c.kind, " at ", c.pos, " v ", snappedf(c.v, 0.1), " still ", snappedf(c.still, 0.1), " way ", c.segs[c.si].a, ">", c.segs[c.si].b, " ", c.segs[c.si].node, " d ", snappedf(c.d, 0.1), "/", snappedf(c.segs[c.si].length, 0.1), " lead ", c.lead != null)
+		for q in people.list: if not q.hidden and transit.under_train(q.pos.x, q.pos.z, 0.2): r["train hits"] += 1
 		for a in on.size():
 			for b in a:
 				var d: Vector2 = on[a].pos - on[b].pos
