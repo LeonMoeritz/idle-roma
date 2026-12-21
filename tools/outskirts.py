@@ -197,6 +197,14 @@ def railway(D, raw, centre):
     arm.v += box((-0.16, -0.18, -1.0), (0.16, 0.18, -0.2), rgb('#4a4f5c')); arm.save(raw + 'barrier_arm.bin')
     post = Mesh(); post.v = box((-0.22, 0, -0.22), (0.22, 1.3, 0.22), rgb('#dfe5ec')) + box((-0.3, 0, -0.3), (0.3, 0.25, 0.3), rgb('#8d8983')) + box((-0.08, 1.3, -0.08), (0.08, 2.5, 0.08), rgb('#dfe5ec')) + box((-0.12, 2.1, -0.5), (0.12, 2.5, 0.5), rgb('#3a3540'))
     for z in (-0.28, 0.28): post.v += [(*w[:6], 0.0, -1.6, 0.0) for w in box((-0.16, 2.2, z - 0.12), (0.16, 2.42, z + 0.12), rgb('#ff4a3c'))]
+    def board(tilt, x0, x1, w, l, col, y=3.14):    # a flat board in the plane of the lights, leaning by tilt
+        c, s_ = math.cos(tilt), math.sin(tilt)
+        return [(p[0], y + p[1] * c - p[2] * s_, p[1] * s_ + p[2] * c, *p[3:]) for p in box((x0, -w / 2, -l / 2), (x1, w / 2, l / 2), col)]
+    post.v += box((-0.05, 2.5, -0.05), (0.05, 3.12, 0.05), rgb('#dfe5ec'))   # the St Andrew's cross above the lights: red boards, white faces
+    for i, t in enumerate((0.75, -0.75)):
+        d = 0.012 * i
+        post.v += board(t, -0.03 - d, 0.03 + d, 0.17, 1.15, rgb('#e5393f'))
+        for e in (-1, 1): post.v += board(t, e * (0.031 + d), e * (0.036 + d), 0.1, 1.06, rgb('#ffffff'))
     post.save(raw + 'barrier_post.bin')
     a = np.array(v + g_up(g).v, np.float32).reshape(-1, 3, 9); return a
 
