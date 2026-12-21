@@ -171,4 +171,7 @@ const TRANSIT = { rome: [
 ] };
 /* Bad Gastein: a line through the whole town (line: where it lies, its single track, where the tunnels begin, where trains stop) */
 TRANSIT.gastein = [{ id: 'termini', name: 'Bad Gastein Station', kind: 'train', x: -24, z: 13.5, ry: Math.PI / 2, box: [0, 7.2, 25, 7.8], tall: [3, 6, 6.6, 8, 8.4, 11, 11.6], node: 'termini', glow: '#ffd9a0', costs: [6e3, 8e4, 2e6, 8e7, 4e9, 2e11], text: 'Trains come through the tunnels from all over the Alps.', build: buildBahnhof,
-  line: { x: -22.2, tracks: [0], half: 2.2, portals: [-70, 80], stop: 13.5, cross: [] } }];
+  line: { x: -22.2, tracks: [0], half: 2.2, portals: [-70, 80], stop: 13.5, cross: [] } },
+  /* no transport at all, but it works the same way: no income, every star makes the town more attractive */
+  { id: 'falls', name: 'Gastein Waterfall', kind: 'falls', x: FALLS.x, z: FALLS.z, ry: FALLS.ry, box: [0, 1.5, 14, 17], back: BACK, tall: [7, 7, 7.8, 8.6, 9.4, 10, 10.6], node: 'falls', glow: '#8fd8ff', costs: [0, 1500, 4e4, 1.2e6, 5e7, 2.5e9], text: 'It thunders from the mountain right through the middle of town.', build: buildFalls,
+    walls: (b) => b.at(0, 0, FALLS.road, FALLS_STREET, () => { for (const e of [-1, 1]) b.box(0, 0.1, e * 3.3, 8.2, 1.2, 0.34, C.white); }) }];

@@ -109,6 +109,17 @@ func save() -> void:
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(w))
 
+## The waterfall is open from the start, without a star. It used to be a sight with tickets: its levels go to the
+## first sight now, its stars stay.
+func _free_falls() -> void:
+	var l := int(s.levels.get("falls", 0))
+	if l:
+		s.levels[sites[0]] = maxi(l, int(s.levels.get(sites[0], 0)))
+		s.levels.erase("falls")
+		if s.guides.has("falls"): s.guides[sites[0]] = 1
+		s.guides.erase("falls")
+	if int(s.transit.get("falls", 0)) < 1: s.transit.falls = 1 + (stars_of(l) if l else 0)
+
 func reset() -> void:
 	w = fresh_world()
 	enter("rome")
@@ -129,6 +140,7 @@ func enter(c: String, travelling := false) -> void:
 	for k in ["levels", "guides", "transit"]:
 		for id in s[k]: s[k][id] = int(s[k][id])
 	if int(s.transit.get("parking", 0)) < 1: s.transit.parking = 1
+	if data.get("transit", []).any(func(t): return t.id == "falls"): _free_falls()
 	tours = {}
 	s.stats = Tourism.fresh_stats().merged(s.stats, true)
 	tourism.begin()
@@ -173,7 +185,7 @@ func transport_interest(c := city) -> float:
 	var n := 0
 	for id in tr:
 		var l := int(tr[id])
-		n += maxi(0, l - 1) if id == "parking" else l
+		n += maxi(0, l - 1) if id in ["parking", "falls"] else l
 	var bus := 6.0 if q.get("projects", {}).has("bus") else 0.0
 	return n * TRANSIT_INTEREST + bus
 func transit_mult(_c := city) -> float: return 1.0   # transport brings real tourist streams now (tourism.gd)
@@ -320,7 +332,7 @@ func transit_list() -> Array:
 	var out: Array = data.get("transit", []).duplicate()
 	for extra in EXTRA_TRANSIT:
 		if not out.any(func(t): return t.id == extra.id): out.append(extra)
-	var rank := {"parking": 0, "train": 1, "plane": 2}
+	var rank := {"falls": -1, "parking": 0, "train": 1, "plane": 2}
 	out.sort_custom(func(a, b): return int(rank.get(a.kind, 9)) < int(rank.get(b.kind, 9)))
 	return out
 func transit_info(id: String) -> Dictionary:
@@ -363,6 +375,7 @@ func goal_count(q: Dictionary) -> Array:
 		"project": have = 1 if s.projects.has(q.id) else 0
 		"guides": have = s.guides.size()
 		"vips": have = int(s.vips)
+		"stars": have = maxi(0, transit_level(q.id) - 1)
 	return [have, int(q.want)]
 ## The next three goals not yet claimed.
 func open_goals() -> Array:

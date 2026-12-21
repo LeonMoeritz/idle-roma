@@ -190,7 +190,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim):
     """Instead of more city: forested slopes and snowy peaks around the valley. They rise more gently than the camera looks
        down, so they never stand in front of the town. homes = houses that stand already, near(x, y, z, ry) builds a detailed one.
        Returns the places of the firs, plain and with snow."""
-    grid = 6; n = int(2 * 387 / grid); line = D['transit'][0]['line']; X, (north, south) = line['x'], line['portals']; ski = slope_frame(next(q for q in D['sites'].values() if q.get('mount'))); fall = slope_frame(D['sites']['falls'], FALL_FOOT); rr = random.Random(12); T = [[rr.random() for _ in range(64)] for _ in range(64)]
+    grid = 6; n = int(2 * 387 / grid); line = D['transit'][0]['line']; X, (north, south) = line['x'], line['portals']; ski = slope_frame(next(q for q in D['sites'].values() if q.get('mount'))); fall = slope_frame(next(q for q in D['transit'] if q['id'] == 'falls'), FALL_FOOT); rr = random.Random(12); T = [[rr.random() for _ in range(64)] for _ in range(64)]
     def noise(x, z):
         i, j = math.floor(x), math.floor(z); u, v = x - i, z - j; u, v = u * u * (3 - 2 * u), v * v * (3 - 2 * v); q = lambda a, b: T[a & 63][b & 63]
         return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - v) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * v
@@ -396,7 +396,7 @@ def build(city):
     if wild:                                                        # the ski slope and the railway
         q = next(q for q in D['sites'].values() if q.get('mount')); l = D['transit'][0]['line']; a, b = q['x'] - 48 * math.sin(q['ry']), q['z'] - 48 * math.cos(q['ry'])
         block(a, b, q['ry'], 58, 88); block(l['x'], 7, 0, 10, 170)
-        f = D['sites']['falls']; block(f['x'] - 32 * math.sin(f['ry']), f['z'] - 32 * math.cos(f['ry']), f['ry'], 24, 56)      # the ridge of the waterfall
+        f = next(q for q in D['transit'] if q['id'] == 'falls'); block(f['x'] - 32 * math.sin(f['ry']), f['z'] - 32 * math.cos(f['ry']), f['ry'], 24, 56)      # the ridge of the waterfall
     for q in D['plots']: block(q['x'], q['z'], q['ry'], 14, 13)
     for q in D['traffic']['paths']:
         for a, b in [p[:2] for p in q['pts']]: ink.ellipse([*px(a - 4.6, b - 4.6), *px(a + 4.6, b + 4.6)], fill=255)

@@ -7,7 +7,7 @@ const streetEnd = (e, end) => Streets.deg[end ? e.b : e.a] < 3 ? 3.5 : Math.max(
 /* One stop per target, on the nearest straight piece of kerb long enough for a bus.
    s = 1: buses drive from e.a to e.b, s = -1: the other way; the stop is on their right. */
 function placeStops(free, markBox, atDoor, zebras) {
-  const goals = [...LANDMARKS.map((l) => ({ id: l.id, at: toWorld(l, l.gate[0] + l.q[0] * 4, l.gate[1] + l.q[1] * 4) })), ...(TRANSIT[CITY.id] || []).map((t) => ({ id: t.id, node: t.node, at: NODES[t.node] }))], out = [];
+  const goals = [...LANDMARKS.map((l) => ({ id: l.id, at: toWorld(l, l.gate[0] + l.q[0] * 4, l.gate[1] + l.q[1] * 4) })), ...(TRANSIT[CITY.id] || []).filter((t) => t.kind !== 'falls').map((t) => ({ id: t.id, node: t.node, at: NODES[t.node] }))], out = [];
   /* people come out of the sights here */
   const exits = LANDMARKS.flatMap((l) => { const { x, z, nx, nz } = fenceOf(l).exit; return [1, 2.5, 4, 5.5].map((d) => toWorld(l, x + nx * d, z + nz * d)); });
   for (const g of goals) {
