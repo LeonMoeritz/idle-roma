@@ -1,7 +1,7 @@
 # Porting the whole web game to Godot
 
-The web version (js/, css/, index.html beside this folder) stays the reference and is not changed.
-It is also the modelling tool: tools/export.js runs in the page and sends exact meshes and data here.
+The models are made by the web version in tools/web (js/, css/, index.html). Change the city there, never by adding meshes in Godot:
+tools/export.js runs in that page and sends exact meshes, streets, walking maps and numbers here.
 
 ## How a city gets here
 1. Serve the web version (port 8377) and the receiver `python tools/receive.py` (port 8378).
@@ -28,4 +28,8 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 ## Godot-only rules
 - Stars: a sight has 0 stars when it opens and earns one at levels 10, 25, 50, 100 and 200 (game.gd STAR_LEVELS). Looks still change at the web's stage levels.
 - Fountains (game.gd FOUNTAINS, export.js OPEN_SITES): exported without fence or gates, no queue. Coins pile up in the water (up to POT_SECONDS of income) until tapped, or a hired keeper collects them.
+- Station and airport (tools/web/js/transit.js, scripts/transit.gd): 0 = empty site, 1 = open, 6 = five stars. Each step adds TRANSIT_INTEREST to public interest and to income. Costs are in transit.js.
 
+## Rome's layout
+- tools/web/js/rome.js romePlan(): the real map, much simplified. North is up. S-shaped Tiber, Vatican and Castel Sant'Angelo west, Piazza Venezia in the middle, Forum beside the Colosseum, Circus Maximus south, Termini east, airport south-west.
+- Houses come only from tools/web/js/blocks.js: wall to wall along the streets, with courtyards behind. No houses away from a street, no loose arches or aqueducts.

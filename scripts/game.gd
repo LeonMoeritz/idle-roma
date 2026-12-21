@@ -9,6 +9,7 @@ signal hired(id: String)
 signal paid(id: String, coins: float)
 signal built(id: String)
 signal improved(id: String)
+signal transit_built(id: String)
 signal festa_started
 signal festa_ended
 signal claimed(i: int)
@@ -22,9 +23,12 @@ const SHARED := ["gems", "festa", "muted", "seen", "day", "lang"]   # the same i
 ## A sight earns its stars at these levels: none when it opens, five at the top.
 const STAR_LEVELS := [10, 25, 50, 100, 200]
 ## Public interest (city demand) regulates how many tourists visit the city.
-## Starts at BASE_INTEREST%; each star in the city adds STAR_INTEREST%. Public transport plugs into transport_interest().
+## Starts at BASE_INTEREST%; each star in the city adds STAR_INTEREST%. The station and the airport
+## add TRANSIT_INTEREST% each when they open and again with each of their stars, and as much to the income.
 const BASE_INTEREST := 35.0
 const STAR_INTEREST := 3.0
+const TRANSIT_INTEREST := 4.0
+const TRANSIT_MAX := 6              # open, then five stars
 ## Fountains: no queue, visitors toss coins in. The coins wait in the water until you collect them,
 ## or until a keeper is hired who collects them for you. The water holds this many seconds of coins.
 const FOUNTAINS := ["trevi"]
@@ -81,7 +85,7 @@ func meta(c := city) -> Dictionary: return cities[c]
 
 # ---- saving ----
 func fresh_world() -> Dictionary: return {"v": 2, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "lang": "en", "cities": {}}
-func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "projects": {}, "services": {}, "calls": 0, "quests": {}, "vips": 0, "pots": {}, "last": now()}
+func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "projects": {}, "services": {}, "transit": {}, "calls": 0, "quests": {}, "vips": 0, "pots": {}, "last": now()}
 
 func _load() -> void:
 	w = fresh_world()
@@ -116,7 +120,7 @@ func enter(c: String, travelling := false) -> void:
 	fresh.merge(w.cities.get(c, {}), true)
 	s = fresh
 	w.cities[c] = s
-	for k in ["levels", "guides", "services"]:
+	for k in ["levels", "guides", "services", "transit"]:
 		for id in s[k]: s[k][id] = int(s[k][id])
 	tours = {}
 	away = 0
@@ -153,7 +157,13 @@ func stars() -> int:
 	return n
 func is_open_city(c: String) -> bool: return w.openAll or w.cities.has(c) or stars() >= meta(c).stars
 func fame(c := city) -> float: return 1 + world.starBonus * (stars() - stars_in(c))
-func transport_interest(_c := city) -> float: return 0.0   # hook for future public transport
+func transport_interest(c := city) -> float:
+	if not w.cities.has(c): return 0.0
+	var n := 0
+	for id in w.cities[c].get("transit", {}): n += int(w.cities[c].transit[id])
+	return n * TRANSIT_INTEREST
+## More guests also pay for more tickets.
+func transit_mult(c := city) -> float: return 1 + transport_interest(c) / 100.0
 func interest_parts(c := city) -> Dictionary:
 	var st := stars_in(c)
 	var from_stars := st * STAR_INTEREST
@@ -166,7 +176,7 @@ func demand_scale(c := city) -> float: return clampf(interest(c) / 100.0, 0.35, 
 func income_in(c: String) -> float:
 	if not w.cities.has(c): return 0
 	var q: Dictionary = w.cities[c]
-	var m := fame(c)
+	var m := fame(c) * transit_mult(c)
 	for p in meta(c).projects:
 		if q.get("projects", {}).has(p.id): m *= p.mult
 	var t := 0.0
@@ -213,7 +223,7 @@ func level_mult(level: int) -> float:
 		if level >= world.stageLevels[i]: m *= world.stageMult[i]
 	return m * pow(2, maxi(0, floori((level - 100) / world.lateStep)))
 func city_mult() -> float:
-	var m := fame()
+	var m := fame() * transit_mult()
 	for p in data.city.projects:
 		if s.projects.has(p.id): m *= p.mult
 	return m * (data.festa.mult if w.festa > 0 else 1.0)
@@ -272,6 +282,20 @@ func has_project(id: String) -> bool: return s.projects.has(id)
 func build(id: String) -> bool:
 	if s.projects.has(id) or not spend(project(id).cost): return false
 	s.projects[id] = 1; built.emit(id); return true
+
+# ---- station and airport ----
+func transit_info(id: String) -> Dictionary:
+	for t in data.get("transit", []):
+		if t.id == id: return t
+	return {}
+## 0 = not built, 1 = open without a star, 6 = five stars.
+func transit_level(id: String) -> int: return int(s.transit.get(id, 0))
+func transit_cost(id: String) -> float: return transit_info(id).costs[mini(transit_level(id), TRANSIT_MAX - 1)]
+func build_transit(id: String) -> bool:
+	if transit_level(id) >= TRANSIT_MAX or not spend(transit_cost(id)): return false
+	s.transit[id] = transit_level(id) + 1
+	transit_built.emit(id)
+	return true
 
 # ---- city services ----
 func service_info(id: String) -> Dictionary:
@@ -385,6 +409,9 @@ func project_name(p: Dictionary) -> String:
 
 func project_text(p: Dictionary) -> String:
 	return str(_t_city().get("projects", {}).get(p.id, {}).get("text", p.text))
+
+func transit_name(t: Dictionary) -> String: return str(_t_city().get("transit", {}).get(t.id, {}).get("name", t.name))
+func transit_text(t: Dictionary) -> String: return str(_t_city().get("transit", {}).get(t.id, {}).get("text", t.text))
 
 func service_text(id: String, field: String, fallback: String) -> String:
 	if lang != "de": return fallback

@@ -40,6 +40,7 @@ class Car:
 	var total := 0.0
 	var done := 0.0
 	var lead: Car
+	var held: Array[String] = []   # junctions it has a place in
 	var pos := Vector2.INF
 	var tint := Color.WHITE
 	var mesh: Node3D          # Vespas, the bus and service vehicles are models of their own
@@ -69,6 +70,7 @@ var zebras: Array[Zebra] = []
 var cars: Array[Car] = []
 var sets := {}
 var holds := {}                     # junction -> [[car, turn], ...]
+var in_ring := {}                   # junction -> turns that come off a roundabout
 var gates: Array[String] = []
 var crossings: Array[String] = []
 var deg := {}
@@ -103,6 +105,7 @@ func setup() -> void:
 		w.to = ways[int(D.paths[w.i].to)]
 		w.from.turns.append(w)
 		turns["%d>%d" % [w.from.i, w.to.i]] = w
+		if w.from.ring: in_ring.get_or_add(w.node, []).append(w)
 	for n: String in deg:
 		if n.begins_with("far"): gates.append(n)
 		if deg[n] > 2: crossings.append(n)
@@ -336,8 +339,8 @@ func room_at(s: Way, d: float, half: float) -> bool:
 	return true
 
 func _release(c: Car) -> void:
-	for n in holds:
-		holds[n] = holds[n].filter(func(h): return h[0] != c)
+	for n in c.held: holds[n] = holds[n].filter(func(h): return h[0] != c)
+	c.held.clear()
 	if not c.segs.is_empty(): c.segs[c.si].cars.erase(c)
 
 func start(c: Car, anywhere := false) -> void:
@@ -451,7 +454,7 @@ func may_enter(c: Car, t: Way) -> bool:
 	for q in h:
 		if t.clash.has(q[1].i): return false
 	if c.service and c.still > 5:   # blue light: everybody else waits
-		h.append([c, t])
+		h.append([c, t]); c.held.append(t.node)
 		for q in t.zebras: zebras[int(q[0])].car = true
 		return true
 	# keep the junction clear: there must be a place for this car behind it even if everybody there has to stop
@@ -478,14 +481,15 @@ func may_enter(c: Car, t: Way) -> bool:
 			if c.v < 0.4: let_go(c, t.zebras.map(func(k): return zebras[int(k[0])]), 0.05)
 			return false
 	if not t.from.ring:
-		for u in ways:
-			if u.node != t.node or not u.from.ring or not t.clash.has(u.i): continue
+		for u: Way in in_ring.get(t.node, []):
+			if not t.clash.has(u.i): continue
 			for o in u.from.cars:
 				if u.from.length - o.d < 3.6 and o.v > 0.3 and next(o) == u: return false
 	# a street too short to wait in: only go when the way through the junction behind it is free as well
 	var on := next(c, 3)
 	if short and on and on.node != "" and on != t and not may_enter(c, on): return false
 	h.append([c, t])
+	c.held.append(t.node)
 	for q in t.zebras: zebras[int(q[0])].car = true
 	return true
 
@@ -601,11 +605,16 @@ func _drive(c: Car, t: float, dt: float) -> void:
 		c.si = (c.si + 1) % c.segs.size() if c.loop else c.si + 1
 		cur = c.segs[c.si]
 		cur.cars.append(c)
-	if cur.node == "" and c.d > c.half + 0.2:
+	if not c.held.is_empty() and cur.node == "" and c.d > c.half + 0.2:
 		var keep := [next(c), next(c, 3)]
-		for n in holds:
-			for i in range(holds[n].size() - 1, -1, -1):
-				if holds[n][i][0] == c and holds[n][i][1] not in keep: holds[n].remove_at(i)
+		for j in range(c.held.size() - 1, -1, -1):
+			var h: Array = holds[c.held[j]]
+			var mine := false
+			for i in range(h.size() - 1, -1, -1):
+				if h[i][0] != c: continue
+				if h[i][1] in keep: mine = true
+				else: h.remove_at(i)
+			if not mine: c.held.remove_at(j)
 	if c.gone > 0:
 		c.gone += dt * 3
 		if c.gone >= 1:

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Idle Roma</title>
+<meta name="claude:search" content="Idle Roma is a low-poly 3D idle tycoon game that starts in Rome and travels on to Paris, Cairo and Kyoto. The player taps attractions such as the Trevi Fountain, the Eiffel Tower, the Great Pyramids and the Golden Pavilion, levels them up, and watches each one grow from a ruin to a showpiece over five visual stages. Crowds of little tourists walk, queue and pay. Similar to idle museum, theme park and city tycoon games.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Map of Rome. Drag to move, scroll or pinch to zoom, tap an attraction to open it."></canvas>
+<div id="labels"><div id="vipTag" hidden></div><button id="alert" hidden></button></div>
+
+<div class="top">
+  <div class="pill"><i id="cashI"></i><b id="cash">0</b><span id="rate"></span></div>
+  <div class="gap"></div>
+  <div class="pill"><i id="gemI"></i><b id="gems">0</b></div>
+  <button id="gear" aria-label="Settings"></button>
+</div>
+<div class="second"><button id="clock" aria-label="Time of day. Shows opening hours"><i id="clockI"></i><b id="clockT"></b></button><button id="festaLeft" hidden><span id="festaT"></span></button></div>
+<button id="vip" hidden><b>VIP</b><small>in town</small></button>
+<nav id="dock" aria-label="Panels"></nav>
+<section id="sheet" class="sheet" hidden></section>
+<section id="world" aria-label="World map" hidden>
+  <div id="pins"></div>
+  <header><h2>Where to next?</h2><div class="pill"><i id="starI"></i><b id="stars">0</b><span id="starsT">stars</span></div><button class="x" aria-label="Back to the city"></button></header>
+  <p class="how">Every new look earns a star. Stars open cities, and each one adds 2% income in your other cities.</p>
+  <ul id="cards"></ul>
+</section>
+<div id="banner" role="status" hidden></div>
+<div id="toasts" role="status"></div>
+<div id="load">Idle Roma<small>Laying the cobblestones</small></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="js/kit.js"></script>
+<script src="js/landmarks.js"></script>
+<script src="js/data.js"></script>
+<script src="js/streets.js"></script>
+<script src="js/rome.js"></script>
+<script src="js/paris.js"></script>
+<script src="js/cairo.js"></script>
+<script src="js/kyoto.js"></script>
+<script src="js/border.js"></script>
+<script src="js/economy.js"></script>
+<script src="js/transit.js"></script>
+<script src="js/blocks.js"></script>
+<script src="js/world.js"></script>
+<script src="js/land.js"></script>
+<script src="js/paths.js"></script>
+<script src="js/people.js"></script>
+<script src="js/traffic.js"></script>
+<script src="js/services.js"></script>
+<script src="js/night.js"></script>
+<script src="js/globe.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+<script>
+{
+  document.getElementById('vipTag').innerHTML = icon('gem');
+  if (!window.THREE) document.getElementById('load').textContent = 'The 3D library did not load. Check your connection and reload.';
+  else {
+    const hot = window.claude && window.claude.hot;
+    /* Let the title paint before the heavy modelling work starts. */
+    setTimeout(() => hot && hot.ready ? hot.ready(boot) : boot((hot && hot.data) || {}), 60);
+  }
+}
+</script>
+</body>
+</html>

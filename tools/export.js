@@ -45,9 +45,9 @@ async function exportCity() {
   Game.save = () => {};   // never touch the save of the page
   const P = CITY.id, M = (n) => `${P}/${n}`, { r3, mesh, send } = X, round = (a) => a.map((p) => p.map(r3));
   view.setPreview(0); view.root.updateMatrixWorld(true);
-  const D = { id: P, sites: {}, statics: [], trees: [] }, kids = view.root.children, probe = new THREE.Group(); buildWorld(probe); const n = probe.children.length, W = view.world, carpets = Object.values(W.carpets);
+  const D = { id: P, sites: {}, statics: [], trees: [] }, planes = [], kids = view.root.children, probe = new THREE.Group(); buildWorld(probe); const n = probe.children.length, W = view.world, carpets = Object.values(W.carpets);
   /* ---- the town and the country ---- */
-  const own = kids.slice(1, 1 + n), solidMeshes = own.filter((m) => m.isMesh && !m.isInstancedMesh && !carpets.includes(m) && m.material === MAT), birds = solidMeshes.splice(-9);
+  const own = kids.slice(1, 1 + n), solidMeshes = own.filter((m) => m.isMesh && !m.isInstancedMesh && !carpets.includes(m) && m.material === MAT && !m.userData.transit), birds = solidMeshes.splice(-9);
   for (let i = 0; i < solidMeshes.length; i++) { await mesh(M('static' + i), [[solidMeshes[i].geometry, solidMeshes[i].matrixWorld]]); D.statics.push({ name: 'static' + i, cast: solidMeshes[i].castShadow }); }
   const trees = own.filter((m) => m.isInstancedMesh); for (let i = 0; i < trees.length; i++) { await mesh(M('tree' + i), [[trees[i].geometry, null]]); D.trees.push({ name: 'tree' + i, at: Array.from(trees[i].instanceMatrix.array, r3) }); }
   const clouds = own.filter((m) => m.isMesh && m.material !== MAT); for (let i = 0; i < clouds.length; i++) await mesh(M('cloud' + i), [[clouds[i].geometry, null]]); D.clouds = clouds.map((m) => m.userData); await mesh(M('bird'), [[birds[0].geometry, null]]);
@@ -57,6 +57,12 @@ async function exportCity() {
   for (let i = 0; i < G.boats.children.length; i++) await mesh(M('boat' + i), [[G.boats.children[i].geometry, null]]);
   for (let i = 0; i < G.balloon.children.length; i++) await mesh(M('balloon' + i), [[G.balloon.children[i].geometry, null]]);
   const plan = CITY.plan(); D.extras.boats = plan.boats; D.extras.balloons = G.balloon.children.map((m) => m.userData); D.extras.river = { x: RIVER.x, amp: RIVER.amp, freq: RIVER.freq, phase: RIVER.phase, y: WATER_Y }; D.extras.bus = BUS_ROUTE;
+  /* ---- station and airport: the empty site, then one look for each number of stars; what moves there is separate ---- */
+  D.map = { x: MAP.x, z: MAP.z, a: MAP.a, b: MAP.b };
+  if (TRANSIT[P]) {
+    D.transit = []; for (const t of TRANSIT[P]) { const looks = []; for (let s = -1; s <= 5; s++) { const k = new Kit(92); k.at(t.x, 0, t.z, t.ry, () => t.build(k, s)); await mesh(M(`${t.id}_${s < 0 ? 'site' : s}`), [[k.geometry(), null]]); looks.push(k.glows); } const [cx, cz] = toWorld(t, t.box[0], t.box[1]); D.transit.push({ id: t.id, name: t.name, kind: t.kind, x: t.x, z: t.z, ry: t.ry, cx, cz, w: t.box[2], d: t.box[3], tall: t.tall, node: t.node, text: t.text, costs: t.costs, looks }); }
+    const a = new Kit(93); buildTrain(a); await mesh(M('train'), [[a.geometry(), null]]); [[TR.green, TR.red], ['#2f62c9', C.gold], ['#d9703a', C.white]].forEach((c, i) => { const q = new Kit(94); buildPlane(q, ...c); planes[i] = q; }); for (let i = 0; i < 3; i++) await mesh(M('plane' + i), [[planes[i].geometry(), null]]);
+  }
   /* ---- city services: stations in three looks, the places where something can happen ---- */
   const S = view.services, posts = Object.values(S.posts), pth = view.people.paths; D.services = {};
   const beat = (q) => { const out = []; for (const dir of [-1, 1]) { const side = []; for (let j = 1; j < 9; j++) { const p = q.e.pts[q.i + dir * j]; if (!p) break; const x = p[0] + p[2] * 2.95 * q.s, z = p[1] + p[3] * 2.95 * q.s; if (!pth.stand(x, z)) break; side.push([x, 0.12, z]); } out.push(side); } return round([...out[0].reverse(), [q.e.pts[q.i][0] + q.e.pts[q.i][2] * 2.95 * q.s, 0.12, q.e.pts[q.i][1] + q.e.pts[q.i][3] * 2.95 * q.s], ...out[1]]); };
@@ -106,6 +112,7 @@ async function exportCity() {
     for (let j = Math.floor((l.z - R - z0) / LS); j < (l.z + R - z0) / LS; j++) for (let k = Math.floor((l.x - R - x0) / LS); k < (l.x + R - x0) / LS; k++) { if (j < 0 || k < 0 || j >= d || k >= w) continue; const a = x0 + (k + 0.5) * LS - l.x, b = z0 + (j + 0.5) * LS - l.z, u = Math.max(0, Math.abs(c * a - s * b) - l.w / 2 + 3), v = Math.max(0, Math.abs(s * a + c * b) - l.d / 2 + 3), e = 1 - Math.hypot(u, v) / 7; if (e > 0) put(sum, k, j, e * e * (3 - 2 * e) * power); }
     for (const e of list) pour(sum, e[0], e[2], e[4], e[3]); Object.assign(st, { patch: await cut(sum, `lamps_${l.id}_${q}`), halos: list.map(halo) });
   }
+  for (const t of D.transit || []) for (let q = 0; q < t.looks.length; q++) { const g = t.looks[q], sum = blank(); for (const e of g) pour(sum, e[0], e[2], e[4], e[3]); t.looks[q] = { patch: await cut(sum, `lamps_${t.id}_${q}`), halos: g.map(halo) }; }
   for (const i in D.sites) for (const st of D.sites[i].stages) delete st.glows;
   /* ---- the city itself: names, words, projects and goals ---- */
   const C0 = CITY; D.city = { id: P, name: C0.name, country: C0.country, lat: C0.lat, lon: C0.lon, pin: C0.pin || [C0.lat, C0.lon], stars: C0.stars, hero: C0.hero, tagline: C0.tagline, text: C0.text, stages: C0.stages, start: C0.start || null,
@@ -141,6 +148,9 @@ async function exportShared() {
   };
   await send('data/world.json', JSON.stringify(D)); return { models: Object.keys(X.log).length };
 }
+
+/* One icon, for when a new one has been drawn. */
+async function exportIcon(k) { const s = (t) => t.replace(/^<svg[^>]*>/, '<svg xmlns="http://www.w3.org/2000/svg" width="162" height="162" viewBox="-3 -3 54 54">'); await X.send(`icons/${k}.svg`, s(icon(k, 1))); await X.send(`icons/${k}_s.svg`, s(icon(k))); }
 
 /* Every city in turn, flying there as a player would, then what they share. */
 /* The flight is drawn on the globe, so the world menu has to be open for it to land. */

@@ -67,6 +67,7 @@ func _ready() -> void:
 		labels.add_child(b)
 		bubbles.append({"node": b, "label": l, "next": 5.0 + i * 12, "p": null})
 	for id in Game.sites: _make_tag(id)
+	for t in Game.data.get("transit", []): _make_hub(t)
 	_make_top()
 	add_child(player)
 	muted = Game.w.muted
@@ -343,6 +344,43 @@ func _make_tag(id: String) -> void:
 	labels.add_child(p)
 	tags[id] = {"node": p, "pie": pie, "who": who, "n": n, "up": up, "stars": stars, "line": line, "state": ""}
 
+## The labels of the station and the airport: what it is, then its price or its stars.
+var hubs := {}
+func _make_hub(t: Dictionary) -> void:
+	var n := label("", 16, Color.WHITE, head)
+	var lock := icon("lock", 18)
+	var up := icon("up", 22)
+	var stars: Array[TextureRect] = []
+	for i in 5: stars.append(icon("star", 13))
+	var line := row(1, stars)
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	var top := row(5, [icon(t.kind, 26), lock, n, up])
+	top.alignment = BoxContainer.ALIGNMENT_CENTER
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(func(): open_transit(t.id))
+	var p := panel(NIGHT, 17, 8, 4, [column(0, [top, line])])
+	p.add_child(b)
+	labels.add_child(p)
+	hubs[t.id] = {"node": p, "lock": lock, "n": n, "up": up, "stars": stars, "line": line, "state": "", "d": t}
+
+func _refresh_hub(id: String) -> void:
+	var h: Dictionary = hubs[id]
+	var l := Game.transit_level(id)
+	var can: bool = l < Game.TRANSIT_MAX and Game.coins >= Game.transit_cost(id)
+	var state := str(l) + str(can)
+	if h.state == state: return
+	h.state = state
+	h.lock.visible = l == 0
+	h.n.visible = l == 0
+	h.n.text = Game.fmt(Game.transit_cost(id))
+	h.n.add_theme_color_override("font_color", Color("#6b2f05") if can else Color.WHITE)
+	h.up.visible = l > 0 and can
+	h.line.visible = l > 0
+	for i in 5: h.stars[i].modulate = Color.WHITE if i < l - 1 else Color(1, 1, 1, 0.22)
+	h.node.add_theme_stylebox_override("panel", style(GOLD if l == 0 and can else NIGHT, 17, 8, 4))
+
 func _refresh_tag(id: String) -> void:
 	var t: Dictionary = tags[id]
 	var lv := Game.lv(id)
@@ -377,6 +415,13 @@ func tap_site(id: String) -> void:
 	if Game.is_fountain(id) and Game.lv(id) and not Game.guides.has(id): Game.collect(id)
 	if land != id: open(id)
 
+## The main station or the airport was tapped: its place in the building list, with the camera on it.
+func open_transit(id: String) -> void:
+	sound("tap")
+	tab = "transit"
+	main.focus_transit(id)
+	show_panel("projects")
+
 ## A station was tapped: the services list, with the camera on the station.
 func open_service(id: String) -> void:
 	sound("tap")
@@ -407,6 +452,7 @@ func update(dt: float) -> void:
 	for id in tags:
 		var s: Dictionary = Game.site(id)
 		if _put(tags[id].node, Vector3(s.x, main.height(id) + 0.6, s.z), Vector2(0.5, 1.1)): tags[id].pie.queue_redraw()
+	for id in hubs: _put(hubs[id].node, Vector3(hubs[id].d.cx, main.transit.height(id) + 0.6, hubs[id].d.cz), Vector2(0.5, 1.1))
 	for f in floats:
 		f.t += dt
 		if f.t > 1.3:
@@ -439,6 +485,7 @@ func _talk(dt: float) -> void:
 			var s: Vector2 = main.size()
 			var taken := []
 			for id in tags: taken.append(tags[id].node.get_rect().grow_individual(90, 40, 90, 40))
+			for id in hubs: taken.append(hubs[id].node.get_rect().grow_individual(90, 40, 90, 40))
 			for o in bubbles: if o.p: taken.append(o.node.get_rect().grow_individual(110, 60, 110, 60))
 			var who: Array = main.people.list.filter(func(q):
 				if q.kind != "" or q.state not in ["look", "queue", "guide"]: return false
@@ -479,7 +526,7 @@ func show_panel(m: String) -> void:
 
 func _key() -> String:
 	var s := Game.s
-	var k: String = mode + tab + str([s.levels.size(), s.projects.size(), s.quests.size(), s.services.values(), roundi(Game.interest())])
+	var k: String = mode + tab + str([s.levels.size(), s.projects.size(), s.quests.size(), s.services.values(), s.transit.values(), roundi(Game.interest())])
 	return k + (land + str(Game.stage(land)) + str(Game.guides.has(land)) if land else "")
 
 func render() -> void:
@@ -673,7 +720,7 @@ func _item(pic: String, title: String, text: Control, right: Control) -> Control
 	return panel(SAND, 14, 10, 8, [row(10, [icon(pic, 40), wide(column(0, [wide(title_l), text])), right])])
 
 func _p_projects() -> Control:
-	var tabs := _segments([["projects", Game.t("Projects")], ["services", Game.t("Services")]], tab, func(v):
+	var tabs := _segments([["projects", Game.t("Projects")], ["services", Game.t("Services")]] + ([["transit", Game.t("Transport")]] if Game.data.has("transit") else []), tab, func(v):
 		tab = v
 		sound("tap")
 		render())
@@ -683,6 +730,22 @@ func _p_projects() -> Control:
 			var done := Game.has_project(p.id)
 			var right: Control = label(Game.t("Built"), 16, Color("#35a05a"), head) if done else _mini("pc_" + p.id, p.cost, func(): Game.build(p.id))
 			rows.add_child(_item(p.icon, Game.project_name(p), _wrap(Game.t("%s All income x%s.") % [Game.project_text(p), str(p.mult)]), right))
+		return rows
+	if tab == "transit" and Game.data.has("transit"):
+		for t in Game.data.transit:
+			var l := Game.transit_level(t.id)
+			var full := l >= Game.TRANSIT_MAX
+			var gain := roundi(Game.TRANSIT_INTEREST)
+			var stars: Array = []
+			for i in 5:
+				var st := icon("star", 18)
+				st.modulate = Color.WHITE if i < l - 1 else Color(0.5, 0.4, 0.35, 0.3)
+				stars.append(st)
+			var txt := Game.t("Now +%d%% tourists and income.") % (l * gain) if l else Game.transit_text(t)
+			if not full: txt += "\n" + (Game.t("Next star: +%d%% more.") if l else Game.t("Opening: +%d%% tourists and income.")) % gain
+			var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), head) if full else _mini("tc_" + t.id, Game.transit_cost(t.id), func(): Game.build_transit(t.id))
+			var body := column(3, [row(2, stars), _wrap(txt)] if l else [_wrap(txt)])
+			rows.add_child(_item(t.kind, Game.transit_name(t), body, right))
 		return rows
 	var call := _line("", func():
 		var j: Dictionary = main.services.job
@@ -756,7 +819,7 @@ func _p_interest() -> Control:
 	bar.add_theme_stylebox_override("background", style(Color("#ecd5aa"), 7))
 	bar.add_theme_stylebox_override("fill", style(GOLD, 7, 0, 0, GOLD2, 4))
 	var st_sub := Game.t("%d star × %d%%" if p.stars_count == 1 else "%d stars × %d%%") % [p.stars_count, roundi(Game.STAR_INTEREST)]
-	var tr_sub := Game.t("Coming later") if p.transport <= 0 else Game.t("Active bonus")
+	var tr_sub := Game.t("Coming later") if not Game.data.has("transit") else Game.t("Roma Termini and the airport bring more guests with every star.")
 	var rows := [
 		row(10, [icon("person", 38), wide(column(-2, [label(Game.city_name(), 18, INK, head), _wrap(Game.t("Public interest regulates how many tourists visit the city."), 13, SOFT)])), pct]),
 		bar,
@@ -781,6 +844,7 @@ func refresh() -> void:
 	w.interest.visible = not main.globe.on
 	w.gem.position.x = w.gear.position.x - 8 - w.gem.size.x
 	for id in tags: _refresh_tag(id)
+	for id in hubs: _refresh_hub(id)
 	w.party.visible = Game.w.festa > 0 and not main.globe.on
 	w.party_t.text = "2x " + Game.fmt_time(Game.w.festa)
 	for m in dock:
@@ -789,7 +853,7 @@ func refresh() -> void:
 		dock[m].pic.position.y = -5.0 if on else 0.0
 	var badges := {
 		"list": Game.sites.filter(func(id): return not Game.lv(id) and Game.coins >= Game.site(id).unlock).size(),
-		"projects": Game.data.city.projects.filter(func(p): return not Game.has_project(p.id) and Game.coins >= p.cost).size(),
+		"projects": Game.data.city.projects.filter(func(p): return not Game.has_project(p.id) and Game.coins >= p.cost).size() + Game.data.get("transit", []).filter(func(t): return Game.transit_level(t.id) < Game.TRANSIT_MAX and Game.coins >= Game.transit_cost(t.id)).size(),
 		"world": Game.cities.keys().filter(func(c): return not Game.w.cities.has(c) and Game.is_open_city(c)).size(),
 		"goals": Game.open_goals().filter(func(o): return o.done).size()}
 	for m in badges:
