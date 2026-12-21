@@ -4,7 +4,8 @@
     "Now +%d%% tourists and income.": "Jetzt +%d%% Touristen und Einnahmen.",
     "Next star: +%d%% more.": "Nächster Stern: noch +%d%%.",
     "Opening: +%d%% tourists and income.": "Eröffnung: +%d%% Touristen und Einnahmen.",
-    "Roma Termini and the airport bring more guests with every star.": "Roma Termini und der Flughafen bringen mit jedem Stern mehr Gäste.",
+    "The station, the airport and the parking garage bring more guests with every star.": "Bahnhof, Flughafen und Parkhaus bringen mit jedem Stern mehr Gäste.",
+    "The parking garage brings more guests with every star.": "Das Parkhaus bringt mit jedem Stern mehr Gäste.",
     "dock_list": "Orte",
     "dock_projects": "Bauen",
     "dock_world": "Welt",
@@ -159,7 +160,7 @@
   },
   "cities": {
     "rome": {
-      "transit": {"termini": {"name": "Roma Termini", "text": "Züge bringen Gäste aus ganz Italien."}, "airport": {"name": "Flughafen Fiumicino", "text": "Flugzeuge bringen Gäste aus aller Welt."}},
+      "transit": {"termini": {"name": "Roma Termini", "text": "Züge bringen Gäste aus ganz Italien."}, "airport": {"name": "Flughafen Fiumicino", "text": "Flugzeuge bringen Gäste aus aller Welt."}, "parking": {"name": "Tiefgarage", "text": "Gäste stellen ihr Auto unter der Stadt ab."}},
       "name": "Rom",
       "country": "Italien",
       "tagline": "Kopfsteinpflaster wird verlegt",
@@ -228,6 +229,7 @@
       }
     },
     "paris": {
+      "transit": {"parking": {"name": "Tiefgarage", "text": "Gäste stellen ihr Auto unter der Stadt ab."}},
       "name": "Paris",
       "country": "Frankreich",
       "tagline": "Croissants werden aufgewärmt",
@@ -289,6 +291,7 @@
       }
     },
     "kyoto": {
+      "transit": {"parking": {"name": "Tiefgarage", "text": "Gäste stellen ihr Auto unter der Stadt ab."}},
       "name": "Kyoto",
       "country": "Japan",
       "tagline": "Der Kies wird geharkt",
@@ -350,6 +353,7 @@
       }
     },
     "cairo": {
+      "transit": {"parking": {"name": "Tiefgarage", "text": "Gäste stellen ihr Auto unter der Stadt ab."}},
       "name": "Kairo",
       "country": "Ägypten",
       "tagline": "Der Sand wird gefegt",

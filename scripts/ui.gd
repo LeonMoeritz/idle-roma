@@ -819,7 +819,7 @@ func _p_interest() -> Control:
 	bar.add_theme_stylebox_override("background", style(Color("#ecd5aa"), 7))
 	bar.add_theme_stylebox_override("fill", style(GOLD, 7, 0, 0, GOLD2, 4))
 	var st_sub := Game.t("%d star × %d%%" if p.stars_count == 1 else "%d stars × %d%%") % [p.stars_count, roundi(Game.STAR_INTEREST)]
-	var tr_sub := Game.t("Coming later") if not Game.data.has("transit") else Game.t("Roma Termini and the airport bring more guests with every star.")
+	var tr_sub := Game.t("Coming later") if not Game.data.has("transit") else Game.t("The station, the airport and the parking garage bring more guests with every star.") if Game.data.transit.size() > 1 else Game.t("The parking garage brings more guests with every star.")
 	var rows := [
 		row(10, [icon("person", 38), wide(column(-2, [label(Game.city_name(), 18, INK, head), _wrap(Game.t("Public interest regulates how many tourists visit the city."), 13, SOFT)])), pct]),
 		bar,

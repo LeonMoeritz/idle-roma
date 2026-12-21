@@ -1,5 +1,6 @@
 class_name Transit extends Node3D
-## The main station and the airport: their buildings, the trains and the plane that come and go.
+## The main station, the airport and the underground car park: their buildings, the trains and the plane that come and go
+## (the cars of the car park are in parking.gd).
 ## Everything is described in data/<city>.json under "transit"; cities without that list simply have none.
 
 const TRACKS := [0.0, -5.0, 5.0]   # the platforms, in the order they come into use
@@ -53,7 +54,7 @@ func setup(material: Material) -> void:
 				q.x = TRACKS[i]
 				q.t = 1.0 + i * 5.0
 				trains.append(q)
-		else:
+		elif d.kind == "plane":
 			for i in 3: planes.append(_part("plane%d" % i))
 	refresh()
 
@@ -79,7 +80,7 @@ func refresh(id := "") -> void:
 
 func height(id: String) -> float: return places[id].d.tall[places[id].look]
 
-## Which of the two is under a tap.
+## Which of them is under a tap.
 func place_at(from: Vector3, dir: Vector3) -> String:
 	for id in places:
 		var p: Place = places[id]
@@ -96,7 +97,7 @@ func update(dt: float) -> void:
 			var w := sin(u * PI * 3) * (1 - u) * 0.12
 			p.node.scale = Vector3(1 - w * 0.5, (1 + w) * (0.05 + (p.pop + 0.6) / 0.6 * 0.95 if p.pop < 0 else 1.0), 1 - w * 0.5)
 		if p.d.kind == "train": _run_trains(p, dt)
-		else: _fly(p, dt)
+		elif p.d.kind == "plane": _fly(p, dt)
 
 ## One platform in use at the start, all three from two stars on; the breaks between trains get shorter.
 func _run_trains(p: Place, dt: float) -> void:

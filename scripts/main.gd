@@ -35,6 +35,7 @@ var fx := Fx.new()
 var extras := Extras.new()
 var services := Services.new()
 var transit := Transit.new()
+var parking := Parking.new()
 var globe := Globe.new()
 var flying := false
 var vip_in := 45.0              # seconds until the next famous guest
@@ -74,7 +75,7 @@ func _ready() -> void:
 	eye.projection = Camera3D.PROJECTION_FRUSTUM
 	add_child(eye)
 	_build_town()
-	for n in [night, people, traffic, signals, fx, extras, services, transit, globe]: add_child(n)
+	for n in [night, people, traffic, signals, fx, extras, services, transit, parking, globe]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	_start_camera()
@@ -91,7 +92,7 @@ func _ready() -> void:
 	services.people = people
 	services.traffic = traffic
 	services.fx = fx
-	people.blocked = services.blocked
+	people.blocked = func(x: float, z: float) -> bool: return services.blocked(x, z) or parking.blocked(x, z)
 	_read_args()
 	people.setup()
 	signals.setup()
@@ -101,6 +102,10 @@ func _ready() -> void:
 	transit.main = self
 	transit.setup(mat)
 	people.transit_level = transit.level
+	parking.traffic = traffic
+	parking.people = people
+	parking.level = func(id: String) -> int: return 0 if "parking" in shot.get("off", "").split(",") else transit.level(id)
+	parking.setup()
 	fx.setup()
 	_projects()
 	ui.main = self
@@ -229,7 +234,7 @@ func _on_improved(id: String) -> void:
 	var d: Dictionary = Game.data.services[id]
 	fx.burst(Vector3(d.x, 0.4, d.z), 40, ["#fff3dc", "#e9cfa2", Game.data.serviceLook[id].main], {"w": 8.0, "d": 6.0, "speed": 3.4, "life": 1.0, "size": 0.4, "puff": true, "g": 0.6})
 
-## The station or the airport has opened or won a star.
+## The station, the airport or the car park has opened or won a star.
 func _on_transit(id: String) -> void:
 	transit.refresh(id)
 	_relight()
@@ -535,6 +540,7 @@ func _process(real: float) -> void:
 	traffic.update(clock, dt, night.night)
 	services.update(clock, dt)
 	transit.update(dt)
+	parking.update(dt)
 	if not people.vip:
 		vip_in -= dt
 		if vip_in <= 0:
@@ -623,10 +629,15 @@ func _take_shot() -> void:
 		if shot.has("buy"):   # projects are paid for as in the game
 			Game.coins = 1e12
 			for id in shot.buy.split(","): print("built ", id, " ", Game.build(id), ", again ", Game.build(id), ", income x", snappedf(Game.city_mult(), 0.01))
+		if shot.has("stars"):   # stars=parking buys everything it has, one step after the other
+			Game.coins = 1e15
+			for i in 7: print("bought ", shot.stars, " ", Game.build_transit(shot.stars), ", level ", Game.transit_level(shot.stars), ", look ", transit.places[shot.stars].look, ", income x", snappedf(Game.transit_mult(), 0.01))
 		if shot.has("vip"):
 			people.spawn_vip()
 			vip_in = 999
 		_simulate(int(float(shot.get("run", "10")) * 20))   # let the city run for a while first
+		if shot.has("park"):   # until a car is on the ramp: park=up or park=down
+			_simulate(4000, func(): return parking.guests.any(func(g): return g.state == shot.park and g.s > 5.5))
 		if shot.has("call"):
 			var p = services.posts[shot.call]
 			print("service ", p.state, " t ", snappedf(p.t, 0.1), " car ", p.c.pos, " job ", services.job.get("q", {}).get("x"), ",", services.job.get("q", {}).get("z"), " gems ", Game.gems)
@@ -657,7 +668,7 @@ func _take_shot() -> void:
 	get_tree().quit()
 
 ## Runs the city without drawing it and counts everything that should not happen.
-func _simulate(steps: int) -> void:
+func _simulate(steps: int, until := Callable()) -> void:
 	var r := {"trips": 0, "car hits car": 0, "car hits person": 0, "waiting > 20 s": 0, "in": 0, "left": 0, "on road": 0}
 	var before := {}
 	var stuck := {}
@@ -665,6 +676,7 @@ func _simulate(steps: int) -> void:
 	var busy := 0
 	var part := [0, 0, 0]
 	for i in steps:
+		if until.is_valid() and until.call(): break
 		clock += 0.05
 		if shot.has("clock"): Game.tick(0.05)
 		var t0 := Time.get_ticks_usec()
@@ -676,6 +688,7 @@ func _simulate(steps: int) -> void:
 		var t2 := Time.get_ticks_usec()
 		services.update(clock, 0.05)
 		transit.update(0.05)
+		parking.update(0.05)
 		part[0] += t1 - t0; part[1] += t2 - t1; part[2] += Time.get_ticks_usec() - t2
 		busy += Time.get_ticks_usec() - t0
 		if i % 4: continue
@@ -697,7 +710,7 @@ func _simulate(steps: int) -> void:
 				var f := Vector2(sin(c.ry), cos(c.ry))
 				if absf(d.dot(f)) < c.half and absf(d.cross(f)) < 0.6:
 					r["car hits person"] += 1
-					if shot.has("where"): print("hit by ", c.kind, " v ", snappedf(c.v, 0.1), " still ", snappedf(c.still, 0.1), " at ", c.pos, " along ", snappedf(d.dot(f), 0.1), " person ", q.state, " ", q.kind, " ", q.pos.snappedf(0.1), " moving ", q.moving, " crossing ", people.zebra(q.pos.x, q.pos.z), " in turn ", c.segs[c.si].node if not c.segs.is_empty() else "")
+					if shot.has("where"): print("hit by ", c.kind, " from the car park" if c.errand else "", " v ", snappedf(c.v, 0.1), " still ", snappedf(c.still, 0.1), " at ", c.pos, " along ", snappedf(d.dot(f), 0.1), " person ", q.state, " ", q.kind, " ", q.pos.snappedf(0.1), " moving ", q.moving, " crossing ", people.zebra(q.pos.x, q.pos.z), " in turn ", c.segs[c.si].node if not c.segs.is_empty() else "")
 			var cell := people.cell(q.pos.x, q.pos.z)
 			if q.state in ["walk", "leave", "to_stop", "off"] and q.leg >= q.yard and cell >= 0 and people.ok[cell] == 0:
 				r["on road"] += 1
@@ -710,6 +723,7 @@ func _simulate(steps: int) -> void:
 			else: stuck.erase(q)
 	for id in Game.sites: r[id] = [people.places[id].inside.size(), people.places[id].queue.size()]
 	if buses.on: print("bus: got on ", buses.rode, ", got off ", buses.came, ", waiting ", buses.stops.map(func(s): return "%s %d" % [s.id, s.waiting.size()]))
+	if not parking.d.is_empty(): print("parking: ", parking.came, " came back, ", parking.guests.map(func(g): return g.state))
 	print("simulated ", steps / 20, " s: ", r, " script per frame ", busy / maxi(1, steps), " us (people, traffic, rest: ", part.map(func(v): return v / maxi(1, steps)), "), total ", (Time.get_ticks_usec() - start) / 1000, " ms")
 ## How far a point is from the nearest place where people may walk.
 func _off_by(p: Vector3) -> float:

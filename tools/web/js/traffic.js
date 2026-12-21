@@ -38,7 +38,8 @@ function buildTraffic(scene, people, world) {
 
   /* ---- zebra crossings: at any moment each belongs to the people on it or to a car, never to both ---- */
   const zebras = world.zebras.map((p) => ({ p, busy: false, ask: false, car: false, turn: 0, rest: 0 }));   // turn = seconds people leave to the cars
-  const zebrasOn = (pts, cum) => zebras.flatMap((z) => { const [x, y, nx, ny] = z.p, side = (q) => (q[0] - x) * ny - (q[1] - y) * nx; for (let i = 0; i < pts.length - 1; i++) { const a = side(pts[i]), b = side(pts[i + 1]); if (a * b > 0 || a === b) continue; const t = a / (a - b), u = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t - x, v = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t - y; if (Math.hypot(u, v) < 2.4) return [{ z, d: cum[i] + (cum[i + 1] - cum[i]) * t }]; } return []; });
+  const zebrasOn = (pts, cum) => zebras.flatMap((z) => { const [x, y, nx, ny] = z.p, side = (q) => (q[0] - x) * ny - (q[1] - y) * nx; for (let i = 0; i < pts.length - 1; i++) { const a = side(pts[i]), b = side(pts[i + 1]); if (a * b > 0 || a === b) continue; const t = a / (a - b), u = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t - x, v = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t - y; if (Math.hypot(u, v) < 2.4) return [{ z, d: cum[i] + (cum[i + 1] - cum[i]) * t }]; }
+    for (const i of [0, pts.length - 1]) if (Math.abs(side(pts[i])) < 0.05 && Math.hypot(pts[i][0] - x, pts[i][1] - y) < 2.4) return [{ z, d: cum[i] }]; return []; }).sort((a, b) => a.d - b.d);   // a crossing right where two lanes meet belongs to both
 
   /* ---- lanes between junctions and the turns that join them ---- */
   const path = (pts, o) => { const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return Object.assign({ pts, cum, len: cum.at(-1), cars: [], zebras: zebrasOn(pts, cum) }, o); };
