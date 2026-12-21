@@ -55,6 +55,13 @@ void vertex() {
 #ifdef TINTED
 	if (UV2.x > 0.5) tint = INSTANCE_CUSTOM.rgb;
 #endif
+#ifdef TREE
+	// no two trees alike: the green leaves of each take a shade of their own, yellower or bluer, lighter or darker
+	if (COLOR.g > COLOR.r * 1.15 && COLOR.g > COLOR.b) {
+		float h = fract(sin(dot(MODEL_MATRIX[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
+		tint = mix(vec3(0.82, 1.0, 0.8), vec3(1.16, 1.05, 0.72), h) * (0.86 + 0.28 * fract(h * 7.31));
+	}
+#endif
 #ifdef PERSON
 	// custom = swing of the legs, skin + 6 hair + 60 shirt, pants + 12 hat + 96 pack, what they wear (1 long hair, 2 hat, 4 pack, 8 flag, 16 no shirt: a VIP in robes)
 	int part = int(UV2.x + 0.5), a = int(INSTANCE_CUSTOM.y + 0.5), b = int(INSTANCE_CUSTOM.z + 0.5), wear = int(INSTANCE_CUSTOM.w + 0.5);

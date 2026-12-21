@@ -194,12 +194,14 @@ func _build_town() -> void:
 	sheet.material_override = mat
 	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sheet)
+	var leafy := ShaderMaterial.new()   # the same shader, but every tree gets its own green
+	leafy.shader = preload("res://shaders/tree.gdshader")
 	for q in Game.data.trees:
 		var xforms := []
 		for i in q.at.size() / 16:
 			var a: Array = q.at.slice(i * 16, i * 16 + 16)
 			xforms.append(Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10])), Vector3(a[12], a[13], a[14])))
-		_tiled(Game.res(q.name), xforms, [], mat, true)
+		_tiled(Game.res(q.name), xforms, [], leafy, true)
 	for i in Game.data.clouds.size(): clouds.append(mesh("cloud%d" % i, self, false))
 	for i in 9: birds.append(mesh("bird", self, false))
 	for id in Game.data.sites:
