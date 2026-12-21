@@ -236,9 +236,10 @@ func _on_improved(id: String) -> void:
 
 ## The station, the airport or the car park has opened or won a star.
 func _on_transit(id: String) -> void:
+	ui.sound("stage")
+	if not transit.places.has(id): return
 	transit.refresh(id)
 	_relight()
-	ui.sound("stage")
 	focus_transit(id)
 	var d: Dictionary = Game.transit_info(id)
 	fx.burst(Vector3(d.cx, 0.3, d.cz), 110, DUST, {"w": 20.0, "d": 20.0, "speed": 2.8, "life": 1.0, "size": 0.5, "g": 0.4, "puff": true, "up": 0.6})

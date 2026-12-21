@@ -29,6 +29,11 @@ const BASE_INTEREST := 35.0
 const STAR_INTEREST := 3.0
 const TRANSIT_INTEREST := 4.0
 const TRANSIT_MAX := 6              # open, then five stars
+const PARKING_STAR_COSTS := [1500.0, 25000.0, 600000.0, 20000000.0, 900000000.0]   # parking starts open at level 1
+const EXTRA_TRANSIT := [
+	{"id": "termini", "name": "Central Station", "kind": "train", "text": "Trains bring guests from across the country.", "costs": [5000.0, 60000.0, 1500000.0, 60000000.0, 3000000000.0, 150000000000.0]},
+	{"id": "airport", "name": "International Airport", "kind": "plane", "text": "Flights bring visitors from all over the world.", "costs": [250000.0, 5000000.0, 200000000.0, 8000000000.0, 300000000000.0, 10000000000000.0]},
+]
 ## Fountains: no queue, visitors toss coins in. The coins wait in the water until you collect them,
 ## or until a keeper is hired who collects them for you. The water holds this many seconds of coins.
 const FOUNTAINS := ["trevi"]
@@ -45,7 +50,8 @@ var city := "rome"
 var sites: Array[String] = []      # attractions of the city on screen, cheapest first
 var w := {}                        # the whole save
 var s := {}                        # the city on screen inside the save
-var tours := {}
+var tours := {}                    # how full each attraction is, 0 to 1
+var tourism := Tourism.new()
 var away := 0.0                    # bank notes earned while away, to show once
 var away_for := 0.0
 var saving := true
@@ -85,7 +91,7 @@ func meta(c := city) -> Dictionary: return cities[c]
 
 # ---- saving ----
 func fresh_world() -> Dictionary: return {"v": 2, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "lang": "en", "cities": {}}
-func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "projects": {}, "services": {}, "transit": {}, "calls": 0, "quests": {}, "vips": 0, "pots": {}, "last": now()}
+func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "projects": {}, "services": {}, "transit": {"parking": 1}, "stats": {}, "calls": 0, "quests": {}, "vips": 0, "pots": {}, "last": now()}
 
 func _load() -> void:
 	w = fresh_world()
@@ -122,7 +128,10 @@ func enter(c: String, travelling := false) -> void:
 	w.cities[c] = s
 	for k in ["levels", "guides", "services", "transit"]:
 		for id in s[k]: s[k][id] = int(s[k][id])
+	if int(s.transit.get("parking", 0)) < 1: s.transit.parking = 1
 	tours = {}
+	s.stats = Tourism.fresh_stats().merged(s.stats, true)
+	tourism.begin()
 	away = 0
 	_welcome_back(travelling)
 	entered.emit(c)
@@ -139,7 +148,7 @@ func _welcome_back(travelling: bool) -> void:
 	if not travelling: w.day = fmod(w.day + gap, data.day.seconds)
 	if gap < (1.0 if travelling else float(data.offline.min)) or not w.seen: return
 	if not travelling: w.festa = maxf(0, w.festa - gap)   # the party clock already ran in the other city
-	var c: float = income_in(city) * minf(gap, data.offline.hours * 3600) * data.offline.rate
+	var c: float = income_in(city) * efficiency() * minf(gap, data.offline.hours * 3600) * data.offline.rate
 	if c > 0:
 		earn(c)
 		away = c
@@ -159,11 +168,15 @@ func is_open_city(c: String) -> bool: return w.openAll or w.cities.has(c) or sta
 func fame(c := city) -> float: return 1 + world.starBonus * (stars() - stars_in(c))
 func transport_interest(c := city) -> float:
 	if not w.cities.has(c): return 0.0
+	var q: Dictionary = w.cities[c]
+	var tr: Dictionary = q.get("transit", {})
 	var n := 0
-	for id in w.cities[c].get("transit", {}): n += int(w.cities[c].transit[id])
-	return n * TRANSIT_INTEREST
-## More guests also pay for more tickets.
-func transit_mult(c := city) -> float: return 1 + transport_interest(c) / 100.0
+	for id in tr:
+		var l := int(tr[id])
+		n += maxi(0, l - 1) if id == "parking" else l
+	var bus := 6.0 if q.get("projects", {}).has("bus") else 0.0
+	return n * TRANSIT_INTEREST + bus
+func transit_mult(_c := city) -> float: return 1.0   # transport brings real tourist streams now (tourism.gd)
 func interest_parts(c := city) -> Dictionary:
 	var st := stars_in(c)
 	var from_stars := st * STAR_INTEREST
@@ -185,9 +198,13 @@ func income_in(c: String) -> float:
 		var x: Dictionary = meta(c).sites[id]
 		if l: t += x.income * l * level_mult(l) * m * day_share(x) / (x.time / (2.0 if q.get("guides", {}).has(id) and not is_fountain(id) else 1.0))
 	return t
+func efficiency(c := city) -> float:
+	if not w.cities.has(c): return 0.75
+	return float(w.cities[c].get("stats", {}).get("eff", 0.75))
+func income_now() -> float: return tourism.rate_now
 func waiting_in(c: String) -> float:
 	if not w.cities.has(c) or c == city: return 0
-	return income_in(c) * minf(now() - float(w.cities[c].last), data.offline.hours * 3600) * data.offline.rate
+	return income_in(c) * efficiency(c) * minf(now() - float(w.cities[c].last), data.offline.hours * 3600) * data.offline.rate
 
 # ---- time of day ----
 func hour() -> float: return w.day / data.day.hour
@@ -260,6 +277,15 @@ func hire(id: String) -> bool:
 	if s.guides.has(id) or not lv(id) or not spend(site(id).guide): return false
 	s.guides[id] = 1; hired.emit(id); return true
 
+## A tourist pays for a visit.
+func take(id: String, c: float) -> void:
+	if is_fountain(id):
+		tossed.emit(id, c)
+		if not s.guides.has(id):
+			s.pots[id] = minf(pot_cap(id), pot(id) + c)
+			return
+	earn(c); paid.emit(id, c)
+
 # ---- fountains ----
 func is_fountain(id: String) -> bool: return id in FOUNTAINS
 func has_queue(id: String) -> bool: return id not in NO_QUEUE
@@ -283,14 +309,25 @@ func build(id: String) -> bool:
 	if s.projects.has(id) or not spend(project(id).cost): return false
 	s.projects[id] = 1; built.emit(id); return true
 
-# ---- station and airport ----
+# ---- parking garage, station and airport ----
+func transit_list() -> Array:
+	var out: Array = data.get("transit", []).duplicate()
+	for extra in EXTRA_TRANSIT:
+		if not out.any(func(t): return t.id == extra.id): out.append(extra)
+	var rank := {"parking": 0, "train": 1, "plane": 2}
+	out.sort_custom(func(a, b): return int(rank.get(a.kind, 9)) < int(rank.get(b.kind, 9)))
+	return out
 func transit_info(id: String) -> Dictionary:
-	for t in data.get("transit", []):
+	for t in transit_list():
 		if t.id == id: return t
 	return {}
 ## 0 = not built, 1 = open without a star, 6 = five stars.
 func transit_level(id: String) -> int: return int(s.transit.get(id, 0))
-func transit_cost(id: String) -> float: return transit_info(id).costs[mini(transit_level(id), TRANSIT_MAX - 1)]
+func transit_cost(id: String) -> float:
+	var l := transit_level(id)
+	if id == "parking":
+		return 0.0 if l < 1 else PARKING_STAR_COSTS[clampi(l - 1, 0, PARKING_STAR_COSTS.size() - 1)]
+	return transit_info(id).costs[mini(l, TRANSIT_MAX - 1)]
 func build_transit(id: String) -> bool:
 	if transit_level(id) >= TRANSIT_MAX or not spend(transit_cost(id)): return false
 	s.transit[id] = transit_level(id) + 1
@@ -361,18 +398,7 @@ func claim(i: int) -> int:
 func tick(dt: float) -> void:
 	w.day = fmod(w.day + dt, data.day.seconds)
 	w.seen = true
-	for id in sites:
-		if not lv(id) or not is_open(id): continue
-		var p: float = tours.get(id, 0.0) + dt / tour_time(id); var n := floori(p)
-		tours[id] = p - n
-		if n > 0:
-			var c := payout(id) * n
-			if is_fountain(id):
-				tossed.emit(id, c)
-				if not s.guides.has(id):
-					s.pots[id] = minf(pot_cap(id), pot(id) + c)
-					continue
-			earn(c); paid.emit(id, c)
+	tourism.tick(dt)
 	if w.festa > 0:
 		w.festa = maxf(0, w.festa - dt)
 		if w.festa == 0: festa_ended.emit()

@@ -122,7 +122,50 @@
     "%d stars × %d%%": "%d Sterne × %d%%",
     "Public transport": "Öffentlicher Nahverkehr",
     "Coming later": "Kommt später",
-    "Active bonus": "Aktiver Bonus"
+    "Active bonus": "Aktiver Bonus",
+    "Cars bring the first tourists via the parking garage. Later trains and planes bring even more, up to the number of tourists the city holds.": "Autos bringen die ersten Touristen über die Tiefgarage. Später bringen Züge und Flugzeuge noch mehr – bis das Fassungsvermögen der Stadt erreicht ist.",
+    "Cars bring the first tourists. Holds %d cars.": "Autos bringen die ersten Touristen. Platz für %d Autos.",
+    "Now +%d%% public interest.": "Jetzt +%d%% öffentliches Interesse.",
+    "Next star: %d cars and +%d%% interest.": "Nächster Stern: %d Autos und +%d%% Interesse.",
+    "Now +%d%% public interest and a stream of tourists.": "Jetzt +%d%% öffentliches Interesse und ein Strom von Touristen.",
+    "Next star: +%d%% more interest, a bigger stream.": "Nächster Stern: +%d%% Interesse, ein größerer Strom.",
+    "Opening: +%d%% public interest and a stream of tourists.": "Eröffnung: +%d%% öffentliches Interesse und ein Strom von Touristen.",
+    "Parking garage, buses, trains and planes push interest and bring more tourists.": "Parkhaus, Busse, Züge und Flugzeuge steigern das Interesse und bringen mehr Touristen.",
+    "%d tourists in town, room for %d.": "%d Touristen in der Stadt, Platz für %d.",
+    "Tourist statistics": "Tourismus-Statistik",
+    "Statistics": "Statistik",
+    "Tourists in town": "Touristen in der Stadt",
+    "Income per second": "Einnahmen pro Sekunde",
+    "Average stay": "Ø Aufenthalt",
+    "Sights per tourist": "Ziele pro Tourist",
+    "Spent per tourist": "Ausgaben pro Tourist",
+    "Tourists so far": "Touristen bisher",
+    "Bus service active": "Buslinie aktiv",
+    "Walking on foot": "Zu Fuß unterwegs",
+    "%d sightseeing · %d in queues · %d moving (%s)": "%d besichtigen · %d warten · %d unterwegs (%s)",
+    "Arrivals": "Ankünfte",
+    "By car": "Mit dem Auto",
+    "By train": "Mit dem Zug",
+    "By plane": "Mit dem Flugzeug",
+    "%d could not come: the town or the garage was full.": "%d abgewiesen: Stadt oder Parkhaus voll.",
+    "Most visited sights": "Meistbesuchte Sehenswürdigkeiten",
+    "Income, last 30 minutes": "Einnahmen (letzte 30 Min.)",
+    "Tourists in town, last 30 minutes": "Touristen in der Stadt (letzte 30 Min.)",
+    "Tourists come by car, train and plane, walk from sight to sight and leave. Queues that are too long make them skip a sight. Buses get them through town faster, so more can come.": "Touristen reisen per Auto, Zug und Flugzeug an, besuchen Sehenswürdigkeiten und reisen wieder ab. Bei zu langen Warteschlangen lassen sie Ziele aus. Busse verkürzen die Wege, sodass schneller Platz für neue Gäste wird.",
+    "%s visits": "%s Besuche",
+    "%s earned, %d skipped for the queue, %d gave up. Now %d inside, %d waiting.": "%s verdient, %d wegen Schlange ausgelassen, %d aufgegeben. Jetzt %d drin, %d warten.",
+    "The first tourists are still on their way. Numbers appear here soon.": "Die ersten Touristen sind unterwegs. Gleich erscheinen hier Zahlen.",
+    "The parking garage is full and cars are turned away. Upgrade it under Build, Transport.": "Das Parkhaus ist voll – Autos werden abgewiesen. Baue es unter Bauen → Verkehr aus.",
+    "The town is full of tourists. Unlock the bus service so they finish faster and make room for new ones.": "Die Stadt ist voll. Schalte den Busdienst frei, damit Gäste schneller vorankommen und Platz für neue machen.",
+    "The town is full of tourists. Guides, new sights and stars make room for more.": "Die Stadt ist voll. Guides, neue Sehenswürdigkeiten und Sterne schaffen Platz für mehr Gäste.",
+    "Long queues at %s: tourists skip it or give up. Upgrade it so more can enter at once.": "Lange Schlange bei %s: Touristen lassen es aus oder geben auf. Baue es für mehr Kapazität aus.",
+    "Tourists spend a lot of their stay walking. A bus service gets them through town faster.": "Touristen sind lange zu Fuß unterwegs. Ein Busdienst bringt sie viel schneller durch die Stadt.",
+    "Things run smoothly. More public interest and more transport bring more tourists.": "Alles läuft rund. Mehr öffentliches Interesse und besserer Verkehr bringen noch mehr Touristen.",
+    "Per tourist": "Pro Tourist",
+    "+%s per tourist": "+%s pro Tourist",
+    ", +%d capacity": ", +%d Kapazität",
+    "%d/%d inside · %d waiting · %s visits": "%d/%d drin · %d warten · %s Besuche",
+    "%d/%d visitors · %s visits": "%d/%d Besucher · %s Besuche"
   },
   "world": {
     "queue": [
@@ -160,13 +203,35 @@
   },
   "cities": {
     "rome": {
-      "transit": {"termini": {"name": "Roma Termini", "text": "Züge bringen Gäste aus ganz Italien."}, "airport": {"name": "Flughafen Fiumicino", "text": "Flugzeuge bringen Gäste aus aller Welt."}, "parking": {"name": "Tiefgarage", "text": "Gäste stellen ihr Auto unter der Stadt ab."}},
+      "transit": {
+        "termini": {
+          "name": "Roma Termini",
+          "text": "Züge bringen Gäste aus ganz Italien."
+        },
+        "airport": {
+          "name": "Flughafen Fiumicino",
+          "text": "Flugzeuge bringen Gäste aus aller Welt."
+        },
+        "parking": {
+          "name": "Tiefgarage",
+          "text": "Gäste stellen ihr Auto unter der Stadt ab."
+        }
+      },
       "name": "Rom",
       "country": "Italien",
       "tagline": "Kopfsteinpflaster wird verlegt",
       "text": "Brunnen, Foren und eine sehr große Arena.",
-      "stages": ["Ruine", "Ausgebessert", "Restauriert", "Prachtvoll", "Kaiserlich"],
-      "vip": { "name": "der Kaiser", "cap": "Der Kaiser" },
+      "stages": [
+        "Ruine",
+        "Ausgebessert",
+        "Restauriert",
+        "Prachtvoll",
+        "Kaiserlich"
+      ],
+      "vip": {
+        "name": "der Kaiser",
+        "cap": "Der Kaiser"
+      },
       "guides": [
         "Ich brauche eine Gehaltserhöhung...",
         "Hier entlang, bitte!",
@@ -188,23 +253,68 @@
         "Foto, bitte?"
       ],
       "sites": {
-        "trevi": { "name": "Trevibrunnen", "fact": "Wirf eine Münze hinein und komm nach Rom zurück." },
-        "steps": { "name": "Spanische Treppe", "fact": "135 Stufen und kein Grund zur Eile." },
-        "pantheon": { "name": "Pantheon", "fact": "Das Loch im Dach ist Absicht." },
-        "forum": { "name": "Forum Romanum", "fact": "Politik, Märkte und Tratsch seit 600 v. Chr." },
-        "colosseum": { "name": "Kolosseum", "fact": "Fünfzigtausend Plätze, kein schlechter Blick." },
-        "castel": { "name": "Engelsburg", "fact": "Grabmal, Festung, Gefängnis, Museum." },
-        "circus": { "name": "Circus Maximus", "fact": "Sieben Runden. Achtung bei den Wendepunkten." },
-        "peter": { "name": "Petersdom", "fact": "Die Kuppel brauchte 120 Jahre. Deine geht schneller." }
+        "trevi": {
+          "name": "Trevibrunnen",
+          "fact": "Wirf eine Münze hinein und komm nach Rom zurück."
+        },
+        "steps": {
+          "name": "Spanische Treppe",
+          "fact": "135 Stufen und kein Grund zur Eile."
+        },
+        "pantheon": {
+          "name": "Pantheon",
+          "fact": "Das Loch im Dach ist Absicht."
+        },
+        "forum": {
+          "name": "Forum Romanum",
+          "fact": "Politik, Märkte und Tratsch seit 600 v. Chr."
+        },
+        "colosseum": {
+          "name": "Kolosseum",
+          "fact": "Fünfzigtausend Plätze, kein schlechter Blick."
+        },
+        "castel": {
+          "name": "Engelsburg",
+          "fact": "Grabmal, Festung, Gefängnis, Museum."
+        },
+        "circus": {
+          "name": "Circus Maximus",
+          "fact": "Sieben Runden. Achtung bei den Wendepunkten."
+        },
+        "peter": {
+          "name": "Petersdom",
+          "fact": "Die Kuppel brauchte 120 Jahre. Deine geht schneller."
+        }
       },
       "projects": {
-        "gelato": { "name": "Eiswagen", "text": "Wagen an jeder Ecke." },
-        "lights": { "name": "Cafés und Lichterketten", "text": "Terrassentische entlang der Hauptstraße." },
-        "vespa": { "name": "Vespa-Verleih", "text": "Roller summen durch die Gassen." },
-        "signals": { "name": "Ampeln", "text": "Ampeln regeln jede Kreuzung für Autos und Fußgänger." },
-        "bus": { "name": "Busverkehr", "text": "Busse bringen Gäste zu Haltestellen an jeder Sehenswürdigkeit." },
-        "boats": { "name": "Tiber-Boote", "text": "Flussfahrten zwischen den Brücken." },
-        "balloon": { "name": "Ballonfahrten", "text": "Heißluftballons über den Dächern." }
+        "gelato": {
+          "name": "Eiswagen",
+          "text": "Wagen an jeder Ecke."
+        },
+        "lights": {
+          "name": "Cafés und Lichterketten",
+          "text": "Terrassentische entlang der Hauptstraße."
+        },
+        "vespa": {
+          "name": "Vespa-Verleih",
+          "text": "Roller summen durch die Gassen."
+        },
+        "signals": {
+          "name": "Ampeln",
+          "text": "Ampeln regeln jede Kreuzung für Autos und Fußgänger."
+        },
+        "bus": {
+          "name": "Busverkehr",
+          "text": "Busse bringen Gäste zu Haltestellen an jeder Sehenswürdigkeit."
+        },
+        "boats": {
+          "name": "Tiber-Boote",
+          "text": "Flussfahrten zwischen den Brücken."
+        },
+        "balloon": {
+          "name": "Ballonfahrten",
+          "text": "Heißluftballons über den Dächern."
+        }
       },
       "goals": {
         "Raise the Trevi Fountain to level 10": "Bringe den Trevibrunnen auf Stufe 10",
@@ -229,13 +339,35 @@
       }
     },
     "paris": {
-      "transit": {"parking": {"name": "Tiefgarage", "text": "Gäste stellen ihr Auto unter der Stadt ab."}},
+      "transit": {
+        "parking": {
+          "name": "Tiefgarage",
+          "text": "Gäste stellen ihr Auto unter der Stadt ab."
+        },
+        "termini": {
+          "name": "Hauptbahnhof",
+          "text": "Züge bringen Gäste aus dem ganzen Land."
+        },
+        "airport": {
+          "name": "Internationaler Flughafen",
+          "text": "Flüge bringen Besucher aus aller Welt."
+        }
+      },
       "name": "Paris",
       "country": "Frankreich",
       "tagline": "Croissants werden aufgewärmt",
       "text": "Prachtboulevards und ein berühmter Turm.",
-      "stages": ["Alt", "Ausgebessert", "Restauriert", "Prachtvoll", "Königlich"],
-      "vip": { "name": "die Kaiserin", "cap": "Die Kaiserin" },
+      "stages": [
+        "Alt",
+        "Ausgebessert",
+        "Restauriert",
+        "Prachtvoll",
+        "Königlich"
+      ],
+      "vip": {
+        "name": "die Kaiserin",
+        "cap": "Die Kaiserin"
+      },
       "guides": [
         "Par ici, bitte!",
         "Nicht anfassen!",
@@ -256,20 +388,56 @@
         "Foto, bitte?"
       ],
       "sites": {
-        "moulin": { "name": "Moulin Rouge", "fact": "Die Flügel mahlen schon lange kein Mehl mehr." },
-        "arc": { "name": "Triumphbogen", "fact": "Zwölf Alleen treffen sich hier. Niemand hat Vorfahrt." },
-        "dame": { "name": "Notre-Dame", "fact": "Die Wasserspeier sind Regenrohre mit Ambitionen." },
-        "louvre": { "name": "Louvre", "fact": "Alles anzusehen würde hundert Tage dauern." },
-        "eiffel": { "name": "Eiffelturm", "fact": "Er sollte eigentlich nur zwanzig Jahre stehen." }
+        "moulin": {
+          "name": "Moulin Rouge",
+          "fact": "Die Flügel mahlen schon lange kein Mehl mehr."
+        },
+        "arc": {
+          "name": "Triumphbogen",
+          "fact": "Zwölf Alleen treffen sich hier. Niemand hat Vorfahrt."
+        },
+        "dame": {
+          "name": "Notre-Dame",
+          "fact": "Die Wasserspeier sind Regenrohre mit Ambitionen."
+        },
+        "louvre": {
+          "name": "Louvre",
+          "fact": "Alles anzusehen würde hundert Tage dauern."
+        },
+        "eiffel": {
+          "name": "Eiffelturm",
+          "fact": "Er sollte eigentlich nur zwanzig Jahre stehen."
+        }
       },
       "projects": {
-        "gelato": { "name": "Crêpe-Stände", "text": "Warme Crêpes an jeder Schlange." },
-        "lights": { "name": "Cafés und Lichterketten", "text": "Die Stadt der Lichter macht ihrem Namen Ehre." },
-        "vespa": { "name": "Roller-Verleih", "text": "Roller sausen die Boulevards entlang." },
-        "signals": { "name": "Ampeln", "text": "Ampeln regeln jede Kreuzung für Autos und Fußgänger." },
-        "bus": { "name": "Busverkehr", "text": "Busse bringen Gäste zu Haltestellen an jeder Sehenswürdigkeit." },
-        "boats": { "name": "Seine-Fahrten", "text": "Glasboote gleiten zwischen den Brücken." },
-        "balloon": { "name": "Ballonfahrten", "text": "Wo der Heißluftballon erfunden wurde." }
+        "gelato": {
+          "name": "Crêpe-Stände",
+          "text": "Warme Crêpes an jeder Schlange."
+        },
+        "lights": {
+          "name": "Cafés und Lichterketten",
+          "text": "Die Stadt der Lichter macht ihrem Namen Ehre."
+        },
+        "vespa": {
+          "name": "Roller-Verleih",
+          "text": "Roller sausen die Boulevards entlang."
+        },
+        "signals": {
+          "name": "Ampeln",
+          "text": "Ampeln regeln jede Kreuzung für Autos und Fußgänger."
+        },
+        "bus": {
+          "name": "Busverkehr",
+          "text": "Busse bringen Gäste zu Haltestellen an jeder Sehenswürdigkeit."
+        },
+        "boats": {
+          "name": "Seine-Fahrten",
+          "text": "Glasboote gleiten zwischen den Brücken."
+        },
+        "balloon": {
+          "name": "Ballonfahrten",
+          "text": "Wo der Heißluftballon erfunden wurde."
+        }
       },
       "goals": {
         "Raise the Moulin Rouge to level 10": "Bringe das Moulin Rouge auf Stufe 10",
@@ -291,13 +459,35 @@
       }
     },
     "kyoto": {
-      "transit": {"parking": {"name": "Tiefgarage", "text": "Gäste stellen ihr Auto unter der Stadt ab."}},
+      "transit": {
+        "parking": {
+          "name": "Tiefgarage",
+          "text": "Gäste stellen ihr Auto unter der Stadt ab."
+        },
+        "termini": {
+          "name": "Hauptbahnhof",
+          "text": "Züge bringen Gäste aus dem ganzen Land."
+        },
+        "airport": {
+          "name": "Internationaler Flughafen",
+          "text": "Flüge bringen Besucher aus aller Welt."
+        }
+      },
       "name": "Kyoto",
       "country": "Japan",
       "tagline": "Der Kies wird geharkt",
       "text": "Tempel und Blüten unter einem schneebedeckten Gipfel.",
-      "stages": ["Überwuchert", "Ausgebessert", "Restauriert", "Prachtvoll", "Kaiserlich"],
-      "vip": { "name": "der Shogun", "cap": "Der Shogun" },
+      "stages": [
+        "Überwuchert",
+        "Ausgebessert",
+        "Restauriert",
+        "Prachtvoll",
+        "Kaiserlich"
+      ],
+      "vip": {
+        "name": "der Shogun",
+        "cap": "Der Shogun"
+      },
       "guides": [
         "Hier entlang, bitte!",
         "Schuhe aus, bitte!",
@@ -318,20 +508,56 @@
         "Foto, bitte?"
       ],
       "sites": {
-        "inari": { "name": "Torii-Tore", "fact": "Zehntausend Tore, plus minus ein Fuchs." },
-        "zen": { "name": "Zen-Garten", "fact": "Fünfzehn Steine. Man sieht immer nur vierzehn." },
-        "kinkaku": { "name": "Goldener Pavillon", "fact": "Echtes Blattgold, dünner als ein Atemzug." },
-        "pagoda": { "name": "Fünfstöckige Pagode", "fact": "Sie schwankt bei Erdbeben – genau das rettet sie." },
-        "castle": { "name": "Burg Nijo", "fact": "Die Böden zwitschern, damit kein Ninja durchkommt." }
+        "inari": {
+          "name": "Torii-Tore",
+          "fact": "Zehntausend Tore, plus minus ein Fuchs."
+        },
+        "zen": {
+          "name": "Zen-Garten",
+          "fact": "Fünfzehn Steine. Man sieht immer nur vierzehn."
+        },
+        "kinkaku": {
+          "name": "Goldener Pavillon",
+          "fact": "Echtes Blattgold, dünner als ein Atemzug."
+        },
+        "pagoda": {
+          "name": "Fünfstöckige Pagode",
+          "fact": "Sie schwankt bei Erdbeben – genau das rettet sie."
+        },
+        "castle": {
+          "name": "Burg Nijo",
+          "fact": "Die Böden zwitschern, damit kein Ninja durchkommt."
+        }
       },
       "projects": {
-        "gelato": { "name": "Mochi-Stände", "text": "Weiche Reisküchlein an jeder Schlange." },
-        "lights": { "name": "Laternen und Teehäuser", "text": "Matcha unter Papierlaternen." },
-        "vespa": { "name": "Roller-Verleih", "text": "Roller brummen durch die alten Gassen." },
-        "signals": { "name": "Ampeln", "text": "Ampeln regeln jede Kreuzung für Autos und Fußgänger." },
-        "bus": { "name": "Busverkehr", "text": "Busse bringen Gäste zu Haltestellen an jeder Sehenswürdigkeit." },
-        "boats": { "name": "Flussboote", "text": "Laternenboote gleiten an den Blüten vorbei." },
-        "balloon": { "name": "Ballonfahrten", "text": "Schwebe über den Tempeldächern." }
+        "gelato": {
+          "name": "Mochi-Stände",
+          "text": "Weiche Reisküchlein an jeder Schlange."
+        },
+        "lights": {
+          "name": "Laternen und Teehäuser",
+          "text": "Matcha unter Papierlaternen."
+        },
+        "vespa": {
+          "name": "Roller-Verleih",
+          "text": "Roller brummen durch die alten Gassen."
+        },
+        "signals": {
+          "name": "Ampeln",
+          "text": "Ampeln regeln jede Kreuzung für Autos und Fußgänger."
+        },
+        "bus": {
+          "name": "Busverkehr",
+          "text": "Busse bringen Gäste zu Haltestellen an jeder Sehenswürdigkeit."
+        },
+        "boats": {
+          "name": "Flussboote",
+          "text": "Laternenboote gleiten an den Blüten vorbei."
+        },
+        "balloon": {
+          "name": "Ballonfahrten",
+          "text": "Schwebe über den Tempeldächern."
+        }
       },
       "goals": {
         "Raise the Torii Gates to level 10": "Bringe die Torii-Tore auf Stufe 10",
@@ -353,13 +579,35 @@
       }
     },
     "cairo": {
-      "transit": {"parking": {"name": "Tiefgarage", "text": "Gäste stellen ihr Auto unter der Stadt ab."}},
+      "transit": {
+        "parking": {
+          "name": "Tiefgarage",
+          "text": "Gäste stellen ihr Auto unter der Stadt ab."
+        },
+        "termini": {
+          "name": "Hauptbahnhof",
+          "text": "Züge bringen Gäste aus dem ganzen Land."
+        },
+        "airport": {
+          "name": "Internationaler Flughafen",
+          "text": "Flüge bringen Besucher aus aller Welt."
+        }
+      },
       "name": "Kairo",
       "country": "Ägypten",
       "tagline": "Der Sand wird gefegt",
       "text": "Wüstenwunder am Ufer des Nils.",
-      "stages": ["Verschüttet", "Ausgegraben", "Restauriert", "Prachtvoll", "Golden"],
-      "vip": { "name": "der Pharao", "cap": "Der Pharao" },
+      "stages": [
+        "Verschüttet",
+        "Ausgegraben",
+        "Restauriert",
+        "Prachtvoll",
+        "Golden"
+      ],
+      "vip": {
+        "name": "der Pharao",
+        "cap": "Der Pharao"
+      },
       "guides": [
         "Hier entlang, habibi!",
         "Nicht klettern!",
@@ -380,20 +628,56 @@
         "Foto, bitte?"
       ],
       "sites": {
-        "sphinx": { "name": "Große Sphinx", "fact": "Niemand verrät, was mit der Nase passiert ist." },
-        "khan": { "name": "Chan el-Chalili", "fact": "Der erste Preis ist nur ein Gesprächseinstieg." },
-        "simbel": { "name": "Abu Simbel", "fact": "Block für Block bergauf versetzt, um trocken zu bleiben." },
-        "citadel": { "name": "Zitadelle von Saladin", "fact": "Der schönste Sonnenuntergang der Stadt, Wachen inklusive." },
-        "giza": { "name": "Große Pyramiden", "fact": "Zwei Millionen Blöcke und keine einzige Bauanleitung." }
+        "sphinx": {
+          "name": "Große Sphinx",
+          "fact": "Niemand verrät, was mit der Nase passiert ist."
+        },
+        "khan": {
+          "name": "Chan el-Chalili",
+          "fact": "Der erste Preis ist nur ein Gesprächseinstieg."
+        },
+        "simbel": {
+          "name": "Abu Simbel",
+          "fact": "Block für Block bergauf versetzt, um trocken zu bleiben."
+        },
+        "citadel": {
+          "name": "Zitadelle von Saladin",
+          "fact": "Der schönste Sonnenuntergang der Stadt, Wachen inklusive."
+        },
+        "giza": {
+          "name": "Große Pyramiden",
+          "fact": "Zwei Millionen Blöcke und keine einzige Bauanleitung."
+        }
       },
       "projects": {
-        "gelato": { "name": "Saftstände", "text": "Mango und Zuckerrohr auf Eis." },
-        "lights": { "name": "Laternen und Teehäuser", "text": "Minztee unter leuchtenden Lampen." },
-        "vespa": { "name": "Roller-Verleih", "text": "Roller schlängeln sich durch den Basar." },
-        "signals": { "name": "Ampeln", "text": "Ampeln regeln jede Kreuzung für Autos und Fußgänger." },
-        "bus": { "name": "Busverkehr", "text": "Busse bringen Gäste zu Haltestellen an jeder Sehenswürdigkeit." },
-        "boats": { "name": "Nil-Feluken", "text": "Weiße Segel treiben über den Fluss." },
-        "balloon": { "name": "Ballonfahrten", "text": "Sonnenaufgangsflug über die Pyramiden." }
+        "gelato": {
+          "name": "Saftstände",
+          "text": "Mango und Zuckerrohr auf Eis."
+        },
+        "lights": {
+          "name": "Laternen und Teehäuser",
+          "text": "Minztee unter leuchtenden Lampen."
+        },
+        "vespa": {
+          "name": "Roller-Verleih",
+          "text": "Roller schlängeln sich durch den Basar."
+        },
+        "signals": {
+          "name": "Ampeln",
+          "text": "Ampeln regeln jede Kreuzung für Autos und Fußgänger."
+        },
+        "bus": {
+          "name": "Busverkehr",
+          "text": "Busse bringen Gäste zu Haltestellen an jeder Sehenswürdigkeit."
+        },
+        "boats": {
+          "name": "Nil-Feluken",
+          "text": "Weiße Segel treiben über den Fluss."
+        },
+        "balloon": {
+          "name": "Ballonfahrten",
+          "text": "Sonnenaufgangsflug über die Pyramiden."
+        }
       },
       "goals": {
         "Raise the Great Sphinx to level 10": "Bringe die Große Sphinx auf Stufe 10",
