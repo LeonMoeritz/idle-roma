@@ -52,7 +52,8 @@ function buildTermini(k, s) {
     k.slab(trBlob(-5.5, 4.8, 3.4, 2.2, 9, 43, 0.22), 0.056, 0, '#d6bc8e');
     k.slab(trBlob(6.2, 3.8, 2.8, 2.1, 8, 44, 0.22), 0.056, 0, '#cfb282');
     k.ao = true;
-    k.rubble(-7, 3, 3, 9, C.trav); k.rubble(7, -2, 3, 8, C.travDark); buildScaffold(k, 0);
+    /* rubble and scaffold stand in the clearing between the street fence and where the tracks begin (z < 0.6) */
+    k.rubble(-7, 5.4, 2.6, 9, C.trav); k.rubble(7, 5, 2.4, 8, C.travDark); k.at(0, 0, 5.2, 0, () => buildScaffold(k, 0));
     for (const x of [-11.4, -5.7, 0, 5.7, 11.4]) k.box(x, 0, 9.6, 0.2, 1, 0.2, C.wood);
     for (const y of [0.35, 0.75]) k.box(0, y, 9.6, 23, 0.14, 0.1, y > 0.5 ? C.red : C.white);
     return;
