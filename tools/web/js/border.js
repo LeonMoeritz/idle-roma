@@ -127,7 +127,7 @@ function buildClosed(k, l) {
 function buildBorder(k, l, s) {
   const f = fenceOf(l), B = BORDERS[PLOTS[l.id].tone || 'warm'], Y = 0.11; let n = 0;
   for (const q of f.runs) for (let i = 0; i < q.length - 1; i++) {
-    if (l.mount && q[i][1] < -3 && q[i + 1][1] < -3) continue;      // open towards the mountain
+    if ((l.mount || l.hill) && q[i][1] < -3 && q[i + 1][1] < -3) continue;      // open towards the mountain
     const [ax, az] = q[i], [bx, bz] = q[i + 1], L = Math.hypot(bx - ax, bz - az), ry = -Math.atan2(bz - az, bx - ax);
     k.at((ax + bx) / 2, Y, (az + bz) / 2, ry, () => B.panel(k, L, s)); if (i) k.at(ax, Y, az, ry, () => B.post(k, s, n++));
   }

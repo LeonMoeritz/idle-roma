@@ -102,6 +102,9 @@
     "Opens at %d stars. You have %d.": "Öffnet ab %d Sternen. Du hast %d.",
     "You are here": "Du bist hier",
     "Travel": "Reisen",
+    "Back": "Zurück",
+    "Cities": "Städte",
+    "Opens at %d stars": "Öffnet mit %d Sternen",
     "%d more star": "Noch %d Stern",
     "%d more stars": "Noch %d Sterne",
     "+%s bank notes": "+%s Geldscheine",
@@ -495,6 +498,14 @@
         "ski": {
           "name": "Skipiste",
           "fact": "Die letzte Abfahrt endet an der Hütte. Immer."
+        },
+        "stollen": {
+          "name": "Heilstollen",
+          "fact": "Bergleute suchten hier Gold. Sie fanden warme Luft."
+        },
+        "steg": {
+          "name": "Hängebrücke",
+          "fact": "140 Meter lang und einen Schritt breit."
         }
       },
       "projects": {
@@ -542,7 +553,13 @@
         "Raise the Ski Slope to level 50": "Bringe die Skipiste auf Stufe 50",
         "Make 3 attractions Imperial": "Mache 3 Attraktionen kaiserlich",
         "Raise Haus Hirt to level 25": "Bringe das Haus Hirt auf Stufe 25",
-        "Give the Gastein Waterfall 5 stars": "Gib dem Gasteiner Wasserfall 5 Sterne"
+        "Give the Gastein Waterfall 5 stars": "Gib dem Gasteiner Wasserfall 5 Sterne",
+        "Open the Healing Tunnel": "Eröffne den Heilstollen",
+        "Raise the Healing Tunnel to level 25": "Bringe den Heilstollen auf Stufe 25",
+        "Raise the Healing Tunnel to level 100": "Bringe den Heilstollen auf Stufe 100",
+        "Open the Suspension Bridge": "Eröffne die Hängebrücke",
+        "Raise the Suspension Bridge to level 50": "Bringe die Hängebrücke auf Stufe 50",
+        "Raise the Suspension Bridge to level 100": "Bringe die Hängebrücke auf Stufe 100"
       }
     },
     "kyoto": {

@@ -2,8 +2,8 @@
    and height, with wings that close off courtyards behind them. Looks: plaster in cream, ochre and Pompeian red over
    a dark red base, low tiled roofs, timber balconies, cloth awnings over the shops. */
 const BLOCK_LOOK = {
-  walls: ['#f8ecd2', '#f8ecd2', '#f3dcae', '#efc98c', '#e9b26c', '#e8936c', '#d9705a', '#f5e2c0', '#f0cfa0'], base: ['#a5402f', '#a5402f', '#b8573c', '#8f6a4c', '#c08d58'],
-  roofs: [['#d9693c', '#cf5f35'], ['#cc5d36', '#c25530'], ['#e07a48', '#d66f3f'], ['#c4603f', '#ba5838']], shutters: ['#3f7f62', '#2f6f7a', '#8a4a35', '#5c7f45', '#7a5238'], cloth: ['#c8362f', '#e8b23c', '#f7efe0', '#3d7f8a', '#d9703a']
+  walls: ['#f8ecd2', '#f8ecd2', '#f3dcae', '#efc98c', '#e9b26c', '#e8936c', '#d9705a', '#f5e2c0', '#f0cfa0'], base: ['#a9624c', '#b07a5a', '#b8795a', '#8f6a4c', '#c08d58'], ridge: '#b96a4a',
+  roofs: [['#e58a5a', '#dc8253'], ['#d6714a', '#cd6a44'], ['#efb273', '#e7a96a'], ['#c9654c', '#c05f47'], ['#eba27a', '#e39a72'], ['#e39a5c', '#da9154']], shutters: ['#3f7f62', '#2f6f7a', '#8a4a35', '#5c7f45', '#7a5238'], cloth: ['#c8362f', '#e8b23c', '#f7efe0', '#3d7f8a', '#d9703a']
 };
 function buildBlocks(o) {
   const { R, town, used, cell, mark, markDisc, markBox, inRiver, free, veils, atDoor } = o, L = BLOCK_LOOK, FH = 1.55, FRONT = 4, pick = (a) => a[Math.floor(R() * a.length)], homes = [], zones = new Map(); let houses = 0, seen = 0;
@@ -47,12 +47,12 @@ function buildBlocks(o) {
     /* tiled roof: strips from the eaves to the ridge, hipped where the row ends */
     const over = 0.32 / d, hip = Math.min(0.42, rh * 1.15 / w), i0 = s.start ? hip : 0, i1 = s.end ? hip : 0, u0 = s.start ? -0.28 / w : 0, u1 = s.end ? 1 + 0.28 / w : 1, n = Math.max(3, Math.round(w / 0.75)), yE = h - 0.06, yR = h + rh, cl = (t) => Math.max(i0, Math.min(1 - i1, t));
     for (const [v0, sg] of [[-over, 0], [1 + over, 1]]) for (let i = 0; i < n; i++) { const p = u0 + (u1 - u0) * i / n, q = u0 + (u1 - u0) * (i + 1) / n; k.quad(P(at(p, v0), yE), P(at(q, v0), yE), P(at(cl(q), 0.5), yR), P(at(cl(p), 0.5), yR), rc[(i + sg) % 2]); }
-    const eave = (A, B) => { const q = face(A, B); q.put(q.len / 2, yE - 0.14, yE + 0.01, q.len, 0, C.terraDark); }; eave(at(u0, -over), at(u1, -over)); eave(at(u0, 1 + over), at(u1, 1 + over));
+    const eave = (A, B) => { const q = face(A, B); q.put(q.len / 2, yE - 0.14, yE + 0.01, q.len, 0, L.ridge); }; eave(at(u0, -over), at(u1, -over)); eave(at(u0, 1 + over), at(u1, 1 + over));
     for (const [on, u, r] of [[s.start, u0, i0], [s.end, u1, 1 - i1]]) {
       if (on) { const A = at(u, -over), B = at(u, 1 + over), m = at(u, 0.5), M = at(r, 0.5); eave(A, B); for (const [p, q, col] of [[A, m, rc[0]], [m, B, rc[1]]]) { const up = (M[1] - p[1]) * (q[0] - p[0]) - (M[0] - p[0]) * (q[1] - p[1]); k.raw(up > 0 ? [...P(p, yE), ...P(M, yR), ...P(q, yE)] : [...P(p, yE), ...P(q, yE), ...P(M, yR)], col); } }
       else { const A = at(u, 0), B = at(u, 1), M = at(u, 0.5), out = -(B[1] - A[1]) * (M[0] - c[0]) + (B[0] - A[0]) * (M[1] - c[1]) >= 0; k.raw(out ? [...P(A, h), ...P(B, h), ...P(M, yR - 0.03)] : [...P(B, h), ...P(A, h), ...P(M, yR - 0.03)], wall); }
     }
-    k.beam(P(at(i0, 0.5), yR), P(at(1 - i1, 0.5), yR), 0.2, C.terraDark); if (R() < 0.45) { const [x, z] = at(0.3 + R() * 0.4, 0.68); k.box(x, h + rh * 0.4, z, 0.38, rh * 0.6 + 0.45, 0.38, s.trim); k.box(x, h + rh + 0.42, z, 0.5, 0.1, 0.5, C.terraDark); }
+    k.beam(P(at(i0, 0.5), yR), P(at(1 - i1, 0.5), yR), 0.2, L.ridge); if (R() < 0.45) { const [x, z] = at(0.3 + R() * 0.4, 0.68); k.box(x, h + rh * 0.4, z, 0.38, rh * 0.6 + 0.45, 0.38, s.trim); k.box(x, h + rh + 0.42, z, 0.5, 0.1, 0.5, C.terraDark); }
   }
   const style = () => ({ wall: pick(L.walls), base: pick(L.base), roof: pick(L.roofs), shutter: pick(L.shutters), cloth: pick(L.cloth), trim: '#fdf3df' });
 
@@ -103,6 +103,7 @@ function buildBlocks(o) {
     if (long < 2.4) continue; const len = Math.min(long, 3.2 + R() * 3.2), at = (u, t) => point(v.d0 + w * (left + half * t), s * (off - 0.35 + (len + 0.35) * u)), [x, z] = at(0.5, 0.5); if (veils(x, z, 6)) continue;
     house(kitAt(x, z), at, len, w * half, Math.max(1, fl - 1) * FH + 0.15 + R() * 0.2, Object.assign(style(), { front: true, back: true, start: false, end: true, shop: false, balcony: R() < 0.2 })); houses++; for (let a = 0; a <= 1.001; a += 0.4 / len) for (let b = 0; b <= 1.001; b += 0.15) mark(...at(a, b));
   }
+  if (o.spots) fillTown(o.spots, kitAt, o);   // gardens, markets and tables first, courtyards in what is left
   /* ---- the courtyards: paving, wells, washing lines and vines ---- */
   let yards = 0; for (let i = 0; i < 2600 && yards < 90; i++) {
     const x = MAP.x + (R() - 0.5) * 2 * MAP.a, z = (R() - 0.5) * 2 * MAP.b, d = Streets.nearest(x, z).d; if (d < 8 || d > 19 || edgeOf(x, z) > 0.93 || !free(x, z, 3, 3)) continue; const k = kitAt(x, z), t = yards++ % 4; markDisc(x, z, 1.7);

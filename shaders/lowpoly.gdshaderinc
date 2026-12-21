@@ -94,11 +94,11 @@ varying vec3 lit;   // how much light falls on it apart from the sun, per channe
 
 vec3 encode(vec3 v) { return pow(max(v, vec3(0.0)), vec3(1.0 / 2.2)); }
 
-// Glitter on water: little diamonds that flash up and fade (1 = on), seeded per cell of a turned grid.
+// Glitter on water: a few small, soft diamonds that flash up and fade (1 = on), seeded per cell of a turned grid.
 float glitter(vec2 xz, float t) {
 	vec2 q = mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071)) * xz * 1.6, cell = floor(q), f = fract(q) - 0.5;
-	float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453), life = fract(t * (0.35 + 0.4 * h) + h * 17.0);
-	float size = step(0.55, h) * smoothstep(0.0, 0.12, life) * (1.0 - smoothstep(0.12, 0.45, life)) * 0.32;
+	float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453), life = fract(t * (0.16 + 0.16 * h) + h * 17.0);
+	float size = step(0.86, h) * smoothstep(0.0, 0.12, life) * (1.0 - smoothstep(0.12, 0.45, life)) * 0.22;
 	return 1.0 - step(size, abs(f.x) + abs(f.y));
 }
 
@@ -178,8 +178,8 @@ void light() {
 #else
 	DIFFUSE_LIGHT += sun;
 #endif
-	if (wet > 0.5) {   // glitter: little diamonds that flash up and fade, thickest where the water mirrors the sun
+	if (wet > 0.5) {   // glitter: a few small, soft diamonds that flash up and fade, thickest where the water mirrors the sun
 		float band = pow(max(0.0, dot(NORMAL, normalize(LIGHT + VIEW))), 6.0) * mix(1.0, ATTENUATION, shade) * cloud_shade();
-		SPECULAR_LIGHT += glitter(at.xz, g_time) * 2.2 * mix(1.0, 0.4, g_night) * band * LIGHT_COLOR;   // the moon glitters more softly
+		SPECULAR_LIGHT += glitter(at.xz, g_time) * 0.8 * band * LIGHT_COLOR;
 	}
 }

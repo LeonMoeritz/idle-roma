@@ -181,15 +181,40 @@ function cairoPlan() {
   };
 }
 
-const CAIRO_WALLS = ['#f3d49a', '#e8bb7c', '#f9e4ba', '#e0a56e', '#f5e6c8', '#ecc59e', '#dfb184'];
+const CAIRO_WALLS = ['#f3d8a6', '#e6b98a', '#faecce', '#dd9f78', '#f7ead2', '#efc8a8', '#d9ac86'];
+/* Cairo: high white sun, dust in the air, copper evenings. Same columns as SKY in night.js. */
+const CAIRO_LIGHT = (() => { const N = ['#93a8ff', 0.5, '#7688e0', '#332c5c', 0.95, '#141d44', 1, 1], D = ['#fff0c8', 3.0, '#c8dcff', '#f8c890', 1.6, '#ffffff', 0, 0]; return { sun: [-0.55, 1, 0.56], sky: [
+  [0, ...N], [4.7, ...N], [6, '#ffab8c', 1.05, '#b3aee8', '#80607f', 1.2, '#cf9fb2', 0.75, 0.5], [7.4, '#ffd8a0', 2.6, '#d4dcff', '#f4b880', 1.52, '#ffe6c4', 0.4, 0], [9.2, ...D], [16, ...D],
+  [17.6, '#ffc470', 3.3, '#d0c6ec', '#f4ae70', 1.48, '#ffd9a4', 0.45, 0], [18.6, '#ffb468', 3.2, '#ccbee0', '#eca068', 1.36, '#ffcc98', 0.55, 0.08], [19.5, '#ff7650', 1.35, '#a894dc', '#925a74', 1.12, '#cf8a90', 0.85, 0.55], [20.6, ...N], [24, ...N]] }; })();
+/* What fills the open ground, see places.js */
+const CAIRO_SPOTS = [
+  /* camels resting beside a tent */
+  { n: 5, w: 7, d: 5, gap: 34, make(k, r) { const c = CLOTH[Math.floor(r() * 5)]; k.box(-1.5, 0.02, -0.6, 3.2, 0.06, 2.6, '#c8503c'); k.box(-1.5, 0.05, -0.6, 2.6, 0.06, 2, '#e8b25a'); for (const a of [-2.9, -0.1]) for (const b of [-1.7, 0.5]) k.cyl(a, 0.05, b, 0.05, 0.05, b > 0 ? 1.7 : 2, 5, EG.wood); for (let i = 0; i < 6; i++) k.box(-2.9 + (i + 0.5) * 0.5, 1.9, -0.6, 0.5, 0.07, 2.5, i % 2 ? '#fff3dc' : c, { rx: 0.13 }); camel(k, 1.9, -0.1, -0.8, 0.85, 0.5, c); camel(k, 2.2, -0.1, 1.3, 0.8, -0.4, CLOTH[2]); k.cyl(-1.5, 0.1, -0.6, 0.45, 0.45, 0.25, 8, '#d9a441'); } },
+  /* a palm garden with a water basin */
+  { n: 12, w: 6.2, d: 5.4, gap: 20, tall: true, make(k, r) { BED(k, 6.2, 5.4, '#a3c258', '#e9c88e'); k.box(0, 0.08, 0, 2.6, 0.26, 1.7, EG.stoneL); k.lit(0.1, () => k.box(0, 0.32, 0, 2.2, 0.06, 1.3, '#3fa9c4')); for (const [x, z] of [[-2, -1.5], [2.1, -1.4], [-2.1, 1.4]]) k.palm(x, z, 0.75 + r() * 0.15, 0.1); k.bush(2, 1.4, 0.8, 0.1, '#e87f9c'); } },
+  SPOT.market(14, 18, ['#cf4a33', '#2fa8b8', '#8a4a96', '#e0962e'], ['#e0962e', '#c8402e', '#f0cf5a', '#7f9f4a']),
+  SPOT.tables(14, 17, '#d2a06a', ['#2f8f9e', '#cf4a33', '#fff3dc', '#e0a23a'], { top: '#e8c47a', pot: '#e87f9c' }),
+  /* green beds along little channels */
+  SPOT.plot(16, 14, '#a5764a', '#dfb87c', ['#6fae3f', '#8fbf4a', '#5f9a3a', '#a4c95a']),
+  /* carpets hung out over poles */
+  { n: 12, w: 4.4, d: 2.4, gap: 18, make(k, r) { for (const x of [-1.9, 1.9]) k.cyl(x, 0.05, 0, 0.06, 0.07, 1.9, 5, EG.wood); k.beam([-1.9, 1.85, 0], [1.9, 1.85, 0], 0.09, EG.wood); for (let i = 0; i < 3; i++) { const x = -1.2 + i * 1.2, c = CLOTH[Math.floor(r() * 5)]; k.wave(0.012, () => { k.box(x, 0.6, 0, 0.95, 1.25, 0.07, c); k.box(x, 0.85, 0, 0.6, 0.72, 0.11, '#fbe6bc'); k.box(x, 1.02, 0, 0.3, 0.36, 0.15, c); }); } } },
+  /* a potter's yard */
+  { n: 10, w: 3.6, d: 2.6, gap: 20, make(k, r) { k.box(0, 0.02, 0, 3.4, 0.07, 2.4, '#dcb47c'); [[-1.1, -0.4, 0.42], [-0.2, -0.6, 0.5], [0.8, -0.4, 0.44], [-0.6, 0.5, 0.34], [0.4, 0.5, 0.3], [1.2, 0.5, 0.36]].forEach(([x, z, s], i) => { const c = ['#c8764a', '#d98d5a', '#b8623c'][i % 3]; k.cyl(x, 0.08, z, s, s * 0.55, s * 1.1, 8, c); k.cyl(x, 0.08 + s * 1.1, z, s * 0.45, s, s * 0.5, 8, c); k.cyl(x, 0.08 + s * 1.6, z, s * 0.58, s * 0.45, s * 0.22, 8, '#e8b27a'); }); } },
+  /* leftovers of a temple */
+  { n: 8, w: 5.4, d: 3.6, gap: 32, make(k) { k.box(0, 0.02, 0, 5.2, 0.1, 3.4, '#e3bd84'); lotus(k, -1.7, 0.12, -0.7, 0.32, 2.3, EG.pale, EG.turq); lotus(k, 0, 0.12, -0.7, 0.32, 2.3, EG.pale, EG.red); k.box(-0.85, 2.42, -0.7, 2.7, 0.34, 0.8, EG.stoneL); k.cyl(1.7, 0.12, -0.6, 0.34, 0.36, 0.7, 8, EG.pale); k.cyl(1.1, 0.42, 0.9, 0.3, 0.3, 1.5, 8, EG.pale, { rz: Math.PI / 2, ry: 0.4 }); k.box(-1.4, 0.12, 0.9, 0.8, 0.5, 0.6, EG.stoneL, { ry: 0.5 }); } },
+  SPOT.tree(38, 7.5, '#f3d9a6', (k, r) => r() < 0.75 ? k.palm(0, 0, 0.8, 0.3) : k.tree(0, 0, 0.8, 0.3, C.gold), ['#e87f9c', '#fff3e0', '#f0a92e']),
+  SPOT.bed(30, 8, '#f3d9a6', ['#e87f9c', '#fff3e0', '#f0a92e'], (k, r) => { if (r() < 0.5) { for (const [x, z] of [[-0.8, 0], [0, 0.2], [0.8, -0.1]]) { k.cyl(x, 0.05, z, 0.36, 0.3, 0.5, 8, '#c8a06a'); k.ball(x, 0.6, z, 0.32, ['#e0962e', '#c8402e', '#8a5a30'][Math.floor(r() * 3)], { detail: 0, sy: 0.6 }); } } else { k.pot(-0.7, 0.05, 0, 1.1, '#e87f9c'); k.pot(0.2, 0.05, 0.2, 0.9); k.pot(0.9, 0.05, -0.1, 1, '#f0a92e'); } })
+];
+const CAIRO_ROOFS = ['#f6e6c2', '#ead2a4', '#e2bf98', '#f1dcb6', '#d8bd98', '#e8c9ac'];
 const CAIRO_THEME = {
+  calm: { course: '#d6b07a', joint: '#e1c48f', trim: '#fcefd2', square: '#d9ab7c' }, spots: CAIRO_SPOTS, water: ['#2a7fae', '#358bb9', '#429ac4', '#8fcbe0', '#e4f4f8'],
   grass: '#e9c785', blobs: ['#f1d399', '#dfb771'], pave: '#f0d7a6', stones: ['#f8e6c0', '#dfbd84', '#f3dcae'], walk: '#f8e6c2', slabs: ['#ecd2a0', '#fdf2d8'], kerb: '#c79f68', tar: '#a1928c', setts: ['#97887f', '#ab9c95'], bank: '#d9b27a', wall: '#f6dfb3', flowers: [EG.red, C.gold, '#fff', '#e87f9c'],
   floors: (R, town) => town && R() < 0.5 ? 3 : R() < 0.5 ? 2 : 1, houseMax: 98,
   house(k, R, w, d, fl) {
     const wall = CAIRO_WALLS[Math.floor(R() * 7)], fh = 1.6, h = fl * fh + 0.25, t = R(), aw = CLOTH[Math.floor(R() * 6)]; k.box(0, 0.03, 0, w + 1, 0.08, d + 1, '#e0bd84'); k.box(0, 0.1, 0, w, h, d, wall); k.box(0, 0.1, 0, w + 0.1, 0.35, d + 0.1, '#c99a60'); if (fl > 1) k.box(0, fh + 0.2, 0, w + 0.14, 0.1, d + 0.14, '#fbeccb');
     houseSides(k, R, w, d, fl, { fh, ww: 0.46, wh: 0.72, glass: '#5c3a30', shutter: R() < 0.5 ? '#9a6238' : '#2f8f9e', awning: aw, door: R() < 0.5 ? '#2f8f9e' : EG.wood, flowers: 0.08, gap: 1.6 });
     if (fl > 1) { k.box(-w * 0.2, fh + 0.45, d / 2 + 0.28, 1.2, 1.15, 0.6, EG.wood); k.lit(dusk(), () => k.box(-w * 0.2, fh + 0.75, d / 2 + 0.59, 0.8, 0.55, 0.04, '#e9b457')); k.box(-w * 0.2, fh + 1.6, d / 2 + 0.3, 1.4, 0.1, 0.8, '#6b3c22'); }
-    for (const [a, b, e, f] of [[0, d / 2 - 0.1, w, 0.2], [0, -d / 2 + 0.1, w, 0.2], [w / 2 - 0.1, 0, 0.2, d], [-w / 2 + 0.1, 0, 0.2, d]]) k.box(a, h + 0.1, b, e, 0.4, f, wall); k.box(0, h + 0.06, 0, w - 0.2, 0.1, d - 0.2, '#f9e9c6');
+    for (const [a, b, e, f] of [[0, d / 2 - 0.1, w, 0.2], [0, -d / 2 + 0.1, w, 0.2], [w / 2 - 0.1, 0, 0.2, d], [-w / 2 + 0.1, 0, 0.2, d]]) k.box(a, h + 0.1, b, e, 0.4, f, wall); k.box(0, h + 0.06, 0, w - 0.2, 0.1, d - 0.2, shadeOf(k, CAIRO_ROOFS));
     if (t < 0.22) { const r = Math.min(w, d) * 0.34; k.cyl(0, h + 0.1, 0, r, r, 0.5, 10, wall); k.dome(0, h + 0.6, 0, r, r * 1.05, 10, R() < 0.5 ? EG.turq : '#fbf1da'); k.ball(0, h + 0.65 + r * 1.05, 0, 0.1, C.gold, { detail: 0 }); }
     else if (t < 0.5) { k.box(w * 0.2, h + 0.1, -d * 0.18, w * 0.42, 1.25, d * 0.42, wall); k.box(w * 0.2, h + 1.35, -d * 0.18, w * 0.48, 0.12, d * 0.48, '#fbeccb'); k.box(w * 0.2, h + 0.3, -d * 0.18 + d * 0.22, 0.5, 0.8, 0.06, '#5c3a30'); k.pot(-w * 0.28, h + 0.12, d * 0.24, 0.9); }
     else if (t < 0.78) { for (const a of [-1, 1]) for (const b of [-1, 1]) k.cyl(a * w * 0.3, h + 0.1, b * d * 0.28, 0.05, 0.05, 1.5, 5, EG.wood); for (let j = 0; j < 5; j++) k.box(-w * 0.33 + (j + 0.5) * w * 0.132, h + 1.6, 0, w * 0.132, 0.07, d * 0.72, j % 2 ? '#fff3dc' : aw); k.box(0, h + 0.14, 0, w * 0.4, 0.22, d * 0.3, CLOTH[(j0(R) + 2) % 6]); }
@@ -228,7 +253,7 @@ CITIES.push((() => {
   const projects = makeProjects({ gelato: ['Juice stands', 'Mango and sugar cane on ice.'], lights: ['Lanterns and tea houses', 'Mint tea under glowing lamps.'], vespa: ['Scooter hire', 'Scooters squeeze through the bazaar.'], boats: ['Nile feluccas', 'White sails drift along the river.'], balloon: ['Balloon rides', 'Sunrise flights over the pyramids.'] });
   const goals = makeGoals(CAIRO_SITES, projects, 'the pharaoh', 'Golden');
   return {
-    id: 'cairo', name: 'Cairo', country: 'Egypt', lat: 30, lon: 31, pin: [28, 29], stars: 16, hero: 'giza', tagline: 'Sweeping up the sand', text: 'Desert wonders on the banks of the Nile.', stages: ['Buried', 'Dug out', 'Restored', 'Grand', 'Golden'], landmarks: CAIRO_SITES, projects, quests: goals, plan: cairoPlan, theme: CAIRO_THEME,
+    id: 'cairo', light: CAIRO_LIGHT, name: 'Cairo', country: 'Egypt', lat: 30, lon: 31, pin: [28, 29], stars: 16, hero: 'giza', tagline: 'Sweeping up the sand', text: 'Desert wonders on the banks of the Nile.', stages: ['Buried', 'Dug out', 'Restored', 'Grand', 'Golden'], landmarks: CAIRO_SITES, projects, quests: goals, plan: cairoPlan, theme: CAIRO_THEME,
     traffic: { cinque: 9, berlina: 13, taxi: 9, van: 6, ape: 8, vespa: 6, bus: 1 },
     guideLines: ['This way, habibi!', 'No climbing!', 'Follow the flag!', 'Tea after this.', 'Any questions?', 'Mind the camel!', 'Drink some water!'], touristLines: ['Incredible!', 'Wow!', 'Selfie time!', 'So hot...', 'So old!', 'Falafel next?', 'Is that sand?', 'Photo, please?'],
     vip: { name: 'the pharaoh', cap: 'The pharaoh', from: ['gateNr', 'gateN', 'gateNE'], to: ['gateS', 'gateSE', 'gateSW'], mid: ['tN', 'sphinx', 'bW1'],

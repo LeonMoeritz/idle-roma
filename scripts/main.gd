@@ -34,6 +34,7 @@ var signals := Signals.new()
 var buses := Buses.new()
 var fx := Fx.new()
 var extras := Extras.new()
+var mood := Mood.new()
 var transit := Transit.new()
 var parking := Parking.new()
 var globe := Globe.new()
@@ -69,15 +70,17 @@ func _ready() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.2
-	sun.basis = Basis.looking_at(-SUN.normalized())
+	var q: Array = Game.data.get("sun", [SUN.x, SUN.y, SUN.z])      # a city can have its own light: "sun" and "sky" in its data
+	sun.basis = Basis.looking_at(-Vector3(q[0], q[1], q[2]).normalized())
 	add_child(sun)
 	eye.far = 700
 	eye.projection = Camera3D.PROJECTION_FRUSTUM
 	add_child(eye)
 	_build_town()
-	for n in [night, people, traffic, signals, fx, extras, transit, parking, globe]: add_child(n)
+	for n in [night, people, traffic, signals, fx, extras, mood, transit, parking, globe]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
+	mood.setup(mat)
 	_start_camera()
 	night.setup(sun, env)
 	people.traffic = traffic
@@ -358,11 +361,13 @@ func look(x: float, z: float, dist: float) -> void:
 # ---- the world ----
 func open_world() -> void:
 	if globe.on: return
+	touches.clear()
 	sun.shadow_enabled = false
 	globe.show_globe(Game.city)
 
 func close_world() -> void:
 	if not globe.on or flying: return
+	touches.clear()
 	globe.hide_globe()
 	eye.current = true
 	sun.shadow_enabled = true
@@ -436,7 +441,9 @@ func size() -> Vector2: return get_viewport().get_visible_rect().size
 
 func limit() -> void:
 	var m: Dictionary = Game.data.map
-	aim.x = clampf(aim.x, m.x - m.a + 8, m.x + m.a - 8)
+	var west: float = m.x - m.a + 8
+	for id in Game.data.sites: west = minf(west, Game.site(id).get("view", {}).get("x", west + 14) - 14)   # a sight up in the mountains
+	aim.x = clampf(aim.x, west, m.x + m.a - 8)
 	aim.z = clampf(aim.z, m.z - m.b + 6, m.z + m.b - 6)
 	aim.dist = clampf(aim.dist, 26, maxf(225, m.a * 2.3))
 
@@ -447,6 +454,10 @@ func focus(id: String) -> void:
 	aim.z = v.s.z - cos(aim.az) * back
 	aim.dist = minf(aim.dist, (maxf(maxf(v.s.w, v.s.d), height(id) * 1.05) + 14) * (2.1 if tall() else 1.75))
 	if v.s.has("mount"): aim.dist = 125.0 if tall() else 105.0   # the whole slope
+	elif v.s.has("view"):
+		aim.x = v.s.view.x - (12.0 if tall() else 0.0)
+		aim.z = v.s.view.z
+		aim.dist = float(v.s.view.dist) * (1.2 if tall() else 1.0)
 	limit()
 
 func fov() -> float: return deg_to_rad(34 if tall() else 28)
@@ -498,11 +509,8 @@ func _snap() -> void:
 func _slop() -> float: return maxf(8.0, minf(size().x, size().y) * 0.025)
 
 func _unhandled_input(e: InputEvent) -> void:
-	if globe.on:   # drag turns the globe
-		if e is InputEventScreenDrag: globe.drag(e.relative)
-		elif e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT and Time.get_ticks_msec() - last_touch > 1000: globe.drag(e.relative)
-		elif e is InputEventScreenTouch: last_touch = Time.get_ticks_msec()
-		elif e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE: ui.close_world()
+	if globe.on:
+		_globe_input(e)
 		return
 	if e is InputEventScreenTouch:
 		last_touch = Time.get_ticks_msec()
@@ -557,6 +565,40 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.keycode == KEY_ESCAPE: ui.close()
 		if e.keycode == KEY_Q: aim.az += PI / 4
 		if e.keycode == KEY_E: aim.az -= PI / 4
+## Drag turns the globe, two fingers or the wheel bring it closer, a tap picks a city.
+func _globe_input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch:
+		last_touch = Time.get_ticks_msec()
+		if e.pressed:
+			if touches.is_empty(): moved = 0
+			touches[e.index] = e.position
+		else:
+			if touches.size() == 1 and touches.has(e.index) and moved < _slop() and not e.canceled: ui.tap_globe(e.position)
+			touches.erase(e.index)
+	elif e is InputEventScreenDrag:
+		last_touch = Time.get_ticks_msec()
+		if not touches.has(e.index): return
+		var f: Array = touches.values()
+		var was: float = f[0].distance_to(f[1]) if f.size() > 1 else 0.0
+		touches[e.index] = e.position
+		f = touches.values()
+		moved += e.relative.length()
+		if f.size() > 1:
+			moved = 99
+			globe.closer(f[0].distance_to(f[1]) / maxf(1.0, was))
+		elif moved > _slop(): globe.drag(e.relative)
+	elif e is InputEventMouse and (e.device == InputEvent.DEVICE_ID_EMULATION or Time.get_ticks_msec() - last_touch < 1000): return
+	elif e is InputEventMouseButton:
+		if e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed: moved = 0
+			elif moved < 7: ui.tap_globe(e.position)
+		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: globe.closer(1.12)
+		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: globe.closer(1 / 1.12)
+	elif e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		moved += e.relative.length()
+		if moved >= 7: globe.drag(e.relative)
+	elif e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE: ui.close_world()
+
 func _tap(p: Vector2) -> void:
 	var from := eye.project_ray_origin(p)
 	var dir := eye.project_ray_normal(p)
@@ -578,6 +620,9 @@ func _tap(p: Vector2) -> void:
 			for i in 6:
 				hit = AABB(Vector3(-15, 1.0 + i * 6, -20.0 - i * 13), Vector3(30, 5, 13)).intersects_ray(inv * from, inv.basis * dir)
 				if hit != null: break
+		if hit == null and v.s.has("span"):               # so does the bridge between the peaks
+			var h: Dictionary = v.s.span
+			hit = AABB(Vector3(-h.a - 5, h.y - 4, h.z - 4), Vector3(2 * h.a + 10, 9, 8)).intersects_ray(inv * from, inv.basis * dir)
 		if hit != null and (hit as Vector3).distance_to(inv * from) < near:
 			near = (hit as Vector3).distance_to(inv * from)
 			best = id
@@ -614,6 +659,7 @@ func _process(real: float) -> void:
 			vip_in = 90
 	fx.update(clock, dt, jets, flames)
 	extras.update(clock, dt, cam.dist, eye.position, stage)
+	mood.update(clock, Vector3(cam.x, 0, cam.z), cam.dist, eye.position, night.night, not globe.on)
 	_gleam(dt)
 	if frame.visible: frame.position.y = 0.16 + sin(clock * 3) * 0.05
 	_place_camera(dt)
@@ -678,6 +724,7 @@ func _read_args() -> void:
 	Game.away = 0
 	Game.day = float(shot.get("hour", "12")) * 30
 	preview = int(shot.get("look", "0"))
+	mood.force = float(shot.get("snow", "0"))
 	extras.refresh()
 	Game.coins = 1234567
 	if shot.has("transit"):
@@ -732,7 +779,12 @@ func _take_shot() -> void:
 		if shot.has("open") and Game.sites.has(shot.open): ui.open(shot.open)   # open=1 only raises every sight
 		if shot.has("tab"): ui.tab = shot.tab
 		if shot.has("panel"): ui.show_panel(shot.panel)
-		if shot.has("world"): ui.open_world()
+		if shot.has("world"):
+			ui.open_world()
+			if shot.has("pick"): ui.pick(shot.pick)
+			if shot.has("cities"):
+				ui.city_list = true
+				ui._refresh_world()
 		if shot.has("go") and Game.city != shot.go:
 			Game.w.openAll = true
 			ui.open_world()
