@@ -163,60 +163,58 @@ func press(content: Control, height: int, color: Color, edge: Color, action: Cal
 	return b
 
 # ---- top of the screen ----
+## One bar: money, gems and settings, and below them the state of the city. On a wide screen it is a single line.
+func _toggle(m: String) -> void:
+	sound("tap")
+	close_world()
+	if mode == m: close()
+	else: show_panel(m)
+
+func _stripe(size: Vector2) -> ColorRect:
+	var c := ColorRect.new()
+	c.color = Color(1, 1, 1, 0.13)
+	c.custom_minimum_size = size
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+## A part of the bar that opens a panel.
+func _part(content: Control, height: int, m: String) -> PanelContainer:
+	var p := panel(Color.TRANSPARENT, 12, 6, 0, [content])
+	p.custom_minimum_size.y = height
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(_toggle.bind(m))
+	p.add_child(b)
+	return p
+
+func _fact(n: String, pic: TextureRect, m: String) -> Control:
+	w[n] = label("", 17, Color.WHITE, head)
+	var r := row(6, [pic, w[n]])
+	r.alignment = BoxContainer.ALIGNMENT_CENTER
+	return wide(_part(r, 34, m))
+
 func _make_top() -> void:
-	var rate := label("", 14, Color("#ffdf8e"))
-	var gems := label("", 21, Color.WHITE, head)
-	w.rate = rate
-	w.gems = gems
-	var money := cash("coins", 21, Color.WHITE)
-	money.add_child(rate)
-	w.pill = panel(NIGHT, 22, 10, 5, [money])
-	var pb := Button.new()
-	pb.flat = true
-	pb.focus_mode = Control.FOCUS_NONE
-	pb.pressed.connect(func():
-		sound("tap")
-		if mode == "stats": close()
-		else: show_panel("stats"))
-	w.pill.add_child(pb)
-	w.gem = panel(NIGHT, 22, 10, 5, [row(7, [icon("gem", 32), gems])])
-	w.sun = icon("sun", 27)
-	var t := label("", 18, Color.WHITE, head)
-	t.custom_minimum_size.x = 48
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	w.time = t
-	w.clock = panel(NIGHT, 18, 7, 4, [row(4, [w.sun, t])])
-	var il := label("", 18, Color.WHITE, head)
-	w.interest_l = il
-	var ip := panel(NIGHT, 18, 8, 4, [row(4, [icon("star", 20), il])])
-	var ib := Button.new()
-	ib.flat = true
-	ib.focus_mode = Control.FOCUS_NONE
-	ib.pressed.connect(func():
-		sound("tap")
-		if mode == "interest": close()
-		else: show_panel("interest"))
-	ip.add_child(ib)
-	w.interest = ip
-	var tl := label("", 18, Color.WHITE, head)
-	w.tourists_l = tl
-	var tp := panel(NIGHT, 18, 8, 4, [row(4, [icon("person", 22), tl])])
-	var tb := Button.new()
-	tb.flat = true
-	tb.focus_mode = Control.FOCUS_NONE
-	tb.pressed.connect(func():
-		sound("tap")
-		if mode == "stats": close()
-		else: show_panel("stats"))
-	tp.add_child(tb)
-	w.tourists = tp
-	w.gear = press(picture("res://icons/gear_s.svg", Vector2(44, 44)), 44, Color.TRANSPARENT, Color.TRANSPARENT, func():
-		sound("tap")
-		if mode == "settings": close()
-		else: show_panel("settings"), 0, 0)
-	w.gear.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
-	w.gear.custom_minimum_size = Vector2(44, 44)
-	w.fps = label("", 14, Color.WHITE, head)
+	w.rate = label("", 14, Color("#ffdf8e"))
+	w.rate.clip_text = true
+	var money := cash("coins", 22, Color.WHITE)
+	money.add_child(wide(w.rate))
+	w.gems = label("", 20, Color.WHITE, head)
+	var cog := icon("gear", 30)
+	cog.modulate = Color(1.35, 1.35, 1.35)
+	var gear := _part(cog, 42, "settings")
+	w.split = _stripe(Vector2(1, 22))   # between the city and the gems, on one line only
+	w.sun = icon("sun", 24)
+	w.facts = row(0, [_fact("time", w.sun, "list"), _stripe(Vector2(1, 18)), _fact("interest_l", icon("star", 21), "interest"), _stripe(Vector2(1, 18)), _fact("tourists_l", icon("person", 21), "stats")])
+	w.first = row(4, [wide(_part(money, 42, "stats")), w.split, _part(row(6, [icon("gem", 27), w.gems]), 42, "goals"), _stripe(Vector2(1, 22)), gear])
+	w.line = _stripe(Vector2(0, 1))
+	w.lines = column(2, [w.first, w.line, w.facts])
+	w.top = panel(Color(NIGHT, 0.96), 20, 6, 3, [w.lines])
+	w.top.mouse_filter = Control.MOUSE_FILTER_STOP
+	w.fps = label("", 12, Color.WHITE)
+	w.fps.add_theme_color_override("font_outline_color", INK)
+	w.fps.add_theme_constant_override("outline_size", 4)
 	w.party_t = label("", 17, BROWN, head)
 	w.party = panel(GOLD, 18, 9, 4, [row(5, [icon("festa", 26), w.party_t])])
 	# over the map: the famous guest, and whatever the city services are dealing with
@@ -230,7 +228,7 @@ func _make_top() -> void:
 	w.alert.custom_minimum_size.x = 44
 	labels.add_child(w.vip)
 	labels.add_child(w.alert)
-	for n in ["pill", "gem", "clock", "interest", "tourists", "party", "gear", "fps"]: root.add_child(w[n])
+	for n in ["top", "party", "fps"]: root.add_child(w[n])
 	_make_dock()
 
 # ---- bottom bar ----
@@ -301,14 +299,23 @@ func _inset() -> Rect2:   # what the notch and the home bar leave free
 func _layout() -> void:
 	var a := _inset()
 	var top := maxf(10, a.position.y)
-	w.pill.position = Vector2(maxf(12, a.position.x), top)
-	w.clock.position = Vector2(maxf(12, a.position.x), top + 52)
-	w.interest.position = Vector2(w.clock.position.x + w.clock.size.x + 8, top + 52)
-	w.tourists.position = Vector2(w.interest.position.x + w.interest.size.x + 8, top + 52)
-	w.party.position = Vector2(maxf(12, a.position.x), top + 98)
-	w.fps.position = Vector2(maxf(14, a.position.x), top + (144 if w.party.visible else 98))
-	w.gear.position = Vector2(a.end.x - 56, top)
-	w.gem.position = Vector2(a.end.x - 64 - w.gem.size.x, top)
+	var bar_w := minf(a.size.x - 16, 480)
+	var one := a.size.x >= 700   # everything fits on one line
+	if one != (w.facts.get_parent() == w.first):
+		w.facts.reparent(w.first if one else w.lines)
+		if one: w.first.move_child(w.facts, 1)
+		w.facts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		w.facts.size_flags_stretch_ratio = 1.5
+	if one: bar_w = 440.0 if main.globe.on else 660.0
+	w.facts.visible = not main.globe.on
+	w.line.visible = not one and not main.globe.on
+	w.split.visible = one and not main.globe.on
+	w.top.custom_minimum_size.x = bar_w
+	w.top.reset_size()
+	w.top.position = Vector2(a.position.x + (a.size.x - bar_w) / 2, top)
+	var under: float = top + w.top.size.y + 8
+	w.party.position = Vector2(w.top.position.x, under)
+	w.fps.position = Vector2(w.top.position.x + bar_w - 48, under - 6)
 	var s: Vector2 = main.size()
 	var narrow := s.x < 900
 	var low := maxf(8, s.y - a.end.y)   # room the home bar needs
@@ -461,6 +468,11 @@ func _put(node: Control, at: Vector3, anchor: Vector2) -> bool:
 	node.position = (p - node.size * anchor).round()
 	return ok
 
+## No label half hidden behind the top bar.
+func _below_bar(node: Control) -> bool:
+	node.visible = not w.top.get_rect().intersects(node.get_rect())
+	return node.visible
+
 ## Zoomed far out, the labels and pop-ups over the city fade away.
 const FADE := Vector2(118, 138)
 func update(dt: float) -> void:
@@ -472,8 +484,9 @@ func update(dt: float) -> void:
 		refresh()
 	for id in tags:
 		var s: Dictionary = Game.site(id)
-		if _put(tags[id].node, Vector3(s.x, main.height(id) + 0.6, s.z), Vector2(0.5, 1.1)): tags[id].pie.queue_redraw()
-	for id in hubs: _put(hubs[id].node, Vector3(hubs[id].d.cx, main.transit.height(id) + 0.6, hubs[id].d.cz), Vector2(0.5, 1.1))
+		if _put(tags[id].node, Vector3(s.x, main.height(id) + 0.6, s.z), Vector2(0.5, 1.1)) and _below_bar(tags[id].node): tags[id].pie.queue_redraw()
+	for id in hubs:
+		if _put(hubs[id].node, Vector3(hubs[id].d.cx, main.transit.height(id) + 0.6, hubs[id].d.cz), Vector2(0.5, 1.1)): _below_bar(hubs[id].node)
 	for f in floats:
 		f.t += dt
 		if f.t > 1.3:
@@ -989,12 +1002,7 @@ func refresh() -> void:
 	w.sun.texture = load("res://icons/%s.svg" % ("moon" if h < 6 or h >= 19.5 else "sun"))
 	w.interest_l.text = "%d%%" % roundi(Game.interest())
 	w.tourists_l.text = "%d/%d" % [Game.tourism.in_city(), Game.tourism.city_cap()]
-	w.interest.position.x = w.clock.position.x + w.clock.size.x + 8
-	w.tourists.position.x = w.interest.position.x + w.interest.size.x + 8
-	w.clock.visible = not main.globe.on
-	w.interest.visible = not main.globe.on
-	w.tourists.visible = not main.globe.on
-	w.gem.position.x = w.gear.position.x - 8 - w.gem.size.x
+	if w.facts.visible == main.globe.on: _layout()
 	for id in tags: _refresh_tag(id)
 	for id in hubs: _refresh_hub(id)
 	w.party.visible = Game.w.festa > 0 and not main.globe.on
@@ -1330,11 +1338,9 @@ func _refresh_world() -> void:
 func _world_frame() -> void:
 	if not world_box: return
 	var s: Vector2 = main.size()
-	var a := _inset()
-	var top := maxf(10, a.position.y)
 	var how: Control = w.how
 	how.reset_size()
-	how.position = Vector2((s.x - how.size.x) / 2, top + (50 if s.x < 620 else 0))
+	how.position = Vector2((s.x - how.size.x) / 2, w.top.position.y + w.top.size.y + 8)
 	var sc: ScrollContainer = w.cards
 	var strip_w: float = w.strip.get_combined_minimum_size().x + 24
 	sc.custom_minimum_size = Vector2(minf(s.x, strip_w), w.strip.get_combined_minimum_size().y)
@@ -1373,6 +1379,7 @@ func _world_frame() -> void:
 	var gap := 6.0
 	var lo_y := hb + 4.0
 	var hi_y := sc.position.y - 6.0
+	var a := _inset()
 	var lo_x := maxf(6.0, a.position.x)
 	var hi_x := minf(s.x - 6.0, a.end.x)
 	for _pass in 6:
