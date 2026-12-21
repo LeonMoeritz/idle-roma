@@ -200,7 +200,8 @@
         "gelato": { "name": "Eiswagen", "text": "Wagen an jeder Ecke." },
         "lights": { "name": "Cafés und Lichterketten", "text": "Terrassentische entlang der Hauptstraße." },
         "vespa": { "name": "Vespa-Verleih", "text": "Roller summen durch die Gassen." },
-        "bus": { "name": "Sightseeing-Bus", "text": "Ein offener Bus dreht seine Runden." },
+        "signals": { "name": "Ampeln", "text": "Ampeln regeln jede Kreuzung für Autos und Fußgänger." },
+        "bus": { "name": "Busverkehr", "text": "Busse bringen Gäste zu Haltestellen an jeder Sehenswürdigkeit." },
         "boats": { "name": "Tiber-Boote", "text": "Flussfahrten zwischen den Brücken." },
         "balloon": { "name": "Ballonfahrten", "text": "Heißluftballons über den Dächern." }
       },
@@ -263,7 +264,8 @@
         "gelato": { "name": "Crêpe-Stände", "text": "Warme Crêpes an jeder Schlange." },
         "lights": { "name": "Cafés und Lichterketten", "text": "Die Stadt der Lichter macht ihrem Namen Ehre." },
         "vespa": { "name": "Roller-Verleih", "text": "Roller sausen die Boulevards entlang." },
-        "bus": { "name": "Sightseeing-Bus", "text": "Ein offener Bus umrundet das Zentrum." },
+        "signals": { "name": "Ampeln", "text": "Ampeln regeln jede Kreuzung für Autos und Fußgänger." },
+        "bus": { "name": "Busverkehr", "text": "Busse bringen Gäste zu Haltestellen an jeder Sehenswürdigkeit." },
         "boats": { "name": "Seine-Fahrten", "text": "Glasboote gleiten zwischen den Brücken." },
         "balloon": { "name": "Ballonfahrten", "text": "Wo der Heißluftballon erfunden wurde." }
       },
@@ -323,7 +325,8 @@
         "gelato": { "name": "Mochi-Stände", "text": "Weiche Reisküchlein an jeder Schlange." },
         "lights": { "name": "Laternen und Teehäuser", "text": "Matcha unter Papierlaternen." },
         "vespa": { "name": "Roller-Verleih", "text": "Roller brummen durch die alten Gassen." },
-        "bus": { "name": "Sightseeing-Bus", "text": "Ein offener Bus verbindet die Tempel." },
+        "signals": { "name": "Ampeln", "text": "Ampeln regeln jede Kreuzung für Autos und Fußgänger." },
+        "bus": { "name": "Busverkehr", "text": "Busse bringen Gäste zu Haltestellen an jeder Sehenswürdigkeit." },
         "boats": { "name": "Flussboote", "text": "Laternenboote gleiten an den Blüten vorbei." },
         "balloon": { "name": "Ballonfahrten", "text": "Schwebe über den Tempeldächern." }
       },
@@ -383,7 +386,8 @@
         "gelato": { "name": "Saftstände", "text": "Mango und Zuckerrohr auf Eis." },
         "lights": { "name": "Laternen und Teehäuser", "text": "Minztee unter leuchtenden Lampen." },
         "vespa": { "name": "Roller-Verleih", "text": "Roller schlängeln sich durch den Basar." },
-        "bus": { "name": "Sightseeing-Bus", "text": "Ein offener Bus vom Fluss zur Zitadelle." },
+        "signals": { "name": "Ampeln", "text": "Ampeln regeln jede Kreuzung für Autos und Fußgänger." },
+        "bus": { "name": "Busverkehr", "text": "Busse bringen Gäste zu Haltestellen an jeder Sehenswürdigkeit." },
         "boats": { "name": "Nil-Feluken", "text": "Weiße Segel treiben über den Fluss." },
         "balloon": { "name": "Ballonfahrten", "text": "Sonnenaufgangsflug über die Pyramiden." }
       },

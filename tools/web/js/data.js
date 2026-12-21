@@ -31,10 +31,11 @@ const LADDER = [
 const onLadder = (list) => list.map((l, i) => Object.assign({}, LADDER[i], l));
 
 /* City projects raise income everywhere in that city and each adds something to the map. */
+const STREET_PROJECTS = { signals: ['Traffic lights', 'Lights guide cars and people at every junction.'], bus: ['Bus service', 'Buses bring guests to stops at every sight.'] };   // the same words everywhere
 const makeProjects = (t) => [
-  { id: 'gelato', cost: 2500, mult: 1.25, icon: 'gelato' }, { id: 'lights', cost: 1.5e5, mult: 1.3, icon: 'lamp' }, { id: 'vespa', cost: 4e6, mult: 1.4, icon: 'vespa' },
+  { id: 'gelato', cost: 2500, mult: 1.25, icon: 'gelato' }, { id: 'lights', cost: 1.5e5, mult: 1.3, icon: 'lamp' }, { id: 'signals', cost: 8e5, mult: 1.2, icon: 'signal' }, { id: 'vespa', cost: 4e6, mult: 1.4, icon: 'vespa' },
   { id: 'bus', cost: 1e8, mult: 1.5, icon: 'bus' }, { id: 'boats', cost: 2.5e9, mult: 1.75, icon: 'boat' }, { id: 'balloon', cost: 4e10, mult: 2, icon: 'balloon' }
-].map((p) => Object.assign(p, { name: t[p.id][0], text: t[p.id][1] }));
+].map((p) => Object.assign(p, { name: (t[p.id] || STREET_PROJECTS[p.id])[0], text: (t[p.id] || STREET_PROJECTS[p.id])[1] }));
 
 /* City services: one of each in every city (stations, vehicles and incidents are in services.js). */
 const SERVICES = [

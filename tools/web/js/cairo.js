@@ -225,7 +225,7 @@ const CAIRO_THEME = {
 function j0(R) { return Math.floor(R() * 6); }
 
 CITIES.push((() => {
-  const projects = makeProjects({ gelato: ['Juice stands', 'Mango and sugar cane on ice.'], lights: ['Lanterns and tea houses', 'Mint tea under glowing lamps.'], vespa: ['Scooter hire', 'Scooters squeeze through the bazaar.'], bus: ['Sightseeing bus', 'An open-top bus from river to citadel.'], boats: ['Nile feluccas', 'White sails drift along the river.'], balloon: ['Balloon rides', 'Sunrise flights over the pyramids.'] });
+  const projects = makeProjects({ gelato: ['Juice stands', 'Mango and sugar cane on ice.'], lights: ['Lanterns and tea houses', 'Mint tea under glowing lamps.'], vespa: ['Scooter hire', 'Scooters squeeze through the bazaar.'], boats: ['Nile feluccas', 'White sails drift along the river.'], balloon: ['Balloon rides', 'Sunrise flights over the pyramids.'] });
   const goals = makeGoals(CAIRO_SITES, projects, 'the pharaoh', 'Golden');
   return {
     id: 'cairo', name: 'Cairo', country: 'Egypt', lat: 30, lon: 31, pin: [28, 29], stars: 16, hero: 'giza', tagline: 'Sweeping up the sand', text: 'Desert wonders on the banks of the Nile.', stages: ['Buried', 'Dug out', 'Restored', 'Grand', 'Golden'], landmarks: CAIRO_SITES, projects, quests: goals, plan: cairoPlan, theme: CAIRO_THEME,
