@@ -201,7 +201,7 @@ const PARIS_SITES = onLadder([
 function parisPlan() {
   const river = { x: 22, amp: 8, freq: 0.05, phase: 10, half: 5.2 }, { bridges, west, east, end } = riverPoints(river, [0, 34]), P = { x: -1, z: 0, r: 7 }, E = { x: -41, z: 20, r: 15 };
   return {
-    river, bridges, piazza: P, rings: [E], boats: [[17, 10.5, 0.12], [-27, 21, 0.07]], park: [45, -17], balloons: [[62, 24, -24], [-24, 26, -50], [24, 23, 54]],
+    river, bridges, piazza: P, rings: [E], boats: [[17, 8.2, 0.12], [-28.4, 19.6, 0.07]], park: [45, -17], balloons: [[62, 24, -24], [-24, 26, -50], [24, 23, 54]],
     nodes: {
       gateN: [-30, -61], gateNr: [5, -63], gateNr2: [31, -62], gateNE: [64, -46], gateE: [76, -4], gateSE: [62, 48], gateS: [4, 63], gateSW: [-45, 56], gateWS: [-70, 28], gateW: [-73, -5],
       cE: ringAt(P, 0), cN: ringAt(P, -95), cW: ringAt(P, 155), eE: ringAt(E, -24), eN: ringAt(E, -100), eW: ringAt(E, 170), eS: ringAt(E, 110), arc: ringAt(E, 70), eSE: ringAt(E, 40),
