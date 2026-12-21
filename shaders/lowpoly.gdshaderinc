@@ -99,10 +99,11 @@ float glitter(vec2 xz, float t) {
 	return 1.0 - step(size, abs(f.x) + abs(f.y));
 }
 
-// By day glass mirrors a little sky, with a diagonal glint running over the panes.
+// By day glass mirrors a little sky, with a diagonal glint running over the panes; at dusk and dawn the sky is warm.
 vec3 sky_glass(vec3 c, float dark) {
 	float glint = step(0.62, fract((at.x + at.z) * 0.55 + at.y * 0.8));
-	return mix(c, vec3(0.42, 0.6, 0.82), (1.0 - g_night) * dark * (0.14 + 0.18 * glint));
+	vec3 sky = mix(vec3(0.42, 0.6, 0.82), vec3(1.0, 0.6, 0.36), clamp(g_night * 5.0, 0.0, 1.0));
+	return mix(c, sky, (1.0 - g_night) * dark * (0.14 + 0.18 * glint));
 }
 
 void fragment() {
