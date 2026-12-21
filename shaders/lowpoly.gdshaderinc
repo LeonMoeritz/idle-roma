@@ -98,7 +98,14 @@ void fragment() {
 	vec3 f = mix(g_down, g_up, 0.5 * wn.y + 0.5) / PI;
 	vec3 add = vec3(0.0);
 	if (glow > 0.0) f += glow * mix(1.0, glow < 0.195 ? 0.3 : glow < 0.3 ? 3.0 : 1.5, g_night);
-	else if (glow > -1.0) add = vec3(1.0, 0.56, 0.17) * lamp_on;
+	else if (glow > -1.0) {
+		add = vec3(1.0, 0.56, 0.17) * lamp_on;
+		// by day the glass mirrors a little sky, with a diagonal glint running over the panes
+		if (glow < 0.0) {
+			float glint = step(0.62, fract((at.x + at.z) * 0.55 + at.y * 0.8));
+			c = mix(c, vec3(0.42, 0.6, 0.82), (1.0 - g_night) * (1.0 - lamp_on) * (0.14 + 0.18 * glint));
+		}
+	}
 	else f += (-glow - 1.0) * g_night;
 	if (shine > 0.0) {
 		float k = shine * (0.3 + 0.7 * pow(0.5 + 0.5 * sin(g_time * 3.0 - at.y * 2.6 + at.x * 0.9), 4.0));
