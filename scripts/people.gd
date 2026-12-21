@@ -31,6 +31,7 @@ class Person:
 	var from := Vector3.INF
 	var skip := 0.0
 	var yard := 0            # points of the path that lie inside the attraction
+	var gate := 0            # points of the path up to the entrance, on the way in
 	var state := ""          # walk, queue, enter, look, leave, guide, gone
 	var t := 0.0
 	var place: Place
@@ -65,6 +66,10 @@ class Place:
 	var open := true
 	var fountain := false   # coin-tossing fountain (no flag on keeper)
 	var no_queue := false   # no queue: visitors walk straight in
+	var shown := 0          # people between entrance and exit right now: the number on the label
+	var going := 0          # those of them who are on their way out
+	var busy := -1.0        # how full the tourists in tourism.gd keep it, and their queue, averaged over a while
+	var line := 0.0
 
 var list: Array[Person] = []
 var places := {}
@@ -235,8 +240,33 @@ func look(h: Place) -> int: return stage_of.call(h.id)
 func map(h: Place) -> Dictionary: return h.s.stages[maxi(1, look(h))]
 ## How many people an attraction shows right now, and how long its queue is: what the tourists in tourism.gd do, none when closed.
 func _crowd() -> float: return minf(1.0, Game.busy() / 1.35) * Game.demand_scale()
-func cap_of(h: Place) -> int: return mini(map(h).spots.size(), Game.tourism.inside(h.id)) if Game.is_open(h.id) else 0
-func line_of(h: Place) -> int: return 0 if h.no_queue else mini(h.slots.size(), Game.tourism.queue_len(h.id)) if Game.is_open(h.id) else 0
+const CALM := 12.0   # seconds of averaging: a visit in tourism.gd can be over in 3 seconds, nobody walks that fast
+const SPARE := 2     # this many more are on their way, to take the place of those who have seen enough
+func _follow(h: Place, dt: float) -> void:
+	var on := Game.is_open(h.id)
+	var a := float(Game.tourism.inside(h.id)) if on else 0.0
+	var b := float(Game.tourism.queue_len(h.id)) if on else 0.0
+	var f := 1.0 if h.busy < 0 else minf(1, dt / CALM)
+	h.busy = maxf(0, h.busy) + (a - maxf(0, h.busy)) * f
+	h.line += (b - h.line) * f
+func room(h: Place) -> int: return mini(map(h).spots.size(), Game.tourism.cap_of(h.id))
+func cap_of(h: Place) -> int: return clampi(roundi(h.busy), 1, maxi(1, room(h) - (SPARE if h.no_queue else 0))) if Game.is_open(h.id) and room(h) > 0 else 0
+func line_of(h: Place) -> int: return 0 if h.no_queue or not Game.is_open(h.id) else mini(h.slots.size() - SPARE, roundi(h.line))
+
+## The people who are on the grounds: past the entrance and not yet out of the exit.
+func shown(id: String) -> int: return places[id].shown if places.has(id) else 0
+func waiting(id: String) -> int: return places[id].queue.size() if places.has(id) else 0
+func _count() -> void:
+	for id in places:
+		var h: Place = places[id]
+		h.going = 0
+		h.shown = 0
+		for p in h.inside:
+			if p.state == "look" or p.leg > p.gate: h.shown += 1
+	for p in list:
+		if p.place and p.state in ["leave", "to_stop"] and p.leg < p.yard:
+			p.place.going += 1
+			p.place.shown += 1
 
 func spot_at(h: Place, i: int) -> Vector3:
 	var q: Array = map(h).spots[i]
@@ -307,6 +337,7 @@ func go_home(p: Person, h: Place) -> void:
 func enter(p: Person, h: Place) -> void:
 	p.state = "enter"
 	p.spot = choose(h)
+	p.gate = 0
 	h.inside.append(p)
 	go(p, points(map(h).enter[p.spot]))
 
@@ -316,6 +347,7 @@ func walk_in(p: Person, h: Place) -> void:
 	h.inside.append(p)
 	var pts := PackedVector4Array()
 	for n in range(h.slots.size() - 2, -1, -1): pts.append(Vector4(h.slots[n].x, 0.15, h.slots[n].y, 0))
+	p.gate = pts.size()
 	pts.append_array(points(map(h).enter[p.spot]))
 	go(p, pts)
 
@@ -387,6 +419,7 @@ func step(p: Person, dt: float) -> bool:
 func update(t: float, dt: float) -> void:
 	crowd = _crowd()
 	for id in places:
+		_follow(places[id], dt)
 		if look(places[id]): _run_place(places[id], dt)
 	for n in range(list.size() - 1, -1, -1):
 		var p := list[n]
@@ -399,6 +432,7 @@ func update(t: float, dt: float) -> void:
 				drop(p)
 				continue
 		_draw_person(p, t, dt)
+	_count()
 
 func _run_place(h: Place, dt: float) -> void:
 	var open := Game.is_open(h.id)
@@ -412,17 +446,17 @@ func _run_place(h: Place, dt: float) -> void:
 		if h.open:
 			for p in h.inside: p.t = minf(p.t, 0.5 + randf() * 7)
 	h.open = open
-	if open and h.inside.size() + h.queue.size() + h.coming < cap + line_of(h) and h.t <= 0:
+	if open and h.inside.size() + h.queue.size() + h.coming < cap + line_of(h) + SPARE and h.t <= 0:
 		arrive(h)
 		h.t = 0.35 + randf() * 0.7
-	while h.queue.size() > line_of(h) + 1: go_home(h.queue.pop_back(), h)
+	while h.queue.size() > line_of(h) + SPARE: go_home(h.queue.pop_back(), h)
 	for n in h.queue.size():
 		var p := h.queue[n]
 		if p.slot == n: continue
 		p.slot = n
 		var q := h.slots[mini(n, h.slots.size() - 1)]
 		go(p, PackedVector4Array([Vector4(q.x, 0.15, q.y, 0)]))
-	if not h.queue.is_empty() and h.queue[0].ready and h.inside.size() < cap and h.adm <= 0:
+	if not h.queue.is_empty() and h.queue[0].ready and h.inside.size() < cap and h.inside.size() + h.going < room(h) and h.adm <= 0:
 		enter(h.queue.pop_front(), h)
 		h.adm = 0.35
 	if open and Game.guides.has(h.id) and not h.guide:
@@ -457,6 +491,7 @@ func _think(p: Person, h: Place, t: float, dt: float) -> void:
 	if p.state not in ["look", "guide", "gone"] and step(p, dt):
 		match p.state:
 			"walk":
+				if h.no_queue and h.open and h.inside.size() + h.going >= room(h): return   # full: wait until somebody has left
 				h.coming -= 1
 				if h.no_queue:   # straight on along the old line into the site
 					walk_in(p, h)
@@ -479,7 +514,8 @@ func _think(p: Person, h: Place, t: float, dt: float) -> void:
 		p.t -= dt
 		p.cheer -= dt
 		p.hop = maxf(0, sin(t * 7 + p.i) * (0.22 if p.cheer > 0 else 0.0))
-		if p.t <= 0 and h.inside.size() > cap_of(h):
+		var next := 1 if not h.queue.is_empty() and h.queue[0].ready else 0   # somebody is waiting for this place
+		if p.t <= 0 and h.inside.size() > cap_of(h) - next:
 			p.hop = 0
 			leave(p)
 
@@ -504,9 +540,11 @@ func seed_crowd(id: String) -> void:
 	if not look(h): return
 	crowd = _crowd()
 	h.open = Game.is_open(id)
-	for i in range(h.inside.size(), cap_of(h)):
+	h.busy = -1.0
+	_follow(h, 0)
+	for i in range(h.inside.size() + h.going, cap_of(h)):
 		var p := make(h, "look")
-		if not p: return
+		if not p: break
 		p.t = 3 + randf() * 10
 		p.spot = choose(h)
 		h.inside.append(p)
@@ -515,10 +553,11 @@ func seed_crowd(id: String) -> void:
 		p.ry = p.want
 	for i in range(h.queue.size(), line_of(h) - 1):
 		var p := make(h, "queue")
-		if not p: return
+		if not p: break
 		h.queue.append(p)
 		var q := h.slots[mini(i, h.slots.size() - 1)]
 		put_at(p, Vector3(q.x, 0.15, q.y))
+	_count()
 
 ## After a new look the old viewpoints may be inside walls.
 func reseat(id: String) -> void:
@@ -543,6 +582,7 @@ func reseat(id: String) -> void:
 			put_at(p, xyz(p.path[0]))
 			p.yard = 0
 			p.grow = 0
+	_count()
 
 # ---- people who are not here to sightsee ----
 ## Clothes by number: skin, hair, shirt, pants, hat (-1 none), pack (-1 none), more = 16 for a VIP in robes.
@@ -599,3 +639,7 @@ func clear_all() -> void:
 		h.queue = []
 		h.coming = 0
 		h.guide = null
+		h.shown = 0
+		h.going = 0
+		h.busy = -1.0
+		h.line = 0.0

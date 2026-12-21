@@ -686,6 +686,7 @@ func _simulate(steps: int, until := Callable()) -> void:
 		if until.is_valid() and until.call(): break
 		clock += 0.05
 		if shot.has("clock"): Game.tick(0.05)
+		else: Game.tourism.tick(0.05)
 		var t0 := Time.get_ticks_usec()
 		people.update(clock, 0.05)
 		var t1 := Time.get_ticks_usec()
