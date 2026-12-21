@@ -136,16 +136,13 @@ void fragment() {
 	SPECULAR = 0.0;
 }
 
-// Soft cloud shadows drift over the town: two layers of smooth noise, the sun is dimmed under the thick parts.
-float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise2(vec2 p) {
-	vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), u.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), u.x), u.y);
-}
+// Soft cloud shadows drift over the town: three slow waves in different directions, a little bent, overlap into soft blobs,
+// the sun is dimmed under the thick parts. Cheap on purpose: it runs for every pixel.
 float cloud_shade() {
 	vec2 p = at.xz / 40.0 + g_time * vec2(0.013, 0.007);
-	float n = noise2(p) * 0.65 + noise2(p * 2.3 + 17.0) * 0.35;
-	return 1.0 - 0.35 * smoothstep(0.54, 0.74, n);
+	p += 0.8 * sin(p.yx * vec2(0.83, 0.71) + vec2(1.3, 0.4));   // bend the waves, so the blobs do not line up
+	float n = sin(p.x * 1.73 + p.y * 0.61) + sin(p.y * 1.37 - p.x * 0.97 + 1.7) + sin((p.x + p.y) * 0.89 + 4.1);
+	return 1.0 - 0.35 * smoothstep(0.9, 2.1, n);
 }
 
 void light() {
