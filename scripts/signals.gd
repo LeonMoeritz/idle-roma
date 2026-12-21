@@ -42,7 +42,7 @@ func setup() -> void:
 	g.shader = preload("res://shaders/halo.gdshader")
 	_layer(glow, QuadMesh.new(), posts.size(), g)
 	for i in posts.size():
-		for k in 3: lens.set_instance_transform(i * 3 + k, Transform3D(Basis(), Game.lift(posts[i][3][k])))
+		for k in 3: lens.set_instance_transform(i * 3 + k, Transform3D(Basis(), posts[i][3][k]))
 	visible = false
 
 func _layer(mm: MultiMesh, mesh: Mesh, n: int, m: Material) -> void:

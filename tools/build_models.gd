@@ -33,14 +33,12 @@ func _init() -> void:
 		var from := raw + city + "/"
 		var to := "res://models/%s/" % city
 		edge = FileAccess.get_file_as_bytes(from + "edge.f32").to_float32_array()   # made by tools/outskirts.py
-		hills = FileAccess.get_file_as_bytes(from + "hills.f32").to_float32_array()
 		band = {"rome": 44.0}.get(city, 38.0)
 		var style: Dictionary = {"rome": "#ecd3a4", "paris": "#e6dac3", "cairo": "#f0d7a6", "kyoto": "#e6e3d8"}
 		paved = Color(style[city])
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(to))
-		ResourceSaver.save(Image.create_from_data(201, 201, false, Image.FORMAT_RF, hills.to_byte_array()), to + "hills.res")
 		for f in DirAccess.get_files_at(from):
-			if f.ends_with(".bin"): _model(from + f, to + f.get_basename() + ".res", f.begins_with("static"), f.begins_with("static") or f == "around_ground.bin")
+			if f.ends_with(".bin"): _model(from + f, to + f.get_basename() + ".res", f.begins_with("static"))
 		_lamps(from + "lamps.f32", to + "lamps.res", int(data.lamps.w), int(data.lamps.h))
 		_lamps(from + "lamps_cafes.f32", to + "lamps_cafes.res", int(data.cafes.patch[2]), int(data.cafes.patch[3]))
 		for id in data.sites:
@@ -55,7 +53,6 @@ func _init() -> void:
 	print("models built")
 	quit()
 
-var hills: PackedFloat32Array   # the height of the ground every 4 metres
 var band: float                 # the open country is paved this far inside the border
 var paved: Color
 
@@ -67,14 +64,12 @@ func _out(x: float, z: float) -> float:
 	return lerpf(lerpf(edge[j * 512 + i], edge[j * 512 + i + 1], u), lerpf(edge[j * 512 + 512 + i], edge[j * 512 + 513 + i], u), v)
 
 ## cut: only what lies inside the border; the ground is cut along it, anything standing on it goes or stays as a whole.
-func _model(from: String, to: String, cut := false, slopes := false) -> void:
+func _model(from: String, to: String, cut := false) -> void:
 	var v := FileAccess.get_file_as_bytes(from).to_float32_array()
 	var what := FileAccess.get_file_as_bytes(from.get_basename() + ".what") if cut else PackedByteArray()   # made by tools/outskirts.py
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var any := not cut
-	var before := 0
-	var after := 0
 	if cut:   # farms and fields: nothing of them reaches into the centre
 		for i in range(1, v.size(), 9):
 			if _out(v[i], v[i + 2]) < -11.5: any = true; break
@@ -90,7 +85,7 @@ func _model(from: String, to: String, cut := false, slopes := false) -> void:
 			var tri: Array[PackedFloat32Array] = []
 			for k in 3:
 				tri.append(v.slice(o + k * 9, o + k * 9 + 9))
-				if land and tri[k][1] > 0.13:   # hills run out before the ring avenue
+				if land and tri[k][1] > 0.13:   # mounds in the open country run out before the houses
 					tri[k][1] = lerpf(tri[k][1], 0.0, smoothstep(-band - 6, -band + 6, _out(tri[k][0], tri[k][2])))
 			if land:
 				var u := func(q: PackedFloat32Array) -> Vector3: return Vector3(q[0], q[1], q[2])
@@ -98,10 +93,7 @@ func _model(from: String, to: String, cut := false, slopes := false) -> void:
 			var parts := [tri]
 			if cut: parts = _cut(tri)
 			if cut and what[t] == 2: parts = _pave(parts)
-			if slopes: parts = _facet(parts)
-			before += 1
 			for part in parts:
-				after += part.size() - 2
 				for i in range(1, part.size() - 1):
 					for q: PackedFloat32Array in [part[0], part[i + 1], part[i]]:   # Godot's front faces run clockwise
 						st.set_normal(n)
@@ -109,7 +101,6 @@ func _model(from: String, to: String, cut := false, slopes := false) -> void:
 						st.set_uv(Vector2(q[6], q[7]))
 						st.set_uv2(Vector2(q[8], 0))
 						st.add_vertex(Vector3(q[0], q[1], q[2]))
-	if slopes: print(from.get_file(), " ", from.get_base_dir().get_file(), " triangles ", before, " -> ", after)
 	st.index()
 	var done := st.commit()
 	if done.get_surface_count() == 0: done = ArrayMesh.new()   # all of it lay past the border
@@ -128,95 +119,6 @@ func _pave(parts: Array) -> Array:
 				for q in side: q[3] = paved.r; q[4] = paved.g; q[5] = paved.b
 			all.append(side)
 	return all
-
-## Cuts what lies on the ground along the grid of the hills, so that every piece stays flat on them.
-func _facet(parts: Array) -> Array:
-	var all := []
-	for p in parts:
-		var low := INF
-		var a := Vector2(INF, INF)
-		var b := -a
-		for q in p:
-			low = minf(low, q[1])
-			a = a.min(Vector2(q[0], q[2]))
-			b = b.max(Vector2(q[0], q[2]))
-		var lies: float = absf((Vector3(p[1][0], p[1][1], p[1][2]) - Vector3(p[0][0], p[0][1], p[0][2])).cross(Vector3(p[2][0], p[2][1], p[2][2]) - Vector3(p[0][0], p[0][1], p[0][2])).normalized().y)
-		if (low > 0.6 or lies < 0.5) and maxf(b.x - a.x, b.y - a.y) < 3 or _level(a, b): all.append(p); continue
-		# first along the large faces, then along the small ones, and only where there is still a fold in the ground
-		var now := [p]
-		for step: float in [16.0, 4.0]:
-			for dir: Vector2 in [Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
-				var next := []
-				for r in now:
-					if _flat(r): next.append(r); continue
-					var lo := INF
-					var hi := -INF
-					for q in r:
-						var s: float = dir.x * q[0] + dir.y * q[2]
-						lo = minf(lo, s)
-						hi = maxf(hi, s)
-					var rest: Array = r
-					for k in range(floori((lo + 0.002) / step) + 1, ceili((hi - 0.002) / step)):
-						if rest.is_empty() or _flat(rest): break
-						var two := _split(rest, rest.map(func(q): return dir.x * q[0] + dir.y * q[2] - k * step))
-						if two.size() < 2: continue
-						if two[0].size() > 2: next.append(two[0])
-						rest = two[1]
-					if rest.size() > 2: next.append(rest)
-				now = next
-		all.append_array(now)
-	return all
-
-## Is the ground there without any fold?
-func _level(a: Vector2, b: Vector2) -> bool:
-	var i0 := clampi(floori((a.x + 400) / 4), 0, 199); var i1 := clampi(floori((b.x + 400) / 4) + 1, 1, 200)
-	var j0 := clampi(floori((a.y + 400) / 4), 0, 199); var j1 := clampi(floori((b.y + 400) / 4) + 1, 1, 200)
-	var h := hills[j0 * 201 + i0]
-	var u := hills[j0 * 201 + i0 + 1] - h
-	var v := hills[j0 * 201 + 201 + i0] - h
-	for j in range(j0, j1 + 1):
-		for i in range(i0, i1 + 1):
-			if absf(hills[j * 201 + i] - h - u * (i - i0) - v * (j - j0)) > 0.015: return false
-	return true
-
-## Does the ground under this piece have no fold? Only the faces it really touches count.
-func _flat(p: Array) -> bool:
-	var a := Vector2(INF, INF)
-	var b := -a
-	for q in p:
-		a = a.min(Vector2(q[0], q[2]))
-		b = b.max(Vector2(q[0], q[2]))
-	a += Vector2(0.002, 0.002)
-	b -= Vector2(0.002, 0.002)
-	if _level(a, b): return true
-	if b.x - a.x > 16 or b.y - a.y > 16: return false
-	# all of it in the same half of the same square, large or small?
-	for s: float in [16.0, 4.0]:
-		var c: Vector2 = (a / s).floor()
-		if (b / s).floor() != c: continue
-		var lo := INF
-		var hi := -INF
-		for q in p:
-			var t: float = (q[0] + q[2]) / s - c.x - c.y
-			lo = minf(lo, t)
-			hi = maxf(hi, t)
-		if lo < 0.999 and hi > 1.001: continue
-		if s == 4.0: return true
-		# a large half: is it really one face?
-		var i := int(c.x) * 4 + 100
-		var j := int(c.y) * 4 + 100
-		if i < 0 or j < 0 or i > 196 or j > 196: return true
-		var first := hi <= 1.001
-		var o := hills[j * 201 + i] if first else hills[(j + 4) * 201 + i + 4]
-		var u := (hills[j * 201 + i + 4] if first else hills[(j + 4) * 201 + i]) - o
-		var v := (hills[(j + 4) * 201 + i] if first else hills[j * 201 + i + 4]) - o
-		var ok := true
-		for y in 5:
-			for x in 5 - y:
-				var n := hills[(j + y) * 201 + i + x] if first else hills[(j + 4 - y) * 201 + i + 4 - x]
-				if absf(n - o - u * x / 4.0 - v * y / 4.0) > 0.012: ok = false
-		if ok: return true
-	return false
 
 ## Both halves of a flat piece; d = on which side its corners are.
 func _split(p: Array, d: Array) -> Array:

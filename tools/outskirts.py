@@ -2,7 +2,6 @@
    of town. They stand right behind a ring avenue and dissolve into the haze (see lowpoly.gdshaderinc).
    python tools/outskirts.py [city ...]     reads data/<city>.json and writes
      tools/raw/<city>/around_*.bin   ground and houses, for tools/build_models.gd
-     tools/raw/<city>/hills.f32      how high the ground is, a point every 4 metres (everything is lifted by the shader)
      tools/raw/<city>/static*.what   what build_models.gd does with each triangle: 0 drop, 1 keep, 2 open country (paved near the border)
      tools/raw/<city>/edge.f32       distance to the border, where build_models.gd cuts the ground of the centre
      textures/<city>_edge.png        the same for the shader: grey 128 = on the border, one step = 1.5 metres
@@ -48,7 +47,7 @@ def house(city, S, wall, windows):
         A = [(-x, y0, -z), (x, y0, -z), (x, y0, z), (-x, y0, z)]; B = [(-x2, y1, -z2), (x2, y1, -z2), (x2, y1, z2), (-x2, y1, z2)]
         for i in range(4): j = (i + 1) % 4; m.quad(A[i], A[j], B[j], B[i], col, 0.0, tag)
         return B
-    box(0.5, 0.5, -0.55, 1)      # deep enough for a slope
+    box(0.5, 0.5, 0, 1)
     if city == 'cairo':
         m.quad((-.46, .93, -.46), (.46, .93, -.46), (.46, .93, .46), (-.46, .93, .46), W, 0.0, 1.0)
         for x0, z0, x1, z1 in ((-.5, -.5, .5, -.46), (-.5, .46, .5, .5), (-.5, -.46, -.46, .46), (.46, -.46, .5, .46)): m.quad((x0, 1, z0), (x1, 1, z0), (x1, 1, z1), (x0, 1, z1), c)
@@ -98,70 +97,7 @@ def border(city, m, n=OUT // 4):
         k = 16; h = np.maximum(k - np.abs(d - e), 0) / k; d = np.minimum(d, e) - h * h * k / 4   # flows into the round border
     return d
 
-HILLS = {   # how high and wide: in the centre, and around it
-    'rome': (30, 26, 20, 66), 'paris': (25, 26, 16, 66), 'cairo': (21, 26, 15, 70), 'kyoto': (28, 26, 28, 62),
-}
 BAND = {'rome': 34, 'paris': 31, 'cairo': 31, 'kyoto': 31}    # this far inside the border the open country is built over
-
-def hills(city, D, dist):
-    """The height of the ground on a grid of 4 metres. Flat: the river, sights, stations; everything else rolls."""
-    N = 201; c = np.arange(N) * 4 - 400.0; X, Z = np.meshgrid(c, c); R = random.Random(city + '7'); m = D['map']; hi, wide, far, broad = HILLS[city]
-    # the river runs in a valley: the ground climbs on both sides, to hills in the centre and higher ones around it
-    r = D['extras']['river']; away = abs(X - (r['x'] + r['amp'] * np.sin((Z + r['phase']) * r['freq']))); e = np.array([[dist(x, z) for x in c] for z in c])
-    raw = hi * 0.62 * (1 - np.exp(-((np.maximum(away - 9, 0) / wide) ** 1.3)))
-    for ring, n, a, w in ((0.62, 7, hi * 0.6, wide), (1.75, 9, far, broad), (2.7, 13, far, broad)):
-        for i in range(n):
-            t = (i + 0.3 + R.random() * 0.4) / n * 2 * math.pi; x, z = m['x'] + math.cos(t) * m['a'] * ring, m['z'] + math.sin(t) * m['b'] * ring
-            raw += a * (0.5 + 0.7 * R.random()) * np.exp(-((X - x) ** 2 + (Z - z) ** 2) / (2 * (w * 0.5) ** 2))
-    raw *= np.clip((385 - np.maximum(abs(X), abs(Z))) / 70, 0, 1)
-    r = D['extras']['river']; bed = abs(X - (r['x'] + r['amp'] * np.sin((Z + r['phase']) * r['freq']))) < (10.5 if city != 'cairo' else 13)
-    flat = []
-    def box(x, z, ry, w, d, more=None):
-        u, v = X - x, Z - z; q = (abs(u * math.cos(ry) - v * math.sin(ry)) < w / 2 + 4) & (abs(u * math.sin(ry) + v * math.cos(ry)) < d / 2 + 4)
-        flat.append(q if more is None else q | more)
-    for id, s in D['sites'].items():
-        p = f'tools/raw/{city}/{id}_carpet.bin'; more = np.zeros((N, N), bool)
-        if os.path.exists(p):
-            for x, z in np.fromfile(p, np.float32)[1:].reshape(-1, 9)[:, [0, 2]]: more |= (abs(X - x) < 4) & (abs(Z - z) < 4)
-        box(s['x'], s['z'], s['ry'], s['w'], s['d'], more)
-    for t in D['transit']: box(t['x'], t['z'], t['ry'], t['w'], t['d'], (abs(Z - t['z']) < 13) & (X > t['x'] - 6) if t['kind'] == 'train' else None)
-    for s in D['services'].values(): box(s['x'], s['z'], s['ry'], 7, 6)
-    for x0, z0, x1, z1 in PLACES.get(city, [])[:1]: flat.append((X > x0 - 5) & (X < x1 + 5) & (Z > z0 - 5) & (Z < z1 + 5))
-    # areas that touch each other become one
-    i = 0
-    while i < len(flat):
-        j = next((j for j in range(i + 1, len(flat)) if (flat[i] & flat[j]).any()), None)
-        if j is None: i += 1
-        else: flat[i] = flat[i] | flat.pop(j); i = 0
-    print(city, 'flat areas', len(flat), [int(q.sum() * 16) for q in flat], 'at the river', sum((q & bed).any() for q in flat))
-    h = raw.copy(); k = 2.0
-    for _ in range(500):
-        g = np.pad(h, 1, mode='edge'); h = (raw + k * (g[:-2, 1:-1] + g[2:, 1:-1] + g[1:-1, :-2] + g[1:-1, 2:])) / (1 + 4 * k)
-        h[bed] = 0
-        for q in flat: h[q] = 0 if (q & bed).any() else h[q].mean()
-    # never steeper than a street can be: in the centre 38 metres in 100, further out up to 44
-    rise = 4 * (0.38 + 0.06 * np.clip((e - 5) / 40, 0, 1))
-    def gentle(h):
-        for _ in range(400):
-            old = h; g = np.pad(h, 1, mode='edge')
-            for a, b, l in ((0, 1, 1), (2, 1, 1), (1, 0, 1), (1, 2, 1), (0, 0, 1.3), (2, 2, 1.3), (0, 2, 1.3), (2, 0, 1.3)): h = np.minimum(h, g[a:a + N, b:b + N] + rise * l)
-            h = np.where(bed, 0, h)
-            for q in flat: h[q] = h[q].min()
-            if abs(h - old).max() < 1e-4: break
-        return h
-    h = gentle(np.maximum(h, 0))
-    for _ in range(3):      # round off the ridges
-        g = np.pad(h, 1, mode='edge'); keep = bed.copy()
-        for q in flat: keep |= q
-        h = np.where(keep, h, (4 * h + g[:-2, 1:-1] + g[2:, 1:-1] + g[1:-1, :-2] + g[1:-1, 2:]) / 8)
-    h = gentle(h).round(3); h[h < 0.04] = 0
-    # around the centre large flat faces are enough
-    big = h.copy(); q = np.arange(N) % 4 / 4; i0 = np.minimum(np.arange(N) // 4 * 4, N - 5); u, v = np.meshgrid(np.where(np.arange(N) == N - 1, 1.0, q), np.where(np.arange(N) == N - 1, 1.0, q)); I, J = np.meshgrid(i0, i0)
-    o, a, b, f = h[J, I], h[J, I + 4], h[J + 4, I], h[J + 4, I + 4]
-    big = np.where(u + v <= 1, o + (a - o) * u + (b - o) * v, f + (b - f) * (1 - u) + (a - f) * (1 - v)); h = np.where((e > 16) & (away > 34), big, h)
-    h.astype(np.float32).tofile(f'tools/raw/{city}/hills.f32')
-    sl = np.hypot(np.diff(h, axis=1)[:-1], np.diff(h, axis=0)[:, :-1]) / 4; e = e[:-1, :-1]; t = h[:-1, :-1]
-    print(city, 'hills: centre up to', t[e < 0].max(), 'steepest', sl[e < 0].max().round(2), '| around up to', t[(e > 0) & (e < 100)].max(), 'steepest', sl[(e > 0) & (e < 100)].max().round(2), '| sights', {id: float(h[int(round((q['z'] + 400) / 4)), int(round((q['x'] + 400) / 4))].round(1)) for id, q in D['sites'].items()})
 
 def build(city):
     D = json.load(open(f'data/{city}.json', encoding='utf-8')); S = STYLE[city]; R = random.Random(7); m = D['map']; raw = f'tools/raw/{city}/'
@@ -174,7 +110,6 @@ def build(city):
     def slope(x, z):
         a, b = dist(x + 1.5, z) - dist(x - 1.5, z), dist(x, z + 1.5) - dist(x, z - 1.5); l = math.hypot(a, b) or 1; return a / l, b / l
     keep = np.zeros((OUT, OUT), bool); laned = np.zeros((OUT, OUT), bool)
-    hills(city, D, dist)
     # ---- the centre as it is: what stands there, and the farms and fields at its edge that make room for houses
     r = D['extras']['river']; bed = lambda x, z: r['x'] + r['amp'] * math.sin((z + r['phase']) * r['freq']) - x
     exits = [[tuple(p[:2]) for p in q['pts']][-30:] for q in D['traffic']['paths'] if str(q.get('b')).startswith('far')]
