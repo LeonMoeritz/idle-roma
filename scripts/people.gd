@@ -220,7 +220,8 @@ func drop(p: Person) -> void:
 	if p == vip: vip = null
 	if p.stop: p.stop.waiting.erase(p)
 	list.erase(p)
-	free_ids.append(p.i)
+	# smallest numbers are handed out first, so the people on the map stay at the front of the list
+	free_ids.insert(free_ids.bsearch_custom(p.i, func(a, b): return a > b), p.i)
 	_off(p.i)
 
 func go(p: Person, pts: PackedVector4Array) -> void:
@@ -413,6 +414,10 @@ func step(p: Person, dt: float) -> bool:
 
 func update(t: float, dt: float) -> void:
 	crowd = _crowd()
+	# only the used part of the list is sent to the graphics card (an empty place costs as much as a person)
+	var top := 0
+	for p in list: top = maxi(top, p.i + 1)
+	mm.visible_instance_count = top
 	for id in places:
 		_follow(places[id], dt)
 		if look(places[id]): _run_place(places[id], dt)

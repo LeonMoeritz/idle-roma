@@ -77,6 +77,7 @@ func burst(from: Vector3, n: int, colors: Array, o := {}) -> void:
 		slot = (slot + 1) % BITS
 
 func update(t: float, dt: float, jets: Array, flames: Array) -> void:
+	var top := 0   # only the part of each list in use is sent to the graphics card
 	for i in BITS:
 		if ps[i] == null: continue
 		var p: Dictionary = ps[i]
@@ -85,6 +86,7 @@ func update(t: float, dt: float, jets: Array, flames: Array) -> void:
 			ps[i] = null
 			_off(bits, i)
 			continue
+		top = i + 1
 		var v: Vector3 = p.v
 		var k := exp(-p.drag * dt)
 		v = Vector3(v.x * k, v.y - p.g * dt, v.z * k)
@@ -112,6 +114,8 @@ func update(t: float, dt: float, jets: Array, flames: Array) -> void:
 			n += 1
 	for i in range(n, last_drops): _off(drops, i)
 	last_drops = n
+	bits.visible_instance_count = top
+	drops.visible_instance_count = n
 	n = 0
 	for q in flames:
 		for i in 4:
@@ -123,3 +127,4 @@ func update(t: float, dt: float, jets: Array, flames: Array) -> void:
 			n += 1
 	for i in range(n, last_fire): _off(fire, i)
 	last_fire = n
+	fire.visible_instance_count = n
