@@ -9,6 +9,10 @@ const WATER_Y = -0.85;
 let MAP, RIVER, RIVER_HALF, BRIDGES, NODES, STREETS, ENTRANCES, BUS_ROUTE, RINGS, PIAZZA, TAILS, Streets;
 const edgeOf = (x, z) => ((Math.abs(x - MAP.x) / MAP.a) ** MAP.p + (Math.abs(z - MAP.z) / MAP.b) ** MAP.p) ** (1 / MAP.p);   // 1 = the edge of town
 const onLand = (x, z, m = 0) => (Math.abs(x - MAP.x) / (MAP.a - m)) ** MAP.p + (Math.abs(z - MAP.z) / (MAP.b - m)) ** MAP.p < 1;
+/* A smaller stream that runs into the river: points x, z, half its width, height of the water. inStream = is a spot within pad of it. */
+let STREAM = null;
+const streamAt = (x, z) => { let best = null; for (let i = 0; i < STREAM.length - 1; i++) { const [ax, az, aw, ay] = STREAM[i], [bx, bz, bw, by] = STREAM[i + 1], ux = bx - ax, uz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz))), d = Math.hypot(x - ax - ux * t, z - az - uz * t), w = aw + (bw - aw) * t; if (!best || d - w < best.d) best = { d: d - w, y: ay + (by - ay) * t }; } return best; };
+const inStream = (x, z, pad = 0) => !!STREAM && streamAt(x, z).d < pad;
 const riverX = (z) => RIVER.x + RIVER.amp * Math.sin(RIVER.freq * (z + RIVER.phase));
 const riverTilt = (z) => Math.atan(RIVER.amp * RIVER.freq * Math.cos(RIVER.freq * (z + RIVER.phase)));
 
@@ -22,7 +26,7 @@ function riverPoints(r, zs) {
 
 /* p: { map?, river, bridges, piazza, rings, nodes, streets, entrances, bus } */
 function usePlan(p) {
-  MAP = p.map || { x: 2, z: 0, a: 78, b: 66, p: 2.8 }; RIVER = p.river; RIVER_HALF = p.river.half; BRIDGES = p.bridges; PIAZZA = p.piazza; RINGS = p.rings || []; NODES = Object.assign({}, p.nodes); STREETS = p.streets.slice(); ENTRANCES = p.entrances; BUS_ROUTE = p.bus; TAILS = [];
+  MAP = p.map || { x: 2, z: 0, a: 78, b: 66, p: 2.8 }; RIVER = p.river; RIVER_HALF = p.river.half; BRIDGES = p.bridges; PIAZZA = p.piazza; RINGS = p.rings || []; NODES = Object.assign({}, p.nodes); STREETS = p.streets.slice(); ENTRANCES = p.entrances; BUS_ROUTE = p.bus; TAILS = []; STREAM = p.stream || null;
   /* country roads */
   for (const id of Object.keys(p.nodes)) if (id.startsWith('gate')) {
     const s = p.streets.find((q) => q.pts[0] === id || q.pts.at(-1) === id), n = s.pts[0] === id ? s.pts[1] : s.pts.at(-2), from = typeof n === 'string' ? NODES[n] : n, g = NODES[id];

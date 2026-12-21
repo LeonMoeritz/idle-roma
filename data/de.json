@@ -2,6 +2,7 @@
   "ui": {
     "Transport": "Verkehr",
     "Now +%d%% tourists and income.": "Jetzt +%d%% Touristen und Einnahmen.",
+    "Next star: +%d%% public interest, so more tourists come.": "Nächster Stern: +%d%% öffentliches Interesse, also kommen mehr Touristen.",
     "Next star: +%d%% more.": "Nächster Stern: noch +%d%%.",
     "Opening: +%d%% tourists and income.": "Eröffnung: +%d%% Touristen und Einnahmen.",
     "The station, the airport and the parking garage bring more guests with every star.": "Bahnhof, Flughafen und Parkhaus bringen mit jedem Stern mehr Gäste.",
@@ -439,6 +440,10 @@
           "name": "Bahnhof Bad Gastein",
           "text": "Züge kommen durch die Tunnel aus den ganzen Alpen."
         },
+        "falls": {
+          "name": "Gasteiner Wasserfall",
+          "text": "Er donnert vom Berg mitten durch den Ort."
+        },
         "airport": {
           "name": "Internationaler Flughafen",
           "text": "Flüge bringen Besucher aus aller Welt."
@@ -479,10 +484,6 @@
         "Foto, bitte?"
       ],
       "sites": {
-        "falls": {
-          "name": "Gasteiner Wasserfall",
-          "fact": "Er donnert mitten durch den Ort."
-        },
         "therme": {
           "name": "Felsentherme",
           "fact": "Das Wasser kommt mit 46 Grad aus dem Fels."
@@ -527,21 +528,21 @@
         }
       },
       "goals": {
-        "Raise the Gastein Waterfall to level 10": "Bringe den Gasteiner Wasserfall auf Stufe 10",
-        "Open the Rock Spa": "Eröffne die Felsentherme",
+        "Raise the Rock Spa to level 10": "Bringe die Felsentherme auf Stufe 10",
         "Build: Pretzel stands": "Baue: Brezelstände",
         "Hire a tour guide": "Stelle einen Guide ein",
-        "Raise the Gastein Waterfall to level 25": "Bringe den Gasteiner Wasserfall auf Stufe 25",
+        "Give the Gastein Waterfall 1 star": "Gib dem Gasteiner Wasserfall 1 Stern",
         "Open Haus Hirt": "Eröffne das Haus Hirt",
         "Greet Empress Sisi": "Begrüße Kaiserin Sisi",
         "Raise the Rock Spa to level 25": "Bringe die Felsentherme auf Stufe 25",
         "Finish 4 city projects": "Schließe 4 Stadtprojekte ab",
         "Open the Ski Slope": "Eröffne die Skipiste",
-        "Raise the Gastein Waterfall to level 100": "Bringe den Gasteiner Wasserfall auf Stufe 100",
+        "Raise the Rock Spa to level 100": "Bringe die Felsentherme auf Stufe 100",
         "Raise Haus Hirt to level 50": "Bringe das Haus Hirt auf Stufe 50",
         "Raise the Ski Slope to level 50": "Bringe die Skipiste auf Stufe 50",
         "Make 3 attractions Imperial": "Mache 3 Attraktionen kaiserlich",
-        "Raise the Ski Slope to level 100": "Bringe die Skipiste auf Stufe 100"
+        "Raise Haus Hirt to level 25": "Bringe das Haus Hirt auf Stufe 25",
+        "Give the Gastein Waterfall 5 stars": "Gib dem Gasteiner Wasserfall 5 Sterne"
       }
     },
     "kyoto": {

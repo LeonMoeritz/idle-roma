@@ -234,13 +234,16 @@ func refresh(id: String) -> bool:
 	v.body.mesh = Game.res("%s_%d" % [id, s])
 	extras.set_spin(id, v.node, v.s.stages[s], s)
 	v.carpet.visible = s > 0 and Game.has_queue(id)   # no queue, no red carpet
-	jets = []
+	_collect_jets()
+	return true
+
+func _collect_jets() -> void:
+	jets = transit.sprays()
 	flames = []
 	for k in Game.sites:
 		var st: Dictionary = Game.site(k).stages[maxi(0, sites[k].look)]
 		jets.append_array(st.jets)
 		flames.append_array(st.flames)
-	return true
 
 func _relight() -> void:
 	var looks := {}
@@ -284,6 +287,7 @@ func _on_transit(id: String) -> void:
 	ui.sound("stage")
 	if not transit.places.has(id): return
 	transit.refresh(id)
+	_collect_jets()
 	_relight()
 	focus_transit(id)
 	var d: Dictionary = Game.transit_info(id)

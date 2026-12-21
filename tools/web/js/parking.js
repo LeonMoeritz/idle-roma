@@ -39,7 +39,7 @@ function parkGrid(q) {
 const atRamp = (q, x, z) => { if (!q) return false; const dx = x - q.x, dz = z - q.z, c = Math.cos(q.ry), s = Math.sin(q.ry); return Math.abs(c * dx - s * dz - PARK.ramp) < 4.6 && s * dx + c * dz > 0 && s * dx + c * dz < PARK.d / 2 + 5; };
 
 /* Cuts holes into a finished mesh, seen from above: everything inside the convex outlines goes. */
-function cutHoles(geo, outlines) {
+function cutHoles(geo, outlines, below = 1e9) {
   const names = ['position', 'color', 'aFx'], size = names.map((n) => geo.attributes[n].itemSize), src = names.map((n) => geo.attributes[n].array), out = names.map(() => []);
   const holes = outlines.filter((o) => Math.abs(o.reduce((a, p, i) => { const q = o[(i + 1) % o.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) > 1e-3).map((o) => {
     const m = [0, 1].map((k) => o.reduce((a, p) => a + p[k], 0) / o.length), box = [0, 1].map((k) => [Math.min(...o.map((p) => p[k])), Math.max(...o.map((p) => p[k]))]);
@@ -50,7 +50,7 @@ function cutHoles(geo, outlines) {
   const half = (poly, f, sg) => { const r = []; poly.forEach((a, i) => { const b = poly[(i + 1) % poly.length], u = sg * f(a), v = sg * f(b); if (u >= -1e-4) r.push(a); if ((u > 1e-4 && v < -1e-4) || (u < -1e-4 && v > 1e-4)) { const t = u / (u - v); r.push(a.map((q, j) => q + (b[j] - q) * t)); } }); return r.length > 2 && r.some((a) => sg * f(a) > 1e-4) ? r : null; };
   for (let i = 0; i < src[0].length / 3; i += 3) {
     let left = [[0, 1, 2].map((k) => { const v = []; names.forEach((_, n) => { for (let j = 0; j < size[n]; j++) v.push(src[n][(i + k) * size[n] + j]); }); return v; })];
-    if (!misses(left[0], all)) for (const h of holes) left = left.flatMap((p) => { if (misses(p, h.box)) return [p]; const keep = []; for (const f of h.lines) { const o = half(p, f, 1); if (o) keep.push(o); p = half(p, f, -1); if (!p) break; } return keep; });
+    if (!misses(left[0], all) && Math.min(...left[0].map((v) => v[1])) < below) for (const h of holes) left = left.flatMap((p) => { if (misses(p, h.box)) return [p]; const keep = []; for (const f of h.lines) { const o = half(p, f, 1); if (o) keep.push(o); p = half(p, f, -1); if (!p) break; } return keep; });
     left.forEach(emit);
   }
   const g = new THREE.BufferGeometry(); names.forEach((n, k) => g.setAttribute(n, new THREE.Float32BufferAttribute(out[k], size[k]))); g.computeVertexNormals(); g.computeBoundingSphere(); return g;

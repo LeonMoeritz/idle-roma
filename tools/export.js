@@ -21,6 +21,7 @@ const X = {
 function goalOf(q) {
   const mk = (o = {}) => ({ lv: (id) => (o.lv || {})[id] || 0, s: { projects: o.projects || {}, guides: o.guides || {}, vips: o.vips || 0 } });
   const want = q.at(mk())[1], out = { text: q.text, gems: q.gems, want }, all = {};
+  if (q.fall) return { ...out, kind: 'stars', id: 'falls' };
   for (const l of LANDMARKS) { const h = q.at(mk({ lv: { [l.id]: 7 } }))[0]; if (h === 7) return { ...out, kind: 'level', id: l.id }; if (h === 1) return { ...out, kind: 'open', id: l.id }; all[l.id] = 100; }
   if (q.at(mk({ lv: all }))[0] > 0) return { ...out, kind: 'best', level: 100 };
   if (q.at(mk({ projects: { zz: 1 } }))[0] === 1) return { ...out, kind: 'projects' };
@@ -74,7 +75,8 @@ async function exportCity(to) {
   D.map = { x: MAP.x, z: MAP.z, a: MAP.a, b: MAP.b };
   const hubs = [...(TRANSIT[P] || []), W.parking].filter(Boolean);
   if (hubs.length) {
-    D.transit = []; for (const t of hubs) { const looks = []; for (let s = -1; s <= 5; s++) { const k = new Kit(92); k.at(t.x, 0, t.z, t.ry, () => t.build(k, s)); await mesh(M(`${t.id}_${s < 0 ? 'site' : s}`), [[k.geometry(), null]]); looks.push(k.glows); } const [cx, cz] = toWorld(t, t.box[0], t.box[1]); D.transit.push({ id: t.id, name: t.name, kind: t.kind, x: t.x, z: t.z, ry: t.ry, cx, cz, w: t.box[2], d: t.box[3], tall: t.tall, node: t.node, text: t.text, costs: t.costs, looks, ...(t.line ? { line: t.line } : {}) }); }
+    D.transit = []; for (const t of hubs) { const looks = [], flow = [], sprays = []; for (let s = -1; s <= 5; s++) { const out = t.back ? { move: [], jets: [] } : {}; const k = new Kit(92); k.at(t.x, 0, t.z, t.ry, () => t.build(k, s, out)); await mesh(M(`${t.id}_${s < 0 ? 'site' : s}`), [[k.geometry(), null]]); looks.push(k.glows); 
+      if (t.back) { const f = []; for (let i = 0; i < out.move.length; i++) { const v = out.move[i], q = new Kit(3); v.fn(q); await mesh(M(`${t.id}_${s + 1}_move${i}`), [[q.geometry(), null]]); f.push({ mode: v.mode, n: v.n, sec: v.sec, off: v.off || 0, pts: round(v.pts) }); } flow.push({ move: f }); sprays.push(out.jets.map((j) => { const [x, z] = toWorld(t, j[0], j[2]); return [x, j[1], z, ...j.slice(3)].map(r3); })); } } const [cx, cz] = toWorld(t, t.box[0], t.box[1]); D.transit.push({ id: t.id, name: t.name, kind: t.kind, x: t.x, z: t.z, ry: t.ry, cx, cz, w: t.box[2], d: t.box[3], tall: t.tall, node: t.node, text: t.text, costs: t.costs, looks, ...(t.line ? { line: t.line } : {}), ...(t.back ? { flow, sprays } : {}) }); }
     /* the car park: where its cars leave the lane and come back to it, and the ramp between the street and the dark */
     if (W.parking) { const q = W.parking, T = view.traffic, [a, b] = q.s > 0 ? [q.e.a, q.e.b] : [q.e.b, q.e.a], l = T.lane(a, b), at = (x) => T.nearest(l, ...q.at(x, PARK.d / 2 + 4 - ROAD.off)); Object.assign(D.transit.at(-1), { lane: { a, b }, in: r3(at(PARK.ramp + PARK.lane + PARK.run)), out: r3(at(PARK.ramp - PARK.lane - PARK.run)), ramp: PARK }); }
   }

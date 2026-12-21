@@ -62,6 +62,7 @@ function buildPaths(world) {
   }
   for (const l of LANDMARKS) { const R = Math.hypot(l.w, l.d) / 2 + 0.6, c0 = Math.cos(l.ry), s0 = Math.sin(l.ry), P = PLOTS[l.id]; around(l.x - R, l.z - R, l.x + R, l.z + R, (c, x, z) => { const dx = x - l.x, dz = z - l.z; if (inPlot(P, c0 * dx - s0 * dz, s0 * dx + c0 * dz, -0.25)) { ok[c] = 0; yard[c] = 1; } }); }
   for (let c = 0; c < N; c++) if (ok[c] && lane[c] && !town[(lane[c] - 1) >> 1].bridge && Math.abs(cx(c) - riverX(cz(c))) < RIVER_HALF + 0.5) ok[c] = 0;
+  if (STREAM) for (let c = 0; c < N; c++) if (ok[c] && road[c] > ROAD.walk && inStream(cx(c), cz(c), 0.35)) ok[c] = 0;
   world.zebras.forEach((p, i) => around(p[0] - 3, p[1] - 3, p[0] + 3, p[1] + 3, (c, x, z) => { const dx = x - p[0], dz = z - p[1], across = Math.abs(dx * p[2] + dz * p[3]); const off = Math.abs(dx * p[3] - dz * p[2]); if (off < 0.6 && across < EDGE + 0.4) ok[c] = 3; if (off < 1.1 && across < ROAD.kerb && road[c] < EDGE) zeb[c] = i + 1; }));
   /* take away whatever stands there between knee and head height */
   for (const m of world.solid) eachSlice(m.geometry, 0.34, 1.6, (A, n) => {

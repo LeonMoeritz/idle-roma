@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cqdndsfqvw6py"
-path="res://.godot/imported/gastein_falls_4.png-bee59bb3a7a8ddd678a2e896d112d461.ctex"
+uid="uid://bf7rohwpg0bgf"
+path="res://.godot/imported/falls.svg-0797da619050c920238f72560696c1de.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://icons/gastein_falls_4.png"
-dest_files=["res://.godot/imported/gastein_falls_4.png-bee59bb3a7a8ddd678a2e896d112d461.ctex"]
+source_file="res://icons/falls.svg"
+dest_files=["res://.godot/imported/falls.svg-0797da619050c920238f72560696c1de.ctex"]
 
 [params]
 
@@ -41,3 +41,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
+svg/scale=1.0
+editor/scale_with_editor_scale=false
+editor/convert_colors_with_editor_theme=false
