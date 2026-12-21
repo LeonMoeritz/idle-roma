@@ -2,29 +2,29 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://w50mq6dmexbc"
-path="res://.godot/imported/rome_lights.png-f16836bee11da5acc2a585e8bac06902.ctex"
+uid="uid://0ki4r8dqckp5"
+path="res://.godot/imported/cairo_edge.png-aa2fa77cca71b5fc40e8846dd6856507.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://textures/rome_lights.png"
-dest_files=["res://.godot/imported/rome_lights.png-f16836bee11da5acc2a585e8bac06902.ctex"]
+source_file="res://textures/cairo_edge.png"
+dest_files=["res://.godot/imported/cairo_edge.png-aa2fa77cca71b5fc40e8846dd6856507.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.9
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
@@ -40,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

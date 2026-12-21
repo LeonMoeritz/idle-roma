@@ -141,9 +141,31 @@ func mesh(model: String, parent: Node3D = self, cast := true, material: Material
 func _build_town() -> void:
 	for q in Game.data.statics:
 		if Game.res(q.name).get_surface_count(): mesh(q.name, self, q.cast)
-	# Past the border lies the rest of the city, out of focus: one flat sheet, coloured by the shader (see tools/outskirts.py).
-	RenderingServer.global_shader_parameter_set("g_around", load("res://textures/%s_around.png" % Game.city))
-	RenderingServer.global_shader_parameter_set("g_around_lit", load("res://textures/%s_lights.png" % Game.city))
+	# Around the centre lies the rest of the city: simple houses that dissolve into the haze (see tools/outskirts.py).
+	RenderingServer.global_shader_parameter_set("g_edge", load("res://textures/%s_edge.png" % Game.city))
+	mesh("around_ground", self, false)
+	var tinted := ShaderMaterial.new()
+	tinted.shader = preload("res://shaders/tinted.gdshader")
+	var roofs: Array = Game.data.around.roofs.map(func(c): return Color(c).srgb_to_linear())
+	for name in Game.data.around.houses:
+		var q: Array = Game.data.around.houses[name]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
+		mm.mesh = Game.res(name)
+		mm.instance_count = q.size() / 7
+		for i in mm.instance_count:
+			var o := i * 7
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q[o + 2]) * Basis.from_scale(Vector3(q[o + 3], q[o + 5], q[o + 4])), Vector3(q[o], -0.12, q[o + 1])))
+			mm.set_instance_custom_data(i, roofs[int(q[o + 6])])
+			mm.set_instance_color(i, Color.WHITE)
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.material_override = tinted
+		if name.begins_with("around_far"): node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
+	# a sheet under it all, so that the haze never ends
 	var sheet := MeshInstance3D.new()
 	var flat := PlaneMesh.new()
 	flat.size = Vector2(3000, 3000)

@@ -32,10 +32,10 @@ func _init() -> void:
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % city))
 		var from := raw + city + "/"
 		var to := "res://models/%s/" % city
-		around = Image.load_from_file(ProjectSettings.globalize_path("res://textures/%s_around.png" % city))   # made by tools/outskirts.py
+		edge = FileAccess.get_file_as_bytes(from + "edge.f32").to_float32_array()   # made by tools/outskirts.py
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(to))
 		for f in DirAccess.get_files_at(from):
-			if f.ends_with(".bin"): _model(from + f, to + f.get_basename() + ".res", around if f.begins_with("static") else null)
+			if f.ends_with(".bin"): _model(from + f, to + f.get_basename() + ".res", f.begins_with("static"))
 		_lamps(from + "lamps.f32", to + "lamps.res", int(data.lamps.w), int(data.lamps.h))
 		_lamps(from + "lamps_cafes.f32", to + "lamps_cafes.res", int(data.cafes.patch[2]), int(data.cafes.patch[3]))
 		for id in data.sites:
@@ -50,41 +50,88 @@ func _init() -> void:
 	print("models built")
 	quit()
 
-var around: Image
-## Well past the border of the centre, where only the blurred city is seen?
-func _beyond(x: float, z: float, a := 0.92) -> bool:
-	var i := int((x + 400) / 800 * around.get_width()); var j := int((z + 400) / 800 * around.get_height())
-	return i < 0 or j < 0 or i >= around.get_width() or j >= around.get_height() or around.get_pixel(i, j).a > a
+## Distance to the border of the centre in metres, > 0 outside.
+var edge: PackedFloat32Array
+func _out(x: float, z: float) -> float:
+	var u := clampf((x + 400) / 800 * 512 - 0.25, 0, 510.99); var v := clampf((z + 400) / 800 * 512 - 0.25, 0, 510.99)
+	var i := int(u); var j := int(v); u -= i; v -= j
+	return lerpf(lerpf(edge[j * 512 + i], edge[j * 512 + i + 1], u), lerpf(edge[j * 512 + 512 + i], edge[j * 512 + 513 + i], u), v)
 
-func _model(from: String, to: String, cut: Image = null) -> void:
+## cut: only what lies inside the border; the ground is cut along it, anything standing on it goes or stays as a whole.
+func _model(from: String, to: String, cut := false) -> void:
 	var v := FileAccess.get_file_as_bytes(from).to_float32_array()
-	if cut:   # farms and fields: nothing of them reaches into the centre, so half a hut at the border goes too
-		var inside := false
-		for i in range(1, v.size(), 9):
-			if not _beyond(v[i], v[i + 2], 0.31): inside = true; break
-		if not inside:
-			ResourceSaver.save(ArrayMesh.new(), to, ResourceSaver.FLAG_COMPRESS)
-			return
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for t in int(v[0]) / 3:
-		var o := 1 + t * 27
-		if cut:
-			var far := 0.52 if minf(v[o + 1], minf(v[o + 10], v[o + 19])) > 0.5 else 0.92   # what stands up has to go right behind the border
-			if _beyond(v[o], v[o + 2], far) and _beyond(v[o + 9], v[o + 11], far) and _beyond(v[o + 18], v[o + 20], far): continue
-		var a := Vector3(v[o], v[o + 1], v[o + 2])
-		var n := (Vector3(v[o + 9], v[o + 10], v[o + 11]) - a).cross(Vector3(v[o + 18], v[o + 19], v[o + 20]) - a).normalized()
-		for k in [0, 2, 1]:   # Godot's front faces run clockwise
-			var q: int = o + k * 9
-			st.set_normal(n)
-			st.set_color(Color(v[q + 3], v[q + 4], v[q + 5]))
-			st.set_uv(Vector2(v[q + 6], v[q + 7]))
-			st.set_uv2(Vector2(v[q + 8], 0))
-			st.add_vertex(Vector3(v[q], v[q + 1], v[q + 2]))
+	var any := not cut
+	if cut:   # farms and fields: nothing of them reaches into the centre
+		for i in range(1, v.size(), 9):
+			if _out(v[i], v[i + 2]) < -11.5: any = true; break
+	var land := false      # the mesh with the open country in it: the only one that reaches this far
+	if cut:
+		for i in range(1, v.size(), 9): land = land or absf(v[i]) > 250
+	if any:
+		for t in int(v[0]) / 3:
+			var o := 1 + t * 27
+			var a := Vector3(v[o], v[o + 1], v[o + 2])
+			var n := (Vector3(v[o + 9], v[o + 10], v[o + 11]) - a).cross(Vector3(v[o + 18], v[o + 19], v[o + 20]) - a).normalized()
+			var tri: Array[PackedFloat32Array] = []
+			for k in 3:
+				tri.append(v.slice(o + k * 9, o + k * 9 + 9))
+				if land and tri[k][1] > 0.13:   # hills run out before the ring avenue
+					tri[k][1] = lerpf(tri[k][1], 0.05, smoothstep(-16.0, -3.0, _out(tri[k][0], tri[k][2])))
+			if land:
+				var u := func(q: PackedFloat32Array) -> Vector3: return Vector3(q[0], q[1], q[2])
+				n = (u.call(tri[1]) - u.call(tri[0])).cross(u.call(tri[2]) - u.call(tri[0])).normalized()
+			var parts := [tri]
+			if cut: parts = _cut(tri)
+			for part in parts:
+				for i in range(1, part.size() - 1):
+					for q: PackedFloat32Array in [part[0], part[i + 1], part[i]]:   # Godot's front faces run clockwise
+						st.set_normal(n)
+						st.set_color(Color(q[3], q[4], q[5]))
+						st.set_uv(Vector2(q[6], q[7]))
+						st.set_uv2(Vector2(q[8], 0))
+						st.add_vertex(Vector3(q[0], q[1], q[2]))
 	st.index()
 	var done := st.commit()
 	if done.get_surface_count() == 0: done = ArrayMesh.new()   # all of it lay past the border
 	ResourceSaver.save(done, to, ResourceSaver.FLAG_COMPRESS)
+
+## What is left of a triangle inside the border. Large ones close to it are split first, so they follow the curve.
+func _cut(tri: Array[PackedFloat32Array]) -> Array:
+	var d := tri.map(func(q): return _out(q[0], q[2]))
+	var most: float = d.max()
+	var size := 0.0
+	for i in 3: size = maxf(size, Vector2(tri[i][0], tri[i][2]).distance_to(Vector2(tri[(i + 1) % 3][0], tri[(i + 1) % 3][2])))
+	if most < 0 and most < -size * 0.6: return [tri]
+	if minf(tri[0][1], minf(tri[1][1], tri[2][1])) >= 0.6: return [] if d.min() >= 0 else [tri]
+	if d.min() > size * 1.5: return []
+	if size > 2.5:
+		var m: Array[PackedFloat32Array] = []
+		for i in 3:
+			var p := tri[i].duplicate()
+			for c in 3: p[c] = (tri[i][c] + tri[(i + 1) % 3][c]) / 2
+			m.append(p)
+		var all := []
+		for q in [[tri[0], m[0], m[2]], [m[0], tri[1], m[1]], [m[2], m[1], tri[2]], [m[0], m[1], m[2]]]:
+			var t: Array[PackedFloat32Array] = []
+			t.assign(q)
+			all.append_array(_cut(t))
+		return all
+	if d.min() >= 0: return []
+	return [_clip(tri, d)] if most > 0 else [tri]
+
+func _clip(tri: Array[PackedFloat32Array], d: Array) -> Array[PackedFloat32Array]:
+	var out: Array[PackedFloat32Array] = []
+	for i in 3:
+		var j := (i + 1) % 3
+		if d[i] < 0: out.append(tri[i])
+		if (d[i] < 0) != (d[j] < 0):
+			var p := tri[i].duplicate()
+			var k: float = d[i] / (d[i] - d[j])
+			for c in 3: p[c] = lerpf(tri[i][c], tri[j][c], k)
+			out.append(p)
+	return out
 
 func _lamps(from: String, to: String, w: int, h: int) -> void:
 	var img := Image.create_from_data(w, h, false, Image.FORMAT_RGBF, FileAccess.get_file_as_bytes(from))
