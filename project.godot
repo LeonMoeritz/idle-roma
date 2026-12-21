@@ -70,11 +70,7 @@ g_haze={
 "type": "vec3",
 "value": Vector3(1, 1, 1)
 }
-g_around={
-"type": "sampler2D",
-"value": ""
-}
-g_around_lit={
+g_edge={
 "type": "sampler2D",
 "value": ""
 }

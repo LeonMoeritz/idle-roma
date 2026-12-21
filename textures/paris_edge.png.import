@@ -2,29 +2,29 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b486h2pvqdrun"
-path="res://.godot/imported/kyoto_lights.png-e9e918b31239ac7433a08754af218747.ctex"
+uid="uid://dbsouw20pmvlb"
+path="res://.godot/imported/paris_edge.png-6343cfc4e3c1072d938a5c1558921984.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://textures/kyoto_lights.png"
-dest_files=["res://.godot/imported/kyoto_lights.png-e9e918b31239ac7433a08754af218747.ctex"]
+source_file="res://textures/paris_edge.png"
+dest_files=["res://.godot/imported/paris_edge.png-6343cfc4e3c1072d938a5c1558921984.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.9
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
@@ -40,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1
