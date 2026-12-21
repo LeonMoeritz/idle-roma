@@ -8,6 +8,10 @@ var mist: MultiMeshInstance3D
 var snow: MultiMeshInstance3D
 var gliders: Array[MeshInstance3D] = []
 var force := -1.0        # for pictures: how hard it snows
+var pair: MeshInstance3D # two people on the chimney of the abandoned hotel, on some nights only
+var star: MeshInstance3D # the shooting star they wait for
+var meet := -1           # do they come tonight? -1 = not decided yet
+var tryst := false       # for pictures: they always come
 
 func _field(shader: String, n: int) -> MultiMeshInstance3D:
 	var m := MultiMeshInstance3D.new()
@@ -29,6 +33,25 @@ func setup(mat: Material) -> void:
 	if not Game.data.get("valley", false): return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4
+	if Game.has_res("pair"):
+		var at: Array = Game.data.extras.pair
+		pair = MeshInstance3D.new()
+		pair.mesh = Game.res("pair")
+		pair.material_override = mat
+		pair.position = Vector3(at[0], at[1], at[2])
+		pair.basis = Basis(Vector3.UP, at[3]) * Basis.from_scale(Vector3.ONE * 1.2)
+		pair.visible = false
+		add_child(pair)
+		star = MeshInstance3D.new()
+		star.mesh = PrismMesh.new()
+		star.mesh.size = Vector3(0.09, 3.4, 0.09)
+		var glow := StandardMaterial3D.new()
+		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		glow.albedo_color = Color("#fff6d8")
+		star.material_override = glow
+		star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		star.visible = false
+		add_child(star)
 	mist = _field("res://shaders/mist.gdshader", MIST.size())
 	for i in MIST.size():
 		mist.multimesh.set_instance_color(i, Color.WHITE)
@@ -45,6 +68,21 @@ func setup(mat: Material) -> void:
 		add_child(g)
 		gliders.append(g)
 
+func _couple(t: float, h: float) -> void:
+	if h < 21.7 and h > 4.2:
+		meet = -1
+		pair.visible = false
+		star.visible = false
+		return
+	if meet < 0: meet = 1 if tryst or randf() < 0.4 else 0
+	pair.visible = meet == 1
+	var u := fmod(t, 11.0) / 0.9
+	star.visible = pair.visible and u < 1.0
+	if star.visible:
+		star.position = pair.position + Vector3(-9, 9, 1).lerp(Vector3(7, 5, -3), u)
+		var way := -Vector3(16, -4, -4).normalized()
+		star.basis = Basis(Quaternion(Vector3.UP, way)) * Basis.from_scale(Vector3(1, maxf(0.05, sin(u * PI)), 1))
+
 ## Snow falls from December to February by the calendar of the phone, in showers with sunshine in between.
 func _snowing(t: float) -> float:
 	if force >= 0: return force
@@ -56,6 +94,7 @@ func update(t: float, focus: Vector3, dist: float, eye: Vector3, night: float, o
 	visible = on
 	if not on: return
 	var h := Game.hour()
+	if pair: _couple(t, h)
 	var fog := smoothstep(4.6, 6.2, h) * (1 - smoothstep(8.0, 10.2, h))
 	mist.visible = fog > 0.01
 	if mist.visible:
