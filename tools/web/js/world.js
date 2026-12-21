@@ -15,6 +15,7 @@ function buildWorld(scene) {
   for (const l of LANDMARKS) {
     markBox(l.x, l.z, l.w + 1, l.d + 1, l.ry); const [gx, gz] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); markBox(gx, gz, 7, 7, l.ry);
   }
+  for (const l of LANDMARKS) if (l.back) markBox(...toWorld(l, 0, l.back.foot - 20), 27, 42, l.ry);
   for (const l of LANDMARKS) if (l.mount) markBox(...toWorld(l, 0, l.mount.foot - 24), l.mount.half * 2 - 6, 50, l.ry);
   for (const t of TRANSIT[CITY.id] || []) if (t.line) { const q = t.line; markBox(q.x - 0.5, 0, 8.5, MAP.b * 2 + 8, 0); q.cross = []; for (const e of Streets.edges) for (let i = 1; i < e.pts.length; i++) { const [a, b] = [e.pts[i - 1], e.pts[i]]; if ((a[0] - q.x) * (b[0] - q.x) < 0) q.cross.push(a[1] + (b[1] - a[1]) * (q.x - a[0]) / (b[0] - a[0])); } q.cross.sort((a, b) => a - b); }
   for (const t of TRANSIT[CITY.id] || []) markBox(...toWorld(t, t.box[0], t.box[1]), t.box[2] + 1, t.box[3] + 1, t.ry);
@@ -49,6 +50,8 @@ function buildWorld(scene) {
   });
   for (const c of RINGS) g.slab(arcPts(c.x, c.z, c.r - 2.6, c.r - 2.6, 0, PI2, 40).slice(0, -1), 0.034, 0, T.pave);
   for (const l of LANDMARKS) { const P = PLOTS[l.id], big = { w: P.w + 4, d: P.d + 4, rf: P.rf + 2, rb: P.rb + 2 }; if (!l.inRing) g.slab(plotOutline(big).map(([x, z]) => toWorld(l, x, z)).map(([x, z]) => { while (inRiver(x, z, 0.3)) x += x > riverX(z) ? 0.2 : -0.2; return [x, z]; }), 0.034, 0, T.pave); }
+  /* the corner between a bridge and its street is paved as well */
+  for (const e of town) if (e.bridge) for (const [p, s] of [[e.pts[0], 1], [e.pts.at(-1), -1]]) { const side = Math.sign(p[0] - riverX(p[1])), P = []; for (let i = 0; i < 18; i++) { const a = i / 18 * PI2; let x = p[0] + side * 1.5 + Math.cos(a) * 6.6, z = p[1] + Math.sin(a) * 6.6; const lim = riverX(z) + side * (RIVER_HALF + 0.3); if ((x - lim) * side < 0) x = lim; P.push([x, z]); } g.slab(P, 0.032, 0, T.pave); }
   /* loose flagstones, worn travertine patches, and soft stone breakup in the paving */
   for (const e of town) if (e.pave > 5) for (const p of e.pts) for (const s of [1, -1]) {
     if (R() < 0.32) continue;
@@ -66,7 +69,8 @@ function buildWorld(scene) {
   const cross = Object.keys(NODES).filter((n) => Streets.deg[n] > 2);
   /* Where streets meet at a wide angle, a straight-edged corner closes the gap on the outside; everywhere else their edges simply run into each other. */
   const arms = {}; for (const e of town) for (const [n, P, Q] of [[e.a, e.pts[0], e.pts[1]], [e.b, e.pts.at(-1), e.pts.at(-2)]]) { const s = (Q[0] - P[0]) * P[3] - (Q[1] - P[1]) * P[2] > 0 ? 1 : -1; (arms[n] = arms[n] || []).push(Math.atan2(-P[2] * s, P[3] * s)); }
-  const corners = (w, y, color) => { for (const n of cross) { const [x, z] = NODES[n], A = arms[n].slice().sort((a, b) => a - b), at = (a, r) => [x + Math.cos(a) * r, z + Math.sin(a) * r]; A.forEach((a, i) => { const b = i + 1 < A.length ? A[i + 1] : A[0] + PI2, over = b - a - Math.PI; if (over < 0.0005) return; const c = over < 1.75 ? [at((a + b) / 2, w / Math.cos(over / 2))] : []; g.slab([at((a + b) / 2 + Math.PI, 0.15), at(a + Math.PI / 2 - 0.06, w), at(a + Math.PI / 2, w), ...c, at(b - Math.PI / 2, w), at(b - Math.PI / 2 + 0.06, w)], y, 0, color); }); } };
+  const joins = Object.keys(NODES).filter((n) => (arms[n] || []).length > 1);   // also where a street meets its bridge at an angle
+  const corners = (w, y, color) => { for (const n of joins) { const [x, z] = NODES[n], A = arms[n].slice().sort((a, b) => a - b), at = (a, r) => [x + Math.cos(a) * r, z + Math.sin(a) * r]; A.forEach((a, i) => { const b = i + 1 < A.length ? A[i + 1] : A[0] + PI2, over = b - a - Math.PI; if (over < 0.0005) return; const c = over < 1.75 ? [at((a + b) / 2, w / Math.cos(over / 2))] : []; g.slab([at((a + b) / 2 + Math.PI, 0.15), at(a + Math.PI / 2 - 0.06, w), at(a + Math.PI / 2, w), ...c, at(b - Math.PI / 2, w), at(b - Math.PI / 2 + 0.06, w)], y, 0, color); }); } };
   for (const e of town) { ribbon(e.pts, -ROAD.walk, ROAD.walk, 0.1, T.walk); for (const s of [-1, 1]) for (let i = 0; i < e.pts.length - 1; i++) { const P = e.pts[i], Q = e.pts[i + 1], w = s * ROAD.walk; g.quad([P[0] + P[2] * w, 0.1, P[1] + P[3] * w], [Q[0] + Q[2] * w, 0.1, Q[1] + Q[3] * w], [Q[0] + Q[2] * w, 0, Q[1] + Q[3] * w], [P[0] + P[2] * w, 0, P[1] + P[3] * w], T.kerb); } }
   corners(ROAD.walk, 0.1, T.walk); for (const e of town) ribbon(e.pts, -ROAD.kerb, ROAD.kerb, 0.112, T.kerb); corners(ROAD.kerb, 0.112, T.kerb);
   for (const e of town) ribbon(e.pts, -ROAD.lane, ROAD.lane, 0.124, T.tar); corners(ROAD.lane, 0.124, T.tar);
@@ -136,7 +140,7 @@ function buildWorld(scene) {
     if (where) { const c = Math.cos(ry), s = Math.sin(ry), roof = [[0, 0], [-0.2, 0.12], [0.22, -0.1], [0.08, 0.22]].map(([a, b]) => { const u = x + c * a * w1 + s * b * d1, v = z - s * a * w1 + c * b * d1; return [u, roofAt(from, u, v), v]; }); homes.push({ x, z, ry, w: w1, d: d1, roof, h: roof[0][1], e: where[0], i: where[1], s: where[2] }); } return true;
   };
   const row = (extra, chance) => { for (const e of town) { if (e.bridge || e.ring === 'piazza') continue; for (const s of [1, -1]) { if (e.ring && s < 0) continue; for (let i = 2; i < e.pts.length - 2;) { const p = e.pts[i], w1 = 3.5 + R() * 2.1, d1 = 3.5 + R() * 1.1, o = s * (ROAD.walk + 1 + extra + d1 / 2), ok = R() < chance && houses < T.houseMax && put(p[0] + p[2] * o, p[1] + p[3] * o, w1, d1, Math.atan2(-p[2] * s, -p[3] * s), extra ? null : [e, i, s]); i += ok ? Math.ceil((w1 + 0.5 + (R() < 0.25 ? 2.5 : 0)) / 1.2) : 1; } } } };
-  if (!T.blocks) { row(0, 0.75); row(5.4, 0.6); }
+  if (!T.blocks) { row(0, T.dense || 0.75); row(5.4, T.dense || 0.6); }
   if (!T.blocks) for (let i = 0; i < 1500 && houses < T.houseMax; i++) { const x = MAP.x + (R() - 0.5) * 150, z = (R() - 0.5) * 126, n = Streets.nearest(x, z); if (n.d > 17) continue; put(x, z, 3.4 + R() * 1.4, 3.4 + R(), Math.atan2(n.x - x, n.z - z)); }
 
   /* street lamps stand clear of the trees; they are there from the first day and light up at dusk */

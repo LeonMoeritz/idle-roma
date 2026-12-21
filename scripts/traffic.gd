@@ -326,12 +326,18 @@ func nearest(s: Way, p: Vector2) -> float:
 
 ## A trip runs from gate to gate, usually through some junction on the way, never turning on the spot.
 func trip() -> Array[Way]:
-	for i in 30:
+	for i in 60:
 		var a: String = gates.pick_random()
 		var b: String = gates.pick_random()
-		if a == b: continue
+		if a == b and gates.size() > 1: continue
 		var q := []
-		if randf() < 0.75:
+		if a == b:                      # a town with a single road in and out: a round through its streets
+			var m: String = crossings.pick_random()
+			var n: String = crossings.pick_random()
+			q = route(a, m)
+			q.append_array(route(m, n).slice(1))
+			q.append_array(route(n, b).slice(1))
+		elif randf() < 0.75:
 			var m: String = crossings.pick_random()
 			q = route(a, m)
 			q.append_array(route(m, b).slice(1))

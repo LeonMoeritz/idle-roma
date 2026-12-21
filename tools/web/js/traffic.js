@@ -66,7 +66,7 @@ function buildTraffic(scene, people, world) {
   }
   const segments = (ids, loop) => { const s = []; for (let i = 0; i < ids.length - (loop ? 0 : 1); i++) { const a = ids[i], b = ids[(i + 1) % ids.length], c = loop ? ids[(i + 2) % ids.length] : ids[i + 2]; s.push(lane(a, b)); if (c && deg[b] > 2) s.push(turn(a, b, c)); } return s; };
   /* A trip runs from gate to gate, usually through some junction on the way, never turning on the spot. */
-  function trip() { for (let i = 0; i < 12; i++) { const a = pick(gates), b = pick(gates), m = pick(crossings), p = a === b ? null : r() < 0.75 ? route(a, m) : route(a, b); if (!p) continue; const q = p.at(-1) === b ? p : (route(m, b) && [...p, ...route(m, b).slice(1)]); if (q && !q.some((n, j) => j > 1 && n === q[j - 2])) return segments(q); } return segments(route(gates[0], gates[1])); }
+function trip() { for (let i = 0; i < 40; i++) { const a = pick(gates), b = pick(gates), one = gates.length === 1, m = pick(crossings); if (a === b && !one) continue; let q; if (one) { const n = pick(crossings), A = route(a, m), B = route(m, n), D = route(n, a); q = A && B && D && [...A, ...B.slice(1), ...D.slice(1)]; } else if (r() < 0.75) { const A = route(a, m), B = route(m, b); q = A && B && [...A, ...B.slice(1)]; } else q = route(a, b); if (q && q.length > 2 && !q.some((n, j) => j > 1 && n === q[j - 2])) return segments(q); } return segments(route(gates[0], crossings[0])); }
 
   /* ---- fleet ---- */
   const cars = [], M = new THREE.Matrix4(), T0 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), col = new THREE.Color(), zero = new THREE.Matrix4().makeScale(0, 0, 0), sets = [];

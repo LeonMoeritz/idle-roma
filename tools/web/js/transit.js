@@ -170,5 +170,5 @@ const TRANSIT = { rome: [
     text: 'Planes bring guests from all over the world.', build: buildAirport }
 ] };
 /* Bad Gastein: a line through the whole town (line: where it lies, its single track, where the tunnels begin, where trains stop) */
-TRANSIT.gastein = [{ id: 'termini', name: 'Bad Gastein Station', kind: 'train', x: -24, z: 11, ry: Math.PI / 2, box: [0, 7.2, 25, 7.8], tall: [3, 6, 6.6, 8, 8.4, 11, 11.6], node: 'termini', glow: '#ffd9a0', costs: [6e3, 8e4, 2e6, 8e7, 4e9, 2e11], text: 'Trains come through the tunnels from all over the Alps.', build: buildBahnhof,
-  line: { x: -22.2, tracks: [0], half: 2.2, portals: [-70, 84], stop: 11, cross: [] } }];
+TRANSIT.gastein = [{ id: 'termini', name: 'Bad Gastein Station', kind: 'train', x: -24, z: 13.5, ry: Math.PI / 2, box: [0, 7.2, 25, 7.8], tall: [3, 6, 6.6, 8, 8.4, 11, 11.6], node: 'termini', glow: '#ffd9a0', costs: [6e3, 8e4, 2e6, 8e7, 4e9, 2e11], text: 'Trains come through the tunnels from all over the Alps.', build: buildBahnhof,
+  line: { x: -22.2, tracks: [0], half: 2.2, portals: [-70, 80], stop: 13.5, cross: [] } }];
