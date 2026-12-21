@@ -34,6 +34,7 @@ var signals := Signals.new()
 var buses := Buses.new()
 var fx := Fx.new()
 var extras := Extras.new()
+var mood := Mood.new()
 var transit := Transit.new()
 var parking := Parking.new()
 var globe := Globe.new()
@@ -76,9 +77,10 @@ func _ready() -> void:
 	eye.projection = Camera3D.PROJECTION_FRUSTUM
 	add_child(eye)
 	_build_town()
-	for n in [night, people, traffic, signals, fx, extras, transit, parking, globe]: add_child(n)
+	for n in [night, people, traffic, signals, fx, extras, mood, transit, parking, globe]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
+	mood.setup(mat)
 	_start_camera()
 	night.setup(sun, env)
 	people.traffic = traffic
@@ -437,7 +439,9 @@ func size() -> Vector2: return get_viewport().get_visible_rect().size
 
 func limit() -> void:
 	var m: Dictionary = Game.data.map
-	aim.x = clampf(aim.x, m.x - m.a + 8, m.x + m.a - 8)
+	var west: float = m.x - m.a + 8
+	for id in Game.data.sites: west = minf(west, Game.site(id).get("view", {}).get("x", west + 14) - 14)   # a sight up in the mountains
+	aim.x = clampf(aim.x, west, m.x + m.a - 8)
 	aim.z = clampf(aim.z, m.z - m.b + 6, m.z + m.b - 6)
 	aim.dist = clampf(aim.dist, 26, maxf(225, m.a * 2.3))
 
@@ -448,6 +452,10 @@ func focus(id: String) -> void:
 	aim.z = v.s.z - cos(aim.az) * back
 	aim.dist = minf(aim.dist, (maxf(maxf(v.s.w, v.s.d), height(id) * 1.05) + 14) * (2.1 if tall() else 1.75))
 	if v.s.has("mount"): aim.dist = 125.0 if tall() else 105.0   # the whole slope
+	elif v.s.has("view"):
+		aim.x = v.s.view.x - (12.0 if tall() else 0.0)
+		aim.z = v.s.view.z
+		aim.dist = float(v.s.view.dist) * (1.2 if tall() else 1.0)
 	limit()
 
 func fov() -> float: return deg_to_rad(34 if tall() else 28)
@@ -610,6 +618,9 @@ func _tap(p: Vector2) -> void:
 			for i in 6:
 				hit = AABB(Vector3(-15, 1.0 + i * 6, -20.0 - i * 13), Vector3(30, 5, 13)).intersects_ray(inv * from, inv.basis * dir)
 				if hit != null: break
+		if hit == null and v.s.has("span"):               # so does the bridge between the peaks
+			var h: Dictionary = v.s.span
+			hit = AABB(Vector3(-h.a - 5, h.y - 4, h.z - 4), Vector3(2 * h.a + 10, 9, 8)).intersects_ray(inv * from, inv.basis * dir)
 		if hit != null and (hit as Vector3).distance_to(inv * from) < near:
 			near = (hit as Vector3).distance_to(inv * from)
 			best = id
@@ -646,6 +657,7 @@ func _process(real: float) -> void:
 			vip_in = 90
 	fx.update(clock, dt, jets, flames)
 	extras.update(clock, dt, cam.dist, eye.position, stage)
+	mood.update(clock, Vector3(cam.x, 0, cam.z), cam.dist, eye.position, night.night, not globe.on)
 	_gleam(dt)
 	if frame.visible: frame.position.y = 0.16 + sin(clock * 3) * 0.05
 	_place_camera(dt)
@@ -710,6 +722,7 @@ func _read_args() -> void:
 	Game.away = 0
 	Game.day = float(shot.get("hour", "12")) * 30
 	preview = int(shot.get("look", "0"))
+	mood.force = float(shot.get("snow", "0"))
 	extras.refresh()
 	Game.coins = 1234567
 	if shot.has("transit"):
