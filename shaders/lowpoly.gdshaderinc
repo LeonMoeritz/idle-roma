@@ -18,6 +18,7 @@ varying vec3 at;
 varying float glow;
 varying vec3 tint;
 varying flat float lamp_on;   // is this window lit?
+varying flat float lamp_hue;  // which light: 0..0.8 from orange to warm white, above that a television
 varying float wet;            // water: the sun glints on the ripples
 
 #ifdef PERSON
@@ -35,6 +36,7 @@ void vertex() {
 	wet = UV.x < 0.0 ? 1.0 : 0.0;
 	// Few windows are lit. Each has its own number (UV.y); a third of them change their mind now and then.
 	lamp_on = 0.0;
+	lamp_hue = 0.0;
 	if (UV.y < 0.0 && UV.y > -1.0) {
 		float id = floor(-UV.y * 4096.0 + 0.5)
 #ifdef TINTED
@@ -42,6 +44,7 @@ void vertex() {
 #endif
 			, a = fract(id * 0.61803), b = fract(id * 0.75488), when = floor(g_time / (22.0 + 50.0 * b) + a * 9.0);
 		lamp_on = step(fract(a * 7.31 + b * 3.17 + (b < 0.34 ? fract(when * 0.38197) : 0.0)), g_win * 0.26);
+		lamp_hue = fract(a * 3.71 + b * 5.13);
 	}
 	if (UV.x > 0.0) {
 		float w = sin(g_time * 2.4 + VERTEX.x * 0.9 + VERTEX.y * 1.1 + VERTEX.z * 0.7) * UV.x;
@@ -99,7 +102,10 @@ void fragment() {
 	vec3 add = vec3(0.0);
 	if (glow > 0.0) f += glow * mix(1.0, glow < 0.195 ? 0.3 : glow < 0.3 ? 3.0 : 1.5, g_night);
 	else if (glow > -1.0) {
-		add = vec3(1.0, 0.56, 0.17) * lamp_on;
+		// each lit window has its own warm light; one in twelve flickers blue with a television
+		vec3 room = mix(vec3(1.0, 0.5, 0.13), vec3(1.0, 0.72, 0.38), lamp_hue / 0.92);
+		if (lamp_hue > 0.92) room = vec3(0.32, 0.45, 0.85) * (0.75 + 0.25 * sin(g_time * 7.0 + lamp_hue * 90.0) * sin(g_time * 2.3));
+		add = room * lamp_on;
 		// by day the glass mirrors a little sky, with a diagonal glint running over the panes
 		if (glow < 0.0) {
 			float glint = step(0.62, fract((at.x + at.z) * 0.55 + at.y * 0.8));
