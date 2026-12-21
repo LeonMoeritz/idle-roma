@@ -41,8 +41,13 @@ const EXTRA = {
 /* Sights without a fence, a queue or gates in the Godot version: people come and go as they like. */
 const OPEN_SITES = ['trevi', 'steps'];
 
-async function exportCity() {
+async function exportCity(to) {
   Game.save = () => {};   // never touch the save of the page
+  if (to && to !== CITY.id) {   // switch to that city at once (no flight over the globe), even if the save has not opened it yet
+    Game.travel(to); view.enterCity();
+    if (CITY.id !== to) throw new Error('could not open ' + to);
+    await new Promise((f) => setTimeout(f, 1500));
+  }
   const P = CITY.id, M = (n) => `${P}/${n}`, { r3, mesh, send } = X, round = (a) => a.map((p) => p.map(r3));
   view.setPreview(0); view.root.updateMatrixWorld(true);
   const D = { id: P, sites: {}, statics: [], trees: [] }, planes = [], kids = view.root.children, probe = new THREE.Group(); buildWorld(probe); const n = probe.children.length, W = view.world, carpets = Object.values(W.carpets);

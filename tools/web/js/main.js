@@ -164,7 +164,7 @@ function boot(snapshot) {
     Game.travel(id); enterCity(); UI.closeWorld(true); UI.flying(false); await wait(250); card.classList.add('out'); setTimeout(() => card.remove(), 600); flying = false; Sound.play('stage');
     if (Game.away) UI.toast(`${c.name} earned ${fmt(Game.away.coins)} bank notes while you were away`); else UI.welcome(c);
   }
-  Object.assign(view, { travel, focus, look, select, project, model, border, cam, renderer, scene, camera, greetVip, size: () => [W, H], followVip() { if (people.vip.p) { cam.follow = people.vip.p; cam.tDist = 48; } } });
+  Object.assign(view, { travel, enterCity, focus, look, select, project, model, border, cam, renderer, scene, camera, greetVip, size: () => [W, H], followVip() { if (people.vip.p) { cam.follow = people.vip.p; cam.tDist = 48; } } });
 
   UI.init(); enterCity();
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => { Game.save(); return Game.w; });

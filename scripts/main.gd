@@ -690,6 +690,8 @@ func _take_shot() -> void:
 		if shot.has("buy"):   # projects are paid for as in the game
 			Game.coins = 1e12
 			for id in shot.buy.split(","): print("built ", id, " ", Game.build(id), ", again ", Game.build(id), ", income x", snappedf(Game.city_mult(), 0.01))
+			for k in cam:   # building moves the camera to the new thing: keep the picture that was asked for
+				if shot.has(k): aim[k] = float(shot[k]); cam[k] = aim[k]
 		if shot.has("stars"):   # stars=parking buys everything it has, one step after the other
 			Game.coins = 1e15
 			for i in 7: print("bought ", shot.stars, " ", Game.build_transit(shot.stars), ", level ", Game.transit_level(shot.stars), ", look ", transit.places[shot.stars].look, ", income x", snappedf(Game.transit_mult(), 0.01))

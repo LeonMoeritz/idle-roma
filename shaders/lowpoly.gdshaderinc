@@ -18,6 +18,7 @@ varying vec3 at;
 varying float glow;
 varying vec3 tint;
 varying flat float lamp_on;   // is this window lit?
+varying float wet;            // water: the sun glints on the ripples
 
 #ifdef PERSON
 uniform vec3 skin[6];
@@ -31,6 +32,7 @@ uniform vec3 packs[6];
 void vertex() {
 	glow = UV.y;
 	tint = vec3(1.0);
+	wet = UV.x < 0.0 ? 1.0 : 0.0;
 	// Few windows are lit. Each has its own number (UV.y); a third of them change their mind now and then.
 	lamp_on = 0.0;
 	if (UV.y < 0.0 && UV.y > -1.0) {
@@ -125,4 +127,12 @@ void light() {
 #else
 	DIFFUSE_LIGHT += sun;
 #endif
+	if (wet > 0.5) {   // glitter: little diamonds that flash up and fade, thickest where the water mirrors the sun
+		float band = pow(max(0.0, dot(NORMAL, normalize(LIGHT + VIEW))), 6.0) * mix(1.0, ATTENUATION, shade);
+		vec2 q = mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071)) * at.xz * 1.6, cell = floor(q), f = fract(q) - 0.5;
+		float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453), life = fract(g_time * (0.35 + 0.4 * h) + h * 17.0);
+		float size = step(0.55, h) * smoothstep(0.0, 0.12, life) * (1.0 - smoothstep(0.12, 0.45, life)) * 0.32;
+		float spark = 1.0 - step(size, abs(f.x) + abs(f.y));
+		SPECULAR_LIGHT += (spark * 2.2) * band * LIGHT_COLOR;
+	}
 }
