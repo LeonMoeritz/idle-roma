@@ -120,15 +120,27 @@ void fragment() {
 	SPECULAR = 0.0;
 }
 
+// Soft cloud shadows drift over the town: two layers of smooth noise, the sun is dimmed under the thick parts.
+float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise2(vec2 p) {
+	vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), u.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float cloud_shade() {
+	vec2 p = at.xz / 40.0 + g_time * vec2(0.013, 0.007);
+	float n = noise2(p) * 0.65 + noise2(p * 2.3 + 17.0) * 0.35;
+	return 1.0 - 0.35 * smoothstep(0.54, 0.74, n);
+}
+
 void light() {
-	vec3 sun = max(0.0, dot(NORMAL, LIGHT)) * mix(1.0, ATTENUATION, shade) * LIGHT_COLOR / PI;
+	vec3 sun = max(0.0, dot(NORMAL, LIGHT)) * mix(1.0, ATTENUATION, shade) * LIGHT_COLOR / PI * cloud_shade();
 #ifdef OPENGL
 	DIFFUSE_LIGHT += encode(lit + sun * 0.25) - encode(lit);   // the sun arrives about four times stronger here (measured)
 #else
 	DIFFUSE_LIGHT += sun;
 #endif
 	if (wet > 0.5) {   // glitter: little diamonds that flash up and fade, thickest where the water mirrors the sun
-		float band = pow(max(0.0, dot(NORMAL, normalize(LIGHT + VIEW))), 6.0) * mix(1.0, ATTENUATION, shade);
+		float band = pow(max(0.0, dot(NORMAL, normalize(LIGHT + VIEW))), 6.0) * mix(1.0, ATTENUATION, shade) * cloud_shade();
 		vec2 q = mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071)) * at.xz * 1.6, cell = floor(q), f = fract(q) - 0.5;
 		float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453), life = fract(g_time * (0.35 + 0.4 * h) + h * 17.0);
 		float size = step(0.55, h) * smoothstep(0.0, 0.12, life) * (1.0 - smoothstep(0.12, 0.45, life)) * 0.32;
