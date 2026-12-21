@@ -69,7 +69,8 @@ func _ready() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.2
-	sun.basis = Basis.looking_at(-SUN.normalized())
+	var q: Array = Game.data.get("sun", [SUN.x, SUN.y, SUN.z])      # a city can have its own light: "sun" and "sky" in its data
+	sun.basis = Basis.looking_at(-Vector3(q[0], q[1], q[2]).normalized())
 	add_child(sun)
 	eye.far = 700
 	eye.projection = Camera3D.PROJECTION_FRUSTUM

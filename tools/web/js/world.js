@@ -34,7 +34,7 @@ function buildWorld(scene) {
   for (const poly of [[...order.filter(isE), ...bankE.slice().reverse()], [...order.filter(isW), ...bankW]]) g.slab(poly, 0, 0, T.grass);
   g.jitter = 0.03; for (const bank of [bankE, bankW]) for (let i = 0; i < bank.length - 1; i++) { const n = STREAM ? 12 : 1, at = (q) => [0, 1].map((j) => bank[i][j] + (bank[i + 1][j] - bank[i][j]) * q / n); for (let q = 0; q < n; q++) { const A = at(q), B = at(q + 1); if (inStream((A[0] + B[0]) / 2, (A[1] + B[1]) / 2)) continue; g.quad([A[0], 0, A[1]], [B[0], 0, B[1]], [B[0], -2.4, B[1]], [A[0], -2.4, A[1]], T.bank); } }
   g.jitter = 0;
-  const blob = (x, z, r, y, color, n = 9, flat = 0.8) => { const p = [], a0 = R() * 6; for (let j = 0; j < n; j++) { const a = a0 + j / n * PI2, q = r * (0.76 + R() * 0.44); p.push([x + Math.cos(a) * q, z + Math.sin(a) * q * flat]); } if (p.every(([a, b]) => onLand(a, b, 0.5) && !inRiver(a, b, 0.45))) g.slab(p, y, 0, color); };
+  const blob = (x, z, r, y, color, n = 9, flat = 0.8) => { const p = [], a0 = R() * 6; for (let j = 0; j < n; j++) { const a = a0 + j / n * PI2, q = r * (0.76 + R() * 0.44); p.push([x + Math.cos(a) * q, z + Math.sin(a) * q * flat]); } if (p.every(([a, b]) => onLand(a, b, 0.5) && !inRiver(a, b, 0.45)) && !T.calm) g.slab(p, y, 0, color); };   // calm = no loose patches (the dice are thrown all the same, so everything else keeps its place)
   /* Layered soft meadow patches across the town so green spaces feel lush and cohesive with the hills. */
   for (let i = 0; i < 230 * area; i++) {
     const c = T.blobs[i % T.blobs.length], y = 0.006 + (i % 3) * 0.004;
@@ -50,6 +50,20 @@ function buildWorld(scene) {
   });
   for (const c of RINGS) g.slab(arcPts(c.x, c.z, c.r - 2.6, c.r - 2.6, 0, PI2, 40).slice(0, -1), 0.034, 0, T.pave);
   for (const l of LANDMARKS) { const P = PLOTS[l.id], big = { w: P.w + 4, d: P.d + 4, rf: P.rf + 2, rb: P.rb + 2 }; if (!l.inRing) g.slab(plotOutline(big).map(([x, z]) => toWorld(l, x, z)).map(([x, z]) => { while (inRiver(x, z, 0.3)) x += x > riverX(z) ? 0.2 : -0.2; return [x, z]; }), 0.034, 0, T.pave); }
+  /* calm paving instead of loose patches: a dark course along every street, slabs across it, and a square of small setts around each sight */
+  if (T.calm) {
+    const land = (x, z, o) => onLand(x, z, 1.2) && !inRiver(x, z, 0.5) && Streets.nearest(x, z).d > o - 0.25;   // stops where the paving of the next street begins
+    for (const e of town) if (e.pave > 5 && !e.bridge) for (const s of [1, -1]) for (let i = 0; i < e.pts.length - 1; i++) {
+      const P = e.pts[i], Q = e.pts[i + 1], at = (p, o) => Object.assign([p[0] + p[2] * o * s, 0.037, p[1] + p[3] * o * s], { o }), put = (a, b, c, d, col) => { const q = [a, b, c, d]; if (q.every((v) => land(v[0], v[2], v.o))) s > 0 ? g.quad(a, b, c, d, col) : g.quad(d, c, b, a, col); };
+      put(at(P, 3.75), at(Q, 3.75), at(Q, 4.05), at(P, 4.05), T.calm.course); put(at(P, 7.4), at(Q, 7.4), at(Q, 7.6), at(P, 7.6), T.calm.joint);
+      if (i % 3 === 0) { const l = Math.hypot(Q[0] - P[0], Q[1] - P[1]), M = P.map((v, j) => v + (Q[j] - v) * 0.13 / l); put(at(P, 4.05), at(M, 4.05), at(M, 7.4), at(P, 7.4), T.calm.joint); }
+    }
+    for (const l of LANDMARKS) {
+      const P = PLOTS[l.id], out = (m) => plotOutline({ w: P.w + m, d: P.d + m, rf: P.rf + m / 2, rb: P.rb + m / 2 }).map(([x, z]) => toWorld(l, x, z)).map(([x, z]) => { while (inRiver(x, z, 0.3)) x += x > riverX(z) ? 0.2 : -0.2; return [x, z]; });
+      if (l.inRing) { const c = RINGS[0]; g.slab(arcPts(c.x, c.z, c.r - 2.9, c.r - 2.9, 0, PI2, 40).slice(0, -1), 0.05, 0, T.calm.trim); g.slab(arcPts(c.x, c.z, c.r - 3.2, c.r - 3.2, 0, PI2, 40).slice(0, -1), 0.058, 0, T.calm.square); }
+      else { g.slab(out(3.4), 0.05, 0, T.calm.trim); g.slab(out(2.7), 0.058, 0, T.calm.square); }
+    }
+  }
   /* the corner between a bridge and its street is paved as well */
   for (const e of town) if (e.bridge) for (const [p, s] of [[e.pts[0], 1], [e.pts.at(-1), -1]]) { const side = Math.sign(p[0] - riverX(p[1])), P = []; for (let i = 0; i < 18; i++) { const a = i / 18 * PI2; let x = p[0] + side * 1.5 + Math.cos(a) * 6.6, z = p[1] + Math.sin(a) * 6.6; const lim = riverX(z) + side * (RIVER_HALF + 0.3); if ((x - lim) * side < 0) x = lim; P.push([x, z]); } g.slab(P, 0.032, 0, T.pave); }
   /* loose flagstones, worn travertine patches, and soft stone breakup in the paving */
@@ -133,7 +147,7 @@ function buildWorld(scene) {
 
   /* houses: rows along both sides of every street, turned to face it, then a second row behind */
   const housesFrom = k.pos.length, houseKits = [];
-  if (T.blocks) { const b = buildBlocks({ R, town, used, cell, mark, markDisc, markBox, inRiver, free, veils, atDoor }); houses = b.houses; homes.push(...b.homes); extraKits.push(...b.kits); houseKits.push(...b.kits); }
+  if (T.blocks) { const b = buildBlocks({ R, town, used, cell, mark, markDisc, markBox, inRiver, free, veils, atDoor, fill: T.fill }); houses = b.houses; homes.push(...b.homes); extraKits.push(...b.kits); houseKits.push(...b.kits); }
   /* height of the finished roof above a spot: the house is the last thing added to the model */
   const roofAt = (from, x, z) => { const P = k.pos; let best = 0; for (let i = from; i < P.length; i += 9) { const ax = P[i], az = P[i + 2], bx = P[i + 3] - ax, bz = P[i + 5] - az, cx = P[i + 6] - ax, cz = P[i + 8] - az, D = bx * cz - cx * bz; if (Math.abs(D) < 1e-6) continue; const u = ((x - ax) * cz - cx * (z - az)) / D, v = (bx * (z - az) - (x - ax) * bz) / D; if (u < 0 || v < 0 || u + v > 1) continue; best = Math.max(best, P[i + 1] + u * (P[i + 4] - P[i + 1]) + v * (P[i + 7] - P[i + 1])); } return best; };
   const put = (x, z, w1, d1, ry, where) => {

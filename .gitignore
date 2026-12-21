@@ -4,6 +4,8 @@
 tools/raw/
 # Left over if a model build was stopped halfway
 models/_b.gd
+models/_c.gd
+models/_t.gd
 # Builds
 *.pck
 *.wasm
