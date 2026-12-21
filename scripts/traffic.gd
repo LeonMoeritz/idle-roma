@@ -49,6 +49,7 @@ class Car:
 	var served: Buses.Stop    # the stop it is at, or has just left
 	var dwell := 0.0          # how much longer it stays
 	var service := false      # driven from stop to stop by services.gd
+	var errand := false       # sent on a way of its own by parking.gd, otherwise a car like any other
 	var size := 1.0
 	var stop := 0.0
 	var arrived := false
@@ -95,6 +96,7 @@ func setup() -> void:
 		for i in range(1, w.pts.size()): w.cum.append(w.cum[-1] + w.pts[i].distance_to(w.pts[i - 1]))
 		w.length = w.cum[-1]
 		w.zebras = q.zebras
+		w.zebras.sort_custom(func(a, b): return a[1] < b[1])   # in driving order
 		if q.has("node"):
 			w.node = q.node
 			w.bend = q.bend
@@ -176,6 +178,15 @@ func _own(kind: String, model: String, half: float, top: float) -> Car:
 	m.visible = false
 	c.mesh = m
 	cars.append(c)
+	return c
+
+## A car of the underground car park.
+func add_guest(kind: String, node: Node3D, half: float, top: float) -> Car:
+	var c := Car.new()
+	c.kind = kind; c.half = half; c.size = half; c.top = top
+	c.on = false; c.errand = true; c.mesh = node
+	cars.append(c)
+	beams.instance_count = cars.size()
 	return c
 
 ## Vespas and the buses come with their city projects.
@@ -582,7 +593,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 	elif nx and nx.node != "":
 		if nx.bend > 0.5 and left < 4: vmax = minf(vmax, 3 + left * 0.5)
 		if left < c.half + 1 + c.v * c.v / 9 and not may_enter(c, nx): gap = minf(gap, left - c.half + 0.7)
-	var last := c.service and c.si == c.segs.size() - 1
+	var last := (c.service or c.errand) and c.si == c.segs.size() - 1
 	if last: vmax = minf(vmax, sqrt(maxf(0, c.stop - c.d) * 9) + 0.12)   # roll up to the spot
 	if c.loop: vmax = minf(vmax, _to_stop(c, dt))
 	# Crossings: stop in front of one when people are on it or have been waiting, and when there is no room behind it.
@@ -662,7 +673,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 		var ry := atan2(f.x, f.y)
 		c.ry = ry if c.ry == INF or (c.si == 0 and c.d <= 0.55) else c.ry + angle_difference(c.ry, ry) * minf(1, dt * 11)
 	c.shown = minf(1, c.shown + dt * 2.5)
-	var k := clampf(1 - c.gone if c.gone > 0 else 1.0 if c.loop or c.service else minf(c.shown, (c.total - c.done) / 1.6), 0.001, 1)
+	var k := clampf(1 - c.gone if c.gone > 0 else 1.0 if c.loop or c.service or c.errand else minf(c.shown, (c.total - c.done) / 1.6), 0.001, 1)
 	var y := 0.125 + (absf(sin(t * 9 + c.half * 7 + c.i)) * 0.018 if c.v > 0.5 else 0.0)
 	var b := Basis(Vector3.UP, c.ry if c.ry != INF else 0.0).scaled(Vector3.ONE * k)
 	if c.mesh:

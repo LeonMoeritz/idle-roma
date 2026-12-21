@@ -78,7 +78,7 @@ function buildPaths(world) {
   function tree(node, kind) {
     const key = node + kind; if (trees[key]) return trees[key];
     let s = 7; for (const ch of key) s = s * 31 + ch.charCodeAt(0) | 0; const R = rng(s), like = [10, ...town.flatMap(() => { const a = R() < 0.5; return kind ? [a ? 10 : 15, a ? 15 : 10] : [10, 10]; })], dist = new Int32Array(N).fill(1e9), prev = new Int32Array(N).fill(-1);
-    const stop = world.stops.find((q) => q.node === node); let start; if (stop) start = near(...stop.stand, 3); else { const e = town.find((q) => q.a === node || q.b === node), p = e.a === node ? e.pts[0] : e.pts.at(-1), side = kind % 2 ? 1 : -1, [x, z] = NODES[node]; start = near(x + p[2] * 2.5 * side, z + p[3] * 2.5 * side, 8); }
+    const stop = node === 'parking' ? world.parking : world.stops.find((q) => q.node === node); let start; if (stop) start = near(...stop.stand, 3); else { const e = town.find((q) => q.a === node || q.b === node), p = e.a === node ? e.pts[0] : e.pts.at(-1), side = kind % 2 ? 1 : -1, [x, z] = NODES[node]; start = near(x + p[2] * 2.5 * side, z + p[3] * 2.5 * side, 8); }
     if (start >= 0) spread(start, dist, prev, (n, push) => { for (let i = 0; i < 8; i++) { const m = n + OFF[i], k = ok[m]; if (!k) continue; if (i > 3 && (!ok[n + OFF[DIRS[i][0] > 0 ? 0 : 1]] || !ok[n + OFF[DIRS[i][1] > 0 ? 2 : 3]])) continue; const c = k === 3 ? 24 : like[lane[m]] + (k === 1 ? 5 : 0); push(m, i > 3 ? Math.round(c * 1.41) : c); } });
     return (trees[key] = { start, prev, dist });
   }

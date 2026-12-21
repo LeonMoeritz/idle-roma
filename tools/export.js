@@ -67,8 +67,13 @@ async function exportCity() {
   D.signals = W.lights.map((j) => ({ node: j.n, phases: j.phases, arms: j.arms.map((a) => ({ from: a.from, phase: a.phase, zebra: W.zebras.findIndex((z) => z.arm && z.arm[0] === a.e && z.arm[1] === a.end), post: a.post ? [a.post.x, a.post.z, a.post.ry].map(r3) : null })) })); D.lightY = LIGHT_Y;
   /* ---- station and airport: the empty site, then one look for each number of stars; what moves there is separate ---- */
   D.map = { x: MAP.x, z: MAP.z, a: MAP.a, b: MAP.b };
+  const hubs = [...(TRANSIT[P] || []), W.parking].filter(Boolean);
+  if (hubs.length) {
+    D.transit = []; for (const t of hubs) { const looks = []; for (let s = -1; s <= 5; s++) { const k = new Kit(92); k.at(t.x, 0, t.z, t.ry, () => t.build(k, s)); await mesh(M(`${t.id}_${s < 0 ? 'site' : s}`), [[k.geometry(), null]]); looks.push(k.glows); } const [cx, cz] = toWorld(t, t.box[0], t.box[1]); D.transit.push({ id: t.id, name: t.name, kind: t.kind, x: t.x, z: t.z, ry: t.ry, cx, cz, w: t.box[2], d: t.box[3], tall: t.tall, node: t.node, text: t.text, costs: t.costs, looks }); }
+    /* the car park: where its cars leave the lane and come back to it, and the ramp between the street and the dark */
+    if (W.parking) { const q = W.parking, T = view.traffic, [a, b] = q.s > 0 ? [q.e.a, q.e.b] : [q.e.b, q.e.a], l = T.lane(a, b), at = (x) => T.nearest(l, ...q.at(x, PARK.d / 2 + 4 - ROAD.off)); Object.assign(D.transit.at(-1), { lane: { a, b }, in: r3(at(PARK.ramp + PARK.lane + PARK.run)), out: r3(at(PARK.ramp - PARK.lane - PARK.run)), ramp: PARK }); }
+  }
   if (TRANSIT[P]) {
-    D.transit = []; for (const t of TRANSIT[P]) { const looks = []; for (let s = -1; s <= 5; s++) { const k = new Kit(92); k.at(t.x, 0, t.z, t.ry, () => t.build(k, s)); await mesh(M(`${t.id}_${s < 0 ? 'site' : s}`), [[k.geometry(), null]]); looks.push(k.glows); } const [cx, cz] = toWorld(t, t.box[0], t.box[1]); D.transit.push({ id: t.id, name: t.name, kind: t.kind, x: t.x, z: t.z, ry: t.ry, cx, cz, w: t.box[2], d: t.box[3], tall: t.tall, node: t.node, text: t.text, costs: t.costs, looks }); }
     const a = new Kit(93); buildTrain(a); await mesh(M('train'), [[a.geometry(), null]]); [[TR.green, TR.red], ['#2f62c9', C.gold], ['#d9703a', C.white]].forEach((c, i) => { const q = new Kit(94); buildPlane(q, ...c); planes[i] = q; }); for (let i = 0; i < 3; i++) await mesh(M('plane' + i), [[planes[i].geometry(), null]]);
   }
   /* ---- city services: stations in three looks, the places where something can happen ---- */
@@ -97,7 +102,7 @@ async function exportCity() {
     }
     await mesh(M(l.id + '_carpet'), [[W.carpets[l.id].geometry, null]]); if (view.sites[l.id].shut) await mesh(M(l.id + '_closed'), [[view.sites[l.id].shut.geometry, null]]);
     const h = PP.places[l.id]; Object.assign(s, { head: [h.gx, h.gz], dir: [h.dx, h.dz], slots: h.slots, tail: h.tail, post: h.post, routes: {} });
-    const goals = [['tail', h.tail], ...s.stages.slice(1).map((t, i) => ['exit' + (i + 1), t.exit])]; for (const [g, [x, z]] of goals) { s.routes[g] = {}; for (const e of new Set(ENTRANCES)) s.routes[g][e] = [0, 1, 2].map((k) => round(paths.route(e, k, x, z) || [])); if (W.stops.some((q) => q.id === l.id)) s.routes[g].bus = [0, 1].map((k) => round(paths.route('bus_' + l.id, k, x, z) || [])).filter((q) => q.length); }
+    const goals = [['tail', h.tail], ...s.stages.slice(1).map((t, i) => ['exit' + (i + 1), t.exit])]; for (const [g, [x, z]] of goals) { s.routes[g] = {}; for (const e of new Set([...ENTRANCES, ...(W.parking ? ['parking'] : [])])) s.routes[g][e] = [0, 1, 2].map((k) => round(paths.route(e, k, x, z) || [])); if (W.stops.some((q) => q.id === l.id)) s.routes[g].bus = [0, 1].map((k) => round(paths.route('bus_' + l.id, k, x, z) || [])).filter((q) => q.length); }
     view.select(l); const rim = kids[0].children.at(-1); await mesh(M(l.id + '_frame'), [[rim.geometry, null]]); for (let q = 1; q <= 5; q++) { UI.makeThumb(l, q); const b = await (await fetch(UI.thumbs[l.id + q])).blob(); await send(`icons/${P}_${l.id}_${q}.png`, b); }
   }
   view.select(null); D.entrances = ENTRANCES;
