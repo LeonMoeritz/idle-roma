@@ -4,11 +4,9 @@ class_name People extends Node3D
 const MAX := 330
 const HATS := ["#f7dfa6", "#ffffff", "#f3b35c", "#e8483f"]
 const PACKS := ["#e8483f", "#3d8bea", "#36b08f", "#ffb52e", "#7a5238"]
-const EXTRA_HAIR := ["#2a2a33", "#d8d3cf", "#2a2a33"]                                       # 7 thief, 8 VIP
-const EXTRA_SHIRT := ["#d8372f", "#2f62c9", "#ffffff", "#ff8f2e", "#2a2a33", "#ffffff"]     # 10 fire, 11 police, 12 medic, 13 cleaning, 14 thief
-const EXTRA_PANTS := ["#3a3f4a", "#26324a", "#e0343c", "#2f6f4f", "#2a2a33", "#f7cfa8"]     # 6 fire, 7 police, 8 medic, 9 cleaning, 10 thief, 11 VIP
-const EXTRA_HATS := ["#ffc629", "#2f62c9", "#35a05a", "#ffffff"]                             # 4 fire, 5 police, 6 cleaning
-const EXTRA_PACKS := ["#d9b26a"]                                                              # 5 the thief's loot
+const EXTRA_HAIR := ["#2a2a33", "#d8d3cf", "#2a2a33"]                                       # 7 Matteo, 8 VIP
+const EXTRA_SHIRT := ["#d8372f", "#2f62c9", "#ffffff", "#ff8f2e", "#2a2a33", "#ffffff"]     # 14 Matteo
+const EXTRA_PANTS := ["#3a3f4a", "#26324a", "#e0343c", "#2f6f4f", "#2a2a33", "#f7cfa8"]     # 10 Matteo, 11 VIP
 
 class Person:
 	var i := 0
@@ -44,12 +42,7 @@ class Person:
 	var cheer := 0.0
 	var hop := 0.0
 	var looks := Color()
-	var kind := ""           # "", crew, thief, sick, vip: people who are not here to sightsee
-	var lie := false
-	var tilt := 0.0
-	var goal := Vector2.INF   # what a crew member looks at while working
-	var back := false
-	var from0 := Vector2.ZERO
+	var kind := ""           # "" or vip: people who are not here to sightsee
 	var robe: MeshInstance3D  # carried along: the VIP's clothes, Matteo's roses, or the rose somebody bought
 	var buy := 0.0            # stands still to buy a rose
 
@@ -110,8 +103,8 @@ func setup() -> void:
 	m.shader = preload("res://shaders/person.gdshader")
 	m.set_shader_parameter("shade", 0.0)
 	var L: Dictionary = Game.data.look
-	# after the visitors' own colours come those of the crews, the thief and the VIP (see dress())
-	for q in [["skin", L.SKIN], ["hair", L.HAIR + EXTRA_HAIR], ["shirt", L.SHIRT + EXTRA_SHIRT], ["pants", L.PANTS + EXTRA_PANTS], ["hats", HATS + EXTRA_HATS], ["packs", PACKS + EXTRA_PACKS]]:
+	# after the visitors' own colours come those of Matteo and the VIP (see dress())
+	for q in [["skin", L.SKIN], ["hair", L.HAIR + EXTRA_HAIR], ["shirt", L.SHIRT + EXTRA_SHIRT], ["pants", L.PANTS + EXTRA_PANTS], ["hats", HATS], ["packs", PACKS]]:
 		var colors := PackedVector3Array()
 		for c in q[1]:
 			var k := Color(c).srgb_to_linear()
@@ -555,9 +548,8 @@ func _think(p: Person, h: Place, t: float, dt: float) -> void:
 			p.t -= dt
 			if p.t < 0: p.state = "gone"
 		return
-	if not h:   # crews, the thief, the sick visitor and the VIP walk where they are sent
-		if p.state != "gone" and not p.lie and step(p, dt) and p.kind == "vip": p.state = "gone"
-		if not p.moving and p.goal != Vector2.INF and not p.back: p.want = atan2(p.goal.x - p.pos.x, p.goal.y - p.pos.z)
+	if not h:   # the VIP walks where he is sent
+		if p.state != "gone" and step(p, dt) and p.kind == "vip": p.state = "gone"
 		return
 	if p.state not in ["look", "guide", "gone"] and step(p, dt):
 		match p.state:
@@ -597,9 +589,8 @@ func _draw_person(p: Person, t: float, dt: float) -> void:
 	var w := sin(p.ph) if p.moving else 0.0
 	var bob := absf(cos(p.ph)) * 0.07 if p.moving else sin(t * 2 + p.i) * 0.012
 	var sc := p.size * clampf(p.grow, 0, 1) * p.show * 1.12
-	if p.lie or p.tilt > 0: p.tilt = clampf(p.tilt + (0.06 if p.lie else -0.04) * dt * 60, 0, 1)   # a sick visitor lies down
-	var b := Basis.from_euler(Vector3(-PI / 2 * p.tilt, p.ry, w * 0.05)).scaled(Vector3.ONE * sc)
-	var at := Transform3D(b, Vector3(p.pos.x, p.h + (0.42 - 0.22 * p.tilt + bob) * sc + p.hop, p.pos.z))
+	var b := Basis.from_euler(Vector3(0, p.ry, w * 0.05)).scaled(Vector3.ONE * sc)
+	var at := Transform3D(b, Vector3(p.pos.x, p.h + (0.42 + bob) * sc + p.hop, p.pos.z))
 	mm.set_instance_transform(p.i, at)
 	if p.robe: p.robe.transform = at
 	p.looks.r = w
@@ -659,18 +650,6 @@ func reseat(id: String) -> void:
 ## Clothes by number: skin, hair, shirt, pants, hat (-1 none), pack (-1 none), more = 16 for a VIP in robes.
 func dress(p: Person, skin: int, hair: int, shirt: int, pants: int, hat := -1, pack := -1, more := 0) -> void:
 	p.looks = Color(0, skin + 6 * hair + 60 * shirt, pants + 12 * maxi(0, hat) + 96 * maxi(0, pack), more + (2 if hat >= 0 else 0) + (4 if pack >= 0 else 0))
-
-## Somebody in the street for a city service: kind = crew, thief or sick.
-func add(kind: String, at: Vector3) -> Person:
-	var p := make(null, "crew")
-	if not p: return null
-	p.kind = kind
-	p.size = 1.06
-	put_at(p, at)
-	return p
-
-func send(p: Person, pts: Array) -> void: go(p, points(pts))
-func arrived(p: Person) -> bool: return p.state == "gone" or p.leg >= p.path.size()
 
 ## The city's famous guest strolls from one gate to another through the middle of town.
 var vip: Person

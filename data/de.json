@@ -67,20 +67,11 @@
     "Start over": "Neu starten",
     "per second": "pro Sekunde",
     "Projects": "Projekte",
-    "Services": "Dienste",
     "Built": "Gebaut",
     "%s All income x%s.": "%s Alle Einnahmen x%s.",
-    "Level %d, %d gem per call.": "Stufe %d, %d Edelstein pro Einsatz.",
-    "Level %d, %d gems per call.": "Stufe %d, %d Edelsteine pro Einsatz.",
-    "Next: ": "Nächste Stufe: ",
-    "%d gem per call": "%d Edelstein pro Einsatz",
-    "%d gems per call": "%d Edelsteine pro Einsatz",
-    "bigger station": "größere Station",
-    "faster crew": "schnelleres Team",
-    "Each call earns gems once it is dealt with. Higher levels are quicker on the scene.": "Jeder erledigte Einsatz bringt Edelsteine. Höhere Stufen sind schneller vor Ort.",
     "Throw a street party and every attraction earns double. Parties stack up to %d minutes.": "Feiere ein Straßenfest und jede Attraktion bringt doppelt so viel. Feste stapeln sich bis zu %d Minuten.",
     "Add %d minutes": "%d Minuten hinzufügen",
-    "Gems come from goals, city services and %s, who strolls through town now and then. Look for a golden shimmer and tap it.": "Edelsteine gibt es für Ziele, Stadtdienste und wenn %s durch die Stadt spaziert. Achte auf einen goldenen Schimmer in den Straßen und tippe darauf.",
+    "Gems come from goals and %s, who strolls through town now and then. Look for a golden shimmer and tap it.": "Edelsteine gibt es für Ziele und wenn %s durch die Stadt spaziert. Achte auf einen goldenen Schimmer in den Straßen und tippe darauf.",
     "Every goal reached. %s is yours.": "Alle Ziele erreicht. %s gehört dir.",
     "%d of %d goals reached": "%d von %d Zielen erreicht",
     "Party on for %s": "Fest läuft noch %s",
@@ -179,33 +170,7 @@
       "Lohnt sich.",
       "Lange Schlange!",
       "Ich kann es sehen!"
-    ],
-    "services": {
-      "fire": {
-        "name": "Feuerwehr",
-        "event": "Haus in Flammen",
-        "going": "Das Löschfahrzeug ist unterwegs",
-        "busy": "Löscht das Feuer"
-      },
-      "police": {
-        "name": "Polizei",
-        "event": "Dieb auf der Flucht",
-        "going": "Der Streifenwagen ist unterwegs",
-        "busy": "Gefasst"
-      },
-      "medic": {
-        "name": "Krankenhaus",
-        "event": "Kranker Besucher",
-        "going": "Der Krankenwagen ist unterwegs",
-        "busy": "Die Sanitäter helfen"
-      },
-      "clean": {
-        "name": "Stadtreinigung",
-        "event": "Müllberg",
-        "going": "Der Müllwagen ist unterwegs",
-        "busy": "Lädt die Säcke ein"
-      }
-    }
+    ]
   },
   "cities": {
     "rome": {

@@ -43,17 +43,15 @@ class Car:
 	var held: Array[String] = []   # junctions it has a place in
 	var pos := Vector2.INF
 	var tint := Color.WHITE
-	var mesh: Node3D          # Vespas, the bus and service vehicles are models of their own
+	var mesh: Node3D          # Vespas, and the bus are models of their own
 	var on := true            # in the streets at all
 	var loop := false         # a bus goes round and round
 	var served: Buses.Stop    # the stop it is at, or has just left
 	var dwell := 0.0          # how much longer it stays
-	var service := false      # driven from stop to stop by services.gd
 	var errand := false       # sent on a way of its own by parking.gd, otherwise a car like any other
 	var size := 1.0
 	var stop := 0.0
 	var arrived := false
-	var lamps: Array = []
 
 ## At any moment a crossing belongs to the people on it or to a car, never to both.
 class Zebra:
@@ -150,16 +148,6 @@ func setup() -> void:
 		var c := _own("bus", "res://models/bus.res", 2.35, 4.6)
 		c.loop = true
 		c.i = i
-	for id in Game.data.get("services", {}):
-		var c := _own(id, "res://models/truck_%s.res" % id, Game.data.serviceLook[id].len / 2, 6.6)
-		c.service = true
-		for k in 2:
-			var m := MeshInstance3D.new()
-			m.mesh = load("res://models/truck_%s_lamp%d.res" % [id, k])
-			m.material_override = mat
-			m.visible = false
-			c.mesh.add_child(m)
-			c.lamps.append(m)
 	_make_beams()
 
 var mat: Material
@@ -471,9 +459,9 @@ func gap_ahead(c: Car) -> float:
 ## A car that has waited for people for a moment gets its turn; after that people come first again for a while.
 func let_go(c: Car, zs: Array, dt: float) -> void:
 	c.blocked += dt
-	if c.blocked <= (0.3 if c.service else 1.2): return
+	if c.blocked <= 1.2: return
 	for z: Zebra in zs:
-		if z.rest > 0 and z.turn <= 0 and not c.service: return
+		if z.rest > 0 and z.turn <= 0: return
 	for z: Zebra in zs:
 		if z.turn <= 0:
 			z.turn = 3
@@ -486,13 +474,9 @@ func may_enter(c: Car, t: Way, through := false) -> bool:
 	var h: Array = holds[t.node]
 	for q in h:
 		if q[0] == c: return true
-	if not c.service and not through and not signals.open(t.node, t.from.a): return false
+	if not through and not signals.open(t.node, t.from.a): return false
 	for q in h:
 		if t.clash.has(q[1].i): return false
-	if c.service and c.still > 5:   # blue light: everybody else waits
-		h.append([c, t]); c.held.append(t.node)
-		for q in t.zebras: zebras[int(q[0])].car = true
-		return true
 	# keep the junction clear: there must be a place for this car behind it even if everybody there has to stop
 	var size := c.half * 2 + 0.9
 	var short := not t.to.ring and t.to.length < size
@@ -593,7 +577,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 	elif nx and nx.node != "":
 		if nx.bend > 0.5 and left < 4: vmax = minf(vmax, 3 + left * 0.5)
 		if left < c.half + 1 + c.v * c.v / 9 and not may_enter(c, nx): gap = minf(gap, left - c.half + 0.7)
-	var last := (c.service or c.errand) and c.si == c.segs.size() - 1
+	var last := c.errand and c.si == c.segs.size() - 1
 	if last: vmax = minf(vmax, sqrt(maxf(0, c.stop - c.d) * 9) + 0.12)   # roll up to the spot
 	if c.loop: vmax = minf(vmax, _to_stop(c, dt))
 	# Crossings: stop in front of one when people are on it or have been waiting, and when there is no room behind it.
@@ -630,7 +614,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 	if gap < 0.3 and reason: c.v = 0
 	if c.v > 1: c.blocked = 0
 	c.still = c.still + dt if c.v < 0.08 else 0.0
-	if c.still > (45 if signals.on else 16) and c.gone == 0 and not c.service: c.gone = 0.01
+	if c.still > (45 if signals.on else 16) and c.gone == 0: c.gone = 0.01
 	c.d += c.v * dt
 	c.done += c.v * dt
 	var cur := s
@@ -673,7 +657,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 		var ry := atan2(f.x, f.y)
 		c.ry = ry if c.ry == INF or (c.si == 0 and c.d <= 0.55) else c.ry + angle_difference(c.ry, ry) * minf(1, dt * 11)
 	c.shown = minf(1, c.shown + dt * 2.5)
-	var k := clampf(1 - c.gone if c.gone > 0 else 1.0 if c.loop or c.service or c.errand else minf(c.shown, (c.total - c.done) / 1.6), 0.001, 1)
+	var k := clampf(1 - c.gone if c.gone > 0 else 1.0 if c.loop or c.errand else minf(c.shown, (c.total - c.done) / 1.6), 0.001, 1)
 	var y := 0.125 + (absf(sin(t * 9 + c.half * 7 + c.i)) * 0.018 if c.v > 0.5 else 0.0)
 	var b := Basis(Vector3.UP, c.ry if c.ry != INF else 0.0).scaled(Vector3.ONE * k)
 	if c.mesh:

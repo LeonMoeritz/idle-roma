@@ -33,7 +33,6 @@ var signals := Signals.new()
 var buses := Buses.new()
 var fx := Fx.new()
 var extras := Extras.new()
-var services := Services.new()
 var transit := Transit.new()
 var parking := Parking.new()
 var globe := Globe.new()
@@ -75,7 +74,7 @@ func _ready() -> void:
 	eye.projection = Camera3D.PROJECTION_FRUSTUM
 	add_child(eye)
 	_build_town()
-	for n in [night, people, traffic, signals, fx, extras, services, transit, parking, globe]: add_child(n)
+	for n in [night, people, traffic, signals, fx, extras, transit, parking, globe]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	_start_camera()
@@ -93,17 +92,12 @@ func _ready() -> void:
 	people.robe_mat = gold
 	people.rose_mat = mat
 	people.rose_bought.connect(_on_rose)
-	services.main = self
-	services.people = people
-	services.traffic = traffic
-	services.fx = fx
-	people.blocked = func(x: float, z: float) -> bool: return services.blocked(x, z) or parking.blocked(x, z)
+	people.blocked = func(x: float, z: float) -> bool: return parking.blocked(x, z)
 	_read_args()
 	people.setup()
 	signals.setup()
 	traffic.setup()
 	buses.setup(people, traffic)
-	services.setup(mat)
 	transit.main = self
 	transit.setup(mat)
 	people.transit_level = transit.level
@@ -124,7 +118,6 @@ func _ready() -> void:
 	Game.hired.connect(func(_id): ui.sound("up"))
 	Game.paid.connect(_on_paid)
 	Game.built.connect(_on_built)
-	Game.improved.connect(_on_improved)
 	Game.transit_built.connect(_on_transit)
 	Game.festa_started.connect(_on_festa)
 	Game.tossed.connect(_on_tossed)
@@ -241,8 +234,6 @@ func _relight() -> void:
 func set_preview(s: int) -> void:
 	preview = s
 	_projects()
-	services.reset()
-	services.refresh()
 	transit.refresh()
 	people.clear_all()
 	for id in Game.sites:
@@ -266,12 +257,6 @@ func _projects() -> void:
 	signals.show_all(_has("signals"))
 
 func _has(id: String) -> bool: return Game.has_project(id) or preview == 5 and id not in shot.get("off", "").split(",")
-
-func _on_improved(id: String) -> void:
-	services.refresh()
-	ui.sound("up")
-	var d: Dictionary = Game.data.services[id]
-	fx.burst(Vector3(d.x, 0.4, d.z), 40, ["#fff3dc", "#e9cfa2", Game.data.serviceLook[id].main], {"w": 8.0, "d": 6.0, "speed": 3.4, "life": 1.0, "size": 0.4, "puff": true, "g": 0.6})
 
 ## The station, the airport or the car park has opened or won a star.
 func _on_transit(id: String) -> void:
@@ -548,10 +533,6 @@ func _tap(p: Vector2) -> void:
 	if guest and guest.state != "gone" and eye.unproject_position(guest.pos + Vector3(0, 1.2, 0)).distance_to(p) < 46 * get_window().content_scale_factor:
 		greet_vip()
 		return
-	var post := services.post_at(from, dir)
-	if post != "":
-		ui.open_service(post)
-		return
 	var gate := transit.place_at(from, dir)
 	if gate != "":
 		ui.open_transit(gate)
@@ -589,7 +570,6 @@ func _process(real: float) -> void:
 	signals.update(dt)
 	buses.update(dt)
 	traffic.update(clock, dt, night.night)
-	services.update(clock, dt)
 	transit.update(dt)
 	parking.update(dt)
 	if not people.vip:
@@ -597,7 +577,7 @@ func _process(real: float) -> void:
 		if vip_in <= 0:
 			people.spawn_vip()
 			vip_in = 90
-	fx.update(clock, dt, jets + services.jets, flames + services.flames)
+	fx.update(clock, dt, jets, flames)
 	extras.update(clock, dt, cam.dist, eye.position, stage)
 	_gleam(dt)
 	if frame.visible: frame.position.y = 0.16 + sin(clock * 3) * 0.05
@@ -678,7 +658,6 @@ func _read_args() -> void:
 func _take_shot() -> void:
 	shot.n += 1
 	if shot.n == 2:
-		if shot.has("call"): print("incident ", services.happen(shot.call))
 		if shot.has("buy"):   # projects are paid for as in the game
 			Game.coins = 1e12
 			for id in shot.buy.split(","): print("built ", id, " ", Game.build(id), ", again ", Game.build(id), ", income x", snappedf(Game.city_mult(), 0.01))
@@ -696,11 +675,6 @@ func _take_shot() -> void:
 				if people.list.any(func(q): return q.buy > 0): break
 		if shot.has("park"):   # until a car is on the ramp: park=up or park=down
 			_simulate(4000, func(): return parking.guests.any(func(g): return g.state == shot.park and g.s > 5.5))
-		if shot.has("call"):
-			var p = services.posts[shot.call]
-			print("service ", p.state, " t ", snappedf(p.t, 0.1), " car ", p.c.pos, " job ", services.job.get("q", {}).get("x"), ",", services.job.get("q", {}).get("z"), " gems ", Game.gems)
-			var q: Dictionary = services.job.get("q", {"x": p.home.x, "z": p.home.y} if p.c.pos == Vector2.INF else {"x": p.c.pos.x, "z": p.c.pos.y})
-			aim.x = q.x; aim.z = q.z; aim.dist = 40
 		if shot.has("vip") and people.vip:
 			aim.x = people.vip.pos.x; aim.z = people.vip.pos.z; aim.dist = 36
 		if shot.has("bus"):   # look at a bus, best one that is at a stop
@@ -751,7 +725,6 @@ func _simulate(steps: int, until := Callable()) -> void:
 		buses.update(0.05)
 		traffic.update(clock, 0.05, night.night)
 		var t2 := Time.get_ticks_usec()
-		services.update(clock, 0.05)
 		transit.update(0.05)
 		parking.update(0.05)
 		part[0] += t1 - t0; part[1] += t2 - t1; part[2] += Time.get_ticks_usec() - t2
