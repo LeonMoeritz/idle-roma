@@ -34,7 +34,7 @@ func _init() -> void:
 		var to := "res://models/%s/" % city
 		edge = FileAccess.get_file_as_bytes(from + "edge.f32").to_float32_array()   # made by tools/outskirts.py
 		band = {"rome": 44.0}.get(city, 38.0)
-		var style: Dictionary = {"rome": "#ecd3a4", "paris": "#e6dac3", "cairo": "#f0d7a6", "kyoto": "#e6e3d8"}
+		var style: Dictionary = {"rome": "#ecd3a4", "paris": "#e6dac3", "cairo": "#f0d7a6", "kyoto": "#e6e3d8", "gastein": "#86c257"}
 		paved = Color(style[city])
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(to))
 		for f in DirAccess.get_files_at(from):

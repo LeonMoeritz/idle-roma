@@ -429,6 +429,121 @@
         "Raise the Eiffel Tower to level 100": "Bringe den Eiffelturm auf Stufe 100"
       }
     },
+    "gastein": {
+      "transit": {
+        "parking": {
+          "name": "Tiefgarage",
+          "text": "Gäste stellen ihr Auto unter der Stadt ab."
+        },
+        "termini": {
+          "name": "Bahnhof Bad Gastein",
+          "text": "Züge kommen durch die Tunnel aus den ganzen Alpen."
+        },
+        "airport": {
+          "name": "Internationaler Flughafen",
+          "text": "Flüge bringen Besucher aus aller Welt."
+        }
+      },
+      "name": "Bad Gastein",
+      "country": "Österreich",
+      "tagline": "Die Skier werden gewachst",
+      "text": "Warme Quellen und ein Wasserfall unter verschneiten Gipfeln.",
+      "stages": [
+        "Vergessen",
+        "Ausgebessert",
+        "Restauriert",
+        "Prachtvoll",
+        "Kaiserlich"
+      ],
+      "vip": {
+        "name": "Kaiserin Sisi",
+        "cap": "Kaiserin Sisi"
+      },
+      "guides": [
+        "Hier entlang, bitte!",
+        "Folgt der Fahne!",
+        "Vorsicht, glatt!",
+        "Danach gibt es heiße Schokolade.",
+        "Noch Fragen?",
+        "Atmet diese Luft ein!",
+        "Vorsicht, Stufe!"
+      ],
+      "tourists": [
+        "Servus!",
+        "Wow!",
+        "Selfie-Zeit!",
+        "Meine Füße...",
+        "So frisch hier oben!",
+        "Danach Strudel?",
+        "Was für ein Blick!",
+        "Foto, bitte?"
+      ],
+      "sites": {
+        "falls": {
+          "name": "Gasteiner Wasserfall",
+          "fact": "Er donnert mitten durch den Ort."
+        },
+        "therme": {
+          "name": "Felsentherme",
+          "fact": "Das Wasser kommt mit 46 Grad aus dem Fels."
+        },
+        "hirt": {
+          "name": "Haus Hirt",
+          "fact": "Jeder Balkon schaut direkt auf die Berge."
+        },
+        "ski": {
+          "name": "Skipiste",
+          "fact": "Die letzte Abfahrt endet an der Hütte. Immer."
+        }
+      },
+      "projects": {
+        "gelato": {
+          "name": "Brezelstände",
+          "text": "Warme Brezeln an jeder Schlange."
+        },
+        "lights": {
+          "name": "Lichterketten und Cafés",
+          "text": "Heiße Schokolade unter warmem Licht."
+        },
+        "vespa": {
+          "name": "Roller-Verleih",
+          "text": "Roller brummen die Bergstraßen hinauf."
+        },
+        "signals": {
+          "name": "Ampeln",
+          "text": "Ampeln regeln jede Kreuzung für Autos und Fußgänger."
+        },
+        "bus": {
+          "name": "Busverkehr",
+          "text": "Busse bringen Gäste zu Haltestellen an jeder Sehenswürdigkeit."
+        },
+        "boats": {
+          "name": "Rafting",
+          "text": "Schlauchboote fahren auf dem Fluss durch den Ort."
+        },
+        "balloon": {
+          "name": "Ballonfahrten",
+          "text": "Schwebe zwischen den verschneiten Gipfeln."
+        }
+      },
+      "goals": {
+        "Raise the Gastein Waterfall to level 10": "Bringe den Gasteiner Wasserfall auf Stufe 10",
+        "Open the Rock Spa": "Eröffne die Felsentherme",
+        "Build: Pretzel stands": "Baue: Brezelstände",
+        "Hire a tour guide": "Stelle einen Guide ein",
+        "Raise the Gastein Waterfall to level 25": "Bringe den Gasteiner Wasserfall auf Stufe 25",
+        "Open Haus Hirt": "Eröffne das Haus Hirt",
+        "Greet Empress Sisi": "Begrüße Kaiserin Sisi",
+        "Raise the Rock Spa to level 25": "Bringe die Felsentherme auf Stufe 25",
+        "Finish 4 city projects": "Schließe 4 Stadtprojekte ab",
+        "Open the Ski Slope": "Eröffne die Skipiste",
+        "Raise the Gastein Waterfall to level 100": "Bringe den Gasteiner Wasserfall auf Stufe 100",
+        "Raise Haus Hirt to level 50": "Bringe das Haus Hirt auf Stufe 50",
+        "Raise the Ski Slope to level 50": "Bringe die Skipiste auf Stufe 50",
+        "Make 3 attractions Imperial": "Mache 3 Attraktionen kaiserlich",
+        "Raise the Ski Slope to level 100": "Bringe die Skipiste auf Stufe 100"
+      }
+    },
     "kyoto": {
       "transit": {
         "parking": {

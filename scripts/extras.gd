@@ -9,6 +9,7 @@ var balloons: Array[MeshInstance3D] = []
 var chariots: Array[MeshInstance3D] = []
 var fighters: Array[MeshInstance3D] = []
 var spins := {}                  # attraction -> [[node, speed], ...]
+var moves := {}                  # attraction -> what travels along a line: skiers, chairs, falling water, steam
 
 func _part(model: String, parent: Node3D, cast := true) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
@@ -56,6 +57,47 @@ func set_spin(id: String, node: Node3D, st: Dictionary, look: int) -> void:
 		node.add_child(hub)
 		var part := _part("%s_%d_spin%d" % [id, look, i], hub)
 		spins[id].append([part, sp.speed])
+	for q in moves.get(id, []): q.node.queue_free()
+	moves[id] = []
+	for i in st.get("move", []).size():
+		var mv: Dictionary = st.move[i]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = Game.res("%s_%d_move%d" % [id, look, i])
+		mm.instance_count = int(mv.n)
+		var m := MultiMeshInstance3D.new()
+		m.multimesh = mm
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if mv.mode in ["ski", "chair"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(m)
+		var pts: Array[Vector3] = []
+		var cum: Array[float] = [0.0]
+		for p in mv.pts:
+			pts.append(Vector3(p[0], p[1], p[2]))
+			if pts.size() > 1: cum.append(cum[-1] + pts[-1].distance_to(pts[-2]))
+		moves[id].append({"node": m, "mm": mm, "mode": mv.mode, "sec": float(mv.sec), "off": float(mv.off), "pts": pts, "cum": cum})
+
+func _travel(q: Dictionary, t: float) -> void:
+	var pts: Array[Vector3] = q.pts
+	var cum: Array[float] = q.cum
+	for i in q.mm.instance_count:
+		var u := fposmod(t / q.sec + q.off + float(i) / q.mm.instance_count, 1.0)
+		var d := u * cum[-1]
+		var j := clampi(cum.bsearch(d) - 1, 0, pts.size() - 2)
+		var a := pts[j]
+		var b := pts[j + 1]
+		var p := a.lerp(b, clampf((d - cum[j]) / maxf(0.001, cum[j + 1] - cum[j]), 0, 1))
+		var s := 1.0
+		var ry := atan2(b.x - a.x, b.z - a.z)
+		match q.mode:
+			"ski": s = minf(1, minf(u, 1 - u) * 30)       # nobody pops up out of nowhere
+			"fall":
+				s = minf(1, minf(u, 1 - u) * 12)
+				ry = i * 2.1
+			"puff":
+				s = sin(u * PI) * (0.6 + u)
+				ry = i * 1.7
+		q.mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, ry).scaled(Vector3.ONE * maxf(0.001, s)), p))
 
 func _world(l: Dictionary, x: float, z: float) -> Vector2:
 	return Vector2(l.x + cos(l.ry) * x + sin(l.ry) * z, l.z - sin(l.ry) * x + cos(l.ry) * z)
@@ -63,6 +105,8 @@ func _world(l: Dictionary, x: float, z: float) -> Vector2:
 func update(t: float, dt: float, dist: float, eye: Vector3, look_of: Callable) -> void:
 	for id in spins:
 		for q in spins[id]: q[0].rotation.z += dt * q[1]
+	for id in moves:
+		for q in moves[id]: _travel(q, t)
 	var E: Dictionary = Game.data.extras
 	if groups.boats.visible:   # each boat shuttles on its own stretch, since the bridges are too low to pass under
 		var R: Dictionary = E.river

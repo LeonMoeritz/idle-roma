@@ -25,7 +25,7 @@ function boot(snapshot) {
   const geos = new Map();
   function model(l, s) {
     const key = l.id + s; if (geos.has(key)) return geos.get(key);
-    const k = new Kit(100 + s), out = { jets: [], flames: [], spin: [], h: 5 }; k.inner = s > 1 ? -0.06 : 0; s ? l.build(k, s, out) : buildSite(k, l, out);
+    const k = new Kit(100 + s), out = { jets: [], flames: [], spin: [], move: [], h: 5 }; k.inner = s > 1 ? -0.06 : 0; s ? l.build(k, s, out) : buildSite(k, l, out);
     const g = { geo: k.geometry(), out, glows: k.glows }; geos.set(key, g); return g;
   }
   function border(l, s) { const key = l.id + s + 'b'; if (!geos.has(key)) { const k = buildBorder(new Kit(40 + s), l, s); geos.set(key, { geo: k.geometry(), glows: k.glows }); } return geos.get(key); }

@@ -85,6 +85,22 @@ const BORDERS = {
       if (s >= 3 && entry) { const y = 3.44; k.ball(0, y + 0.22, 0, 0.26, s >= 4 ? C.gold : EG.stoneD, { detail: 1 }); for (const d of [-1, 1]) { k.box(d * 0.62, y + 0.12, 0, 0.8, 0.22, 0.14, s >= 4 ? EG.turq : EG.stoneL, { rz: d * 0.16 }); k.box(d * 1.02, y + 0.06, 0, 0.5, 0.14, 0.12, s >= 4 ? EG.red : EG.stone, { rz: d * 0.2 }); } }
     }
   },
+  alpine: {
+    post(k, s, i) {
+      if (s < 3) return k.cyl(0, 0, 0, 0.1, 0.13, s === 1 ? 0.95 : 1.05, 6, GA.woodD, { rz: s === 1 ? (i % 3 - 1) * 0.06 : 0 }); k.box(0, 0, 0, 0.42, 0.3, 0.42, GA.stoneD); k.box(0, 0.3, 0, 0.24, 0.72, 0.24, s >= 4 ? GA.wood : GA.woodD);
+      if (s === 5 && i % 3 === 1) { k.box(0, 0.9, 0, 0.44, 0.24, 0.44, GA.woodD); return k.ball(0, 1.24, 0, 0.27, i % 2 ? GA.ger : C.pink, { detail: 0 }); } k.cyl(0, 1.02, 0, 0, 0.24, 0.22, 4, s === 5 ? C.gold : GA.woodD, { ry: Math.PI / 4 });
+    },
+    panel(k, L, s) {
+      if (s === 1) { for (const y of [0.32, 0.68]) k.box(0, y, 0, L, 0.12, 0.1, GA.wood); return; }
+      const c = s >= 4 ? GA.woodL : GA.wood; if (s >= 3) k.box(0, 0, 0, L, 0.24, 0.32, GA.stone); for (const y of [0.36, 0.72]) k.box(0, y, 0, L, 0.1, 0.1, GA.woodD);
+      bars(k, L, 0.36, (x) => { k.box(x, s >= 3 ? 0.24 : 0.06, 0.08, 0.2, s >= 3 ? 0.62 : 0.78, 0.07, c); if (s >= 4) k.box(x, 0.86, 0.08, 0.12, 0.1, 0.07, s === 5 ? C.gold : c); });
+    },
+    gate(k, s, half) {
+      const w = half * 2, c = s >= 4 ? GA.woodL : GA.wood; for (const d of [-half, half]) { if (s >= 3) k.box(d, 0, 0, 0.5, 0.7, 0.5, GA.stone); k.box(d, 0, 0, 0.26, 2.5, 0.26, GA.woodD); }
+      k.box(0, 2.42, 0, w + 0.5, 0.2, 0.26, GA.woodD); if (s === 1) return; k.gable(0, 3.1, 0, w + 0.3, 0.6, 0.24, c); k.box(0, 2.62, 0, w + 0.3, 0.5, 0.2, c);
+      for (const e of [-1, 1]) k.box(e * (w / 4 + 0.16), 3.36, 0, w / 2 + 0.72, 0.13, 0.86, s === 5 ? '#a8352f' : GA.roof, { rz: -e * Math.atan2(0.6, w / 2 + 0.15) }); if (s >= 4) k.ball(0, 3.96, 0, 0.17, s === 5 ? C.gold : GA.woodD, { detail: 0 });
+    }
+  },
   zen: {
     post(k, s, i) {
       if (s < 3) return k.cyl(0, 0, 0, 0.1, 0.12, s === 1 ? 0.95 : 1.05, 6, KY.woodD); if (s === 5 && i % 4 === 2) return stoneLantern(k, 0, 0, 0.72, 0, 0.8);
@@ -111,6 +127,7 @@ function buildClosed(k, l) {
 function buildBorder(k, l, s) {
   const f = fenceOf(l), B = BORDERS[PLOTS[l.id].tone || 'warm'], Y = 0.11; let n = 0;
   for (const q of f.runs) for (let i = 0; i < q.length - 1; i++) {
+    if (l.mount && q[i][1] < -3 && q[i + 1][1] < -3) continue;      // open towards the mountain
     const [ax, az] = q[i], [bx, bz] = q[i + 1], L = Math.hypot(bx - ax, bz - az), ry = -Math.atan2(bz - az, bx - ax);
     k.at((ax + bx) / 2, Y, (az + bz) / 2, ry, () => B.panel(k, L, s)); if (i) k.at(ax, Y, az, ry, () => B.post(k, s, n++));
   }

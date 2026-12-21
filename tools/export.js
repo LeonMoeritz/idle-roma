@@ -48,7 +48,7 @@ async function exportCity() {
   const D = { id: P, sites: {}, statics: [], trees: [] }, planes = [], kids = view.root.children, probe = new THREE.Group(); buildWorld(probe); const n = probe.children.length, W = view.world, carpets = Object.values(W.carpets);
   /* ---- the town and the country ---- */
   const own = kids.slice(1, 1 + n), solidMeshes = own.filter((m) => m.isMesh && !m.isInstancedMesh && !carpets.includes(m) && m.material === MAT && !m.userData.transit), birds = solidMeshes.splice(-9);
-  for (let i = 0; i < solidMeshes.length; i++) { await mesh(M('static' + i), [[solidMeshes[i].geometry, solidMeshes[i].matrixWorld]]); D.statics.push({ name: 'static' + i, cast: solidMeshes[i].castShadow }); }
+  for (let i = 0; i < solidMeshes.length; i++) { if (!solidMeshes[i].geometry.attributes.position.count) continue; await mesh(M('static' + i), [[solidMeshes[i].geometry, solidMeshes[i].matrixWorld]]); D.statics.push({ name: 'static' + i, cast: solidMeshes[i].castShadow }); }
   const trees = own.filter((m) => m.isInstancedMesh); for (let i = 0; i < trees.length; i++) { await mesh(M('tree' + i), [[trees[i].geometry, null]]); D.trees.push({ name: 'tree' + i, at: Array.from(trees[i].instanceMatrix.array, r3) }); }
   const clouds = own.filter((m) => m.isMesh && m.material !== MAT); for (let i = 0; i < clouds.length; i++) await mesh(M('cloud' + i), [[clouds[i].geometry, null]]); D.clouds = clouds.map((m) => m.userData); await mesh(M('bird'), [[birds[0].geometry, null]]);
   /* ---- city projects: hidden until bought ---- */
@@ -69,7 +69,7 @@ async function exportCity() {
   D.map = { x: MAP.x, z: MAP.z, a: MAP.a, b: MAP.b };
   const hubs = [...(TRANSIT[P] || []), W.parking].filter(Boolean);
   if (hubs.length) {
-    D.transit = []; for (const t of hubs) { const looks = []; for (let s = -1; s <= 5; s++) { const k = new Kit(92); k.at(t.x, 0, t.z, t.ry, () => t.build(k, s)); await mesh(M(`${t.id}_${s < 0 ? 'site' : s}`), [[k.geometry(), null]]); looks.push(k.glows); } const [cx, cz] = toWorld(t, t.box[0], t.box[1]); D.transit.push({ id: t.id, name: t.name, kind: t.kind, x: t.x, z: t.z, ry: t.ry, cx, cz, w: t.box[2], d: t.box[3], tall: t.tall, node: t.node, text: t.text, costs: t.costs, looks }); }
+    D.transit = []; for (const t of hubs) { const looks = []; for (let s = -1; s <= 5; s++) { const k = new Kit(92); k.at(t.x, 0, t.z, t.ry, () => t.build(k, s)); await mesh(M(`${t.id}_${s < 0 ? 'site' : s}`), [[k.geometry(), null]]); looks.push(k.glows); } const [cx, cz] = toWorld(t, t.box[0], t.box[1]); D.transit.push({ id: t.id, name: t.name, kind: t.kind, x: t.x, z: t.z, ry: t.ry, cx, cz, w: t.box[2], d: t.box[3], tall: t.tall, node: t.node, text: t.text, costs: t.costs, looks, ...(t.line ? { line: t.line } : {}) }); }
     /* the car park: where its cars leave the lane and come back to it, and the ramp between the street and the dark */
     if (W.parking) { const q = W.parking, T = view.traffic, [a, b] = q.s > 0 ? [q.e.a, q.e.b] : [q.e.b, q.e.a], l = T.lane(a, b), at = (x) => T.nearest(l, ...q.at(x, PARK.d / 2 + 4 - ROAD.off)); Object.assign(D.transit.at(-1), { lane: { a, b }, in: r3(at(PARK.ramp + PARK.lane + PARK.run)), out: r3(at(PARK.ramp - PARK.lane - PARK.run)), ramp: PARK }); }
   }
@@ -97,6 +97,8 @@ async function exportCity() {
       const m = view.model(l, q), b = q && !OPEN_SITES.includes(l.id) ? view.border(l, q) : null, w = (a) => { const [x, z] = toWorld(l, a[0], a[2]); return [x, a[1], z, ...a.slice(3)]; }; await mesh(M(`${l.id}_${q}`), [[m.geo, null], ...(b ? [[b.geo, null]] : [])]);
       const st = { h: m.out.h, jets: m.out.jets.map(w), flames: m.out.flames.map(w), spin: [], glows: [...m.glows, ...(b ? b.glows : [])].map(w) }; s.stages.push(st);
       for (let i = 0; i < m.out.spin.length; i++) { const sp = m.out.spin[i], k = new Kit(3); sp.fn(k); await mesh(M(`${l.id}_${q}_spin${i}`), [[k.geometry(), null]]); st.spin.push({ x: sp.x, y: sp.y, z: sp.z, ry: sp.ry, speed: sp.speed }); }
+      if (m.out.move.length) st.move = [];
+      for (let i = 0; i < m.out.move.length; i++) { const v = m.out.move[i], k = new Kit(3); v.fn(k); await mesh(M(`${l.id}_${q}_move${i}`), [[k.geometry(), null]]); st.move.push({ mode: v.mode, n: v.n, sec: v.sec, off: v.off || 0, pts: round(v.pts) }); }
       if (m.out.chariots) st.chariots = m.out.chariots; if (m.out.fighters) st.fighters = true; if (!q) continue;
       const Q = paths.site(l, q); st.spots = Q.spots.map((o) => Q.place(o).map(r3)); st.enter = Q.spots.map((o) => round(Q.enter(o))); st.leave = Q.spots.map((o) => round(Q.leave(o, 0))); st.exit = [Q.exits[0].x, Q.exits[0].z];
     }

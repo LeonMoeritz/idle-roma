@@ -26,6 +26,7 @@ function placeStations(free, markBox, veils, zebras) {
 
 /* ---------- models ---------- */
 const STATION_STYLE = {
+  gastein: GASTEIN_STATION,
   rome: { wall: '#f6cf94', trim: '#fff0d2', roof: (k, x, z, w, d, y, c, cd) => { k.box(x, y, z, w + 0.5, 0.16, d + 0.5, cd); w >= d ? k.hip(x, y + 0.16, z, w + 0.5, 1.2, d + 0.5, c) : k.at(x, y + 0.16, z, Math.PI / 2, () => k.hip(0, 0, 0, d + 0.5, 1.2, w + 0.5, c)); } },
   paris: { wall: '#f1e3c6', trim: '#fbf4e2', roof: (k, x, z, w, d, y, c, cd) => { k.box(x, y, z, w + 0.36, 0.16, d + 0.36, PA.stoneL); mansard(k, x, y + 0.16, z, w + 0.1, d + 0.1, 1.2, 0.55, c, cd); } },
   cairo: { wall: '#f4d8a2', trim: '#fff0d0', roof: (k, x, z, w, d, y, c) => { k.box(x, y, z, w + 0.2, 0.2, d + 0.2, EG.stoneD); k.box(x, y + 0.2, z, w - 0.3, 0.06, d - 0.3, c); for (const e of [-1, 1]) { const n = Math.round(w / 0.9), m = Math.round(d / 0.9); for (let i = 0; i < n; i++) k.box(x - w / 2 + (i + 0.5) * w / n, y + 0.2, z + e * (d / 2 - 0.08), 0.5, 0.36, 0.24, EG.stoneL); for (let i = 1; i < m - 1; i++) k.box(x + e * (w / 2 - 0.08), y + 0.2, z - d / 2 + (i + 0.5) * d / m, 0.24, 0.36, 0.5, EG.stoneL); } k.cyl(x, y + 0.2, z, 1.2, 1.2, 0.5, 10, EG.stoneL); k.dome(x, y + 0.7, z, 1.2, 1.25, 10, c); k.ball(x, y + 2, z, 0.13, C.gold, { detail: 0 }); } },
