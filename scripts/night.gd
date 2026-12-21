@@ -23,34 +23,49 @@ func setup(s: DirectionalLight3D, e: Environment) -> void:
 	halos.material_override = ShaderMaterial.new(); halos.material_override.shader = preload("res://shaders/halo.gdshader"); add_child(halos)
 
 ## Work out the light again after attractions have changed: looks = { id: stage }
+## Only the patches of the light map that really change are added up again: that is slow, pixel by pixel.
 func refresh(looks: Dictionary, mats: Dictionary, cafes := false, transit := {}) -> void:
-	var list: Array = Game.data.halos.duplicate(); var rects := []
-	var oc = patches.get("_cafes"); patches.erase("_cafes"); if oc: rects.append(oc.r)
+	var list: Array = Game.data.halos.duplicate(); var rects: Array[Rect2i] = []
 	if cafes:   # tables under fairy lights, once the cafe project is built
-		var cp: Array = Game.data.cafes.patch; var cr := Rect2i(int(cp[0]), int(cp[1]), int(cp[2]), int(cp[3])); patches["_cafes"] = {"r": cr, "img": Game.res("lamps_cafes")}; rects.append(cr); list.append_array(Game.data.cafes.halos)
+		_swap("_cafes", Game.data.cafes.patch, "lamps_cafes", rects); list.append_array(Game.data.cafes.halos)
+	else: _swap("_cafes", [], "", rects)
 	for id in looks:
 		var s: int = looks[id]; var st: Dictionary = Game.site(id).stages[s]; var m: ShaderMaterial = mats[id]
-		var old = patches.get(id); patches.erase(id); if old: rects.append(old.r)
-		if s == 0: m.set_shader_parameter("flood", Vector4(0, 0, 0, 1)); continue
+		if s == 0: m.set_shader_parameter("flood", Vector4(0, 0, 0, 1)); _swap(id, [], "", rects); continue
 		var c: Color = Color(Game.site(id).glow).srgb_to_linear() * float(POWER[s]); m.set_shader_parameter("flood", Vector4(c.r, c.g, c.b, maxf(5.0, st.h * 0.55)))
-		var r := Rect2i(int(st.patch[0]), int(st.patch[1]), int(st.patch[2]), int(st.patch[3])); patches[id] = {"r": r, "img": Game.res("lamps_%s_%d" % [id, s])}; rects.append(r); list.append_array(st.halos)
+		_swap(id, st.patch, "lamps_%s_%d" % [id, s], rects); list.append_array(st.halos)
 	for t in Game.data.get("transit", []):   # the lamps of the station and the airport
 		if not transit.has(t.id): continue
-		var old = patches.get(t.id); patches.erase(t.id); if old: rects.append(old.r)
-		var s: int = transit[t.id] + 1; var k: Dictionary = t.looks[s]; if k.halos.is_empty(): continue
-		var r := Rect2i(int(k.patch[0]), int(k.patch[1]), int(k.patch[2]), int(k.patch[3])); patches[t.id] = {"r": r, "img": Game.res("lamps_%s_%d" % [t.id, s])}; rects.append(r); list.append_array(k.halos)
-	for r: Rect2i in rects:
+		var s: int = transit[t.id] + 1; var k: Dictionary = t.looks[s]
+		if k.halos.is_empty(): _swap(t.id, [], "", rects); continue
+		_swap(t.id, k.patch, "lamps_%s_%d" % [t.id, s], rects); list.append_array(k.halos)
+	var done: Array[Rect2i] = []
+	for r in rects:
+		if done.has(r): continue
+		done.append(r)
+		var over := []   # only the patches that reach into this rectangle
+		for id in patches:
+			if patches[id].r.intersects(r): over.append(patches[id])
 		for y in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x):
 				var c := base.get_pixel(x, y); var p := Vector2i(x, y)
-				for id in patches:
-					if patches[id].r.has_point(p): c += patches[id].img.get_pixelv(p - patches[id].r.position)
+				for q in over:
+					if q.r.has_point(p): c += q.img.get_pixelv(p - q.r.position)
 				img.set_pixel(x, y, Color(minf(c.r, 2), minf(c.g, 2), minf(c.b, 2)))
 	tex.update(img)
 	var mm := halos.multimesh; mm.instance_count = list.size()
 	for i in mm.instance_count: mm.set_instance_color(i, Color.WHITE)
 	for i in list.size():
 		var h: Array = list[i]; mm.set_instance_transform(i, Transform3D(Basis(), Vector3(h[0], h[1], h[2]))); mm.set_instance_custom_data(i, Color(h[3], h[4], h[5], h[6]))
+
+## Put the light patch `name` (empty = none) at `at` for `id`; the rectangles whose light changes go into `rects`.
+func _swap(id: String, at: Array, name: String, rects: Array[Rect2i]) -> void:
+	var old = patches.get(id)
+	if old and old.name == name: return   # the same light as before: nothing to add up again
+	if old: rects.append(old.r); patches.erase(id)
+	if name == "": return
+	var r := Rect2i(int(at[0]), int(at[1]), int(at[2]), int(at[3]))
+	patches[id] = {"r": r, "img": Game.res(name), "name": name}; rects.append(r)
 
 func _mix(a: Array, b: Array, t: float) -> Color: return Color(a[0], a[1], a[2]).lerp(Color(b[0], b[1], b[2]), t)
 func _vec(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b)
