@@ -179,6 +179,7 @@ func _gate(routes: Dictionary = {}) -> String:
 	var hub_nodes := {}
 	for t in Game.data.get("transit", []):
 		all = all.filter(func(e): return e != t.node)
+		if t.kind == "falls": continue          # nobody arrives by waterfall
 		var mode := "car" if t.kind == "parking" else "train" if t.kind == "train" else "plane"
 		var l: int = transit_level.call(t.id) if transit_level.is_valid() else 0
 		if l > 0 and (routes.is_empty() or routes.has(t.node)): hub_nodes[mode] = t.node

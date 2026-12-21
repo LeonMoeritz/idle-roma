@@ -438,7 +438,7 @@ func tap_site(id: String) -> void:
 ## The main station or the airport was tapped: its place in the building list, with the camera on it.
 func open_transit(id: String) -> void:
 	sound("tap")
-	tab = "transit"
+	tab = "projects" if Game.transit_info(id).kind == "falls" else "transit"
 	main.focus_transit(id)
 	show_panel("projects")
 
@@ -765,6 +765,8 @@ func _p_projects() -> Control:
 		render())
 	var rows := column(8, [tabs])
 	if tab == "projects":
+		for t in Game.transit_list():
+			if t.kind == "falls": rows.add_child(_hub_card(t))
 		for p in Game.data.city.projects:
 			var done := Game.has_project(p.id)
 			var right: Control = label(Game.t("Built"), 16, Color("#35a05a"), head) if done else _mini("pc_" + p.id, p.cost, func(): Game.build(p.id))
@@ -773,27 +775,35 @@ func _p_projects() -> Control:
 	if tab == "transit":
 		rows.add_child(_wrap(Game.t("Cars bring the first tourists via the parking garage. Later trains and planes bring even more, up to the number of tourists the city holds.")))
 		for t in Game.transit_list():
-			var l := Game.transit_level(t.id)
-			var full := l >= Game.TRANSIT_MAX
-			var gain := roundi(Game.TRANSIT_INTEREST)
-			var stars: Array = []
-			for i in 5:
-				var st := icon("star", 18)
-				st.modulate = Color.WHITE if i < l - 1 else Color(0.5, 0.4, 0.35, 0.3)
-				stars.append(st)
-			var txt := ""
-			if t.kind == "parking":
-				txt = Game.t("Cars bring the first tourists. Holds %d cars.") % Game.tourism.garage_slots(l)
-				if l > 1: txt += " " + (Game.t("Now +%d%% public interest.") % ((l - 1) * gain))
-				if not full: txt += "\n" + (Game.t("Next star: %d cars and +%d%% interest.") % [Game.tourism.garage_slots(l + 1), gain])
-			else:
-				txt = Game.t("Now +%d%% public interest and a stream of tourists.") % (l * gain) if l else Game.transit_text(t)
-				if not full: txt += "\n" + (Game.t("Next star: +%d%% more interest, a bigger stream.") if l else Game.t("Opening: +%d%% public interest and a stream of tourists.")) % gain
-			var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), head) if full else _mini("tc_" + t.id, Game.transit_cost(t.id), func(): Game.build_transit(t.id))
-			var body := column(3, [row(2, stars), _wrap(txt)] if l else [_wrap(txt)])
-			rows.add_child(_item(t.kind, Game.transit_name(t), body, right))
+			if t.kind != "falls": rows.add_child(_hub_card(t))
 		return rows
 	return rows
+
+## Something with stars that earns no money itself: station, airport, car park, the waterfall.
+func _hub_card(t: Dictionary) -> Control:
+	var l := Game.transit_level(t.id)
+	var full := l >= Game.TRANSIT_MAX
+	var gain := roundi(Game.TRANSIT_INTEREST)
+	var stars: Array = []
+	for i in 5:
+		var st := icon("star", 18)
+		st.modulate = Color.WHITE if i < l - 1 else Color(0.5, 0.4, 0.35, 0.3)
+		stars.append(st)
+	var txt := ""
+	if t.kind == "falls":
+		txt = Game.transit_text(t)
+		if l > 1: txt += " " + (Game.t("Now +%d%% public interest.") % ((l - 1) * gain))
+		if not full: txt += "\n" + (Game.t("Next star: +%d%% public interest, so more tourists come.") % gain)
+	elif t.kind == "parking":
+		txt = Game.t("Cars bring the first tourists. Holds %d cars.") % Game.tourism.garage_slots(l)
+		if l > 1: txt += " " + (Game.t("Now +%d%% public interest.") % ((l - 1) * gain))
+		if not full: txt += "\n" + (Game.t("Next star: %d cars and +%d%% interest.") % [Game.tourism.garage_slots(l + 1), gain])
+	else:
+		txt = Game.t("Now +%d%% public interest and a stream of tourists.") % (l * gain) if l else Game.transit_text(t)
+		if not full: txt += "\n" + (Game.t("Next star: +%d%% more interest, a bigger stream.") if l else Game.t("Opening: +%d%% public interest and a stream of tourists.")) % gain
+	var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), head) if full else _mini("tc_" + t.id, Game.transit_cost(t.id), func(): Game.build_transit(t.id))
+	var body := column(3, [row(2, stars), _wrap(txt)] if l else [_wrap(txt)])
+	return _item(t.kind, Game.transit_name(t), body, right)
 
 func _p_festa() -> Control:
 	var f: Dictionary = Game.data.festa

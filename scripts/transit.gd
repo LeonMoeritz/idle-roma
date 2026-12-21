@@ -16,6 +16,7 @@ class Place:
 	var body := MeshInstance3D.new()
 	var look := -2
 	var pop := 1.0
+	var flow: Node3D                # what moves on the water
 	var tr: Transform3D             # from the building's own frame to the city
 
 ## A train that runs through the whole town, on a line with a tunnel at each end.
@@ -69,6 +70,10 @@ func setup(material: Material) -> void:
 		p.node.add_child(p.body)
 		add_child(p.node)
 		places[p.id] = p
+		if d.has("flow"):
+			p.flow = Node3D.new()
+			p.flow.transform = p.tr
+			add_child(p.flow)
 		if d.has("line"): _lay_line(d)
 		elif d.kind == "train":
 			for i in TRACKS.size():
@@ -99,7 +104,15 @@ func refresh(id := "") -> void:
 		if p.look == l: continue
 		p.look = l
 		p.body.mesh = Game.res("%s_%s" % [k, "site" if l == 0 else str(l - 1)])
-		if k == id: p.pop = -0.6
+		if p.flow: main.extras.set_spin(k, p.flow, p.d.flow[l], l)
+		elif k == id: p.pop = -0.6     # a mountain does not grow out of the ground
+
+## Spray where the water falls into the pool.
+func sprays() -> Array:
+	var out := []
+	for id in places:
+		if places[id].flow: out.append_array(places[id].d.sprays[places[id].look])
+	return out
 
 func height(id: String) -> float: return places[id].d.tall[places[id].look]
 

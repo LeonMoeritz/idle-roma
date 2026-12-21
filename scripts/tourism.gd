@@ -116,7 +116,7 @@ func city_cap() -> int:
 	var n := 0
 	for id in Game.sites:
 		if Game.lv(id): n += 1
-	var tr := Game.transit_level("termini") + Game.transit_level("airport") + maxi(0, parking_level() - 1)
+	var tr := Game.transit_level("termini") + Game.transit_level("airport") + maxi(0, parking_level() - 1) + maxi(0, Game.transit_level("falls") - 1)
 	return 24 + 9 * n + 3 * Game.stars_in(Game.city) + 7 * tr
 
 func garage_slots(level := -1) -> int:
