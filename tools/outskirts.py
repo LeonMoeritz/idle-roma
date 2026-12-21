@@ -14,7 +14,7 @@ HALF, OUT = 400.0, 1024      # all of this covers 800 x 800 metres
 SEEN = 150                   # nothing is left to see this far behind the border
 PAD = {'rome': 7, 'paris': 11, 'cairo': 11, 'kyoto': 11, 'gastein': 11}   # from the edge of town to the border
 STYLE = {   # colours of the ground as in the centre; roofs are tints; high = height of the walls
-    'rome': dict(ground='#ecd3a4', kerb='#f6e8ca', tar='#948c97', lane='#b3a596', grass='#93c553', roofs=['#d9562f', '#c94e2c', '#e06a3c', '#cf5a34', '#dd7a4c'], walls=['#ecd9b4', '#e2b98a', '#d99a78'], park=0.09, high=(3.4, 6.0), trees=[0, 0, 2]),
+    'rome': dict(ground='#ecd3a4', kerb='#f6e8ca', tar='#948c97', lane='#b3a596', grass='#93c553', roofs=['#dc8253', '#cd6a44', '#e7a96a', '#c9654c', '#e39a72'], water='#3fb0b4', walls=['#ecd9b4', '#e2b98a', '#d99a78'], park=0.09, high=(3.4, 6.0), trees=[0, 0, 2]),
     'paris': dict(ground='#e6dac3', kerb='#f3ead8', tar='#8b909e', lane='#aeaba6', grass='#8fc256', roofs=['#6d7b95', '#5f6d88', '#7c89a0', '#66738c'], walls=['#efe5cf', '#e6d8bb', '#f3ecdc'], park=0.10, high=(4.2, 5.8), trees=[0, 0, 1]),
     'cairo': dict(ground='#f0d7a6', kerb='#f8e6c2', tar='#a1928c', lane='#c4ad8a', grass='#b7bf66', roofs=['#e8cf9d', '#dcbc83', '#f0dcb0', '#cfe0d8', '#e3c28d'], walls=['#e3c493', '#d3ab74', '#efdcb4'], park=0.05, high=(2.8, 5.2), trees=[0, 0, 0]),
     'kyoto': dict(ground='#e6e3d8', kerb='#d4d0c2', tar='#878994', lane='#aeada6', grass='#86bb55', roofs=['#4d5a6d', '#445063', '#58667a', '#657286'], walls=['#e6dcc6', '#a98767', '#8a6a50'], park=0.17, high=(2.4, 3.4), trees=[0, 0, 1]),

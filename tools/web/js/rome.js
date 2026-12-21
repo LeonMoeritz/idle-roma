@@ -139,8 +139,43 @@ const ROME_WALLS = ['#f3b35c', '#ee9b7a', '#fbe0a6', '#e8846a', '#f7c98b', '#f5a
 const ROME_KEEP = [];
 for (let x = 108; x < 420; x += 4) for (const z of [-22, -13, -4]) ROME_KEEP.push([x, z]);
 for (let x = -146; x <= -50; x += 5) for (let z = 82; z <= 134; z += 5) ROME_KEEP.push([x, z]);
+/* What fills the open ground between the houses: every spot gets a purpose. Sizes in metres, front to +z. */
+const ROME_SPOTS = [
+  /* a piece of old Rome: broken columns on a lawn */
+  { n: 9, w: 6.4, d: 5.2, gap: 34, make(k, r) {
+    ROME_BED(k, 6.4, 5.2, '#8fbf55'); for (const [x, z, h] of [[-2, -1.4, 2.6], [-0.6, -1.4, 2.6], [0.8, -1.4, 1.5], [2.2, -1.4, 0.8]]) { k.box(x, 0.1, z, 0.8, 0.18, 0.8, C.travLight); k.column(x, 0.28, z, 0.25, h, C.marble, { seg: 7 }); }
+    k.box(-1.3, 3.05, -1.4, 2.3, 0.34, 0.66, C.travLight); k.cyl(1.2, 0.36, 0.7, 0.27, 0.27, 1.7, 7, C.marble, { rz: Math.PI / 2, ry: 0.5 }); k.box(-1.6, 0.1, 1, 0.8, 0.45, 0.6, C.trav, { ry: 0.4 }); k.cypress(2.5, 1.5, 0.75, 0.1); k.bush(-2.4, 1.6, 0.8, 0.1); } },
+  /* an olive or orange garden behind a low wall */
+  { n: 18, w: 6.2, d: 5.4, gap: 13, make(k, r) { ROME_BED(k, 6.2, 5.4, '#9cc862', true); const c = r() < 0.5 ? '#ff9a2e' : null; for (const x of [-1.7, 1.7]) for (const z of [-1.3, 1.2]) c ? k.tree(x, z, 0.62, 0.1, c) : ROME_OLIVE(k, x, z, 0.8 + r() * 0.2); k.bench(0, 0, 0, 0.1); } },
+  /* tables of a trattoria under parasols */
+  { n: 20, w: 5.4, d: 3.6, gap: 14, make(k, r) { k.box(0, 0.02, 0, 5.2, 0.09, 3.4, '#c79a72'); const c = ['#f6ead2', '#c8574a', '#e0b25a', '#6f9a7c'][Math.floor(r() * 4)]; for (const x of [-1.6, 0, 1.6]) { const z = x ? 0.45 : -0.6; k.cyl(x, 0.11, z, 0.44, 0.44, 0.06, 8, '#fffaf0', {}); k.cyl(x, 0.11, z, 0.05, 0.05, 1.95, 5, C.woodDark); k.cyl(x, 0.62, z, 0.48, 0.48, 0.07, 9, '#fffaf0'); k.cyl(x, 1.75, z, 0, 1.02, 0.5, 8, c); for (const [a, b] of [[0.75, 0], [-0.75, 0.1]]) { k.box(x + a, 0.11, z + b, 0.34, 0.4, 0.34, C.wood); k.box(x + a * 1.2, 0.5, z + b, 0.07, 0.42, 0.34, C.woodDark); } } for (const x of [-2.35, 2.35]) k.pot(x, 0.1, 1.3, 0.8, C.pink); } },
+  /* a market: striped roofs over crates of fruit */
+  { n: 10, w: 6, d: 3.4, gap: 24, make(k, r) { for (const x of [-1.6, 1.6]) { const c = r() < 0.5 ? '#c8574a' : '#5f927a'; for (const a of [-1.2, 1.2]) for (const b of [-0.7, 0.7]) k.box(x + a, 0.05, b, 0.1, b > 0 ? 1.7 : 2.1, 0.1, C.woodDark); for (let i = 0; i < 6; i++) k.box(x - 1.25 + i * 0.5, 1.86, 0, 0.5, 0.08, 1.8, i % 2 ? '#fbf3e2' : c, { rx: 0.24 }); k.box(x, 0.05, 0.1, 2.3, 0.62, 1, C.wood); ['#e8503f', '#ffb02e', '#8cc152', '#f4d35e'].forEach((q, i) => { k.box(x - 0.84 + i * 0.56, 0.67, 0.15, 0.48, 0.12, 0.8, C.woodDark); k.ball(x - 0.84 + i * 0.56, 0.8, 0.15, 0.24, q, { detail: 0, sy: 0.6, sz: 1.4 }); }); } k.box(0, 0.05, -0.5, 0.6, 0.5, 0.5, C.wood, { ry: 0.3 }); } },
+  /* kitchen garden */
+  { n: 16, w: 5, d: 4.2, gap: 14, make(k, r) { ROME_BED(k, 5, 4.2, '#8f6b4a', true); for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) k.ball(-1.9 + j * 0.76, 0.24, -1.35 + i * 0.9, 0.24, ['#6fae3f', '#5f9a3a', '#a4c95a', i % 2 ? '#e8694f' : '#7db84c'][i], { detail: 0, sy: 0.8 }); } },
+  /* a vine on posts with a table below */
+  { n: 16, w: 4.4, d: 3.4, gap: 13, make(k, r) { k.box(0, 0.02, 0, 4.2, 0.07, 3.2, '#cfae86'); for (const x of [-1.7, 0, 1.7]) for (const z of [-1.2, 1.2]) k.box(x, 0.05, z, 0.12, 2, 0.12, C.woodDark); for (const z of [-1.2, 1.2]) k.box(0, 2, z, 3.9, 0.12, 0.14, C.wood); k.wave(0.01, () => { for (const x of [-1.5, -0.5, 0.5, 1.5]) for (const z of [-0.6, 0.6]) k.ball(x, 2.2, z, 0.72, r() < 0.5 ? '#79b04a' : '#659b41', { detail: 0, sy: 0.4 }); }); k.box(0, 0.6, 0, 2, 0.08, 0.7, C.wood); k.box(0, 0.08, 0, 1.6, 0.52, 0.12, C.woodDark); for (const z of [-0.7, 0.7]) k.box(0, 0.08, z, 1.9, 0.32, 0.26, C.wood); } },
+  /* a pine in a round bed with flowers */
+  { n: 40, w: 2.8, d: 2.8, gap: 7, tall: true, make(k, r) { k.cyl(0, 0.02, 0, 1.2, 1.25, 0.3, 10, C.travLight); k.cyl(0, 0.3, 0, 1.05, 1.05, 0.05, 10, '#7f9f4a'); r() < 0.6 ? k.umbrellaPine(0, 0, 0.75, 0.3) : k.cypress(0, 0, 0.95, 0.3); const c = r() < 0.5 ? C.pink : '#fff3e0'; for (let i = 0; i < 6; i++) k.ball(Math.cos(i * 1.05) * 0.8, 0.42, Math.sin(i * 1.05) * 0.8, 0.17, c, { detail: 0 }); } },
+  /* a flower bed, a stack of barrels, a pair of pots */
+  { n: 36, w: 2.8, d: 1.8, gap: 8, make(k, r) { const q = r(); if (q < 0.5) { k.box(0, 0.02, 0, 2.5, 0.3, 1.4, C.travLight); k.box(0, 0.3, 0, 2.3, 0.05, 1.2, '#7f9f4a'); for (let i = 0; i < 9; i++) k.ball(-0.95 + (i % 5) * 0.47, 0.44, i < 5 ? -0.3 : 0.3, 0.2, [C.pink, '#fff3e0', '#f2c14e'][i % 3], { detail: 0 }); } else if (q < 0.75) { for (const x of [-0.6, 0.1]) k.cyl(x, 0.05, 0, 0.3, 0.3, 0.8, 8, C.wood); k.box(0.85, 0.05, 0.1, 0.6, 0.55, 0.6, C.woodDark, { ry: 0.3 }); } else { k.pot(-0.7, 0.05, 0, 1.1, C.pink); k.pot(0.2, 0.05, 0.2, 0.9); k.pot(0.9, 0.05, -0.1, 1, '#f2c14e'); } } }
+];
+const ROME_BED = (k, w, d, col, wall) => { k.box(0, 0.02, 0, w - 0.2, 0.08, d - 0.2, col); if (wall) for (const [x, z, a, b] of [[0, -d / 2 + 0.15, w - 0.1, 0.24], [-w / 2 + 0.15, 0, 0.24, d - 0.1], [w / 2 - 0.15, 0, 0.24, d - 0.1], [-w * 0.31, d / 2 - 0.15, w * 0.34, 0.24], [w * 0.31, d / 2 - 0.15, w * 0.34, 0.24]]) k.box(x, 0.02, z, a, 0.42, b, C.trav); };
+const ROME_OLIVE = (k, x, z, s) => { k.cyl(x, 0.1, z, 0.09 * s, 0.16 * s, 0.9 * s, 5, '#8a7358'); k.wave(0.02, () => { k.ball(x, 1.35 * s, z, 0.75 * s, '#9db27a', { detail: 0, sy: 0.8 }); k.ball(x + 0.35 * s, 1.1 * s, z + 0.2 * s, 0.5 * s, '#8aa268', { detail: 0, sy: 0.8 }); }); };
+function romeFill(kitAt, { free, markBox, veils, atDoor }) {
+  const r = rng(404), done = [];
+  for (const [t, S] of ROME_SPOTS.entries()) for (let i = 0, n = 0; i < 16000 && n < S.n; i++) {
+    const m = i < 9000 ? 1 : 0.84, w = S.w * m, d = S.d * m;   // a little smaller where nothing else fits
+    const x = MAP.x + (r() - 0.5) * 2 * MAP.a, z = (r() - 0.5) * 2 * MAP.b, e = Streets.nearest(x, z); if (e.d > 24 || e.d < d / 2 + 4.1 || edgeOf(x, z) > 0.965) continue;
+    const ry = Math.atan2(e.x - x, e.z - z); if (!free(x, z, w + 0.4, d + 0.4, ry) || S.tall && veils(x, z, 6) || atDoor(x, z)) continue;
+    if (done.some((q) => q[2] === t && Math.hypot(q[0] - x, q[1] - z) < S.gap)) continue;
+    const k = kitAt(x, z); k.at(x, 0, z, ry, () => S.make(k, r), m); markBox(x, z, w + 0.5, d + 0.5, ry); done.push([x, z, t]); n++;
+  }
+  window.filled = ROME_SPOTS.map((q, t) => done.filter((d) => d[2] === t).length);
+}
 const ROME_THEME = {
-  grass: '#91c64d', blobs: ['#9dcf57', '#84ba45', '#a8d362'], pave: C.pave, stones: ['#f6e2ba', '#dfc492', '#f1dab0'], walk: '#f6e8ca', slabs: ['#ead6b0', '#fdf3dd'], kerb: '#c9ae86', tar: '#948c97', setts: ['#8a828e', '#9e96a0'], bank: C.trav, wall: C.travLight,
+  calm: { course: '#cfb188', joint: '#dcc193', trim: '#f8ecd2', square: '#d0ad90' }, fill: romeFill, water: ['#2f9fa6', '#39abb0', '#46b7ba', '#86d3cd', '#e2f6ef'],
+  grass: '#91c64d', blobs: ['#9dcf57', '#84ba45', '#a8d362'], pave: C.pave, stones: ['#f6e2ba', '#dfc492', '#f1dab0'], walk: '#f6e8ca', slabs: ['#ead6b0', '#fdf3dd'], kerb: '#c9ae86', tar: '#958d92', setts: ['#8d858a', '#9b9397'], bank: C.trav, wall: C.travLight,
   floors: (R, town) => town && R() < 0.55 ? 3 : 2, houseMax: 92,
   house(k, R, w0, d, fl) {
     const wall = ROME_WALLS[Math.floor(R() * ROME_WALLS.length)], sh = ROME_SHUTTERS[Math.floor(R() * ROME_SHUTTERS.length)], fh = 1.65, h = fl * fh + 0.3;
@@ -168,9 +203,13 @@ const ROME_THEME = {
   }
 };
 
+/* Rome's own light: a lower, warmer sun, bluish shadows and golden evenings. Same columns as SKY in night.js. */
+const ROME_LIGHT = (() => { const N = ['#93a8ff', 0.5, '#7688e0', '#332c5c', 0.95, '#141d44', 1, 1], D = ['#ffeac0', 3.3, '#c0d3ff', '#f4b98c', 1.68, '#ffffff', 0, 0]; return { sun: [-0.62, 0.82, 0.6], sky: [
+  [0, ...N], [4.7, ...N], [6, '#ffab8c', 1.05, '#b3aee8', '#80607f', 1.2, '#cf9fb2', 0.75, 0.5], [7.4, '#ffd49c', 2.8, '#cdd8ff', '#f0b48c', 1.55, '#ffe3cb', 0.4, 0], [9.2, ...D], [16, ...D],
+  [17.6, '#ffd07a', 3.6, '#cfcaf0', '#f6b47c', 1.5, '#ffe2b8', 0.45, 0], [18.6, '#ffb45c', 3.7, '#c4b4e2', '#e89a66', 1.3, '#ffc592', 0.7, 0.08], [19.5, '#ff7f5c', 1.35, '#a596e0', '#8a5a88', 1.12, '#d08aa2', 0.85, 0.55], [20.6, ...N], [24, ...N]] }; })();
 CITIES.push({
   id: 'rome', name: 'Rome', country: 'Italy', lat: 41.9, lon: 12.5, stars: 0, hero: 'colosseum', tagline: 'Laying the cobblestones',
-  text: 'Fountains, forums and one very large arena.', stages: ['Ruin', 'Repaired', 'Restored', 'Grand', 'Imperial'], landmarks: ROME_SITES, goals: ROME_GOALS, quests: ROME_GOALS, plan: romePlan, theme: ROME_THEME,
+  text: 'Fountains, forums and one very large arena.', stages: ['Ruin', 'Repaired', 'Restored', 'Grand', 'Imperial'], light: ROME_LIGHT, landmarks: ROME_SITES, goals: ROME_GOALS, quests: ROME_GOALS, plan: romePlan, theme: ROME_THEME,
   traffic: { cinque: 19, berlina: 14, taxi: 8, van: 8, ape: 6, vespa: 8, bus: 1 },
   projects: makeProjects({ gelato: ['Gelato carts', 'Carts on every corner.'], lights: ['Cafes and fairy lights', 'Terrace tables along the main road.'], vespa: ['Vespa rental', 'Scooters buzz through the streets.'], boats: ['Tiber boats', 'River cruises between the bridges.'], balloon: ['Balloon rides', 'Hot-air balloons over the rooftops.'] }),
   guideLines: ['I need a raise...', 'This way, please!', 'No touching!', 'Follow the flag!', 'Gelato after this.', 'Any questions?', 'Mamma mia.', 'Watch your step!'],

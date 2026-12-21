@@ -136,6 +136,8 @@ async function exportCity() {
   const C0 = CITY; D.city = { id: P, name: C0.name, country: C0.country, lat: C0.lat, lon: C0.lon, pin: C0.pin || [C0.lat, C0.lon], stars: C0.stars, hero: C0.hero, tagline: C0.tagline, text: C0.text, stages: C0.stages, start: C0.start || null,
     projects: PROJECTS.map((p) => ({ id: p.id, cost: p.cost, mult: p.mult, icon: p.icon, name: p.name, text: p.text })), goals: QUESTS.map(goalOf), tourists: C0.touristLines, guides: C0.guideLines };
   Object.assign(D, { map: MAP, haze: X.hex(new THREE.Color(W.land.haze)) });
+  /* a city can have its own light (same columns as SKY in night.js) */
+  if (CITY.light) { const c = (v) => X.hex(new THREE.Color(v)); Object.assign(D, { sun: CITY.light.sun, sky: CITY.light.sky.map(([h, sun, p, up, down, q, haze, m, n]) => ({ h, sun: c(sun), p, up: c(up), down: c(down), q, haze: c(haze), m, n })) }); }
   await send(`data/${P}.json`, JSON.stringify(D)); return { city: P, models: Object.keys(X.log).length, json: JSON.stringify(D).length };
 }
 
