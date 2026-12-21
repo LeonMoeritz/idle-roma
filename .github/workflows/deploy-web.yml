@@ -73,6 +73,7 @@ jobs:
           mkdir -p "$PWD/build/web"
           godot --headless --path . --import
           godot --headless --path . --export-release "Web" "$PWD/build/web/index.html"
+          python3 tools/stamp.py "$PWD/build/web" "$GITHUB_SHA"
           touch "$PWD/build/web/.nojekyll"
           test -f "$PWD/build/web/index.html"
           ls -lh "$PWD/build/web"
