@@ -137,10 +137,10 @@ function romePlan() {
 const ROME_WALLS = ['#f3b35c', '#ee9b7a', '#fbe0a6', '#e8846a', '#f7c98b', '#f5a988', '#ffeec9', '#e9a24b'], ROME_SHUTTERS = ['#3f8f5f', '#2f7a86', '#4f9a4a', '#8a4a35'];
 /* Flat, empty ground for the railway and the airport, as points: hills, fields and woods stay away from them. */
 const ROME_KEEP = [];
-for (let x = 108; x < 420; x += 5) for (const z of [-22, -13, -4]) ROME_KEEP.push([x, z]);
-for (let x = -140; x <= -54; x += 6) for (let z = 82; z <= 132; z += 6) ROME_KEEP.push([x, z]);
+for (let x = 108; x < 420; x += 4) for (const z of [-22, -13, -4]) ROME_KEEP.push([x, z]);
+for (let x = -146; x <= -50; x += 5) for (let z = 82; z <= 134; z += 5) ROME_KEEP.push([x, z]);
 const ROME_THEME = {
-  grass: C.grass, blobs: ['#a0d257', '#86be47'], pave: C.pave, stones: ['#f6e2ba', '#dfc492', '#f1dab0'], walk: '#f6e8ca', slabs: ['#ead6b0', '#fdf3dd'], kerb: '#c9ae86', tar: '#948c97', setts: ['#8a828e', '#9e96a0'], bank: C.trav, wall: C.travLight,
+  grass: '#91c64d', blobs: ['#9dcf57', '#84ba45', '#a8d362'], pave: C.pave, stones: ['#f6e2ba', '#dfc492', '#f1dab0'], walk: '#f6e8ca', slabs: ['#ead6b0', '#fdf3dd'], kerb: '#c9ae86', tar: '#948c97', setts: ['#8a828e', '#9e96a0'], bank: C.trav, wall: C.travLight,
   floors: (R, town) => town && R() < 0.55 ? 3 : 2, houseMax: 92,
   house(k, R, w0, d, fl) {
     const wall = ROME_WALLS[Math.floor(R() * ROME_WALLS.length)], sh = ROME_SHUTTERS[Math.floor(R() * ROME_SHUTTERS.length)], fh = 1.65, h = fl * fh + 0.3;
@@ -159,8 +159,8 @@ const ROME_THEME = {
   parkTree: (k, x, z, i, s) => i % 3 ? k.umbrellaPine(x, z, s) : k.tree(x, z, s * 1.1, 0, C.gold),
   tree: (k, x, z, q, s) => q < 0.3 ? k.umbrellaPine(x, z, s) : q < 0.58 ? k.cypress(x, z, s) : q < 0.72 ? k.tree(x, z, s, 0.02, '#ff9a2e') : q < 0.85 ? k.tree(x, z, s) : k.bush(x, z, s * 1.2, 0.02, q > 0.95 ? C.pink : null),
   land: {
-    haze: '#d5e8ee', hill: 11, peak: 30, seed: 11, road: '#b9a58a', shore: '#d9bd86',
-    ground: ['#93c84d', '#a3d05a', '#84bd48', '#b7d466', '#c9cf6a'], high: ['#7fa85a', '#9aa07c', '#b3aaa0'],
+    haze: '#d5e8ee', hill: 11, peak: 30, seed: 11, road: '#bda88b', shore: '#d9bd86', banks: ['#88b94d', '#98c754'],
+    ground: ['#91c64d', '#9bcf55', '#87be49', '#a5d15c', '#b7d266'], high: ['#7fa85a', '#9aa07c', '#b3aaa0'],
     lakes: [[-178, -62, 15]], keep: ROME_KEEP,
     fields: [['#e9c658', '#d9ae3f', 'wheat'], ['#8fbf4a', '#5f9a3a', 'vine'], ['#a9cf5e', '#7fb548', 'rows'], ['#d8c48a', '#7f9f5a', 'olive']], fieldCount: 30,
     trees: [[3, (k) => k.cypress(0, 0, 1.25, 0)], [2, (k) => k.umbrellaPine(0, 0, 1.2, 0)], [3, (k) => k.tree(0, 0, 1.35, 0)], [1, (k) => k.bush(0, 0, 1.6, 0)]], treeCount: 760, avenue: 0,
