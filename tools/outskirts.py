@@ -221,7 +221,7 @@ def railway(D, raw, centre):
 
 def g_up(g): return g.outward(np.array([0, -1e6, 0]))
 
-def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, solid):
+def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, solid, calm, stand):
     """Instead of more city: forested slopes and snowy peaks around the valley. They rise more gently than the camera looks
        down, so they never stand in front of the town. homes = houses that stand already, near(x, y, z, ry) builds a detailed one.
        Returns the places of the firs, plain and with snow."""
@@ -235,14 +235,27 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         return (north - z if z < 0 else z - south), abs(x - X)
     # the hillside behind the healing tunnel, and the two peaks that carry the suspension bridge (numbers as in gastein.js: SPAN)
     bore, steg = slope_frame(D['sites']['stollen'], 5), slope_frame(D['sites']['steg'], 6); SPAN = D['sites']['steg']['span']
-    def peaks(a, t):
-        low = max(-0.4, 0.26 * t); r = min(math.hypot(a - e * (SPAN['a'] + 1.4), -6 - t - SPAN['z']) for e in (-1, 1)); lump = 2.4 * (noise(a / 5 + 3, t / 5 + 40) - 0.5) * step(3.5, 6, r) * (1 - step(11, 16, r))
-        return low + (SPAN['y'] - low) * (1 - step(2.6, 12.5, r)) + lump * (1 if low > 0 else 0)
+    def gorge(a, t):                            # one mountainside with a gorge in it; the bridge goes from shoulder to shoulder
+        lump = noise(a / 7 + 3, t / 7 + 40) - 0.5; rough = noise(a / 3.4 + 13, t / 3.4 + 4) - 0.5; back = max(0, t - 17)
+        side = 16.4 * step(1.5, 17.5, t + 5 * lump * step(24, 32, abs(a))) + 0.5 * min(back, 9) + 0.78 * max(0, back - 9) + (4.5 * lump + 1.6 * rough) * step(4, 12, t)
+        r = min(math.hypot(a - e * (SPAN['a'] + 2), -6 - t - SPAN['z']) for e in (-1, 1)); side += (SPAN['y'] - side) * (1 - step(4.2, 9.5, r))
+        wide = max(0.5, 14 - 0.42 * max(0, t - 24)) + 3 * lump * step(24, 30, t) + 1.2 * rough; floor = max(-0.4, 0.13 * t + 0.8 * max(0, t - 25) + 1.4 * lump * step(5, 12, t))
+        return floor + (max(side, floor) - floor) * step(wide - 4.5, wide + 1.3, abs(a + 1.5 * math.sin(t / 8) * step(24, 32, t)))
     def cabled(a, t):                           # metres from the ropes of its cable car, seen from above
         ax, at_, bx, bt = -3.6, -4.4, -SPAN['a'] - 2.6, -SPAN['z'] - 10.4; k = min(1, max(0, ((a - ax) * (bx - ax) + (t - at_) * (bt - at_)) / ((bx - ax) ** 2 + (bt - at_) ** 2))); return math.hypot(a - ax - k * (bx - ax), t - at_ - k * (bt - at_))
+    # in the south west the hill begins right behind the last gardens, and the houses there climb it
+    LX, LZ = -120, 4; gx, gz = np.meshgrid(np.arange(LX, 6), np.arange(LZ, 121)); away_ = np.full(gx.shape, 1e9)
+    for q in calm: away_ = np.minimum(away_, np.hypot(gx - q[0], gz - q[1]) - q[2])
+    away_ = np.minimum(away_, np.abs(gx - X) - 9.5); away_ = np.minimum(away_, np.abs(gx - np.interp(gz, bed[:, 1], bed[:, 0])) - 13.5)
+    def lift(x, z):
+        if not (LX < x < 4 and LZ < z < 119): return 0.0
+        i, j = int(x - LX), int(z - LZ); u, v = x - LX - i, z - LZ - j; w = away_[j:j + 2, i:i + 2]; f = (w[0, 0] * (1 - u) + w[0, 1] * u) * (1 - v) + (w[1, 0] * (1 - u) + w[1, 1] * u) * v
+        if f <= 0: return 0.0
+        f = min(f, 40) * step(LX, LX + 30, x) * (1 - step(90, 119, z)) * step(6, 20, z)
+        return float(0.2 * f + 0.34 * max(0, f - 6) + 5 * (noise(x / 15 + 5, z / 15 + 17) - 0.5) * step(4, 14, f)) * (1 - step(-6, 4, x))
     def natural(x, z):
         y = plain(x, z); a, t = steg(x, z)
-        if abs(a) < 42 and t > 0.2: w = (1 - step(31, 42, abs(a))) * (1 - step(40, 60, t)) * step(0.2, 3, t); y += (peaks(a, t) - y) * w
+        if abs(a) < 50 and t > 0.2: w = (1 - step(30, 50, abs(a))) * (1 - step(42, 66, t)) * step(0.2, 3, t) * step(0, 7, -30.5 - ski(x, z)[0]); y += (gorge(a, t) - y) * w
         a, t = bore(x, z)
         if abs(a) < 18 and -4 < t < 40: y = max(y, (8.1 + 0.36 * max(0, t - 5) + 2 * (noise(x / 7, z / 7) - 0.5)) * (1 - step(5.5, 17, abs(a))) * step(1.6, 5.2, t) * (1 - step(16, 40, t)) - 0.45)
         return y
@@ -250,7 +263,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         e = dist(x, z)
         if np.abs(bed[:, 0] - x)[np.abs(bed[:, 1] - z).argmin()] < 13: return -1.9      # under the river
         flat = -0.45                            # below the flat ground of build(), which reaches at least 8 m out
-        off = abs(x - X); a, t = ski(x, z); hill = flat
+        off = abs(x - X); a, t = ski(x, z); hill = flat; up_ = lift(x, z)
         if t > 0:                               # the mountain below the ski slope; the railway disappears into its flank
             hill = min(rise(min(t, 80)) - 2 + 0.75 * max(0, t - 84), 62) - 0.9 * max(0, t - 118)
             hill *= 1 - step(27, 46, -a) if a < 0 else 1 - step(9, 14.5, a) if z > north - 8.5 else 1 - step(X + 5, X + 10.5, x)
@@ -271,7 +284,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
             gully = lambda h: fy - 0.75 + (max(h, min(hill, fy + 1.5)) - fy + 0.75) * step(brook.width(ft) * 0.72, brook.width(ft) + 3.6, fd) if ft > 0.5 or lz < -FALL_FOOT else h
         if -30 < a < 21 and 0 < t < 80: return hill
         done = (lambda h: gully(h) if gully and fd < 9 else h)
-        if e < 2: return done(max(flat, hill))
+        if e < 2: return done(max(flat + up_, hill))
         road = np.hypot(ways[:, 0] - x, ways[:, 1] - z).min()
         valley = min(step(10, 32, road), step(18, 42, np.hypot(bed[:, 0] - x, bed[:, 1] - z).min()))
         # green meadows first, then the forest, steeper and steeper; above it sharp ridges of rock with a cap of snow
@@ -280,7 +293,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         for at_, where, tall in ((0.42, 5, 5.5), (0.55, 17, 7.5), (0.5, 29, 8.0)):                  # walls of rock across the slope, broken by the forest
             wall = noise(x / 31 + where, z / 31 + 2 * where); up += tall * step(0.0, 2.6, e - 12 - where * 1.35 - 9 * noise(x / 17 + where, z / 17)) * step(at_, at_ + 0.12, wall)
         peak = 40 * ridge ** 2.2 * step(34, 80, e) + 7 * (crag - 0.5) * step(24, 60, e)
-        return done(max(hill, flat + 0.38 + min((up + peak) * (0.08 * step(10, 18, road) + 0.92 * valley), 0.82 * (e - 1), 66 + 44 * ridge ** 1.5 + 6 * crag)))
+        return done(max(hill, flat + 0.38 + min((up + peak) * (0.08 * step(10, 18, road) + 0.92 * valley), 0.82 * (e - 1), 66 + 44 * ridge ** 1.5 + 6 * crag) + up_ * (1 - step(12, 40, e))))
     pads = []                                   # places of the huts: level ground that runs out softly into the slope
     def height(x, z):
         y = natural(x, z)
@@ -294,10 +307,10 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
             if e > 16: x += (q.random() - 0.5) * 3.4; z += (q.random() - 0.5) * 3.4      # no straight rows of corners
             spot[(i, j)] = (x, height(x, z), z)
         return spot[(i, j)]
-    SNOW = lambda x, z: 28 + 8 * noise(x / 21, z / 21)       # height of the snow line: well above every hut
+    SNOW = lambda x, z: 28 + 8 * noise(x / 21, z / 21) + 13 * step(-50, -90, x) * step(-10, 25, z)       # height of the snow line: well above every hut
     wood_floor = [rgb(c) for c in ('#4f8f48', '#478442', '#578f4b')]; alpine = [rgb(c) for c in ('#9dbb62', '#8fae5c')]
     def paint(a, b, c):
-        u, v = np.subtract(b, a), np.subtract(c, a); nn = np.cross(u, v); up = abs(nn[1]) / (np.linalg.norm(nn) or 1); x, y, z = ((a[k] + b[k] + c[k]) / 3 for k in range(3)); line = SNOW(x, z); a_, t_ = steg(x, z); line -= 13 * (1 - step(8, 13, min(math.hypot(a_ - e * (SPAN['a'] + 1.4), -6 - t_ - SPAN['z']) for e in (-1, 1))))
+        u, v = np.subtract(b, a), np.subtract(c, a); nn = np.cross(u, v); up = abs(nn[1]) / (np.linalg.norm(nn) or 1); x, y, z = ((a[k] + b[k] + c[k]) / 3 for k in range(3)); line = SNOW(x, z);
         if y > line + 6 and up > 0.5 or y > line and up > 0.66: return R.choice(snow)
         if y > line - 6 or up < (0.62 if y > 9 else 0.66 if brook.near(x, z)[0] < 40 else 0.5) or brook.near(x, z)[0] < 3.4 + 1.6 * noise(x, z): return R.choice(rock)
         if y > line - 9: return R.choice(alpine)
@@ -306,7 +319,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
     # small pieces near the town, where the huts stand, and along the stream; far away big ones
     FINE = 3; fine = {}; tiny = {}
     def small(i, j):
-        if (i, j) not in fine: x, z = -387 + (i + 0.5) * grid, -387 + (j + 0.5) * grid; q, off = portal(x, z); fine[(i, j)] = -4 < dist(x, z) < 46 or brook.near(x, z)[0] < 26 or -18 < q < 44 and off < 32
+        if (i, j) not in fine: x, z = -387 + (i + 0.5) * grid, -387 + (j + 0.5) * grid; q, off = portal(x, z); fine[(i, j)] = -4 < dist(x, z) < 46 or lift(x, z) > 0 or (lambda q: abs(q[0]) < 46 and -6 < q[1] < 62)(steg(x, z)) or brook.near(x, z)[0] < 26 or -18 < q < 44 and off < 32
         return fine[(i, j)]
     def dot(i, j, a, b):                        # corner a, b of the 3 x 3 pieces of a cell
         key = (i * FINE + a, j * FINE + b)
@@ -332,15 +345,19 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
                 u = ((x - A[0]) * (C[2] - A[2]) - (C[0] - A[0]) * (z - A[2])) / k; v = ((B[0] - A[0]) * (z - A[2]) - (x - A[0]) * (B[2] - A[2])) / k
                 if u >= -0.001 and v >= -0.001 and u + v <= 1.001: return A[1] + u * (B[1] - A[1]) + v * (C[1] - A[1])
         return -0.07
-    free = lambda x, z, r: np.hypot(ways[:, 0] - x, ways[:, 1] - z).min() > 5 + r and np.hypot(bed[:, 0] - x, bed[:, 1] - z).min() > 10 + r and not (abs(x - X) < 7 + r and z > north - 9 and z < south + 9) and not (lambda q: -31 - r < q[0] < 22 + r and -12 < q[1] < 84)(ski(x, z)) and not (lambda q: abs(q[0]) < 12 + r and -20 - r < q[1] < 9)(bore(x, z)) and not (lambda q: abs(q[0]) < 34 and -9 < q[1] < 7 + r or r > 2 and abs(q[0]) < 36 + r and -9 < q[1] < 44 + r or cabled(*q) < 3.4 + r)(steg(x, z)) and brook.near(x, z)[0] > 3.6 + r and not (lambda q: abs(q[0]) < 8 + r and -9 < q[1] < 14)(brook.frame(x, z)) and not (lambda q: -4 < q[0] < 17 and q[1] < 8 + r)(portal(x, z))
+    free = lambda x, z, r: np.hypot(ways[:, 0] - x, ways[:, 1] - z).min() > 5 + r and np.hypot(bed[:, 0] - x, bed[:, 1] - z).min() > 10 + r and not (abs(x - X) < 7 + r and z > north - 9 and z < south + 9) and not (lambda q: -31 - r < q[0] < 22 + r and -12 < q[1] < 84)(ski(x, z)) and not (lambda q: abs(q[0]) < 12 + r and -20 - r < q[1] < 9)(bore(x, z)) and not (lambda q: abs(q[0]) < 28 and -9 < q[1] < 3 + r or 10.5 - r < abs(q[0]) < 26 + r and 9 - r < q[1] < 25 + r or r > 2 and abs(q[0]) < 40 + r and -9 < q[1] < 50 + r or cabled(*q) < 3 + r)(steg(x, z)) and brook.near(x, z)[0] > 3.6 + r and not (lambda q: abs(q[0]) < 8 + r and -9 < q[1] < 14)(brook.frame(x, z)) and not (lambda q: -4 < q[0] < 17 and q[1] < 8 + r)(portal(x, z))
     doors = []; count = {'huts': 0}
+    for x, z, ry in stand:                      # the houses of the town at its edge
+        h = sum(natural(x + a, z + b) for a in (-3.5, 0, 3.5) for b in (-3.5, 0, 3.5)) / 9
+        if lift(x, z) > 0.25 and h > 0.3: pads.append((x, z, h - 0.1)); near(x, h - 0.22, z, ry)
+        else: near(x, 0, z, ry)
     # wooden huts on the meadows, all below the snow, looking down into the valley
     for _ in range(16000):
         x, z = R.uniform(-150, 150), R.uniform(-140, 140); e = dist(x, z)
-        if not 5 < e < 36 or R.random() < e / 48 or not free(x, z, 4) or any(math.dist((x, z), p) < 13.5 for p in homes): continue
+        if not (5 < e < 36 or e < 5 and lift(x, z) > 2.2) or R.random() < e / 48 or not free(x, z, 4) or any(math.dist((x, z), p) < 13.5 for p in homes): continue
         a, b = dist(x + 2, z) - dist(x - 2, z), dist(x, z + 2) - dist(x, z - 2); ry = math.atan2(-a, -b) + R.uniform(-.3, .3)
         co, si = math.cos(ry), math.sin(ry); h = [natural(x + p * 3.7 * co + q * 3.4 * si, z - p * 3.7 * si + q * 3.4 * co) for p in (-1, 0, 1) for q in (-1, 0, 1)]
-        if z < -78 and -30 < x < 32 or h[4] > SNOW(x, z) - 11 or max(h) - min(h) > 4.4 or brook.near(x, z)[0] < 15 or any(q[0] < 24 and abs(q[1]) < 16 and q[0] > -8 for q in (portal(x, z),)): continue
+        if z < -78 and -30 < x < 32 or (lambda q: -46 < q[0] < 74 and q[1] > -3)(steg(x, z)) or h[4] > SNOW(x, z) - 11 or max(h) - min(h) > 4.4 or brook.near(x, z)[0] < 15 or any(q[0] < 24 and abs(q[1]) < 16 and q[0] > -8 for q in (portal(x, z),)): continue
         y = max(0.0, sum(h) / 9 - 0.15); pads.append((x, z, y)); homes.append((x, z)); doors.append((x + 4.3 * si, z + 4.3 * co, x, z, 3.7))
         near(x, y - 0.12, z, ry); count['huts'] += 1
         if count['huts'] >= 46: break
@@ -380,7 +397,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
             x, z = ox + i * cell, oz + j * cell; e = dist(x, z)
             if e > 48 or e < -34: far[i, j] = True; continue
             high[i, j] = max(ground(x, z), 0); a, t = ski(x, z); fa, ft = brook.frame(x, z); q = portal(x, z)
-            wall[i, j] = np.hypot(bed[:, 0] - x, bed[:, 1] - z).min() < 9 or abs(x - X) < 5 and north - 14 < z < south + 14 or -31.5 < a < 22.5 and t > -14 and t < 84 or (lambda q: abs(q[0]) < 11 and -20 < q[1] < 8)(bore(x, z)) or (lambda q: abs(q[0]) < 33 and -15 < q[1] < 40)(steg(x, z)) or abs(fa) < 9 and -9 < ft < 15 or brook.near(x, z)[0] < 5 or q[1] < 9 and -4 < q[0] < 5 or np.hypot(H[:, 0] - x, H[:, 1] - z).min() < 4.4 or e < 1 and own_wall(x, z)
+            wall[i, j] = np.hypot(bed[:, 0] - x, bed[:, 1] - z).min() < 9 or abs(x - X) < 5 and north - 14 < z < south + 14 or -31.5 < a < 22.5 and t > -14 and t < 84 or (lambda q: abs(q[0]) < 11 and -20 < q[1] < 8)(bore(x, z)) or (lambda q: abs(q[0]) < 33 and -15 < q[1] < 4 or -42 < q[0] < 74 and 0 < q[1] < 90)(steg(x, z)) or abs(fa) < 9 and -9 < ft < 15 or brook.near(x, z)[0] < 5 or q[1] < 9 and -4 < q[0] < 5 or np.hypot(H[:, 0] - x, H[:, 1] - z).min() < 4.4 or e < 1 and own_wall(x, z)
             goal[i, j] = np.hypot(lanes[:, 0] - x, lanes[:, 1] - z).min() < 4.6
     ways_ = 0; net = []; done = goal.copy(); lamps = []
     for x0, z0, hx, hz, _ in sorted(doors, key=lambda q: dist(q[0], q[1])):
@@ -423,7 +440,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
     green, white = [], []; H = np.array(homes)
     for _ in range(26000):
         x, z = R.uniform(-330, 330), R.uniform(-320, 320); e = dist(x, z)
-        if not -28 < e < 190 or R.random() < max(0, e - 40) / 120 or e < 9 and busy(x, z) and not (brook.near(x, z)[0] < 30 and ground(x, z) > 1.2): continue
+        if not -28 < e < 190 or R.random() < max(0, e - 40) / 120 or e < 9 and busy(x, z) and not (brook.near(x, z)[0] < 30 and ground(x, z) > 1.2) and lift(x, z) < 1: continue
         wood = noise(x / 26 + 3, z / 26 + 50)
         if brook.near(x, z)[0] < 11: wood += 0.25          # firs line the stream
         if wood < 0.2 + max(0, 16 - e) * 0.011 * (brook.near(x, z)[0] > 30) or not free(x, z, 1.5) or np.hypot(trod[:, 0] - x, trod[:, 1] - z).min() < 2.3 or np.hypot(H[:, 0] - x, H[:, 1] - z).min() < 6.2: continue
@@ -440,7 +457,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         if not 1 < dist(x, z) < 30 or x + z > 30 and R.random() < 0.8 or busy(x, z) or not free(x, z, 1.5) or np.hypot(trod[:, 0] - x, trod[:, 1] - z).min() < 2.6 or np.hypot(H[:, 0] - x, H[:, 1] - z).min() < 6: continue
         for _ in range(R.choice((2, 3, 4))):
             a, b = x + R.uniform(-4, 4), z + R.uniform(-4, 4); y = [ground(a + p, b + q) for p, q in ((0, 0), (.8, 0), (-.8, 0), (0, .8), (0, -.8))]
-            if max(y) - min(y) > 0.7 or busy(a, b) or not free(a, b, 0.5) or np.hypot(H[:, 0] - a, H[:, 1] - b).min() < 5 or np.hypot(G_[:, 0] - a, G_[:, 1] - b).min() < 1.7 or np.hypot(trod[:, 0] - a, trod[:, 1] - b).min() < 1.8 or any(math.hypot(herd[i + 12] - a, herd[i + 14] - b) < 2 for i in range(0, len(herd), 16)): continue
+            if max(y) - min(y) > 0.7 or y[0] > SNOW(a, b) - 13 or busy(a, b) or not free(a, b, 0.5) or np.hypot(H[:, 0] - a, H[:, 1] - b).min() < 5 or np.hypot(G_[:, 0] - a, G_[:, 1] - b).min() < 1.7 or np.hypot(trod[:, 0] - a, trod[:, 1] - b).min() < 1.8 or any(math.hypot(herd[i + 12] - a, herd[i + 14] - b) < 2 for i in range(0, len(herd), 16)): continue
             k = R.uniform(0.95, 1.15); w = R.random() * 6.28; co, si = math.cos(w) * k, math.sin(w) * k; herd.extend(round(v, 3) for v in (co, 0, -si, 0, 0, k, 0, 0, si, 0, co, 0, a, min(y) - 0.04, b, 1))
     # ribs of bare rock that break through the slopes, each with a few steep blocks side by side
     def crag(x, z, size):
@@ -452,13 +469,13 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
     ribs = 0; stand = [(0.0, 0.0)]; T_ = np.array([(green + white)[i + 12: i + 15: 2] for i in range(0, len(green + white), 16)])
     for _ in range(9000):
         x, z = R.uniform(-150, 150), R.uniform(-140, 140); e = dist(x, z); size = R.uniform(1.1, 2.3)
-        if not 5 < e < 60 or ribs >= 80 or not free(x, z, 4.5) or ground(x, z) < 1.2 or np.hypot(trod[:, 0] - x, trod[:, 1] - z).min() < 6 or np.hypot(H[:, 0] - x, H[:, 1] - z).min() < 10.5 or brook.near(x, z)[0] < 8 or min(math.dist((x, z), q) for q in stand) < 9 or ground(x, z) > SNOW(x, z) - 6 or np.hypot(T_[:, 0] - x, T_[:, 1] - z).min() < 1.6 or np.hypot(solid[:, 0] - x, solid[:, 1] - z).min() < 13: continue
+        if not (5 < e < 60 or lift(x, z) > 3) or ribs >= 80 or not free(x, z, 4.5) or ground(x, z) < 1.2 or np.hypot(trod[:, 0] - x, trod[:, 1] - z).min() < 6 or np.hypot(H[:, 0] - x, H[:, 1] - z).min() < 10.5 or brook.near(x, z)[0] < 8 or min(math.dist((x, z), q) for q in stand) < 9 or ground(x, z) > SNOW(x, z) - 6 or np.hypot(T_[:, 0] - x, T_[:, 1] - z).min() < 1.6 or np.hypot(solid[:, 0] - x, solid[:, 1] - z).min() < 13: continue
         crag(x, z, size); stand.append((x, z)); ribs += 1
     # boulders, bushes and flowers on the meadows
     petals = [rgb(c) for c in ('#ffffff', '#ffd84d', '#f7a8c9', '#b9a4f0')]; bush = [rgb(c) for c in ('#5f9f50', '#6fae49', '#4f8f48')]; away = lambda x, z, r: free(x, z, 1) and np.hypot(trod[:, 0] - x, trod[:, 1] - z).min() > 1.4 + r and np.hypot(H[:, 0] - x, H[:, 1] - z).min() > 5.6 + r
     for _ in range(2600):
         x, z = R.uniform(-150, 150), R.uniform(-140, 140); e = dist(x, z)
-        if not -2 < e < 44 or not away(x, z, 0.6): continue
+        if not (-2 < e < 44 or lift(x, z) > 1) or not away(x, z, 0.6): continue
         y = ground(x, z); kind = noise(x / 11 + 70, z / 11 + 14)
         if y > SNOW(x, z) - 8: continue
         if kind > 0.6:
@@ -643,7 +660,7 @@ def build(city):
         def chalet(x, y, z, ry): t = plots.place(R.choice(kinds)[0], {'x': x, 'z': z, 'ry': ry}, 0, 0); t[:, :, 1] += y; edge.append(t)
     def home(x, z, ry, w, h, depth):
         if wild:                                                    # looking into the valley
-            rim.append((x - 3.9 * math.sin(ry), z - 3.9 * math.cos(ry), x, z, 4)); return chalet(x, 0, z, ry + math.pi)
+            rim.append((x - 3.9 * math.sin(ry), z - 3.9 * math.cos(ry), x, z, 4)); return stand.append((x, z, ry + math.pi))
         if w < depth: w, depth, ry = depth, w, ry + math.pi / 2     # the ridge runs along the longer side
         e = dist(x, z); name = f"around_{'house' if e < 55 else 'far'}{R.randrange(3)}"
         homes.setdefault(name, []).extend([round(v, 2) for v in (x, z, ry, w, depth, h)] + [R.randrange(len(S['roofs']))])
@@ -651,7 +668,7 @@ def build(city):
         a = R.random() * 6.28; k = s * (0.75 + R.random() * 0.5); co, si = math.cos(a) * k, math.sin(a) * k
         trees[R.choice(S['trees'])].extend([round(v, 3) for v in (co, 0, -si, 0, 0, k, 0, 0, si, 0, co, 0, x, -0.1, z, 1)])
     # the old edge of town: rows of houses up to the avenue, with a lane between them
-    built = []; rim = []
+    built = []; rim = []; stand = []
     def fits(x, z, nx, nz, w, d):
         for a in np.arange(-w / 2, w / 2 + 0.1, 0.8):
             for b in np.arange(-d / 2, d / 2 + 0.1, 0.8):
@@ -722,10 +739,18 @@ def build(city):
         for name in glob.glob(raw + 'static*.bin'):          # the houses at the foot of the mountain
             v = np.fromfile(name, np.float32)[1:].reshape(-1, 3, 9); w = v[(v[:, :, 1].max(1) > 4.2) & (abs(v[:, :, 0]).max(1) < 150)][:, :, [0, 2]].reshape(-1, 2)
             solid.update({(round(a), round(b)): (a, b, 1.6) for a, b in w.tolist() if dist(a, b) < 0 and math.hypot(*brook.frame(a, b)) > 9})
+        calm = {(round(p[0]), round(p[1])): (p[0], p[1], 7.5) for q in D['traffic']['paths'] for p in q['pts'] if p[0] < 10 and p[1] > 0 and dist(*p[:2]) < 0}      # what stays level in the south west: streets, gardens, plots
+        for name in glob.glob(raw + 'static*.bin'):
+            v = np.fromfile(name, np.float32)[1:].reshape(-1, 3, 9)
+            if abs(v[:, :, 0]).max() > 250: continue
+            w = v[(v[:, :, 1].max(1) > 0.03) & (v[:, :, 1].min(1) > -0.03)][:, :, [0, 2]].mean(1)
+            for a, b in w[(w[:, 0] < 10) & (w[:, 1] > 0)].tolist(): calm.setdefault((round(a), round(b)), (a, b, 3.2))
+        for q in [*D['sites'].values(), *D['plots']]: calm.update({(q['x'], q['z'], i): (q['x'] + i * math.cos(q['ry']), q['z'] - i * math.sin(q['ry']), q.get('d', 9) / 2 + 4) for i in np.arange(-q.get('w', 9) / 2 + 2, q.get('w', 9) / 2, 2)})
+        calm = list(calm.values())
         for id in ('stollen', 'steg'):                       # the mountain starts behind these two plots
             q = D['sites'][id]; c_, s_ = math.cos(q['ry']), math.sin(q['ry']); solid.update({(id, i, j): (q['x'] + i * c_ + j * s_, q['z'] - i * s_ + j * c_, 1.6) for i in np.arange(-q['w'] / 2, q['w'] / 2 + 0.1, 2) for j in np.arange(-q['d'] / 2 + (2 if id == 'stollen' else 0), q['d'] / 2 + 0.1, 2)})
         solid.update({(i, -j): (*(brook.f['x'] + i * brook.c + j * brook.s, brook.f['z'] - i * brook.s + j * brook.c), 0.4) for i in range(-7, 8) for j in range(1, 14)})
-        firs, buried = alps(city, D, S, R, g, dist, river, roads, lambda x, z: taken(x, z, busy), built, chalet, rim, brook, list(solid.values()))
+        firs, buried = alps(city, D, S, R, g, dist, river, roads, lambda x, z: taken(x, z, busy), built, chalet, rim, brook, list(solid.values()), calm, stand)
         for look in brook.f['flow']:                         # the foam rides all the way down
             for q in look['move'][:3]:
                 at_ = [p for p in q['pts'] if p[2] > -FALL_FOOT]; more = [(*brook.frame(x, z), y) for x, y, z in list(zip(brook.x, brook.y, brook.z))[2::3]][::-1]; q['pts'] = [[round(a + at_[0][0] - brook.frame(brook.x[0], brook.z[0])[0], 2), round(y + 0.12, 2), round(b, 2)] for a, b, y in more] + at_

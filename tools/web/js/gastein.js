@@ -106,6 +106,48 @@ function grandHotel(k, w, d, fl, o = {}) {
   return H + 1.7;
 }
 
+/* The grand hotel beside the falls that closed long ago: dark, boarded up, with ivy on its walls and a hole in its roof. On some nights two people sit on its chimney (scripts/mood.gd). */
+const LOST = { x: 33.4, z: -33.2, w: 4.8, d: 4.8, ry: 0.05, fl: 7, fh: 1.5, seat: [0.55, 0.75] }, LOST_TOP = 0.4 + LOST.fl * LOST.fh + 1.63, LOST_SEAT = LOST_TOP + 1.42;
+function lostHotel(k) {
+  const { w, d, fl, fh } = LOST, H = 0.4 + fl * fh, R = k.rand, wall = '#bdb5a2', t = '#a39b8a', dark = '#23252e', board = ['#8a7358', '#766148', '#96805f'], ivy = ['#4f7a3e', '#5d8a45', '#426b38'], ao = k.ao;
+  k.box(0, 0, 0, w + 0.24, 0.42, d + 0.24, GA.stoneD); k.box(0, 0.4, 0, w, H - 0.4, d, wall); k.box(0, 0.4 + fh, 0, w + 0.16, 0.13, d + 0.16, t); k.box(0, H - 0.06, 0, w + 0.44, 0.2, d + 0.44, t);
+  for (const [ry, L, D, front] of [[0, w, d, 1], [Math.PI / 2, d, w], [Math.PI, w, d], [-Math.PI / 2, d, w]]) k.at(0, 0, 0, ry, () => {
+    const n = 4;
+    for (let i = 0; i < 9; i++) k.box((R() - 0.5) * (L - 0.9), 0.6 + R() * (H - 2.6), D / 2, 0.4 + R() * 0.7, 0.5 + R() * 1.3, 0.05, R() < 0.55 ? '#a89f8b' : '#97765f');      // damp plaster, and bricks where it fell off
+    for (let f = 0; f < fl; f++) for (let i = 0; i < n; i++) {
+      const x = -L / 2 + (i + 0.5) * L / n, y = 0.72 + f * fh; if (front && !f && (i === 1 || i === 2)) continue;
+      k.box(x, y - 0.07, D / 2 + 0.01, 0.66, 1.06, 0.08, t); k.box(x, y, D / 2 + 0.03, 0.46, 0.88, 0.08, dark); const q = f ? R() : 0.1;
+      if (q < 0.36) for (let j = 0; j < 3; j++) k.box(x, y + 0.08 + j * 0.28, D / 2 + 0.1, 0.72, 0.19, 0.05, board[(i + j + f) % 3], { rz: (R() - 0.5) * 0.3 });
+      else if (q < 0.5) k.box(x + 0.4, y - 0.05, D / 2 + 0.09, 0.26, 0.92, 0.05, '#5c6b5a', { rz: 0.14 + R() * 0.15 });      // a shutter on its last hinge
+      if (front && f && f < fl - 1 && i % 2 === f % 2 && R() < 0.6) { k.box(x, y - 0.16, D / 2 + 0.28, 0.9, 0.09, 0.5, t); if (R() < 0.6) k.box(x, y - 0.08, D / 2 + 0.5, 0.9, 0.36, 0.06, '#7a5a48', { rz: (R() - 0.5) * 0.35 }); }
+    }
+    for (const e of [-1, 1]) k.box(e * (L / 2 - 0.08), 0.4, D / 2 + 0.02, 0.24, H - 0.4, 0.08, t);
+    if (front) { /* the way in, nailed shut, under a sign that has lost its hold */
+      k.box(0, 0.1, D / 2 + 0.02, 1.5, 1.7, 0.1, dark); for (let j = 0; j < 4; j++) k.box(0, 0.3 + j * 0.42, D / 2 + 0.12, 1.8, 0.24, 0.06, board[j % 3], { rz: (j % 2 ? -1 : 1) * 0.12 });
+      k.box(0, 0.4 + fh * 1.12, D / 2 + 0.1, 3.2, 0.78, 0.1, '#6f6656', { rz: -0.07 }); k.ao = false; k.at(0, 0.4 + fh * 1.12 + 0.13, D / 2 + 0.18, 0, () => { lettering(k, 'HO', -0.86, 0.06, 0, 0.1, '#d8c79a'); k.at(-0.05, -0.12, 0, 0, () => lettering(k, 'T', 0, 0, 0, 0.1, '#d8c79a'), 1, 0, -0.5); lettering(k, 'EL', 0.82, -0.06, 0, 0.1, '#d8c79a'); }); k.ao = ao;
+    }
+  });
+  const T = H + 0.13; mansard(k, 0, T, 0, w + 0.3, d + 0.3, 1.5, 0.62, '#4e5462', '#666b75');
+  /* tiles are missing: the hole shows the beams */
+  k.at(-1, LOST_TOP + 0.02, -0.7, 0.2, () => { k.box(0, -0.02, 0, 1.7, 0.05, 1.5, dark); for (const x of [-0.6, -0.15, 0.35]) k.box(x, 0.02, 0, 0.12, 0.1, 1.6, board[1], { ry: x * 0.2 }); k.box(0.75, 0.02, 0.3, 0.5, 0.07, 0.8, '#666b75', { rz: 0.3, ry: 0.4 }); });
+  k.at(-1.2, T + 0.1, d / 2 - 0.05, 0, () => { k.box(0, 0, 0, 1.1, 1, 0.4, t); k.gable(0, 1, 0, 1.4, 0.5, 0.6, '#4e5462'); k.box(0, 0.15, 0.2, 0.55, 0.7, 0.06, dark); k.box(0, 0.4, 0.26, 0.8, 0.16, 0.05, board[0], { rz: 0.3 }); });
+  k.at(-1.9, LOST_TOP - 0.1, 1.3, 0, () => { k.cyl(0, 0, 0, 0.05, 0.07, 0.8, 5, GA.woodD); k.ball(0, 1, 0, 0.42, ivy[1], { detail: 0 }); k.ball(0.22, 0.75, 0.1, 0.28, ivy[0], { detail: 0 }); });      // a young birch has moved in
+  /* the wide old chimney */
+  k.at(LOST.seat[0], LOST_TOP, LOST.seat[1], 0.5, () => { k.box(0, -0.2, 0, 1.75, 1.46, 0.8, '#9a6a56'); for (const [x, y] of [[-0.5, 0.3], [0.4, 0.7], [0.1, 0.1]]) k.box(x, y, 0.4, 0.5, 0.2, 0.05, '#85584a'); k.box(0, 1.24, -0.02, 2.05, 0.18, 1.05, '#8d8a84'); });
+  /* ivy climbs up two corners, weeds stand at the foot */
+  for (const [x0, z0, dx, dz, h] of [[w / 2 + 0.05, d / 2 + 0.05, -1, 0, 8.5], [w / 2 + 0.05, d / 2 - 0.4, 0, -1, 6.5], [-w / 2 - 0.05, d / 2 + 0.05, 1, 0, 4.5]]) for (let i = 0; i < h * 2.6; i++) { const y = Math.pow(R(), 1.3) * h, o = R() * 1.9 * (1 - y / h * 0.8); k.ball(x0 + dx * o, 0.3 + y, z0 + dz * o, 0.22 + R() * 0.2, ivy[i % 3], { detail: 0, sx: dx ? 1.2 : 0.45, sz: dz ? 1.2 : 0.45 }); }
+  for (let i = 0; i < 9; i++) { const x = -w / 2 + i / 8 * w; k.ball(x, 0.12, d / 2 + 0.55 + R() * 0.4, 0.16 + R() * 0.16, ivy[i % 3], { detail: 0, sy: 1.3 }); } k.rail(-w / 2, d / 2 + 1.05, w / 2, d / 2 + 1.05, 0.08, 0.75, '#8d8578', { gap: 0.6, post: 0.08, cap: 0.07, capW: 0.08 });
+}
+/* A boy and a girl side by side, legs over the edge, her head on his shoulder. y = 0 is what they sit on, they look to +z and up. */
+function lostPair() {
+  const k = new Kit(77), skin = '#f3c39b', jeans = '#3a4a6b'; k.ao = false; k.glow = 0.1;
+  const legs = (x, c, shoe) => { for (const e of [-0.1, 0.1]) { k.box(x + e, 0, 0.2, 0.16, 0.17, 0.52, c); k.box(x + e, -0.38, 0.42, 0.14, 0.46, 0.15, c); k.box(x + e, -0.46, 0.46, 0.16, 0.12, 0.26, shoe); } };
+  legs(-0.25, jeans, '#ffffff'); k.box(-0.25, 0.06, -0.02, 0.42, 0.58, 0.28, '#2f6fb0', { rx: -0.1 }); k.ball(-0.27, 0.85, -0.06, 0.2, skin, { detail: 1 }); k.dome(-0.27, 0.87, -0.09, 0.225, 0.2, 7, '#1b1a20', { rx: -0.45 }); k.box(-0.27, 0.72, -0.24, 0.32, 0.24, 0.1, '#1b1a20');
+  legs(0.25, skin, '#d8372f'); k.box(0.24, 0, 0.12, 0.46, 0.2, 0.46, '#cf2430'); k.box(0.24, 0.06, -0.02, 0.36, 0.54, 0.26, '#cf2430', { rz: 0.3 }); k.ball(0.04, 0.76, 0, 0.18, skin, { detail: 1 }); k.dome(0.05, 0.77, -0.03, 0.21, 0.19, 7, '#6e4429', { rz: 0.5, rx: -0.3 }); k.box(0.12, 0.3, -0.17, 0.3, 0.52, 0.1, '#6e4429', { rz: 0.28 });
+  k.beam([-0.4, 0.52, -0.18], [0.34, 0.4, -0.22], 0.13, '#2f6fb0'); k.beam([0.34, 0.4, -0.2], [0.4, 0.32, 0.02], 0.12, '#2f6fb0'); k.beam([0.02, 0.42, 0.12], [-0.12, 0.16, 0.32], 0.1, '#cf2430'); k.beam([-0.46, 0.5, 0], [-0.2, 0.18, 0.32], 0.11, '#2f6fb0');
+  return k;
+}
+
 /* ---------- 1 Gastein Waterfall, 18 x 16 ---------- */
 /* As in the photographs: the water squeezes through under an old stone bridge, then fans out over dark stepped slabs, broken into many strands. */
 const FALL_H = [8.6, 8.6, 8.6, 8.6, 8.6, 8.6], FALL_W = [3.2, 3.5, 3.8, 4.05, 4.25, 4.45], FALL_BASE = -0.35, fallX = (z) => 0.2 + Math.sin(z * 0.75) * 0.55;
@@ -508,13 +550,17 @@ function buildStollen(k, s, out) {
 /* ---------- 6 Suspension bridge, 16 x 12: the station lies at the edge of town, a cable car floats up to two peaks and the footbridge between them ----------
    The peaks are made by tools/outskirts.py (peaks() there has the same numbers). */
 const SPAN = { a: 18, z: -26, y: 18 };
-const spanY = (x, z) => { const t = -6 - z, low = Math.max(-0.4, 0.26 * t); let y = low; for (const e of [-1, 1]) y = Math.max(y, low + (SPAN.y - low) * (1 - smooth(2.6, 12.5, Math.hypot(x - e * (SPAN.a + 1.4), z - SPAN.z)))); return y; };
+/* the mountainside with the gorge below the bridge, as tools/outskirts.py builds it (there with rough rock on top) */
+const spanY = (x, z) => {
+  const t = -6 - z, back = Math.max(0, t - 17), floor = Math.max(-0.4, 0.13 * t + 0.8 * Math.max(0, t - 25)); let side = 16.4 * smooth(1.5, 17.5, t) + 0.5 * Math.min(back, 9) + 0.78 * Math.max(0, back - 9);
+  side += (SPAN.y - side) * (1 - smooth(4.2, 9.5, Math.hypot(Math.abs(x) - SPAN.a - 2, z - SPAN.z))); const wide = Math.max(0.5, 14 - 0.42 * Math.max(0, t - 24)); return floor + (Math.max(side, floor) - floor) * smooth(wide - 4.5, wide + 1.3, Math.abs(x));
+};
 function walker(q, c, pack) {
   for (const e of [-0.11, 0.11]) q.box(e, 0, e, 0.16, 0.46, 0.18, '#3a4460'); q.box(0, 0.42, 0, 0.42, 0.52, 0.28, c); q.ball(0, 1.12, 0, 0.19, '#f3c39b', { detail: 0 }); q.dome(0, 1.14, 0, 0.21, 0.2, 6, pack); q.box(0, 0.5, -0.22, 0.32, 0.4, 0.18, pack);
 }
 function buildSteg(k, s, out) {
   plaza(k, 'steg', s); out.h = 7.5; const { a, z, y } = SPAN, gold = s >= 5, rope = s === 1 ? '#8a6a4a' : gold ? '#d9b45c' : '#7d8794', post = s === 1 ? GA.woodD : gold ? C.goldDark : '#4a5264';
-  if (!out.move) field(k, -34, 34, 26, -48, -6.5, 17, spanY, (x, v, w, up) => up > 0.72 ? (v > 15 ? GA.snow : k.rand() < 0.5 ? '#7ab84e' : '#6fae49') : k.rand() < 0.5 ? GA.rock : GA.rockL);      // for its portrait; in town the real peaks stand there
+  if (!out.move) field(k, -31, 31, 30, -44, -6.5, 18, spanY, (x, v, w, up) => up > 0.62 ? (k.rand() < 0.5 ? '#7ab84e' : '#6fae49') : k.rand() < 0.5 ? GA.rock : GA.rockL);      // for its portrait; in town the real peaks stand there
   const sag = (x) => y + 0.35 - 1.5 * (1 - (x / a) ** 2), n = 26, X = (i) => mix(-a, a, i / n), cable = (x) => y + 0.35 + mix(1.15, 3.5, (x / a) ** 2) - (s === 1 ? 0.4 : 0);
   /* the deck, hanging in a soft curve */
   k.ao = false;
@@ -688,7 +734,7 @@ const GASTEIN_THEME = {
     const put = (x, z, w, d, ry, fn) => { k.at(x, 0, z, ry, () => { k.ao = false; k.slab([[-w / 2 - 0.5, -d / 2 - 0.5], [w / 2 + 0.5, -d / 2 - 0.5], [w / 2 + 0.5, d / 2 + 1.1], [-w / 2 - 0.5, d / 2 + 1.1]].reverse(), 0.09, 0.05, '#dcd8cb'); k.ao = true; fn(); }); markBox(x, z, w + 1.6, d + 2.4, ry); }, G = (w, d, fl, wall, o = {}) => () => grandHotel(k, w, d, fl, Object.assign({ town: true, fh: 1.45, wall, roof: GA.slate, awning: '#b8433a' }, o));
     /* tall and narrow on both sides of the falls, their feet in the rock */
     put(12.5, -37.6, 4.6, 4.8, -0.2, G(4.6, 4.8, 8, '#f6e3a6', { awning: '#3f7d5c' })); put(12.4, -45.4, 4.6, 4.4, -0.15, G(4.6, 4.4, 9, '#fbf1dc', { tower: true }));
-    put(33.4, -33.2, 4.6, 4.8, 0.05, G(4.6, 4.8, 8, '#fbf1dc', { awning: '#d9a441' })); put(31.2, -42, 4.8, 4.4, 0, G(4.8, 4.4, 9, '#f3dc9c', { roof: '#7a5548' })); put(38.4, -42.4, 4.4, 4.2, 0.05, G(4.4, 4.2, 7, '#f0cfb4'));
+    put(LOST.x, LOST.z, LOST.w, LOST.d, LOST.ry, () => lostHotel(k)); put(31.2, -42, 4.8, 4.4, 0, G(4.8, 4.4, 9, '#f3dc9c', { roof: '#7a5548' })); put(38.4, -42.4, 4.4, 4.2, 0.05, G(4.4, 4.2, 7, '#f0cfb4'));
     put(43, -33.6, 9.6, 5.6, 0.05, () => { G(6.4, 5.6, 7, '#f3dc9c', { tower: true })(); for (const e of [-1, 1]) k.at(e * 4, 0, -0.3, 0, G(2.4, 4.6, 5, '#f8e8b8')); });
     put(41, 19.5, 5.4, 9.6, 0.5, () => church(k));
     /* the village inn with its terrace */

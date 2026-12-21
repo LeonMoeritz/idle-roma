@@ -723,6 +723,7 @@ func _read_args() -> void:
 	Game.day = float(shot.get("hour", "12")) * 30
 	preview = int(shot.get("look", "0"))
 	mood.force = float(shot.get("snow", "0"))
+	mood.tryst = shot.has("pair")
 	extras.refresh()
 	Game.coins = 1234567
 	if shot.has("transit"):
