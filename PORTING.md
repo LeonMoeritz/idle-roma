@@ -34,7 +34,7 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - tools/web/js/rome.js romePlan(): the real map, much simplified. North is up. S-shaped Tiber, Vatican and Castel Sant'Angelo west, Piazza Venezia in the middle, Forum beside the Colosseum, Circus Maximus south, Termini east, airport south-west.
 - Houses come only from tools/web/js/blocks.js: wall to wall along the streets, with courtyards behind. No houses away from a street, no loose arches or aqueducts.
 
-- Underground car park (tools/web/js/parking.js, scripts/parking.gd): in every city, same steps and stars as the station. `placeParking()` finds the plot nearest to the middle of town, `cutHole()` cuts the ramp out of the ground mesh. Its cars are ordinary traffic with `errand` set: up the ramp, a round through town, down again. `FLEET` = cars by level.
+- Underground car park (tools/web/js/parking.js, scripts/parking.gd): in every city, same steps and stars as the station. `placeParking()` finds the plot nearest to the middle of town, `cutHoles()` cuts the plot and the driveway (`parkGrid()`) out of the ground mesh, so no two surfaces share a height and flicker. Its cars are ordinary traffic with `errand` set: up the ramp, a round through town, down again. `FLEET` = cars by level.
 
 ## Junctions, bus service and traffic lights
 - Name: the game is called Idle World. `project.godot` keeps the save folder of the first name (Idle Roma) on purpose; changing it loses everybody's progress.

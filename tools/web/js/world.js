@@ -80,7 +80,7 @@ function buildWorld(scene) {
     if (e.ring) continue; [e.cross[0], e.cross[1] && e.len - e.cross[1]].forEach((at, end) => { if (at) zebra(Streets.cut(e.pts, at, 0.01)[0], [e, end]); });
   }
   for (const l of LANDMARKS) { const e = town.find((q) => q.b === l.road); if (e && Streets.deg[l.road] < 3) zebra(e.pts.at(-1)); }
-  const parking = placeParking(free, markBox, veils, zebras), ground = g.mesh({ cast: false }); if (parking) ground.geometry = cutHole(ground.geometry, parking.hole); scene.add(ground);
+  const parking = placeParking(free, markBox, veils, zebras), ground = g.mesh({ cast: false }); if (parking) ground.geometry = cutHoles(ground.geometry, parking.grid.cut); scene.add(ground);
 
   /* ---- river: long strips along the current, with loose ripples instead of tiles ---- */
   const w = new Kit(9); w.ao = false; w.glow = 0.18; w.jitter = 0;
@@ -159,7 +159,7 @@ function buildWorld(scene) {
     const m = q.mesh(); scene.add(m); carpets[l.id] = m; solid.push(m);
   }
   /* walkers keep out of the stations, which can be rebuilt at any time: a plain block stands in for them */
-  if (parking) { const b = new Kit(8); b.at(parking.x, 0, parking.z, parking.ry, () => b.box(0, 0.1, 0, PARK.w - 0.1, 2.4, PARK.d - 0.1, C.white)); solid.push(b.mesh()); const m = new Kit(92); m.at(parking.x, 0, parking.z, parking.ry, () => buildParking(m, 3)); const o = m.mesh(); o.userData.transit = 'parking'; transit.push(o); scene.add(o); }
+  if (parking) { const b = new Kit(8); b.at(parking.x, 0, parking.z, parking.ry, () => b.box(0, 0.1, 0, PARK.w - 0.1, 2.4, PARK.d - 0.1, C.white)); solid.push(b.mesh()); const m = new Kit(92); m.at(parking.x, 0, parking.z, parking.ry, () => parking.build(m, 3)); const o = m.mesh(); o.userData.transit = 'parking'; transit.push(o); scene.add(o); }
   if (stations.length) { const b = new Kit(8); for (const q of stations) b.at(q.x, 0, q.z, q.ry, () => b.box(0, 0.1, 0, STATION.w - 0.1, 2.4, 5.9, C.white)); solid.push(b.mesh()); }
   /* the railway is always there; station and airport are drawn half way up here, the exporter takes every look */
   if (TRANSIT[CITY.id]) { const r = new Kit(91), [t] = TRANSIT[CITY.id]; r.ao = false; r.at(t.x, 0, t.z, t.ry, () => buildRails(r)); scene.add(r.mesh({ cast: false })); for (const q of TRANSIT[CITY.id]) { const m = new Kit(92); m.at(q.x, 0, q.z, q.ry, () => q.build(m, 3)); const o = m.mesh(); o.userData.transit = q.id; transit.push(o); scene.add(o); } }
