@@ -146,7 +146,8 @@ function buildWorld(scene) {
   for (const e of town) if (e.pave >= 8 && !e.ring) for (let i = 9; i < e.pts.length - 6; i += 15) for (const s of [1, -1]) { const p = e.pts[i], x = p[0] + p[2] * 4.6 * s, z = p[1] + p[3] * 4.6 * s; if (cafes.length < 14 && free(x, z, 2.4, 2.4)) { cafes.push([x, z]); markDisc(x, z, 1.4); break; } }
 
   /* houses: rows along both sides of every street, turned to face it, then a second row behind */
-  if (T.blocks) { const b = buildBlocks({ R, town, used, cell, mark, markDisc, markBox, inRiver, free, veils, atDoor, fill: T.fill }); houses = b.houses; homes.push(...b.homes); extraKits.push(...b.kits); }
+  const housesFrom = k.pos.length, houseKits = [];
+  if (T.blocks) { const b = buildBlocks({ R, town, used, cell, mark, markDisc, markBox, inRiver, free, veils, atDoor, fill: T.fill }); houses = b.houses; homes.push(...b.homes); extraKits.push(...b.kits); houseKits.push(...b.kits); }
   /* height of the finished roof above a spot: the house is the last thing added to the model */
   const roofAt = (from, x, z) => { const P = k.pos; let best = 0; for (let i = from; i < P.length; i += 9) { const ax = P[i], az = P[i + 2], bx = P[i + 3] - ax, bz = P[i + 5] - az, cx = P[i + 6] - ax, cz = P[i + 8] - az, D = bx * cz - cx * bz; if (Math.abs(D) < 1e-6) continue; const u = ((x - ax) * cz - cx * (z - az)) / D, v = (bx * (z - az) - (x - ax) * bz) / D; if (u < 0 || v < 0 || u + v > 1) continue; best = Math.max(best, P[i + 1] + u * (P[i + 4] - P[i + 1]) + v * (P[i + 7] - P[i + 1])); } return best; };
   const put = (x, z, w1, d1, ry, where) => {
@@ -159,8 +160,21 @@ function buildWorld(scene) {
   if (!T.blocks) { row(0, T.dense || 0.75); row(5.4, T.dense || 0.6); }
   if (!T.blocks) for (let i = 0; i < 1500 && houses < T.houseMax; i++) { const x = MAP.x + (R() - 0.5) * 150, z = (R() - 0.5) * 126, n = Streets.nearest(x, z); if (n.d > 17) continue; put(x, z, 3.4 + R() * 1.4, 3.4 + R(), Math.atan2(n.x - x, n.z - z)); }
 
+  /* a cafe whose posts, lights or umbrella would stand in a house (a wall, an awning, the eaves) is left out; the houses stay as they are */
+  const housePos = [[k.pos, housesFrom, k.pos.length], ...houseKits.map((q) => [q.pos, 0, q.pos.length])];
+  /* sample each house triangle near the cafe and see whether a point lands inside the cafe's space (2.5 m square, from knee to umbrella height) */
+  const cafeHit = ([x, z]) => {
+    const r = 1.25, inCafe = (px, py, pz) => Math.abs(px - x) < r && Math.abs(pz - z) < r && py > 0.35 && py < 2.85;
+    for (const [P, from, to] of housePos) for (let i = from; i < to; i += 9) {
+      if (Math.max(P[i], P[i + 3], P[i + 6]) < x - r || Math.min(P[i], P[i + 3], P[i + 6]) > x + r || Math.max(P[i + 2], P[i + 5], P[i + 8]) < z - r || Math.min(P[i + 2], P[i + 5], P[i + 8]) > z + r) continue;
+      for (let u = 0; u <= 8; u++) for (let v = 0; v <= 8 - u; v++) { const a = u / 8, b = v / 8, c = 1 - a - b; if (inCafe(P[i] * a + P[i + 3] * b + P[i + 6] * c, P[i + 1] * a + P[i + 4] * b + P[i + 7] * c, P[i + 2] * a + P[i + 5] * b + P[i + 8] * c)) return true; }
+    }
+    return false;
+  };
+  for (let i = cafes.length - 1; i >= 0; i--) if (cafeHit(cafes[i])) cafes.splice(i, 1);
+
   /* street lamps stand clear of the trees; they are there from the first day and light up at dusk */
-  const lamps = []; for (const e of town) if (!e.bridge) for (let i = 5, s = 1; i < e.pts.length - 4; i += 9, s = -s) { const p = e.pts[i], x = p[0] + p[2] * 3.3 * s, z = p[1] + p[3] * 3.3 * s; if (!LANDMARKS.some((l) => { const [a, b] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); return Math.hypot(a - x, b - z) < 3.4; }) && !atDoor(x, z) && !inStream(x, z, 0.7) && Streets.nearest(x, z).d > 2.7 && !nearLight(x, z) && !stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.6)) lamps.push([x, z]); }
+  const lamps = []; for (const e of town) if (!e.bridge) for (let i = 5, s = 1; i < e.pts.length - 4; i += 9, s = -s) { const p = e.pts[i], x = p[0] + p[2] * 3.3 * s, z = p[1] + p[3] * 3.3 * s; if (!LANDMARKS.some((l) => { const [a, b] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); return Math.hypot(a - x, b - z) < 3.4; }) && !atDoor(x, z) && !inStream(x, z, 0.7) && Streets.nearest(x, z).d > 2.7 && !nearLight(x, z) && !stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.6) && !cafes.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.6)) lamps.push([x, z]); }
 
   /* trees fill whatever is left, kept low where they would hide an attraction from the camera */
   for (let i = 0; i < 1500 * area; i++) { const x = MAP.x + (R() - 0.5) * 2 * MAP.a, z = (R() - 0.5) * 2 * MAP.b, q = R(), s = 0.75 + R() * 0.45; if (!free(x, z, 1.8, 1.8)) continue; if (veils(x, z, 6)) { if (q < 0.5) { k.bush(x, z, s * 1.1, 0.02, q < 0.12 ? C.pink : null); markDisc(x, z, 1.7); } continue; } T.tree(k, x, z, q, s); markDisc(x, z, 1.4); }

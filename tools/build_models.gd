@@ -1,6 +1,7 @@
 # Turns the exported raw files into Godot meshes and light maps.
 # tools/ is hidden from Godot, so copy this file to models/_b.gd first, then:
 # godot --headless --path . --script res://models/_b.gd [city ...]
+# Copy tools/clean_models.gd to models/_c.gd as well: every mesh is cleaned on the way. Then run tools/tile_models.gd.
 extends SceneTree
 
 func _init() -> void:
@@ -104,6 +105,9 @@ func _model(from: String, to: String, cut := false) -> void:
 	st.index()
 	var done := st.commit()
 	if done.get_surface_count() == 0: done = ArrayMesh.new()   # all of it lay past the border
+	else:   # triangles without area and exact copies are invisible work (tools/clean_models.gd)
+		var r: Dictionary = load("res://models/_c.gd").clean(done)
+		if r.removed: done = r.mesh
 	ResourceSaver.save(done, to, ResourceSaver.FLAG_COMPRESS)
 
 ## Open country near the border becomes part of the town: paved.

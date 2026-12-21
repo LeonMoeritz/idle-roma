@@ -6,7 +6,8 @@ tools/export.js runs in that page and sends exact meshes, streets, walking maps 
 ## How a city gets here
 1. Serve the web version (port 8377) and the receiver `python tools/receive.py` (port 8378).
 2. In the page: load tools/export.js, then `await exportCity('rome')` (and paris, kyoto, cairo; then `await exportShared()`).
-3. `godot --headless --path . --script res://models/_b.gd` (a copy of tools/build_models.gd) turns tools/raw into models/.
+3. `godot --headless --path . --script res://models/_b.gd` (a copy of tools/build_models.gd, with tools/clean_models.gd copied to models/_c.gd beside it) turns tools/raw into models/.
+4. `godot --headless --path . --script res://models/_t.gd` (a copy of tools/tile_models.gd) cuts each city's still meshes into 32 m tiles: models/<city>/town.scn. Without it the game falls back to the static*.res files, which are drawn whole.
 
 Files per city: data/<city>.json, data/<city>_walk.bin, models/<city>/*.res, icons/<city>_<site>_<stage>.png.
 Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, cars, trucks, globe).
@@ -43,3 +44,10 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - `export.js` writes `bus` (shortest round through all stops) and `signals` (which streets are green together) into `data/<city>.json`.
 - `scripts/buses.gd` knows the stops and passengers, `scripts/signals.gd` the phases; `traffic.gd` and `people.gd` ask them. Both are ordinary city projects (`bus`, `signals`) without levels.
 - Checks: `buy=signals,bus` pays for projects, `bus=1` looks at a bus, `off=bus,signals` leaves them out with `look=5`, `where=1` prints every touch between car and person.
+
+## Drawing less (performance)
+- The still city is drawn from `models/<city>/town.scn`: one mesh per 32 m tile and shadow setting, so Godot leaves out what the camera and the sun cannot see. Trees and the houses around the centre are MultiMeshes per 64 m square for the same reason (main.gd `_tiled`).
+- The camera's far plane ends where the haze is complete (`cam.dist + 360`): past it everything has the haze's colour anyway.
+- Pools (people, confetti, water drops, flames) set `visible_instance_count` to the part in use. An empty place scaled to zero still costs as much as a full one: 330 people were drawn twice (picture and shadow) when 6 were walking.
+- Measure with `godot --path . -- shot=out.png ...`: the line it prints has the real frame time and, below `drawn:`, triangles and draw calls for picture and shadows. Software rendering (no GPU) is limited by pixels, so judge culling by triangles and draw calls, not by its frame time.
+- `check=<file>` writes every placed thing of the scene as triangles; `python3 tools/scene_check.py <file>` lists things that stand inside houses, float or sink.

@@ -689,6 +689,7 @@ def build(city):
             gone += math.dist(a, b); e = dist(*b)
             if gone < 15 or e < 2 or e > 100: continue
             gone = 0; l = math.dist(a, b); k = 1 - e / 110; D['halos'].append([round(v, 3) for v in (b[0] - (b[1] - a[1]) / l * o, 2.8, b[1] + (b[0] - a[0]) / l * o, k, 0.462 * k, 0.112 * k, 3.0)])
+    seen = set(); D['halos'] = [h for h in D['halos'] if not (tuple(h) in seen or seen.add(tuple(h)))]   # a glow twice is twice as bright
     open(f'data/{city}.json', 'w', encoding='utf-8', newline='').write(json.dumps(D, ensure_ascii=False, separators=(',', ':')))
     print(city, 'houses', {k: len(v) // 7 for k, v in homes.items()}, 'trees', [len(t['at']) // 16 for t in D['trees']], 'halos', len(D['halos']), 'ground', len(g.v) // 3)
 

@@ -139,7 +139,7 @@ const KYOTO_SITES = onLadder([
 function kyotoPlan() {
   const river = { x: -2, amp: 12, freq: 0.035, phase: 5, half: 3.8 }, { bridges, west, east, end } = riverPoints(river, [2, 38, -40]), P = { x: 24, z: 3, r: 6.5 };
   return {
-    river, bridges, piazza: P, rings: [], boats: [[20, 11.5, 0.1], [-19, 14.5, 0.08]], park: [-7, 18.5], balloons: [[64, 23, 20], [-60, 24, 8], [2, 24, -58]],
+    river, bridges, piazza: P, rings: [], boats: [[20, 10.1, 0.1], [-19, 13.1, 0.08]], park: [-7, 18.5], balloons: [[64, 23, 20], [-60, 24, 8], [2, 24, -58]],
     nodes: {
       gateN: [0, -62], gateNE: [66, -44], gateE: [76, 0], gateSE: [67, 41], gateS: [19, 62], gateSW: [-42, 57], gateW: [-73, -6], gateNW: [-40, -58],
       gE: ringAt(P, -5), gN: ringAt(P, -75), gW: ringAt(P, 180), gS: ringAt(P, 90),

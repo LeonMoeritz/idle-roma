@@ -150,7 +150,7 @@ const CAIRO_SITES = onLadder([
 function cairoPlan() {
   const river = { x: 40, amp: 9, freq: 0.04, phase: 8, half: 7 }, { bridges, west, east, end } = riverPoints(river, [6, 40]), P = { x: -4, z: 4, r: 7 }, quay = (z) => [east(z)[0] + 0.9, z];
   return {
-    river, bridges, piazza: P, rings: [], boats: [[23, 9.5, 0.1], [-26, 22, 0.06]], park: [24.5, 25], balloons: [[60, 24, 26], [-26, 27, 4], [10, 25, -50]],
+    river, bridges, piazza: P, rings: [], boats: [[23, 9.4, 0.1], [-26, 22, 0.06]], park: [24.5, 25], balloons: [[60, 24, 26], [-26, 27, 4], [10, 25, -50]],
     nodes: {
       gateNr: [17.5, -62], gateN: [-12, -62], gateNE: [49, -57], gateE: [76, 0], gateSE: [62, 49], gateSr: [28, 61], gateS: [-14, 63], gateSW: [-45, 56], gateW: [-73, -2],
       tE: ringAt(P, 10), tN: ringAt(P, -50), tNW: ringAt(P, -120), tW: ringAt(P, 180), tS: ringAt(P, 100),

@@ -28,7 +28,9 @@ var key := ""
 var buy := "1"
 var every := 0.0
 var sure := false
-var show_fps := false
+var show_fps := true    # frame rate top left; can be hidden in the settings
+var fps_n := 0
+var fps_t := 0.0
 var player := AudioStreamPlayer.new()
 var muted := false
 
@@ -38,7 +40,6 @@ func _ready() -> void:
 	var scale := 1.0
 	if OS.has_feature("android"): scale = DisplayServer.screen_get_dpi() / 160.0
 	elif OS.has_feature("ios") or OS.has_feature("web_ios") or OS.has_feature("web_android"): scale = DisplayServer.screen_get_scale()
-	if OS.has_feature("web_ios") or OS.has_feature("web_android"): show_fps = true
 	get_window().content_scale_factor = scale
 	add_child(root)
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -212,9 +213,9 @@ func _make_top() -> void:
 	w.lines = column(2, [w.first, w.line, w.facts])
 	w.top = panel(Color(NIGHT, 0.96), 20, 6, 3, [w.lines])
 	w.top.mouse_filter = Control.MOUSE_FILTER_STOP
-	w.fps = label("", 12, Color.WHITE)
-	w.fps.add_theme_color_override("font_outline_color", INK)
-	w.fps.add_theme_constant_override("outline_size", 4)
+	w.fps_l = label("", 13, Color.WHITE)
+	w.fps = panel(Color(NIGHT, 0.85), 10, 8, 3, [w.fps_l])
+	w.fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	w.party_t = label("", 17, BROWN, head)
 	w.party = panel(GOLD, 18, 9, 4, [row(5, [icon("festa", 26), w.party_t])])
 	for n in ["top", "party", "fps"]: root.add_child(w[n])
@@ -303,7 +304,9 @@ func _layout() -> void:
 	w.top.position = Vector2(a.position.x + (a.size.x - bar_w) / 2, top)
 	var under: float = top + w.top.size.y + 8
 	w.party.position = Vector2(w.top.position.x, under)
-	w.fps.position = Vector2(w.top.position.x + bar_w - 48, under - 6)
+	# frame rate top left; under the bar where a phone leaves no room beside it
+	w.fps.position = Vector2(a.position.x + 10, top if w.top.position.x > a.position.x + 120 else under)
+	if w.party.visible and w.fps.position.y == under: w.fps.position.y = under + w.party.size.y + 6
 	var s: Vector2 = main.size()
 	var narrow := s.x < 900
 	var low := maxf(8, s.y - a.end.y)   # room the home bar needs
@@ -986,7 +989,7 @@ func refresh() -> void:
 	w.coins.text = Game.fmt(Game.coins)
 	w.rate.text = Game.fmt(Game.income_now()) + "/s"
 	w.gems.text = str(Game.gems)
-	w.fps.text = "%d fps" % Engine.get_frames_per_second() if show_fps else ""
+	w.fps.visible = show_fps
 	var h := Game.hour()
 	w.time.text = "%d:%d0" % [int(h), int(fmod(h, 1) * 6)]
 	w.sun.texture = load("res://icons/%s.svg" % ("moon" if h < 6 or h >= 19.5 else "sun"))
@@ -1533,3 +1536,15 @@ func sound(n: String) -> void:
 		waves[n] = s
 	player.stream = waves[n]
 	player.play()
+
+## Frame rate, counted over half a second of real time.
+func _process(_dt: float) -> void:
+	if not show_fps: return
+	fps_n += 1
+	var now := Time.get_ticks_usec() / 1e6
+	if fps_t == 0.0: fps_t = now
+	if now - fps_t < 0.5: return
+	var ms := (now - fps_t) * 1000.0 / fps_n
+	w.fps_l.text = "%d FPS · %.1f ms" % [roundi(1000.0 / ms), ms]
+	fps_n = 0
+	fps_t = now

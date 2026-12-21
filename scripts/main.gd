@@ -134,9 +134,43 @@ func mesh(model: String, parent: Node3D = self, cast := true, material: Material
 	parent.add_child(m)
 	return m
 
+## A MultiMesh per square of the map, so the squares out of sight are not drawn (Godot culls whole MultiMeshes).
+const TILE := 64.0
+func _tiled(m: Mesh, xforms: Array, extra: Array, material: Material, cast: bool) -> void:
+	var cells := {}
+	for i in xforms.size():
+		var k := Vector2i(floori(xforms[i].origin.x / TILE), floori(xforms[i].origin.z / TILE))
+		if not cells.has(k): cells[k] = []
+		cells[k].append(i)
+	for k in cells:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = not extra.is_empty()
+		mm.use_colors = not extra.is_empty()   # the simpler OpenGL mode reads a missing colour as black
+		mm.mesh = m
+		mm.instance_count = cells[k].size()
+		for n in mm.instance_count:
+			var i: int = cells[k][n]
+			mm.set_instance_transform(n, xforms[i])
+			if not extra.is_empty():
+				mm.set_instance_custom_data(n, extra[i])
+				mm.set_instance_color(n, Color.WHITE)
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.material_override = material
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
+
 func _build_town() -> void:
-	for q in Game.data.statics:
-		if Game.res(q.name).get_surface_count(): mesh(q.name, self, q.cast)
+	# The still city in squares (tools/tile_models.gd): only what the camera or the sun can see is drawn.
+	var town_at := "res://models/%s/town.scn" % Game.city
+	if ResourceLoader.exists(town_at):
+		var town: Node3D = load(town_at).instantiate()
+		for t: MeshInstance3D in town.get_children(): t.material_override = mat   # each tile keeps its own shadow setting
+		add_child(town)
+	else:
+		for q in Game.data.statics:
+			if Game.res(q.name).get_surface_count(): mesh(q.name, self, q.cast)
 	# Around the centre lies the rest of the city: simple houses that dissolve into the haze (see tools/outskirts.py).
 	RenderingServer.global_shader_parameter_set("g_edge", load("res://textures/%s_edge.png" % Game.city))
 	mesh("around_ground", self, false)
@@ -145,22 +179,13 @@ func _build_town() -> void:
 	var roofs: Array = Game.data.around.roofs.map(func(c): return Color(c).srgb_to_linear())
 	for name in Game.data.around.houses:
 		var q: Array = Game.data.around.houses[name]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true
-		mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
-		mm.mesh = Game.res(name)
-		mm.instance_count = q.size() / 7
-		for i in mm.instance_count:
+		var xforms := []
+		var tints := []
+		for i in q.size() / 7:
 			var o := i * 7
-			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q[o + 2]) * Basis.from_scale(Vector3(q[o + 3], q[o + 5], q[o + 4])), Vector3(q[o], -0.12, q[o + 1])))
-			mm.set_instance_custom_data(i, roofs[int(q[o + 6])])
-			mm.set_instance_color(i, Color.WHITE)
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = mm
-		node.material_override = tinted
-		if name.begins_with("around_far"): node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(node)
+			xforms.append(Transform3D(Basis(Vector3.UP, q[o + 2]) * Basis.from_scale(Vector3(q[o + 3], q[o + 5], q[o + 4])), Vector3(q[o], -0.12, q[o + 1])))
+			tints.append(roofs[int(q[o + 6])])
+		_tiled(Game.res(name), xforms, tints, tinted, not name.begins_with("around_far"))
 	# a sheet under it all, so that the haze never ends
 	var sheet := MeshInstance3D.new()
 	var flat := PlaneMesh.new()
@@ -171,17 +196,11 @@ func _build_town() -> void:
 	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sheet)
 	for q in Game.data.trees:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = Game.res(q.name)
-		mm.instance_count = q.at.size() / 16
-		for i in mm.instance_count:
+		var xforms := []
+		for i in q.at.size() / 16:
 			var a: Array = q.at.slice(i * 16, i * 16 + 16)
-			mm.set_instance_transform(i, Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10])), Vector3(a[12], a[13], a[14])))
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = mm
-		node.material_override = mat
-		add_child(node)
+			xforms.append(Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10])), Vector3(a[12], a[13], a[14])))
+		_tiled(Game.res(q.name), xforms, [], mat, true)
 	for i in Game.data.clouds.size(): clouds.append(mesh("cloud%d" % i, self, false))
 	for i in 9: birds.append(mesh("bird", self, false))
 	for id in Game.data.sites:
@@ -444,6 +463,8 @@ func _place_camera(dt: float) -> void:
 	eye.frustum_offset = Vector2(cam.side / size().y * eye.size, 0)
 	sun.directional_shadow_max_distance = cam.dist * 1.7
 	RenderingServer.global_shader_parameter_set("g_fog", Vector2(cam.dist + 30, cam.dist + 340))
+	# Past the end of the haze everything has the haze's colour anyway: nothing there needs drawing.
+	eye.far = cam.dist + 360 if not flying else 700.0
 
 # ---- touch and mouse ----
 # Everything is measured on the city itself, not in screen pixels, so it feels the same on every screen:
@@ -674,6 +695,8 @@ func _take_shot() -> void:
 		if shot.has("buy"):   # projects are paid for as in the game
 			Game.coins = 1e12
 			for id in shot.buy.split(","): print("built ", id, " ", Game.build(id), ", again ", Game.build(id), ", income x", snappedf(Game.city_mult(), 0.01))
+			for k in cam:   # building moves the camera to the new thing: keep the picture that was asked for
+				if shot.has(k): aim[k] = float(shot[k]); cam[k] = aim[k]
 		if shot.has("stars"):   # stars=parking buys everything it has, one step after the other
 			Game.coins = 1e15
 			for i in 7: print("bought ", shot.stars, " ", Game.build_transit(shot.stars), ", level ", Game.transit_level(shot.stars), ", look ", transit.places[shot.stars].look, ", income x", snappedf(Game.transit_mult(), 0.01))
@@ -695,6 +718,10 @@ func _take_shot() -> void:
 			all.sort_custom(func(a, b): return a.dwell > b.dwell)
 			if not all.is_empty():
 				aim.x = all[0].pos.x; aim.z = all[0].pos.y
+		if shot.has("check"):
+			_check()
+			get_tree().quit()
+			return
 		if shot.has("rich"):   # long numbers, a party and the frame rate: the fullest top bar there is
 			Game.s.coins = float(shot.rich)
 			Game.w.gems = 1250
@@ -711,8 +738,12 @@ func _take_shot() -> void:
 			travel(shot.go)
 		for k in cam: cam[k] = aim[k]
 	if flying: return
-	if shot.n > 30: shot.ms += get_process_delta_time() * 1000
+	if shot.n == 30: shot.t0 = Time.get_ticks_usec()   # real time: the frame delta stops at 8 physics steps
 	if shot.n < 90: return
+	shot.ms = (Time.get_ticks_usec() - shot.t0) / 1000.0
+	var vp := get_viewport()
+	print("drawn: picture %d triangles / %d calls, shadows %d triangles / %d calls" % [vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME), vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
+		vp.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME), vp.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)])
 	get_viewport().get_texture().get_image().save_png(shot.shot)
 	print("frame %.2f ms, script %.2f ms, people %d, cars %d, draw calls %d, triangles %d" % [shot.ms / 60, Performance.get_monitor(Performance.TIME_PROCESS) * 1000, people.list.size(),
 		traffic.cars.filter(func(c): return not c.segs.is_empty()).size(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
@@ -789,3 +820,46 @@ func _off_by(p: Vector3) -> float:
 			var c := people.cell(p.x + v.x, p.z + v.y)
 			if c >= 0 and people.ok[c] > 0: return r * 0.1
 	return 9.0
+
+## check=<file>: every placed thing of the scene as triangles, for tools/scene_check.py (things inside houses, floating, sunk).
+func _check() -> void:
+	var things := []   # [name, mesh, where]
+	for c in get_children():
+		if c.name == "Town":
+			for t: MeshInstance3D in c.get_children(): things.append(["town " + str(t.name), t.mesh, t.global_transform])
+	for id in sites:
+		var v: Site = sites[id]
+		if v.body.mesh: things.append(["site " + id, v.body.mesh, v.body.global_transform])
+	var stack: Array[Node] = [transit, parking, extras, signals, night, traffic]
+	for c in get_children(): if c is MeshInstance3D: stack.append(c)
+	for id in sites: stack.append(sites[id].node)
+	var seen := {}
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		if seen.has(n): continue
+		seen[n] = 1
+		if n is MeshInstance3D and n.mesh and n.is_visible_in_tree() and not (n.get_parent() and n.get_parent().name == "Town"):
+			if n in sites.values().map(func(v): return v.body): continue
+			things.append([str(n.get_parent().name) + "/" + n.mesh.resource_path.get_file(), n.mesh, n.global_transform])
+	for c in get_children():
+		if c is MultiMeshInstance3D and c.multimesh.mesh and c.multimesh.mesh.resource_path != "":
+			for i in c.multimesh.instance_count: things.append(["%s #%d" % [c.multimesh.mesh.resource_path.get_file(), i], c.multimesh.mesh, c.multimesh.get_instance_transform(i)])
+	var f := FileAccess.open(shot.check, FileAccess.WRITE)
+	var names := []
+	for th in things:
+		var m: Mesh = th[1]
+		var xf: Transform3D = th[2]
+		var out := PackedFloat32Array()
+		for si in m.get_surface_count():
+			var a := m.surface_get_arrays(si)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var idx = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else range(v.size())
+			for k in idx:
+				var p := xf * v[k]
+				out.append(p.x); out.append(p.y); out.append(p.z)
+		f.store_32(out.size() / 9)
+		f.store_buffer(out.to_byte_array())
+		names.append(th[0])
+	FileAccess.open(shot.check + ".json", FileAccess.WRITE).store_string(JSON.stringify(names))
+	print("dumped ", things.size(), " things")
