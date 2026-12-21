@@ -651,6 +651,12 @@ func _take_shot() -> void:
 			all.sort_custom(func(a, b): return a.dwell > b.dwell)
 			if not all.is_empty():
 				aim.x = all[0].pos.x; aim.z = all[0].pos.y
+		if shot.has("rich"):   # long numbers, a party and the frame rate: the fullest top bar there is
+			Game.s.coins = float(shot.rich)
+			Game.w.gems = 1250
+			Game.w.festa = 754.0
+			Game.tourism.rate_now = float(shot.rich) / 7
+			ui.show_fps = true
 		if shot.has("open"): ui.open(shot.open)
 		if shot.has("tab"): ui.tab = shot.tab
 		if shot.has("panel"): ui.show_panel(shot.panel)
