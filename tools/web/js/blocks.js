@@ -103,7 +103,7 @@ function buildBlocks(o) {
     if (long < 2.4) continue; const len = Math.min(long, 3.2 + R() * 3.2), at = (u, t) => point(v.d0 + w * (left + half * t), s * (off - 0.35 + (len + 0.35) * u)), [x, z] = at(0.5, 0.5); if (veils(x, z, 6)) continue;
     house(kitAt(x, z), at, len, w * half, Math.max(1, fl - 1) * FH + 0.15 + R() * 0.2, Object.assign(style(), { front: true, back: true, start: false, end: true, shop: false, balcony: R() < 0.2 })); houses++; for (let a = 0; a <= 1.001; a += 0.4 / len) for (let b = 0; b <= 1.001; b += 0.15) mark(...at(a, b));
   }
-  if (o.fill) o.fill(kitAt, o);   // gardens, markets and tables first, courtyards in what is left
+  if (o.spots) fillTown(o.spots, kitAt, o);   // gardens, markets and tables first, courtyards in what is left
   /* ---- the courtyards: paving, wells, washing lines and vines ---- */
   let yards = 0; for (let i = 0; i < 2600 && yards < 90; i++) {
     const x = MAP.x + (R() - 0.5) * 2 * MAP.a, z = (R() - 0.5) * 2 * MAP.b, d = Streets.nearest(x, z).d; if (d < 8 || d > 19 || edgeOf(x, z) > 0.93 || !free(x, z, 3, 3)) continue; const k = kitAt(x, z), t = yards++ % 4; markDisc(x, z, 1.7);

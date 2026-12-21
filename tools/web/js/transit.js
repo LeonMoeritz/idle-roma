@@ -144,7 +144,7 @@ function buildAirport(k, s) {
   for (let x = -46; x <= 16; x += 6) k.box(x, 0.12, 27, 3, 0.04, 0.36, C.white); for (const x of [-52, 22]) for (let i = 0; i < 6; i++) k.box(x, 0.12, 24.2 + i * 1.12, 2.6, 0.04, 0.5, C.white); for (let x = -52; x <= 23; x += 7.5) for (const z of [22.4, 31.6]) k.lit(-2.2, () => k.box(x, 0.04, z, 0.24, 0.24, 0.24, '#ffe9a3')); for (let x = -30; x <= 20; x += 5) k.box(x, 0.12, 15.6, 2.4, 0.04, 0.16, C.gold);
   /* terminal: longer and higher with every star */
   const W = [12, 17, 22, 27, 32, 35][s], H = [2.8, 3.1, 3.5, 3.9, 4.4, 4.8][s], gold = s >= 5, trim = gold ? C.gold : TR.green, n = Math.round(W / 1.6), N = 14;
-  k.slab(trChamfer(0, -0.5, W + 2.8, 12.8, 1.8, true, true), 0.1, 0.08, '#e9dcc2', '#c9ae86');
+  k.slab(trChamfer(0, -0.7, W + 2.8, 13.4, 1.8, true, true), 0.1, 0.08, '#e9dcc2', '#c9ae86');
   k.slab(trChamfer(0, -4.6, W + 0.6, 4.2, 1.2, true, false), 0.106, 0, '#f4e5c8');
   k.box(0, 0.1, 0, W, H, 7.4, s < 2 ? TR.stone : TR.steel); k.box(0, 0.1, 0, W + 0.1, 0.45, 7.5, s < 2 ? '#a5402f' : '#8fa3b5');
   for (let i = 0; i < n; i++) for (const z of [-3.72, 3.72]) k.lit(dusk(0.02, 0.25), () => k.box((i + 0.5) / n * W - W / 2, 0.75, z, W / n - 0.3, H - 1.5, 0.12, i % 2 ? '#5f97b0' : '#6ea6bd'));
@@ -153,6 +153,7 @@ function buildAirport(k, s) {
     k.quad([a, y, -5], [b, q, -5], [b, q, 4.8], [a, y, 4.8], gold && i % 2 ? '#ffd968' : i % 2 ? '#ffffff' : '#dfe8ee'); for (const z of [4.8, -5]) k.beam([a, y, z], [b, q, z], 0.22, trim); k.quad([a, H, 3.6], [b, H, 3.6], [b, q, 3.6], [a, y, 3.6], TR.glass); k.quad([b, H, -3.6], [a, H, -3.6], [a, y, -3.6], [b, q, -3.6], TR.glass);
   }
   k.box(0, 0.1, -4.4, 3.4, 2.4, 1.6, TR.green); k.box(0, 0.12, -5.22, 2.2, 1.9, 0.12, TR.dark); for (const x of [-W / 2 - 0.2, W / 2 + 0.2]) k.lamp(x, -6, 2.7, 0.08);
+  for (let x = 3.6; x < W / 2; x += 3.4) for (const e of [-1, 1]) { k.box(e * x, 0.1, -6.3, 1.7, 0.36, 0.6, C.travLight); k.box(e * x, 0.46, -6.3, 1.5, 0.3, 0.44, '#5f9f55'); }
   /* control tower */
   const th = 5.6 + s * 0.9, tx = -W / 2 - 4; k.cyl(tx, 0, 0.5, 0.8, 1.15, th, 9, C.white); k.cyl(tx, th * 0.5, 0.5, 1, 1.04, 0.5, 9, TR.red); k.cyl(tx, th, 0.5, 1.9, 1, 0.7, 9, TR.steel); k.lit(-1.5, () => k.cyl(tx, th + 0.7, 0.5, 2, 1.75, 1, 9, '#7fc4dc')); k.cyl(tx, th + 1.7, 0.5, 1.2, 2.1, 0.4, 9, trim); k.cyl(tx, th + 2.1, 0.5, 0.04, 0.07, 1.7, 5, TR.dark); k.lit(-2.5, () => k.ball(tx, th + 3.8, 0.5, 0.17, '#ff5a4a', { detail: 0 }));
   /* parked planes and the bridges that lead to them */
@@ -173,5 +174,5 @@ const TRANSIT = { rome: [
 TRANSIT.gastein = [{ id: 'termini', name: 'Bad Gastein Station', kind: 'train', x: -24, z: 13.5, ry: Math.PI / 2, box: [0, 7.2, 25, 7.8], tall: [3, 6, 6.6, 8, 8.4, 11, 11.6], node: 'termini', glow: '#ffd9a0', costs: [6e3, 8e4, 2e6, 8e7, 4e9, 2e11], text: 'Trains come through the tunnels from all over the Alps.', build: buildBahnhof,
   line: { x: -22.2, tracks: [0], half: 2.2, portals: [-70, 80], stop: 13.5, cross: [] } },
   /* no transport at all, but it works the same way: no income, every star makes the town more attractive */
-  { id: 'falls', name: 'Gastein Waterfall', kind: 'falls', x: FALLS.x, z: FALLS.z, ry: FALLS.ry, box: [0, 1.5, 14, 17], back: BACK, tall: [7, 7, 7.8, 8.6, 9.4, 10, 10.6], node: 'falls', glow: '#8fd8ff', costs: [0, 1500, 4e4, 1.2e6, 5e7, 2.5e9], text: 'It thunders from the mountain right through the middle of town.', build: buildFalls,
+  { id: 'falls', name: 'Gastein Waterfall', kind: 'falls', x: FALLS.x, z: FALLS.z, ry: FALLS.ry, box: [0, 1.5, 14, 17], back: BACK, tall: [11, 11, 11, 11, 11, 11, 11], node: 'falls', glow: '#8fd8ff', costs: [0, 1500, 4e4, 1.2e6, 5e7, 2.5e9], text: 'It thunders from the mountain right through the middle of town.', build: buildFalls,
     walls: (b) => b.at(0, 0, FALLS.road, FALLS_STREET, () => { for (const e of [-1, 1]) b.box(0, 0.1, e * 3.3, 8.2, 1.2, 0.34, C.white); }) }];

@@ -357,11 +357,13 @@ func look(x: float, z: float, dist: float) -> void:
 # ---- the world ----
 func open_world() -> void:
 	if globe.on: return
+	touches.clear()
 	sun.shadow_enabled = false
 	globe.show_globe(Game.city)
 
 func close_world() -> void:
 	if not globe.on or flying: return
+	touches.clear()
 	globe.hide_globe()
 	eye.current = true
 	sun.shadow_enabled = true
@@ -497,11 +499,8 @@ func _snap() -> void:
 func _slop() -> float: return maxf(8.0, minf(size().x, size().y) * 0.025)
 
 func _unhandled_input(e: InputEvent) -> void:
-	if globe.on:   # drag turns the globe
-		if e is InputEventScreenDrag: globe.drag(e.relative)
-		elif e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT and Time.get_ticks_msec() - last_touch > 1000: globe.drag(e.relative)
-		elif e is InputEventScreenTouch: last_touch = Time.get_ticks_msec()
-		elif e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE: ui.close_world()
+	if globe.on:
+		_globe_input(e)
 		return
 	if e is InputEventScreenTouch:
 		last_touch = Time.get_ticks_msec()
@@ -556,6 +555,40 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.keycode == KEY_ESCAPE: ui.close()
 		if e.keycode == KEY_Q: aim.az += PI / 4
 		if e.keycode == KEY_E: aim.az -= PI / 4
+## Drag turns the globe, two fingers or the wheel bring it closer, a tap picks a city.
+func _globe_input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch:
+		last_touch = Time.get_ticks_msec()
+		if e.pressed:
+			if touches.is_empty(): moved = 0
+			touches[e.index] = e.position
+		else:
+			if touches.size() == 1 and touches.has(e.index) and moved < _slop() and not e.canceled: ui.tap_globe(e.position)
+			touches.erase(e.index)
+	elif e is InputEventScreenDrag:
+		last_touch = Time.get_ticks_msec()
+		if not touches.has(e.index): return
+		var f: Array = touches.values()
+		var was: float = f[0].distance_to(f[1]) if f.size() > 1 else 0.0
+		touches[e.index] = e.position
+		f = touches.values()
+		moved += e.relative.length()
+		if f.size() > 1:
+			moved = 99
+			globe.closer(f[0].distance_to(f[1]) / maxf(1.0, was))
+		elif moved > _slop(): globe.drag(e.relative)
+	elif e is InputEventMouse and (e.device == InputEvent.DEVICE_ID_EMULATION or Time.get_ticks_msec() - last_touch < 1000): return
+	elif e is InputEventMouseButton:
+		if e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed: moved = 0
+			elif moved < 7: ui.tap_globe(e.position)
+		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: globe.closer(1.12)
+		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: globe.closer(1 / 1.12)
+	elif e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		moved += e.relative.length()
+		if moved >= 7: globe.drag(e.relative)
+	elif e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE: ui.close_world()
+
 func _tap(p: Vector2) -> void:
 	var from := eye.project_ray_origin(p)
 	var dir := eye.project_ray_normal(p)
@@ -731,7 +764,12 @@ func _take_shot() -> void:
 		if shot.has("open"): ui.open(shot.open)
 		if shot.has("tab"): ui.tab = shot.tab
 		if shot.has("panel"): ui.show_panel(shot.panel)
-		if shot.has("world"): ui.open_world()
+		if shot.has("world"):
+			ui.open_world()
+			if shot.has("pick"): ui.pick(shot.pick)
+			if shot.has("cities"):
+				ui.city_list = true
+				ui._refresh_world()
 		if shot.has("go") and Game.city != shot.go:
 			Game.w.openAll = true
 			ui.open_world()
