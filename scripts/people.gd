@@ -169,8 +169,17 @@ func stroll(pts: PackedVector4Array, wob: float) -> PackedVector4Array:
 		out.append(q)
 	return out
 
+## Where somebody enters or leaves town. The station and the airport join in once they are open, and are used more with every star.
+var transit_level := Callable()
+func _gate() -> String:
+	var all := Game.data.entrances as Array
+	for t in Game.data.get("transit", []):
+		all = all.filter(func(e): return e != t.node)
+		if transit_level.is_valid() and randf() < transit_level.call(t.id) * 0.06: return t.node
+	return all.pick_random()
+
 func route(h: Place, goal: String) -> PackedVector4Array:
-	var gate: String = Game.data.entrances.pick_random()
+	var gate := _gate()
 	return points(h.s.routes[goal][gate].pick_random())
 
 func reversed(a: PackedVector4Array) -> PackedVector4Array:

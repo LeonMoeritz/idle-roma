@@ -23,7 +23,7 @@ func setup(s: DirectionalLight3D, e: Environment) -> void:
 	halos.material_override = ShaderMaterial.new(); halos.material_override.shader = preload("res://shaders/halo.gdshader"); add_child(halos)
 
 ## Work out the light again after attractions have changed: looks = { id: stage }
-func refresh(looks: Dictionary, mats: Dictionary, cafes := false) -> void:
+func refresh(looks: Dictionary, mats: Dictionary, cafes := false, transit := {}) -> void:
 	var list: Array = Game.data.halos.duplicate(); var rects := []
 	var oc = patches.get("_cafes"); patches.erase("_cafes"); if oc: rects.append(oc.r)
 	if cafes:   # tables under fairy lights, once the cafe project is built
@@ -34,6 +34,11 @@ func refresh(looks: Dictionary, mats: Dictionary, cafes := false) -> void:
 		if s == 0: m.set_shader_parameter("flood", Vector4(0, 0, 0, 1)); continue
 		var c: Color = Color(Game.site(id).glow).srgb_to_linear() * float(POWER[s]); m.set_shader_parameter("flood", Vector4(c.r, c.g, c.b, maxf(5.0, st.h * 0.55)))
 		var r := Rect2i(int(st.patch[0]), int(st.patch[1]), int(st.patch[2]), int(st.patch[3])); patches[id] = {"r": r, "img": Game.res("lamps_%s_%d" % [id, s])}; rects.append(r); list.append_array(st.halos)
+	for t in Game.data.get("transit", []):   # the lamps of the station and the airport
+		if not transit.has(t.id): continue
+		var old = patches.get(t.id); patches.erase(t.id); if old: rects.append(old.r)
+		var s: int = transit[t.id] + 1; var k: Dictionary = t.looks[s]; if k.halos.is_empty(): continue
+		var r := Rect2i(int(k.patch[0]), int(k.patch[1]), int(k.patch[2]), int(k.patch[3])); patches[t.id] = {"r": r, "img": Game.res("lamps_%s_%d" % [t.id, s])}; rects.append(r); list.append_array(k.halos)
 	for r: Rect2i in rects:
 		for y in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x):

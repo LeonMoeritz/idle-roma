@@ -32,6 +32,7 @@ var traffic := Traffic.new()
 var fx := Fx.new()
 var extras := Extras.new()
 var services := Services.new()
+var transit := Transit.new()
 var globe := Globe.new()
 var flying := false
 var vip_in := 45.0              # seconds until the next famous guest
@@ -71,7 +72,7 @@ func _ready() -> void:
 	eye.projection = Camera3D.PROJECTION_FRUSTUM
 	add_child(eye)
 	_build_town()
-	for n in [night, people, traffic, fx, extras, services, globe]: add_child(n)
+	for n in [night, people, traffic, fx, extras, services, transit, globe]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	_start_camera()
@@ -90,6 +91,9 @@ func _ready() -> void:
 	people.setup()
 	traffic.setup()
 	services.setup(mat)
+	transit.main = self
+	transit.setup(mat)
+	people.transit_level = transit.level
 	fx.setup()
 	_projects()
 	ui.main = self
@@ -104,6 +108,7 @@ func _ready() -> void:
 	Game.paid.connect(_on_paid)
 	Game.built.connect(_on_built)
 	Game.improved.connect(_on_improved)
+	Game.transit_built.connect(_on_transit)
 	Game.festa_started.connect(_on_festa)
 	Game.tossed.connect(_on_tossed)
 	Game.collected.connect(_on_collected)
@@ -118,21 +123,13 @@ func mesh(model: String, parent: Node3D = self, cast := true, material: Material
 
 func _build_town() -> void:
 	for q in Game.data.statics: mesh(q.name, self, q.cast)
-	if Game.has_res("city_infill"): mesh("city_infill", self, true)
 	for q in Game.data.trees:
-		var kept: Array = []
-		for i in q.at.size() / 16:
-			var a: Array = q.at.slice(i * 16, i * 16 + 16)
-			if Game.city == "rome" and pow(pow(absf(a[12] - 2.0) / 162.0, 2.8) + pow(absf(a[14]) / 140.0, 2.8), 1.0 / 2.8) < 1.0:
-				continue   # clear meadow trees inside Rome's expanded urban skyline
-			kept.append(a)
-		if kept.is_empty(): continue
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = Game.res(q.name)
-		mm.instance_count = kept.size()
-		for i in kept.size():
-			var a: Array = kept[i]
+		mm.instance_count = q.at.size() / 16
+		for i in mm.instance_count:
+			var a: Array = q.at.slice(i * 16, i * 16 + 16)
 			mm.set_instance_transform(i, Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10])), Vector3(a[12], a[13], a[14])))
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
@@ -186,13 +183,16 @@ func _relight() -> void:
 	for id in Game.sites:
 		looks[id] = sites[id].look
 		mats[id] = sites[id].mat
-	night.refresh(looks, mats, Game.has_project("lights") or preview == 5)
+	var lit := {}
+	for id in transit.places: lit[id] = transit.places[id].look - 1
+	night.refresh(looks, mats, Game.has_project("lights") or preview == 5, lit)
 
 func set_preview(s: int) -> void:
 	preview = s
 	_projects()
 	services.reset()
 	services.refresh()
+	transit.refresh()
 	people.clear_all()
 	for id in Game.sites:
 		if refresh(id): sites[id].pop = 0
@@ -217,6 +217,20 @@ func _on_improved(id: String) -> void:
 	ui.sound("up")
 	var d: Dictionary = Game.data.services[id]
 	fx.burst(Vector3(d.x, 0.4, d.z), 40, ["#fff3dc", "#e9cfa2", Game.data.serviceLook[id].main], {"w": 8.0, "d": 6.0, "speed": 3.4, "life": 1.0, "size": 0.4, "puff": true, "g": 0.6})
+
+## The station or the airport has opened or won a star.
+func _on_transit(id: String) -> void:
+	transit.refresh(id)
+	_relight()
+	ui.sound("stage")
+	focus_transit(id)
+	var d: Dictionary = Game.transit_info(id)
+	fx.burst(Vector3(d.cx, 0.3, d.cz), 110, DUST, {"w": 20.0, "d": 20.0, "speed": 2.8, "life": 1.0, "size": 0.5, "g": 0.4, "puff": true, "up": 0.6})
+	fx.burst(Vector3(d.cx, transit.height(id) * 0.6, d.cz), 150, CONFETTI, {"w": 16.0, "d": 16.0, "speed": 11.0, "spread": 0.45, "life": 3.0, "size": 0.32, "drag": 1.1, "g": 8.0})
+
+func focus_transit(id: String) -> void:
+	var d: Dictionary = Game.transit_info(id)
+	look(d.cx, d.cz, 95.0 if tall() else 75.0)
 
 ## The famous guest has been greeted: a big tip and three gems.
 func greet_vip() -> void:
@@ -343,9 +357,10 @@ func tall() -> bool: return size().x < size().y
 func size() -> Vector2: return get_viewport().get_visible_rect().size
 
 func limit() -> void:
-	aim.x = clampf(aim.x, -68, 72)
-	aim.z = clampf(aim.z, -60, 60)
-	aim.dist = clampf(aim.dist, 26, 225)
+	var m: Dictionary = Game.data.map
+	aim.x = clampf(aim.x, m.x - m.a + 8, m.x + m.a - 8)
+	aim.z = clampf(aim.z, m.z - m.b + 6, m.z + m.b - 6)
+	aim.dist = clampf(aim.dist, 26, maxf(225, m.a * 2.3))
 
 func focus(id: String) -> void:
 	var v: Site = sites[id]
@@ -471,6 +486,10 @@ func _tap(p: Vector2) -> void:
 	if post != "":
 		ui.open_service(post)
 		return
+	var gate := transit.place_at(from, dir)
+	if gate != "":
+		ui.open_transit(gate)
+		return
 	var best := ""
 	var near := INF
 	for id in Game.sites:
@@ -502,6 +521,7 @@ func _process(real: float) -> void:
 	people.update(clock, dt)
 	traffic.update(clock, dt, night.night)
 	services.update(clock, dt)
+	transit.update(dt)
 	if not people.vip:
 		vip_in -= dt
 		if vip_in <= 0:
@@ -573,6 +593,8 @@ func _read_args() -> void:
 	preview = int(shot.get("look", "0"))
 	extras.refresh()
 	Game.coins = 1234567
+	if shot.has("transit"):
+		for t in Game.data.get("transit", []): Game.s.transit[t.id] = int(shot.transit)
 	if shot.has("open"):
 		for i in Game.sites.size(): Game.levels[Game.sites[i]] = [30, 26, 12, 10, 8, 5, 3, 1][i]
 	for k in cam:
@@ -620,13 +642,18 @@ func _simulate(steps: int) -> void:
 	var stuck := {}
 	var start := Time.get_ticks_usec()
 	var busy := 0
+	var part := [0, 0, 0]
 	for i in steps:
 		clock += 0.05
 		if shot.has("clock"): Game.tick(0.05)
 		var t0 := Time.get_ticks_usec()
 		people.update(clock, 0.05)
+		var t1 := Time.get_ticks_usec()
 		traffic.update(clock, 0.05, night.night)
+		var t2 := Time.get_ticks_usec()
 		services.update(clock, 0.05)
+		transit.update(0.05)
+		part[0] += t1 - t0; part[1] += t2 - t1; part[2] += Time.get_ticks_usec() - t2
 		busy += Time.get_ticks_usec() - t0
 		if i % 4: continue
 		var on := traffic.cars.filter(func(c): return c.pos != Vector2.INF and c.gone == 0)
@@ -657,7 +684,7 @@ func _simulate(steps: int) -> void:
 					if shot.has("where"): print("stuck ", q.state, " ", q.pos.snappedf(0.1), " held ", q.held, " hidden ", q.hidden)
 			else: stuck.erase(q)
 	for id in Game.sites: r[id] = [people.places[id].inside.size(), people.places[id].queue.size()]
-	print("simulated ", steps / 20, " s: ", r, " script per frame ", busy / maxi(1, steps), " us, total ", (Time.get_ticks_usec() - start) / 1000, " ms")
+	print("simulated ", steps / 20, " s: ", r, " script per frame ", busy / maxi(1, steps), " us (people, traffic, rest: ", part.map(func(v): return v / maxi(1, steps)), "), total ", (Time.get_ticks_usec() - start) / 1000, " ms")
 ## How far a point is from the nearest place where people may walk.
 func _off_by(p: Vector3) -> float:
 	for r in range(1, 12):

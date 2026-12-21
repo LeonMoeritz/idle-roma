@@ -1,0 +1,177 @@
+/* The town itself: ground, river, curved streets, houses and trees, in the style of CITY.theme.
+   The countryside around it is in land.js. */
+
+function buildWorld(scene) {
+  const T = CITY.theme, plan = CITY.plan(), R = rng(77), PI2 = Math.PI * 2, town = Streets.edges.filter((e) => !e.outer);
+  const inRiver = (x, z, pad = 0.9) => Math.abs(x - riverX(z)) < RIVER_HALF + pad;
+
+  /* ---- what is already taken: a fine raster, so curved and turned things can be packed closely ---- */
+  const area = MAP.a * MAP.b / 5148, G = { s: 0.5, x: Math.floor(MAP.x - MAP.a - 8), z: Math.floor(-MAP.b - 8), w: Math.ceil(MAP.a * 4 + 34), h: Math.ceil(MAP.b * 4 + 32) }, used = new Uint8Array(G.w * G.h);
+  const cell = (x, z) => { const i = Math.round((x - G.x) / G.s), j = Math.round((z - G.z) / G.s); return i < 0 || j < 0 || i >= G.w || j >= G.h ? -1 : j * G.w + i; }, mark = (x, z) => { const c = cell(x, z); if (c >= 0) used[c] = 1; };
+  const markDisc = (x, z, r) => { for (let a = -r; a <= r; a += G.s) for (let b = -r; b <= r; b += G.s) if (a * a + b * b <= r * r) mark(x + a, z + b); };
+  const overBox = (x, z, w, d, ry, fn) => { const c = Math.cos(ry), s = Math.sin(ry), nx = Math.ceil(w / 0.45), nz = Math.ceil(d / 0.45); for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) { const a = (i / nx - 0.5) * w, b = (j / nz - 0.5) * d; if (fn(x + c * a + s * b, z - s * a + c * b)) return true; } return false; };
+  const markBox = (x, z, w, d, ry) => overBox(x, z, w, d, ry, (a, b) => { mark(a, b); });
+  const free = (x, z, w, d, ry = 0) => !overBox(x, z, w, d, ry, (a, b) => !onLand(a, b, 2.4) || inRiver(a, b) || used[cell(a, b)]);
+  for (const l of LANDMARKS) {
+    markBox(l.x, l.z, l.w + 1, l.d + 1, l.ry); const [gx, gz] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); markBox(gx, gz, 7, 7, l.ry);
+  }
+  for (const t of TRANSIT[CITY.id] || []) markBox(...toWorld(t, t.box[0], t.box[1]), t.box[2] + 1, t.box[3] + 1, t.ry);
+  for (const e of Streets.edges) for (const p of e.pts) markDisc(p[0], p[1], ROAD.walk + 0.45);
+  if (PIAZZA) markDisc(PIAZZA.x, PIAZZA.z, PIAZZA.r); for (const r of RINGS) markDisc(r.x, r.z, r.r);
+  /* Things on the camera side of an attraction would hide it. */
+  const veils = (x, z, reach) => LANDMARKS.some((l) => { const c = Math.cos(l.ry), s = Math.sin(l.ry); for (let t = 0; t <= reach; t += 1) { const dx = x - 0.707 * t - l.x, dz = z - 0.707 * t - l.z; if (Math.abs(c * dx - s * dz) < l.w / 2 && Math.abs(s * dx + c * dz) < l.d / 2) return true; } return false; });
+
+  /* ---- ground ---- */
+  const g = new Kit(5); g.ao = false; g.jitter = 0;
+  const meet = (d) => { let z = 0; while (edgeOf(riverX(z + d * 0.2), z + d * 0.2) < 1) z += d * 0.2; return z; }, zN = meet(-1), zS = meet(1), zs = Array.from({ length: 37 }, (_, i) => zN + (zS - zN) * i / 36);
+  const bankE = zs.map((z) => [riverX(z) + RIVER_HALF, z]), bankW = zs.map((z) => [riverX(z) - RIVER_HALF, z]), rim0 = Array.from({ length: RIM }, (_, i) => rimPoint(i));
+  const isE = (p) => p[0] > (p[1] > 0 ? bankE.at(-1) : bankE[0])[0] + 1.4, isW = (p) => p[0] < (p[1] > 0 ? bankW.at(-1) : bankW[0])[0] - 1.4;
+  /* both outlines run with growing angle: east = from north round to south, west = from south round to north */
+  const turn = rim0.findIndex((p) => p[1] < 0 && isE(p)), order = [...rim0.slice(turn), ...rim0.slice(0, turn)];
+  for (const poly of [[...order.filter(isE), ...bankE.slice().reverse()], [...order.filter(isW), ...bankW]]) g.slab(poly, 0, 0, T.grass);
+  g.jitter = 0.03; for (const bank of [bankE, bankW]) for (let i = 0; i < bank.length - 1; i++) { const A = bank[i], B = bank[i + 1]; g.quad([A[0], 0, A[1]], [B[0], 0, B[1]], [B[0], -2.4, B[1]], [A[0], -2.4, A[1]], T.bank); }
+  g.jitter = 0;
+  const blob = (x, z, r, y, color, n = 9, flat = 0.8) => { const p = [], a0 = R() * 6; for (let j = 0; j < n; j++) { const a = a0 + j / n * PI2, q = r * (0.78 + R() * 0.4); p.push([x + Math.cos(a) * q, z + Math.sin(a) * q * flat]); } if (p.every(([a, b]) => onLand(a, b, 0.6) && !inRiver(a, b, 0.5))) g.slab(p, y, 0, color); };
+  for (let i = 0; i < 170 * area; i++) blob(MAP.x + (R() - 0.5) * (MAP.a * 2 - 2), (R() - 0.5) * (MAP.b * 2 - 2), 2 + R() * 5.5, i % 2 ? 0.008 : 0.014, T.blobs[i % 2], 10);
+
+  /* Paving spreads from the streets and thins out towards the edge of town, so the blocks have no straight sides. */
+  const reach = (x, z, dx, dz, max) => { let d = 1; while (d < max && onLand(x + dx * d, z + dz * d, 1.8) && !inRiver(x + dx * d, z + dz * d, 0.35)) d += 0.25; return Math.min(d, max); };
+  const ribbon = (pts, a, b, y, color) => { for (let i = 0; i < pts.length - 1; i++) { const P = pts[i], Q = pts[i + 1], f = (p, o) => [p[0] + p[2] * o, y, p[1] + p[3] * o], at = (o, j) => typeof o === 'function' ? o(j) : o; g.quad(f(P, at(a, i)), f(Q, at(a, i + 1)), f(Q, at(b, i + 1)), f(P, at(b, i)), color); } };
+  town.forEach((e, n) => {
+    if (!e.pave) return; const wob = (i, s) => e.pave * (0.88 + 0.16 * Math.sin(i * 0.42 + n * 2 + s) + 0.06 * Math.sin(i * 1.3 + s * 3)), lim = [1, -1].map((s) => e.pts.map((p, i) => s * reach(p[0], p[1], p[2] * s, p[3] * s, wob(i, s))));
+    ribbon(e.pts, (i) => lim[1][i], (i) => lim[0][i], 0.03, T.pave);
+  });
+  for (const c of RINGS) g.slab(arcPts(c.x, c.z, c.r - 2.6, c.r - 2.6, 0, PI2, 40).slice(0, -1), 0.034, 0, T.pave);
+  for (const l of LANDMARKS) { const P = PLOTS[l.id], big = { w: P.w + 4, d: P.d + 4, rf: P.rf + 2, rb: P.rb + 2 }; if (!l.inRing) g.slab(plotOutline(big).map(([x, z]) => toWorld(l, x, z)).map(([x, z]) => { while (inRiver(x, z, 0.3)) x += x > riverX(z) ? 0.2 : -0.2; return [x, z]; }), 0.034, 0, T.pave); }
+  /* loose flagstones and worn patches in the paving */
+  for (const e of town) if (e.pave > 5) for (const p of e.pts) for (const s of [1, -1]) { if (R() < 0.45) continue; const o = s * (3.6 + R() * (e.pave - 4.4)); blob(p[0] + p[2] * o, p[1] + p[3] * o, 0.4 + R() * 0.75, 0.04 + R() * 0.008, T.stones[Math.floor(R() * 3)], 5, 0.7); }
+
+  /* ---- streets: all pavements first, then all carriageways slightly higher, so crossings join up by themselves ---- */
+  const disc = (x, z, r, y, color) => g.slab(arcPts(x, z, r, r, 0, PI2, 20).slice(0, -1), y, 0, color), cross = Object.keys(NODES).filter((n) => Streets.deg[n] > 2);
+  for (const e of town) { ribbon(e.pts, -ROAD.walk, ROAD.walk, 0.1, T.walk); for (const s of [-1, 1]) for (let i = 0; i < e.pts.length - 1; i++) { const P = e.pts[i], Q = e.pts[i + 1], w = s * ROAD.walk; g.quad([P[0] + P[2] * w, 0.1, P[1] + P[3] * w], [Q[0] + Q[2] * w, 0.1, Q[1] + Q[3] * w], [Q[0] + Q[2] * w, 0, Q[1] + Q[3] * w], [P[0] + P[2] * w, 0, P[1] + P[3] * w], T.kerb); } }
+  for (const n of cross) disc(...NODES[n], 4.1, 0.1, T.walk);
+  for (const e of town) ribbon(e.pts, -ROAD.kerb, ROAD.kerb, 0.112, T.kerb); for (const n of cross) disc(...NODES[n], 2.95, 0.112, T.kerb);
+  for (const e of town) ribbon(e.pts, -ROAD.lane, ROAD.lane, 0.124, T.tar); for (const n of cross) disc(...NODES[n], 2.76, 0.124, T.tar);
+  const onStreet = (p, t, o, len, wid, y, color) => { const dx = p[3], dz = -p[2], x = p[0] + p[2] * o, z = p[1] + p[3] * o, a = len / 2, b = wid / 2; g.quad([x - dx * a - p[2] * b, y, z - dz * a - p[3] * b], [x + dx * a - p[2] * b, y, z + dz * a - p[3] * b], [x + dx * a + p[2] * b, y, z + dz * a + p[3] * b], [x - dx * a + p[2] * b, y, z - dz * a + p[3] * b], color); };
+  const zebras = [], zebra = (p) => { zebras.push(p); for (let i = 0; i < 5; i++) onStreet(p, 0, -1.5 + i * 0.75, 1.15, 0.4, 0.14, '#fffaf0'); };
+  for (const e of town) {
+    const n = e.pts.length, A = Streets.deg[e.a] > 2, B = Streets.deg[e.b] > 2, step = e.len / (n - 1), gap = (i) => Math.min(A ? i * step : 99, B ? (n - 1 - i) * step : 99);
+    e.pts.forEach((p, i) => {
+      if (gap(i) < 4.4) return; if (!e.ring && i % 2) onStreet(p, 0, 0, 1.05, 0.13, 0.138, '#fff3d6');
+      /* a few darker setts and lighter slabs so long stretches are not one flat colour */
+      if (R() < 0.35) onStreet(p, 0, (R() - 0.5) * 3, 0.6 + R() * 0.6, 0.4 + R() * 0.4, 0.13, T.setts[R() < 0.5 ? 0 : 1]); if (!e.bridge) for (const s of [-1, 1]) if (R() < 0.3) onStreet(p, 0, s * 2.55, 0.7, 0.75, 0.106, T.slabs[R() < 0.5 ? 0 : 1]);
+    });
+    if (e.ring) continue; for (const at of [e.cross[0], e.cross[1] && e.len - e.cross[1]]) if (at) zebra(Streets.cut(e.pts, at, 0.01)[0]);
+  }
+  for (const l of LANDMARKS) { const e = town.find((q) => q.b === l.road); if (e && Streets.deg[l.road] < 3) zebra(e.pts.at(-1)); }
+  const ground = g.mesh({ cast: false }); scene.add(ground);
+
+  /* ---- river: long strips along the current, with loose ripples instead of tiles ---- */
+  const w = new Kit(9); w.ao = false; w.glow = 0.18; w.jitter = 0;
+  const W = T.water || ['#2dabdc', '#33b6e6', C.water, C.waterLight, '#c8f1fc'], strip = [W[0], W[1], W[2], W[2], W[1], W[0]], zr = []; for (let z = -310; z <= 310; z += Math.abs(z) < 72 ? 1.5 : 4) zr.push(z);
+  for (let i = 0; i < zr.length - 1; i++) for (let j = 0; j < 6; j++) { const f = (q) => (q / 3 - 1) * RIVER_HALF, a = zr[i], b = zr[i + 1]; w.quad([riverX(a) + f(j), WATER_Y, a], [riverX(b) + f(j), WATER_Y, b], [riverX(b) + f(j + 1), WATER_Y, b], [riverX(a) + f(j + 1), WATER_Y, a], strip[j], () => -0.05); }
+  for (let i = 0; i < 260; i++) { const z = (R() - 0.5) * (i < 120 ? 128 : 340), o = (R() - 0.5) * RIVER_HALF * 1.65, l = 0.5 + R() * 0.9, h = 0.07 + R() * 0.09, P = (q, s) => [riverX(z + q) + o + s, WATER_Y + 0.12, z + q]; w.quad(P(-l, 0), P(0, h), P(l, 0), P(0, -h), i % 3 ? W[3] : W[4], () => -0.05); }
+  scene.add(w.mesh({ cast: false }));
+
+  /* ---- city ---- */
+  const k = new Kit(21), len = RIVER_HALF * 2 + 2.8, open = RIVER_HALF * 2 + 0.5;   // railings leave the corners open for the quay pavements
+  const nearBridge = (x, z) => BRIDGES.some((b) => { const dx = x - b.x, dz = z - b.z; return Math.abs(Math.sin(b.ry) * dx + Math.cos(b.ry) * dz) < 3.6 && Math.hypot(dx, dz) < RIVER_HALF + 4.4; });
+  for (const [bank, d] of [[bankE, 0.06], [bankW, -0.06]]) for (let i = 0; i < bank.length - 1; i++) for (let q = 0; q < 2; q++) { const za = bank[i][1] + (bank[i + 1][1] - bank[i][1]) * q / 2, zb = bank[i][1] + (bank[i + 1][1] - bank[i][1]) * (q + 1) / 2, t = (z) => bank[i][0] + (bank[i + 1][0] - bank[i][0]) * (z - bank[i][1]) / (bank[i + 1][1] - bank[i][1]) + d; if (nearBridge(t(za), za) || nearBridge(t(zb), zb)) continue; rim(k, [[t(za), za], [t(zb), zb]], 0, 0.5, 0.45, T.wall); }
+  BRIDGES.forEach((b, n) => k.at(b.x, 0, b.z, b.ry, () => {
+    k.box(0, -0.42, 0, len, 0.48, 6.8, T.wall); const spans = len > 14 ? 4 : 3, sp = len / spans;
+    for (const d of [-1, 1]) { for (let i = 0; i < spans; i++) k.arch((i - (spans - 1) / 2) * sp, -2.3, d * 3.2, sp, 2, 0.5, sp * 0.68, 1.75, T.bank); if (T.rail) T.rail(k, d, open); else k.rail(-open / 2, d * 3.2, open / 2, d * 3.2, 0.06, 0.5, C.marble, { gap: 0.6 }); } T.bridge(k, n, open);
+  }));
+  /* city gates where visitors and traffic arrive, each turned to face its street */
+  for (const id in NODES) if (id.startsWith('gate')) {
+    const e = town.find((q) => q.a === id || q.b === id), p = e.a === id ? e.pts[0] : e.pts.at(-1); markDisc(p[0], p[1], 7.4); k.at(p[0], 0, p[1], Math.atan2(p[3], -p[2]), () => T.gate(k));
+  }
+  /* a round garden with a fountain in the middle of the roundabout */
+  if (PIAZZA) k.at(PIAZZA.x, 0, PIAZZA.z, 0, () => {
+    k.cyl(0, 0, 0, 3.75, 3.85, 0.3, 20, T.wall); k.cyl(0, 0.05, 0, 3.5, 3.5, 0.32, 20, C.grass); k.cyl(0, 0.3, 0, 2, 2.1, 0.5, 14, T.bank); pool(k, 0, 0, 1.8, 1.8, 0, PI2, 0.83, 14, 2); rim(k, arcPts(0, 0, 1.95, 1.95, 0, PI2, 14), 0.5, 0.45, 0.26, C.marble);
+    T.centre(k); k.wave(0.02, () => ringDo(22, 2.8, 2.8, (x, z, r, i) => k.ball(x, 0.55, z, 0.3, (T.flowers || [C.pink, C.white, C.gold, '#ff4f88'])[i % 4], { detail: 0 })));
+  });
+  /* a park with a pond and a pavilion */
+  if (plan.park) {
+    const [px, pz] = plan.park; markDisc(px, pz, 9.5); pool(k, px, pz, 6, 4, 0, PI2, 0.22, 18, 5); rim(k, arcPts(px, pz, 6.2, 4.2, 0, PI2, 18), 0, 0.34, 0.6, T.wall);
+    k.at(px, 0, pz, 0, () => { k.cyl(0, 0, 0, 1.6, 1.8, 0.45, 8, C.grassDark); T.pavilion(k); });
+    for (let i = 0; i < 11; i++) { const a = i / 11 * PI2 + 0.2, q = i % 2 ? 1 : 1.12; T.parkTree(k, px + Math.cos(a) * 9 * q, pz + Math.sin(a) * 6.8 * q, i, 0.85 + R() * 0.3); }
+    for (const a of [0.9, 2.2, 3.9]) k.bench(px + Math.cos(a) * 7.4, pz + Math.sin(a) * 5.4, Math.atan2(-Math.cos(a), -Math.sin(a)), 0);
+  }
+  if (T.dress) T.dress(k, { free, markDisc, markBox, R, veils });
+
+  /* Keep room for food carts by the queues and cafe tables along the streets. */
+  const carts = [], cafes = [], homes = [], extraKits = [], transit = []; let houses = 0;
+  for (const l of LANDMARKS) for (const o of [4.2, -4.2, 5.6, -5.6, 7, -7]) { if (Math.abs(o + l.exit) < 2.3) continue; /* not in front of the exit */ const [x, z] = toWorld(l, l.gate[0] + l.q[0] * 2.4 + l.q[1] * o, l.gate[1] + l.q[1] * 2.4 + l.q[0] * o); if (Streets.nearest(x, z).d < 4.1 || !onLand(x, z, 3) || inRiver(x, z, 1.5) || LANDMARKS.some((m) => Math.hypot(m.x - x, m.z - z) < m.d / 2 - 1)) continue; carts.push([x, z, l.ry]); markDisc(x, z, 1.5); break; }
+  /* fire brigade, police, hospital and street cleaning get their places before the houses do (models in services.js) */
+  const stations = placeStations(free, markBox, veils, zebras), atDoor = (x, z) => stations.some((q) => { const dx = x - q.x, dz = z - q.z, c = Math.cos(q.ry), s = Math.sin(q.ry); return Math.abs(c * dx - s * dz - STATION.door) < 1.9 && s * dx + c * dz > 0; });
+  for (const e of town) if (e.pave >= 8 && !e.ring) for (let i = 9; i < e.pts.length - 6; i += 15) for (const s of [1, -1]) { const p = e.pts[i], x = p[0] + p[2] * 4.6 * s, z = p[1] + p[3] * 4.6 * s; if (cafes.length < 14 && free(x, z, 2.4, 2.4)) { cafes.push([x, z]); markDisc(x, z, 1.4); break; } }
+
+  /* houses: rows along both sides of every street, turned to face it, then a second row behind */
+  if (T.blocks) { const b = buildBlocks({ R, town, used, cell, mark, markDisc, markBox, inRiver, free, veils, atDoor }); houses = b.houses; homes.push(...b.homes); extraKits.push(...b.kits); }
+  /* height of the finished roof above a spot: the house is the last thing added to the model */
+  const roofAt = (from, x, z) => { const P = k.pos; let best = 0; for (let i = from; i < P.length; i += 9) { const ax = P[i], az = P[i + 2], bx = P[i + 3] - ax, bz = P[i + 5] - az, cx = P[i + 6] - ax, cz = P[i + 8] - az, D = bx * cz - cx * bz; if (Math.abs(D) < 1e-6) continue; const u = ((x - ax) * cz - cx * (z - az)) / D, v = (bx * (z - az) - (x - ax) * bz) / D; if (u < 0 || v < 0 || u + v > 1) continue; best = Math.max(best, P[i + 1] + u * (P[i + 4] - P[i + 1]) + v * (P[i + 7] - P[i + 1])); } return best; };
+  const put = (x, z, w1, d1, ry, where) => {
+    if (!free(x, z, w1 + 0.5, d1 + 0.5, ry) || veils(x, z, 7)) return false;
+    /* houses between the camera and their street stay low, so the traffic behind them can be seen */
+    const shy = Math.sin(ry) + Math.cos(ry) < -0.4, fl = shy ? (R() < 0.35 ? 1 : 2) : T.floors(R, Math.hypot(x - MAP.x - 8, z) < 46), from = k.pos.length; k.at(x, 0, z, ry, () => T.house(k, R, w1, d1, fl)); markBox(x, z, w1 + 0.9, d1 + 0.9, ry); houses++;
+    if (where) { const c = Math.cos(ry), s = Math.sin(ry), roof = [[0, 0], [-0.2, 0.12], [0.22, -0.1], [0.08, 0.22]].map(([a, b]) => { const u = x + c * a * w1 + s * b * d1, v = z - s * a * w1 + c * b * d1; return [u, roofAt(from, u, v), v]; }); homes.push({ x, z, ry, w: w1, d: d1, roof, h: roof[0][1], e: where[0], i: where[1], s: where[2] }); } return true;
+  };
+  const row = (extra, chance) => { for (const e of town) { if (e.bridge || e.ring === 'piazza') continue; for (const s of [1, -1]) { if (e.ring && s < 0) continue; for (let i = 2; i < e.pts.length - 2;) { const p = e.pts[i], w1 = 3.5 + R() * 2.1, d1 = 3.5 + R() * 1.1, o = s * (ROAD.walk + 1 + extra + d1 / 2), ok = R() < chance && houses < T.houseMax && put(p[0] + p[2] * o, p[1] + p[3] * o, w1, d1, Math.atan2(-p[2] * s, -p[3] * s), extra ? null : [e, i, s]); i += ok ? Math.ceil((w1 + 0.5 + (R() < 0.25 ? 2.5 : 0)) / 1.2) : 1; } } } };
+  if (!T.blocks) { row(0, 0.75); row(5.4, 0.6); }
+  if (!T.blocks) for (let i = 0; i < 1500 && houses < T.houseMax; i++) { const x = MAP.x + (R() - 0.5) * 150, z = (R() - 0.5) * 126, n = Streets.nearest(x, z); if (n.d > 17) continue; put(x, z, 3.4 + R() * 1.4, 3.4 + R(), Math.atan2(n.x - x, n.z - z)); }
+
+  /* street lamps stand clear of the trees; they are there from the first day and light up at dusk */
+  const lamps = []; for (const e of town) if (!e.bridge) for (let i = 5, s = 1; i < e.pts.length - 4; i += 9, s = -s) { const p = e.pts[i], x = p[0] + p[2] * 3.3 * s, z = p[1] + p[3] * 3.3 * s; if (!LANDMARKS.some((l) => { const [a, b] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); return Math.hypot(a - x, b - z) < 3.4; }) && !atDoor(x, z)) lamps.push([x, z]); }
+
+  /* trees fill whatever is left, kept low where they would hide an attraction from the camera */
+  for (let i = 0; i < 1500 * area; i++) { const x = MAP.x + (R() - 0.5) * 2 * MAP.a, z = (R() - 0.5) * 2 * MAP.b, q = R(), s = 0.75 + R() * 0.45; if (!free(x, z, 1.8, 1.8)) continue; if (veils(x, z, 6)) { if (q < 0.5) { k.bush(x, z, s * 1.1, 0.02, q < 0.12 ? C.pink : null); markDisc(x, z, 1.7); } continue; } T.tree(k, x, z, q, s); markDisc(x, z, 1.4); }
+  const lamp0 = new Kit(62); for (const [x, z] of lamps) T.lamp ? T.lamp(lamp0, x, z) : lamp0.lamp(x, z); const lampMesh = lamp0.mesh(); scene.add(lampMesh);
+  const build = k.mesh(), solid = [build, lampMesh], glows = [...k.glows, ...lamp0.glows]; scene.add(build);
+  for (const q of extraKits) { const m = q.mesh(); solid.push(m); scene.add(m); glows.push(...q.glows); }
+
+  /* Queues: a red carpet from the entry gate towards the street, with ropes on both sides and a ticket booth. */
+  const carpets = {};
+  for (const l of LANDMARKS) {
+    const q = new Kit(3), [gx, gz] = toWorld(l, l.gate[0], l.gate[1]), [ex, ez] = toWorld(l, l.gate[0] + l.q[0], l.gate[1] + l.q[1]), end = Streets.nearest(gx + (ex - gx) * 4.8, gz + (ez - gz) * 4.8); q.ao = false;
+    const n = end.d > 2.7 ? 2 : 1, long = n * 1.6 + 0.8, b = Math.sign(l.exit) * 1.95;   // shorter where the street is close, so people can get round the ropes
+    q.at(gx, 0.1, gz, Math.atan2(ex - gx, ez - gz), () => {
+      q.box(0, 0, long / 2, 2, 0.05, long, C.redDark); for (let i = 0; i < Math.round(long); i++) q.box(0, 0.02, 0.5 + i, 1.7, 0.05, 0.5, i % 2 ? '#ff5a52' : C.red);
+      for (const d of [-1.15, 1.15]) { for (let i = 0; i <= n; i++) { q.cyl(d, 0, 0.8 + i * 1.6, 0.05, 0.14, 0.85, 6, C.gold); q.ball(d, 0.9, 0.8 + i * 1.6, 0.1, C.gold, { detail: 0 }); } for (let i = 0; i < n; i++) q.box(d, 0.62, 1.6 + i * 1.6, 0.07, 0.07, 1.6, C.red); q.box(d, 0.62, 0.36, 0.07, 0.07, 0.88, C.red); }
+      q.box(b, 0, 1.5, 1.1, 1.5, 1.1, C.cream); q.box(b, 0.8, 2.06, 0.8, 0.5, 0.05, C.dark); q.hip(b, 1.5, 1.5, 1.6, 0.5, 1.6, C.red); q.box(b, 0.6, 2.1, 1, 0.1, 0.25, C.wood);
+    });
+    const m = q.mesh(); scene.add(m); carpets[l.id] = m; solid.push(m);
+  }
+  /* walkers keep out of the stations, which can be rebuilt at any time: a plain block stands in for them */
+  if (stations.length) { const b = new Kit(8); for (const q of stations) b.at(q.x, 0, q.z, q.ry, () => b.box(0, 0.1, 0, STATION.w - 0.1, 2.4, 5.9, C.white)); solid.push(b.mesh()); }
+  /* the railway is always there; station and airport are drawn half way up here, the exporter takes every look */
+  if (TRANSIT[CITY.id]) { const r = new Kit(91), [t] = TRANSIT[CITY.id]; r.ao = false; r.at(t.x, 0, t.z, t.ry, () => buildRails(r)); scene.add(r.mesh({ cast: false })); for (const q of TRANSIT[CITY.id]) { const m = new Kit(92); m.at(q.x, 0, q.z, q.ry, () => q.build(m, 3)); const o = m.mesh(); o.userData.transit = q.id; transit.push(o); scene.add(o); } }
+  const land = buildLand(scene);
+
+  /* ---- city projects: hidden until bought ---- */
+  const group = {}, add = (id, mesh) => { (group[id] = group[id] || new THREE.Group()).add(mesh); return mesh; };
+  const gk = new Kit(61); carts.forEach(([x, z, r], i) => gk.at(x, 0.1, z, r, (q) => { q.box(0, 0.35, 0, 1.6, 0.75, 0.9, [C.pink, '#7fd6c2', C.cream][i % 3]); q.box(0, 1.1, 0, 1.7, 0.1, 1, C.white); for (const d of [-0.5, 0.5]) q.cyl(d, 0.3, 0.5, 0.3, 0.3, 0.08, 10, C.iron, { rx: Math.PI / 2 }); q.cyl(0, 1.1, 0, 0.05, 0.05, 1.5, 5, C.woodDark); for (let j = 0; j < 8; j++) { const a = j / 8 * 6.2832, b = (j + 1) / 8 * 6.2832; q.raw([0, 3, 0, Math.cos(a) * 1.3, 2.45, Math.sin(a) * 1.3, Math.cos(b) * 1.3, 2.45, Math.sin(b) * 1.3], j % 2 ? C.white : [C.pink, '#35b89a', C.red][i % 3]); } for (const [d, cc] of [[-0.45, C.pink], [0, '#fff0c2'], [0.45, '#8ee0b0']]) { q.cyl(d, 1.2, 0.2, 0.14, 0.02, 0.3, 6, C.ochre); q.ball(d, 1.55, 0.2, 0.17, cc, { detail: 0 }); } })); solid.push(add('gelato', gk.mesh()));
+
+  /* cafe tables under a square of fairy lights */
+  const lk = new Kit(62);
+  cafes.forEach(([x, z], i) => { const c4 = [[-1.15, -1.15], [1.15, -1.15], [1.15, 1.15], [-1.15, 1.15]]; lk.mark(x, 2.3, z, '#ffab52', 1.25); c4.forEach(([a, b], j) => { const [c, e] = c4[(j + 1) % 4]; lk.cyl(x + a, 0.05, z + b, 0.04, 0.05, 2.75, 5, C.woodDark); lk.lit(-2.3, () => { for (let q = 0; q < 5; q++) { const u = (q + 0.5) / 5; lk.ball(x + a + (c - a) * u, 2.76 - Math.sin(u * Math.PI) * 0.3, z + b + (e - b) * u, 0.075, ['#ffe9ae', '#ffd27a', '#fff6dc'][q % 3], { detail: 0 }); } }); }); lk.cyl(x, 0.05, z, 0.06, 0.2, 0.8, 6, C.iron); lk.cyl(x, 0.85, z, 0.5, 0.5, 0.06, 10, C.white); lk.cyl(x, 0.9, z, 0.04, 0.04, 1.5, 5, C.woodDark); lk.cyl(x, 2.2, z, 0.05, 1.2, 0.55, 8, i % 2 ? C.red : C.cream); for (let j = 0; j < 3; j++) lk.at(x, 0, z, i + j * 2.1, () => { lk.box(0, 0.05, 0.9, 0.4, 0.45, 0.4, C.ochre); lk.box(0, 0.5, 1.08, 0.4, 0.5, 0.08, C.ochre); }); });
+  solid.push(add('lights', lk.mesh()));
+  const boats = [0, 1].map((i) => { const q = new Kit(65 + i); if (T.boat) T.boat(q, i); else { q.box(0, 0, 0, 2, 0.7, 5, C.white, { taper: 1.15 }); q.cyl(0, 0, 2.9, 1.15, 1, 0.7, 4, C.white, { ry: 0 }); q.box(0, 0.7, 0, 2.1, 0.1, 5.2, i ? C.gold : C.red); q.box(0, 1.9, -0.3, 2.2, 0.12, 3.8, i ? C.gold : C.red); for (const x of [-0.95, 0.95]) for (const z of [-2, 1.4]) q.cyl(x, 0.7, z, 0.05, 0.05, 1.25, 5, C.woodDark); for (let j = 0; j < 6; j++) { const x = j % 2 ? 0.5 : -0.5, z = -1.6 + Math.floor(j / 2) * 1.2; q.box(x, 0.75, z, 0.36, 0.5, 0.26, [C.blue, C.pink, C.gold][j % 3]); q.ball(x, 1.45, z, 0.2, '#f3c39b'); } q.flag(0, 0.7, -2.4, 1.9, '#2f9e57', { w: 0.8, fh: 0.45, stripe: C.white, ry: Math.PI / 2 }); } return add('boats', q.mesh()); });
+  const balloons = (plan.balloons || [[62, 20, -24], [-14, 22, -34], [24, 21, 54]]).map(([x, y, z], i) => { const col = [C.red, C.purple, '#2f9e57'][i], q = new Kit(70 + i); q.glow = -1.5; for (let j = 0; j < 12; j++) { const a = j / 12 * 6.2832, b = (j + 1) / 12 * 6.2832, P = (t, u) => [Math.cos(t) * Math.sin(u) * 2.5, 4.6 + Math.cos(u) * 2.6, Math.sin(t) * Math.sin(u) * 2.5]; for (let m = 0; m < 6; m++) { const u = m / 7 * Math.PI, v = (m + 1) / 7 * Math.PI; q.quad(P(a, u), P(b, u), P(b, v), P(a, v), j % 2 ? col : C.gold); } } q.glow = 0; q.box(0, 0.2, 0, 1.2, 0.9, 1.2, C.wood); for (const a of [-0.5, 0.5]) for (const b of [-0.5, 0.5]) q.cyl(a, 1.1, b, 0.03, 0.03, 1.4, 4, C.woodDark); const m = add('balloon', q.mesh()); m.position.set(x, y, z); m.userData = { x, y, z, i }; return m; });
+  for (const id in group) { group[id].visible = false; scene.add(group[id]); }
+
+  return {
+    carpets, transit, houses, homes, stations, lamps, ground, land, free, glows, cafeGlows: lk.glows,
+    /* for the walking map: crossings as [x, z, nx, nz] and everything that stands in the streets */
+    zebras, solid, group,
+    show(id, on) { if (group[id]) group[id].visible = on; },
+    update(t, dist, eye) {
+      /* anything flying shrinks away before it gets in front of the camera, where it would be cut open */
+      const room = (m) => Math.max(0.001, smooth(0.33, 0.56, m.position.distanceTo(eye) / dist)); land.update(t, dist, room);
+      if (group.boats.visible) boats.forEach((m, i) => { /* each boat shuttles on its own stretch, since the bridges are too low to pass under */
+        const [mid, half, w] = plan.boats[1 - i], z = mid + half * Math.sin(t * w), turn = Math.min(1, Math.max(0, Math.cos(t * w) * 2.5 + 0.5));
+        m.position.set(riverX(z), WATER_Y - 0.2 + Math.sin(t * 2 + i) * 0.05, z); m.rotation.y = riverTilt(z) + Math.PI * (1 - turn);
+      });
+      if (group.balloon.visible) for (const m of balloons) { const u = m.userData; m.position.set(u.x + Math.sin(t * 0.1 + u.i * 2) * 5, u.y + Math.sin(t * 0.5 + u.i) * 0.7, u.z + Math.cos(t * 0.08 + u.i) * 4); m.rotation.y = t * 0.1; m.scale.setScalar(room(m)); }
+    }
+  };
+}

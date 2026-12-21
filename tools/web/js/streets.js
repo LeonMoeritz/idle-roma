@@ -1,0 +1,80 @@
+/* Street plans. Every city lists nodes and curved streets; cars and people both follow the
+   curves worked out here. Each gate also gets a country road that runs off into the landscape. */
+
+/* Half widths: edge of the pavement, kerb, edge of the carriageway; off = middle of a lane. */
+const ROAD = { walk: 3, kerb: 2.1, lane: 1.92, off: 0.95 };
+const WATER_Y = -0.85;
+
+/* The plan in use. The town is a rounded blob (superellipse) cut by a winding river. */
+let MAP, RIVER, RIVER_HALF, BRIDGES, NODES, STREETS, ENTRANCES, BUS_ROUTE, RINGS, PIAZZA, TAILS, Streets;
+const edgeOf = (x, z) => ((Math.abs(x - MAP.x) / MAP.a) ** MAP.p + (Math.abs(z - MAP.z) / MAP.b) ** MAP.p) ** (1 / MAP.p);   // 1 = the edge of town
+const onLand = (x, z, m = 0) => (Math.abs(x - MAP.x) / (MAP.a - m)) ** MAP.p + (Math.abs(z - MAP.z) / (MAP.b - m)) ** MAP.p < 1;
+const riverX = (z) => RIVER.x + RIVER.amp * Math.sin(RIVER.freq * (z + RIVER.phase));
+const riverTilt = (z) => Math.atan(RIVER.amp * RIVER.freq * Math.cos(RIVER.freq * (z + RIVER.phase)));
+
+/* Handy points for writing a plan. */
+const ringAt = (c, deg) => [c.x + c.r * Math.cos(deg * Math.PI / 180), c.z + c.r * Math.sin(deg * Math.PI / 180)];
+function riverPoints(r, zs) {
+  const X = (z) => r.x + r.amp * Math.sin(r.freq * (z + r.phase)), T = (z) => Math.atan(r.amp * r.freq * Math.cos(r.freq * (z + r.phase))), reach = r.half + 3.2;
+  const bridges = zs.map((z) => ({ x: X(z), z, ry: T(z) }));
+  return { bridges, west: (z) => [X(z) - r.half - 3.8, z], east: (z) => [X(z) + r.half + 3.7, z], end: (i, side) => { const b = bridges[i]; return [b.x + Math.cos(b.ry) * reach * side, b.z - Math.sin(b.ry) * reach * side]; } };
+}
+
+/* p: { map?, river, bridges, piazza, rings, nodes, streets, entrances, bus } */
+function usePlan(p) {
+  MAP = p.map || { x: 2, z: 0, a: 78, b: 66, p: 2.8 }; RIVER = p.river; RIVER_HALF = p.river.half; BRIDGES = p.bridges; PIAZZA = p.piazza; RINGS = p.rings || []; NODES = Object.assign({}, p.nodes); STREETS = p.streets.slice(); ENTRANCES = p.entrances; BUS_ROUTE = p.bus; TAILS = [];
+  /* country roads */
+  for (const id of Object.keys(p.nodes)) if (id.startsWith('gate')) {
+    const s = p.streets.find((q) => q.pts[0] === id || q.pts.at(-1) === id), n = s.pts[0] === id ? s.pts[1] : s.pts.at(-2), from = typeof n === 'string' ? NODES[n] : n, g = NODES[id];
+    const dir = Math.atan2(g[1] - from[1], g[0] - from[0]), rad = Math.atan2(g[1] - MAP.z, g[0] - MAP.x); let q = rad - dir; q = Math.atan2(Math.sin(q), Math.cos(q));
+    const bank = Math.sign(g[0] - riverX(g[1])), pts = [id], bend = (id.length * 1.7 + g[0] * 0.13 + g[1] * 0.07) % 6.28; let [x, z] = g;
+    [[13, 0.15], [22, 0.75], [26, 1], [40, 1], [48, 1], [60, 1], [70, 1]].forEach(([l, k], i) => { const a = dir + q * k + Math.sin(bend + i * 1.4) * (i > 1 ? 0.26 : 0.08); x += Math.cos(a) * l; z += Math.sin(a) * l; const clear = RIVER_HALF + 7 + i * 3.5; if ((x - riverX(z)) * bank < clear) x = riverX(z) + bank * clear; /* stay on this side of the river */ if (i === 2) { NODES['far' + id] = [x, z]; pts.push('far' + id); } else pts.push([x, z]); });
+    STREETS.push({ name: 'Country road', pave: 0, outer: true, pts });
+  }
+  Streets = makeStreets();
+}
+
+/* Turns the plan into edges between nodes. Every sample is [x, z, rx, rz], where r points to
+   the right-hand side of the travel direction a > b. Rings are one-way, centre on the driver's left. */
+function makeStreets() {
+  const STEP = 1.2, edges = [], deg = {}, find = {};
+  const add = (a, b, dense, o) => {
+    const cum = [0]; for (let i = 1; i < dense.length; i++) cum.push(cum[i - 1] + Math.hypot(dense[i][0] - dense[i - 1][0], dense[i][1] - dense[i - 1][1]));
+    const e = Object.assign({ a, b, len: cum.at(-1) }, o), n = Math.max(2, Math.round(e.len / STEP)); e.pts = [];
+    for (let i = 0, j = 0; i <= n; i++) { const d = e.len * i / n; while (j < dense.length - 2 && cum[j + 1] < d) j++; const t = Math.min(1, (d - cum[j]) / (cum[j + 1] - cum[j] || 1)); e.pts.push(dense[j].map((v, q) => v + (dense[j + 1][q] - v) * t)); }
+    edges.push(e); deg[a] = (deg[a] || 0) + 1; deg[b] = (deg[b] || 0) + 1; find[a + '>' + b] = { e, pts: e.pts }; find[b + '>' + a] = { e, back: true, pts: e.pts.slice().reverse().map((p) => [p[0], p[1], -p[2], -p[3]]) };
+  };
+  for (const s of STREETS) {
+    const o = { street: s.name, pave: s.pave, ring: s.ring || null, bridge: !!s.bridge, oneway: !!s.ring, outer: !!s.outer };
+    if (s.ring) {
+      s.pts.forEach((a, i) => {
+        const b = s.pts[(i + 1) % s.pts.length], ang = (n) => Math.atan2(NODES[n][1] - s.c.z, NODES[n][0] - s.c.x), t0 = ang(a); let t1 = ang(b); while (t1 >= t0) t1 -= Math.PI * 2;
+        const d = []; for (let q = 0; q <= 40; q++) { const t = t0 + (t1 - t0) * q / 40; d.push([s.c.x + Math.cos(t) * s.c.r, s.c.z + Math.sin(t) * s.c.r, Math.cos(t), Math.sin(t)]); } add(a, b, d, o);
+      }); continue;
+    }
+    const ctl = s.pts.map((p) => typeof p === 'string' ? NODES[p] : p), v = ctl.map((p) => new THREE.Vector3(p[0], 0, p[1])), c = v.length > 2 ? new THREE.CatmullRomCurve3(v, false, 'centripetal') : new THREE.LineCurve3(v[0], v[1]);
+    const N = ctl.length - 1, SUB = 24, dense = []; for (let i = 0; i <= N * SUB; i++) { const p = c.getPoint(i / (N * SUB)); dense.push([p.x, p.z, 0, 0]); }
+    dense.forEach((p, i) => { const q = dense[Math.max(0, i - 1)], r = dense[Math.min(dense.length - 1, i + 1)], l = Math.hypot(r[0] - q[0], r[1] - q[1]) || 1; p[2] = -(r[1] - q[1]) / l; p[3] = (r[0] - q[0]) / l; });
+    let from = 0; s.pts.forEach((p, i) => { if (!i || typeof p !== 'string') return; add(s.pts[from], p, dense.slice(from * SUB, i * SUB + 1), o); from = i; });
+    if (s.outer) TAILS.push(dense.slice(from * SUB).filter((p, i) => i % 3 === 0));
+  }
+  /* Cut t0 off the start and t1 off the end. */
+  const cut = (pts, t0, t1) => {
+    const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const L = cum.at(-1), at = (d) => { let j = 0; while (j < pts.length - 2 && cum[j + 1] < d) j++; const t = (d - cum[j]) / (cum[j + 1] - cum[j] || 1); return pts[j].map((v, q) => v + (pts[j + 1][q] - v) * t); };
+    if (t0 + t1 > L - 0.4) { const m = L / 2; t0 = m - 0.2; t1 = m - 0.2; }
+    return [at(t0), ...pts.filter((p, i) => cum[i] > t0 + 0.15 && cum[i] < L - t1 - 0.15), at(L - t1)];
+  };
+  const link = (a, b) => find[a + '>' + b];
+  /* Crossings at junctions: e.cross = how far from either end of a street, or 0. Where streets meet at a sharp
+     angle they move back until both ends lie on a pavement instead of in the other street. */
+  const town = edges.filter((e) => !e.outer);
+  for (const e of town) e.cross = [e.a, e.b].map((n, end) => {
+    if (e.ring || deg[n] < 3 || e.len < 9) return 0;
+    for (let at = 2.95; at < Math.min(11, e.len / 2 - 0.8); at += 0.15) { const p = cut(e.pts, end ? e.len - at : at, 0.01)[0]; if ([-1, 1].every((s) => { const x = p[0] + p[2] * 2.6 * s, z = p[1] + p[3] * 2.6 * s; return town.every((q) => q === e || q.pts.every((o) => Math.hypot(o[0] - x, o[1] - z) > 2.45)) && Math.hypot(NODES[n][0] - x, NODES[n][1] - z) > 3.1; })) return at; }
+    return 2.95;
+  });
+  /* Nearest point on any street: distance and the direction towards it. */
+  const nearest = (x, z) => { let best = 1e9, hit = null; for (const e of edges) for (const p of e.pts) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < best) { best = d; hit = p; } } return { d: best, x: hit[0], z: hit[1] }; };
+  return { edges, deg, link, cut, nearest };
+}

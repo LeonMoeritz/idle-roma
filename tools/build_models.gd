@@ -41,6 +41,10 @@ func _init() -> void:
 			for s in range(1, data.sites[id].stages.size()):
 				var p: Array = data.sites[id].stages[s].patch
 				_lamps(from + "lamps_%s_%d.f32" % [id, s], to + "lamps_%s_%d.res" % [id, s], int(p[2]), int(p[3]))
+		for q in data.get("transit", []):
+			for s in q.looks.size():
+				var p: Array = q.looks[s].patch
+				_lamps(from + "lamps_%s_%d.f32" % [q.id, s], to + "lamps_%s_%d.res" % [q.id, s], int(p[2]), int(p[3]))
 		print(city, " built")
 	print("models built")
 	quit()
