@@ -48,8 +48,8 @@ var flames := []
 var clock := 0.0
 var save_in := 5.0
 # camera: where it looks, how far away, turned how far; t... = where it is going
-var cam := {"x": 20.0, "z": -20.0, "dist": 96.0, "az": PI / 4, "lift": 0.0, "side": 0.0}
-var aim := {"x": 18.0, "z": -21.0, "dist": 68.0, "az": PI / 4, "lift": 0.0, "side": 0.0}
+var cam := {"x": 20.0, "z": -20.0, "dist": 96.0, "az": PI / 4, "lift": 0.0, "side": 0.0, "y": 0.0}
+var aim := {"x": 18.0, "z": -21.0, "dist": 68.0, "az": PI / 4, "lift": 0.0, "side": 0.0, "y": 0.0}
 var touches := {}
 var moved := 0.0
 var shot := {}
@@ -139,6 +139,11 @@ func mesh(model: String, parent: Node3D = self, cast := true, material: Material
 	return m
 
 func _build_town() -> void:
+	# hills: shaders lift everything they draw, so nothing may be hidden just because it seems out of the picture
+	var hills: Image = Game.res("hills")
+	Game.hills = hills.get_data().to_float32_array()
+	RenderingServer.global_shader_parameter_set("g_hills", ImageTexture.create_from_image(hills))
+	get_tree().node_added.connect(func(n): if n is GeometryInstance3D: n.extra_cull_margin = 40)
 	for q in Game.data.statics:
 		if Game.res(q.name).get_surface_count(): mesh(q.name, self, q.cast)
 	# Around the centre lies the rest of the city: simple houses that dissolve into the haze (see tools/outskirts.py).
@@ -146,6 +151,7 @@ func _build_town() -> void:
 	mesh("around_ground", self, false)
 	var tinted := ShaderMaterial.new()
 	tinted.shader = preload("res://shaders/tinted.gdshader")
+	tinted.set_shader_parameter("level", 1.0)
 	var roofs: Array = Game.data.around.roofs.map(func(c): return Color(c).srgb_to_linear())
 	for name in Game.data.around.houses:
 		var q: Array = Game.data.around.houses[name]
@@ -430,7 +436,7 @@ func limit() -> void:
 
 func focus(id: String) -> void:
 	var v: Site = sites[id]
-	var back := maxf(0, height(id) - 10) / 2 / tan(TILT)
+	var back := maxf(0, height(id) - 10) / 2 / tan(tilt(aim.dist))
 	aim.x = v.s.x - sin(aim.az) * back
 	aim.z = v.s.z - cos(aim.az) * back
 	aim.dist = minf(aim.dist, (maxf(maxf(v.s.w, v.s.d), height(id) * 1.05) + 14) * (2.1 if tall() else 1.75))
@@ -438,11 +444,15 @@ func focus(id: String) -> void:
 
 func fov() -> float: return deg_to_rad(34 if tall() else 28)
 
+## Closer to the ground the camera looks more to the side: hills and fronts stand out.
+func tilt(dist: float = cam.dist) -> float: return TILT - 0.2 * (1 - smoothstep(60, 210, dist))
+
 func _place_camera(dt: float) -> void:
+	aim.y = (Game.hill(aim.x, aim.z) * 2 + Game.hill(aim.x - 12, aim.z) + Game.hill(aim.x + 12, aim.z) + Game.hill(aim.x, aim.z - 12) + Game.hill(aim.x, aim.z + 12)) / 6
 	for k in cam: cam[k] += (aim[k] - cam[k]) * (1 - exp(-dt * 7))
 	var out := Vector3(sin(cam.az), 0, cos(cam.az))
-	var mid: Vector3 = Vector3(cam.x, 0, cam.z) + out * cam.lift * cam.dist
-	eye.look_at_from_position(mid + out * cos(TILT) * cam.dist + Vector3.UP * sin(TILT) * cam.dist, mid + Vector3.UP)
+	var mid: Vector3 = Vector3(cam.x, cam.y, cam.z) + out * cam.lift * cam.dist
+	eye.look_at_from_position(mid + out * cos(tilt()) * cam.dist + Vector3.UP * sin(tilt()) * cam.dist, mid + Vector3.UP)
 	# Depth has limited precision: start it as far out as the zoom allows, or distant surfaces flicker into each other.
 	eye.near = maxf(5, cam.dist * 0.2)
 	eye.size = 2 * eye.near * tan(fov() / 2)
@@ -464,7 +474,7 @@ func ground(p: Vector2) -> Vector3:
 	var o := eye.project_ray_origin(p)
 	var d := eye.project_ray_normal(p)
 	d.y = minf(d.y, -0.05)
-	return o + d * ((1.0 - o.y) / d.y)
+	return o + d * ((1.0 + cam.y - o.y) / d.y)
 
 func pan_from(a: Vector2, b: Vector2) -> void:
 	var w := ground(a) - ground(b)
@@ -545,7 +555,7 @@ func _tap(p: Vector2) -> void:
 	var from := eye.project_ray_origin(p)
 	var dir := eye.project_ray_normal(p)
 	var guest := people.vip
-	if guest and guest.state != "gone" and eye.unproject_position(guest.pos + Vector3(0, 1.2, 0)).distance_to(p) < 46 * get_window().content_scale_factor:
+	if guest and guest.state != "gone" and eye.unproject_position(Game.lift(guest.pos) + Vector3(0, 1.2, 0)).distance_to(p) < 46 * get_window().content_scale_factor:
 		greet_vip()
 		return
 	var post := services.post_at(from, dir)
@@ -560,7 +570,7 @@ func _tap(p: Vector2) -> void:
 	var near := INF
 	for id in Game.sites:
 		var v: Site = sites[id]
-		var inv := v.node.global_transform.affine_inverse()
+		var inv := v.node.global_transform.translated(Vector3.UP * Game.hill(v.s.x, v.s.z)).affine_inverse()
 		var hit = AABB(Vector3(-v.s.w / 2, 0, -v.s.d / 2), Vector3(v.s.w, 6, v.s.d)).intersects_ray(inv * from, inv.basis * dir)
 		if hit != null and (hit as Vector3).distance_to(inv * from) < near:
 			near = (hit as Vector3).distance_to(inv * from)

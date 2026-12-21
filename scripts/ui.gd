@@ -338,7 +338,7 @@ func _layout() -> void:
 	w.scroll.scroll_vertical = roundi(sheet_pos)
 	# centre the attraction in what the panel leaves free
 	main.aim.side = 0.0 if narrow or alone else 212.0
-	main.aim.lift = maxf(0, (s.y / 2 - (80 + sheet.position.y) / 2) / s.y * 2 * tan(main.fov() / 2) / sin(main.TILT)) if narrow and not alone else 0.0
+	main.aim.lift = maxf(0, (s.y / 2 - (80 + sheet.position.y) / 2) / s.y * 2 * tan(main.fov() / 2) / sin(main.tilt(main.aim.dist))) if narrow and not alone else 0.0
 
 # ---- labels over the attractions ----
 func _make_tag(id: String) -> void:
@@ -458,6 +458,7 @@ func open_service(id: String) -> void:
 	show_panel("projects")
 
 func _put(node: Control, at: Vector3, anchor: Vector2) -> bool:
+	at = Game.lift(at)
 	var ok: bool = not main.eye.is_position_behind(at)
 	var p: Vector2 = main.eye.unproject_position(at)
 	var s: Vector2 = main.size()
@@ -522,7 +523,7 @@ func _talk(dt: float) -> void:
 			for o in bubbles: if o.p: taken.append(o.node.get_rect().grow_individual(110, 60, 110, 60))
 			var who: Array = main.people.list.filter(func(q):
 				if q.kind != "" or q.state not in ["look", "queue", "guide"]: return false
-				var at: Vector2 = main.eye.unproject_position(q.pos + Vector3.UP * 1.75 * q.size)
+				var at: Vector2 = main.eye.unproject_position(Game.lift(q.pos) + Vector3.UP * 1.75 * q.size)
 				return at.x > s.x * 0.15 and at.x < s.x * 0.8 and at.y > s.y * 0.2 and at.y < s.y * 0.7 and not taken.any(func(r): return r.has_point(at)))
 			if who.is_empty(): continue
 			b.p = who.pick_random()

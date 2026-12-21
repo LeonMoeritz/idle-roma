@@ -70,6 +70,10 @@ g_haze={
 "type": "vec3",
 "value": Vector3(1, 1, 1)
 }
+g_hills={
+"type": "sampler2D",
+"value": ""
+}
 g_edge={
 "type": "sampler2D",
 "value": ""
