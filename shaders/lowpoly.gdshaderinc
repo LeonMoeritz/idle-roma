@@ -81,6 +81,14 @@ varying vec3 lit;   // how much light falls on it apart from the sun, per channe
 
 vec3 encode(vec3 v) { return pow(max(v, vec3(0.0)), vec3(1.0 / 2.2)); }
 
+// Glitter on water: little diamonds that flash up and fade (1 = on), seeded per cell of a turned grid.
+float glitter(vec2 xz, float t) {
+	vec2 q = mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071)) * xz * 1.6, cell = floor(q), f = fract(q) - 0.5;
+	float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453), life = fract(t * (0.35 + 0.4 * h) + h * 17.0);
+	float size = step(0.55, h) * smoothstep(0.0, 0.12, life) * (1.0 - smoothstep(0.12, 0.45, life)) * 0.32;
+	return 1.0 - step(size, abs(f.x) + abs(f.y));
+}
+
 void fragment() {
 	vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	if (dot(n, VIEW) < 0.0) n = -n;
@@ -101,6 +109,7 @@ void fragment() {
 		vec3 lamp = texture(g_lamps, (at.xz - g_box.xy) * g_box.zw).rgb * (1.0 - smoothstep(2.6, 8.5, at.y));
 		vec3 wash = flood.rgb * (0.22 + 0.9 * exp(-max(0.0, at.y) / flood.w)) * (0.8 + 0.28 * dot(wn, vec3(-0.6, 0.0, 0.8)) - 0.4 * max(0.0, wn.y));
 		f += (lamp * (0.8 + 0.2 * wn.y) + max(vec3(0.0), wash)) * g_night;
+		if (wet > 0.5) add += lamp * glitter(at.xz + 31.0, g_time * 1.3) * 0.8 * g_night;   // street lights twinkle on the water
 	}
 	// Behind the border the rest of the city dissolves into the haze: paler at once, gone after 140 metres.
 	float away = (texture(g_edge, at.xz / 800.0 + 0.5).r * 255.0 - 128.0) * 1.5;
@@ -141,10 +150,6 @@ void light() {
 #endif
 	if (wet > 0.5) {   // glitter: little diamonds that flash up and fade, thickest where the water mirrors the sun
 		float band = pow(max(0.0, dot(NORMAL, normalize(LIGHT + VIEW))), 6.0) * mix(1.0, ATTENUATION, shade) * cloud_shade();
-		vec2 q = mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071)) * at.xz * 1.6, cell = floor(q), f = fract(q) - 0.5;
-		float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453), life = fract(g_time * (0.35 + 0.4 * h) + h * 17.0);
-		float size = step(0.55, h) * smoothstep(0.0, 0.12, life) * (1.0 - smoothstep(0.12, 0.45, life)) * 0.32;
-		float spark = 1.0 - step(size, abs(f.x) + abs(f.y));
-		SPECULAR_LIGHT += (spark * 2.2) * band * LIGHT_COLOR;
+		SPECULAR_LIGHT += glitter(at.xz, g_time) * 2.2 * mix(1.0, 0.4, g_night) * band * LIGHT_COLOR;   // the moon glitters more softly
 	}
 }
