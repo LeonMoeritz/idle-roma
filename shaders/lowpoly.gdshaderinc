@@ -1,5 +1,5 @@
 // The look of the whole game. UV.x > 0 sways, < 0 ripples. UV.y > 0 glows, 0 to -1 is a window that lights up at
-// night (closer to 0 = more often), below -1 glows at night only. UV2.x = part of a model that gets its own colour.
+// night (closer to 0 = more often), -1 is glass that never lights up, below -1 glows at night only. UV2.x = part of a model that gets its own colour.
 global uniform float g_time;
 global uniform float g_night;
 global uniform float g_win;
@@ -99,6 +99,12 @@ float glitter(vec2 xz, float t) {
 	return 1.0 - step(size, abs(f.x) + abs(f.y));
 }
 
+// By day glass mirrors a little sky, with a diagonal glint running over the panes.
+vec3 sky_glass(vec3 c, float dark) {
+	float glint = step(0.62, fract((at.x + at.z) * 0.55 + at.y * 0.8));
+	return mix(c, vec3(0.42, 0.6, 0.82), (1.0 - g_night) * dark * (0.14 + 0.18 * glint));
+}
+
 void fragment() {
 	vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	if (dot(n, VIEW) < 0.0) n = -n;
@@ -119,12 +125,9 @@ void fragment() {
 		vec3 room = mix(vec3(1.0, 0.5, 0.13), vec3(1.0, 0.72, 0.38), lamp_hue / 0.92);
 		if (lamp_hue > 0.92) room = vec3(0.32, 0.45, 0.85) * (0.75 + 0.25 * sin(g_time * 7.0 + lamp_hue * 90.0) * sin(g_time * 2.3));
 		add = room * lamp_on;
-		// by day the glass mirrors a little sky, with a diagonal glint running over the panes
-		if (glow < 0.0) {
-			float glint = step(0.62, fract((at.x + at.z) * 0.55 + at.y * 0.8));
-			c = mix(c, vec3(0.42, 0.6, 0.82), (1.0 - g_night) * (1.0 - lamp_on) * (0.14 + 0.18 * glint));
-		}
+		if (glow < 0.0) c = sky_glass(c, 1.0 - lamp_on);
 	}
+	else if (glow > -1.0005) c = sky_glass(c, 1.0);   // glass that never lights up: cars, buses
 	else f += (-glow - 1.0) * g_night;
 	if (shine > 0.0) {
 		float k = shine * (0.3 + 0.7 * pow(0.5 + 0.5 * sin(g_time * 3.0 - at.y * 2.6 + at.x * 0.9), 4.0));

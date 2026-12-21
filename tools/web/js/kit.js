@@ -3,7 +3,8 @@
    whole landmark costs a single draw call. Per-vertex "fx" drives the shader:
    x > 0 sways in the wind, x < 0 ripples like water.
    y > 0 glows (below 0.2 only by day, from 0.2 to 0.3 brightest after dark), y from 0 to -1 is a window that lights up
-   at night (the closer to 0, the more often), y < -1 glows in its own colour at night with strength -y - 1. */
+   at night (the closer to 0, the more often), y < -1 glows in its own colour at night with strength -y - 1.
+   y = -1 exactly is glass that never lights up: in the game it mirrors a little sky by day. */
 
 const C = {
   trav: '#ecd9b4', travLight: '#f7ead0', travDark: '#cdb286', marble: '#fffaf0', marbleShade: '#e6dccb',

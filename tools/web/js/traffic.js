@@ -13,12 +13,12 @@ const CAR_KINDS = {
     trim: (k) => { glass(k, 0.77, -0.12, 1.19, 0.33, 1.64, 0.85); wheels(k, 0.66, 0.9, 0.28); lights(k, 0.46, 1.38, -1.38); for (const d of [-0.64, 0.64]) { k.box(d, 0.48, 0, 0.05, 0.1, 2.3, C.red); k.box(d, 0.38, 0, 0.05, 0.1, 2.3, C.gold); } k.lit(0.6, () => k.box(0, 1.25, -0.12, 0.62, 0.2, 0.26, C.gold)); } },
   van: { len: 3.3, speed: 4.8, colors: ['#ffb52e', '#7fd6c2', '#fff3dc', '#ee9b7a'],
     body: (k) => { k.box(0, 0.3, 0, 1.4, 0.5, 3.2, '#fff'); k.box(0, 0.8, -0.35, 1.38, 0.95, 2.4, '#fff', { taper: 0.95 }); k.box(0, 0.8, 1.02, 1.3, 0.14, 0.9, '#fff', { taper: 0.9 }); },
-    trim: (k) => { k.box(0, 1.02, 0.83, 1.16, 0.5, 0.12, '#3a4a66'); for (const d of [-0.69, 0.69]) { k.box(d, 1.05, 0.45, 0.06, 0.45, 0.6, '#3a4a66'); k.box(d, 0.95, -0.6, 0.05, 0.5, 1.2, C.cream); k.ball(d * 1.02, 1.2, -0.6, 0.17, C.red, { detail: 0, sx: 0.3 }); } wheels(k, 0.7, 1.02, 0.31); lights(k, 0.5, 1.58, -1.6); } },
+    trim: (k) => { k.lit(-1, () => k.box(0, 1.02, 0.83, 1.16, 0.5, 0.12, '#3a4a66')); for (const d of [-0.69, 0.69]) { k.lit(-1, () => k.box(d, 1.05, 0.45, 0.06, 0.45, 0.6, '#3a4a66')); k.box(d, 0.95, -0.6, 0.05, 0.5, 1.2, C.cream); k.ball(d * 1.02, 1.2, -0.6, 0.17, C.red, { detail: 0, sx: 0.3 }); } wheels(k, 0.7, 1.02, 0.31); lights(k, 0.5, 1.58, -1.6); } },
   ape: { len: 2.3, speed: 3.9, colors: ['#8ec5ff', '#a5d867', '#ff6b57'],
     body: (k) => { k.box(0, 0.26, 0.62, 1, 0.5, 0.84, '#fff'); k.box(0, 0.76, 0.6, 0.98, 0.56, 0.76, '#fff', { taper: 0.84 }); k.box(0, 0.4, -0.52, 1.24, 0.42, 1.36, '#fff'); },
     trim: (k) => { glass(k, 0.82, 0.6, 1.0, 0.34, 0.8, 0.9); k.box(0, 0.62, -0.52, 1.08, 0.24, 1.2, C.woodDark); for (let i = 0; i < 14; i++) k.ball((k.rand() - 0.5) * 0.9, 0.9 + k.rand() * 0.14, -0.52 + (k.rand() - 0.5), 0.16, i % 4 ? '#ff9a2e' : C.leaf, { detail: 0 }); for (const x of [-0.66, 0.48]) k.cyl(x, 0.24, -0.62, 0.24, 0.24, 0.18, 9, C.iron, { rz: -Math.PI / 2 }); k.cyl(-0.08, 0.22, 0.86, 0.22, 0.22, 0.16, 9, C.iron, { rz: -Math.PI / 2 }); k.lit(0.7, () => k.ball(0, 0.56, 1.05, 0.12, '#fff3bd', { detail: 0 })); } }
 };
-function glass(k, y, z, w, h, d, taper) { k.box(0, y, z, w, h, d * 0.8, '#3a4a66', { taper }); k.box(0, y, z, w * 0.86, h, d, '#3a4a66', { taper }); }
+function glass(k, y, z, w, h, d, taper) { k.lit(-1, () => { k.box(0, y, z, w, h, d * 0.8, '#3a4a66', { taper }); k.box(0, y, z, w * 0.86, h, d, '#3a4a66', { taper }); }); }   // -1: glass, mirrors the sky by day
 function wheels(k, x, z, r) { for (const a of [-z, z]) for (const d of [-1, 1]) { k.cyl(d * x - 0.11, r, a, r, r, 0.22, 10, C.iron, { rz: -Math.PI / 2 }); k.cyl(d * (x + 0.06) - 0.07, r, a, r * 0.5, r * 0.5, 0.14, 8, '#e8e4ea', { rz: -Math.PI / 2 }); } }
 function lights(k, x, f, b) { k.lit(0.7, () => { for (const d of [-x, x]) k.box(d, 0.46, f, 0.22, 0.2, 0.1, '#fff3bd'); }); k.lit(0.25, () => { for (const d of [-x, x]) k.box(d, 0.48, b, 0.2, 0.16, 0.1, C.red); }); }
 
@@ -27,9 +27,9 @@ function vespaMesh(color, helmet) {
   q.box(0, 0.7, -0.2, 0.36, 0.45, 0.26, C.white); q.ball(0, 1.32, -0.18, 0.22, '#f3c39b'); q.dome(0, 1.34, -0.18, 0.26, 0.24, 8, helmet); for (const d of [-1, 1]) { q.box(d * 0.22, 0.88, 0.05, 0.1, 0.1, 0.55, C.white); q.box(d * 0.15, 0.4, 0, 0.14, 0.32, 0.16, C.blue); } return q.mesh();
 }
 function busMesh() {   // a city bus: doors on its right (-x), a lit number in front
-  const k = new Kit(64); k.box(0, 0.35, 0, 1.62, 0.75, 4.7, C.red); k.box(0, 1.1, 0, 1.6, 0.85, 4.66, '#3a4a66'); k.box(0, 1.95, 0, 1.64, 0.32, 4.7, C.red); k.box(0, 2.27, 0, 1.4, 0.1, 4.4, '#f4f1ea'); k.box(0, 2.37, -0.9, 0.9, 0.2, 1.3, '#dfe3e8'); k.box(0, 0.62, 0, 1.66, 0.14, 4.74, C.gold);
+  const k = new Kit(64); k.box(0, 0.35, 0, 1.62, 0.75, 4.7, C.red); k.lit(-1, () => k.box(0, 1.1, 0, 1.6, 0.85, 4.66, '#3a4a66')); k.box(0, 1.95, 0, 1.64, 0.32, 4.7, C.red); k.box(0, 2.27, 0, 1.4, 0.1, 4.4, '#f4f1ea'); k.box(0, 2.37, -0.9, 0.9, 0.2, 1.3, '#dfe3e8'); k.box(0, 0.62, 0, 1.66, 0.14, 4.74, C.gold);
   for (const x of [-0.81, 0.81]) for (let i = 0; i < 5; i++) { const z = -2.25 + i * 1.125; k.box(x, 1.1, z, 0.05, 0.85, 0.14, C.red); if (i < 4) k.lit(-0.5, () => k.box(x, 1.16, z + 0.56, 0.03, 0.7, 0.92, '#8fcbe0')); } for (const z of [0.65, -1.05]) { k.box(-0.83, 0.42, z, 0.05, 1.45, 0.78, '#dfe3e8'); k.box(-0.85, 0.6, z, 0.05, 1.2, 0.62, '#3a4a66'); }
-  k.box(0, 1.1, 2.34, 1.4, 0.8, 0.06, '#8fcbe0'); k.lit(-1.5, () => k.box(0, 2, 2.36, 1.1, 0.22, 0.06, C.gold)); for (const z of [-1.5, 1.55]) for (const x of [-0.84, 0.64]) k.cyl(x, 0.38, z, 0.38, 0.38, 0.2, 10, C.iron, { rz: -Math.PI / 2 });
+  k.lit(-1, () => k.box(0, 1.1, 2.34, 1.4, 0.8, 0.06, '#8fcbe0')); k.lit(-1.5, () => k.box(0, 2, 2.36, 1.1, 0.22, 0.06, C.gold)); for (const z of [-1.5, 1.55]) for (const x of [-0.84, 0.64]) k.cyl(x, 0.38, z, 0.38, 0.38, 0.2, 10, C.iron, { rz: -Math.PI / 2 });
   k.lit(0.7, () => { for (const x of [-0.55, 0.55]) k.box(x, 0.5, 2.36, 0.26, 0.2, 0.06, '#fff3bd'); }); k.lit(0.25, () => { for (const x of [-0.55, 0.55]) k.box(x, 0.55, -2.36, 0.24, 0.18, 0.06, '#ff5a4a'); }); return k.mesh();
 }
 
