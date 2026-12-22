@@ -18,6 +18,7 @@ const SLOW := 52.0       # frames per second that are not enough
 const HELPS := 1.08      # a step down that makes it less than this much faster does not help
 const TRIES := 2         # steps to try before giving up ...
 const AGAIN := 300.0     # ... for so many seconds
+const DAY := 86400.0
 const CRAWL := 12.0      # ... and so few that there is no point in waiting
 static var step := 0     # outlives the change of city
 static var defined := "" # what the shaders are built with now
@@ -48,8 +49,10 @@ func setup(s: DirectionalLight3D, l: Sunlight, allowed: bool) -> void:
 func choose(q: String, restart := true) -> void:
 	Game.w.quality = q
 	from = -1
+	if restart: Game.w.erase("step_at")
 	if FIXED.has(q): step = FIXED[q]
 	elif restart: step = 0
+	elif auto and Game.now() - float(Game.w.get("step_at", 0.0)) < DAY: step = clampi(int(Game.w.get("step", 0)), 0, LAST)   # what it found out last time
 	if auto and not FIXED.has(q) and lame: step = NO_CARD
 	apply()
 
@@ -67,6 +70,10 @@ func _sharpen() -> void:
 	var s := get_window().size
 	var most := 1.0 if Game.w.get("quality", "auto") == "high" else minf(1, sqrt(PIXELS / maxf(1, s.x * s.y)))
 	get_viewport().scaling_3d_scale = STEPS[step][1] * most
+
+func _remember() -> void:
+	Game.w.step = step
+	Game.w.step_at = Game.now()
 
 ## Count afresh, but not before the city has settled.
 func _again(wait: float) -> void:
@@ -114,7 +121,9 @@ func _process(_dt: float) -> void:
 	frames = 0
 	since = now
 	bad = bad + 1 if fps < SLOW else 0
-	if bad == 0 and from >= 0: from = -1      # fast enough now
+	if bad == 0 and from >= 0:                # fast enough now
+		from = -1
+		_remember()
 	if fps >= CRAWL and bad < 2 or bad == 0: return
 	if from >= 0:
 		if fps > was * HELPS: from = -1       # better, but not enough yet: go on from here
@@ -122,6 +131,7 @@ func _process(_dt: float) -> void:
 			step = from
 			from = -1
 			apply()
+			_remember()
 			_again(AGAIN)
 			return
 	if step >= (NO_CARD if lame else LAST): return
