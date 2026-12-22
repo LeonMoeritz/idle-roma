@@ -45,6 +45,9 @@ const NO_QUEUE := ["trevi", "steps"]
 const TEST := "test"
 const RUSH := 5
 const RUSH_PEOPLE := 900
+## A stress test from the developer page: so many tourists at once (0 = as many as the city allows), and so many times the cars.
+## It is not saved: should a device not cope with it, opening the game again is enough.
+var stress := {"people": 0, "cars": 1}
 const POT_SECONDS := 600.0
 const UNITS := ["", "K", "M", "B", "T", "aa", "ab", "ac", "ad", "ae", "af", "ag", "ah", "ai", "aj", "ak"]
 
@@ -219,6 +222,7 @@ func enter(c: String, travelling := false) -> void:
 		w.city = c
 		fresh.merge(w.cities.get(c, {}), true)
 		w.cities[c] = fresh
+	if stress.cars > 1: for k in data.traffic.counts: if k != "vespa": data.traffic.counts[k] *= stress.cars
 	s = fresh
 	for k in ["levels", "guides", "lines", "transit"]:
 		for id in s[k]: s[k][id] = int(s[k][id])

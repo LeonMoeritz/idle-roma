@@ -101,7 +101,7 @@ func setup() -> void:
 	mm.use_custom_data = true
 	mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
 	mm.mesh = load("res://models/person.res")
-	var most := Game.RUSH_PEOPLE if Game.testing() else MAX
+	var most := maxi(Game.RUSH_PEOPLE if Game.testing() else MAX, Game.stress.people + (Game.RUSH_PEOPLE - 470 if Game.testing() else 80))
 	mm.instance_count = most
 	for i in most: mm.set_instance_color(i, Color.WHITE)
 	var node := MultiMeshInstance3D.new()

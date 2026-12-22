@@ -84,12 +84,13 @@ func begin() -> void:
 	owed = {"car": 0.0, "train": 0.0, "plane": 0.0}
 	for id in Game.sites: spots[id] = Spot.new()
 	var want := clampi(roundi((rate("car") + rate("train") + rate("plane")) * 110.0), 5, roundi(city_cap() * 0.7))
+	if Game.stress.people: want = city_cap()
 	var modes: Array[String] = ["car"]
 	if Game.transit_level("termini") > 0: modes.append("train")
 	if Game.transit_level("airport") > 0: modes.append("plane")
 	for i in want:
 		var m: String = modes[i % modes.size()]
-		if m == "car" and parked >= garage_slots(): continue
+		if m == "car" and parked >= garage_slots() and not Game.stress.people: continue
 		var t := _spawn(m, false)
 		if not t: break
 		t.born = -10.0 - randf() * 60.0
@@ -117,6 +118,7 @@ func city_cap() -> int:
 	for id in Game.sites:
 		if Game.lv(id): n += 1
 	var tr := Game.transit_level("termini") + Game.transit_level("airport") + maxi(0, parking_level() - 1) + maxi(0, Game.transit_level("falls") - 1)
+	if Game.stress.people: return Game.stress.people
 	if Game.testing(): return 420
 	return mini(250, 26 + 9 * n + 2 * Game.stars_in(Game.city) + 6 * tr + (14 if Game.has_project("bus") else 0))
 
@@ -241,6 +243,9 @@ func _arrivals(dt: float) -> void:
 	var st := stats()
 	var now := demand()
 	for m in MODES: owed[m] = minf(float(owed[m]) + rate(m, now) * dt, 2.0)
+	if Game.stress.people and all.size() < city_cap():   # whoever leaves is replaced
+		for i in mini(4, city_cap() - all.size()): _spawn("car", true)
+		return
 	_turn = (_turn + 1) % MODES.size()
 	for k in MODES.size():
 		var m: String = MODES[(_turn + k) % MODES.size()]

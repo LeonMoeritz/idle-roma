@@ -68,6 +68,12 @@ func _settings_dev() -> Control:
 		group(Game.t("Show all sights at a stage"), [choice([["0", Game.t("Off")], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"]], str(main.preview), func(v):
 			main.set_preview(int(v))
 			ui.render())])]
+	kids.append(group(Game.t("Stress test"), [
+		paragraph(Game.t("Tourists in the city at once")),
+		choice([["0", Game.t("Normal")], ["500", "500"], ["1000", "1000"], ["2000", "2000"], ["4000", "4000"]], str(Game.stress.people), func(v): _stress("people", int(v))),
+		paragraph(Game.t("Cars")),
+		choice([["1", Game.t("Normal")], ["2", "× 2"], ["5", "× 5"], ["10", "× 10"]], str(Game.stress.cars), func(v): _stress("cars", int(v))),
+		paragraph(Game.t("The city is built anew. Lasts until the game is closed."))]))
 	if not streets.is_empty(): kids.append(group(Game.t("Streets"), streets))
 	kids.append(group(Game.t("Cheats"), [
 		link(Game.t("Add an hour of income"), func():
@@ -81,6 +87,14 @@ func _settings_dev() -> Control:
 			ui.sound("vip")
 			ui.render())]))
 	return column(16, kids)
+
+func _stress(what: String, n: int) -> void:
+	ui.sound("tap")
+	if Game.stress[what] == n: return
+	Game.stress[what] = n
+	ui.show_fps = true
+	ui.close()
+	main.rebuild()
 
 ## Which graphics chip draws the city, and what to do if there is none at work.
 func _chip() -> Label:
