@@ -377,6 +377,7 @@ void vertex() {
 		} else if (part == 2 && abs(VERTEX.z) < 0.1) {      // an arm, from the shoulder
 			float r = act == 1 && VERTEX.x < 0.0 ? -1.35 * much : act == 5 && VERTEX.x > 0.0 ? (-2.75 + 0.3 * sin(g_time * 7.0)) * much : act == 4 ? 0.45 * much : 0.0;
 			float y = VERTEX.y - 0.4;
+			if (act == 5 && VERTEX.x > 0.0) VERTEX.x -= y * 1.5 * much;      // past the hair
 			VERTEX.yz = vec2(0.4 + y * cos(r) - VERTEX.z * sin(r), y * sin(r) + VERTEX.z * cos(r));
 		} else if (part == 1 && act == 2) {
 			float r = -0.3 * abs(sin(g_time * 6.0)) * much;

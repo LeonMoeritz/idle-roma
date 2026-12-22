@@ -327,6 +327,16 @@ func safe_area() -> Rect2:   # what the notch and the home bar leave free
 	var k := get_window().content_scale_factor
 	return Rect2(r.position / k, r.size / k)
 
+## Long numbers on a narrow phone: smaller letters, then the season without its name, until the top bar fits.
+func _fit(room: float) -> void:
+	w.top.custom_minimum_size.x = 0
+	for step in 5:
+		for n in ["time", "interest_l", "tourists_l"]: w[n].add_theme_font_size_override("font_size", [17, 15, 16, 14, 12][step])
+		w.season_l.visible = step < 2
+		w.gems.add_theme_font_size_override("font_size", [20, 20, 19, 17, 15][step])
+		w.coins.add_theme_font_size_override("font_size", [22, 22, 21, 19, 17][step])
+		if w.top.get_combined_minimum_size().x <= room: return
+
 func layout() -> void:
 	var a := safe_area()
 	var top := maxf(10, a.position.y)
@@ -341,6 +351,7 @@ func layout() -> void:
 	w.facts.visible = not main.globe.on
 	w.line.visible = not one and not main.globe.on
 	w.split.visible = one and not main.globe.on
+	_fit(bar_w)
 	w.top.custom_minimum_size.x = bar_w
 	w.top.reset_size()
 	w.top.position = Vector2(a.position.x + (a.size.x - bar_w) / 2, top)
@@ -704,7 +715,7 @@ func refresh(all := true) -> void:
 		w.season_bar.queue_redraw()
 	w.interest_l.text = "%d%%" % roundi(Game.interest())
 	w.tourists_l.text = "%d/%d" % [Game.tourism.in_city(), Game.tourism.city_cap()]
-	if w.facts.visible == main.globe.on: layout()
+	if w.facts.visible == main.globe.on or w.top.get_combined_minimum_size().x > w.top.custom_minimum_size.x + 1: layout()
 	for id in tags: _refresh_tag(id)
 	for id in hubs: _refresh_hub(id)
 	w.party.visible = Game.w.festa > 0 and not main.globe.on
