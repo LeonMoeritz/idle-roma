@@ -1074,6 +1074,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 func _to_stop(c: Car, dt: float) -> float:
 	if c.dwell > 0:
 		c.dwell -= dt
+		if c.dwell <= 0 and c.served and not buses.ready(c.served): c.dwell = 0.1   # nobody is left in the door
 		c.still = 0
 		c.v = 0
 		return 0.0
@@ -1082,7 +1083,7 @@ func _to_stop(c: Car, dt: float) -> float:
 		if s == c.served or s.d < c.d - 0.3 or not buses.wanted(s): continue
 		if c.d >= s.d - 0.08:
 			c.served = s
-			c.dwell = buses.pull_up(s)
+			c.dwell = buses.pull_up(s, Transform3D(Basis(Vector3.UP, c.ry), Vector3(c.pos.x, 0, c.pos.y)))
 			return 0.0
 		return sqrt((s.d - c.d) * 7) + 0.12
 	return INF
