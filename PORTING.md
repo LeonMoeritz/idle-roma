@@ -8,6 +8,7 @@ tools/export.js runs in that page and sends exact meshes, streets, walking maps 
 2. In the page: load tools/export.js, then `await exportCity('rome')` (and paris, kyoto, cairo; then `await exportShared()`).
 3. `python tools/queues.py <city>` (waiting lines), `godot --headless --path . --script res://models/_r.gd -- <city>` (a copy of tools/routes.gd: every walking way), `python tools/queues.py join <city>`; then tools/plots.py and tools/outskirts.py. All of them once per export, in this order; cities can run side by side.
 4. `godot --headless --path . --script res://models/_b.gd` (a copy of tools/build_models.gd, with tools/clean_models.gd copied to models/_c.gd beside it) turns tools/raw into models/.
+   Rome only: then `res://models/_q.gd` (a copy of tools/river_bed.gd) lets the walled river run on behind the avenue, into the haze.
 5. `godot --headless --path . --script res://models/_t.gd` (a copy of tools/tile_models.gd) cuts each city's still meshes into 32 m tiles: models/<city>/town.scn. Without it the game falls back to the static*.res files, which are drawn whole.
 
 Files per city: data/<city>.json, data/<city>_walk.bin, models/<city>/*.res, icons/<city>_<site>_<stage>.png.
