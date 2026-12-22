@@ -280,9 +280,9 @@ func day_share(x: Dictionary) -> float:
 
 # ---- levels and money ----
 func lv(id: String) -> int: return int(s.levels.get(id, 0))
-func stage_of(level: int) -> int: return world.stageLevels.filter(func(v): return level >= v).size()
+func stage_of(level: int) -> int: return world.stageLevels.bsearch(level, false)   # how many of them are reached
 func stage(id: String) -> int: return stage_of(lv(id))
-func stars_of(level: int) -> int: return STAR_LEVELS.filter(func(v): return level >= v).size()
+func stars_of(level: int) -> int: return STAR_LEVELS.bsearch(level, false)
 func site_stars(id: String) -> int: return stars_of(lv(id))
 func next_star(level: int) -> int:
 	for v in STAR_LEVELS:

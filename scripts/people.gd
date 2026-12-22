@@ -76,6 +76,8 @@ class Place:
 	var going := 0          # those of them who are on their way out
 	var busy := -1.0        # how full the tourists in tourism.gd keep it, and their queue, averaged over a while
 	var line := 0.0
+	var holds := 0          # how many people it has room for
+	var last := 0.0
 
 var list: Array[Person] = []
 var places := {}
@@ -85,7 +87,6 @@ var stage_of: Callable       # id -> look on screen
 var blocked: Callable        # (x, z) -> is this the driveway of a garage in use?
 var mm := MultiMesh.new()
 var free_ids: Array[int] = []
-var crowd := 1.0
 # walking map: 0 no, 1 tight, 2 comfortable, 3 crossing; and the number of the crossing
 var ok: PackedByteArray
 var zeb: PackedByteArray
@@ -140,6 +141,7 @@ func setup() -> void:
 		h.no_queue = not Game.has_queue(id)
 		for p in h.s.slots: h.slots.append(Vector2(p[0], p[1]))
 		places[id] = h
+		rounds.append(h)
 
 # ---- the walking map ----
 func cell(x: float, z: float) -> int:
@@ -262,7 +264,6 @@ func xyz(v: Vector4) -> Vector3: return Vector3(v.x, v.y, v.z)
 func look(h: Place) -> int: return stage_of.call(h.id)
 func map(h: Place) -> Dictionary: return h.s.stages[maxi(1, look(h))]
 ## How many people an attraction shows right now, and how long its queue is: what the tourists in tourism.gd do, none when closed.
-func _crowd() -> float: return minf(1.0, Game.busy() / 1.35) * Game.demand_scale()
 const CALM := 12.0   # seconds of averaging: a visit in tourism.gd can be over in 3 seconds, nobody walks that fast
 const SPARE := 2     # this many more are on their way, to take the place of those who have seen enough
 func _follow(h: Place, dt: float) -> void:
@@ -272,13 +273,15 @@ func _follow(h: Place, dt: float) -> void:
 	var f := 1.0 if h.busy < 0 else minf(1, dt / CALM)
 	h.busy = maxf(0, h.busy) + (a - maxf(0, h.busy)) * f
 	h.line += (b - h.line) * f
-func room(h: Place) -> int: return mini(map(h).spots.size(), Game.tourism.cap_of(h.id))
+func room(h: Place) -> int: return h.holds
+func _room(h: Place) -> int: return mini(map(h).spots.size(), Game.tourism.cap_of(h.id))
 func cap_of(h: Place) -> int: return clampi(roundi(h.busy), 1, maxi(1, room(h) - (SPARE if h.no_queue else 0))) if Game.is_open(h.id) and room(h) > 0 else 0
 func line_of(h: Place) -> int: return 0 if h.no_queue or not Game.is_open(h.id) else mini(h.slots.size() - SPARE, roundi(h.line))
 
 ## The people who are on the grounds: past the entrance and not yet out of the exit.
 func shown(id: String) -> int: return places[id].shown if places.has(id) else 0
 func waiting(id: String) -> int: return places[id].queue.size() if places.has(id) else 0
+const LEAVING := ["leave", "to_stop"]
 func _count() -> void:
 	for id in places:
 		var h: Place = places[id]
@@ -287,7 +290,7 @@ func _count() -> void:
 		for p in h.inside:
 			if p.state == "look" or p.leg > p.gate: h.shown += 1
 	for p in list:
-		if p.place and p.state in ["leave", "to_stop"] and p.leg < p.yard:
+		if p.place and p.state in LEAVING and p.leg < p.yard:
 			p.place.going += 1
 			p.place.shown += 1
 
@@ -450,6 +453,10 @@ func step(p: Person, dt: float) -> bool:
 	return false
 
 const TURN := 0.1            # seconds from one turn of a person to the next; the graphics card fills in the way between
+const PACE := 0.2            # and of a sight
+var rounds: Array[Place] = []
+var rota := 0.0
+var next := 0
 var shapes: Glide
 var turn := 0.0              # whose turn it is
 var late := 0.0
@@ -458,14 +465,19 @@ var kerb := {}               # those on a crossing or about to use one, for traf
 func update(t: float, dt: float) -> void:
 	clock += dt
 	late += dt
-	if late >= TURN - 0.001:
+	if late >= PACE:
 		_count()
-		crowd = _crowd()
-		for id in places:
-			_follow(places[id], late)
-			if look(places[id]): _run_place(places[id], late)
-		if Game.testing(): for i in 2: if free_ids.size() > 40: arrive(places.values().pick_random())   # streets full of people: whoever finds the queue full goes home
+		if Game.testing(): for i in 4: if free_ids.size() > 40: arrive(places.values().pick_random())   # streets full of people: whoever finds the queue full goes home
 		late = 0
+	rota += rounds.size() * dt / PACE
+	while rota >= 1:
+		rota -= 1
+		next = (next + 1) % rounds.size()
+		var h := rounds[next]
+		h.holds = _room(h)
+		_follow(h, clock - h.last)
+		if look(h): _run_place(h, clock - h.last)
+		h.last = clock
 	# a few at a time, one after the other
 	turn = minf(turn + list.size() * dt / clampf(list.size() / 5000.0, TURN, 0.2), list.size())   # less often in a big crowd
 	while turn >= 1:
@@ -698,7 +710,7 @@ func pose(p: Person, t: float) -> Transform3D:
 func seed_crowd(id: String) -> void:
 	var h: Place = places[id]
 	if not look(h): return
-	crowd = _crowd()
+	h.holds = _room(h)
 	h.open = Game.is_open(id)
 	h.busy = -1.0
 	_follow(h, 0)
