@@ -69,6 +69,7 @@ func _ready() -> void:
 	set_process(false)               # nothing moves before everything is there
 	set_process_unhandled_input(false)
 	quality.set_process(false)
+	LivePart.forget()
 	var pictures := false
 	for a in OS.get_cmdline_user_args(): if a.begins_with("shot="): pictures = true
 	for a in OS.get_cmdline_user_args(): if a.begins_with("of="): Game._add_test_city(a.substr(3))   # the test city as a copy of another one
@@ -964,6 +965,10 @@ func _take_shot() -> void:
 			_check()
 			get_tree().quit()
 			return
+		if DisplayServer.get_name() == "headless":   # nothing is drawn, so there is no picture to take: only the simulation counts
+			for fault in faults: printerr("FAILED: ", fault)
+			get_tree().quit(0 if faults.is_empty() else 1)
+			return
 		if shot.has("rich"):   # long numbers, a party and the frame rate: the fullest top bar there is
 			Game.s.coins = float(shot.rich)
 			Game.w.gems = 1250
@@ -996,6 +1001,9 @@ func _take_shot() -> void:
 	print("frame %.2f ms, script %.2f ms, people %d, cars %d, draw calls %d, triangles %d" % [shot.ms / 60, Performance.get_monitor(Performance.TIME_PROCESS) * 1000, people.list.size(),
 		traffic.cars.filter(func(c): return not c.segs.is_empty()).size(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
 	get_tree().quit()
+
+## What must never happen in a simulation, and did. Without a screen the game then ends with exit code 1, see the workflow.
+var faults: Array[String] = []
 
 ## Runs the city without drawing it and counts everything that should not happen.
 func _simulate(steps: int, until := Callable()) -> void:
@@ -1090,6 +1098,10 @@ func _simulate(steps: int, until := Callable()) -> void:
 	if not parking.d.is_empty(): print("parking: ", parking.came, " came back, ", parking.guests.map(func(g): return g.state))
 	print("traffic: %d arrived, %d gave up, %.0f cars at a time, %.0f %% standing, longest wait %.0f s, %d cars waited over 60 s" % [traffic.arrived, traffic.gave_up, jam.cars / jam.n, 100 * jam.standing / maxf(1, jam.cars), jam.longest, jam["over 60 s"].size()])
 	print("simulated ", roundi(steps * step), " s: ", r, " script per frame ", busy / maxi(1, steps), " us (people, traffic, rest: ", part.map(func(v): return v / maxi(1, steps)), "), total ", (Time.get_ticks_usec() - start) / 1000, " ms")
+	for kind in ["train hits", "through a line"]:
+		if r[kind]: faults.append("%s: %d" % [kind, r[kind]])
+	if traffic.gave_up: faults.append("cars that gave up: %d" % traffic.gave_up)
+
 ## The sight whose waiting line somebody cut across with this step, or "". Those in line have to stay in their lane.
 func _through_line(q: People.Person, a: Vector2, b: Vector2) -> String:
 	for id in people.places:
