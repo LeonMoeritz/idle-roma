@@ -49,8 +49,8 @@ var seen := 1.0           # how solid the labels over the city are; none on the 
 static func fit(window: Window) -> void:
 	var scale := 1.0
 	if OS.has_feature("android"): scale = DisplayServer.screen_get_dpi() / 160.0
-	elif OS.has_feature("ios") or OS.has_feature("web_ios") or OS.has_feature("web_android"): scale = DisplayServer.screen_get_scale()
-	window.content_scale_factor = scale
+	elif OS.has_feature("ios") or OS.has_feature("web"): scale = DisplayServer.screen_get_scale()   # in a browser also on a computer: a Retina screen has two pixels for one
+	if window.content_scale_factor != scale: window.content_scale_factor = scale
 
 func _ready() -> void:
 	add_child(root)
@@ -86,7 +86,7 @@ func _ready() -> void:
 	world.ui = self
 	world.main = main
 	Game.lang_changed.connect(_apply_lang)
-	get_window().size_changed.connect(layout)
+	get_window().size_changed.connect(func(): fit(get_window()); layout())   # browser zoom, or the window moved to another screen
 	layout()
 
 ## Pictures for checking are taken in silence.
