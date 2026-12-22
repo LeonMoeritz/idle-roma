@@ -943,7 +943,8 @@ def build(city):
                 z = q_.uniform(-200, 200)
                 if outside_(z, 3): o, s_ = k * q_.uniform(0.6, 2.3), q_.uniform(0.35, 0.75); boulder(g, at_river(z, o, -0.95), s_, rgb(q_.choice(('#8f959d', '#7f8690', '#a1a7af'))), q_); wisp(z - s_ * 0.9, o, s_ * 1.6, s_ * 0.6, '#e6f7f4')
     else:
-        w_ = r['half']; strip(river, -w_ - 3.2, w_ + 3.2, 0.0, rgb(S.get('shore', SHORE)), 0.5); strip(river, -w_, w_, 0.03, rgb(S.get('water', WATER)), 0.5)
+        w_ = r['half']      # in Rome tools/river_bed.gd digs the channel further instead of this flat river
+        if city != 'rome': strip(river, -w_ - 3.2, w_ + 3.2, 0.0, rgb(S.get('shore', SHORE)), 0.5); strip(river, -w_, w_, 0.03, rgb(S.get('water', WATER)), 0.5)
         run = lambda z, o, y: (r['x'] + r['amp'] * math.sin((z + r['phase']) * r['freq']) + o, y, z)
         for i in range(-300, 300, 2):           # the quays of the town go on as far as the avenue
             if not -PAD[city] - 1.5 < dist(run(i + 1, 0, 0)[0], i + 1) < 2: continue
