@@ -1352,6 +1352,14 @@ func _find_tracks(w: Way) -> void:
 				w.tracks.append([w.cum[on], w.cum[i], w.pts[(on + i) / 2]])
 				on = -1
 
+## Has to stand in front of a junction that is its own already, because of people for instance: then it is anybody's again.
+func _give_back(c: Car) -> void:
+	for t: Way in [next(c), next(c, 3)]:
+		if t == null or t.node == "" or not t.node in c.held: continue
+		var h: Array = holds[t.node]
+		for i in range(h.size() - 1, -1, -1): if h[i][0] == c and h[i][1] == t: h.remove_at(i)
+		if not h.any(func(q): return q[0] == c): c.held.erase(t.node)
+
 func _drive(c: Car, t: float, dt: float) -> void:
 	var s := c.segs[c.si]
 	if c.rests:
@@ -1362,6 +1370,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 		c.rests = false
 	var left := s.length - c.d
 	var nx := next(c)
+	if smart and (c.still > 0.5 or c.loop and c.dwell > 0) and c.wakes == 0 and s.node == "" and not c.held.is_empty(): _give_back(c)
 	var vmax := c.top * (1.6 if s.outer else s.pace)
 	var gap := gap_ahead(c)
 	var open_ := gap
@@ -1369,14 +1378,16 @@ func _drive(c: Car, t: float, dt: float) -> void:
 	var roll := INF
 	if s.node != "": vmax = minf(vmax, 3.1 if s.bend > 0.5 else 4.6)
 	elif nx and nx.node != "":
-		if nx.bend > 0.5 and left < 4: vmax = minf(vmax, 3 + left * 0.5)
-		if left < c.half + 1 + c.v * c.v / (6 if smart else 9) and not may_enter(c, nx):
+		if smart: vmax = minf(vmax, sqrt((9.6 if nx.bend > 0.5 else 21.0) + left * 7))      # slows down in time for the junction
+		elif nx.bend > 0.5 and left < 4: vmax = minf(vmax, 3 + left * 0.5)
+		if left < c.half + 1 + c.v * c.v / (6 if smart else 9) and not (smart and c.loop and c.dwell > 0) and not may_enter(c, nx):
 			gap = minf(gap, left - c.half + 0.7)
 			if smart and c.why == CLASH and c.v > 0.5:       # the same for a car that is about to leave the junction
 				for q in holds[nx.node]:
 					if q[0] != c.by: continue
 					var sec := _clears(q[0], q[1], nx)
 					if sec < 3: roll = maxf(0.7, (left - c.half) / maxf(0.1, sec))
+	elif smart and nx and s.outer and not nx.outer: vmax = minf(vmax, sqrt(pow(c.top * nx.pace, 2) + left * 7))      # comes into the town
 	var last := c.errand and c.si == c.segs.size() - 1
 	if last: vmax = minf(vmax, sqrt(maxf(0, c.stop - c.d) * 9) + 0.12)   # roll up to the spot
 	if c.loop: vmax = minf(vmax, _to_stop(c, dt))
@@ -1421,7 +1432,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 				# nobody drives onto it who might have to stop on it in a jam (§ 26, 2)
 				if q.node == "" and c.lead != null and c.lead.v < (3.5 if z.ask else 2.5) and gap + c.lead.v * c.lead.v / 10 < near + 2.7 + c.half * 2: jam = true
 				# nor who has to wait for the junction behind it, but does not fit in between
-				if not jam and not hold and q.node == "" and near < 1 + c.v * c.v / 6 and q.length - k[1] - 0.55 < c.half * 2:
+				if not jam and not hold and vmax > 0.3 and q.node == "" and near < 1 + c.v * c.v / 6 and q.length - k[1] - 0.55 < c.half * 2:
 					var on := next(c, n + 1)
 					jam = on != null and on.node != "" and not may_enter(c, on)
 			if hold or jam:
@@ -1442,7 +1453,8 @@ func _drive(c: Car, t: float, dt: float) -> void:
 		# whoever is in front and closer when that one moves on, brakes are used gently, the faster the car the slower it
 		# gains speed, and at a green light everybody needs a moment before they follow.
 		var v := c.lead_v if gap == open_ else 0.0
-		goal = minf(vmax, sqrt(maxf(0, gap - 0.7) * 6 + v * v * 0.8 * clampf((gap - 0.4) / 0.8, 0, 1)))
+		var ease := 3.5 if gap == open_ else 6.0      # softer behind a car than in front of a line, whose place is known from afar
+		goal = minf(vmax, sqrt(maxf(0, gap - 0.7) * ease + v * v * 0.8 * clampf((gap - 0.4) / 0.8, 0, 1)))
 		if roll < goal: goal = maxf(roll, minf(goal, c.v - 3.5 * dt))      # gently
 		pull = (3.4 - c.calm) * (1.1 - c.v / (vmax + 0.5))
 		if c.v < 0.05:
