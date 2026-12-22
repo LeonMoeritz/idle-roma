@@ -30,7 +30,7 @@ func setup() -> void:
 			if a.zebra >= 0: arm_of[int(a.zebra)] = [j.node, int(a.phase)]
 			if a.post == null: continue
 			var b := Basis(Vector3.UP, a.post[2])
-			posts.append([j.node, int(a.phase), -1, y.map(func(h): return Vector3(a.post[0], h, a.post[1]) + b.z * 0.17)])
+			posts.append([j.node, int(a.phase), -1, y.map(func(h): return Vector3(a.post[0], h, a.post[1]) + b.z * 0.17), b])
 	var ball := SphereMesh.new()
 	ball.radius = 0.16
 	ball.height = 0.32
@@ -40,12 +40,12 @@ func setup() -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.vertex_color_use_as_albedo = true
 	m.vertex_color_is_srgb = true
-	_layer(lens, ball, posts.size() * 3, m)
+	_layer(lens, _front(ball), posts.size() * 3, m)
 	var g := ShaderMaterial.new()
 	g.shader = preload("res://shaders/halo.gdshader")
 	_layer(glow, QuadMesh.new(), posts.size(), g)
 	for i in posts.size():
-		for k in 3: lens.set_instance_transform(i * 3 + k, Transform3D(Basis(), posts[i][3][k]))
+		for k in 3: lens.set_instance_transform(i * 3 + k, Transform3D(posts[i][4], posts[i][3][k]))
 	visible = false
 
 ## Lights for people, on both sides of each crossing: one below the light for the cars, one on a pole across the street.
@@ -80,6 +80,22 @@ func add_walkers(ok: Callable, mat: Material) -> void:
 	for k in 2:
 		_layer(men[k], _man(k == 1), places.size(), m)
 		for i in places.size(): men[k].set_instance_transform(i, places[i] * Transform3D(Basis(), Vector3(0, 1.72 if k else 2.04, 0.26)))
+
+## The half of a ball that looks out of its housing: there are hundreds of lights, and the back of each is hidden.
+func _front(ball: SphereMesh) -> Mesh:
+	var a := ball.get_mesh_arrays()
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for t in range(0, ix.size(), 3):
+		var p := v[ix[t]]
+		var q := v[ix[t + 1]]
+		var r := v[ix[t + 2]]
+		if (q - p).cross(r - p).length() < 1e-6 or p.z + q.z + r.z < 0: continue
+		for k in 3: st.add_vertex(v[ix[t + k]])
+	st.index()
+	return st.commit()
 
 func _man(walks: bool) -> Mesh:
 	var st := SurfaceTool.new()

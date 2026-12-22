@@ -53,7 +53,10 @@ func _settings_dev() -> Control:
 	if Game.files() == "gastein": streets.append(link(Game.t("Send the racing cyclists"), func():
 		main.traffic.send_racers()
 		ui.sound("tap"), "+"))
-	var kids := [group(Game.t("Speed"), [switch(Game.t("Show frame rate"), ui.show_fps, func(): ui.show_fps = not ui.show_fps; ui.sound("tap"); ui.render()), _chip()]),
+	var kids := [group(Game.t("Speed"), [switch(Game.t("Show frame rate"), ui.show_fps, func(): ui.show_fps = not ui.show_fps; ui.sound("tap"); ui.render()), _chip(), link(Game.t("Speed test (half a minute)"), func():
+		ui.sound("tap")
+		ui.close()
+		main.add_child(PerfTest.new(main)), ">")]),
 		group(Game.t("Time and season" if Game.has_seasons() else "Time of day"), look),
 		group(Game.t("Show all sights at a stage"), [choice([["0", Game.t("Off")], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"]], str(main.preview), func(v):
 			main.set_preview(int(v))

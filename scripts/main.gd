@@ -77,6 +77,9 @@ func _ready() -> void:
 		if not loading: loading = Loading.open()
 		get_viewport().disable_3d = true   # behind the loading screen nobody sees the city
 		await _built(0.05)
+		if Game.data.is_empty():           # the web page has fetched another city
+			while not await loading.fetch(Game.city): await loading.sorry()
+			Game.enter(Game.city)
 	mat.shader = preload("res://shaders/lowpoly.gdshader")
 	env.background_mode = Environment.BG_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
@@ -169,7 +172,9 @@ func _open() -> void:
 	elif Game.away > 0: ui.show_panel("away")
 	if loading:
 		await _built(0.96)
+		var specks := Quality.warm_up(self)
 		for i in 3: await get_tree().process_frame
+		specks.queue_free()
 		if Game.started: ui.sound("stage")   # a browser allows no sound before the first tap
 		loading.finish()
 	input.set_process_unhandled_input(true)
@@ -180,8 +185,10 @@ func _open() -> void:
 func start_over() -> void:
 	if flying: return
 	flying = true
-	await Loading.open("", true).covered()
-	Game.reset()
+	var veil := Loading.open("", true)
+	await veil.covered()
+	if await veil.fetch("rome"): Game.reset()
+	else: await veil.sorry()     # nothing is erased
 	get_tree().reload_current_scene()
 
 func mesh(model: String, parent: Node3D = self, cast := true, material: Material = mat) -> MeshInstance3D:
@@ -461,10 +468,15 @@ func travel(c: String) -> void:
 	if flying or c == Game.city or not Game.is_open_city(c): return
 	flying = true
 	ui.sound("fly")
+	Game.ask_city(c)             # the flight is time to download
 	globe.fly(Game.city, c, 2.4)
 	await globe.landed
 	var veil := Loading.open(c, true)
 	await veil.covered()
+	if not await veil.fetch(c):  # stay where we are
+		await veil.sorry()
+		get_tree().reload_current_scene()
+		return
 	Game.travel(c)
 	if Game.away > 0: veil.note.text = Game.t("+%s bank notes while you were away") % Game.fmt(Game.away)
 	Game.away = 0
@@ -543,7 +555,6 @@ func _process(real: float) -> void:
 		if globe.on: night.update(12)
 		else: night.update()
 		quality.set_night(night.night > 0)
-		quality.set_seasons(Game.has_seasons())
 	for id in Game.sites:
 		var v: Site = sites[id]
 		if v.pop >= 1: continue

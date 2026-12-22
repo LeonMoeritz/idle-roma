@@ -11,13 +11,13 @@ global uniform vec3 g_haze;
 global uniform vec2 g_fog;
 global uniform sampler2D g_edge : filter_linear, repeat_disable;   // distance to the border of the centre: 128 = on it, one step = 1.5 metres
 global uniform float g_border;                    // 0 = no border (the globe)
+global uniform float g_lite;                      // 1 = a slow device (scripts/quality.gd): shadows with simpler edges
 global uniform vec3 g_season;                    // how much of winter (snow), autumn and spring there is
 uniform vec4 flood = vec4(0.0, 0.0, 0.0, 1.0);   // floodlight colour, and how high it reaches
 uniform float shade = 1.0;                        // 0 = shadows of others do not fall on it
 uniform float shine = 0.0;                        // a band of gold runs over it: the famous guest
 varying vec3 at;
 varying float glow;
-varying vec3 tint;
 varying flat float lamp_on;   // is this window lit?
 varying flat float lamp_hue;  // which light: 0..0.8 from orange to warm white, above that a television
 varying float leafy;          // it sways: a tree or a bush
@@ -38,18 +38,30 @@ global uniform sampler2D g_still : filter_nearest, repeat_disable;    // depth o
 global uniform sampler2D g_moving : filter_linear, repeat_disable;    // and of what moves; alpha = there is something
 #endif
 varying flat vec3 haze;              // colour of the haze, ready for the screen
-#ifdef LITE                          // for slow devices (scripts/quality.gd): light and haze are worked out per corner, not per pixel
-varying vec3 l_dim;                  // how it looks in the shadow
-varying vec3 l_sun;                  // what the sun adds to that
-varying float l_mist;
+#if !defined(DEPTH) && !defined(PLATE) && !defined(BACKDROP) && !defined(FX) && !defined(PERSON)
+#define READY                        // most faces have the same light all over: their colours are worked out once per face, see tools/weld_models.gd
+varying flat uvec4 ready;            // how it looks in the shadow, and what the sun adds under a thick cloud, a thin one, none
+varying vec2 soft;                   // haze and clouds per corner, for slow devices
+#ifdef LITE
+varying vec3 l_paint;                // the colour of the model, ready for the screen
+varying flat vec3 l_dim;             // the same two sums as in "ready", but for the clouds at this corner and in plain numbers
+varying flat vec3 l_sun;
+varying flat float l_plain;          // 1 = l_dim and l_sun have the colour in them already
+varying flat float l_pane;           // glass that mirrors the sky
+varying flat vec3 l_off;             // off the wall a little, or it would throw a shadow on itself
 varying vec3 l_map;                  // where to look for shadows, in pixels, and how deep it lies there, less 2
-varying float l_pane;                // glass that mirrors the sky
-#ifdef NIGHT
-varying vec3 l_paint;
-varying vec3 l_light;
-varying float l_lamp;                // how much of the street lights it catches
+#endif
+varying flat uint side;              // which way the face looks. The two highest bits: 1 = ready has its colours, 2 = the light that falls on it (the colour differs from place to place), 0 = nothing
 #endif
 #endif
+
+#if defined(LITE) && defined(READY)   // where the processor draws, every "if" costs both ways: scripts/quality.gd builds the shaders without what a slow device does not need
+#define ONLY_READY
+#endif
+#ifdef LITE
+#define SIMPLE true
+#else
+#define SIMPLE (g_lite > 0.5)
 #endif
 
 #ifdef PLATE
@@ -75,14 +87,9 @@ uniform vec3 packs[6];
 #endif
 
 #ifdef OPENGL
-#ifdef LITE   // roots are much faster than pow() where the processor draws, and never more than a shade off
-vec3 encode(vec3 v) { v = max(v, vec3(0.0)); vec3 a = sqrt(v); return 0.9339 * a + 0.1057 * sqrt(a) - 0.0392 * v; }
-vec3 to_screen(vec3 v) { vec3 a = sqrt(max(v, vec3(0.0))), b = sqrt(a); return max(0.585122381 * a + 0.783140355 * b - 0.368262736 * sqrt(b), vec3(0.0)); }
-#else
 vec3 encode(vec3 v) { return pow(max(v, vec3(0.0)), vec3(1.0 / 2.2)); }
 // Godot's own two ways between screen colours and light (drivers/gles3/shaders/tonemap_inc.glsl)
 vec3 to_screen(vec3 v) { return max(vec3(1.055) * pow(max(v, vec3(0.0)), vec3(0.416666667)) - vec3(0.055), vec3(0.0)); }
-#endif
 vec3 to_light(vec3 v) { return v * (v * (v * 0.305306011 + 0.682171111) + 0.012522878); }
 
 // Godot sends every colour through both. This finds the one that comes out as exactly v: for numbers kept in a picture.
@@ -92,6 +99,14 @@ vec3 exactly(vec3 v) {
 	return x;
 }
 
+#endif
+
+#ifdef READY
+const float CLOUD = 0.65;            // no cloud takes more of the sun, see cloud_shade()
+// What shines by itself: some of it always, some only at night
+float glow_now(float g, float night) { return g > 0.0 ? g * mix(1.0, g < 0.195 ? 0.3 : g < 0.3 ? 3.0 : 1.5, night) : g < -1.0005 ? (-g - 1.0) * night : 0.0; }
+uint pack(vec3 v) { uvec3 q = uvec3(clamp(v, vec3(0.0), vec3(1.0)) * 1023.0 + 0.5); return q.r | (q.g << 10u) | (q.b << 20u); }
+vec3 unpack(uint q) { return vec3(float(q & 1023u), float((q >> 10u) & 1023u), float((q >> 20u) & 1023u)) / 1023.0; }
 #endif
 
 // Meadows are never one green: on flat grass, broad patches a little lighter or darker, a little yellower or lusher.
@@ -140,6 +155,17 @@ float haze_at(float far) {
 	return 1.0 - (1.0 - mist) * (1.0 - smoothstep(g_fog.x, g_fog.y, far));
 }
 
+// Soft cloud shadows drift over the town: three slow waves in different directions, a little bent, overlap into soft blobs,
+// the sun is dimmed under the thick parts. It runs for every pixel, so waves() stands in for sin() (at most 0.02 off).
+vec3 waves(vec3 x) { vec3 s = abs(fract(x * 0.15915494 - 0.25) * 2.0 - 1.0); return s * s * (3.0 - 2.0 * s) * 2.0 - 1.0; }
+
+float cloud_shade() {
+	vec2 p = at.xz / 40.0 + g_time * vec2(0.013, 0.007);
+	p += 0.8 * waves(vec3(p.yx * vec2(0.83, 0.71) + vec2(1.3, 0.4), 0.0)).xy;   // bend the waves, so the blobs do not line up
+	float n = dot(waves(vec3(p.x * 1.73 + p.y * 0.61, p.y * 1.37 - p.x * 0.97 + 1.7, (p.x + p.y) * 0.89 + 4.1)), vec3(1.0));
+	return 1.0 - 0.35 * smoothstep(0.9, 2.1, n);
+}
+
 #ifdef BACKDROP
 void vertex() {
 	vec4 p = INV_PROJECTION_MATRIX * vec4(VERTEX.xy * 2.0, 0.0, 1.0);
@@ -152,7 +178,7 @@ void vertex() {
 #ifdef PLATE
 	stirs = UV.x == 0.0 ? 0.0 : 1.0;
 #endif
-	tint = vec3(1.0);
+	vec3 tint = vec3(1.0);
 #ifdef GLIDE
 	// People and cars: MODEL_MATRIX is a message from scripts/glide.gd, "from here to there in so many milliseconds".
 	float own = fract(MODEL_MATRIX[3].z), sec = floor(MODEL_MATRIX[3].z) * 0.001, way = clamp((g_time - MODEL_MATRIX[2].z) / max(sec, 0.001), 0.0, 1.0);
@@ -265,57 +291,72 @@ void vertex() {
 #else
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 #endif
-#ifdef LITE
-	paint = to_light(COLOR.rgb) * tint;
-#elif !defined(DEPTH)
+#ifndef DEPTH
 	paint = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb)) * tint;
 #endif
 #if defined(OPENGL) && !defined(DEPTH)
 	haze = encode(g_haze);
 #endif
-#ifdef LITE
-	// The same sums as in fragment() below. The models have flat faces, so the light is the same all over each of them.
-#if defined(GLIDE) || defined(FX)
-	vec3 wn = turned * NORMAL;
+#ifdef READY
+	// The same sums as in fragment(), for a face that has the same light all over
+	soft = SIMPLE ? vec2(haze_at(-(VIEW_MATRIX * vec4(at, 1.0)).z), cloud_shade()) : vec2(0.0);
+	ready = uvec4(0u);
+	side = 0u;
+#ifdef ONLY_READY
+	if (true) {      // water and leaves in the wind keep the light they have at rest
 #else
-	vec3 wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	if (COLOR.a < 0.6 && g_night == 0.0 && shine == 0.0 && g_border > 0.0) {
 #endif
-	if (dot(wn, CAMERA_POSITION_WORLD - at) < 0.0) wn = -wn;
-	vec3 c = meadow(paint, COLOR.rgb, wn), add = vec3(0.0);
-#if defined(SEASON) && !defined(PERSON)
-	c = in_season(c, COLOR.rgb, wn);
+#ifdef GLIDE
+		vec3 wn = turned * NORMAL;
+#else
+		mat3 m = mat3(MODEL_MATRIX);
+		vec3 wn = normalize(mat3(cross(m[1], m[2]), cross(m[2], m[0]), cross(m[0], m[1])) * NORMAL);
 #endif
-	vec3 f = mix(g_down, g_up, 0.5 * wn.y + 0.5) / PI;
-	l_pane = 0.0;
-	if (glow > 0.0) f += glow * mix(1.0, glow < 0.195 ? 0.3 : glow < 0.3 ? 3.0 : 1.5, g_night);
-	else if (glow > -1.0) {
-		add = room() * lamp_on;
-		if (glow < 0.0) l_pane = (1.0 - g_night) * (1.0 - lamp_on);
-	} else if (glow > -1.0005) l_pane = 1.0 - g_night;
-	else f += (-glow - 1.0) * g_night;
-	if (shine > 0.0) {
-		float k = shine * (0.3 + 0.7 * pow(0.5 + 0.5 * sin(g_time * 3.0 - at.y * 2.6 + at.x * 0.9), 4.0));
-		c = mix(c, vec3(1.0, 0.55, 0.06), k);
-		add += vec3(0.22, 0.05, 0.0) * k;
+		if (dot(wn, CAMERA_POSITION_WORLD - at) < 0.0) wn = -wn;
+		bool green = COLOR.g > COLOR.r * 1.15 && COLOR.g > COLOR.b, plain = COLOR.a < 0.25 && !(wn.y > 0.85 && green);
+#ifdef TREE
+		plain = plain && !green;   // lighter towards the top
+#endif
+#ifdef NIGHT
+		plain = false;
+#endif
+#ifndef ONLY_READY
+		plain = plain && (UV.y >= 0.0 || UV.y < -1.001);                                             // glass mirrors the sky
+#endif
+		plain = plain && !(g_season.x > 0.0 && wn.y > 0.2 && (g_season.x < 1.0 || at.y < 0.35));   // snow lies unevenly
+		vec3 f = mix(g_down, g_up, 0.5 * wn.y + 0.5) / PI + glow_now(UV.y, g_night), dim = encode(f), c = plain ? in_season(paint, COLOR.rgb, wn) : vec3(0.0);
+		vec3 a = vec3(0.0), b = a, d = a, seen = plain ? encode(c) * dim : 0.5 * dim;
+		float facing = dot(wn, g_sun);
+		if (facing > 0.0) {
+			vec3 sun = facing * 0.25 * g_sun_color;
+			a = encode(f + sun * CLOUD) - dim;
+			b = encode(f + sun * (0.5 + 0.5 * CLOUD)) - dim;
+			d = encode(f + sun) - dim;
+			if (plain) { a = to_screen(c * a); b = to_screen(c * b); d = to_screen(c * d); }
+		}
+		vec3 most = max(seen, d);
+#ifndef ONLY_READY
+		if (max(most.r, max(most.g, most.b)) <= 1.0)
+#endif
+		{
+			ready = uvec4(pack(seen), pack(a), pack(b), pack(d));
+			side = pack(wn * 0.5 + 0.5) | (plain ? 1u << 30u : 2u << 30u);
+#ifdef ONLY_READY
+			float t = (soft.y - CLOUD) / (1.0 - CLOUD) * 2.0;
+			l_dim = plain ? seen : 2.0 * seen;
+			l_sun = a + t * (b - a) + 0.5 * t * (t - 1.0) * (a - 2.0 * b + d);
+			if (!plain) l_sun = to_screen(l_sun);
+			l_paint = encode(paint);
+			l_plain = plain ? 1.0 : 0.0;
+			l_pane = UV.y < 0.0 && UV.y > -1.0005 ? (1.0 - g_night) * (1.0 - lamp_on) : 0.0;
+			l_map = (g_sun_map * vec4(at, 1.0)).xyz * vec3(g_shadow.x, g_shadow.x, 1.0) - vec3(0.0, 0.0, g_shadow.z + 2.0);
+			l_off = mat3(g_sun_map) * wn * (1.0 - max(0.0, facing)) * g_shadow.y * vec3(g_shadow.x, g_shadow.x, 1.0);
+#endif
+		}
 	}
-#ifdef NIGHT
-	f += max(vec3(0.0), flood.rgb * (0.22 + 0.9 * exp(-max(0.0, at.y) / flood.w)) * (0.8 + 0.28 * dot(wn, vec3(-0.6, 0.0, 0.8)) - 0.4 * max(0.0, wn.y))) * g_night;
-#endif
-	vec3 dim = encode(f), more = c * (encode(f + max(0.0, dot(wn, g_sun)) * g_sun_color * 0.25) - dim);
-	l_dim = encode(c) * dim + encode(add);
-	float globe = 1.0 - g_border;
-	l_sun = to_screen(to_light(l_dim) * globe + more) - l_dim * globe;
-	l_map = (g_sun_map * vec4(at, 1.0)).xyz * vec3(g_shadow.x, g_shadow.x, 1.0) - vec3(0.0, 0.0, g_shadow.z * 3.0 + 2.0);
-	l_mist = haze_at(-(VIEW_MATRIX * vec4(at, 1.0)).z);
-#ifdef NIGHT
-	l_paint = encode(c);
-	l_light = f;
-	l_lamp = (1.0 - smoothstep(2.6, 8.5, at.y)) * (0.8 + 0.2 * wn.y) * g_night;
-	l_dim = encode(add);
-#endif
 #endif
 #if defined(GLIDE) || defined(FX)
-	NORMAL = mat3(VIEW_MATRIX) * (turned * NORMAL);
 	VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
 #endif
 }
@@ -337,17 +378,6 @@ vec3 sky_glass(vec3 c, float dark) {
 	return mix(c, sky, (1.0 - g_night) * dark * (0.14 + 0.18 * glint));
 }
 
-// Soft cloud shadows drift over the town: three slow waves in different directions, a little bent, overlap into soft blobs,
-// the sun is dimmed under the thick parts. It runs for every pixel, so waves() stands in for sin() (at most 0.02 off).
-vec3 waves(vec3 x) { vec3 s = abs(fract(x * 0.15915494 - 0.25) * 2.0 - 1.0); return s * s * (3.0 - 2.0 * s) * 2.0 - 1.0; }
-
-float cloud_shade() {
-	vec2 p = at.xz / 40.0 + g_time * vec2(0.013, 0.007);
-	p += 0.8 * waves(vec3(p.yx * vec2(0.83, 0.71) + vec2(1.3, 0.4), 0.0)).xy;   // bend the waves, so the blobs do not line up
-	float n = dot(waves(vec3(p.x * 1.73 + p.y * 0.61, p.y * 1.37 - p.x * 0.97 + 1.7, (p.x + p.y) * 0.89 + 4.1)), vec3(1.0));
-	return 1.0 - 0.35 * smoothstep(0.9, 2.1, n);
-}
-
 #if defined(OPENGL) && !defined(DEPTH)
 float depth_in(vec4 q) { return q.a < 0.5 ? 2.0 : q.r + q.g / 255.0; }
 
@@ -357,6 +387,14 @@ float sun_shadow(vec3 wn, float far) {
 	vec3 q = (g_sun_map * vec4(at + wn * (1.0 - max(0.0, dot(wn, g_sun))) * g_shadow.y, 1.0)).xyz;
 	if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return 1.0;
 	float z = q.z - g_shadow.z;
+	if (SIMPLE) {   // one look instead of four
+		ivec2 k = ivec2(q.xy * g_shadow.x);
+		float d = depth_in(texelFetch(g_still, k, 0));
+#ifndef PLATE
+		d = min(d, depth_in(texelFetch(g_moving, k, 0)));
+#endif
+		return 1.0 - shade * (1.0 - step(z, d)) * (1.0 - smoothstep(g_shadow.w * 0.8, g_shadow.w, far));
+	}
 	vec2 t = q.xy * g_shadow.x - 0.5, f = fract(t);
 	ivec2 i = ivec2(floor(t)), top = ivec2(int(g_shadow.x) - 1);
 	ivec2 a = clamp(i, ivec2(0), top), b = clamp(i + 1, ivec2(0), top);
@@ -394,14 +432,14 @@ void fragment() {
 			vec3 q = (g_sun_map * vec4(at, 1.0)).xyz;
 			if (textureLod(g_moving, q.xy, 0.0).a > 0.0 && q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) {
 				float z = q.z - g_shadow.z;
-#ifdef LITE
-				float free = step(z - g_shadow.z * 2.0, depth_in(texelFetch(g_moving, ivec2(q.xy * g_shadow.x), 0)));
-#else
 				vec2 t = q.xy * g_shadow.x - 0.5, f = fract(t);
 				ivec2 a = ivec2(floor(t));
-				vec4 s = step(vec4(z), vec4(depth_in(texelFetch(g_moving, a, 0)), depth_in(texelFetch(g_moving, a + ivec2(1, 0), 0)), depth_in(texelFetch(g_moving, a + ivec2(0, 1), 0)), depth_in(texelFetch(g_moving, a + ivec2(1), 0))));
-				float free = mix(mix(s.x, s.y, f.x), mix(s.z, s.w, f.x), f.y);
-#endif
+				float free;
+				if (SIMPLE) free = step(z, depth_in(texelFetch(g_moving, ivec2(q.xy * g_shadow.x), 0)));
+				else {
+					vec4 s = step(vec4(z), vec4(depth_in(texelFetch(g_moving, a, 0)), depth_in(texelFetch(g_moving, a + ivec2(1, 0), 0)), depth_in(texelFetch(g_moving, a + ivec2(0, 1), 0)), depth_in(texelFetch(g_moving, a + ivec2(1), 0))));
+					free = mix(mix(s.x, s.y, f.x), mix(s.z, s.w, f.x), f.y);
+				}
 				open *= mix(free, 1.0, smoothstep(g_shadow.w * 0.8, g_shadow.w, far));
 			}
 		}
@@ -415,39 +453,72 @@ void fragment() {
 	}
 	ALBEDO = min(dim + sun, vec3(1.0));
 }
-#elif defined(LITE)
-void fragment() {
-	vec3 seen = l_dim;
-#ifdef NIGHT
-	vec3 l = l_light + texture(g_lamps, (at.xz - g_box.xy) * g_box.zw).rgb * l_lamp, a = sqrt(l);
-	seen += l_paint * (0.9339 * a + 0.1057 * sqrt(a) -0.0392 * l);   // as good as encode(), without the slow pow()
-#endif
-	seen = mix(seen, vec3(0.69, 0.81, 0.92) * (seen * 0.6 + 0.4), l_pane * (0.14 + 0.18 * step(0.62, fract((at.x + at.z) * 0.55 + at.y * 0.8))));
-	// the same as depth_in(), without a condition: nothing there (alpha 0) counts as 2
-	ivec2 i = ivec2(l_map.xy);
-	vec2 deep = vec2(dot(texelFetch(g_still, i, 0), vec4(1.0, 1.0 / 255.0, 0.0, -2.0)), 0.0);
-#ifndef PLATE
-	deep.y = dot(texelFetch(g_moving, i, 0), vec4(1.0, 1.0 / 255.0, 0.0, -2.0));
-#endif
-	vec2 inside = step(abs(l_map.xy - 0.5 * g_shadow.x), vec2(0.5 * g_shadow.x - 1.0));
-	float open = 1.0 - shade * inside.x * inside.y * (1.0 - step(l_map.z, min(deep.x, deep.y)));
-#ifdef PLATE
-	if (stirs > 0.0) discard;
-	ALBEDO = plate(CAMERA_VISIBLE_LAYERS, -VERTEX.z, mix(min(seen, vec3(1.0)), haze, l_mist), l_sun * open * (1.0 - l_mist));
-#else
-	ALBEDO = mix(min(seen + l_sun * open * cloud_shade(), vec3(1.0)), haze, l_mist);
-#endif
-}
 #elif defined(DEPTH)
 void fragment() {
-	float deep = clamp((g_sun_map * vec4(at, 1.0)).z, 0.0, 0.9999) * 255.0;
+	float deep = clamp(-VERTEX.z / (2.0 / abs(PROJECTION_MATRIX[2][2]) + 0.1), 0.0, 0.9999) * 255.0;   // the same as g_sun_map tells, which may still be that of the picture before
 	ALBEDO = exactly(vec3(floor(deep) / 255.0, fract(deep), 0.0));
 }
 #else
 void fragment() {
+#ifdef ONLY_READY
+	// where the processor draws: nothing but simple sums, and no "if"
+	vec3 c = mix(l_paint, vec3(1.0), l_plain), seen = c * l_dim;
+#if defined(SEASON) || defined(NIGHT)
+	vec3 wn = unpack(side) * 2.0 - 1.0;
+#endif
+#ifdef SEASON
+	if (l_plain < 0.5) { c = encode(in_season(paint, COLOR.rgb, wn)); seen = c * l_dim; }
+#endif
+#ifdef NIGHT
+	vec3 lamp = texture(g_lamps, (at.xz - g_box.xy) * g_box.zw).rgb * (1.0 - smoothstep(2.6, 8.5, at.y)) * (0.8 + 0.2 * wn.y);
+	vec3 wash = flood.rgb * (0.22 + 0.9 * exp(-max(0.0, at.y) / flood.w)) * (0.8 + 0.28 * dot(wn, vec3(-0.6, 0.0, 0.8)) - 0.4 * max(0.0, wn.y));
+	vec3 all = l_dim * l_dim * (0.62 + l_dim * (0.55 - 0.17 * l_dim)) + (lamp + max(vec3(0.0), wash)) * g_night, root = sqrt(all);   // roots are much faster than pow(), and never more than a shade off
+	seen = c * (0.9339 * root + 0.1057 * sqrt(root) - 0.0392 * all);
+	if (lamp_on > 0.5 && glow < 0.0 && glow > -1.0005) seen += encode(room());
+#endif
+	seen = mix(seen, vec3(0.69, 0.81, 0.92) * (seen * 0.6 + 0.4), l_pane * (0.14 + 0.18 * step(0.62, fract((at.x + at.z) * 0.55 + at.y * 0.8))));
+	// the same as depth_in(), without a condition: nothing there (alpha 0) counts as 2
+	vec3 q = l_map + l_off;
+	ivec2 i = ivec2(q.xy);
+	float deep = min(dot(texelFetch(g_still, i, 0), vec4(1.0, 1.0 / 255.0, 0.0, -2.0)), dot(texelFetch(g_moving, i, 0), vec4(1.0, 1.0 / 255.0, 0.0, -2.0)));
+	vec2 inside = step(abs(q.xy - 0.5 * g_shadow.x), vec2(0.5 * g_shadow.x - 1.0));
+	seen += c * l_sun * (1.0 - shade * inside.x * inside.y * (1.0 - step(q.z, deep)));
+	ALBEDO = mix(min(seen, vec3(1.0)), haze, soft.x);
+#elif defined(READY)
+	if (side >> 30u != 0u) {
+		bool plain = side >> 30u == 1u;
+		vec3 wn = unpack(side) * 2.0 - 1.0, c = paint, seen = unpack(ready.x), a = unpack(ready.y), d = unpack(ready.w);
+		float mist = SIMPLE ? soft.x : haze_at(-VERTEX.z);
+		if (!plain) {
+			c = in_season(meadow(c, COLOR.rgb, wn), COLOR.rgb, wn);
+			if (glow < 0.0 && glow > -1.0005) c = sky_glass(c, 1.0 - lamp_on);
+			seen *= 2.0 * encode(c);
+			if (lamp_on > 0.5) seen += encode(room());
+		}
+		if (mist > 0.0) seen = to_screen(mix(to_light(seen), haze, mist));
+		if (ready.w != 0u && mist < 1.0) {
+			float open = sun_shadow(wn, -VERTEX.z);
+			if (open > 0.0) {
+				float t = ((SIMPLE ? soft.y : cloud_shade()) - CLOUD) / (1.0 - CLOUD) * 2.0, low = plain ? 0.055 : 0.0001;   // a curve through the three
+				vec3 b = unpack(ready.z), more = a + t * (b - a) + 0.5 * t * (t - 1.0) * (a - 2.0 * b + d);
+				if (open < 1.0) more = max((more + low) * pow(vec3(open), log((a + low) / (d + low)) / log(CLOUD)) - low, vec3(0.0));   // the soft edge of a shadow
+				if (!plain) more = to_screen(c * more);
+				if (mist > 0.0) more = max((more + 0.055) * pow(1.0 - mist, 0.416666667) - 0.055, vec3(0.0));
+				seen += more;
+			}
+		}
+		ALBEDO = min(seen, vec3(1.0));
+	}
+#endif
+#ifndef ONLY_READY
+#ifdef READY
+	else {
+#endif
 	vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	if (dot(n, VIEW) < 0.0) n = -n;
+#ifndef OPENGL
 	NORMAL = n;
+#endif
 	vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	vec3 c = paint;
 	c = meadow(c, COLOR.rgb, wn);
@@ -505,6 +576,10 @@ void fragment() {
 #ifndef OPENGL
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+#endif
+#ifdef READY
+	}
+#endif
 #endif
 }
 

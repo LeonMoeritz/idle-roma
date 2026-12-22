@@ -81,6 +81,10 @@ g_season={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+g_lite={
+"type": "float",
+"value": 0.0
+}
 g_border={
 "type": "float",
 "value": 0.0
