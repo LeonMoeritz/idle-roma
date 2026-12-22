@@ -466,10 +466,10 @@ func float_text(at: Vector3, t: String, kind := "") -> void:
 	f.label.text = t
 	if f.has("pic"): f.pic.texture = load("res://icons/%s.svg" % ("gem" if kind == "gem" else "cash"))
 
-## A sight was tapped. At a fountain that tap also scoops the coins out of the water.
+## A sight was tapped: its panel opens. Once a fountain's panel is open, another tap scoops the coins out of the water.
 func tap_site(id: String) -> void:
-	if Game.is_fountain(id) and Game.lv(id) and not Game.guides.has(id): Game.collect(id)
 	if land != id: open(id)
+	elif Game.is_fountain(id) and Game.lv(id) and not Game.guides.has(id): Game.collect(id)
 
 ## The main station or the airport was tapped: its place in the building list, with the camera on it.
 func open_transit(id: String) -> void:

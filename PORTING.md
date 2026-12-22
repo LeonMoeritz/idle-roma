@@ -31,7 +31,7 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 
 ## Godot-only rules
 - Stars: a sight has 0 stars when it opens and earns one at levels 10, 25, 50, 100 and 200 (game.gd STAR_LEVELS). Looks still change at the web's stage levels.
-- Fountains (game.gd FOUNTAINS, export.js OPEN_SITES): exported without fence, no queue. Coins pile up in the water (up to POT_SECONDS of income) until tapped, or a hired keeper collects them.
+- Fountains (game.gd FOUNTAINS, export.js OPEN_SITES): exported without fence, no queue. Coins pile up in the water (up to POT_SECONDS of income) until collected with the button in the panel (or a tap on the fountain while the panel is open), or a hired keeper collects them.
 - Station and airport (tools/web/js/transit.js, scripts/transit.gd): 0 = empty site, 1 = open, 6 = five stars. Each step adds TRANSIT_INTEREST to public interest and to income. Costs are in transit.js.
 
 - Every city has a station and an airport of its own except Bad Gastein, which has no airport (what older saves paid for one is given back in `enter()`). `TR_LOOK` in transit.js holds what differs: colours, trains, planes and the middle of the station's front. `hubPair()` puts them in place: the station at the eastern edge, the airport in the south west, both beside a street node called `termini` / `airport`. No `gateSW` there: its road would cross the runway. `places_of()` in tools/outskirts.py lets the border of the town run around them.
