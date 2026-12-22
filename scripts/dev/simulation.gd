@@ -16,6 +16,8 @@ func run(steps: int, until := Callable()) -> void:
 	var stuck := {}
 	var jam := {"cars": 0.0, "standing": 0.0, "longest": 0.0, "over 60 s": {}, "n": 0}
 	var still := {}   # car -> seconds since it last got anywhere
+	var green := {}     # lane -> the cars that stood in front of the light when it turned green
+	var went := [0, 0, 0]   # queues of three or more, cars in them, those that got through with one green
 	var start := Time.get_ticks_usec()
 	var busy := 0
 	var part := [0, 0, 0]
@@ -42,6 +44,7 @@ func run(steps: int, until := Callable()) -> void:
 		var t2 := Time.get_ticks_usec()
 		main.transit.update(step)
 		main.parking.update(step)
+		_count_greens(green, went)
 		part[0] += t1 - t0; part[1] += t2 - t1; part[2] += Time.get_ticks_usec() - t2
 		busy += Time.get_ticks_usec() - t0
 		if i % 4: continue
@@ -98,10 +101,27 @@ func run(steps: int, until := Callable()) -> void:
 	if main.buses.on: print("bus: got on ", main.buses.rode, ", got off ", main.buses.came, ", waiting ", main.buses.stops.map(func(s): return "%s %d" % [s.id, s.waiting.size()]))
 	if not main.parking.d.is_empty(): print("parking: ", main.parking.came, " came back, ", main.parking.guests.map(func(g): return g.state))
 	print("traffic: %d arrived, %d gave up, %.0f cars at a time, %.0f %% standing, longest wait %.0f s, %d cars waited over 60 s" % [main.traffic.arrived, main.traffic.gave_up, jam.cars / jam.n, 100 * jam.standing / maxf(1, jam.cars), jam.longest, jam["over 60 s"].size()])
+	if went[0]: print("lights: %d queues of 3 or more, %.1f cars in each, %.1f of them got through with one green" % [went[0], went[1] / float(went[0]), went[2] / float(went[0])])
 	print("simulated ", roundi(steps * step), " s: ", r, " script per frame ", busy / maxi(1, steps), " us (people, traffic, rest: ", part.map(func(v): return v / maxi(1, steps)), "), total ", (Time.get_ticks_usec() - start) / 1000, " ms")
 	for kind in ["train hits", "through a line"]:
 		if r[kind]: faults.append("%s: %d" % [kind, r[kind]])
 	if main.traffic.gave_up: faults.append("cars that gave up: %d" % main.traffic.gave_up)
+
+func _count_greens(green: Dictionary, went: Array) -> void:
+	var t := main.traffic
+	if not main.signals.on: return
+	for node: String in main.signals.spots:
+		for w: Traffic.Way in t.into.get(node, []):
+			var is_open := main.signals.open(node, w.a)
+			if is_open and not green.has(w):
+				green[w] = w.cars.filter(func(c): return c.v < 0.5 and c.d + 20 > w.length)
+			elif not is_open and green.has(w):
+				var n: int = green[w].size()
+				if n > 2:
+					went[0] += 1
+					went[1] += n
+					went[2] += green[w].filter(func(c): return not c in w.cars).size()
+				green.erase(w)
 
 ## The sight whose waiting line somebody cut across with this step, or "". Those in line have to stay in their lane.
 func _through_line(q: People.Person, a: Vector2, b: Vector2) -> String:

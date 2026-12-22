@@ -250,6 +250,7 @@ func _build_town() -> void:
 		for t: MeshInstance3D in town.get_children():   # each tile keeps its own shadow setting
 			t.material_override = mat
 			Plate.still(t)
+		if Game.data.has("bare"): Roads.strip(town, Game.data.bare)
 		add_child(town)
 	else:
 		for q in Game.data.statics:

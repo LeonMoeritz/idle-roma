@@ -5,6 +5,7 @@
 # then: python tools/queues.py join <city> [city ...]
 # which adds to data/<city>.json: "ways" ("from>to" -> two or three lines of x, z, x, z, ...) and "errands" (the same, a list);
 # the walks of the famous guest in "vip" are led round the waiting lines.
+# With test:<city> it writes data/<city>_test.json instead: what is different in the test city, with fewer crossings (_thin_out).
 # Names: g:<gate> t:<sight>, where people join its line, x:<sight>, its way out, s:<stop>
 extends SceneTree
 
@@ -74,20 +75,25 @@ func lay(sd: int) -> void:
 			star.set_point_weight_scale(id, (2.4 if k == 3 else 1.5 if k == 1 else 1.0) * taste[((j / 36) * 61 + i / 36) % 4096])
 
 func _init() -> void:
-	for city in OS.get_cmdline_user_args(): _city(city)
+	for city in OS.get_cmdline_user_args():
+		if city.begins_with("test:"): _test_city(city.substr(5))
+		else: _city(city)
 	quit()
 
-func _city(city: String) -> void:
-	var file := "res://data/%s.json" % city
-	var D: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
-	W = int(D.grid.W); H = int(D.grid.H); S = D.grid.S; X0 = D.grid.X0; Z0 = D.grid.Z0
-	ok = FileAccess.get_file_as_bytes("res://data/%s_walk.bin" % city).slice(0, W * H)
+func _make_star() -> void:
 	star = AStarGrid2D.new()
 	star.region = Rect2i(0, 0, W, H)
 	star.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	star.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	star.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	star.update()
+
+func _city(city: String) -> void:
+	var file := "res://data/%s.json" % city
+	var D: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+	W = int(D.grid.W); H = int(D.grid.H); S = D.grid.S; X0 = D.grid.X0; Z0 = D.grid.Z0
+	ok = FileAccess.get_file_as_bytes("res://data/%s_walk.bin" % city).slice(0, W * H)
+	_make_star()
 	for d in D.transit:   # the ways of the station, the airport and the car park start in front of their doors, never across the road
 		if d.kind == "falls": continue
 		var c := near(DOORS.front(d))
@@ -161,3 +167,138 @@ func _cuts(a: Vector2, b: Vector2, sites: Dictionary) -> bool:
 	return false
 
 func v(a: Array) -> Vector2: return Vector2(a[0], a[1])
+
+# ---- the test city ----
+const ROUND := 80.0     # metres people may have to walk to another crossing where one is taken away
+
+const TIP := 1.05        # metres between people and the middle of a car that turns
+
+## Fewer crossings: one for each stretch of street instead of one at each end, and none where the next is just round the corner.
+func _test_city(city: String) -> void:
+	var D: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % city))
+	W = int(D.grid.W); H = int(D.grid.H); S = D.grid.S; X0 = D.grid.X0; Z0 = D.grid.Z0
+	var raw := FileAccess.get_file_as_bytes("res://data/%s_walk.bin" % city)
+	ok = raw.slice(0, W * H)
+	var zeb := raw.slice(W * H)
+	var cells := {}
+	for i in zeb.size(): if zeb[i]: cells.get_or_add(int(zeb[i]), []).append(i)
+	# nobody stands on the tip of a corner that cars cut
+	var tips := []
+	for q in D.traffic.paths:
+		if not q.has("node"): continue
+		var line := []       # the turn with the streets before and after it, a point every 0.2 m
+		for w in [D.traffic.paths[int(q.from)], q, D.traffic.paths[int(q.to)]]:
+			for i in range(1, w.pts.size()):
+				var n := maxi(1, roundi(v(w.pts[i - 1]).distance_to(v(w.pts[i])) / 0.2))
+				for k in n: line.append(v(w.pts[i - 1]).lerp(v(w.pts[i]), float(k) / n))
+		for i in range(6, line.size() - 6):
+			var p: Vector2 = (line[i - 6] + line[i + 6]) / 2    # both axles follow the lane, the middle cuts the corner
+			if line[i].distance_to(p) < 0.04: continue
+			for y in range(-6, 7):
+				for x in range(-6, 7):
+					var c := cell(p.x, p.y) + Vector2i(x, y)
+					if kind(c) == 0 or zeb[c.y * W + c.x] or mid(c).distance_to(p) > TIP: continue
+					ok[c.y * W + c.x] = 0
+					tips.append(c.y * W + c.x)
+	tips.sort()
+	print("cells on tips: ", tips.size())
+	var used := {}
+	for z in cells: used[z] = 0
+	var all := []
+	for k in D.ways: all.append_array(D.ways[k])
+	all.append_array(D.errands)
+	for w in all:
+		var seen := {}
+		for i in range(2, w.size(), 2):
+			var a := Vector2(w[i - 2], w[i - 1])
+			var b := Vector2(w[i], w[i + 1])
+			var n := maxi(1, ceili(a.distance_to(b) / 0.2))
+			for k in n:
+				var c := cell(lerpf(a.x, b.x, float(k) / n), lerpf(a.y, b.y, float(k) / n))
+				if c.x >= 0 and c.y >= 0 and c.x < W and c.y < H and zeb[c.y * W + c.x]: seen[int(zeb[c.y * W + c.x])] = true
+		for z in seen: used[z] += 1
+	# take them away one by one, the least used first, as long as the way round is short
+	_make_star()
+	lay(0)
+	var gone := []
+	var order := cells.keys()
+	order.sort_custom(func(a, b): return used[a] < used[b])
+	for z: int in order:
+		var ends := _ends(cells[z])
+		for i in cells[z]: star.set_point_solid(Vector2i(i % W, i / W))
+		var c := star.get_id_path(ends[0], ends[1]) if ends.size() == 2 else ([] as Array[Vector2i])
+		var l := 0.0
+		for i in range(1, c.size()): l += Vector2(c[i]).distance_to(Vector2(c[i - 1])) * S
+		if not c.is_empty() and l < ROUND:
+			gone.append(z - 1)
+			for i in cells[z]: ok[i] = 0
+		else:
+			for i in cells[z]: if ok[i]: star.set_point_solid(Vector2i(i % W, i / W), false)
+	print(city, ": ", cells.size(), " crossings, ", gone.size(), " taken away, unused ones: ", used.values().count(0))
+	var ways := {}
+	var none := 0
+	for key in D.ways:
+		ways[key] = []
+		for k in D.ways[key].size():
+			ways[key].append(_again(D.ways[key][k]))
+			if ways[key][-1].is_empty(): none += 1
+	var errands: Array = D.errands.map(_again)
+	for tour in D.vip.walks:
+		for walk: Array in tour:
+			var i := walk.size() - 1
+			while i > 0:
+				var a := Vector2(walk[i - 1][0], walk[i - 1][2])
+				var b := Vector2(walk[i][0], walk[i][2])
+				if _over(a, b, zeb, gone):
+					var w := way(a, b)
+					for k in range(w.size() - 4, 0, -2): walk.insert(i, [w[k], walk[i - 1][1], w[k + 1]])
+				i -= 1
+	var runs := []        # the cells of the crossings that are gone: first one, how many
+	var bare := []        # the middle of each: there the stripes come off (Roads.strip)
+	for z in gone:
+		var c := Vector2.ZERO
+		for i: int in cells[z + 1]: c += mid(Vector2i(i % W, i / W)) / cells[z + 1].size()
+		bare.append_array([snappedf(c.x, 0.01), snappedf(c.y, 0.01)])
+		for i: int in cells[z + 1]:
+			if runs.size() and runs[-1] + runs[-2] == i: runs[-1] += 1
+			else: runs.append_array([i, 1])
+	for i: int in tips:
+		if runs[-1] + runs[-2] == i: runs[-1] += 1
+		else: runs.append_array([i, 1])
+	gone.sort()
+	var f := FileAccess.open(ProjectSettings.globalize_path("res://data/%s_test.json" % city), FileAccess.WRITE)
+	f.store_string(JSON.stringify({"gone": gone, "bare": bare, "cells": runs, "ways": ways, "errands": errands, "vip": D.vip}, "", false))
+	print("no way: ", none, ", errands without a way: ", errands.count([]))
+
+## The same way as before, by the crossings that are left.
+func _again(w: Array) -> Array:
+	var a := Vector2(w[0], w[1])
+	var b := Vector2(w[-2], w[-1])
+	for i in range(2, w.size(), 2):
+		if not open(Vector2(w[i - 2], w[i - 1]), Vector2(w[i], w[i + 1]), 1): return way(a, b)
+	return w
+
+func _over(a: Vector2, b: Vector2, zeb: PackedByteArray, gone: Array) -> bool:
+	var n := maxi(1, ceili(a.distance_to(b) / 0.2))
+	for k in n + 1:
+		var c := cell(lerpf(a.x, b.x, float(k) / n), lerpf(a.y, b.y, float(k) / n))
+		if zeb[c.y * W + c.x] and int(zeb[c.y * W + c.x]) - 1 in gone: return true
+	return false
+
+## The pavement on either side of a crossing.
+func _ends(list: Array) -> Array:
+	var mine := {}
+	var c := Vector2.ZERO
+	for i in list:
+		mine[i] = true
+		c += Vector2(i % W, i / W) / list.size()
+	var a := Vector2.ZERO
+	var edge := []
+	for i in list:
+		for d in [1, -1, W, -W]:
+			if ok[i + d] and not mine.has(i + d): edge.append(Vector2i((i + d) % W, (i + d) / W))
+	if edge.is_empty(): return []
+	a = Vector2(edge[0]) - c
+	var one: Array = edge.filter(func(e): return (Vector2(e) - c).dot(a) > 0)
+	var two: Array = edge.filter(func(e): return (Vector2(e) - c).dot(a) < 0)
+	return [one[one.size() / 2], two[two.size() / 2]] if two.size() else []

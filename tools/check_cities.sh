@@ -20,7 +20,7 @@ check() {   # name, then the arguments for the game
 		tail -n 40 "$log"
 		return 1
 	fi
-	echo "ok      $name: $(grep "^traffic" "$log")"
+	echo "ok      $name: $(grep "^traffic" "$log") $(grep "^lights" "$log")"
 }
 
 jobs=()
@@ -29,6 +29,8 @@ for city in rome paris cairo kyoto gastein; do
 	jobs+=($!)
 done
 check rush-hour city=test of=paris &   # the test city: five times the cars
+jobs+=($!)
+check test-city city=test look=5 &     # ... with fewer crossings and its own lights
 jobs+=($!)
 
 failed=0

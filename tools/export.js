@@ -60,7 +60,7 @@ async function exportCity(to) {
   /* ---- city projects: hidden until bought ---- */
   /* for scripts/river.gd: where the river ends, its two colours, and how wide it is if not RIVER_HALF */
   const RIVER_LOOK = {
-    rome: { ends: [-98.6, 99], water: ['#2f9fa6', '#46b7ba'] }, paris: { ends: [-76.7, 77], water: ['#3f8fa8', '#58a9bf'] }, kyoto: { ends: [-77, 77], water: ['#48a394', '#63bcab'] },
+    rome: { ends: [-244, 264], water: ['#2f9fa6', '#46b7ba'] }, paris: { ends: [-76.7, 77], water: ['#3f8fa8', '#58a9bf'] }, kyoto: { ends: [-77, 77], water: ['#48a394', '#63bcab'] },
     cairo: { ends: [-76, 75.8], water: ['#2a7fae', '#429ac4'] }, gastein: { wide: 3.9, ends: [-400, 400], water: ['#2f9c93', '#4fbfb2'] } };
   const G = W.group; D.extras = {};
   await mesh(M('gelato'), G.gelato.children.map((m) => [m.geometry, m.matrixWorld])); await mesh(M('cafes'), G.lights.children.map((m) => [m.geometry, m.matrixWorld]));

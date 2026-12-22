@@ -33,6 +33,46 @@ func find(lanes: Dictionary, deg: Dictionary) -> void:
 			main[chain[i] + ">" + chain[i - 1]] = true
 			if i + 1 < chain.size() and deg[chain[i]] > 2 and not arms.has(chain[i]): arms[chain[i]] = [chain[i - 1], chain[i + 1]]
 
+## Takes the stripes of crossings off the ground. at: x, z, x, z, ... of those that are gone.
+static func strip(town: Node3D, at: Array) -> void:
+	var spots := PackedVector2Array()
+	for i in range(0, at.size(), 2): spots.append(Vector2(at[i], at[i + 1]))
+	for t: MeshInstance3D in town.get_children():
+		var box: AABB = t.transform * t.get_aabb()
+		if box.position.y > 0.14 or box.end.y < 0.14: continue
+		var area := Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(2)
+		var mine := PackedVector2Array()
+		for p in spots: if area.has_point(p): mine.append(p)
+		if mine.is_empty(): continue
+		var out := ArrayMesh.new()
+		var taken := 0
+		for s in t.mesh.get_surface_count():
+			var a: Array = t.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
+			var low := 0.139 - t.position.y
+			var high := 0.141 - t.position.y
+			var left := PackedInt32Array()
+			for i in range(0, ix.size() - 2, 3):
+				var p := v[ix[i]]
+				if p.y > low and p.y < high:
+					var q := v[ix[i + 1]]
+					var r := v[ix[i + 2]]
+					if absf(q.y - p.y) < 0.001 and absf(r.y - p.y) < 0.001:
+						var m := t.transform * ((p + q + r) / 3)
+						var hit := false
+						for c in mine: if c.distance_squared_to(Vector2(m.x, m.z)) < 4: hit = true
+						if hit: continue
+				left.append(ix[i])
+				left.append(ix[i + 1])
+				left.append(ix[i + 2])
+			taken += (ix.size() - left.size()) / 3
+			a[Mesh.ARRAY_INDEX] = left
+			if left.size(): out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		if not taken: continue
+		LivePart.made[out] = LivePart.of(t.mesh)     # nothing that moves has changed
+		t.mesh = out
+
 func has_priority(node: String, from: String) -> bool: return arms.has(node) and from in arms[node]
 
 ## Signs and markings. ok: (x, z) -> may people walk there, so is it pavement?

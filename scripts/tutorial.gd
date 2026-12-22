@@ -2,7 +2,8 @@ class_name Tutorial extends Control
 ## Walks a new player through the basics, one card at a time. Whatever a card is about is lit up; only that can be touched meanwhile.
 ## Game.w.tutorial holds the step (so it goes on after a break) and is -1 once it was finished or skipped.
 
-## kind: "info" waits for the button on the card, "look" for a move of the map, "sight" for a tap on the first sight,
+## kind: "info" waits for the button on the card, "look" for a move of the map, "sight" for a tap on the first sight
+## (at a fountain also for the coins to be collected),
 ## "upgrade" for an upgrade, "dock" for a tap on a button of the bottom bar.
 ## at: what is lit up. panel: what has to be open. part: which of the dots it belongs to.
 const STEPS := [
@@ -48,6 +49,7 @@ func _ready() -> void:
 	veil.material.shader = preload("res://shaders/spot.gdshader")
 	add_child(veil)
 	Game.upgraded.connect(func(_id): if _step().kind == "upgrade" and not gone: go(n + 1))
+	Game.collected.connect(func(which: String, _c: float): if _step().kind == "sight" and which == id and not gone: go(n + 1))
 	go(clampi(int(Game.w.tutorial), 0, STEPS.size() - 1))
 
 func _step() -> Dictionary: return STEPS[n]
@@ -66,6 +68,9 @@ func _has_point(p: Vector2) -> bool:
 ## A tap on the city itself: only the sight in question answers.
 func tap(p: Vector2) -> void:
 	if not gone and _step().kind in ["sight", "upgrade"] and hole.has_point(p) and ui.mode != "land": ui.tap_site(id)
+
+## The first sight is a fountain whose coins the player collects by hand.
+func _coins_wait() -> bool: return Economy.is_fountain(id) and Economy.lv(id) > 0 and not Game.guides.has(id)
 
 # ---- steps ----
 func go(to: int) -> void:
@@ -88,7 +93,7 @@ func go(to: int) -> void:
 			moved = 0.0
 		"sight":
 			main.camera.focus(id)
-			if Economy.is_fountain(id) and not Game.guides.has(id): Game.s.pots[id] = maxf(Economy.pot(id), FIRST_COINS)
+			if _coins_wait(): Game.s.pots[id] = maxf(Economy.pot(id), FIRST_COINS)
 		"upgrade": if ui.buy != "1":
 			ui.buy = "1"
 			if ui.sheet: ui.render()
@@ -113,7 +118,7 @@ func words() -> Array:
 		0: return [Game.t("Welcome to %s!") % Texts.city_name(), Game.t("The famous sights here have fallen into ruin. Restore them, and tourists will come from all over the world.")]
 		1: return [Game.t("Look around"), Game.t("Drag to move the map, pinch to zoom." if DisplayServer.is_touchscreen_available() else "Drag to move the map, scroll to zoom.")]
 		2:
-			if Economy.is_fountain(id) and not Game.guides.has(id): return [Game.t("Collect your first coins"), Game.t("%s: visitors toss coins into the water. Tap it to scoop them out.") % name]
+			if _coins_wait(): return [Game.t("Collect your first coins"), Game.t("%s: visitors toss coins into the water. Tap it, then collect them with the button.") % name]
 			return [Game.t("Visit a sight"), Game.t("Tap this sight to see how it is doing: %s.") % name]
 		3: return [Game.t("Upgrade it"), Game.t("Put the money to work. With every level, each visitor pays more.")]
 		4: return [Game.t("Reach for the stars"), Game.t("The first star comes at level %d, along with a new look. Every star brings more tourists to town.") % Economy.STAR_LEVELS[0]]
@@ -173,7 +178,7 @@ func update(dt: float) -> void:
 			was = main.camera.aim.duplicate()
 			looked = looked + dt if moved > 2 and step < 0.01 else 0.0     # once the map has come to rest again
 			if looked > 0.7: go(n + 1)
-		"sight": if ui.land == id: go(n + 1)
+		"sight": if ui.land == id and not _coins_wait(): go(n + 1)
 		"dock": if ui.mode == s.at: go(n + 1)
 	s = _step()
 	next.visible = s.kind in ["info", "look"] or s.kind == "upgrade" and Game.coins < Economy.cost(id)
@@ -196,7 +201,7 @@ func _spot(at: String) -> Rect2:
 			if ui.mode != "land" or ui.land != id or not Economy.lv(id): return _sight()
 			var c: Control = ui.current.w.buy if at == "buy" else ui.current.w.pstars[0].get_parent()
 			return _bring(c).grow(5)
-		"sight": return _sight()
+		"sight": return _bring(ui.current.w.collect).grow(5) if ui.mode == "land" and ui.land == id and _coins_wait() else _sight()
 	return ui.dock[at].button.get_global_rect().grow(2)
 
 ## The label of the sight and the ground below it.

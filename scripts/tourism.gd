@@ -15,11 +15,13 @@ const WALK := 2.5            # metres per second on foot
 const DETOUR := 1.3          # streets are longer than the straight line
 const YARD := 7.0            # seconds from the ticket desk to a good view, and again back out
 const BUS_FROM := 45.0       # shorter ways are walked
-const TICKET := 4.0         # what a ticket costs compared with the income of a sight
+const TICKET := 1.2          # the pace of the whole game: what a ticket costs compared with the income of a sight
 const TICKET_TIME := 8.0     # seconds to sell one, without any upgrade
 const LINE_FASTER := 0.79    # every level of the line takes this much of the time before
 const LINE_MAX := 5
 const PARKING_CAPS := [12, 24, 40, 60, 85, 115, 150]   # car guests by parking level (0..6)
+const FILL := 55.0           # seconds an empty town takes to fill up, however many want to come
+const ROOM := 0.35           # with less than this share of the town free, fewer and fewer set out
 const KEEP := 30             # minutes in the charts
 const MODES := ["car", "train", "plane"]
 
@@ -55,6 +57,8 @@ var people: People            # walks them through town; null in tests
 var clock := 0.0
 var acc := 0.0
 var owed := {"car": 0.0, "train": 0.0, "plane": 0.0}
+var gap := {}                 # by mode: how much must be owed until the next one comes, by chance
+var tide := {}                # by mode: [how busy just now, where that is heading, seconds until it turns]
 var parked := 0
 var rate_now := 0.0           # total tourist income per second, smoothed
 var _earned := 0.0
@@ -81,9 +85,13 @@ func begin() -> void:
 	_bucket = 0.0
 	_sample = 0.0
 	_turn = 0
-	owed = {"car": 0.0, "train": 0.0, "plane": 0.0}
+	for m in MODES:
+		owed[m] = 0.0
+		gap[m] = _chance()
+		tide[m] = [1.0, 1.0, 0.0]
 	for id in Game.sites: spots[id] = Spot.new()
-	var want := clampi(roundi((rate("car") + rate("train") + rate("plane")) * 110.0), 5, roundi(city_cap() * 0.7))
+	var want := clampi(roundi((rate("car") + rate("train") + rate("plane")) * 110.0), 4, maxi(4, roundi(city_cap() * 0.6)))
+	if int(stats().total_visits) == 0 and not Game.testing(): want = mini(want, 4)     # a new city: the first few, the others come one by one
 	if Game.stress.people: want = city_cap()
 	var modes: Array[String] = ["car"]
 	if Economy.transit_level("termini") > 0: modes.append("train")
@@ -120,7 +128,7 @@ func city_cap() -> int:
 	var tr := Economy.transit_level("termini") + Economy.transit_level("airport") + maxi(0, parking_level() - 1) + maxi(0, Economy.transit_level("falls") - 1)
 	if Game.stress.people: return Game.stress.people
 	if Game.testing(): return 420
-	return mini(250, 26 + 9 * n + 2 * Economy.stars_in(Game.city) + 6 * tr + (14 if Economy.has_project("bus") else 0))
+	return mini(250, 6 + 6 * n + 3 * Economy.stars_in(Game.city) + 6 * tr + (14 if Economy.has_project("bus") else 0))
 
 func garage_slots(level := -1) -> int:
 	var l := parking_level() if level < 0 else level
@@ -241,20 +249,39 @@ func _grow(a: Array) -> Array:
 
 func _arrivals(dt: float) -> void:
 	var st := stats()
-	var now := demand()
-	for m in MODES: owed[m] = minf(float(owed[m]) + rate(m, now) * dt, 2.0)
 	if Game.stress.people and all.size() < city_cap():   # whoever leaves is replaced
 		for i in mini(4, city_cap() - all.size()): _spawn("car", true)
 		return
+	var now := demand()
+	var sum := 0.0
+	for m in MODES: sum += rate(m, now)
+	if sum <= 0: return
+	var cap := city_cap()
+	var calm := minf(1.0, cap / FILL / sum) * clampf((cap - all.size()) / (cap * ROOM), 0.0, 1.0)
 	_turn = (_turn + 1) % MODES.size()
 	for k in MODES.size():
 		var m: String = MODES[(_turn + k) % MODES.size()]
-		while float(owed[m]) >= 1.0:
-			owed[m] = float(owed[m]) - 1.0
+		owed[m] = float(owed[m]) + rate(m, now) * calm * _tide(m, dt) * dt
+		if float(owed[m]) >= float(gap[m]):
+			owed[m] = 0.0
+			gap[m] = _chance()
 			if all.size() >= city_cap() or (m == "car" and parked >= garage_slots()):
 				st.turned[m] = int(st.turned[m]) + 1
 				continue
 			_spawn(m, true)
+
+## Arrivals keep no beat: sometimes two come close together, sometimes nobody for a while. 1 on average.
+func _chance() -> float: return clampf(-log(1.0 - randf()), 0.1, 3.5)
+
+## Quieter and busier spells, for each way of travelling on its own.
+func _tide(mode: String, dt: float) -> float:
+	var q: Array = tide[mode]
+	q[2] -= dt
+	if q[2] <= 0:
+		q[1] = randf_range(0.4, 1.6)
+		q[2] = randf_range(15.0, 45.0)
+	q[0] = lerpf(q[0], q[1], minf(1.0, dt / 8.0))
+	return q[0]
 
 func _spawn(mode: String, count_arrival := true) -> Tourist:
 	var os := opened()
@@ -484,7 +511,7 @@ func ranking() -> Array[String]:
 func advice() -> String:
 	var st := stats()
 	if int(st.total_visits) < 3: return Game.t("The first tourists are still on their way. Numbers appear here soon.")
-	if parked >= garage_slots() and int(st.turned.car) > 5 and all.size() < city_cap() * 0.88:
+	if parked >= garage_slots() and int(st.turned.car) > 5 and all.size() < city_cap() * 0.85:
 		return Game.t("The parking garage is full and cars are turned away. Upgrade it under Build, Transport.")
 	var worst := ""
 	var most := 0
@@ -497,7 +524,7 @@ func advice() -> String:
 			worst = id
 	if worst != "" and (queue_len(worst) >= maxi(4, cap_of(worst) / 2) or most >= 10):
 		return Game.t("Long line at %s: tourists walk past or give up. Upgrade its line, or the sight so more fit in.") % Texts.site_name(worst)
-	if all.size() >= city_cap() * 0.95:
+	if all.size() >= city_cap() * 0.85:
 		if not Economy.has_project("bus"): return Game.t("The town is full of tourists. Unlock the bus service so they finish faster and make room for new ones.")
 		return Game.t("The town is full of tourists. Guides, new sights and stars make room for more.")
 	if not Economy.has_project("bus") and avg_stay() > 80.0: return Game.t("Tourists spend a lot of their stay walking. A bus service gets them through town faster.")

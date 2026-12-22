@@ -97,6 +97,11 @@ func setup() -> void:
 	var raw := FileAccess.get_file_as_bytes("res://data/%s_walk.bin" % Game.files())
 	ok = raw.slice(0, gw * gh)
 	zeb = raw.slice(gw * gh)
+	var gone: Array = Game.data.get("cells", [])      # crossings the test city does without
+	for i in range(0, gone.size(), 2):
+		for k in int(gone[i + 1]):
+			ok[int(gone[i]) + k] = 0
+			zeb[int(gone[i]) + k] = 0
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
@@ -513,6 +518,7 @@ func _gates(p: Vector3) -> bool:
 	for r in gates: if r.has_point(q): return true
 	return false
 
+var kerb_gap := 0.65         # how far from a crossing people wait for the cars
 func step(p: Person, dt: float) -> bool:
 	if p.skip > 0:   # behind a wall, on the way to a seat
 		p.moving = false
@@ -543,12 +549,12 @@ func step(p: Person, dt: float) -> bool:
 	# At the kerb: wait while the crossing belongs to the cars. Whoever has waited for a moment asks to cross.
 	if low:
 		var i := 0
-		if d < 0.65 and p.leg + 1 < p.path.size():
+		if d < kerb_gap and p.leg + 1 < p.path.size():
 			var n := p.path[p.leg + 1]
-			var f := (0.65 - d) / maxf(0.001, Vector2(n.x - tgt.x, n.z - tgt.z).length())
+			var f := (kerb_gap - d) / maxf(0.001, Vector2(n.x - tgt.x, n.z - tgt.z).length())
 			i = zebra(tgt.x + (n.x - tgt.x) * f, tgt.z + (n.z - tgt.z) * f)
 		else:
-			var f := 0.65 / maxf(0.001, d)
+			var f := kerb_gap / maxf(0.001, d)
 			i = zebra(p.pos.x + dx * f, p.pos.z + dz * f)
 		p.into = i if i and not zebra(p.pos.x, p.pos.z) else 0
 		if p.into and traffic.taken(i):
