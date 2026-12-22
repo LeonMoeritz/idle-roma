@@ -657,7 +657,7 @@ func update(t: float, dt: float) -> void:
 		if look(h): _run_place(h, clock - h.last)
 		h.last = clock
 	# a few at a time, one after the other
-	var pace := clampf(list.size() / 5000.0, TURN * Glide.calm, 0.2)   # less often in a big crowd
+	var pace := 0.2 if Glide.dist > Glide.OFF else clampf(list.size() / 5000.0, TURN * Glide.calm, 0.2)   # less often in a big crowd
 	turn = minf(turn + list.size() * dt / pace, list.size())
 	while turn >= 1:
 		turn -= 1
@@ -667,7 +667,7 @@ func update(t: float, dt: float) -> void:
 		if p.idle: p.idle = false
 		else:
 			_turn(p, t)
-			p.idle = not p.near and (p.calm or pace < 0.11 and not shapes.place.has(p))   # never at a crossing, and nobody may take too long a step
+			p.idle = not p.near and (p.calm or pace < 0.16 and not shapes.place.has(p))   # never at a crossing, and nobody may take too long a step
 	for p in dressed: if is_instance_valid(p.robe): p.robe.transform = pose(p, t)
 	_draw_tickets(t)
 
@@ -684,7 +684,7 @@ func _turn(p: Person, t: float) -> void:
 		if p.out <= 0:
 			drop(p)
 			return
-	if crowd: crowd.note(p)
+	if crowd and (p.minds or p.square >= 0): crowd.note(p)
 	if p.moving or p.on: p.on = zebra(p.pos.x, p.pos.z) if p.pos.y < 0.2 and not p.hidden else 0
 	if p.on or p.into or p.asks:
 		p.near = true
@@ -880,12 +880,15 @@ func _show(p: Person, t: float, dt: float) -> void:
 	var looks_new := false
 	if crowd:        # those who wait look around, shift their weight, check the time ... (PERSON in lowpoly.gdshaderinc)
 		var idle_ := 1.0 if not p.moving and (p.end or p.asks or p.state == "wait" or p.state == "queue") else 0.0
-		looks_new = p.looks.r != idle_
-		p.looks.r = idle_
+		if p.looks.r != idle_:
+			looks_new = true
+			p.looks.r = idle_
 	if p.calm and not looks_new and not p.moving and p.told and p.hop == 0 and not p.hidden and p.grow >= 1 and p.pos == p.was and p.want == p.aim:
 		if p.eyed != Glide.looks_new:
 			p.eyed = Glide.looks_new
-			if not Glide.sees(p.pos): shapes.take(p)
+			var there := Glide.sees(p.pos)
+			if crowd: p.minds = crowd.always or there and (Glide.eye * p.pos).z > -Crowd.CARE
+			if not there: shapes.take(p)
 			elif not shapes.place.has(p): shapes.put(p, p.msg, p.looks)
 		return
 	if p.want != INF: p.ry += angle_difference(p.ry, p.want) * minf(1, dt * 8)

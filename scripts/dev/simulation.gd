@@ -19,6 +19,7 @@ func run(steps: int, until := Callable()) -> void:
 	var green := {}     # lane -> the cars that stood in front of the light when it turned green
 	var went := [0, 0, 0]   # queues of three or more, cars in them, those that got through with one green
 	if main.people.get("crowd") and not main.shot.has("unseen"): main.people.crowd.always = true
+	main.camera.place(1.0)      # so that it is known what is in the picture
 	var start := Time.get_ticks_usec()
 	var busy := 0
 	var touch := [0, 0]      # pairs of people who stand or walk inside each other, added up over all looks
@@ -40,6 +41,7 @@ func run(steps: int, until := Callable()) -> void:
 				cut[q] = true
 				r["through a line"] += 1
 				if main.shot.has("where"): print("through the line of ", bad, " ", q.state, " ", q.kind, " ", q.pos.snappedf(0.1), " slot ", q.slot)
+		var t3 := Time.get_ticks_usec()
 		main.signals.update(step)
 		main.buses.update(step)
 		main.traffic.update(main.clock, step, main.night.night)
@@ -47,8 +49,8 @@ func run(steps: int, until := Callable()) -> void:
 		main.transit.update(step)
 		main.parking.update(step)
 		_count_greens(green, went)
-		part[0] += t1 - t0; part[1] += t2 - t1; part[2] += Time.get_ticks_usec() - t2
-		busy += Time.get_ticks_usec() - t0
+		part[0] += t1 - t0; part[1] += t2 - t3; part[2] += Time.get_ticks_usec() - t2
+		busy += Time.get_ticks_usec() - t0 - (t3 - t1)
 		if i % 4: continue
 		var on := main.traffic.cars.filter(func(c): return c.pos != Vector2.INF and c.gone == 0)
 		jam.n += 1

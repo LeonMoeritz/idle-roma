@@ -22,7 +22,7 @@ class Way:
 	var from: Way
 	var to: Way
 	var bend := 0.0
-	var clash := {}
+	var clash := {}          # turns in the way of this one -> where on them a car is past it, INF: only when it has left the junction
 	var circle := -1         # which roundabout it is part of
 	var first: Array[Way] = []   # turns that have right of way over this one ...
 	var signed: Array[Way] = []  # ... and where signs say who goes first
@@ -186,7 +186,7 @@ func setup() -> void:
 		if q.has("node"):
 			w.node = q.node
 			w.bend = q.bend
-			for c in q.clash: w.clash[int(c)] = true
+			for c in q.clash: w.clash[int(c)] = q.past[w.clash.size()] if q.has("past") else INF
 		else:
 			w.a = q.a; w.b = q.b; w.ring = q.ring; w.outer = q.outer; w.street = q.street
 			lanes[w.a + ">" + w.b] = w
@@ -212,6 +212,7 @@ func setup() -> void:
 		_measure_crossings()
 		rim = 1.05
 		people.kerb_gap = 1.0      # not where cars cut the corner
+		if people.crowd: people.crowd.plan(ways)
 	if roads.on: signals.add_walkers(func(x: float, z: float) -> bool: return people.stands(x, z), mat)
 	for w in ways: if roads.on and w.node == "" and not w.outer and not w.ring: w.pace = Roads.PACE if roads.main.has(w.a + ">" + w.b) else Roads.SLOW
 	for w in ways: if w.node == "" and w.a < w.b and w.length < 5.7: signals.couple(w.a, w.b)
@@ -945,7 +946,7 @@ func may_enter(c: Car, t: Way) -> bool:
 	# red is red (§ 37). Who had to let oncoming traffic pass while it was green clears the junction when the lights change.
 	if not signals.open(t.node, t.from.a) and not (t.left and c.why in [YIELD, CLASH] and signals.clearing(t.node, t.from.a)): return _no(c, WAIT)
 	for q in h:
-		if t.clash.has(q[1].i): return _no(c, CLASH, q[0])
+		if t.clash.has(q[1].i) and not _is_past(q[0], q[1], t.clash[q[1].i]): return _no(c, CLASH, q[0])
 	for q in t.zebras:
 		var z := zebras[int(q[0])]
 		if smart and (_can_wait(c, t, q) or not _in_way(z, q, c) and not (z.ask and z.turn <= 0)): continue   # whoever turns waits right in front of the crossing (§ 9.3)
@@ -970,6 +971,12 @@ func may_enter(c: Car, t: Way) -> bool:
 	c.push = false
 	for q in t.zebras: if not smart or not _can_wait(c, t, q): _claim(zebras[int(q[0])])
 	return true
+
+## Has this car, which turns along w, left the part of it that lies in the way of somebody else? d: where that part ends.
+func _is_past(o: Car, w: Way, d: float) -> bool:
+	if d == INF: return false
+	var s := o.segs[o.si]
+	return (o.d if s == w else w.length + o.d if s == w.to else -9.0) - o.half > d + 0.2
 
 ## This crossing belongs to the car that is being moved, at least until that car is moved again.
 var _keep := 0.0
@@ -1009,7 +1016,7 @@ func update(t: float, dt: float, night: float) -> void:
 		lamps.clear()
 	beam_node.visible = dark
 	# a few at a time, one after the other
-	pace = clampf(cars.size() / 2200.0, TURN * Glide.calm, 0.15)      # less often when there are many
+	pace = 0.15 if Glide.dist > Glide.OFF else clampf(cars.size() / 2200.0, TURN * Glide.calm, 0.15)      # less often when there are many
 	_keep = pace * 2.6
 	turn = minf(turn + cars.size() * dt / pace, cars.size())
 	while turn >= 1:

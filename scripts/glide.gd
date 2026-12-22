@@ -16,6 +16,8 @@ static var aside := 0.0               # how far it is moved to the side there
 static var far := 700.0
 static var spare := Vector2.ZERO      # EDGE, measured along the picture
 static var calm := 1.0                # above 1 on a slow processor: everybody takes fewer turns, see quality.gd
+static var dist := 0.0               # of the camera from what it looks at
+const OFF := 150.0                    # from so far away nobody sees whether somebody takes a turn every tenth of a second or every fifth: the way in between stays as smooth
 static var looks_new := 0             # counts how often the camera has moved
 
 static func look(c: Camera3D, s: Vector2) -> void:

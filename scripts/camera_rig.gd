@@ -138,4 +138,5 @@ func place(dt: float) -> void:
 	RenderingServer.global_shader_parameter_set("g_fog", Vector2(now.dist + 30, now.dist + 340))
 	# Past the end of the haze everything has the haze's colour anyway: nothing there needs drawing.
 	eye.far = now.dist + 360 if not main.flying else 700.0
+	Glide.dist = now.dist
 	Glide.look(eye, size())

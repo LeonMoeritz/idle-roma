@@ -7,8 +7,9 @@ The rules, after the German guidelines for crossings (R-FGUe 2001) and town stre
   - from pavement to pavement, at right angles to the street, behind the rounding of the corner, never on the narrow kerb of a bridge
   - at a junction right behind the stop line of the cars; at a roundabout one car's length off the circle, so that a car
     which leaves it can wait without blocking it
-  - not two behind each other in the same street (APART), none on a stretch too short for a car to wait on
-  - as few as possible: a second one only where the way round would be longer than ROUND
+  - not two behind each other in the same street (APART), but across opposite arms of a junction, none on a stretch too short for a car to wait on
+  - at a junction across every arm where people would otherwise walk round more than ROUND, but only two where three streets
+    meet; with fewer (47 instead of 61) all ways became twice as long, and everybody crowded at the few that were left
 """
 import json, sys, os
 import numpy as np
@@ -18,7 +19,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra, connected_components
 
 APART = 16.0     # metres between two crossings of the same street
-ROUND = 55.0     # metres people may have to walk round
+ROUND = 20.0     # metres people may have to walk round
 HALF = 1.0       # half the width of a crossing
 STOP = 1.7       # from the stop line to the middle of the crossing
 SHORT = 8.6      # no crossing on shorter streets
@@ -199,8 +200,9 @@ cands = [c for c in cands if None not in c['ends'] and min(size[blocks[e]] for e
 def fits(c, apart=APART):
     for o in chosen:
         d = np.hypot(*(c['at'] - o['at']))
-        if d < 5.2 or (d < apart and abs(c['along'] @ o['along']) > .7) or (c['link'] == o['link'] and c['long'] < 60): return False
-        if apart == APART and c['node'] and c['node'] == o['node'] and sum(x['node'] == c['node'] for x in chosen) >= (1 if deg[c['node']] < 4 else 2): return False
+        same = c['node'] and c['node'] == o['node']
+        if d < 5.2 or (d < apart and not same and abs(c['along'] @ o['along']) > .7) or (c['link'] == o['link'] and c['long'] < 60): return False
+        if apart == APART and c['node'] and c['node'] == o['node'] and sum(x['node'] == c['node'] for x in chosen) >= (2 if deg[c['node']] < 4 else 4): return False
     return True
 def graph():
     e = [c['ends'] for c in chosen]; l = [c['half'] * 2 for c in chosen]
@@ -255,6 +257,17 @@ for q in paths:
             n['zebras'].append([c['id'], round(float(nearest(p, c['at'])), 3)])
     n['pts'] = [[round(float(x), 3), round(float(y), 3)] for x, y in p]
     fresh.append(n)
+# How far a car has to be on a turn until its tail is out of the way of a clashing one: then that one may go.
+fine = {i: np.array([at(np.array(q['pts']), d) for d in np.arange(0, length(q), .25)]) for i, q in enumerate(fresh) if 'node' in q}
+for i, q in enumerate(fresh):
+    if 'node' not in q: continue
+    q['past'] = []
+    for o in q['clash']:
+        u = fresh[int(o)]; t = paths[u['to']]
+        if u['to'] == q['to']: d = length(u) - cut.get(((t['a'], t['b']), 'start'), 0)      # the same street: once it has turned
+        else:
+            hit = np.flatnonzero(cKDTree(fine[i]).query(fine[int(o)])[0] < 1.4); d = (hit[-1] + 1) * .25 if len(hit) else 0
+        q['past'].append(round(float(d), 2))
 def free(v): return all(pave(v + np.array(o)) for o in ((0, 0), (S, 0), (-S, 0), (0, S), (0, -S)))
 signals = json.loads(json.dumps(D['signals'])); homeless = []
 by_arm = {(c['node'], c['arm']): c for c in chosen if c['node']}

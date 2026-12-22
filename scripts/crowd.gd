@@ -24,6 +24,7 @@ class End:
 var people: People
 var always := false           # also those nobody sees, for scripts/dev/simulation.gd
 var close := PackedByteArray()        # cells within three metres of a crossing
+var swept := PackedByteArray()        # pavement that the cars pass so closely that nobody should stand there
 var ends: Array[End] = []     # two for each crossing
 var squares := []             # who is where, in squares of two metres
 const WIDE := 160
@@ -37,6 +38,18 @@ func _init(p: People) -> void:
 		for x in range(int((q.x - r - p.gx) / p.gs), int((q.x + r - p.gx) / p.gs) + 1):
 			for z in range(int((q.z - r - p.gz) / p.gs), int((q.z + r - p.gz) / p.gs) + 1):
 				if x >= 0 and z >= 0 and x < p.gw and z < p.gh: close[z * p.gw + x] = 1
+
+## As soon as the ways of the cars are known: where people wait.
+func plan(ways: Array) -> void:
+	swept.resize(people.ok.size())
+	for w: Traffic.Way in ways:
+		var d := 0.0
+		while d < w.length:
+			var at := people.traffic.at(w, d)
+			d += 0.25
+			for x in range(int((at.x - 1.0 - people.gx) / people.gs), int((at.x + 1.0 - people.gx) / people.gs) + 1):
+				for z in range(int((at.y - 1.0 - people.gz) / people.gs), int((at.y + 1.0 - people.gz) / people.gs) + 1):
+					if x >= 0 and z >= 0 and x < people.gw and z < people.gh: swept[z * people.gw + x] = 1
 	for i in Game.data.crossings.size():
 		var q: Dictionary = Game.data.crossings[i]
 		for side: float in [1, -1]:
@@ -68,7 +81,7 @@ func _find_places(e: End) -> void:
 
 func _free(at: Vector2) -> bool:
 	var c := people.cell(at.x, at.y)
-	return c >= 0 and people.ok[c] in [1, 2]
+	return c >= 0 and people.ok[c] in [1, 2] and swept[c] == 0
 
 # ---- waiting ----
 func by_crossing(p: People.Person) -> bool:
@@ -158,7 +171,7 @@ func _square(x: float, z: float) -> int:
 	return clampi(int(x * 0.5 + WIDE / 2.0), 0, WIDE - 1) * WIDE + clampi(int(z * 0.5 + WIDE / 2.0), 0, WIDE - 1)
 
 func note(p: People.Person) -> void:
-	var key := -1 if p.hidden or p.state == "gone" or p.state == "ride" or p.pos.y > 0.3 else _square(p.pos.x, p.pos.z)
+	var key := -1 if not p.minds or p.hidden or p.state == "gone" or p.state == "ride" or p.pos.y > 0.3 else _square(p.pos.x, p.pos.z)
 	if key == p.square: return
 	if p.square >= 0: squares[p.square].erase(p)
 	p.square = key
@@ -258,11 +271,11 @@ func step(p: People.Person, fx: float, fz: float, mv: float, dt: float, to := Ve
 ## May they step aside to there? Not onto the road.
 func _may(p: People.Person, x: float, z: float, to: Vector2) -> bool:
 	var c := people.cell(x, z)
-	if c < 0 or people.ok[c] == 0 or people.zeb[c] and not p.on: return false
+	if c < 0 or people.ok[c] == 0 or not p.on and (people.zeb[c] or swept[c]): return false
 	return to == Vector2.INF or people.clear(Vector2(x, z), to)
 
 ## Near enough to a corner of the way to go for the next one? If all had to touch the same point, they would get in each other's way.
 func passes(p: People.Person, d: float) -> bool:
-	if d > 0.55 or p.leg + 1 >= p.path.size() or p.path[p.leg].w > 0.5: return false
+	if d > 0.9 or p.leg + 1 >= p.path.size() or p.path[p.leg].w > 0.5: return false
 	var n := p.path[p.leg + 1]
 	return absf(n.y - p.pos.y) < 0.02 and people.clear(Vector2(p.pos.x, p.pos.z), Vector2(n.x, n.z))
