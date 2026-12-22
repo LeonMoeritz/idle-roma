@@ -54,7 +54,7 @@ func _build(c: String) -> void:
 	goal = from
 	veil.color = RED
 	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
-	veil.theme = GameUI.make_theme()
+	veil.theme = UiKit.make_theme()
 	add_child(veil)
 	rays.set_anchors_preset(Control.PRESET_FULL_RECT)
 	rays.mouse_filter = Control.MOUSE_FILTER_IGNORE

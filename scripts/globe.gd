@@ -1,5 +1,5 @@
 class_name Globe extends Node3D
-## The world menu: a low-poly Earth. The cities on it are small dots with a name, drawn by ui.gd.
+## The world menu: a low-poly Earth. The cities on it are small dots with a name, drawn by ui/world_menu.gd.
 ## It sits far below the city with a camera of its own; the city keeps running while it is open.
 
 signal landed

@@ -44,7 +44,7 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - Nobody appears or vanishes in the street: `scripts/doors.gd` has the last steps through the doors of the station, airport and car park (measures from transit.js, parking.js and gastein.js; keep them equal when a building changes). `tools/routes.gd` starts their ways in front of the door, never across the road. At a bus (`Buses._steps`) people get on in front and off in the middle, and it waits until the doors are free (`ready`, at most `HOLD` seconds).
 - Pictures: `open=1` opens all sights, `lines=N` the level of the lines, `transit=N` the stations.
 - Goals: `data.city.goals` first, then `MORE_GOALS` in game.gd, which are the same in every city and are saved under `EXTRA + i`.
-- The settings have two pages, Game and Developer. The developer page is there in Godot and on the web page, not in the app of a store (`_dev()` in ui.gd).
+- The settings have two pages, Game and Developer. The developer page is there in Godot and on the web page, not in the app of a store (`_dev()` in ui/panels/settings_panel.gd).
 
 ## Speed on the web (OpenGL mode)
 - What moves says "from here to there in so many milliseconds" about ten times a second (scripts/glide.gd); the shader or `Glide.pose()` fills in the frames between. Anything new that rides or walks should do the same.
@@ -58,7 +58,7 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - No lines in the paving: the user took them for shadows. Only the squares around the sights stay.
 - Bad Gastein: `infill()` in tools/plots.py fills open meadow in the town with houses and cafes (`MORE`), streets and railway first; flower beds and bushes make room as a whole (`static*.gone`). Outside, the river and the pavements must match those in town (colours, glow, number of rocks).
 - Racing cyclists (scripts/racers.gd): one vehicle for the traffic, so they keep to every rule; three riders on the lane behind each other. By daylight only.
-- The globe shows cities as dots at their real place, drawn by ui.gd; no models.
+- The globe shows cities as dots at their real place, drawn by ui/world_menu.gd; no models.
 
 ## Rome's layout
 - tools/web/js/rome.js romePlan(): the real map, much simplified. North is up. S-shaped Tiber, Vatican and Castel Sant'Angelo west, Piazza Venezia in the middle, Forum beside the Colosseum, Circus Maximus south, Termini east, airport south-west.
