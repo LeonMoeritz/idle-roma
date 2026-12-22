@@ -9,7 +9,7 @@ const FRAMES := 60
 const SECONDS := 3.5         # no longer than this for one line
 const STEPS := ["Everything, camera moves", "without smooth edges", "at half the resolution", "without shadows", "without people and cars", "without the city", "without numbers and buttons", "without anything 3D", "Close up, camera moves", "Camera rests"]
 
-var main: Node3D
+var main: Main
 var k := -1
 var n := 0
 var since := 0.0
@@ -21,7 +21,7 @@ var was := {}
 var box := PanelContainer.new()
 var text := Label.new()
 
-func _init(m: Node3D) -> void:
+func _init(m: Main) -> void:
 	main = m
 	layer = 100
 	process_priority = -10       # before the camera is placed
@@ -39,7 +39,7 @@ func _ready() -> void:
 	text.add_theme_font_size_override("font_size", 14)
 	box.add_child(text)
 	all.add_child(box)
-	was = {"aim": main.aim.duplicate(), "auto": main.quality.auto, "msaa": main.get_viewport().msaa_3d, "scale": main.get_viewport().scaling_3d_scale, "plate": Plate.on}
+	was = {"aim": main.camera.aim.duplicate(), "auto": main.quality.auto, "msaa": main.get_viewport().msaa_3d, "scale": main.get_viewport().scaling_3d_scale, "plate": Plate.on}
 	main.quality.auto = false
 	if OS.has_feature("web"): JavaScriptBridge.eval("window.perf={all:[],own:[]}", true)
 	_next()
@@ -52,8 +52,8 @@ func _set_part(name: String, there: bool) -> void:
 		"without shadows": main.sunlight.on = there
 		"without people and cars": for q in [main.people, main.traffic]: q.visible = there
 		"without the city":
-			if there: main.eye.cull_mask |= Plate.TOWN
-			else: main.eye.cull_mask &= ~Plate.TOWN
+			if there: main.camera.eye.cull_mask |= Plate.TOWN
+			else: main.camera.eye.cull_mask &= ~Plate.TOWN
 		"without numbers and buttons": main.ui.visible = there
 		"without anything 3D": vp.disable_3d = not there
 
@@ -78,11 +78,11 @@ func _process(_dt: float) -> void:
 	last = now
 	n += 1
 	var rests: bool = STEPS[k] == "Camera rests"
-	main.aim.dist = 60.0 if STEPS[k].begins_with("Close") else maxf(225, Game.data.map.a * 2.3)
-	main.aim.x = was.aim.x * 0.3 + (0.0 if rests else 25.0 * sin(n * 0.03))
-	main.aim.z = was.aim.z * 0.3
-	main.aim.az = was.aim.az + (0.0 if rests else 0.15 * sin(n * 0.017))
-	for q in main.aim: main.cam[q] = main.aim[q]
+	main.camera.aim.dist = 60.0 if STEPS[k].begins_with("Close") else maxf(225, Game.data.map.a * 2.3)
+	main.camera.aim.x = was.aim.x * 0.3 + (0.0 if rests else 25.0 * sin(n * 0.03))
+	main.camera.aim.z = was.aim.z * 0.3
+	main.camera.aim.az = was.aim.az + (0.0 if rests else 0.15 * sin(n * 0.017))
+	for q in main.camera.aim: main.camera.now[q] = main.camera.aim[q]
 	if n < SETTLE or rests and not main.plate.shown and n < 90 and Sunlight.used:
 		if OS.has_feature("web"): JavaScriptBridge.eval("window.perf.all.length=window.perf.own.length=0", true)
 		return
@@ -101,7 +101,7 @@ func _process(_dt: float) -> void:
 
 func _report() -> void:
 	Plate.on = was.plate
-	for q in was.aim: main.aim[q] = was.aim[q]
+	for q in was.aim: main.camera.aim[q] = was.aim[q]
 	main.quality.auto = was.auto
 	main.quality.apply()
 	var beat = 0.0

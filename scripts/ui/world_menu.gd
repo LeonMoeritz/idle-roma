@@ -2,7 +2,7 @@ class_name WorldMenu extends UiKit
 ## The menu over the globe (globe.gd): names of the cities, the card of the chosen one, the list of all of them.
 
 var ui: GameUI
-var main: Node3D
+var main: Main
 var w := {}                # widgets that change, by name
 var box: Control           # holds all of it, null while the globe is closed
 var pin_tags := {}         # city -> its name on the globe
@@ -169,7 +169,7 @@ func refresh() -> void:
 ## Every frame while the globe is open: buttons, card and list in place, and the names over the cities kept apart.
 func update() -> void:
 	if not box: return
-	var s: Vector2 = main.size()
+	var s: Vector2 = main.camera.size()
 	var a := ui.safe_area()
 	var how: Control = w.how
 	how.reset_size()

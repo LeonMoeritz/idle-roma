@@ -1,0 +1,157 @@
+class_name Pictures extends RefCounted
+## Pictures for checking, taken from the command line:
+##   godot --path . -- shot=file.png hour=12 look=4 x=18 z=-21 dist=68 open=trevi run=20
+## read_args() knows what each word does. Without shot=... nothing here does anything.
+
+var main: Main
+var simulation := Simulation.new()
+var shot: Dictionary:      # the words of the command line
+	get: return main.shot
+
+## Before the city comes to life: hour, season, levels, where the camera stands.
+func read_args() -> void:
+	for a in OS.get_cmdline_user_args():
+		var q := a.split("=")
+		if q.size() == 2: shot[q[0]] = q[1]
+	if not shot.has("shot"):
+		shot.clear()
+		return
+	Game.saving = false
+	seed(7)
+	Game.away = 0
+	Game.day = float(shot.get("hour", "12")) * 30
+	main.preview = int(shot.get("look", "0"))
+	main.mood.force = float(shot.get("snow", "0"))
+	Game.year = float(shot.get("season", "1")) + 0.5
+	if shot.has("lang"): Game.w.lang = shot.lang
+	main.mood.tryst = shot.has("pair")
+	main.extras.refresh()
+	Game.coins = 1234567
+	if shot.has("tutorial"):   # tutorial=6: this step of the tutorial (scripts/tutorial.gd)
+		Game.coins = 20
+		Game.w.tutorial = int(shot.tutorial)
+	if shot.has("transit"):
+		for t in Game.data.get("transit", []): Game.s.transit[t.id] = int(shot.transit)
+	if shot.has("open"):
+		for i in Game.sites.size(): Game.levels[Game.sites[i]] = [30, 26, 12, 10, 8, 5, 3, 1][i]
+	if shot.has("lines"):
+		for id in Game.sites: if Game.has_queue(id): Game.s.lines[id] = int(shot.lines)
+	for k in main.camera.now:
+		if shot.has(k): main.camera.aim[k] = float(shot[k])
+		main.camera.now[k] = main.camera.aim[k]
+	shot.n = 0
+	shot.ms = 0.0
+
+## Every frame: lets the city run at first, opens what was asked for, then takes the picture and quits.
+func frame() -> void:
+	shot.n += 1
+	if shot.n == 2:
+		if shot.has("buy"):   # projects are paid for as in the game
+			Game.coins = 1e12
+			for id in shot.buy.split(","): print("built ", id, " ", Game.build(id), ", again ", Game.build(id), ", income x", snappedf(Game.city_mult(), 0.01))
+			for k in main.camera.now:   # building moves the camera to the new thing: keep the picture that was asked for
+				if shot.has(k): main.camera.aim[k] = float(shot[k]); main.camera.now[k] = main.camera.aim[k]
+		if shot.has("stars"):   # stars=parking buys everything it has, one step after the other
+			Game.coins = 1e15
+			for i in 7: print("bought ", shot.stars, " ", Game.build_transit(shot.stars), ", level ", Game.transit_level(shot.stars), ", look ", main.transit.places[shot.stars].look, ", income x", snappedf(Game.transit_mult(), 0.01))
+		if shot.has("vip"):
+			main.people.spawn_vip()
+			main.vip_in = 999
+		if shot.has("hire"): Game.s.guides[shot.hire] = 1
+		simulation.run(int(float(shot.get("run", "10")) / float(shot.get("step", "0.05"))))   # let the city run for a while first
+		if shot.has("rose"):   # until Matteo sells one
+			for i in 4000:
+				simulation.run(1)
+				if main.people.list.any(func(q): return q.buy > 0): break
+		if shot.has("park"):   # until a car is on the ramp: park=up or park=down
+			simulation.run(4000, func(): return main.parking.guests.any(func(g): return g.state == shot.park and g.s > 5.5))
+		if shot.has("vip") and main.people.vip:
+			main.camera.aim.x = main.people.vip.pos.x; main.camera.aim.z = main.people.vip.pos.z; main.camera.aim.dist = 36
+		if shot.has("bus"):   # look at a bus, best one that is at a stop
+			var all := main.traffic.cars.filter(func(c): return c.loop and c.pos != Vector2.INF)
+			all.sort_custom(func(a, b): return a.dwell > b.dwell)
+			if not all.is_empty():
+				main.camera.aim.x = all[0].pos.x; main.camera.aim.z = all[0].pos.y
+		if shot.has("check"):
+			_dump_triangles()
+			main.get_tree().quit()
+			return
+		if DisplayServer.get_name() == "headless":   # nothing is drawn, so there is no picture to take: only the simulation counts
+			for fault in simulation.faults: printerr("FAILED: ", fault)
+			main.get_tree().quit(0 if simulation.faults.is_empty() else 1)
+			return
+		if shot.has("rich"):   # long numbers, a party and the frame rate: the fullest top bar there is
+			Game.s.coins = float(shot.rich)
+			Game.w.gems = 1250
+			Game.w.festa = 754.0
+			Game.tourism.rate_now = float(shot.rich) / 7
+			main.ui.show_fps = true
+		if shot.has("open") and Game.sites.has(shot.open): main.ui.open(shot.open)   # open=1 only raises every sight
+		if shot.has("tab"): main.ui.tab = shot.tab
+		if shot.has("page"): main.ui.page = shot.page
+		if shot.has("panel"): main.ui.show_panel(shot.panel)
+		if shot.has("world"):
+			main.ui.world.open()
+			if shot.has("pick"): main.ui.world.pick(shot.pick)
+			if shot.has("cities"):
+				main.ui.world.city_list = true
+				main.ui.world.refresh()
+		if shot.has("go") and Game.city != shot.go:
+			Game.w.openAll = true
+			main.ui.world.open()
+			main.travel(shot.go)
+		for k in main.camera.now: main.camera.now[k] = main.camera.aim[k]
+	if main.flying: return
+	if shot.n == 30: shot.t0 = Time.get_ticks_usec()   # real time: the frame delta stops at 8 physics steps
+	if shot.n < 90: return
+	shot.ms = (Time.get_ticks_usec() - shot.t0) / 1000.0
+	var vp := main.get_viewport()
+	print("drawn: picture %d triangles / %d calls, shadows %d triangles / %d calls" % [vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME), vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
+		vp.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME), vp.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)])
+	main.get_viewport().get_texture().get_image().save_png(shot.shot)
+	print("frame %.2f ms, script %.2f ms, people %d, cars %d, draw calls %d, triangles %d" % [shot.ms / 60, Performance.get_monitor(Performance.TIME_PROCESS) * 1000, main.people.list.size(),
+		main.traffic.cars.filter(func(c): return not c.segs.is_empty()).size(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
+	main.get_tree().quit()
+
+## check=<file>: every placed thing of the scene as triangles, for tools/scene_check.py (things inside houses, floating, sunk).
+func _dump_triangles() -> void:
+	var things := []   # [name, mesh, where]
+	for c in main.get_children():
+		if c.name == "Town":
+			for t: MeshInstance3D in c.get_children(): things.append(["town " + str(t.name), t.mesh, t.global_transform])
+	for id in main.sites:
+		var v: Main.Site = main.sites[id]
+		if v.body.mesh: things.append(["site " + id, v.body.mesh, v.body.global_transform])
+	var stack: Array[Node] = [main.transit, main.parking, main.extras, main.signals, main.night, main.traffic]
+	for c in main.get_children(): if c is MeshInstance3D: stack.append(c)
+	for id in main.sites: stack.append(main.sites[id].node)
+	var seen := {}
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		if seen.has(n): continue
+		seen[n] = 1
+		if n is MeshInstance3D and n.mesh and n.is_visible_in_tree() and not (n.get_parent() and n.get_parent().name == "Town"):
+			if n in main.sites.values().map(func(v): return v.body): continue
+			things.append([str(n.get_parent().name) + "/" + n.mesh.resource_path.get_file(), n.mesh, n.global_transform])
+	for c in main.get_children():
+		if c is MultiMeshInstance3D and c.multimesh.mesh and c.multimesh.mesh.resource_path != "":
+			for i in c.multimesh.instance_count: things.append(["%s #%d" % [c.multimesh.mesh.resource_path.get_file(), i], c.multimesh.mesh, c.multimesh.get_instance_transform(i)])
+	var f := FileAccess.open(shot.check, FileAccess.WRITE)
+	var names := []
+	for th in things:
+		var m: Mesh = th[1]
+		var xf: Transform3D = th[2]
+		var out := PackedFloat32Array()
+		for si in m.get_surface_count():
+			var a := m.surface_get_arrays(si)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var idx = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else range(v.size())
+			for k in idx:
+				var p := xf * v[k]
+				out.append(p.x); out.append(p.y); out.append(p.z)
+		f.store_32(out.size() / 9)
+		f.store_buffer(out.to_byte_array())
+		names.append(th[0])
+	FileAccess.open(shot.check + ".json", FileAccess.WRITE).store_string(JSON.stringify(names))
+	print("dumped ", things.size(), " things")

@@ -8,7 +8,7 @@ class_name Glide extends RefCounted
 ##   first, in the end, whole milliseconds it takes + a number from 0 to 0.99 that is the thing's own)
 ## So the node that shows the MultiMesh has to stay at the origin.
 
-# What the camera sees, set by main.gd whenever it moves.
+# What the camera sees, set by camera_rig.gd whenever it moves.
 const EDGE := 9.0                     # so close to the edge of the picture, a car or a person still throws a shadow into it
 static var eye := Transform3D()       # from the city to the camera
 static var open := Vector2.ONE        # half the width and the height of the picture, one metre in front of the camera

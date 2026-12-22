@@ -1,0 +1,141 @@
+class_name CameraRig extends Node
+## The camera over the city: where it looks, and how it glides there.
+## To move it, change `aim` and call limit(); `now` follows a little with every frame.
+
+const TILT := 0.74
+const NEAREST := 34.0    # closer than this the camera would cut into roofs
+
+var main: Main
+var eye := Camera3D.new()
+# x, z: the spot it looks at, dist: how far away, az: turned how far, lift and side: the picture shifted beside an open panel
+var now := {"x": 20.0, "z": -20.0, "dist": 96.0, "az": PI / 4, "lift": 0.0, "side": 0.0}   # where it is
+var aim := {"x": 18.0, "z": -21.0, "dist": 68.0, "az": PI / 4, "lift": 0.0, "side": 0.0}   # where it is going
+var tilt := TILT      # flatter from far away where there are mountains to see
+var moved := true        # has the camera moved since the labels were last put in their places? A finger moves it before the frame begins (snap)
+var placed := {}
+var placed_how := []
+
+func _ready() -> void:
+	eye.far = 700
+	eye.projection = Camera3D.PROJECTION_FRUSTUM
+	add_child(eye)
+
+## Where the camera looks when a city opens.
+func start() -> void:
+	var st = Game.data.city.get("start")
+	var first: Dictionary = Game.site(Game.sites[0])
+	var p := Vector2(st[0], st[1]) if st else Vector2(first.x, first.z + 5)
+	aim.x = p.x; aim.z = p.y; aim.dist = 68.0
+	now.x = p.x; now.z = p.y; now.dist = 96.0
+
+## The title screen looks at the city from further away and circles slowly around it, then the camera comes down.
+func title_view(on: bool) -> void:
+	if on:
+		aim.dist = 150.0 if tall() else 120.0
+		now.dist = aim.dist
+		return
+	aim.az = now.az + angle_difference(now.az, PI / 4)
+	aim.dist = 68.0
+	limit()
+
+## Glide the camera to a spot of the city.
+func look(x: float, z: float, dist: float) -> void:
+	aim.x = x
+	aim.z = z
+	aim.dist = dist
+	limit()
+
+## Glide to a sight, as close as it fits into the picture.
+func focus(id: String) -> void:
+	var s := Game.site(id)
+	var back := maxf(0, main.height(id) - 10) / 2 / tan(TILT) + (20.0 if s.has("mount") else 0.0)
+	aim.x = s.x - sin(aim.az) * back
+	aim.z = s.z - cos(aim.az) * back
+	aim.dist = minf(aim.dist, (maxf(maxf(s.w, s.d), main.height(id) * 1.05) + 14) * (2.1 if tall() else 1.75))
+	if s.has("mount"): aim.dist = 125.0 if tall() else 105.0   # the whole slope
+	elif s.has("view"):
+		aim.x = s.view.x - (12.0 if tall() else 0.0)
+		aim.z = s.view.z
+		aim.dist = float(s.view.dist) * (1.2 if tall() else 1.0)
+	limit()
+
+func focus_transit(id: String) -> void:
+	var d: Dictionary = Game.transit_info(id)
+	look(d.cx, d.cz, 95.0 if tall() else 75.0)
+
+## Never past the edge of the map, never too close or too far.
+func limit() -> void:
+	var m: Dictionary = Game.data.map
+	var west: float = m.x - m.a + 8
+	for id in Game.data.sites: west = minf(west, Game.site(id).get("view", {}).get("x", west + 14) - 14)   # a sight up in the mountains
+	aim.x = clampf(aim.x, west, m.x + m.a - 8)
+	aim.z = clampf(aim.z, m.z - m.b + 6, m.z + m.b - 6)
+	aim.dist = clampf(aim.dist, NEAREST, maxf(225, m.a * 2.3))
+
+## Is the screen higher than wide, like a phone?
+func tall() -> bool: return size().x < size().y
+
+func size() -> Vector2: return get_viewport().get_visible_rect().size
+
+func fov() -> float: return deg_to_rad(34 if tall() else 28)
+
+## The point of the city under a spot on the screen.
+func ground(p: Vector2) -> Vector3:
+	var o := eye.project_ray_origin(p)
+	var d := eye.project_ray_normal(p)
+	d.y = minf(d.y, -0.05)
+	return o + d * ((1.0 - o.y) / d.y)
+
+## The spot under a comes to lie under b.
+func pan_from(a: Vector2, b: Vector2) -> void:
+	var w := ground(a) - ground(b)
+	aim.x += w.x
+	aim.z += w.z
+	limit()
+	snap()
+
+## While a finger is down the camera follows it at once instead of gliding after it.
+func snap() -> void:
+	for k in ["x", "z", "dist", "az"]: now[k] = aim[k]
+	place(0)
+
+## Would the camera, or the way from it to what it looks at, be inside a mountain or a roof?
+func _blocked(t: float) -> bool:
+	var r: Dictionary = Game.data.relief
+	var n := int(r.n)
+	for i in 7:
+		var s := 0.4 + i * 0.1
+		var far: float = (cos(t) * s + now.lift) * now.dist
+		var x := clampi(floori((now.x + sin(now.az) * far - r.at) / r.S), 0, n - 1)
+		var z := clampi(floori((now.z + cos(now.az) * far - r.at) / r.S), 0, n - 1)
+		var y: float = sin(t) * s * now.dist
+		if y < r.land[z * n + x] + (3.0 + (1 - s) * now.dist * 0.38 if s > 0.55 else 0.0): return true
+		if i == 6 and y < r.tops[z * n + x] + now.dist * 0.15 + 1.5: return true
+	return false
+
+## Every frame: `now` glides towards `aim`, and the camera is put there.
+func place(dt: float) -> void:
+	for k in now: now[k] = aim[k] if absf(aim[k] - now[k]) < 0.0005 else now[k] + (aim[k] - now[k]) * (1 - exp(-dt * 7))
+	# nothing to work out while it stands still
+	var how := [size(), main.flying, main.globe.on, tilt]
+	if now == placed and how == placed_how: return
+	moved = true
+	placed = now.duplicate()
+	placed_how = how
+	var want := TILT - (0.13 * smoothstep(80, 200, now.dist) if Game.data.get("valley", false) else 0.0)
+	if Game.data.has("relief") and not main.globe.on:   # look down more steeply where the camera would sink into the mountains
+		while want < 1.36 and _blocked(want): want += 0.04
+	tilt = want if absf(want - tilt) < 0.0002 else tilt + (want - tilt) * (1 - exp(-dt * (9 if want > tilt else 3)))
+	var out := Vector3(sin(now.az), 0, cos(now.az))
+	var mid: Vector3 = Vector3(now.x, 0, now.z) + out * now.lift * now.dist
+	eye.look_at_from_position(mid + out * cos(tilt) * now.dist + Vector3.UP * sin(tilt) * now.dist, mid + Vector3.UP)
+	# Depth has limited precision: start it as far out as the zoom allows, or distant surfaces flicker into each other.
+	eye.near = now.dist * lerpf(0.14, 0.2, smoothstep(40, 90, now.dist))
+	eye.size = 2 * eye.near * tan(fov() / 2)
+	# Slide the picture sideways so an open side panel never covers the attraction.
+	eye.frustum_offset = Vector2(now.side / size().y * eye.size, 0)
+	main.sun.directional_shadow_max_distance = now.dist * 1.7
+	RenderingServer.global_shader_parameter_set("g_fog", Vector2(now.dist + 30, now.dist + 340))
+	# Past the end of the haze everything has the haze's colour anyway: nothing there needs drawing.
+	eye.far = now.dist + 360 if not main.flying else 700.0
+	Glide.look(eye, size())

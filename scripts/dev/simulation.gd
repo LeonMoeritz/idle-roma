@@ -1,0 +1,131 @@
+class_name Simulation extends RefCounted
+## Lets the city run without drawing it and counts what goes wrong. tools/check_cities.sh does this for every city.
+
+var main: Main
+
+## What must never happen in a simulation, and did. Without a screen the game then ends with exit code 1, see the workflow.
+var faults: Array[String] = []
+
+## Runs the city without drawing it and counts everything that should not happen.
+func run(steps: int, until := Callable()) -> void:
+	var step := float(main.shot.get("step", "0.05"))   # seconds; step=0.0166 runs like a fast device
+	var r := {"trips": 0, "car hits car": 0, "car hits person": 0, "waiting > 20 s": 0, "in": 0, "left": 0, "on road": 0, "train hits": 0, "through a line": 0}
+	var was_at := {}
+	var cut := {}
+	var before := {}
+	var stuck := {}
+	var jam := {"cars": 0.0, "standing": 0.0, "longest": 0.0, "over 60 s": {}, "n": 0}
+	var still := {}   # car -> seconds since it last got anywhere
+	var start := Time.get_ticks_usec()
+	var busy := 0
+	var part := [0, 0, 0]
+	for i in steps:
+		if until.is_valid() and until.call(): break
+		main.clock += step
+		if main.shot.has("clock"): Game.tick(step)
+		else: Game.tourism.tick(step)
+		var t0 := Time.get_ticks_usec()
+		main.people.update(main.clock, step)
+		var t1 := Time.get_ticks_usec()
+		for q in main.people.list:
+			var now := Vector2(q.pos.x, q.pos.z)
+			var bad := "" if q.hidden else _through_line(q, was_at.get(q, now), now)
+			was_at[q] = now
+			if bad == "": cut.erase(q)
+			elif not cut.has(q):
+				cut[q] = true
+				r["through a line"] += 1
+				if main.shot.has("where"): print("through the line of ", bad, " ", q.state, " ", q.kind, " ", q.pos.snappedf(0.1), " slot ", q.slot)
+		main.signals.update(step)
+		main.buses.update(step)
+		main.traffic.update(main.clock, step, main.night.night)
+		var t2 := Time.get_ticks_usec()
+		main.transit.update(step)
+		main.parking.update(step)
+		part[0] += t1 - t0; part[1] += t2 - t1; part[2] += Time.get_ticks_usec() - t2
+		busy += Time.get_ticks_usec() - t0
+		if i % 4: continue
+		var on := main.traffic.cars.filter(func(c): return c.pos != Vector2.INF and c.gone == 0)
+		jam.n += 1
+		for c in main.traffic.cars:
+			if c.segs.is_empty() or c.errand or not c.on:
+				still.erase(c)
+				continue
+			var was: Array = still.get(c, [c.done, 0.0])
+			still[c] = [c.done, 0.0] if absf(c.done - was[0]) > 1.0 else [was[0], was[1] + step * 4]
+			jam.cars += 1
+			if c.v < 0.3: jam.standing += 1
+			jam.longest = maxf(jam.longest, still[c][1])
+			if still[c][1] > 60: jam["over 60 s"][c] = true
+		for c in main.traffic.cars:
+			if before.get(c) == true and c.segs.is_empty(): r.trips += 1
+			before[c] = not c.segs.is_empty()
+		for c in on:
+			if not main.transit.under_train(c.pos.x, c.pos.y, c.half): continue
+			r["train hits"] += 1
+			if main.shot.has("where"): print("train hits ", c.kind, " at ", c.pos, " v ", snappedf(c.v, 0.1), " still ", snappedf(c.still, 0.1), " way ", c.segs[c.si].a, ">", c.segs[c.si].b, " ", c.segs[c.si].node, " d ", snappedf(c.d, 0.1), "/", snappedf(c.segs[c.si].length, 0.1), " lead ", c.lead != null)
+		for q in main.people.list: if not q.hidden and main.transit.under_train(q.pos.x, q.pos.z, 0.2): r["train hits"] += 1
+		for a in on.size():
+			for b in a:
+				var d: Vector2 = on[a].pos - on[b].pos
+				if d.length() < 4:
+					var f := Vector2(sin(on[a].ry), cos(on[a].ry))
+					if absf(d.dot(f)) < (on[a].half + on[b].half) * 0.85 and absf(d.cross(f)) < 0.95 and cos(on[a].ry - on[b].ry) > 0.8: r["car hits car"] += 1
+		for q in main.people.list:
+			if q.pos.y > 0.2 or q.hidden: continue
+			for c in on:
+				var d := Vector2(q.pos.x, q.pos.z) - (c.pos as Vector2)
+				if d.length() > 2: continue
+				var f := Vector2(sin(c.ry), cos(c.ry))
+				if absf(d.dot(f)) < c.half and absf(d.cross(f)) < 0.6:
+					r["car hits person"] += 1
+					if main.shot.has("where"): print("hit by ", c.kind, " from the car park" if c.errand else "", " v ", snappedf(c.v, 0.1), " still ", snappedf(c.still, 0.1), " at ", c.pos, " along ", snappedf(d.dot(f), 0.1), " person ", q.state, " ", q.kind, " ", q.pos.snappedf(0.1), " moving ", q.moving, " crossing ", main.people.zebra(q.pos.x, q.pos.z), " in turn ", c.segs[c.si].node if not c.segs.is_empty() else "")
+			var cell := main.people.cell(q.pos.x, q.pos.z)
+			if q.state in ["walk", "leave", "to_stop", "errand"] and cell >= 0 and main.people.ok[cell] == 0 and q.leg > q.porch:
+				r["on road"] += 1
+				if main.shot.has("where"): print("off by ", _off_by(q.pos), " ", q.state, " ", q.pos.snappedf(0.1), " leg ", q.leg)
+			if q.state in ["walk", "leave", "to_stop", "errand"] and not q.moving:
+				stuck[q] = stuck.get(q, 0) + 1
+				if stuck[q] == 100:
+					r["waiting > 20 s"] += 1
+					if main.shot.has("where"): print("stuck ", q.state, " ", q.pos.snappedf(0.1), " held ", q.held, " hidden ", q.hidden)
+			else: stuck.erase(q)
+	for id in Game.sites: r[id] = [main.people.shown(id), main.people.waiting(id)]
+	var tour := Game.tourism
+	var by := {}
+	for q in main.people.list: by[q.kind + q.state] = by.get(q.kind + q.state, 0) + 1
+	print("people: ", by, " in town ", tour.in_city(), " of ", tour.city_cap(), ", visits ", tour.stats().visits, " skipped ", tour.stats().skipped, " gave up ", tour.stats().gave_up, " left ", tour.stats().left, ", sights each %.1f, stay %.0f s" % [tour.avg_sights(), tour.avg_stay()])
+	if main.buses.on: print("bus: got on ", main.buses.rode, ", got off ", main.buses.came, ", waiting ", main.buses.stops.map(func(s): return "%s %d" % [s.id, s.waiting.size()]))
+	if not main.parking.d.is_empty(): print("parking: ", main.parking.came, " came back, ", main.parking.guests.map(func(g): return g.state))
+	print("traffic: %d arrived, %d gave up, %.0f cars at a time, %.0f %% standing, longest wait %.0f s, %d cars waited over 60 s" % [main.traffic.arrived, main.traffic.gave_up, jam.cars / jam.n, 100 * jam.standing / maxf(1, jam.cars), jam.longest, jam["over 60 s"].size()])
+	print("simulated ", roundi(steps * step), " s: ", r, " script per frame ", busy / maxi(1, steps), " us (people, traffic, rest: ", part.map(func(v): return v / maxi(1, steps)), "), total ", (Time.get_ticks_usec() - start) / 1000, " ms")
+	for kind in ["train hits", "through a line"]:
+		if r[kind]: faults.append("%s: %d" % [kind, r[kind]])
+	if main.traffic.gave_up: faults.append("cars that gave up: %d" % main.traffic.gave_up)
+
+## The sight whose waiting line somebody cut across with this step, or "". Those in line have to stay in their lane.
+func _through_line(q: People.Person, a: Vector2, b: Vector2) -> String:
+	for id in main.people.places:
+		var s: Array[Vector2] = main.people.places[id].slots
+		if s.is_empty() or s[0].distance_to(b) > 20: continue
+		var off := INF
+		for i in s.size():
+			var c := s[i]
+			var d := s[i + 1] if i + 1 < s.size() else Vector2(Game.site(id).tail[0], Game.site(id).tail[1])
+			off = minf(off, Geometry2D.get_closest_point_to_segment(b, c, d).distance_to(b))
+			if i + 1 == s.size(): continue   # anybody may pass the open end
+			if absf((b - a).normalized().cross((d - c).normalized())) < 0.3: continue
+			var x = Geometry2D.segment_intersects_segment(a, b, c, d)
+			# a step round a corner of the lane begins and ends on it, that is no crossing
+			if x != null and minf(x.distance_to(c), x.distance_to(d)) > 0.05 and minf(x.distance_to(a), x.distance_to(b)) > 0.01: return id
+		if q.state == "queue" and q.place == main.people.places[id] and off > 0.2: return id
+	return ""
+
+## How far a point is from the nearest place where people may walk.
+func _off_by(p: Vector3) -> float:
+	for r in range(1, 12):
+		for k in 24:
+			var v := Vector2.from_angle(TAU * k / 24) * r * 0.1
+			var c := main.people.cell(p.x + v.x, p.z + v.y)
+			if c >= 0 and main.people.ok[c] > 0: return r * 0.1
+	return 9.0
