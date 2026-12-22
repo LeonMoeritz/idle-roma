@@ -30,7 +30,7 @@ func setup() -> void:
 		spots[j.node] = q
 		for a in j.arms:
 			q.from[a.from] = int(a.phase)
-			if a.zebra >= 0 and not Traffic._is_gone(int(a.zebra)): arm_of[int(a.zebra)] = [j.node, int(a.phase)]
+			if a.zebra >= 0 and not Crossings.is_gone(int(a.zebra)): arm_of[int(a.zebra)] = [j.node, int(a.phase)]
 			if a.post == null: continue
 			var b := Basis(Vector3.UP, a.post[2])
 			posts.append([j.node, int(a.phase), -1, y.map(func(h): return Vector3(a.post[0], h, a.post[1]) + b.z * 0.17), b])
@@ -59,7 +59,7 @@ func add_walkers(ok: Callable, mat: Material) -> void:
 	var places := []
 	for j in Game.data.signals:
 		for a in j.arms:
-			if a.zebra < 0 or a.post == null or Traffic._is_gone(int(a.zebra)): continue
+			if a.zebra < 0 or a.post == null or Crossings.is_gone(int(a.zebra)): continue
 			var b := Basis(Vector3.UP, a.post[2])
 			var here := Vector3(a.post[0], 0, a.post[1])
 			var there := here - b.x * WIDE
@@ -149,17 +149,17 @@ func _decide(node: String, q: Dictionary, dt: float) -> void:
 			q.walk = true
 		return
 	if q.t > WALK:
-		if traffic.turners(node, q.at): q.turned = clock
+		if traffic.junctions.turners(node, q.at): q.turned = clock
 		q.walk = clock - q.turned > 1.5
 	if q.t < LEAST: return
 	var on_ := -1
 	for i in range(1, q.phases):
 		var p: int = (q.at + i) % q.phases
-		if traffic.queue(node, p):
+		if traffic.junctions.queue(node, p):
 			on_ = p
 			break
-	if on_ < 0 and traffic.people_wait(node, q.at): on_ = (q.at + 1) % q.phases
-	if on_ < 0 or (q.t < MOST and traffic.queue(node, q.at)): return
+	if on_ < 0 and traffic.junctions.people_wait(node, q.at): on_ = (q.at + 1) % q.phases
+	if on_ < 0 or (q.t < MOST and traffic.junctions.queue(node, q.at)): return
 	q.next = on_
 	q.step = 1
 	q.t = 0.0

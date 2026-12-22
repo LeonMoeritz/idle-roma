@@ -111,7 +111,7 @@ func _count_greens(green: Dictionary, went: Array) -> void:
 	var t := main.traffic
 	if not main.signals.on: return
 	for node: String in main.signals.spots:
-		for w: Traffic.Way in t.into.get(node, []):
+		for w: Way in t.map.into.get(node, []):
 			var is_open := main.signals.open(node, w.a)
 			if is_open and not green.has(w):
 				green[w] = w.cars.filter(func(c): return c.v < 0.5 and c.d + 20 > w.length)

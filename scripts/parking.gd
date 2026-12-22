@@ -7,7 +7,7 @@ const SPEED := 3.6
 const HIDDEN := 2.9                    # how far behind the foot of the ramp a car is out of sight
 
 class Guest:
-	var c: Traffic.Car
+	var c: Car
 	var node: MultiMeshInstance3D
 	var state := "below"               # below, up, drive, down
 	var t := 0.0
@@ -87,9 +87,9 @@ func _lay(w: Track, tr: Transform3D, side: float, along: float) -> void:
 	w.add(tr * Vector3(x, low, foot))
 	w.add(tr * Vector3(x, 0.12, top))
 	w.gate = w.cum[-1]
-	var l: Traffic.Way = traffic.lanes[d.lane.a + ">" + d.lane.b]
-	var E := traffic.at(l, along)
-	var e := (traffic.at(l, along + 0.1) - traffic.at(l, along - 0.1)).normalized() * -side   # out with the traffic, in against it
+	var l: Way = traffic.map.lanes[d.lane.a + ">" + d.lane.b]
+	var E := l.at(along)
+	var e := (l.at(along + 0.1) - l.at(along - 0.1)).normalized() * -side   # out with the traffic, in against it
 	var a3 := tr * Vector3(x, 0, top)
 	var b3 := tr * Vector3(x, 0, top + 2.6)
 	var a := Vector2(a3.x, a3.z)
@@ -125,20 +125,20 @@ func _clear() -> bool:
 	return true
 
 ## A round through some other street and back to the ramp.
-func _round() -> Array[Traffic.Way]:
+func _round() -> Array[Way]:
 	var from := {"a": d.lane.a, "b": d.lane.b, "d": d.out}
 	if rounds.is_empty():
-		var all := traffic.lanes.values().filter(func(w): return not w.ring and not w.outer and not w.a.begins_with("far") and not w.b.begins_with("far") and w.a != d.lane.a and w.b != d.lane.a)
+		var all := traffic.map.lanes.values().filter(func(w): return not w.ring and not w.outer and not w.a.begins_with("far") and not w.b.begins_with("far") and w.a != d.lane.a and w.b != d.lane.a)
 		all.shuffle()
-		for w: Traffic.Way in all:
-			var a := traffic.plan(from, {"a": w.a, "b": w.b, "d": 1.0})
-			var b := traffic.plan({"a": w.a, "b": w.b, "d": 1.0}, {"a": d.lane.a, "b": d.lane.b, "d": d.in})
+		for w: Way in all:
+			var a := traffic.routes.plan(from, {"a": w.a, "b": w.b, "d": 1.0})
+			var b := traffic.routes.plan({"a": w.a, "b": w.b, "d": 1.0}, {"a": d.lane.a, "b": d.lane.b, "d": d.in})
 			if a.is_empty() or b.is_empty(): continue
 			var way := a.duplicate()
 			way.append_array(b.slice(1))
 			rounds.append(way)
 			if rounds.size() == 5: break
-	return rounds.pick_random() if not rounds.is_empty() else [] as Array[Traffic.Way]
+	return rounds.pick_random() if not rounds.is_empty() else [] as Array[Way]
 
 func _others(g: Guest, state: String) -> Array: return guests.filter(func(o): return o != g and o.state == state)
 

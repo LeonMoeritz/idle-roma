@@ -1,5 +1,5 @@
 class_name Racers extends Node3D
-## Three racing cyclists, one in the slipstream of the other. In the traffic they are a single vehicle (Traffic.Car), so they
+## Three racing cyclists, one in the slipstream of the other. In the traffic they are a single vehicle (Car), so they
 ## keep to every rule together; here each of them is put on the lane at a distance of their own and turns the pedals.
 ## Drawn in five pieces: three bodies on their bikes, all wheels, all legs.
 
@@ -41,7 +41,7 @@ func setup(mat: Material) -> void:
 		for i in q[2]: mm.set_instance_color(i, Color.WHITE)
 		var n := MultiMeshInstance3D.new()
 		n.multimesh = mm
-		n.custom_aabb = Traffic.BOX
+		n.custom_aabb = CarView.BOX
 		_show(n, mat)
 	for i in 18: legs.set_instance_color(i, [BLACK, SKIN, Color.WHITE][i % 3])
 	visible = false
@@ -52,14 +52,14 @@ func _show(n: GeometryInstance3D, mat: Material) -> void:
 	add_child(n)
 
 ## The group has got on by this much: everybody to their place in the line, within so many seconds.
-func place(c: Traffic.Car, traffic: Traffic, moved: float, t: float, sec: float) -> void:
+func place(c: Car, moved: float, t: float, sec: float) -> void:
 	var u := Glide.part(steps[0], t)
 	before = lerpf(before, way, u) if visible else way
 	way += moved
 	for i in 3:
 		var o := (1 - i) * APART
-		var f: Vector2 = _on(c, traffic, o + FRONT)
-		var r: Vector2 = _on(c, traffic, o + REAR)
+		var f: Vector2 = _on(c, o + FRONT)
+		var r: Vector2 = _on(c, o + REAR)
 		var d := (f - r).normalized() if f.distance_squared_to(r) > 1e-6 else Vector2(0, 1)
 		var to := Vector3(r.x - d.x * REAR, 0.125, r.y - d.y * REAR)
 		var yaw := atan2(d.x, d.y)
@@ -80,7 +80,7 @@ func ride(t: float) -> void:
 			wheels.set_instance_transform(i * 2 + k, at * Transform3D(Basis(Vector3.RIGHT, gone / WHEEL), Vector3(0, WHEEL, FRONT if k else REAR)))
 			_leg(i * 6 + k * 3, at, -1.0 if k else 1.0, gone * 1.15 + i * 1.9 + k * PI)
 
-func _on(c: Traffic.Car, traffic: Traffic, o: float) -> Vector2: return traffic.ahead(c, o) if o >= 0 else traffic.behind(c, -o)
+func _on(c: Car, o: float) -> Vector2: return c.ahead(o) if o >= 0 else c.behind(-o)
 
 ## Thigh, shin and shoe, with the foot on the pedal and the knee in front.
 func _leg(n: int, at: Transform3D, side: float, turn: float) -> void:

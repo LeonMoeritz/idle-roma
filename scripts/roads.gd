@@ -21,7 +21,7 @@ var bare := MeshInstance3D.new()    # signs on poles of their own
 var lit := MeshInstance3D.new()     # the same while there are lights: lower down on the pole of the light
 var paint := MeshInstance3D.new()
 
-## Which streets have priority where. lanes: "a>b" -> Traffic.Way.
+## Which streets have priority where. lanes: "a>b" -> Way.
 func find(lanes: Dictionary, deg: Dictionary) -> void:
 	on = Game.testing()     # tried out in the test city first
 	var all: Dictionary = Game.read_json("res://data/roads.json")
@@ -88,7 +88,7 @@ func build(lanes: Dictionary, deg: Dictionary, ok: Callable, mat: Material) -> v
 	var ring := {}
 	for k in lanes: if lanes[k].ring: ring[lanes[k].a] = true
 	for k: String in lanes:
-		var w: Traffic.Way = lanes[k]
+		var w: Way = lanes[k]
 		if w.ring or w.outer: continue
 		if main.has(k): _edge_line(st[2], w)
 		if deg[w.b] < 3: continue
@@ -115,10 +115,10 @@ func lights(are_on: bool) -> void:
 	bare.visible = on and not are_on
 	lit.visible = on and are_on
 
-func _dir(w: Traffic.Way) -> Vector2: return (w.pts[-1] - w.pts[-2]).normalized()
+func _dir(w: Way) -> Vector2: return (w.pts[-1] - w.pts[-2]).normalized()
 
 ## Where the light stands or would stand, otherwise the first free spot on the pavement to the right.
-func _place(w: Traffic.Way, post, ok: Callable) -> Transform3D:
+func _place(w: Way, post, ok: Callable) -> Transform3D:
 	if post != null: return Transform3D(Basis(Vector3.UP, post[2]), Vector3(post[0], 0, post[1]))
 	var f := _dir(w)
 	var right := Vector2(-f.y, f.x)
@@ -193,14 +193,14 @@ func _stripe(st: SurfaceTool, a: Vector2, b: Vector2, wide: float) -> void:
 	_tri(st, q[0], q[2], q[3], Vector3.UP, WHITE)
 
 ## A broken thick line across the lane, just before the crossing.
-func _waiting_line(st: SurfaceTool, w: Traffic.Way) -> void:
+func _waiting_line(st: SurfaceTool, w: Way) -> void:
 	var f := _dir(w)
 	var right := Vector2(-f.y, f.x)
 	var c: Vector2 = w.pts[-1] + f * 0.2
 	for x in [-0.6, 0.0, 0.6]: _stripe(st, c + right * (x - 0.2), c + right * (x + 0.2), 0.3)
 
 ## A main road has a line along its edge.
-func _edge_line(st: SurfaceTool, w: Traffic.Way) -> void:
+func _edge_line(st: SurfaceTool, w: Way) -> void:
 	var old := Vector2.INF
 	for i in w.pts.size():
 		var d := w.cum[i]

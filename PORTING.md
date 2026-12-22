@@ -78,32 +78,32 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - `scripts/buses.gd` knows the stops and passengers, `scripts/signals.gd` the phases; `traffic.gd` and `people.gd` ask them. Both are ordinary city projects (`bus`, `signals`) without levels.
 - Checks: `buy=signals,bus` pays for projects, `bus=1` looks at a bus, `off=bus,signals` leaves them out with `look=5`, `where=1` prints every touch between car and person.
 
-### Rules of the road (scripts/traffic.gd)
+### Rules of the road (scripts/traffic.gd and scripts/traffic/)
 They follow the German road traffic regulations (StVO); please add no rules of our own.
-- Keep right, keep your distance. Junctions without lights: right before left (§ 8). Turning left: oncoming traffic first (§ 9). `_find_right_of_way()` works out once which turn gives way to which, `_right_of_way()` finds the car to wait for.
+- Keep right, keep your distance. Junctions without lights: right before left (§ 8). Turning left: oncoming traffic first (§ 9). `StreetMap.find_right_of_way()` works out once which turn gives way to which, `Junctions._right_of_way()` finds the car to wait for.
 - Roundabout: whoever is in it goes first (§ 8.1a). It is never filled beyond `circles[].cars`, so its exits stay reachable.
 - Lights (§ 37): nobody passes a red one. Who had to wait for oncoming traffic clears the junction at yellow. Two junctions with a street shorter than a bus between them share one control (`Signals.couple`), or a bus would never get two greens.
 - Main roads (scripts/roads.gd, so far only in the test city): `data/roads.json` lists them as chains of junctions, the most important first. Signs 306 / 205 / 215 and the markings are built from that, `Way.signed` holds who gives way to whom, `Way.pace` makes main roads faster, so cars prefer them. Lights overrule signs. A junction no main road runs through stays right before left. `Roads.missing`: approaches where no sign fits.
-- Lights for people (`Signals.add_walkers`, test city only as well) show what `cars_first` says. Cars that turn wait for people who have green (§ 9.3); only after 30 seconds do people leave a gap (`let_go`). The test city starts with signs; its settings switch the lights on and off.
+- Lights for people (`Signals.add_walkers`, test city only as well) show what `cars_first` says. Cars that turn wait for people who have green (§ 9.3); only after 30 seconds do people leave a gap (`Crossings.let_go`). The test city starts with signs; its settings switch the lights on and off.
 - Only in the test city (`Traffic.smart`, `Signals.smart`), the button "i" at the edge lists it all (`test_city_panel.gd`, keep it up to date):
   - 76 crossings instead of 138. `godot --headless --path . --script res://models/_r.gd -- test:rome` (a copy of tools/routes.gd) takes away those whose neighbour is at most `ROUND` metres off, clears the tips of corners that cars cut, works out all ways anew and writes `data/rome_test.json`. `Roads.strip()` takes the stripes off the ground while the city is built.
-  - Lights decide by themselves (`Signals._decide`): green while cars keep coming (`Traffic.queue`), at most `MOST` seconds if others wait; phases nobody needs are left out; people have green for the first `WALK` seconds, then those who turn may go. Junctions close together (`pair`) keep the fixed rhythm: one made to wait for the other did worse.
-  - Cars wait for people in their lane or about to be there (`_in_way`), and those who turn do so right in front of the crossing (`_can_wait`), not at the stop line.
+  - Lights decide by themselves (`Signals._decide`): green while cars keep coming (`Junctions.queue`), at most `MOST` seconds if others wait; phases nobody needs are left out; people have green for the first `WALK` seconds, then those who turn may go. Junctions close together (`pair`) keep the fixed rhythm: one made to wait for the other did worse.
+  - Cars wait for people in their lane or about to be there (`Crossings.in_way`), and those who turn do so right in front of the crossing (`Crossings.can_wait`), not at the stop line.
   - Nobody drives onto a crossing people wait at if a jam might stop the car on it (§ 26, 2), and a car that already stands in front of it lets them go too. Without these two rules people at the entrance of a car park waited for minutes. "waiting > 20 s" of a simulation counts such people.
   - `tools/check_cities.sh` prints how many cars of a queue get through with one green ("lights: ..."). Before 1.9 of 4, now 3.0.
-- Traffic jam (§ 11): a junction is entered only if there is a place behind it. If everybody waits for somebody else they come to an agreement: `_untie()` finds streets that wait for each other in a ring and lets all of them move up, and at a crawl one car is let in.
+- Traffic jam (§ 11): a junction is entered only if there is a place behind it. If everybody waits for somebody else they come to an agreement: `Junctions.untie()` finds streets that wait for each other in a ring and lets all of them move up, and at a crawl one car is let in.
 - Two streets into a full one take turns like a zip (§ 7.4, `fed_by`).
-- Crossings (§ 26): people first; if the stream of people does not end they leave a gap after a while (`let_go`). Level crossing (§ 19): never stop on the rails.
-- `may_enter()` notes why a car has to wait (`why`) and for whom (`by`).
-- Way finding (`_cost`): full streets feel longer. A car in front of a full street looks for another way after `PATIENCE` seconds (`_detour`); one that finds no gap does so later.
-- Streets that wait for each other in a ring would never move again: `_untie()` finds such rings once a second and lets all of them go at once.
+- Crossings (§ 26): people first; if the stream of people does not end they leave a gap after a while (`Crossings.let_go`). Level crossing (§ 19): never stop on the rails.
+- `Junctions.may_enter()` notes why a car has to wait (`why`) and for whom (`by`).
+- Way finding (`Routes._cost`): full streets feel longer. A car in front of a full street looks for another way after `PATIENCE` seconds (`Routes.detour`); one that finds no gap does so later.
+- Streets that wait for each other in a ring would never move again: `Junctions.untie()` finds such rings once a second and lets all of them go at once.
 - At most `FULL` of all lanes are covered with cars, the others wait outside the city. With more, fewer arrive (tried: 0.4, 0.32, 0.25).
 - Nobody vanishes from a jam any more; `LOST` (5 minutes without moving) is only a safety net and counted in `gave_up`.
 - Check in the test city, as a copy of every city in turn: `city=test of=paris run=400` prints how many arrived, gave up and waited how long. "gave up" has to be 0.
 
 ### Test city
 - A pin on the globe, `Game.TEST`: Rome's models and data with everything built, always the busiest hour, `RUSH` times the cars and up to `RUSH_PEOPLE` people. Top left it shows cars, arrivals, stuck cars and people.
-- It is not in the save, and gems and parties earned there are taken back on leaving (`kept`). To take it out of the game, remove `_add_test_city()`.
+- It is not in the save, and gems and parties earned there are taken back on leaving (`kept`). To take it out of the game, remove `add_test_city()`.
 - `Game.files()` is the city whose files are used: `res://models/<files>/`, `data/<files>.json`. Pictures of it: `city=test run=60`. New rules for traffic and people are tried out here first.
 
 ## Start, loading screen and tutorial

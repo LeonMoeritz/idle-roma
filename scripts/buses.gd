@@ -30,7 +30,7 @@ var came := 0
 func setup(p: People, traffic: Traffic) -> void:
 	people = p
 	var D: Dictionary = Game.data.bus
-	var round_trip := traffic.segments(D.route, true)
+	var round_trip := traffic.map.segments(D.route, true)
 	every = D.length / D.count / 2.6
 	var legs: Array[int] = []
 	for i in round_trip.size():

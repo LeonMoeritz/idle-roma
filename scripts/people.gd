@@ -557,7 +557,7 @@ func step(p: Person, dt: float) -> bool:
 			var f := kerb_gap / maxf(0.001, d)
 			i = zebra(p.pos.x + dx * f, p.pos.z + dz * f)
 		p.into = i if i and not zebra(p.pos.x, p.pos.z) else 0
-		if p.into and traffic.taken(i):
+		if p.into and traffic.crossings.taken(i):
 			p.into = 0
 			p.moving = false
 			p.held += dt
@@ -638,7 +638,7 @@ func _turn(p: Person, t: float) -> void:
 	if p.on or p.into or p.asks:
 		p.near = true
 		kerb[p] = true
-		if p.on or p.into: traffic.wake((p.on if p.on else p.into) - 1).busy = true
+		if p.on or p.into: traffic.crossings.wake((p.on if p.on else p.into) - 1).busy = true
 	elif p.near:
 		p.near = false
 		kerb.erase(p)
