@@ -110,6 +110,27 @@ def fir(snow):
     return m.outward(np.array([0, 1.0, 0]))
 
 MOUNT = (21, 80, 4)              # the ski slope of tools/web/js/gastein.js: half its width, its length, where it starts behind the middle of the plot
+def tuft():
+    """Three bunches of long grass that sway in the wind"""
+    m = Mesh(); R = random.Random(5); green = [rgb(c) for c in ('#5c9c3c', '#6fb048', '#a3d86e', '#539038')]
+    for x, z, k in ((0, 0, 1.0), (0.62, 0.3, 0.7), (-0.35, 0.6, 0.8)):
+        for i in range(5):
+            a = i * 1.257 + R.random(); u, v = math.cos(a), math.sin(a); h = k * R.uniform(0.42, 0.68); lean = k * R.uniform(0.14, 0.34); w = 0.085 * k
+            A, B, T = (x - v * w + u * .04, -0.03, z + u * w + v * .04), (x + v * w + u * .04, -0.03, z - u * w + v * .04), (x + u * lean, h, z + v * lean); c = green[i % 4]
+            for q in ((A, B, T), (B, A, T)): m.v.extend((*p, *c, 0.09 if p is T else 0.0, 0.0, 0.0) for p in q)
+    return m
+
+def blossoms(petals):
+    """A little patch of flowers between leaves"""
+    m = Mesh(); R = random.Random(9); leaf = [rgb(c) for c in ('#5c9c3c', '#74b54c')]
+    for i in range(8):
+        a, r = i * 2.4, 0.22 + 0.27 * math.sqrt(i); x, z, h = math.cos(a) * r, math.sin(a) * r, R.uniform(0.24, 0.4); c = rgb(petals[i % len(petals)]); s = R.uniform(0.09, 0.13)
+        P = [(x + math.cos(k * 1.571 + a) * s, h, z + math.sin(k * 1.571 + a) * s) for k in range(4)]
+        for k in range(4): m.v.extend((*p, *c, 0.05, 0.0, 0.0) for p in (P[(k + 1) % 4], P[k], (x, h + 0.09, z)))
+        u, v = math.cos(a + 1) * 0.1, math.sin(a + 1) * 0.1
+        for q in (((x - u, 0, z - v), (x + u, 0, z + v), (x, h, z)), ((x + u, 0, z + v), (x - u, 0, z - v), (x, h, z))): m.tri(*q, leaf[i % 2])
+    return m
+
 def cow():
     m = Mesh(); hide, white, dark, pink = rgb('#9a5f3a'), rgb('#f6efe2'), rgb('#4a3428'), rgb('#e9b7a4')
     def b(x0, y0, z0, x1, y1, z1, c): m.v.extend(box((x0, y0, z0), (x1, y1, z1), c))
@@ -207,8 +228,8 @@ def railway(D, raw, centre):
         for i in range(1, len(q) - 1): tube.tri(P(*q[0], 8), P(*q[i], 8), P(*q[i + 1], 8), rgb('#1d1b22'))
         tube.outward(np.array([X, 2, p + k * 4])); tube.v = [w for i in range(0, len(tube.v), 3) for w in (tube.v[i], tube.v[i + 2], tube.v[i + 1])]
         for q_ in (m, ring, side, tube): v.extend(q_.v)
-        zz = sorted((p + k * 0.02, p + k * 15)); add((X - W, -1, zz[0]), (X - R - 0.3, H, zz[1]), sd); add((X + R + 0.3, -1, zz[0]), (X + W, H, zz[1]), sd); add((X - W, 4.95, zz[0]), (X + W, H, zz[1]), sd)
-        zz = sorted((p - k * 0.45, p + k * 15.3)); add((X - W - 0.4, H, zz[0]), (X + W + 0.4, H + 0.55, zz[1]), sl); add((X - 1.4, 5.7, min(p - k * 0.25, p)), (X + 1.4, 6.7, max(p - k * 0.25, p)), sl)
+        for near_, deep, H_ in ((0.02, 3, H), (3, 10, 5.9)): zz = sorted((p + k * near_, p + k * deep)); add((X - W, -1, zz[0]), (X - R - 0.3, H_, zz[1]), sd); add((X + R + 0.3, -1, zz[0]), (X + W, H_, zz[1]), sd); add((X - W, 4.95, zz[0]), (X + W, H_, zz[1]), sd)
+        zz = sorted((p - k * 0.45, p + k * 3.2)); add((X - W - 0.4, H, zz[0]), (X + W + 0.4, H + 0.55, zz[1]), sl); add((X - 1.4, 5.7, min(p - k * 0.25, p)), (X + 1.4, 6.7, max(p - k * 0.25, p)), sl)
         zz = sorted((p - k * 0.45, p + k * 3.4))
         for e in (-1, 1): add((X + e * (W + 0.55) - 1.25, -1, zz[0]), (X + e * (W + 0.55) + 1.25, H + 1.1, zz[1]), st)
     arm = Mesh()                                  # points along +z from its hinge
@@ -280,6 +301,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
             if abs(lx) < 4.4 and lz > -FALL_FOOT - 0.4: return -1.2          # the rock and the falls of the town stand here
             lump = 1.4 * (noise(x / 9 + 2, z / 9 + 8) - 0.5) + 2.6 * (noise(x / 19 + 40, z / 19) - 0.5)
             side = fy + 1.9 + 0.12 * min(10, max(0, fd - 4)) - 0.16 * max(0, fd - 16) - 0.009 * max(0, fd - 16) ** 2 + lump * step(4, 12, fd)
+            level = step(-6.5, -0.5, lz) * (1 - step(30, 40, abs(lx))); side += (flat - side) * level      # the gardens and the terrace below the falls stay level
             hill = max(hill, min(side, max(-0.45, room) * (0.8 + 0.6 * math.exp(-foot / 15))))
             gully = lambda h: fy - 0.75 + (max(h, min(hill, fy + 1.5)) - fy + 0.75) * step(brook.width(ft) * 0.72, brook.width(ft) + 3.6, fd) if ft > 0.5 or lz < -FALL_FOOT else h
         if -30 < a < 21 and 0 < t < 80: return hill
@@ -300,7 +322,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         for r, p in sorted(((r, p) for p in pads if (r := math.hypot(p[0] - x, p[1] - z)) < 12.5), reverse=True): k = 1 - step(6.0, 12.5, r); y = y * (1 - k) + p[2] * k
         return y
     lush = [rgb(c) for c in ('#7dba52', '#70ad4a', '#64a045')]; dark = [rgb(c) for c in ('#5f9f50', '#579449', '#69a857')]; rock = [rgb(c) for c in ('#8f959d', '#7f8690', '#a1a7af')]; snow = [rgb(c) for c in ('#f7fbff', '#e6eff8', '#eef5fc')]
-    spot = {}
+    meadow = rgb('#86c257'); spot = {}
     def at(i, j):
         if (i, j) not in spot:
             q = random.Random(i * 977 + j); x, z = -387 + i * grid, -387 + j * grid; e = dist(x, z)
@@ -315,7 +337,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         if y > line - 6 or up < (0.62 if y > 9 else 0.66 if brook.near(x, z)[0] < 40 else 0.5) or brook.near(x, z)[0] < 3.4 + 1.6 * noise(x, z): return R.choice(rock)
         if y > line - 9: return R.choice(alpine)
         tone = noise(x / 13 + 60, z / 13 + 5) * 0.8 + R.random() * 0.2; pick = lambda q: q[min(len(q) - 1, int(tone * len(q)))]      # colours run into each other
-        return pick(wood_floor if noise(x / 26 + 3, z / 26 + 50) > 0.45 and dist(x, z) > 10 else lush if y < 9 + 5 * noise(x / 17, z / 17 + 30) else dark)
+        k = step(0.1, 3.2, y); return tuple(m * (1 - k) + c * k for m, c in zip(meadow, pick(wood_floor if noise(x / 26 + 3, z / 26 + 50) > 0.45 and dist(x, z) > 10 else lush if y < 9 + 5 * noise(x / 17, z / 17 + 30) else dark)))
     # small pieces near the town, where the huts stand, and along the stream; far away big ones
     FINE = 3; fine = {}; tiny = {}
     def small(i, j):
@@ -391,15 +413,33 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
     cell = 2.0; ox, oz = -170, -160; nx_, nz_ = 170, 160; high = np.zeros((nx_, nz_)); wall = np.zeros((nx_, nz_), bool)
     H = np.array(homes)
     own_wall = lambda x, z: any(math.hypot(q['x'] - x, q['z'] - z) < max(q['w'], q['d']) * 0.56 for q in [*D['sites'].values(), *D['transit']])
-    far = np.zeros((nx_, nz_), bool); goal = np.zeros((nx_, nz_), bool)
+    # everything that stands in the town: houses, troughs, tables, woodpiles, fences and trees, on a grid of half metres
+    taken_ = np.zeros((nx_ * 4, nz_ * 4), bool)
+    for name in glob.glob(f'tools/raw/{city}/static*.bin'):
+        v = np.fromfile(name, np.float32)[1:].reshape(-1, 3, 9)[:, :, :3]
+        if abs(v[:, :, 0]).max() > 250: continue      # the hills of the web version
+        v = v[np.fromfile(name[:-4] + '.what', np.uint8) == 1]; v = v[(v[:, :, 1].max(1) > 0.4) & (v[:, :, 1].min(1) < 3) & (abs(v[:, :, 0]).max(1) < 165) & (abs(v[:, :, 2]).max(1) < 155)]
+        for a in range(7):
+            for b in range(7 - a): q = v[:, 0] * (a / 6) + v[:, 1] * (b / 6) + v[:, 2] * ((6 - a - b) / 6); taken_[((q[:, 0] - ox) * 2).astype(int), ((q[:, 2] - oz) * 2).astype(int)] = True
+    for q in D['trees']:
+        for i in range(0, len(q['at']), 16):
+            x, z = q['at'][i + 12], q['at'][i + 14]
+            if dist(x, z) < -2.2: taken_[int((x - ox) * 2), int((z - oz) * 2)] = True
+    room_ = taken_.copy()                       # with room for the path itself
+    for a in range(-3, 4):
+        for b in range(-3, 4):
+            if a * a + b * b < 5: room_ |= np.roll(taken_, (a, b), (0, 1))
+    blocked = lambda x, z: bool(room_[int((x - ox) * 2), int((z - oz) * 2)])
+    far = np.zeros((nx_, nz_), bool); goal = np.zeros((nx_, nz_), bool); hard = np.zeros((nx_, nz_), bool); node = {}      # node = the clear spot in a cell
     for i in range(nx_):
         for j in range(nz_):
             x, z = ox + i * cell, oz + j * cell; e = dist(x, z)
-            if e > 48 or e < -34: far[i, j] = True; continue
+            if e > 48 or e < -52: far[i, j] = True; continue
             high[i, j] = max(ground(x, z), 0); a, t = ski(x, z); fa, ft = brook.frame(x, z); q = portal(x, z)
-            wall[i, j] = np.hypot(bed[:, 0] - x, bed[:, 1] - z).min() < 9 or abs(x - X) < 5 and north - 14 < z < south + 14 or -31.5 < a < 22.5 and t > -14 and t < 84 or (lambda q: abs(q[0]) < 11 and -20 < q[1] < 8)(bore(x, z)) or (lambda q: abs(q[0]) < 33 and -15 < q[1] < 4 or -42 < q[0] < 74 and 0 < q[1] < 90)(steg(x, z)) or abs(fa) < 9 and -9 < ft < 15 or brook.near(x, z)[0] < 5 or q[1] < 9 and -4 < q[0] < 5 or np.hypot(H[:, 0] - x, H[:, 1] - z).min() < 4.4 or e < 1 and own_wall(x, z)
             goal[i, j] = np.hypot(lanes[:, 0] - x, lanes[:, 1] - z).min() < 4.6
-    ways_ = 0; net = []; done = goal.copy(); lamps = []
+            clear = [(a, b) for a, b in ((0, 0), (.5, 0), (-.5, 0), (0, .5), (0, -.5), (.5, .5), (-.5, .5), (.5, -.5), (-.5, -.5), (.9, 0), (-.9, 0), (0, .9), (0, -.9)) if not blocked(x + a, z + b) and not (abs(x + a - X) < 4 and z > north - 14 and not goal[i, j])]; hard[i, j] = not clear; node[(i, j)] = (x + clear[0][0], z + clear[0][1]) if clear else (x, z)
+            wall[i, j] = np.hypot(bed[:, 0] - x, bed[:, 1] - z).min() < 9 or abs(node[(i, j)][0] - X) < 4 and north - 14 < z < south + 14 or -31.5 < a < 22.5 and t > -14 and t < 84 or (lambda q: abs(q[0]) < 11 and -20 < q[1] < 8)(bore(x, z)) or (lambda q: abs(q[0]) < 33 and -15 < q[1] < 4 or -42 < q[0] < 74 and 0 < q[1] < 90)(steg(x, z)) or abs(fa) < 9 and -9 < ft < 15 or brook.near(x, z)[0] < 5 or q[1] < 9 and -4 < q[0] < 5 or np.hypot(H[:, 0] - x, H[:, 1] - z).min() < 4.4 or e < 1 and own_wall(x, z)
+    ways_ = 0; net = []; joined = []; done = goal.copy(); lamps = []
     for x0, z0, hx, hz, _ in sorted(doors, key=lambda q: dist(q[0], q[1])):
         s0 = (round((x0 - ox) / cell), round((z0 - oz) / cell)); best = {s0: 0.0}; prev = {}; todo = [(0.0, s0)]; end = None
         while todo:
@@ -410,32 +450,70 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
                 for b in (-2, -1, 0, 1, 2):
                     if math.gcd(a, b) != 1: continue
                     o = (q[0] + a, q[1] + b)
-                    if not (0 <= o[0] < nx_ and 0 <= o[1] < nz_) or far[o] or wall[o] and not goal[o] and math.dist(o, s0) > 4.2: continue
+                    if not (0 <= o[0] < nx_ and 0 <= o[1] < nz_) or far[o] or (hard[o] or wall[o] and not goal[o]) and math.dist(o, s0) > 2.6: continue
+                    if math.dist(o, s0) > 2.6 and any(blocked(*(node[q][h] * (1 - w) + node[o][h] * w for h in (0, 1))) for w in (0.25, 0.5, 0.75)): continue
                     l = math.hypot(a, b) * cell; up = abs(high[o] - high[q]) / l; c1 = d0 + l * (1 + 14 * up * up + 40 * max(0, up - 0.3)) * (0.85 + 0.5 * noise(o[0] / 4.0, o[1] / 4.0))
                     if c1 < best.get(o, 1e9): best[o] = c1; prev[o] = q; heapq.heappush(todo, (c1, o))
         if end is None: print("no path to the hut at", round(hx), round(hz)); continue
         line_ = [end]
         while line_[-1] != s0: line_.append(prev[line_[-1]])
-        for q in line_: done[q] = True
-        P = [(ox + a * cell, oz + b * cell) for a, b in line_] + [(x0, z0)]
-        if goal[end]: q = lanes[np.hypot(lanes[:, 0] - P[0][0], lanes[:, 1] - P[0][1]).argmin()]; l = math.dist(q, P[0]); P = [tuple(q[k] + (P[0][k] - q[k]) * min(1, 2.9 / max(l, 0.1)) for k in (0, 1))] + P      # right up to the pavement
+        P = [node[q] for q in line_] + [(x0, z0)]
+        joins = not goal[end]
+        if joins: q = min((p for O in net for p in O), key=lambda p: math.dist(p, P[0])); P = [q] + P      # onto the middle of the other path
+        else:
+            near_ = sorted((math.dist(q, P[0]), *q) for q in lanes[np.hypot(lanes[:, 0] - P[0][0], lanes[:, 1] - P[0][1]) < 9].tolist())
+            q = next((q[1:] for q in near_ if not any(blocked(*(q[h + 1] + (P[0][h] - q[h + 1]) * w for h in (0, 1))) for w in np.arange(min(1, 3.6 / max(q[0], 0.1)), 1.01, 0.1))), near_[0][1:]); l = math.dist(q, P[0]); P = [tuple(q[k] + (P[0][k] - q[k]) * min(1, 2.9 / max(l, 0.1)) for k in (0, 1))] + P      # right up to the pavement
+        while len(P) > 2 and math.dist(P[0], P[1]) < 2.4: del P[1]
+        while len(P) > 2 and math.dist(P[-1], P[-2]) < 2.4: del P[-2]
+        turn = lambda a, b, c: ((b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1])) / ((math.dist(a, b) * math.dist(b, c)) or 1)
+        while len(P) > 2 and min(turn(*q) for q in zip(P, P[1:], P[2:])) < 0.25: del P[1 + min(range(len(P) - 2), key=lambda i: turn(*P[i:i + 3]))]      # no hairpins
         for _ in range(3): P = [P[0]] + [(a[0] * k + b[0] * (1 - k), a[1] * k + b[1] * (1 - k)) for a, b in zip(P, P[1:]) for k in (0.75, 0.25)] + [P[-1]]      # soft bends
-        net.append(P); ways_ += 1
-    light, edge_ = [rgb(c) for c in ('#e3d3aa', '#dccb9f', '#e8dab5')], rgb('#b79f74')
-    for P in net:
         L = [0]
         for a, b in zip(P, P[1:]): L.append(L[-1] + math.dist(a, b))
-        m_ = max(2, round(L[-1] / 0.9)); Q = [(float(np.interp(k / m_ * L[-1], L, [p[0] for p in P])), float(np.interp(k / m_ * L[-1], L, [p[1] for p in P]))) for k in range(m_ + 1)]; rows = []
-        for k, (x, z) in enumerate(Q):
-            a, b = Q[max(0, k - 1)], Q[min(m_, k + 1)]; l = math.dist(a, b) or 1; ux, uz = -(b[1] - a[1]) / l, (b[0] - a[0]) / l
-            lie = lambda o: max(-0.07, max(ground(x + ux * o + p * uz, z + uz * o - p * ux) for p in (-0.45, 0, 0.45))); rows.append((x, z, ux, uz, lie(0), lie(-0.62), lie(0.62)))
+        m_ = max(3, round(L[-1] / 0.8)); P = [tuple(float(np.interp(k / m_ * L[-1], L, [p[o] for p in P])) for o in (0, 1)) for k in range(m_ + 1)]
+        for _ in range(6): P = [P[0]] + [tuple((a[o] + 2 * b[o] + c[o]) / 4 for o in (0, 1)) for a, b, c in zip(P, P[1:], P[2:])] + [P[-1]]
+        for x, z in P:
+            for i in (int((x - ox) / cell), int((x - ox) / cell) + 1):
+                for j in (int((z - oz) / cell), int((z - oz) / cell) + 1): done[i, j] |= math.hypot(ox + i * cell - x, oz + j * cell - z) < 1.5
+        net.append(P); ways_ += 1; joined.append(joins)
+    if os.environ.get('MAPS'): np.savez(os.environ['MAPS'], hard=hard, wall=wall, goal=goal, far=far, doors=np.array([q[:2] for q in doors]), net=np.array([(x, z, i, k == 0, k == len(P) - 1, joined[i], ground(x, z)) for i, P in enumerate(net) for k, (x, z) in enumerate(P)], float), taken=taken_, lanes=lanes)
+    print(city, 'path points on something', sum(blocked(*p) and taken_[int((p[0] - ox) * 2), int((p[1] - oz) * 2)] for P in net for p in P[3:-3]), 'of', sum(map(len, net)))
+    # the lawn of the town rises a little towards its border: the paths lie on top of it
+    v = np.concatenate([np.fromfile(f, np.float32)[1:].reshape(-1, 3, 9)[np.fromfile(f[:-4] + '.what', np.uint8) == 2][:, :, :3] for f in glob.glob(f'tools/raw/{city}/static*.bin')]); v = v[(abs(v[:, :, 0]).max(1) < 170) & (abs(v[:, :, 2]).max(1) < 160)]; v = v[[dist(*c) < 6 for c in v[:, :, [0, 2]].mean(1)]]
+    A_, U_, V_ = v[:, 0], v[:, 1] - v[:, 0], v[:, 2] - v[:, 0]; K_ = U_[:, 0] * V_[:, 2] - V_[:, 0] * U_[:, 2]; ok_ = abs(K_) > 1e-6; A_, U_, V_, K_ = A_[ok_], U_[ok_], V_[ok_], K_[ok_]
+    def lawn(x, z):
+        if dist(x, z) > 1.5: return -0.07
+        p, q = x - A_[:, 0], z - A_[:, 2]; a, b = (p * V_[:, 2] - V_[:, 0] * q) / K_, (U_[:, 0] * q - p * U_[:, 2]) / K_; on = (a >= 0) & (b >= 0) & (a + b <= 1); return float((A_[:, 1] + a * U_[:, 1] + b * V_[:, 1])[on].max()) if on.any() else -0.07
+    light, edge_ = [rgb(c) for c in ('#e3d3aa', '#dfcfa4', '#e6d7b0')], rgb('#b79f74'); every = [(x, z, i) for i, P in enumerate(net) for x, z in P[::2]]; EV = np.array(every) if every else np.zeros((1, 3))
+    for me, (P, joins) in enumerate(zip(net, joined)):
+        others = EV[EV[:, 2] != me]; apart = lambda x, z: np.hypot(others[:, 0] - x, others[:, 1] - z).min() if len(others) else 99
+        n_ = len(P) - 1; rows = []
+        for k, (x, z) in enumerate(P):
+            a, b = P[max(0, k - 1)], P[min(n_, k + 1)]; l = math.dist(a, b) or 1; ux, uz = -(b[1] - a[1]) / l, (b[0] - a[0]) / l
+            lie = lambda o: max(-0.07, lawn(x + ux * o, z + uz * o), max(ground(x + ux * o + p * uz, z + uz * o - p * ux) for p in (-0.45, 0, 0.45))); rows.append([x, z, ux, uz, lie(0), lie(-0.62), lie(0.62)])
+        for o in (4, 5, 6):                     # an even tread: never below the ground, without little steps
+            top = [max(q[o] for q in rows[max(0, k - 1):k + 2]) for k in range(n_ + 1)]
+            for k in range(n_ + 1): q = top[max(0, k - 1):k + 2]; rows[k][o] = sum(q) / len(q)
+        for q in rows: q[4] = max(q[4], (q[5] + q[6]) / 2)
+        if joins:                               # begins under the edge of the path it leaves
+            while len(rows) > 3 and math.dist(rows[1][:2], P[0]) < 0.4: del rows[0]
+            for q in rows:
+                if math.dist(q[:2], P[0]) < 1.1:
+                    for o in (4, 5, 6): q[o] -= 0.035
+        pt = lambda q, o, y: (q[0] + q[2] * o, q[4 if o == 0 else 5 if o < 0 else 6] + y, q[1] + q[3] * o)
         for k, (a, b) in enumerate(zip(rows, rows[1:])):
-            col = R.choice(light); pt = lambda q, o, y: (q[0] + q[2] * o, q[4 if o == 0 else 5 if o < 0 else 6] + y, q[1] + q[3] * o)
+            col = light[(k // 3 + me) % 3]
             for o in (-1, 1): g.quad(pt(a, 0, 0.13), pt(b, 0, 0.13), pt(b, o * 0.62, 0.11), pt(a, o * 0.62, 0.11), col); g.quad(pt(a, o * 0.62, 0.11), pt(b, o * 0.62, 0.11), pt(b, o * 0.86, -0.25), pt(a, o * 0.86, -0.25), edge_)
-            if k % 9 == 4 and a[4] > 0.6:                     # a small wooden rail on the side towards the valley
-                o = 0.86 if dist(a[0] + a[2], a[1] + a[3]) < dist(a[0] - a[2], a[1] - a[3]) else -0.86; brown = rgb('#7a5233')
-                for q in (a, b): g.v.extend(box((-0.05, -0.4, -0.05), (0.05, 0.75, 0.05), brown, 0, pt(q, o, 0.17)))
-                A, B = pt(a, o, 0.82), pt(b, o, 0.82); g.quad((A[0], A[1] - 0.12, A[2]), (B[0], B[1] - 0.12, B[2]), B, A, brown)
+        q = rows[-1]; fx, fz = q[3], -q[2]; rim_ = lambda r, y: [(q[0] + (q[2] * math.cos(t) + fx * math.sin(t)) * r, q[4] + y, q[1] + (q[3] * math.cos(t) + fz * math.sin(t)) * r) for t in (i * math.pi / 5 for i in range(6))]; A, B = rim_(0.62, 0.11), rim_(0.86, -0.25)      # a round end at the door
+        for i in range(5): g.tri((q[0], q[4] + 0.13, q[1]), A[i], A[i + 1], light[me % 3]); g.quad(A[i], A[i + 1], B[i + 1], B[i], edge_)
+        k = 5
+        while k + 5 < len(rows) - 3:            # wooden rails where it drops towards the valley
+            run = rows[k:k + 6]; e = [1.0 if ground(q[0] + q[2] * 2.4, q[1] + q[3] * 2.4) < ground(q[0] - q[2] * 2.4, q[1] - q[3] * 2.4) else -1.0 for q in run]
+            if len(set(e)) > 1 or any(q[4] < 1.2 or ground(q[0] + q[2] * 2.4 * e[0], q[1] + q[3] * 2.4 * e[0]) > q[4] - 0.7 or apart(q[0], q[1]) < 3 for q in run): k += 1; continue
+            brown = rgb('#7a5233'); post = lambda q: (q[0] + q[2] * e[0] * 1.02, q[5 if e[0] < 0 else 6], q[1] + q[3] * e[0] * 1.02)
+            for q in run[::5]: g.v.extend(box((-0.06, -0.5, -0.06), (0.06, 0.8, 0.06), brown, 0, post(q)))
+            for a, b in zip(run, run[1:]): A, B = post(a), post(b); g.quad((A[0], A[1] + 0.55, A[2]), (B[0], B[1] + 0.55, B[2]), (B[0], B[1] + 0.69, B[2]), (A[0], A[1] + 0.69, A[2]), brown)
+            k += 5
     trod = np.array([p for P in net for p in P]) if net else np.zeros((1, 2))
     green, white = [], []; H = np.array(homes)
     for _ in range(26000):
@@ -482,9 +560,48 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
             for _ in range(5): a, b = x + R.uniform(-1.6, 1.6), z + R.uniform(-1.6, 1.6); h = ground(a, b); c = R.choice(petals); g.quad((a - 0.13, h + 0.16, b), (a, h + 0.2, b + 0.13), (a + 0.13, h + 0.16, b), (a, h + 0.2, b - 0.13), c)
         elif kind < 0.3 and R.random() < 0.5: stone(x, y - 0.12, z, R.uniform(0.3, 1.1), R.choice(rock))
         elif R.random() < 0.35: stone(x, y - 0.1, z, R.uniform(0.5, 1.0), R.choice(bush))
+    # ---- no plain green: grass, flowers, bushes and stones wherever the lawn is empty, on the grid of half metres
+    N_, M_ = taken_.shape; shape = lambda t: [((p[0] - ox) * 2, (p[2] - oz) * 2) for p in t]; lawn_ = Image.new('L', (N_, M_), 1); pen = ImageDraw.Draw(lawn_); full = Image.new('L', (N_, M_), 0); ink = ImageDraw.Draw(full); flat_ = []
+    for name in glob.glob(f'tools/raw/{city}/static*.bin'):
+        v = np.fromfile(name, np.float32)[1:].reshape(-1, 3, 9); w = np.fromfile(name[:-4] + '.what', np.uint8); v = v[(w > 0) & (v[:, :, 1].max(1) < 0.4) & (v[:, :, 1].min(1) > -0.05) & (abs(v[:, :, 0]).min(1) < 170) & (abs(v[:, :, 2]).min(1) < 160)]; flat_ += list(v)
+    for t in sorted(flat_, key=lambda t: t[:, 1].mean()): c = t[0, 3:6]; pen.polygon(shape(t), fill=int(c[1] > c[0] * 1.08 and c[1] > c[2] * 1.3))
+    for name in ('bus_stops', 'gelato', 'cafes', 'lights'):
+        if os.path.exists(f'tools/raw/{city}/{name}.bin'):
+            for t in np.fromfile(f'tools/raw/{city}/{name}.bin', np.float32)[1:].reshape(-1, 3, 9): ink.polygon(shape(t), fill=1, outline=1)
+    for q, m in [(q, 5) for q in D['sites'].values()] + [(q, 3) for q in D['transit'] if q['id'] != 'falls'] + [({**q, 'w': 11, 'd': 11}, 1) for q in D['plots']]:
+        c_, s_ = math.cos(q['ry']), math.sin(q['ry']); a, b = q['w'] / 2 + m, q['d'] / 2 + m; ink.polygon(shape([(q['x'] + i * a * c_ + j * b * s_, 0, q['z'] - i * a * s_ + j * b * c_) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]), fill=1)
+    for k in range(6):                          # the falls, their pool and the stream to the river
+        for t in np.fromfile(f'tools/raw/{city}/falls_{k}.bin', np.float32)[1:].reshape(-1, 3, 9): ink.polygon(shape(t), fill=1, outline=1)
+    no = taken_ | (np.array(full).T > 0) | (np.array(lawn_).T == 0); gr = D['grid']; ok_ = np.fromfile(f'data/{city}_walk.bin', np.uint8)[:gr['W'] * gr['H']].reshape(gr['H'], gr['W'])
+    for j, i in np.argwhere(ok_ > 0): no[int((gr['X0'] + i * gr['S'] - ox) * 2), int((gr['Z0'] + j * gr['S'] - oz) * 2)] = True
+    for x, z in trod.tolist():
+        if abs(x) < 165 and abs(z) < 155: no[int((x - ox) * 2) - 1:int((x - ox) * 2) + 3, int((z - oz) * 2) - 1:int((z - oz) * 2) + 3] = True
+    apart_ = np.zeros(no.shape, np.uint8); grow = no.copy()
+    for k in range(1, 15):                      # half metres to the nearest thing
+        apart_[~grow] = k; up_ = grow.copy()
+        for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)) + (((1, 1), (-1, -1), (1, -1), (-1, 1)) if k % 2 else ()): up_ |= np.roll(grow, (a, b), (0, 1))
+        grow = up_
+    low = ([], [], []); used = {}; G2 = np.array([(green + white)[i + 12: i + 15: 2] for i in range(0, len(green + white), 16)]); bushes = 0
+    for _ in range(60000):
+        x, z = R.uniform(-135, 140), R.uniform(-125, 130); e = dist(x, z)
+        if e > 30: continue
+        far_ = int(apart_[int((x - ox) * 2), int((z - oz) * 2)])
+        if far_ < 2 or abs(x - X) < 3.6 or np.hypot(H[:, 0] - x, H[:, 1] - z).min() < 4.9 or np.hypot(bed[:, 0] - x, bed[:, 1] - z).min() < 7.6 or e > -1 and not (free(x, z, -0.8) or portal(x, z)[0] > 4.5 and portal(x, z)[1] < 12 and free(x + 14, z, -0.8)): continue
+        kind = noise(x / 9 + 21, z / 9 + 33); wild_ = noise(x / 14 + 3, z / 14 + 44); need = 1.5 if kind > 0.55 else 2.2
+        if any(math.hypot(a - x, b - z) < need for i in range(-1, 2) for j in range(-1, 2) for a, b in used.get((int(x // 3) + i, int(z // 3) + j), ())): continue
+        if R.random() > 0.3 + 0.1 * far_ or np.hypot(G2[:, 0] - x, G2[:, 1] - z).min() < 1.3: continue
+        around = [ground(x + p, z + q) for p, q in ((0, 0), (.6, 0), (-.6, 0), (0, .6), (0, -.6))]; y = around[0]
+        if max(around) - min(around) > 0.85 or y > SNOW(x, z) - 10 or brook.near(x, z)[0] < 5: continue
+        if e < -2 and lawn(x, z) < -0.05: continue          # no lawn here: water, or a hole
+        y = max(y, lawn(x, z)); used.setdefault((int(x // 3), int(z // 3)), []).append((x, z)); q = R.random()
+        if far_ > 4 and q < 0.09 and y - min(around) < 0.4: stone(x, y - 0.12, z, R.uniform(0.45, 0.8), R.choice(bush)); stone(x + 0.7, y - 0.12, z + 0.35, R.uniform(0.3, 0.45), R.choice(bush)); bushes += 1; continue
+        if far_ > 3 and q < 0.13: stone(x, y - 0.1, z, R.uniform(0.22, 0.5), R.choice(rock)); continue
+        to = low[1 + (noise(x / 18 + 9, z / 18) > 0.5)] if wild_ > 0.55 and q < 0.75 or q > 0.93 else low[0]; k = R.uniform(0.8, 1.3); a = R.random() * 6.28; co, si = math.cos(a) * k, math.sin(a) * k
+        to.extend(round(v, 3) for v in (co, 0, -si, 0, 0, k, 0, 0, si, 0, co, 0, x, y, z, 1))
+    print(city, 'on the lawn: grass, flowers', [len(q) // 16 for q in low], 'bushes', bushes)
     buried = lambda x, z: ground(x, z) > 0.3
     print(city, 'mountains:', count, 'ribs of rock', ribs, 'paths', ways_, 'of', len(doors), 'firs', len(green) // 16, 'with snow', len(white) // 16, 'highest', round(max(p[1] for p in spot.values())))
-    print('cows', len(herd) // 16); return (green, white, herd), buried
+    print('cows', len(herd) // 16); return (green, white, herd, low), buried
 
 BAND = {'rome': 34, 'paris': 31, 'cairo': 31, 'kyoto': 31, 'gastein': 31}    # this far inside the border the open country is built over
 
@@ -754,8 +871,9 @@ def build(city):
         for look in brook.f['flow']:                         # the foam rides all the way down
             for q in look['move'][:3]:
                 at_ = [p for p in q['pts'] if p[2] > -FALL_FOOT]; more = [(*brook.frame(x, z), y) for x, y, z in list(zip(brook.x, brook.y, brook.z))[2::3]][::-1]; q['pts'] = [[round(a + at_[0][0] - brook.frame(brook.x[0], brook.z[0])[0], 2), round(y + 0.12, 2), round(b, 2)] for a, b, y in more] + at_
-        for s, at_ in zip((False, True), firs): fir(s).save(raw + f'around_fir{int(s)}.bin'); D['trees'].append({'name': f'around_fir{int(s)}', 'at': at_})
+        for s, at_ in zip((False, True), firs[:2]): fir(s).save(raw + f'around_fir{int(s)}.bin'); D['trees'].append({'name': f'around_fir{int(s)}', 'at': at_})
         cow().save(raw + 'around_cow.bin'); D['trees'].append({'name': 'around_cow', 'at': firs[2]})
+        for i, m in enumerate((tuft(), blossoms(('#ffffff', '#ffd84d', '#ffffff')), blossoms(('#f58fb8', '#a88ff0', '#ffd84d')))): m.save(raw + f'around_low{i}.bin'); D['trees'].append({'name': f'around_low{i}', 'at': firs[3][i]})
         for i, c in enumerate(('#e5393f', '#ffb52e', '#2f7de0')): glider(c).save(raw + f'glider{i}.bin')
         def centre(cz, x):                       # the middle of the street that crosses the line there
             P = [p[:2] for q in D['traffic']['paths'] if 'a' in q and any(abs(p[0] - D['transit'][0]['line']['x']) < 2 and abs(p[1] - cz) < 5 for p in q['pts']) for p in q['pts'] if abs(p[1] - cz) < 14 and abs(p[0] - D['transit'][0]['line']['x']) < 8]
