@@ -1071,7 +1071,7 @@ func _refresh_stats() -> void:
 
 ## Five times a second.
 ## all = also what hardly ever changes, or is slow to count
-var rounds := 0
+var rounds := -1
 func refresh(all := true) -> void:
 	w.coins.text = Game.fmt(Game.coins)
 	w.rate.text = Game.fmt(Game.income_now()) + "/s"
