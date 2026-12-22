@@ -114,8 +114,9 @@ func _on_drive(x: float, z: float, pad := 0.0) -> bool:
 
 ## Walkers wait beside the drive while a car crosses the pavement.
 func blocked(x: float, z: float) -> bool:
-	if not guests.any(func(g): return g.free): return false
-	return _on_drive(x, z)
+	if not _on_drive(x, z): return false
+	for g in guests: if g.free: return true
+	return false
 
 func _clear() -> bool:
 	for o in people.list:

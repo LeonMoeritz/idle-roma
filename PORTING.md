@@ -76,6 +76,9 @@ They follow the German road traffic regulations (StVO); please add no rules of o
 - Cars and people are only sent to the graphics card while they are in the picture (`in_view` in main.gd).
 - Cars out of the picture are moved 20 times a second at most (`LATE` in traffic.gd), those in it in every frame. Check with
   `run=200 step=0.0166`, which counts accidents at the pace of a fast device (without `step` it runs at 20 frames per second).
+- People out of the picture are moved at the same pace (`LATE` in people.gd), and so are the sights (who comes, who goes in). Whoever
+  stands still only breathes (`calm`). Cars that stand and wait look around ten times a second (`WAITS`). `People.kerb` holds those
+  near a crossing, so traffic.gd need not ask everybody. Same FPS on "auto" and "low" means the scripts are the limit, not the picture.
 - The ground around the city is cut into squares of 64 m with the rest (`tools/tile_models.gd`). Squares of 16 m instead of 32 m for the
   town were tried: a third fewer triangles, but more draw calls and no gain that could be measured. The uncut `static*.res`, `plots.res`
   and `around_ground.res` are only the source for the squares and are left out of the export.

@@ -90,6 +90,8 @@ enum {FREE, WAIT, CLASH, ROOM, YIELD}   # WAIT ends by itself: lights, people, b
 const FULL := 0.25         # how much of all lanes may be covered with cars; more wait outside the city
 const PATIENCE := 6.0    # seconds in front of a full street before looking for another way
 const LOST := 300.0      # a car that has not moved for so long is taken away: a safety net, it should never happen
+const WAITS := 0.1
+var _step := 0.0         # seconds the car that is being moved has to catch up
 const LATE := 0.051      # cars out of sight move only this often: as much as a slow device leaves between two frames anyway
 const BOX := AABB(Vector3(-400, -10, -400), Vector3(800, 60, 800))
 var people: People
@@ -783,7 +785,7 @@ func may_enter(c: Car, t: Way) -> bool:
 	for q in t.zebras:
 		var z := zebras[int(q[0])]
 		if z.busy or (z.ask and z.turn <= 0):
-			if c.v < 0.4: let_go(c, t.zebras.map(func(k): return zebras[int(k[0])]), 0.05)
+			if c.v < 0.4: let_go(c, t.zebras.map(func(k): return zebras[int(k[0])]), _step)
 			return _no(c, WAIT)
 	if not t.from.ring:
 		for u: Way in in_ring.get(t.node, []):
@@ -831,9 +833,8 @@ func update(t: float, dt: float, night: float) -> void:
 			var gone := c.d if s == w else w.length + c.d if s == w.to else -9.0
 			for k in w.zebras:
 				if gone - c.half < k[1] + 0.75 and (c.still < 1.5 or gone + c.half > k[1] - 0.75): zebras[int(k[0])].car = true
-	for p in people.list:
-		var i := people.zebra(p.pos.x, p.pos.z) if p.pos.y < 0.2 and not p.hidden else 0
-		if i: zebras[i - 1].busy = true
+	for p in people.kerb:
+		if p.on: zebras[p.on - 1].busy = true
 		elif p.into: zebras[p.into - 1].busy = true
 		if p.asks and not signals.cars_first(p.asks - 1):
 			var z := zebras[p.asks - 1]
@@ -853,9 +854,12 @@ func update(t: float, dt: float, night: float) -> void:
 		if not c.on: continue
 		if not c.segs.is_empty():
 			c.late += dt
-			if not c.seen and c.late + dt < LATE: continue
-			_keep = 0.0 if c.seen else LATE
-			_drive(c, t, minf(c.late, LATE))
+			# whoever stands and waits looks around ten times a second
+			var waits := c.v == 0 and c.still > 0.5 and c.gone == 0 and c.shown >= 1 and not c.loop and not c.errand
+			if (waits or not c.seen) and c.late + dt < (WAITS if waits else LATE): continue
+			_keep = WAITS if waits else 0.0 if c.seen else LATE
+			_step = minf(c.late, WAITS if waits else LATE)
+			_drive(c, t, _step)
 			c.late = 0
 			continue
 		c.wait -= dt
