@@ -75,13 +75,13 @@ func _ready() -> void:
 		var pic := icon("cash", 28)
 		var r := row(4, [pic, l])
 		r.visible = false
-		labels.add_child(r)
+		_hang(r)
 		floats.append({"node": r, "label": l, "pic": pic, "t": 9.0, "at": Vector3.ZERO})
 	for i in 2:
 		var l := label("", 14)
 		var b := panel(Color.WHITE, 12, 11, 5, [l])
 		b.visible = false
-		labels.add_child(b)
+		_hang(b)
 		bubbles.append({"node": b, "label": l, "next": 5.0 + i * 12, "p": null})
 	for id in Game.sites: _make_tag(id)
 	for t in Game.data.get("transit", []): _make_hub(t)
@@ -483,7 +483,7 @@ func _make_tag(id: String) -> void:
 	b.pressed.connect(func(): tap_site(id))
 	var p := panel(NIGHT, 17, 8, 4, [column(0, [r, line])])
 	p.add_child(b)
-	labels.add_child(p)
+	_hang(p)
 	tags[id] = {"node": p, "pie": pie, "who": who, "n": n, "up": up, "stars": stars, "line": line, "state": ""}
 
 ## The labels of the station and the airport: what it is, then its price or its stars.
@@ -504,7 +504,7 @@ func _make_hub(t: Dictionary) -> void:
 	b.pressed.connect(func(): open_transit(t.id))
 	var p := panel(NIGHT, 17, 8, 4, [column(0, [top, line])])
 	p.add_child(b)
-	labels.add_child(p)
+	_hang(p)
 	hubs[t.id] = {"node": p, "lock": lock, "n": n, "up": up, "stars": stars, "line": line, "state": "", "d": t}
 
 func _refresh_hub(id: String) -> void:
@@ -564,6 +564,12 @@ func open_transit(id: String) -> void:
 	main.focus_transit(id)
 	show_panel("projects")
 
+## Godot draws every Control on whole pixels. What moves with the city hangs on one of these, which takes the rest of the way (_put).
+func _hang(node: Control) -> void:
+	var hook := Node2D.new()
+	hook.add_child(node)
+	labels.add_child(hook)
+
 func _put(node: Control, at: Vector3, anchor: Vector2) -> bool:
 	var ok: bool = not main.eye.is_position_behind(at)
 	var p: Vector2 = main.eye.unproject_position(at)
@@ -571,7 +577,12 @@ func _put(node: Control, at: Vector3, anchor: Vector2) -> bool:
 	ok = ok and p.x > -80 and p.x < s.x + 80 and p.y > -40 and p.y < s.y + 60
 	node.visible = ok
 	node.reset_size()
-	node.position = (p - node.size * anchor).round()
+	# Moving with the city it may stand between two pixels: rounded, it would tremble against the houses. At rest it is sharp.
+	var to := p - node.size * anchor
+	var k := get_window().content_scale_factor
+	if not main.cam_moved: to = (to * k).round() / k
+	node.position = to.floor()
+	node.get_parent().position = to - to.floor()
 	return ok
 
 ## No label half hidden behind the top bar.
