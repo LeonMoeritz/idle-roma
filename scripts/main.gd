@@ -594,15 +594,15 @@ func _blocked(t: float) -> bool:
 		if i == 6 and y < r.tops[z * n + x] + cam.dist * 0.15 + 1.5: return true
 	return false
 
-var cam_moved := true        # has the camera moved in this frame?
+var cam_moved := true        # has the camera moved since the labels were last put in their places? A finger moves it before the frame begins (_snap)
 var placed := {}
 var placed_how := []
 func _place_camera(dt: float) -> void:
 	for k in cam: cam[k] = aim[k] if absf(aim[k] - cam[k]) < 0.0005 else cam[k] + (aim[k] - cam[k]) * (1 - exp(-dt * 7))
 	# nothing to work out while it stands still
 	var how := [size(), flying, globe.on, tilt]
-	cam_moved = cam != placed or how != placed_how
-	if not cam_moved: return
+	if cam == placed and how == placed_how: return
+	cam_moved = true
 	placed = cam.duplicate()
 	placed_how = how
 	var want := TILT - (0.13 * smoothstep(80, 200, cam.dist) if Game.data.get("valley", false) else 0.0)
@@ -847,6 +847,7 @@ func _process(real: float) -> void:
 	plate.update(dt, flying, mood.season + night.now)
 	quality.rests = plate.shown
 	ui.update(dt)
+	cam_moved = false
 	save_in -= dt
 	if save_in < 0:
 		save_in = 5
