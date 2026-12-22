@@ -8,6 +8,8 @@
 # Names: g:<gate> t:<sight>, where people join its line, x:<sight>, its way out, s:<stop>
 extends SceneTree
 
+const DOORS := preload("res://scripts/doors.gd")
+
 var W: int; var H: int; var S: float; var X0: float; var Z0: float
 var ok: PackedByteArray
 var star := AStarGrid2D.new()
@@ -86,6 +88,10 @@ func _city(city: String) -> void:
 	star.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	star.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	star.update()
+	for d in D.transit:   # the ways of the station, the airport and the car park start in front of their doors, never across the road
+		if d.kind == "falls": continue
+		var c := near(DOORS.front(d))
+		if c.x >= 0: D.starts[d.node] = [[snappedf(mid(c).x, 0.001), snappedf(mid(c).y, 0.001)]]
 	var at := {}
 	for id in D.sites:
 		at["t:" + id] = v(D.sites[id].tail)
