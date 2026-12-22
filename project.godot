@@ -41,6 +41,22 @@ lights_and_shadows/directional_shadow/soft_shadow_filter_quality.web=0
 
 [shader_globals]
 
+g_river={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+g_river_half={
+"type": "float",
+"value": 0.0
+}
+g_river_deep={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+g_river_light={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
 g_night={
 "type": "float",
 "value": 0.0

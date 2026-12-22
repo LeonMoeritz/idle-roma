@@ -126,6 +126,9 @@ func _ready() -> void:
 	people.blocked = func(x: float, z: float) -> bool: return parking.blocked(x, z) or transit.shut(x, z)
 	_read_args()
 	quality.setup(sun, sunlight, shot.is_empty())
+	if shot.has("crowd") and Game.stress.people != int(shot.crowd):   # crowd=2000: so many tourists, as on the developer page
+		Game.stress.people = int(shot.crowd)
+		Game.enter(Game.city)
 	people.setup()
 	await _built(0.68)
 	signals.setup()
@@ -181,6 +184,16 @@ func _open() -> void:
 	set_process_unhandled_input(true)
 	quality.set_process(true)
 	quality.wait(3.0)
+
+## Build the city anew, for a stress test (Game.stress).
+func rebuild() -> void:
+	if flying: return
+	flying = true
+	var veil := Loading.open(Game.city, true)
+	await veil.covered()
+	Game.enter(Game.city)
+	Game.away = 0
+	get_tree().reload_current_scene()
 
 ## Erase everything and begin again with the title screen.
 func start_over() -> void:
@@ -242,6 +255,7 @@ func _build_town() -> void:
 	else:
 		for q in Game.data.statics:
 			if Game.res(q.name).get_surface_count(): Plate.still(mesh(q.name, self, q.cast))
+	River.build(self)
 	await _built(0.2)
 	# Around the centre lies the rest of the city: simple houses that dissolve into the haze (see tools/outskirts.py).
 	RenderingServer.global_shader_parameter_set("g_edge", load("res://textures/%s_edge.png" % Game.files()))

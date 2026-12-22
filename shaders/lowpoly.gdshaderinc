@@ -12,6 +12,10 @@ global uniform vec2 g_fog;
 global uniform sampler2D g_edge : filter_linear, repeat_disable;   // distance to the border of the centre: 128 = on it, one step = 1.5 metres
 global uniform float g_border;                    // 0 = no border (the globe)
 global uniform float g_lite;                      // 1 = a slow device (scripts/quality.gd): shadows with simpler edges
+global uniform vec4 g_river;                      // its middle is at x = .x + .y * sin((z + .w) * .z), see riverX in tools/web
+global uniform float g_river_half;                // half as wide as it is
+global uniform vec3 g_river_deep;                 // its two colours in linear light
+global uniform vec3 g_river_light;
 global uniform vec3 g_season;                    // how much of winter (snow), autumn and spring there is
 uniform vec4 flood = vec4(0.0, 0.0, 0.0, 1.0);   // floodlight colour, and how high it reaches
 uniform float shade = 1.0;                        // 0 = shadows of others do not fall on it
@@ -166,6 +170,45 @@ float cloud_shade() {
 	return 1.0 - 0.35 * smoothstep(0.9, 2.1, n);
 }
 
+// Ponds and fountains are made of small flat faces that tip to and fro: the model does not have them, only the pixels
+// that show water work them out. The river has real ones, see river_corner(). p counts in faces. xy = how steep the face is, z = a number of its own.
+vec3 water_face(vec2 p, float t) {
+	p += 0.11 * sin(p.yx * vec2(1.9, 1.3));          // not all of the same size
+	vec2 s = vec2(p.x - 0.5 * p.y, p.y), k = floor(s), f = s - k;
+	float upper = step(1.0, f.x + f.y);
+	vec3 x = fract((k.x + vec3(1.0, 0.0, upper)) * 0.1031), y = fract((k.y + vec3(0.0, 1.0, upper)) * 0.1131), m = x * (y + 33.33) + y * (x + 21.17);
+	vec3 h = fract((x + m) * (y + m) * 7.31), up = sin(h * TAU + t * (1.1 + 0.8 * h));   // the three corners rise and sink
+	vec2 g = upper > 0.5 ? up.zz - up.yx : up.xy - up.zz;
+	return vec3(g.x, g.y - 0.5 * g.x, h.z);
+}
+
+float river_x(float z) { return g_river.x + g_river.y * sin((z + g_river.w) * g_river.z); }   // its middle, see riverX in tools/web
+
+#ifdef WATER
+uniform vec2 grid;      // faces from wall to wall, and how long one is
+uniform float level;    // how high the water stands
+const float FOAM = 0.32;   // metres of it along the walls
+const float SPEED = 0.6;   // of the current, metres per second
+
+// Where corner i (counted from wall to wall) of row j is right now. The rows move along with the current, and each corner
+// rises and sinks in its own time; on top of that, waves run down the river.
+vec3 river_corner(float i, float j) {
+	float way = g_time * SPEED / grid.y, own = j - floor(way);     // the number that this row keeps while it moves
+	vec2 h = fract(vec2(i, mod(own, 512.0)) * vec2(0.1031, 0.1137)); h += dot(h, h.yx + 33.33); h = fract((h.xx + h.yy) * h.yx * vec2(1.0, 1.7));
+	float half_ = g_river_half, inner = grid.x - 2.0, side_ = 0.0;
+	if (i < 0.5) side_ = -half_;
+	else if (i > grid.x - 0.5) side_ = half_;
+	else {
+		bool rim = i < 1.5 || i > grid.x - 1.5;
+		side_ = mix(FOAM - half_, half_ - FOAM, (i - 1.0) / inner);
+		side_ += rim ? -sign(side_) * 0.32 * h.x * h.x : (h.x - 0.5) * 0.62 * (2.0 * (half_ - FOAM) / inner);
+	}
+	float z = (j + fract(way) + (h.y - 0.5) * (i < 0.5 || i > grid.x - 0.5 ? 0.0 : 0.6)) * grid.y;
+	float up = 0.075 * sin(h.x * 91.0 + g_time * (1.2 + h.y)) + 0.07 * sin(z * 1.15 - g_time * 2.3 + side_ * 0.45) + 0.03 * sin(side_ * 1.7 + z * 0.35 + g_time * 1.3);
+	return vec3(river_x(z) + side_, level + up, z);
+}
+#endif
+
 #ifdef BACKDROP
 void vertex() {
 	vec4 p = INV_PROJECTION_MATRIX * vec4(VERTEX.xy * 2.0, 0.0, 1.0);
@@ -175,6 +218,26 @@ void vertex() {
 }
 #else
 void vertex() {
+#ifdef WATER
+	// VERTEX says which of the two triangles of which field this is a corner of (scripts/river.gd). All three corners work out the
+	// same for their face, so it has one colour and one light.
+	float corner = mod(VERTEX.y, 3.0), second = VERTEX.y > 2.5 ? 1.0 : 0.0, i = VERTEX.x, j = VERTEX.z, turned_ = mod(i + j - floor(g_time * SPEED / grid.y), 2.0);
+	vec3 p00 = river_corner(i, j), p10 = river_corner(i + 1.0, j), p01 = river_corner(i, j + 1.0), p11 = river_corner(i + 1.0, j + 1.0), A, B, C;
+	if (turned_ < 0.5) { A = p00; B = second > 0.5 ? p11 : p01; C = second > 0.5 ? p10 : p11; }
+	else { A = second > 0.5 ? p10 : p00; B = p01; C = second > 0.5 ? p11 : p10; }
+	VERTEX = corner < 0.5 ? A : corner < 1.5 ? B : C;
+	NORMAL = normalize(cross(B - A, C - A));
+	if (NORMAL.y < 0.0) NORMAL = -NORMAL;
+	vec3 mid = (A + B + C) / 3.0;
+	float tip = dot(NORMAL.xz, vec2(-0.55, 0.83)) * 3.4 * (1.0 - 0.45 * smoothstep(45.0, 150.0, distance(CAMERA_POSITION_WORLD, mid))), bank = g_river_half - abs(mid.x - river_x(mid.z));
+	vec3 tone = mix(g_river_deep, g_river_light, 0.4 + 0.3 * sin(mid.z * 0.13 + mid.x * 0.35 - g_time * 0.12) + 0.4 * smoothstep(2.2, 0.4, bank));
+	tone = tip > 0.0 ? mix(tone, vec3(0.55, 0.84, 0.95), min(tip, 1.4) * 0.34) : tone * (1.0 + 0.32 * max(tip, -1.3));   // turned to the sky, or away from it
+	tone = mix(tone, vec3(0.86, 0.97, 1.0), smoothstep(1.15, 1.45, tip) * 0.6);                                     // the brightest ones glint
+	if (i < 0.5 || i > grid.x - 1.5) tone = mix(tone, vec3(0.80, 0.94, 0.95), 0.5 + 0.25 * sin(mid.z * 1.3 - g_time * 1.4));   // foam along the walls
+	NORMAL = normalize(NORMAL * vec3(1.6, 1.0, 1.6));
+	UV = vec2(-0.0001, 0.18);
+	COLOR = vec4(0.2, 0.6, 0.65, 0.0);
+#endif
 #ifdef PLATE
 	stirs = UV.x == 0.0 ? 0.0 : 1.0;
 #endif
@@ -237,12 +300,15 @@ void vertex() {
 		lamp_on = step(fract(a * 7.31 + b * 3.17 + (b < 0.34 ? fract(when * 0.38197) : 0.0)), g_win * 0.26);
 		lamp_hue = fract(a * 3.71 + b * 5.13);
 	}
+#ifndef WATER
 	if (UV.x > 0.0) {
 		float w = sin(g_time * 2.4 + VERTEX.x * 0.9 + VERTEX.y * 1.1 + VERTEX.z * 0.7) * UV.x;
 		VERTEX.x += w; VERTEX.z += w * 0.6;
 	} else if (UV.x < 0.0) {
-		VERTEX.y += (sin(g_time * 2.0 + VERTEX.x * 1.7 + VERTEX.z * 1.1) + sin(g_time * 1.3 - VERTEX.x * 0.8 + VERTEX.z * 2.1)) * -UV.x * 0.5;
+		if (VERTEX.y < -0.7 && UV.y < 0.2 && g_river_half > 0.0 && abs(VERTEX.x - river_x(VERTEX.z)) < g_river_half + 0.15) VERTEX = vec3(0.0);   // the river as it is in the model: scripts/river.gd has a better one
+		else VERTEX.y += (sin(g_time * 2.0 + VERTEX.x * 1.7 + VERTEX.z * 1.1) + sin(g_time * 1.3 - VERTEX.x * 0.8 + VERTEX.z * 2.1)) * -UV.x * 0.5;
 	}
+#endif
 #ifdef TINTED
 	if (UV2.x > 0.5) tint = INSTANCE_CUSTOM.rgb;
 #endif
@@ -293,6 +359,9 @@ void vertex() {
 #endif
 #ifndef DEPTH
 	paint = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb)) * tint;
+#ifdef WATER
+	paint = tone;
+#endif
 #endif
 #if defined(OPENGL) && !defined(DEPTH)
 	haze = encode(g_haze);
@@ -521,9 +590,27 @@ void fragment() {
 #endif
 	vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	vec3 c = paint;
-	c = meadow(c, COLOR.rgb, wn);
+	float gleam = 0.0;   // this face of the water throws the light right back
 #ifndef PERSON
-	c = in_season(c, COLOR.rgb, wn);
+#ifdef WATER
+	if (false) {
+#else
+	if (wet > 0.5 && g_border > 0.0) {   // ponds and fountains
+#endif
+		vec3 w = water_face(at.xz / 0.75, g_time);
+		float seen = 1.0 - smoothstep(0.12, 0.5, length(dFdx(VERTEX)) / 0.75), tip = dot(w.xy, vec2(-0.42, 0.55)) * seen;   // from afar the faces would only flicker
+		c = tip > 0.0 ? mix(c, vec3(0.62, 0.86, 0.95), tip * 0.3) : c * (1.0 + 0.36 * tip);
+		gleam = smoothstep(0.95, 1.15, tip) * step(0.45, w.z);
+		wn = normalize(vec3(-0.12 * w.x * seen, 1.0, -0.12 * w.y * seen));
+		n = (VIEW_MATRIX * vec4(wn, 0.0)).xyz;
+#ifndef OPENGL
+		NORMAL = n;
+#endif
+	} else {
+		c = in_season(meadow(c, COLOR.rgb, wn), COLOR.rgb, wn);
+	}
+#else
+	c = meadow(c, COLOR.rgb, wn);
 #endif
 	vec3 f = mix(g_down, g_up, 0.5 * wn.y + 0.5) / PI;
 	vec3 add = vec3(0.0);
@@ -543,7 +630,7 @@ void fragment() {
 		vec3 lamp = texture(g_lamps, (at.xz - g_box.xy) * g_box.zw).rgb * (1.0 - smoothstep(2.6, 8.5, at.y));
 		vec3 wash = flood.rgb * (0.22 + 0.9 * exp(-max(0.0, at.y) / flood.w)) * (0.8 + 0.28 * dot(wn, vec3(-0.6, 0.0, 0.8)) - 0.4 * max(0.0, wn.y));
 		f += (lamp * (0.8 + 0.2 * wn.y) + max(vec3(0.0), wash)) * g_night;
-		if (wet > 0.5) add += lamp * glitter(at.xz + 31.0, g_time * 1.3) * 0.8 * g_night;   // street lights twinkle on the water
+		if (wet > 0.5) add += lamp * (0.7 * gleam + glitter(at.xz + 31.0, g_time * 1.3) * 0.4) * g_night;   // street lights twinkle on the water
 	}
 	float mist = haze_at(-VERTEX.z);
 #ifdef OPENGL
@@ -561,7 +648,7 @@ void fragment() {
 		if (open > 0.0) {
 			vec3 sun = open * cloud_shade() * g_sun_color, more = c * (encode(f + facing * sun * 0.25) - dim);   // the sun arrives about four times stronger here (measured)
 			// glitter on water, thickest where it mirrors the sun
-			if (wet > 0.5) more += glitter(at.xz, g_time) * 0.8 * PI * pow(max(0.0, dot(n, normalize((VIEW_MATRIX * vec4(g_sun, 0.0)).xyz + VIEW))), 6.0) * sun;
+			if (wet > 0.5) more += (0.3 * gleam + glitter(at.xz, g_time) * 0.4) * PI * pow(max(0.0, dot(n, normalize((VIEW_MATRIX * vec4(g_sun, 0.0)).xyz + VIEW))), 6.0) * sun;
 			if (g_border == 0.0) seen = to_screen(to_light(seen) + more);   // the globe has no shadows, and Godot adds light without shadows up differently
 			else seen = min(seen, vec3(1.0)) + to_screen(more * (1.0 - mist));
 		}

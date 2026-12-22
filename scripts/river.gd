@@ -1,0 +1,43 @@
+class_name River
+## The river as a net of uneven triangles that rise, sink and move along with the current. The net itself never changes: it only
+## numbers the corners, and the graphics card works out where they are (WATER in shaders/lowpoly.gdshaderinc). The colour and the light of
+## a triangle are worked out once for all of it, so it costs less than still water that is worked out per pixel.
+## The models have a river too, a flat one, which the shader leaves out.
+
+const FACE := 0.95       # metres, about
+const LENGTH := 0.85    # along the river
+const PART := 34        # rows in one piece, so that what is out of sight is not drawn
+
+static func build(parent: Node3D) -> ShaderMaterial:
+	var r: Dictionary = Game.data.extras.river
+	RenderingServer.global_shader_parameter_set("g_river", Vector4(r.x, r.amp, r.freq, r.phase))
+	var half: float = r.get("wide", r.half)   # up to the bank, which is no wall everywhere
+	RenderingServer.global_shader_parameter_set("g_river_half", half)
+	for k in 2:
+		var c := Color(r.water[k]).srgb_to_linear()
+		RenderingServer.global_shader_parameter_set(["g_river_deep", "g_river_light"][k], Vector3(c.r, c.g, c.b))
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/water.gdshader")
+	var wide := roundi(2 * half / FACE) + 2   # with a narrow strip of foam on each side
+	m.set_shader_parameter("grid", Vector2(wide, LENGTH))
+	m.set_shader_parameter("level", r.y)
+	var first := floori(r.ends[0] / LENGTH)
+	var last := ceili(r.ends[1] / LENGTH)
+	for from in range(first, last, PART):
+		var to := mini(from + PART, last)
+		var v := PackedVector3Array()
+		for j in range(from, to): for i in wide: for c in 6: v.append(Vector3(i, c, j))
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = v
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		var box := AABB(Vector3(r.x + r.amp * sin((from * LENGTH + r.phase) * r.freq), r.y, from * LENGTH), Vector3.ZERO)
+		for j in range(from, to + 3): box = box.expand(Vector3(r.x + r.amp * sin((j * LENGTH + r.phase) * r.freq), r.y, j * LENGTH))
+		var n := MeshInstance3D.new()
+		n.mesh = mesh
+		n.custom_aabb = box.grow(half + 0.5)
+		n.material_override = m
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(n)
+	return m

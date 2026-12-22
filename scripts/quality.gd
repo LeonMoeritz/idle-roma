@@ -24,7 +24,7 @@ const AGAIN := 300.0     # ... for so many seconds
 const DAY := 86400.0
 const CRAWL := 12.0      # ... and so few that there is no point in waiting
 static var step := 0     # outlives the change of city
-const CITY := [preload("res://shaders/lowpoly.gdshader"), preload("res://shaders/tinted.gdshader"), preload("res://shaders/car.gdshader"), preload("res://shaders/tree.gdshader")]
+const CITY := [preload("res://shaders/lowpoly.gdshader"), preload("res://shaders/tinted.gdshader"), preload("res://shaders/car.gdshader"), preload("res://shaders/tree.gdshader"), preload("res://shaders/water.gdshader")]
 const PLATE := [preload("res://shaders/plate.gdshader"), preload("res://shaders/plate_tinted.gdshader"), preload("res://shaders/backdrop.gdshader")]
 const LATER := [preload("res://shaders/fx.gdshader"), preload("res://shaders/person.gdshader"), preload("res://shaders/ticket.gdshader"), preload("res://shaders/halo.gdshader"), preload("res://shaders/beam.gdshader"),
 	preload("res://shaders/mist.gdshader"), preload("res://shaders/snow.gdshader"), preload("res://shaders/depth.gdshader"), preload("res://shaders/depth_car.gdshader"), preload("res://shaders/depth_person.gdshader")]

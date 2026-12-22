@@ -133,6 +133,10 @@ They follow the German road traffic regulations (StVO); please add no rules of o
   about a phone.
 - 60 pictures a second at most, unless switched off in the settings (`Game.w.uncapped`, `Quality.limit()`): on the web the page counts
   them (`head_include` in export_presets.cfg), elsewhere `Engine.max_fps`.
+- The river is `scripts/river.gd`: a net of triangles whose corners the graphics card moves (WATER in lowpoly.gdshaderinc), with one
+  colour and one light per triangle. It takes `extras.river` from data/<city>.json: `ends` (where it stops), `water` (its two
+  colours) and `wide` (only if it is wider than `half`). The flat river in the models is left out by the shader. Ponds and fountains only look like that (`water_face()`).
+- Stress test on the developer page: `Game.stress`, not saved. In test pictures: `crowd=2000 load=5`.
 - Never change `scaling_3d_scale` when the camera starts or stops: Godot then makes its buffers anew, and the first picture after that
   has a black city. It is only changed together with the step, and that one picture is drawn unseen (`_skip` in quality.gd).
 - Measure with `godot --path . -- shot=out.png ...`: the line it prints has the real frame time and, below `drawn:`, triangles and draw calls for picture and shadows. Software rendering (no GPU) is limited by pixels, so judge culling by triangles and draw calls, not by its frame time.
