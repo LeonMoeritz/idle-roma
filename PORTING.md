@@ -68,6 +68,8 @@ They follow the German road traffic regulations (StVO); please add no rules of o
 - Keep right, keep your distance. Junctions without lights: right before left (§ 8). Turning left: oncoming traffic first (§ 9). `_find_right_of_way()` works out once which turn gives way to which, `_right_of_way()` finds the car to wait for.
 - Roundabout: whoever is in it goes first (§ 8.1a). It is never filled beyond `circles[].cars`, so its exits stay reachable.
 - Lights (§ 37): nobody passes a red one. Who had to wait for oncoming traffic clears the junction at yellow. Two junctions with a street shorter than a bus between them share one control (`Signals.couple`), or a bus would never get two greens.
+- Main roads (scripts/roads.gd, so far only in the test city): `data/roads.json` lists them as chains of junctions, the most important first. Signs 306 / 205 / 215 and the markings are built from that, `Way.signed` holds who gives way to whom, `Way.pace` makes main roads faster, so cars prefer them. Lights overrule signs. A junction no main road runs through stays right before left. `Roads.missing`: approaches where no sign fits.
+- Lights for people (`Signals.add_walkers`, test city only as well) show what `cars_first` says. Cars that turn wait for people who have green (§ 9.3); only after 30 seconds do people leave a gap (`let_go`). The test city starts with signs; its settings switch the lights on and off.
 - Traffic jam (§ 11): a junction is entered only if there is a place behind it. If everybody waits for somebody else they come to an agreement: `_untie()` finds streets that wait for each other in a ring and lets all of them move up, and at a crawl one car is let in.
 - Two streets into a full one take turns like a zip (§ 7.4, `fed_by`).
 - Crossings (§ 26): people first; if the stream of people does not end they leave a gap after a while (`let_go`). Level crossing (§ 19): never stop on the rails.
@@ -90,6 +92,9 @@ They follow the German road traffic regulations (StVO); please add no rules of o
 - Cars and people are only sent to the graphics card while they are in the picture (`in_view` in main.gd).
 - Cars out of the picture are moved 20 times a second at most (`LATE` in traffic.gd), those in it in every frame. Check with
   `run=200 step=0.0166`, which counts accidents at the pace of a fast device (without `step` it runs at 20 frames per second).
+- People out of the picture are moved at the same pace (`LATE` in people.gd), and so are the sights (who comes, who goes in). Whoever
+  stands still only breathes (`calm`). Cars that stand and wait look around ten times a second (`WAITS`). `People.kerb` holds those
+  near a crossing, so traffic.gd need not ask everybody. Same FPS on "auto" and "low" means the scripts are the limit, not the picture.
 - The ground around the city is cut into squares of 64 m with the rest (`tools/tile_models.gd`). Squares of 16 m instead of 32 m for the
   town were tried: a third fewer triangles, but more draw calls and no gain that could be measured. The uncut `static*.res`, `plots.res`
   and `around_ground.res` are only the source for the squares and are left out of the export.

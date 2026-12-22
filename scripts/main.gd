@@ -316,6 +316,13 @@ func _projects() -> void:
 	for k in ["vespa", "bus"]: traffic.show_kind(k, _has(k))
 	buses.on = _has("bus")
 	signals.show_all(_has("signals"))
+	traffic.roads.lights(_has("signals"))
+
+## Only in the test city: compare lights with signs.
+func switch_lights() -> void:
+	if Game.s.projects.has("signals"): Game.s.projects.erase("signals")
+	else: Game.s.projects.signals = 1
+	_projects()
 
 func _has(id: String) -> bool: return Game.has_project(id) or preview == 5 and id not in shot.get("off", "").split(",")
 

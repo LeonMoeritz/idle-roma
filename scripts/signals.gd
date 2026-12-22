@@ -6,6 +6,7 @@ const GREEN := 6.0
 const YELLOW := 1.2
 const TURN := 8.0           # one phase: green, yellow and a moment of red for everybody
 const LIT := ["#ff3b30", "#ffc629", "#37d15f"]
+const WIDE := 6.6           # from pavement to pavement
 const DARK := ["#4a1f22", "#4a3d1c", "#1d4028"]
 
 var on := false
@@ -16,6 +17,8 @@ var posts := []             # [junction, phase, state on show, lens positions]
 var lens := MultiMesh.new()
 var glow := MultiMesh.new()
 var check := 0.0
+var walkers := []           # [crossing, are people shown green?], two heads each: one on either side of the street
+var men := [MultiMesh.new(), MultiMesh.new()]   # the red man who stands, the green man who walks
 
 func setup() -> void:
 	var y: Array = Game.data.lightY
@@ -44,6 +47,46 @@ func setup() -> void:
 	for i in posts.size():
 		for k in 3: lens.set_instance_transform(i * 3 + k, Transform3D(Basis(), posts[i][3][k]))
 	visible = false
+
+## Lights for people, on both sides of each crossing: one below the light for the cars, one on a pole across the street.
+## They show what people do anyway (see cars_first). ok: (x, z) -> is there room for a pole?
+func add_walkers(ok: Callable, mat: Material) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var places := []
+	for j in Game.data.signals:
+		for a in j.arms:
+			if a.zebra < 0 or a.post == null: continue
+			var b := Basis(Vector3.UP, a.post[2])
+			var here := Vector3(a.post[0], 0, a.post[1])
+			var there := here - b.x * WIDE
+			# each head looks across the street, at whoever is waiting on the other side
+			var heads := [Transform3D(Basis(Vector3.UP, a.post[2] - PI / 2), here)]
+			if ok.call(there.x, there.z): heads.append(Transform3D(Basis(Vector3.UP, a.post[2] + PI / 2), there))
+			for i in heads.size():
+				if i == 1: Roads.pole(st, heads[i], 2.2)
+				Roads.box(st, heads[i] * Transform3D(Basis(), Vector3(0, 1.88, 0.14)), Vector3(0.36, 0.74, 0.2), Color("#2c3440"))
+				places.append(heads[i])
+				walkers.append([int(a.zebra), -1])
+	var node := MeshInstance3D.new()
+	node.mesh = st.commit()
+	node.material_override = mat
+	add_child(node)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	for k in 2:
+		_layer(men[k], _man(k == 1), places.size(), m)
+		for i in places.size(): men[k].set_instance_transform(i, places[i] * Transform3D(Basis(), Vector3(0, 1.72 if k else 2.04, 0.26)))
+
+func _man(walks: bool) -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var parts := [[0, 0.1, 0.07, 0.07, 0], [0, 0.02, 0.08, 0.12, 0]]   # head, body: x, y, width, height, lean
+	parts += [[-0.04, -0.09, 0.045, 0.14, -0.45], [0.04, -0.09, 0.045, 0.14, 0.45], [0, 0.03, 0.2, 0.035, 0.5]] if walks else [[-0.024, -0.09, 0.04, 0.14, 0], [0.024, -0.09, 0.04, 0.14, 0], [0, 0.055, 0.24, 0.035, 0]]
+	for p in parts: Roads.box(st, Transform3D(Basis(Vector3.BACK, p[4]), Vector3(p[0], p[1], 0)), Vector3(p[2], p[3], 0.02), Color.WHITE)
+	return st.commit()
 
 func _layer(mm: MultiMesh, mesh: Mesh, n: int, m: Material) -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -95,6 +138,13 @@ func update(dt: float) -> void:
 	check -= dt
 	if not on or check > 0: return
 	check = 0.1
+	for i in walkers.size():
+		var w: Array = walkers[i]
+		var go := 0 if cars_first(w[0]) else 1
+		if go == w[1]: continue
+		w[1] = go
+		men[0].set_instance_color(i, Color(DARK[0] if go else LIT[0]))
+		men[1].set_instance_color(i, Color(LIT[2] if go else DARK[2]))
 	for i in posts.size():
 		var p: Array = posts[i]
 		var s := state(p[0], p[1])

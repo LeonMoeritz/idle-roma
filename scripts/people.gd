@@ -45,6 +45,12 @@ class Person:
 	var slot := -1
 	var held := 0.0
 	var asks := 0
+	var on := 0              # the crossing this person is on
+	var late := 0.0          # seconds since the last update
+	var seen := true         # in the picture?
+	var calm := false        # stands still, facing `aim`: only breathes
+	var aim := INF
+	var faced := 0.0
 	var into := 0            # the crossing this person is about to step on
 	var cheer := 0.0
 	var hop := 0.0
@@ -110,6 +116,9 @@ func setup() -> void:
 	node.material_override = m
 	Sunlight.moves(node)
 	add_child(node)
+	for d in Game.data.get("transit", []):
+		if d.kind == "parking": gates.append(Rect2(d.x, d.z, 0, 0).grow(14))
+		if d.has("line"): gates.append(Rect2(d.line.x - 5, -400, 10, 800))
 	for i in range(most - 1, -1, -1):
 		free_ids.append(i)
 	for id in Game.sites:
@@ -141,12 +150,22 @@ func zebra(x: float, z: float) -> int:
 	var c := cell(x, z)
 	return 0 if c < 0 else zeb[c]
 
+## Pavement with some room around it?
+func stands(x: float, z: float) -> bool:
+	for v in [Vector2.ZERO, Vector2(gs, 0), Vector2(-gs, 0), Vector2(0, gs), Vector2(0, -gs)]:
+		var c := cell(x + v.x, z + v.y)
+		if c < 0 or ok[c] < 1 or ok[c] > 2: return false
+	return true
+
 func clear(a: Vector2, b: Vector2) -> bool:
+	if cell(a.x, a.y) < 0 or cell(b.x, b.y) < 0: return false
 	var n := maxi(1, ceili(a.distance_to(b) / 0.1))
+	var x := (a.x - gx) / gs
+	var z := (a.y - gz) / gs
+	var dx := (b.x - a.x) / gs / n
+	var dz := (b.y - a.y) / gs / n
 	for i in n + 1:
-		var p := a.lerp(b, float(i) / n)
-		var c := cell(p.x, p.y)
-		if c < 0 or ok[c] < 1: return false
+		if ok[int(z + dz * i) * gw + int(x + dx * i)] < 1: return false
 	return true
 
 func points(a: Array) -> PackedVector4Array:
@@ -436,6 +455,12 @@ func tosser(id: String) -> Person:
 	return all.pick_random() if not all.is_empty() else null
 
 ## One step along the way; true when there.
+## Is there a garage drive or a level crossing nearby that could be closed?
+var gates: Array[Rect2] = []
+func _gates(p: Vector3) -> bool:
+	for r in gates: if r.has_point(Vector2(p.x, p.z)): return true
+	return false
+
 func step(p: Person, dt: float) -> bool:
 	if p.skip > 0:   # behind a wall, on the way to a seat
 		p.moving = false
@@ -457,7 +482,7 @@ func step(p: Person, dt: float) -> bool:
 	var mv := p.speed * dt
 	var total := maxf(0.001, Vector2(tgt.x - p.from.x, tgt.z - p.from.z).length())
 	# wait in front of a garage while its vehicle comes out or goes in
-	if p.kind != "vip" and p.pos.y < 0.2 and d > 0.01 and blocked.is_valid() and blocked.call(p.pos.x + dx / d * 0.6, p.pos.z + dz / d * 0.6) and not blocked.call(p.pos.x, p.pos.z):
+	if p.kind != "vip" and p.pos.y < 0.2 and d > 0.01 and _gates(p.pos) and blocked.call(p.pos.x + dx / d * 0.6, p.pos.z + dz / d * 0.6) and not blocked.call(p.pos.x, p.pos.z):
 		p.moving = false
 		return false
 	# At the kerb: wait while the crossing belongs to the cars. Whoever has waited for a moment asks to cross.
@@ -495,31 +520,47 @@ func step(p: Person, dt: float) -> bool:
 	p.ph += dt * p.speed * 4.2
 	return false
 
+const LATE := 0.051          # people out of sight and the sights themselves only need this pace, see traffic.gd
+var late := 0.0
+var kerb: Array[Person] = []  # those on a crossing or about to use one, for traffic.gd
 var local_in := 0.0
 func update(t: float, dt: float) -> void:
-	for id in places:
-		if look(places[id]): _run_place(places[id], dt)
+	late += dt
+	if late + dt >= LATE:
+		for id in places:
+			if look(places[id]): _run_place(places[id], late)
+		late = 0
 	local_in -= dt
 	if local_in <= 0:
 		local_in = 0.4
 		var n := 0
 		for p in list: if p.kind == "local": n += 1
 		if n < locals_now(): _send_local()
+	kerb.clear()
 	for k in range(list.size() - 1, -1, -1):
 		var p := list[k]
-		p.grow += dt * 3
-		_think(p, t, dt)
+		p.late += dt
+		if not p.seen and p.late + dt < LATE:
+			if p.on or p.into or p.asks: kerb.append(p)
+			continue
+		var gone := p.late
+		p.late = 0
+		p.grow += gone * 3
+		_think(p, t, gone)
 		if p.state == "gone":
-			p.out -= dt * 3
+			p.out -= gone * 3
 			p.grow = p.out
 			if p.out <= 0:
 				drop(p)
 				continue
-		_draw_person(p, t, dt)
+		if p.moving or p.on: p.on = zebra(p.pos.x, p.pos.z) if p.pos.y < 0.2 and not p.hidden else 0
+		if p.on or p.into or p.asks: kerb.append(p)
+		_draw_person(p, t, gone)
 	# only who is in the picture is sent to the graphics card (an empty place costs as much as a person)
 	var n := 0
 	for p in list:
-		if p.show <= 0 or not in_view.call(p.at.origin): continue
+		p.seen = in_view.call(p.at.origin)
+		if not p.seen or p.show <= 0: continue
 		mm.set_instance_transform(n, p.at)
 		mm.set_instance_custom_data(n, p.looks)
 		n += 1
@@ -699,6 +740,9 @@ func _there(p: Person) -> void:
 		_: p.state = "gone"
 
 func _draw_person(p: Person, t: float, dt: float) -> void:
+	if p.calm and not p.moving and p.want == p.aim and p.ry == p.faced and p.grow >= 1 and not p.hidden and not p.robe:
+		p.at.origin = Vector3(p.pos.x, p.h + (0.42 + sin(t * 2 + p.i) * 0.012) * p.size * 1.12 + p.hop, p.pos.z)
+		return
 	if p.want != INF: p.ry += angle_difference(p.ry, p.want) * minf(1, dt * 8)
 	p.h = p.pos.y if absf(p.pos.y - p.h) > 1.2 else p.h + (p.pos.y - p.h) * minf(1, dt * 14)
 	p.show = clampf(p.show + (-dt if p.hidden else dt) * 5, 0, 1)
@@ -710,6 +754,9 @@ func _draw_person(p: Person, t: float, dt: float) -> void:
 	p.at = at
 	if p.robe: p.robe.transform = at
 	p.looks.r = w
+	p.calm = not p.moving and p.show >= 1 and p.grow >= 1 and absf(p.pos.y - p.h) < 0.001 and (p.want == INF or absf(angle_difference(p.ry, p.want)) < 0.005)
+	p.aim = p.want
+	p.faced = p.ry
 
 ## After a new look the old viewpoints may be inside walls.
 func reseat(id: String) -> void:
