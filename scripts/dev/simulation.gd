@@ -18,8 +18,10 @@ func run(steps: int, until := Callable()) -> void:
 	var still := {}   # car -> seconds since it last got anywhere
 	var green := {}     # lane -> the cars that stood in front of the light when it turned green
 	var went := [0, 0, 0]   # queues of three or more, cars in them, those that got through with one green
+	if main.people.get("crowd") and not main.shot.has("unseen"): main.people.crowd.always = true
 	var start := Time.get_ticks_usec()
 	var busy := 0
+	var touch := [0, 0]      # pairs of people who stand or walk inside each other, added up over all looks
 	var part := [0, 0, 0]
 	for i in steps:
 		if until.is_valid() and until.call(): break
@@ -68,6 +70,7 @@ func run(steps: int, until := Callable()) -> void:
 			r["train hits"] += 1
 			if main.shot.has("where"): print("train hits ", c.kind, " at ", c.pos, " v ", snappedf(c.v, 0.1), " still ", snappedf(c.still, 0.1), " way ", c.segs[c.si].a, ">", c.segs[c.si].b, " ", c.segs[c.si].node, " d ", snappedf(c.d, 0.1), "/", snappedf(c.segs[c.si].length, 0.1), " lead ", c.lead != null)
 		for q in main.people.list: if not q.hidden and main.transit.under_train(q.pos.x, q.pos.z, 0.2): r["train hits"] += 1
+		_count_touching(touch)
 		for a in on.size():
 			for b in a:
 				var d: Vector2 = on[a].pos - on[b].pos
@@ -102,10 +105,28 @@ func run(steps: int, until := Callable()) -> void:
 	if not main.parking.d.is_empty(): print("parking: ", main.parking.came, " came back, ", main.parking.guests.map(func(g): return g.state))
 	print("traffic: %d arrived, %d gave up, %.0f cars at a time, %.0f %% standing, longest wait %.0f s, %d cars waited over 60 s" % [main.traffic.arrived, main.traffic.gave_up, jam.cars / jam.n, 100 * jam.standing / maxf(1, jam.cars), jam.longest, jam["over 60 s"].size()])
 	if went[0]: print("lights: %d queues of 3 or more, %.1f cars in each, %.1f of them got through with one green" % [went[0], went[1] / float(went[0]), went[2] / float(went[0])])
+	print("people inside each other: %.2f pairs at a time where both stand, %.2f where one walks" % [touch[0] / float(jam.n), touch[1] / float(jam.n)])
 	print("simulated ", roundi(steps * step), " s: ", r, " script per frame ", busy / maxi(1, steps), " us (people, traffic, rest: ", part.map(func(v): return v / maxi(1, steps)), "), total ", (Time.get_ticks_usec() - start) / 1000, " ms")
 	for kind in ["train hits", "through a line"]:
 		if r[kind]: faults.append("%s: %d" % [kind, r[kind]])
 	if main.traffic.gave_up: faults.append("cars that gave up: %d" % main.traffic.gave_up)
+
+## In the streets only: the places at the sights and in line are set by hand.
+func _count_touching(touch: Array) -> void:
+	var near := {}
+	for q in main.people.list:
+		if q.hidden or q.pos.y > 0.2 or q.grow < 1 or not q.state in ["walk", "leave", "to_stop", "wait", "errand"]: continue
+		var seen := Glide.pose(q.msg, main.clock).origin      # where they are drawn, between one turn and the next
+		var at := Vector2(seen.x, seen.z)
+		var k := Vector2i((at / 0.5).floor())
+		for x in 3:
+			for y in 3:
+				for o in near.get(k + Vector2i(x - 1, y - 1), []):
+					var d: float = at.distance_to(o[1])
+					if d > 0.42: continue
+					touch[1 if q.moving or o[0].moving else 0] += 1
+					if main.shot.has("touch"): print("touch ", q.i, "_", o[0].i, " ", snappedf(d, 0.1), " at ", at.snappedf(0.1), " ", q.state, " ", "walks" if q.moving else "stands", " / ", o[0].state, " ", "walks" if o[0].moving else "stands")
+		near.get_or_add(k, []).append([q, at])
 
 func _count_greens(green: Dictionary, went: Array) -> void:
 	var t := main.traffic

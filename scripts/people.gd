@@ -62,6 +62,15 @@ class Person:
 	var kind := ""           # "" tourist or guide, "local", or "vip"
 	var robe: MeshInstance3D  # carried along: the VIP's clothes, Matteo's roses, or the rose somebody bought
 	var buy := 0.0            # stands still to buy a rose
+	# see crowd.gd
+	var end: Crowd.End        # the end of the crossing they wait at ...
+	var nr := 0               # ... and their place there
+	var go_in := 0.0          # seconds from green until they start
+	var square := -1
+	var fx := 0.0             # where they walk
+	var fz := 0.0
+	var minds := false        # goes round others: only who can be seen, see Crowd.CARE
+	var jam := 0.0            # seconds they could not go on; < 0 while they squeeze past
 
 class Place:
 	var id := ""
@@ -101,6 +110,7 @@ func setup() -> void:
 		_mark(Game.data.cells, 0, 0)
 		_mark(Game.data.paved, 1, 0)
 		for i in Game.data.stripes.size(): _mark(Game.data.stripes[i], 3, i + 1)
+		crowd = Crowd.new(self)
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
@@ -203,7 +213,7 @@ func _sway(p: Person) -> void:
 	var a := Vector2(p.path[i - 1].x, p.path[i - 1].z)
 	var n := Vector2(p.path[i + 1].x, p.path[i + 1].z)
 	var d := (n - a).normalized() * p.wob
-	for k: float in [1.0, 0.6, 0.3]:
+	for k: float in ([1.0, 0.75, 0.5, 0.25] if crowd else [1.0, 0.6, 0.3]):
 		var v := Vector2(at.x - d.y * k, at.z + d.x * k)
 		if clear(a, v) and clear(v, n):
 			p.path[i] = Vector4(v.x, at.y, v.y, 0)
@@ -239,7 +249,7 @@ func make(state: String, kind := "") -> Person:
 	p.own = randf() * 0.99
 	p.speed = 2.1 + p.own * 0.9
 	p.size = (0.94 + randf() * 0.2) * (0.72 if randf() < 0.14 else 1.0)
-	p.wob = 0.03 + randf() * 0.36
+	p.wob = 0.42 + randf() * 0.3 if crowd else 0.03 + randf() * 0.36      # two streams on every pavement
 	var hair := 1 if randf() < 0.45 else 0
 	if kind == "local": p.looks = Color(0, randi() % 6 + 6 * (randi() % 7) + 60 * (16 + randi() % 6), [0, 1, 1, 3][randi() % 4], hair + (64 if randf() < 0.35 and p.size > 0.9 else 0))
 	else:   # nobody is taken for a tourist without at least two of these: sun hat, backpack, camera
@@ -256,12 +266,14 @@ func drop(p: Person) -> void:
 	if p.stop: p.stop.waiting.erase(p)
 	list.erase(p)
 	shapes.take(p)
+	if crowd: crowd.forget(p)
 	kerb.erase(p)
 	# smallest numbers are handed out first, so the people on the map stay at the front of the list
 	free_ids.insert(free_ids.bsearch_custom(p.i, func(a, b): return a > b), p.i)
 
 ## loose: from which point on they may leave the ideal line; this one and the last one stay.
 func go(p: Person, pts: PackedVector4Array, loose := STRAIGHT) -> void:
+	if p.end: crowd.leave(p)
 	p.path = pts; p.leg = 0; p.porch = 0; p.from = Vector3.INF; p.skip = 0; p.hidden = false
 	p.sway = loose + 1 if loose < pts.size() else STRAIGHT
 
@@ -537,6 +549,7 @@ func step(p: Person, dt: float) -> bool:
 	if p.leg >= p.path.size():
 		p.moving = false
 		return true
+	if p.end and crowd.wait(p, dt): return false
 	while p.sway <= p.leg + 1: _sway(p)
 	var tgt := p.path[p.leg]
 	if p.from == Vector3.INF:
@@ -562,14 +575,35 @@ func step(p: Person, dt: float) -> bool:
 			var f := kerb_gap / maxf(0.001, d)
 			i = zebra(p.pos.x + dx * f, p.pos.z + dz * f)
 		p.into = i if i and not zebra(p.pos.x, p.pos.z) else 0
+		if crowd and not i and not p.on and crowd.by_crossing(p):       # in time, so that they do not walk into those who wait already
+			var j := _crossing_ahead(p, tgt, dx, dz, d, 2.7)
+			if j and traffic.taken(j) and crowd.claim(p, j): return false
 		if p.into and traffic.taken(i):
+			if crowd and crowd.claim(p, i): return false
 			p.into = 0
 			p.moving = false
+			if crowd: crowd.step(p, dx / maxf(d, 0.001), dz / maxf(d, 0.001), 0, dt)     # no place left: at least not on top of each other
 			p.held += dt
 			p.asks = i if p.held > 0.5 else 0
 			return false
 	p.held = 0
 	p.asks = 0
+	if p.minds and low and d > 0.05 and p.state in OUTSIDE:
+		mv = crowd.step(p, dx / d, dz / d, mv, dt, Vector2(tgt.x, tgt.z))
+		if mv < 0.001:
+			p.moving = false
+			return false
+		if p.from == Vector3.INF:          # moved aside
+			p.from = p.pos
+			dx = tgt.x - p.pos.x
+			dz = tgt.z - p.pos.z
+			d = maxf(sqrt(dx * dx + dz * dz), 0.001)
+			p.whole = d
+		if crowd.passes(p, d):
+			p.leg += 1
+			p.from = Vector3.INF
+			p.moving = true
+			return false
 	if d <= mv:
 		p.pos = xyz(tgt)
 		p.leg += 1
@@ -585,6 +619,17 @@ func step(p: Person, dt: float) -> bool:
 	p.want = atan2(dx, dz)
 	p.moving = true
 	return false
+
+## The crossing this many metres further along the way, or 0.
+func _crossing_ahead(p: Person, tgt: Vector4, dx: float, dz: float, d: float, m: float) -> int:
+	if d >= m: return zebra(p.pos.x + dx * m / d, p.pos.z + dz * m / d)
+	if p.leg + 1 >= p.path.size(): return 0
+	var n := p.path[p.leg + 1]
+	var f := minf(1, (m - d) / maxf(0.001, Vector2(n.x - tgt.x, n.z - tgt.z).length()))
+	return zebra(tgt.x + (n.x - tgt.x) * f, tgt.z + (n.z - tgt.z) * f)
+
+var crowd: Crowd                                                # only in the test city
+const OUTSIDE := ["walk", "leave", "to_stop", "errand"]       # on the way through the streets, not on the grounds of a sight
 
 const TURN := 0.1            # seconds from one turn of a person to the next; the graphics card fills in the way between
 const PACE := 0.2            # and of a sight
@@ -639,6 +684,7 @@ func _turn(p: Person, t: float) -> void:
 		if p.out <= 0:
 			drop(p)
 			return
+	if crowd: crowd.note(p)
 	if p.moving or p.on: p.on = zebra(p.pos.x, p.pos.z) if p.pos.y < 0.2 and not p.hidden else 0
 	if p.on or p.into or p.asks:
 		p.near = true
@@ -831,7 +877,12 @@ func _there(p: Person) -> void:
 
 ## Tell the graphics card where this person will be at the next turn.
 func _show(p: Person, t: float, dt: float) -> void:
-	if p.calm and not p.moving and p.told and p.hop == 0 and not p.hidden and p.grow >= 1 and p.pos == p.was and p.want == p.aim:
+	var looks_new := false
+	if crowd:        # those who wait look around, shift their weight, check the time ... (PERSON in lowpoly.gdshaderinc)
+		var idle_ := 1.0 if not p.moving and (p.end or p.asks or p.state == "wait" or p.state == "queue") else 0.0
+		looks_new = p.looks.r != idle_
+		p.looks.r = idle_
+	if p.calm and not looks_new and not p.moving and p.told and p.hop == 0 and not p.hidden and p.grow >= 1 and p.pos == p.was and p.want == p.aim:
 		if p.eyed != Glide.looks_new:
 			p.eyed = Glide.looks_new
 			if not Glide.sees(p.pos): shapes.take(p)
@@ -852,12 +903,14 @@ func _show(p: Person, t: float, dt: float) -> void:
 			var yaw := lerpf(x.basis.z.x, x.basis.z.y, u)
 			p.msg = Glide.say(x.basis.x.lerp(x.basis.y, u), to, yaw, yaw + angle_difference(yaw, p.ry), t, lerpf(x.origin.x, x.origin.y, u), size, sec, p.own)
 		p.told = true
-	p.calm = not news and p.show >= 1 and absf(p.pos.y - p.h) < 0.001 and (p.want == INF or absf(angle_difference(p.ry, p.want)) < 0.01)
+	p.calm = not news and not looks_new and p.show >= 1 and absf(p.pos.y - p.h) < 0.001 and (p.want == INF or absf(angle_difference(p.ry, p.want)) < 0.01)
 	p.was = p.pos
 	p.aim = p.want
 	p.eyed = Glide.looks_new
-	if (size > 0 or news) and Glide.sees(to):
-		if news or not shapes.place.has(p): shapes.put(p, p.msg, p.looks)
+	var seen := Glide.sees(to)
+	if crowd: p.minds = crowd.always or seen and (Glide.eye * to).z > -Crowd.CARE
+	if (size > 0 or news) and seen:
+		if news or looks_new or not shapes.place.has(p): shapes.put(p, p.msg, p.looks)
 	else: shapes.take(p)
 	if p.robe and p not in dressed: dressed.append(p)
 

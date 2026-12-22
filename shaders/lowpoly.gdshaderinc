@@ -351,7 +351,7 @@ void vertex() {
 #endif
 #endif
 #ifdef PERSON
-	// custom = nothing, skin + 6 hair + 60 shirt, pants + 12 hat + 96 pack, what they wear (1 long hair, 2 hat, 4 pack, 8 flag, 16 no shirt: a VIP in robes, 32 camera, 64 shopping bag)
+	// custom = 1 while they wait, skin + 6 hair + 60 shirt, pants + 12 hat + 96 pack, what they wear (1 long hair, 2 hat, 4 pack, 8 flag, 16 no shirt: a VIP in robes, 32 camera, 64 shopping bag)
 	int part = int(UV2.x + 0.5), a = int(INSTANCE_CUSTOM.y + 0.5), b = int(INSTANCE_CUSTOM.z + 0.5), wear = int(INSTANCE_CUSTOM.w + 0.5);
 	bool show = true;
 	if (part < 2) {
@@ -364,6 +364,27 @@ void vertex() {
 	else if (part == 6) { tint = hats[(b / 12) % 8]; show = (wear & 2) > 0; }
 	else if (part == 7) { tint = packs[b / 96]; show = (wear & 4) > 0; }
 	else show = (wear & (part == 8 ? 8 : part == 9 ? 32 : 64)) > 0;
+	// Who waits does something else every few seconds: 0 looks around, 1 checks the phone, 2 taps a foot, 3 shifts their weight, 4 rocks on their toes, 5 waves
+	float sways = 0.0, rises = 0.0;
+	if (INSTANCE_CUSTOM.x > 0.5 && pace < 0.3) {
+		float slot = g_time * 0.2 + own * 17.0, f = fract(slot);
+		int act = int(fract(sin(floor(slot) * 12.9 + own * 78.2) * 437.585) * 6.0);
+		float much = smoothstep(0.0, 0.12, f) * (1.0 - smoothstep(0.85, 1.0, f));
+		if (part > 2 && part < 7) {
+			float yaw = act == 0 ? sin(f * 6.283) * 1.0 * much : act == 1 ? -0.25 * much : 0.0, nod = act == 1 ? 0.35 * much : 0.0;
+			VERTEX.yz = vec2(VERTEX.y * cos(nod) - VERTEX.z * sin(nod), VERTEX.y * sin(nod) + VERTEX.z * cos(nod));
+			VERTEX.xz = vec2(VERTEX.x * cos(yaw) + VERTEX.z * sin(yaw), VERTEX.z * cos(yaw) - VERTEX.x * sin(yaw));
+		} else if (part == 2 && abs(VERTEX.z) < 0.1) {      // an arm, from the shoulder
+			float r = act == 1 && VERTEX.x < 0.0 ? -1.35 * much : act == 5 && VERTEX.x > 0.0 ? (-2.75 + 0.3 * sin(g_time * 7.0)) * much : act == 4 ? 0.45 * much : 0.0;
+			float y = VERTEX.y - 0.4;
+			VERTEX.yz = vec2(0.4 + y * cos(r) - VERTEX.z * sin(r), y * sin(r) + VERTEX.z * cos(r));
+		} else if (part == 1 && act == 2) {
+			float r = -0.3 * abs(sin(g_time * 6.0)) * much;
+			VERTEX.yz = vec2(VERTEX.y * cos(r) - VERTEX.z * sin(r), VERTEX.y * sin(r) + VERTEX.z * cos(r));
+		}
+		if (act == 3) sways = sin(f * 6.283) * 0.09 * much;
+		else if (act == 4) rises = (0.5 - 0.5 * cos(f * 25.13)) * 0.05 * much;
+	}
 	if (part > 2 && part < 7) VERTEX += vec3(0.0, 0.47, 0.01);
 	if (!show) VERTEX = vec3(0.0);
 #endif
@@ -371,7 +392,7 @@ void vertex() {
 	at = here + turned * (VERTEX * size);
 #elif defined(GLIDE)
 #ifdef PERSON
-	float lean = swing * 0.05, up = 0.42 + mix(sin(g_time * 2.0 + own * 40.0) * 0.012, abs(cos(gait)) * 0.07, step(0.3, pace));
+	float lean = swing * 0.05 + sways, up = 0.42 + rises + mix(sin(g_time * 2.0 + own * 40.0) * 0.012, abs(cos(gait)) * 0.07, step(0.3, pace));
 	mat3 turned = turn * mat3(vec3(cos(lean), sin(lean), 0.0), vec3(-sin(lean), cos(lean), 0.0), vec3(0.0, 0.0, 1.0));
 	at = here + vec3(0.0, up * size, 0.0) + turned * VERTEX * size;
 #else
