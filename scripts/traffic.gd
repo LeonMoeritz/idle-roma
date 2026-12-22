@@ -23,7 +23,11 @@ class Way:
 	var turns: Array[Way] = []
 	var tracks: Array = []   # where it crosses the railway: [from, to, middle]
 
+var in_view := func(_p: Vector3) -> bool: return true   # is it in the picture, or close enough to throw a shadow into it?
+
 class Car:
+	var at := Transform3D()
+	var placed := false
 	var kind := ""
 	var i := 0
 	var half := 1.0
@@ -165,6 +169,7 @@ func setup() -> void:
 		node.custom_aabb = BOX
 		node.material_override = ShaderMaterial.new()
 		node.material_override.shader = preload("res://shaders/tinted.gdshader")
+		Sunlight.moves(node)
 		add_child(node)
 		for i in int(k.n):
 			var c := Car.new()
@@ -196,6 +201,7 @@ func _own(kind: String, model: String, half: float, top: float) -> Car:
 	var m := MeshInstance3D.new()
 	m.mesh = load(model)
 	m.material_override = mat
+	Sunlight.moves(m)
 	add_child(m)
 	m.visible = false
 	c.mesh = m
@@ -607,6 +613,15 @@ func update(t: float, dt: float, night: float) -> void:
 		if c.wait > 0: continue
 		if not c.mesh and driving >= fleet * (0.4 + 0.6 * minf(1, Game.busy() / 1.1)): c.wait = 2 + randf() * 3   # fewer cars at night
 		else: start(c)
+	# only the cars in the picture are sent to the graphics card (a hidden one costs as much as any other)
+	var used := {}
+	for c in cars:
+		if c.mesh or not c.placed or not in_view.call(c.at.origin): continue
+		var n: int = used.get(c.kind, 0)
+		used[c.kind] = n + 1
+		sets[c.kind].set_instance_transform(n, c.at)
+		sets[c.kind].set_instance_custom_data(n, c.tint)
+	for k in sets: sets[k].visible_instance_count = used.get(k, 0)
 	beam_node.visible = night > 0.03
 	if not beam_node.visible: return
 	for i in cars.size():
@@ -751,8 +766,8 @@ func _drive(c: Car, t: float, dt: float) -> void:
 	if c.mesh:
 		c.mesh.transform = Transform3D(b, Vector3(c.pos.x, y, c.pos.y))
 		return
-	sets[c.kind].set_instance_transform(c.i, Transform3D(b, Vector3(c.pos.x, y, c.pos.y)))
-	sets[c.kind].set_instance_custom_data(c.i, c.tint)
+	c.at = Transform3D(b, Vector3(c.pos.x, y, c.pos.y))
+	c.placed = true
 
 ## How fast a bus may go because of the next stop.
 func _to_stop(c: Car, dt: float) -> float:
@@ -775,4 +790,4 @@ func _hide(c: Car) -> void:
 	if c.mesh:
 		c.mesh.scale = Vector3.ONE * 0.001
 		return
-	sets[c.kind].set_instance_transform(c.i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
+	c.placed = false

@@ -86,3 +86,27 @@ g_fog={
 "type": "vec2",
 "value": Vector2(100, 500)
 }
+g_sun={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}
+g_sun_color={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+g_sun_map={
+"type": "mat4",
+"value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+}
+g_shadow={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+g_still={
+"type": "sampler2D",
+"value": ""
+}
+g_moving={
+"type": "sampler2D",
+"value": ""
+}

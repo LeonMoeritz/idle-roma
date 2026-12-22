@@ -20,10 +20,12 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - [ ] E. Side-by-side check against the web version in every city, day and night; phone build
 
 ## Look rules learnt so far (do not lose)
-- Vertex colours are stored sRGB; the shader decodes. Web builds (OpenGL mode) show linear results unencoded:
-  the shader encodes itself there and the sun counts x0.25 (measured). Halos/beams add in screen colours there.
+- Vertex colours are stored sRGB; the shader decodes. In web builds (OpenGL mode) the shader is unshaded and does all the
+  light itself, with the sums Godot used to do in two passes: the sun counts x0.25 (measured). Halos/beams add in screen colours there.
 - MultiMeshes that use custom data must also use colours (white), or the OpenGL mode draws them black.
-- Directional shadows do not show in web builds (tried size, filter, MSAA, 16-bit): accepted for the test build.
+- Shadows in web builds come from `scripts/sunlight.gd`, not from the DirectionalLight3D (it is hidden there): one picture from
+  the sun of what stands still, taken again only when the view or a building changes, and one per frame of what moves. New
+  things that move and throw a shadow need `Sunlight.moves(node)` before they are added; new cameras must leave out its two layers.
 - Touch: everything measured on the ground plane (main.gd ground()), never in screen pixels.
 
 ## Godot-only rules
@@ -49,5 +51,9 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - The still city is drawn from `models/<city>/town.scn`: one mesh per 32 m tile and shadow setting, so Godot leaves out what the camera and the sun cannot see. Trees and the houses around the centre are MultiMeshes per 64 m square for the same reason (main.gd `_tiled`).
 - The camera's far plane ends where the haze is complete (`cam.dist + 360`): past it everything has the haze's colour anyway.
 - Pools (people, confetti, water drops, flames) set `visible_instance_count` to the part in use. An empty place scaled to zero still costs as much as a full one: 330 people were drawn twice (picture and shadow) when 6 were walking.
+- Cars and people are only sent to the graphics card while they are in the picture (`in_view` in main.gd).
+- `scripts/quality.gd` gives up detail on slow devices: smooth edges, then light per pixel (`LITE` in lowpoly.gdshaderinc), then
+  sharpness. Without a graphics card it goes straight to LITE at full sharpness: there the shader costs most (branches that are not taken
+  cost as well), a smaller picture hardly helps. Such a browser can be had with Chromium's `--use-angle=swiftshader`.
 - Measure with `godot --path . -- shot=out.png ...`: the line it prints has the real frame time and, below `drawn:`, triangles and draw calls for picture and shadows. Software rendering (no GPU) is limited by pixels, so judge culling by triangles and draw calls, not by its frame time.
 - `check=<file>` writes every placed thing of the scene as triangles; `python3 tools/scene_check.py <file>` lists things that stand inside houses, float or sink.

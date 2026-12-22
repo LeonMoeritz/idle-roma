@@ -2,13 +2,17 @@ class_name People extends Node3D
 ## Visitors and guides. Everybody is one instance of one model; the shader dresses them and swings their legs.
 
 const MAX := 330
+const SHADER := preload("res://shaders/person.gdshader")
 const HATS := ["#f7dfa6", "#ffffff", "#f3b35c", "#e8483f"]
 const PACKS := ["#e8483f", "#3d8bea", "#36b08f", "#ffb52e", "#7a5238"]
 const EXTRA_HAIR := ["#2a2a33", "#d8d3cf", "#2a2a33"]                                       # 7 Matteo, 8 VIP
 const EXTRA_SHIRT := ["#d8372f", "#2f62c9", "#ffffff", "#ff8f2e", "#2a2a33", "#ffffff"]     # 14 Matteo
 const EXTRA_PANTS := ["#3a3f4a", "#26324a", "#e0343c", "#2f6f4f", "#2a2a33", "#f7cfa8"]     # 10 Matteo, 11 VIP
 
+var in_view := func(_p: Vector3) -> bool: return true   # is it in the picture, or close enough to throw a shadow into it?
+
 class Person:
+	var at := Transform3D()
 	var i := 0
 	var pos := Vector3.ZERO
 	var h := 0.12            # drawn height, follows pos.y softly
@@ -100,7 +104,7 @@ func setup() -> void:
 	node.multimesh = mm
 	node.custom_aabb = AABB(Vector3(-200, -10, -200), Vector3(400, 60, 400))
 	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/person.gdshader")
+	m.shader = SHADER
 	m.set_shader_parameter("shade", 0.0)
 	var L: Dictionary = Game.data.look
 	# after the visitors' own colours come those of Matteo and the VIP (see dress())
@@ -111,10 +115,10 @@ func setup() -> void:
 			colors.append(Vector3(k.r, k.g, k.b))
 		m.set_shader_parameter(q[0], colors)
 	node.material_override = m
+	Sunlight.moves(node)
 	add_child(node)
 	for i in range(MAX - 1, -1, -1):
 		free_ids.append(i)
-		_off(i)
 	for id in Game.sites:
 		var h := Place.new()
 		h.id = id
@@ -124,9 +128,6 @@ func setup() -> void:
 		h.no_queue = not Game.has_queue(id)
 		for p in h.s.slots: h.slots.append(Vector2(p[0], p[1]))
 		places[id] = h
-
-func _off(i: int) -> void:
-	mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
 
 # ---- the walking map ----
 func cell(x: float, z: float) -> int:
@@ -223,7 +224,6 @@ func drop(p: Person) -> void:
 	list.erase(p)
 	# smallest numbers are handed out first, so the people on the map stay at the front of the list
 	free_ids.insert(free_ids.bsearch_custom(p.i, func(a, b): return a > b), p.i)
-	_off(p.i)
 
 func go(p: Person, pts: PackedVector4Array) -> void:
 	p.path = pts; p.leg = 0; p.from = Vector3.INF; p.skip = 0; p.hidden = false
@@ -415,15 +415,11 @@ func step(p: Person, dt: float) -> bool:
 
 func update(t: float, dt: float) -> void:
 	crowd = _crowd()
-	# only the used part of the list is sent to the graphics card (an empty place costs as much as a person)
-	var top := 0
-	for p in list: top = maxi(top, p.i + 1)
-	mm.visible_instance_count = top
 	for id in places:
 		_follow(places[id], dt)
 		if look(places[id]): _run_place(places[id], dt)
-	for n in range(list.size() - 1, -1, -1):
-		var p := list[n]
+	for k in range(list.size() - 1, -1, -1):
+		var p := list[k]
 		p.grow += dt * 3
 		_think(p, p.place, t, dt)
 		if p.state == "gone":
@@ -433,6 +429,14 @@ func update(t: float, dt: float) -> void:
 				drop(p)
 				continue
 		_draw_person(p, t, dt)
+	# only who is in the picture is sent to the graphics card (an empty place costs as much as a person)
+	var n := 0
+	for p in list:
+		if p.show <= 0 or not in_view.call(p.at.origin): continue
+		mm.set_instance_transform(n, p.at)
+		mm.set_instance_custom_data(n, p.looks)
+		n += 1
+	mm.visible_instance_count = n
 	_count()
 
 func _run_place(h: Place, dt: float) -> void:
@@ -597,10 +601,9 @@ func _draw_person(p: Person, t: float, dt: float) -> void:
 	var sc := p.size * clampf(p.grow, 0, 1) * p.show * 1.12
 	var b := Basis.from_euler(Vector3(0, p.ry, w * 0.05)).scaled(Vector3.ONE * sc)
 	var at := Transform3D(b, Vector3(p.pos.x, p.h + (0.42 + bob) * sc + p.hop, p.pos.z))
-	mm.set_instance_transform(p.i, at)
+	p.at = at
 	if p.robe: p.robe.transform = at
 	p.looks.r = w
-	mm.set_instance_custom_data(p.i, p.looks)
 
 ## Put a crowd in place at once, for the first load and newly opened sites.
 func seed_crowd(id: String) -> void:
@@ -680,6 +683,7 @@ func spawn_vip() -> void:
 	p.robe = MeshInstance3D.new()
 	p.robe.mesh = Game.res("toga")
 	p.robe.material_override = robe_mat
+	Sunlight.moves(p.robe)
 	add_child(p.robe)
 	vip = p
 

@@ -30,6 +30,7 @@ var eye := Camera3D.new()
 var mat := ShaderMaterial.new()
 var night := Night.new()
 var quality := Quality.new()
+var sunlight := Sunlight.new()
 var people := People.new()
 var traffic := Traffic.new()
 var signals := Signals.new()
@@ -80,7 +81,7 @@ func _ready() -> void:
 	eye.projection = Camera3D.PROJECTION_FRUSTUM
 	add_child(eye)
 	_build_town()
-	for n in [night, people, traffic, signals, fx, extras, mood, transit, parking, globe, quality]: add_child(n)
+	for n in [night, people, traffic, signals, fx, extras, mood, transit, parking, globe, quality, sunlight]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	mood.setup(mat)
@@ -91,6 +92,8 @@ func _ready() -> void:
 	traffic.buses = buses
 	traffic.signals = signals
 	people.stage_of = stage
+	people.in_view = in_view
+	traffic.in_view = in_view
 	traffic.people = people
 	traffic.mat = mat
 	var gold := ShaderMaterial.new()   # the famous guest has no label: a shimmer gives him away
@@ -101,7 +104,7 @@ func _ready() -> void:
 	people.rose_bought.connect(_on_rose)
 	people.blocked = func(x: float, z: float) -> bool: return parking.blocked(x, z) or transit.shut(x, z)
 	_read_args()
-	quality.setup(sun, shot.is_empty())
+	quality.setup(sun, sunlight, shot.is_empty())
 	people.setup()
 	signals.setup()
 	traffic.setup()
@@ -121,6 +124,7 @@ func _ready() -> void:
 	for id in Game.sites: refresh(id)
 	_relight()
 	for id in Game.sites: people.seed_crowd(id)
+	sunlight.setup(sun, eye)
 	Game.upgraded.connect(_on_upgrade)
 	Game.stage_reached.connect(_on_grow)
 	Game.unlocked.connect(_on_grow)
@@ -249,6 +253,7 @@ func refresh(id: String) -> bool:
 	if v.look == s: return false
 	v.look = s
 	v.body.mesh = Game.res("%s_%d" % [id, s])
+	sunlight.stale = true
 	extras.set_spin(id, v.node, v.s.stages[s], s)
 	if id == Game.data.get("slope", ""):   # a wild, wooded mountainside until the first run opens
 		for n: Node3D in slope.wild: n.visible = s == 0
@@ -493,6 +498,12 @@ func _blocked(t: float) -> bool:
 		if i == 6 and y < r.tops[z * n + x] + cam.dist * 0.15 + 1.5: return true
 	return false
 
+## Is this spot in the picture, or so close to its edge that a car there still throws a shadow into it?
+var edges: Array[Plane] = []
+func in_view(p: Vector3) -> bool:
+	for e in edges: if e.distance_to(p) > 9: return false
+	return true
+
 func _place_camera(dt: float) -> void:
 	for k in cam: cam[k] += (aim[k] - cam[k]) * (1 - exp(-dt * 7))
 	var want := TILT - (0.13 * smoothstep(80, 200, cam.dist) if Game.data.get("valley", false) else 0.0)
@@ -511,6 +522,7 @@ func _place_camera(dt: float) -> void:
 	RenderingServer.global_shader_parameter_set("g_fog", Vector2(cam.dist + 30, cam.dist + 340))
 	# Past the end of the haze everything has the haze's colour anyway: nothing there needs drawing.
 	eye.far = cam.dist + 360 if not flying else 700.0
+	edges = eye.get_frustum()
 
 # ---- touch and mouse ----
 # Everything is measured on the city itself, not in screen pixels, so it feels the same on every screen:
@@ -674,12 +686,14 @@ func _process(real: float) -> void:
 		var v: Site = sites[id]
 		if v.closed: v.closed.visible = v.look > 0 and not Game.is_open(id)
 		if v.pop >= 1: continue
+		sunlight.stale = true
 		v.pop = minf(1, v.pop + dt * 2.2)
 		var p := maxf(0, v.pop)
 		var w := sin(p * PI * 3) * (1 - p) * 0.12
 		v.node.scale = Vector3(1 - w * 0.5, (1 + w) * (0.05 + (v.pop + 0.6) / 0.6 * 0.95 if v.pop < 0 else 1.0), 1 - w * 0.5)
 	if globe.on: night.update(12)
 	else: night.update()
+	quality.set_night(night.night > 0)
 	people.update(clock, dt)
 	signals.update(dt)
 	buses.update(dt)
@@ -702,6 +716,7 @@ func _process(real: float) -> void:
 		globe.update(real)
 		env.background_color = Globe.SKY
 		RenderingServer.global_shader_parameter_set("g_fog", Vector2(900, 1000))
+	sunlight.update(dt)
 	ui.update(dt)
 	save_in -= dt
 	if save_in < 0:

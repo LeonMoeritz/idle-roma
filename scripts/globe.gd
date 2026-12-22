@@ -45,6 +45,7 @@ func setup(mat: Material) -> void:
 	eye.fov = 30
 	eye.near = 1
 	eye.far = 200
+	eye.cull_mask &= ~(Sunlight.STILL | Sunlight.MOVES)
 	add_child(eye)
 	_mesh("globe", ball, mat)
 	_mesh("globe_hills", ball, mat)
@@ -67,6 +68,7 @@ func setup(mat: Material) -> void:
 	glow.width = 256
 	glow.height = 256
 	var air := MeshInstance3D.new()
+	air.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var pane := QuadMesh.new()
 	pane.size = Vector2.ONE * R * 2.75
 	air.mesh = pane

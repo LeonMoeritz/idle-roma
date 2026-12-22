@@ -39,6 +39,7 @@ func setup(material: Material) -> void:
 		for i in 2:
 			fighters.append(_part("fighter%d" % i, self))
 			fighters[i].scale = Vector3.ONE * 1.25
+	for m in boats + balloons + chariots + fighters: Sunlight.moves(m)
 	for m in chariots + fighters: m.visible = false
 	refresh()
 
@@ -56,6 +57,7 @@ func set_spin(id: String, node: Node3D, st: Dictionary, look: int) -> void:
 		hub.rotation.y = sp.ry
 		node.add_child(hub)
 		var part := _part("%s_%d_spin%d" % [id, look, i], hub)
+		Sunlight.moves(part)
 		spins[id].append([part, sp.speed])
 	for q in moves.get(id, []): q.node.queue_free()
 	moves[id] = []
@@ -69,6 +71,7 @@ func set_spin(id: String, node: Node3D, st: Dictionary, look: int) -> void:
 		m.multimesh = mm
 		m.material_override = mat
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if mv.mode in ["ski", "chair"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Sunlight.moves(m)
 		node.add_child(m)
 		var pts: Array[Vector3] = []
 		var cum: Array[float] = [0.0]

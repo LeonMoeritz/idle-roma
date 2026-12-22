@@ -91,6 +91,7 @@ func _part(model: String) -> MeshInstance3D:
 	m.mesh = Game.res(model)
 	m.material_override = mat
 	m.visible = false
+	Sunlight.moves(m)
 	add_child(m)
 	return m
 
@@ -104,6 +105,7 @@ func refresh(id := "") -> void:
 		if p.look == l: continue
 		p.look = l
 		p.body.mesh = Game.res("%s_%s" % [k, "site" if l == 0 else str(l - 1)])
+		main.sunlight.stale = true
 		if p.flow: main.extras.set_spin(k, p.flow, p.d.flow[l], l)
 		elif k == id: p.pop = -0.6     # a mountain does not grow out of the ground
 
@@ -128,6 +130,7 @@ func update(dt: float) -> void:
 	for id in places:
 		var p: Place = places[id]
 		if p.pop < 1:
+			main.sunlight.stale = true
 			p.pop = minf(1, p.pop + dt * 2.2)
 			var u := maxf(0, p.pop)
 			var w := sin(u * PI * 3) * (1 - u) * 0.12
