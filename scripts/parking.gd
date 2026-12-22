@@ -75,6 +75,7 @@ func setup() -> void:
 		add_child(g.node)
 		_below(g, 1.0 + i * 5.0)
 		guests.append(g)
+	_round()      # finds its ways now, not while the city is on screen
 
 ## From the dark below up to the lane; side = which half of the ramp.
 func _lay(w: Track, tr: Transform3D, side: float, along: float) -> void:

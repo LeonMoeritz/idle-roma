@@ -1,7 +1,8 @@
 class_name Quality extends Node
 ## How fine the picture is. "auto" starts with the best one and gives up a step whenever the device is too slow for it:
 ## first the smooth edges (by far the most expensive part), then the light of every single pixel, sharpness last.
-## If that does not help, because it is not the graphics card that is slow, it takes the steps back. The shadows always stay.
+## If that does not help, because it is not the graphics card that is slow, it takes the steps back
+## and lets everybody in the city take fewer turns instead (Glide.calm). The shadows always stay.
 
 const STEPS := [   # smooth edges, sharpness, light per corner instead of per pixel (LITE in lowpoly.gdshaderinc, web builds only), shadows of what moves in every n-th frame
 	[Viewport.MSAA_4X, 1.0, false, 1],
@@ -17,6 +18,7 @@ const PAINT := [preload("res://shaders/lowpoly.gdshader"), preload("res://shader
 const SLOW := 52.0       # frames per second that are not enough
 const HELPS := 1.08      # a step down that makes it less than this much faster does not help
 const TRIES := 2         # steps to try before giving up ...
+const CALM := 1.7        # how much longer everybody waits for the next turn when the processor is slow
 const AGAIN := 300.0     # ... for so many seconds
 const DAY := 86400.0
 const CRAWL := 12.0      # ... and so few that there is no point in waiting
@@ -49,18 +51,26 @@ func setup(s: DirectionalLight3D, l: Sunlight, allowed: bool) -> void:
 func choose(q: String, restart := true) -> void:
 	Game.w.quality = q
 	from = -1
-	if restart: Game.w.erase("step_at")
-	if FIXED.has(q): step = FIXED[q]
+	if restart:
+		Game.w.erase("step_at")
+		Glide.calm = 1.0
+	if FIXED.has(q):
+		step = FIXED[q]
+		Glide.calm = CALM if q == "low" else 1.0
 	elif restart: step = 0
-	elif auto and Game.now() - float(Game.w.get("step_at", 0.0)) < DAY: step = clampi(int(Game.w.get("step", 0)), 0, LAST)   # what it found out last time
-	if auto and not FIXED.has(q) and lame: step = NO_CARD
+	elif auto and Game.now() - float(Game.w.get("step_at", 0.0)) < DAY:   # what it found out last time
+		step = clampi(int(Game.w.get("step", 0)), 0, LAST)
+		Glide.calm = CALM if Game.w.get("calm", false) else 1.0
+	if auto and not FIXED.has(q) and lame:
+		step = NO_CARD
+		Glide.calm = CALM
 	apply()
 
 func apply() -> void:
 	var vp := get_viewport()
 	vp.msaa_3d = STEPS[step][0]
 	_sharpen()
-	sunlight.pause = STEPS[step][3]
+	sunlight.pause = 2 if Glide.calm > 1 else STEPS[step][3]
 	sun.shadow_enabled = not covered
 	_build()
 	sunlight.on = sun.shadow_enabled
@@ -73,6 +83,7 @@ func _sharpen() -> void:
 
 func _remember() -> void:
 	Game.w.step = step
+	Game.w.calm = Glide.calm > 1
 	Game.w.step_at = Game.now()
 
 ## Count afresh, but not before the city has settled.
@@ -130,6 +141,7 @@ func _process(_dt: float) -> void:
 		elif step - from >= TRIES or step >= (NO_CARD if lame else LAST):
 			step = from
 			from = -1
+			Glide.calm = CALM
 			apply()
 			_remember()
 			_again(AGAIN)

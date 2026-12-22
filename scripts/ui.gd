@@ -537,7 +537,8 @@ func update(dt: float) -> void:
 	every -= dt
 	if every < 0:
 		every = 0.2
-		refresh()
+		rounds += 1
+		refresh(rounds % 5 == 0)
 		tidy = true
 		board_new = 2
 	if main.cam_moved or tidy: _place_labels()
@@ -1069,7 +1070,9 @@ func _refresh_stats() -> void:
 			box.get_child(i).custom_minimum_size.y = 2.0 + 60.0 * v / peak
 
 ## Five times a second.
-func refresh() -> void:
+## all = also what hardly ever changes, or is slow to count
+var rounds := 0
+func refresh(all := true) -> void:
 	w.coins.text = Game.fmt(Game.coins)
 	w.rate.text = Game.fmt(Game.income_now()) + "/s"
 	w.gems.text = str(Game.gems)
@@ -1103,6 +1106,12 @@ func refresh() -> void:
 		dock[m].on = on
 		dock[m].tag.add_theme_stylebox_override("panel", style(RED if on else NIGHT, 9, 9, 1))
 		dock[m].pic.position.y = -5.0 if on else 0.0
+	if all: _refresh_badges()
+	if main.globe.on: _refresh_world()
+	if not sheet: return
+	_refresh_sheet()
+
+func _refresh_badges() -> void:
 	var badges := {
 		"list": Game.sites.filter(func(id): return not Game.lv(id) and Game.coins >= Game.site(id).unlock).size(),
 		"projects": Game.data.city.projects.filter(func(p): return not Game.has_project(p.id) and Game.coins >= p.cost).size() + Game.transit_list().filter(func(t): return Game.transit_level(t.id) < Game.TRANSIT_MAX and Game.coins >= Game.transit_cost(t.id)).size(),
@@ -1111,8 +1120,8 @@ func refresh() -> void:
 	for m in badges:
 		dock[m].badge.visible = badges[m] > 0
 		dock[m].n.text = str(badges[m])
-	if main.globe.on: _refresh_world()
-	if not sheet: return
+
+func _refresh_sheet() -> void:
 	if _key() != key:
 		render()
 		return

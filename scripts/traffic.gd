@@ -31,6 +31,8 @@ class Way:
 	var fed_by: Way          # the lane the last car came from (zip merging)
 	var turns: Array[Way] = []
 	var tracks: Array = []   # where it crosses the railway: [from, to, middle]
+	var cost := 0.0          # how long it feels, see _cost, not older than a second ...
+	var goes := 0            # ... and the number of the junction it leads to
 
 class Car:
 	var kind := ""
@@ -68,6 +70,7 @@ class Car:
 	var push := false         # may enter although the street behind is full, because everybody in it is about to move up
 	var detours := 0
 	var rests := false        # stands in a queue: nothing to work out until the car in front moves
+	var idle := false        # stands still or is out of the picture: every second turn will do
 	var last := -1.0          # when it had its last turn
 	var msg := Transform3D()  # what the graphics card knows: from where to where, see glide.gd
 	var told := false         # does it know anything yet?
@@ -305,26 +308,66 @@ func _make_beams() -> void:
 	add_child(beam_node)
 
 # ---- trips ----
+## The way that feels shortest right now (Dijkstra). Works on numbers, because a trip asks for two or three of these at once.
 func route(a: String, b: String) -> Array:
-	var dist := {a: 0.0}
-	var prev := {}
-	var todo := {a: true}
+	if spots.is_empty(): _number()
+	var from: int = spots[a]
+	var goal: int = spots[b]
+	var dist := PackedFloat32Array()
+	var prev := PackedInt32Array()
+	dist.resize(names.size())
+	dist.fill(INF)
+	prev.resize(names.size())
+	dist[from] = 0
+	var todo := PackedInt32Array([from])
 	while not todo.is_empty():
-		var u := ""
-		for n: String in todo:
-			if u == "" or dist[n] < dist[u]: u = n
-		if u == b: break
-		todo.erase(u)
-		for w: Way in out.get(u, []):
-			var d: float = dist[u] + _cost(w)
-			if not dist.has(w.b) or d < dist[w.b]:
-				dist[w.b] = d
-				prev[w.b] = u
-				todo[w.b] = true
-	if not dist.has(b): return []
+		var k := 0
+		var near := INF
+		for i in todo.size():
+			var x := dist[todo[i]]
+			if x < near:
+				near = x
+				k = i
+		var u := todo[k]
+		if u == goal: break
+		todo[k] = todo[-1]
+		todo.resize(todo.size() - 1)
+		for w: Way in exits[u]:
+			var v := w.goes
+			var d := near + w.cost
+			var old := dist[v]
+			if d >= old: continue
+			if old == INF: todo.append(v)
+			dist[v] = d
+			prev[v] = u
+	if dist[goal] == INF: return []
 	var p := [b]
-	while p[0] != a: p.push_front(prev[p[0]])
+	while goal != from:
+		goal = prev[goal]
+		p.push_front(names[goal])
 	return p
+
+var spots := {}                  # the junctions by number, for route()
+var names := PackedStringArray()
+var exits: Array[Array] = []
+var streets: Array[Way] = []
+var tolls := 0
+func _number() -> void:
+	streets.assign(lanes.values())
+	for w in streets:
+		for n in [w.a, w.b]:
+			if spots.has(n): continue
+			spots[n] = names.size()
+			names.append(n)
+			exits.append(out.get(n, []))
+		w.goes = spots[w.b]
+		w.cost = _cost(w)
+
+## How full the streets are: a few at a time, all of them within a second.
+func _look_around() -> void:
+	for i in mini(4, streets.size()):
+		tolls = (tolls + 1) % streets.size()
+		streets[tolls].cost = _cost(streets[tolls])
 
 func segments(ids: Array, loop := false) -> Array[Way]:
 	var s: Array[Way] = []
@@ -818,6 +861,7 @@ func may_enter(c: Car, t: Way) -> bool:
 
 ## This crossing belongs to the car that is being moved, at least until that car is moved again.
 var _keep := 0.0
+var pace := TURN         # seconds between two turns now
 func _claim(z: Zebra) -> void:
 	z.car = true
 	z.kept = maxf(z.kept, _keep)
@@ -844,19 +888,21 @@ func update(t: float, dt: float, night: float) -> void:
 	if since >= RULES - 0.001:
 		_look_at_crossings(since)
 		since = 0
+	_look_around()
 	if dark != (night > 0.03):
 		dark = not dark
 		lamps.clear()
 	beam_node.visible = dark
 	# a few at a time, one after the other
-	var pace := clampf(cars.size() / 2200.0, TURN, 0.15)      # less often when there are many
-	_keep = pace * 1.3
+	pace = clampf(cars.size() / 2200.0, TURN * Glide.calm, 0.15)      # less often when there are many
+	_keep = pace * 2.6
 	turn = minf(turn + cars.size() * dt / pace, cars.size())
 	while turn >= 1:
 		turn -= 1
 		whose = (whose + 1) % cars.size()
 		var c := cars[whose]
-		if c.on: _turn(c, t)
+		if c.idle: c.idle = false
+		elif c.on: _turn(c, t)
 		elif dark: lamps.take(c)
 	for c in owns:
 		if not c.told: continue
@@ -892,7 +938,7 @@ func _look_at_crossings(dt: float) -> void:
 		if z.turn > 0: z.turn -= dt
 
 func _turn(c: Car, t: float) -> void:
-	_step = minf(now - c.last, 0.2) if c.last >= 0 else 0.0
+	_step = minf(now - c.last, 0.35) if c.last >= 0 else 0.0
 	c.last = now
 	if c.segs.is_empty():
 		c.wait -= _step
@@ -903,7 +949,9 @@ func _turn(c: Car, t: float) -> void:
 			if not c.mesh: driving += 1
 		return
 	_drive(c, t, _step)
-	if not c.segs.is_empty(): _show(c, t, _step)
+	if c.segs.is_empty(): return
+	_show(c, t, _step)
+	c.idle = c.v == 0 and c.still > 0.5 or pace < 0.11 and not c.mesh and not shapes[c.kind].place.has(c)
 
 ## Tell the graphics card where this car will be at its next turn.
 func _show(c: Car, t: float, dt: float) -> void:
@@ -912,7 +960,7 @@ func _show(c: Car, t: float, dt: float) -> void:
 	var x := c.msg
 	var news := not c.told or x.basis.y != to or not is_equal_approx(x.origin.y, c.room)
 	if news:
-		var sec := clampf(dt, TURN, 0.25) * 1.2      # a little longer than it takes, so that no car ever stops in between
+		var sec := clampf(dt, TURN, 0.35) * 1.2      # a little longer than it takes, so that no car ever stops in between
 		if not c.told: c.msg = Glide.say(to, to, c.ry, c.ry, t, c.room, c.room, sec, c.own)
 		else:
 			var u := Glide.part(x, t)

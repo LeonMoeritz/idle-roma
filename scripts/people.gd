@@ -45,6 +45,7 @@ class Person:
 	var told := false        # does it know anything yet?
 	var own := 0.0           # rhythm of the steps
 	var calm := false        # stands still ...
+	var idle := false        # stands still or is out of the picture: every second turn will do
 	var was := Vector3.INF   # ... here ...
 	var aim := INF           # ... and looks there: nothing new to tell
 	var eyed := -1           # which view it was last compared with
@@ -479,18 +480,23 @@ func update(t: float, dt: float) -> void:
 		if look(h): _run_place(h, clock - h.last)
 		h.last = clock
 	# a few at a time, one after the other
-	turn = minf(turn + list.size() * dt / clampf(list.size() / 5000.0, TURN, 0.2), list.size())   # less often in a big crowd
+	var pace := clampf(list.size() / 5000.0, TURN * Glide.calm, 0.2)   # less often in a big crowd
+	turn = minf(turn + list.size() * dt / pace, list.size())
 	while turn >= 1:
 		turn -= 1
 		at -= 1
 		if at < 0 or at >= list.size(): at = list.size() - 1
-		_turn(list[at], t)
+		var p := list[at]
+		if p.idle: p.idle = false
+		else:
+			_turn(p, t)
+			p.idle = not p.near and (p.calm or pace < 0.11 and not shapes.place.has(p))   # never at a crossing, and nobody may take too long a step
 	for p in dressed: if is_instance_valid(p.robe): p.robe.transform = pose(p, t)
 
 var at := 0
 var dressed: Array[Person] = []   # carry something that is a node of its own
 func _turn(p: Person, t: float) -> void:
-	var gone := minf(clock - p.last, 0.3) if p.last >= 0 else 0.0
+	var gone := minf(clock - p.last, 0.4) if p.last >= 0 else 0.0
 	p.last = clock
 	p.grow += gone * 3
 	_think(p, p.place, t, gone)

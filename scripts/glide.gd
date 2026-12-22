@@ -15,6 +15,7 @@ static var open := Vector2.ONE        # half the width and the height of the pic
 static var aside := 0.0               # how far it is moved to the side there
 static var far := 700.0
 static var spare := Vector2.ZERO      # EDGE, measured along the picture
+static var calm := 1.0                # above 1 on a slow processor: everybody takes fewer turns, see quality.gd
 static var looks_new := 0             # counts how often the camera has moved
 
 static func look(c: Camera3D, s: Vector2) -> void:
