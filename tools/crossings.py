@@ -126,7 +126,7 @@ for s in D['bus']['stops']:
     r = D['bus']['route']; k = (r[s['leg']], r[(s['leg'] + 1) % len(r)])
     keep_off.setdefault(k, []).append((s['d'], 3.7))
 for d in D['transit']:
-    if 'lane' in d: keep_off.setdefault((d['lane']['a'], d['lane']['b']), []).extend([(d['in'], 2.6), (d['out'], 2.6)])
+    if 'lane' in d: keep_off.setdefault((d['lane']['a'], d['lane']['b']), []).append(((d['in'] + d['out']) / 2, abs(d['in'] - d['out']) / 2 + 3.2))      # and all the ground its cars turn on
 
 def place(q, o, s):
     """A crossing s metres before the end of lane q (o: the lane the other way, None in a one-way street)."""

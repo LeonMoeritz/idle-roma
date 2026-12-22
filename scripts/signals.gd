@@ -82,6 +82,8 @@ func add_walkers(ok: Callable, mat: Material) -> void:
 			for i in heads.size():
 				if i == 1: Roads.pole(st, heads[i], 2.2)
 				Roads.box(st, heads[i] * Transform3D(Basis(), Vector3(0, 1.88, 0.14)), Vector3(0.36, 0.74, 0.2), Color("#2c3440"))
+				Roads.box(st, heads[i] * Transform3D(Basis(), Vector3(0, 0.95, -0.1)), Vector3(0.19, 0.3, 0.13), Color("#f0b71c"))      # the button, on the side of those who wait here
+				Roads.box(st, heads[i] * Transform3D(Basis(), Vector3(0, 0.93, -0.17)), Vector3(0.09, 0.09, 0.03), Color("#2c3440"))
 				places.append(heads[i])
 				walkers.append([int(a.zebra), -1])
 	var node := MeshInstance3D.new()

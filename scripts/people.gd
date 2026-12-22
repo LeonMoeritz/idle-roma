@@ -521,6 +521,15 @@ func _send_local(part := 0.0) -> void:
 	put_at(p, xyz(w[0]))
 	go(p, w, 0)
 	_skip_ahead(p, part)
+	if not crowd or randf() > 0.3: return
+	var q := make("errand", "local")       # two who belong together walk side by side: a couple, or a child with a parent
+	if not q: return
+	q.speed = p.speed
+	q.wob = p.wob - 0.68
+	q.size = 0.7 if randf() < 0.4 else 0.94 + randf() * 0.2
+	put_at(q, xyz(w[0]))
+	go(q, w, 0)
+	_skip_ahead(q, part)
 
 ## Somebody at the water who can toss a coin now.
 func tosser(id: String) -> Person:
@@ -559,6 +568,7 @@ func step(p: Person, dt: float) -> bool:
 	var dz := tgt.z - p.pos.z
 	var d := sqrt(dx * dx + dz * dz)
 	var mv := p.speed * dt
+	if crowd and p.on and traffic.signals.cars_first(p.on - 1): mv *= 1.3      # their light has changed: off the road
 	# wait in front of a garage while its vehicle comes out or goes in
 	var low := p.pos.y < 0.2
 	if low and _gates(p.pos) and d > 0.01 and p.kind != "vip" and blocked.call(p.pos.x + dx / d * 0.6, p.pos.z + dz / d * 0.6) and not blocked.call(p.pos.x, p.pos.z):
@@ -592,7 +602,7 @@ func step(p: Person, dt: float) -> bool:
 			if crowd and i != j and crowd.claim(p, i): return false
 			p.into = 0
 			p.moving = false
-			if crowd: crowd.step(p, dx / maxf(d, 0.001), dz / maxf(d, 0.001), 0, dt)     # no place left: at least not on top of each other
+			if crowd and not crowd.back(p, i, mv): crowd.step(p, dx / maxf(d, 0.001), dz / maxf(d, 0.001), 0, dt)     # no place left: at least not on top of each other
 			p.held += dt
 			p.asks = i if p.held > 0.5 else 0
 			return false

@@ -117,6 +117,27 @@ func claim(p: People.Person, i: int) -> bool:
 	p.into = 0
 	return true
 
+## Nobody waits where turning cars pass: a step back from the crossing then. False if they stand well.
+func back(p: People.Person, i: int, mv: float) -> bool:
+	if not is_swept(p.pos): return false
+	var at := Vector2(p.pos.x, p.pos.z)
+	var e := ends[i * 2 - 2]
+	if (at - e.mid).dot(e.out) < 0: e = ends[i * 2 - 1]
+	var best := Vector2.INF
+	var least := 1e9
+	for to in e.places:             # towards the nearest waiting place, taken or not
+		var d := at.distance_squared_to(to)
+		if d < least and people.clear(at, to):
+			least = d
+			best = to
+	if best == Vector2.INF: return false
+	at = at.move_toward(best, mv)
+	p.pos.x = at.x
+	p.pos.z = at.y
+	p.from = Vector3.INF
+	p.moving = true
+	return true
+
 func leave(p: People.Person) -> void:
 	if not p.end: return
 	p.end.who[p.nr] = null
