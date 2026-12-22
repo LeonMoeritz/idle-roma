@@ -123,11 +123,13 @@ They follow the German road traffic regulations (StVO); please add no rules of o
   way through `fragment()` has none. Such a browser can be had with Chromium's `--use-angle=swiftshader`. Measure both ways.
 - `tools/weld_models.gd` runs in the deployment only: corners are shared, and each face keeps its direction in its last corner. So the
   shader works out the light once per face (`READY` in lowpoly.gdshaderinc). In the editor the models are as they are in the repository.
-- A shader is built when it is first drawn, and that stops the game. `Quality.warm_up()` has all of them drawn behind the loading
-  screen; a new `.gdshader` belongs in `PAINT` or `LATER` there.
+- A shader is built when it is first drawn, and that stops the game for up to a second. So all of them are drawn once while loading:
+  those of the resting picture by `_warm_up` in plate.gd, all others by `Quality.warm_up()`. A new `.gdshader` belongs in `CITY` or `LATER` there.
 - The shadow picture of the still city (scripts/sunlight.gd) is taken in quarters, one per frame, before the camera gets to its edge.
 - Settings > Developer > Speed test (scripts/perf_test.gd) shows on the very device what costs how much. In the browser it waits for
   the graphics card (`readPixels`, see `head_include` in export_presets.cfg). Judge changes by that: software rendering says little
   about a phone.
+- Never change `scaling_3d_scale` when the camera starts or stops: Godot then makes its buffers anew, and the first picture after that
+  has a black city. It is only changed together with the step, and that one picture is drawn unseen (`_skip` in quality.gd).
 - Measure with `godot --path . -- shot=out.png ...`: the line it prints has the real frame time and, below `drawn:`, triangles and draw calls for picture and shadows. Software rendering (no GPU) is limited by pixels, so judge culling by triangles and draw calls, not by its frame time.
 - `check=<file>` writes every placed thing of the scene as triangles; `python3 tools/scene_check.py <file>` lists things that stand inside houses, float or sink.

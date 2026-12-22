@@ -66,12 +66,13 @@ jobs:
           # so Godot uses the installed template in ~/.local/share/godot/export_templates/.
           sed -i 's|^custom_template/release=.*|custom_template/release=""|' export_presets.cfg
 
-      - name: Import assets and export Web build
+      - name: Import assets, check the cities and export Web build
         run: |
           set -euo pipefail
           godot --version
           mkdir -p "$PWD/build/web"
           godot --headless --path . --import
+          tools/check_cities.sh
           # a third of the corners, and the colours of each face ready for the shader: less work for the graphics card (see tools/weld_models.gd)
           cp tools/weld_models.gd models/_w.gd
           godot --headless --path . --script res://models/_w.gd
