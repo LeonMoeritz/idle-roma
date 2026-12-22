@@ -37,6 +37,7 @@ func _init() -> void:
 		band = {"rome": 44.0}.get(city, 38.0)
 		var style: Dictionary = {"rome": "#ecd3a4", "paris": "#e6dac3", "cairo": "#f0d7a6", "kyoto": "#e6e3d8", "gastein": "#86c257"}
 		paved = Color(style[city])
+		river = data.extras.river
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(to))
 		for f in DirAccess.get_files_at(from):
 			if f.ends_with(".bin"): _model(from + f, to + f.get_basename() + ".res", f.begins_with("static"))
@@ -56,6 +57,7 @@ func _init() -> void:
 
 var band: float                 # the open country is paved this far inside the border
 var paved: Color
+var river: Dictionary
 
 ## Distance to the border of the centre in metres, > 0 outside.
 var edge: PackedFloat32Array
@@ -94,10 +96,13 @@ func _model(from: String, to: String, cut := false) -> void:
 			var parts := [tri]
 			if cut: parts = _cut(tri)
 			if cut and what[t] == 2: parts = _pave(parts)
+			elif cut and band > 40 and maxf(tri[0][1], maxf(tri[1][1], tri[2][1])) < 0.02 and absf(tri[0][3] - paved.r) + absf(tri[0][4] - paved.g) + absf(tri[0][5] - paved.b) < 0.08: parts = _mown(parts)
 			for part in parts:
+				var up := n
+				if cut and band > 40 and what[t] == 2 and part.all(func(q): return q[1] == 0.0): up = Vector3.UP * signf(n.y)
 				for i in range(1, part.size() - 1):
 					for q: PackedFloat32Array in [part[0], part[i + 1], part[i]]:   # Godot's front faces run clockwise
-						st.set_normal(n)
+						st.set_normal(up)
 						st.set_color(Color(q[3], q[4], q[5]))
 						st.set_uv(Vector2(q[6], q[7]))
 						st.set_uv2(Vector2(q[8], 0))
@@ -119,9 +124,54 @@ func _pave(parts: Array) -> Array:
 			if side.is_empty(): continue
 			var mid := 0.0
 			for q in side: mid += _out(q[0], q[2])
-			if mid / side.size() > -band and not (band > 40 and (Vector2(side[0][0] - 65.6, side[0][2] + 9.6).length() < 25 or side[0][0] < -52 and side[0][2] > 72)):   # not the park and the airport of Rome
-				for q in side: q[3] = paved.r; q[4] = paved.g; q[5] = paved.b
-			all.append(side)
+			if mid / side.size() > -band and not (band > 40 and Vector2(side[0][0] - 65.6, side[0][2] + 9.6).length() < 25):   # not the park of Rome
+				for piece in ([side] if band < 40 else _meadow(side)):
+					if band > 40 and _lawn(piece) > 0:   # nor its airport
+						all.append(piece)
+						continue
+					for q in piece:
+						q[3] = paved.r; q[4] = paved.g; q[5] = paved.b
+						if band > 40 and q[1] < 0.13 and absf(q[0] - river.x - river.amp * sin((q[2] + river.phase) * river.freq)) > river.half + 0.5: q[1] = 0.0   # small waves and the old river bank of the open country look like cracks in the paving
+					all.append(piece)
+			else: all.append(side)
+	return all
+
+## The meadow of Rome's airport: how far inside its round corner, < 0 outside.
+func _in_meadow(q: PackedFloat32Array) -> float:
+	const ROUND := 7.0
+	var x := q[0] + 53.0 + ROUND
+	var z := 73.0 + ROUND - q[2]
+	return ROUND - Vector2(maxf(x, 0), maxf(z, 0)).length() - minf(maxf(x, z), 0)
+
+func _lawn(p: Array) -> float: return p.reduce(func(sum, q): return sum + _in_meadow(q), 0.0)
+
+## Cut along the edge of the meadow, small enough to follow its corner.
+func _meadow(p: Array) -> Array:
+	var d := p.map(_in_meadow)
+	var size := 0.0
+	for i in p.size(): size = maxf(size, Vector2(p[i][0] - p[(i + 1) % p.size()][0], p[i][2] - p[(i + 1) % p.size()][2]).length())
+	if d.min() > size or d.max() < -size: return [p]
+	if size < 2.5: return _split(p, d).filter(func(q): return q.size() > 2)
+	var all := []
+	for i in range(1, p.size() - 1):
+		var t := [p[0], p[i], p[i + 1]]
+		var m := []
+		for k in 3:
+			var q: PackedFloat32Array = t[k].duplicate()
+			for c in 3: q[c] = (t[k][c] + t[(k + 1) % 3][c]) / 2
+			m.append(q)
+		for q in [[t[0], m[0], m[2]], [m[0], t[1], m[1]], [m[2], m[1], t[2]], [m[0], m[1], m[2]]]: all.append_array(_meadow(q.map(func(c): return c.duplicate())))
+	return all
+
+## The paving of the town stops at the meadow.
+func _mown(parts: Array) -> Array:
+	var all := []
+	for p in parts:
+		if p.is_empty(): continue
+		for piece in _meadow(p):
+			if _lawn(piece) > 0:
+				for q in piece: q[3] = 0.576; q[4] = 0.773; q[5] = 0.325
+			all.append(piece)
 	return all
 
 ## Both halves of a flat piece; d = on which side its corners are.

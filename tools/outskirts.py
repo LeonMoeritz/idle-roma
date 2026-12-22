@@ -768,6 +768,82 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
 
 BAND = {'rome': 34, 'paris': 31, 'cairo': 31, 'kyoto': 31, 'gastein': 31}    # this far inside the border the open country is built over
 
+class Quays:
+    """Rome: the walled river between the last bridge of the town and the haze. Everything here follows the banks themselves, and ends
+    exactly where the avenue begins: nothing stops at a round number of metres and leaves a gap."""
+    LEVEL, REACH = 3.6, 4.0      # the avenue: how far its middle lies behind the border, and half its width
+    WALK, ROAD_AT = 3.4, 6.4     # from the wall: how far the walk with the trees goes, and the middle of the road behind it
+    def __init__(self, r, dist, slope):
+        self.r, self.dist, self.slope, self.m = r, dist, slope, Mesh()
+        self.ends = []           # per end of town: (which way, {bank: (z at the bridge, z at the avenue, z behind it)})
+        for way, bridge in ((-1, -74), (1, 70)):      # the bridges of romePlan() in tools/web/js/rome.js
+            s = self.lean(bridge); h = math.hypot(1, s); b = (self.mid(bridge), bridge); at = {}
+            for k in (-1, 1):
+                z0 = self.until(bridge - way * 6, way, lambda z: ((self.bank(k, z)[0] - b[0]) * s + z - b[1]) / h * way > 3.55)
+                z1 = self.until(z0, way, lambda z: dist(*self.bank(k, z, 0.2)) > self.LEVEL - self.REACH + 0.05)
+                at[k] = z0, z1, self.until(z1, way, lambda z: dist(*self.bank(k, z, 0.2)) > self.LEVEL + self.REACH - 0.05)
+            self.ends.append((way, at))
+        z = np.arange(-300, 300, 0.5); self.lines = np.array([self.bank(k, q) for k in (-1, 1) for q in z])
+    def until(self, z, way, done):
+        while not done(z): z += way * 0.05
+        return z
+    def mid(self, z): return self.r['x'] + self.r['amp'] * math.sin((z + self.r['phase']) * self.r['freq'])
+    def lean(self, z): return self.r['amp'] * self.r['freq'] * math.cos((z + self.r['phase']) * self.r['freq'])
+    def bank(self, k, z, t=0.0):
+        """t metres behind the wall, on the bank k (1 = east)"""
+        s = self.lean(z); h = math.hypot(1, s); return self.mid(z) + k * (self.r['half'] + t / h), z - k * s * t / h
+    def behind(self, x, z):
+        """How far from the nearest wall, < 0 in the water"""
+        d = float(np.hypot(self.lines[:, 0] - x, self.lines[:, 1] - z).min()); return -d if abs(x - self.mid(z)) < self.r['half'] else d
+    def line(self, k, z0, z1, t=0.0, step=1.5):
+        n = max(1, math.ceil(abs(z1 - z0) / step)); return [self.bank(k, z0 + (z1 - z0) * i / n, t) for i in range(n + 1)]
+    def face(self, P, col, to):
+        """A face that looks towards `to`"""
+        a, b, c = (np.array(q) for q in P[:3])
+        if np.dot(np.cross(b - a, c - a), to) < 0: P = P[::-1]
+        self.m.quad(*P, col)
+    def beam(self, A, B, wide, y0, y1, col, top=None):
+        """A bar from A to B with four sides and a top"""
+        l = math.dist(A, B) or 1; u = ((B[0] - A[0]) / l, (B[1] - A[1]) / l); n = (-u[1] * wide / 2, u[0] * wide / 2)
+        P = [(A[0] - n[0], A[1] - n[1]), (B[0] - n[0], B[1] - n[1]), (B[0] + n[0], B[1] + n[1]), (A[0] + n[0], A[1] + n[1])]
+        for (a, b), to in zip(((0, 1), (1, 2), (2, 3), (3, 0)), ((-n[0], 0, -n[1]), (u[0], 0, u[1]), (n[0], 0, n[1]), (-u[0], 0, -u[1]))):
+            self.face([(P[a][0], y0, P[a][1]), (P[b][0], y0, P[b][1]), (P[b][0], y1, P[b][1]), (P[a][0], y1, P[a][1])], col, to)
+        self.face([(x, y1, z) for x, z in P], top or col, (0, 1, 0))
+    def post(self, p, u, wide, y0, y1, col, top=None): self.beam((p[0] - u[0] * wide / 2, p[1] - u[1] * wide / 2), (p[0] + u[0] * wide / 2, p[1] + u[1] * wide / 2), wide, y0, y1, col, top)
+    def walls(self, stone, light, ground):
+        for way, at in self.ends:
+            for k, (z0, z1, z2) in at.items():
+                far = self.r['ends'][way > 0]
+                for a, b, high in ((z0, z1, True), (z1, z2, False), (z2, far, True)):
+                    top = 0.5 if high else 0.0; L = [self.line(k, a, b, t) for t in (-0.12, 0.38)]
+                    for i in range(len(L[0]) - 1):
+                        P = lambda j, e, y: (L[j][i + e][0], y, L[j][i + e][1]); to = np.array([L[1][i][0] - L[0][i][0], 0, L[1][i][1] - L[0][i][1]])
+                        self.face([P(0, 0, -2.4), P(0, 1, -2.4), P(0, 1, top), P(0, 0, top)], stone, -to)
+                        self.face([P(0, 0, top), P(0, 1, top), P(1, 1, top), P(1, 0, top)], light if high else stone, (0, 1, 0))
+                        if high: self.face([P(1, 0, -0.2), P(1, 1, -0.2), P(1, 1, top), P(1, 0, top)], stone, to)
+                # the ground of the town has gaps along the bank: a little lower there is some more
+                for t0, t1 in ((0.3, 12), (12, 24)):
+                    A, B = self.line(k, z0 - way * 2, z2 + way * 6, t0, 3), self.line(k, z0 - way * 2, z2 + way * 6, t1, 3)
+                    for i in range(len(A) - 1): self.face([(A[i][0], -0.16, A[i][1]), (A[i + 1][0], -0.16, A[i + 1][1]), (B[i + 1][0], -0.16, B[i + 1][1]), (B[i][0], -0.16, B[i][1])], ground, (0, 1, 0))
+    def bridges(self, avenue, stone, light, dark):
+        """The avenue crosses the river like the streets in town: a balustrade between two posts, and piers in the water"""
+        for way, _ in self.ends:
+            for o in (-3.85, 3.85):
+                L = [(x + o * nx, z + o * nz) for x, z in avenue for nx, nz in [self.slope(x, z)] if z * way > 0]
+                fine = [(a[0] + (b[0] - a[0]) * i / 25, a[1] + (b[1] - a[1]) * i / 25) for a, b in zip(L, L[1:]) if math.dist(a, b) < 5 for i in range(25)]
+                L = [p for p in fine if abs(p[0] - self.mid(p[1])) < 25 and abs(p[1]) < 130 and (abs(p[0] - self.mid(p[1])) < self.r['half'] or self.behind(*p) < 0.55)]
+                far = [0]
+                for a, b in zip(L, L[1:]): far.append(far[-1] + math.dist(a, b))
+                at = lambda s: (float(np.interp(s, far, [p[0] for p in L])), float(np.interp(s, far, [p[1] for p in L])))
+                n = round(far[-1] / 0.62); step = far[-1] / n; P = [at(i * step) for i in range(n + 1)]
+                nx, nz = self.slope(*P[n // 2]); to = (nx * o, 0, nz * o)
+                for i, (a, b) in enumerate(zip(P, P[1:])):
+                    l = math.dist(a, b); u = ((b[0] - a[0]) / l, (b[1] - a[1]) / l)
+                    self.beam(a, b, 0.36, -0.42, 0.16, stone); self.beam(a, b, 0.32, 0.66, 0.8, light)
+                    if i: self.post(a, u, 0.15, 0.16, 0.66, light)
+                for p, q in ((P[0], P[1]), (P[-1], P[-2])): l = math.dist(p, q); self.post(p, ((q[0] - p[0]) / l, (q[1] - p[1]) / l), 0.72, -0.2, 1.0, stone, light)
+                for f in (1 / 3, 2 / 3): p = at(far[-1] * f); s = self.lean(p[1]); h = math.hypot(1, s); self.post(p, (s / h, 1 / h), 0.9, -2.3, -0.42, dark)
+
 def build(city):
     D = json.load(open(f'data/{city}.json', encoding='utf-8')); S = STYLE[city]; R = random.Random(7); m = D['map']; raw = f'tools/raw/{city}/'; wild = city in ALPINE; reach = 330 if wild else SEEN; D['trees'] = [t for t in D['trees'] if not t['name'].startswith('around_')]
     places = places_of(D); d = border(city, m, places); g = Mesh()
@@ -778,6 +854,7 @@ def build(city):
         return float((d[j, i] * (1 - u) + d[j, i + 1] * u) * (1 - v) + (d[j + 1, i] * (1 - u) + d[j + 1, i + 1] * u) * v)
     def slope(x, z):
         a, b = dist(x + 1.5, z) - dist(x - 1.5, z), dist(x, z + 1.5) - dist(x, z - 1.5); l = math.hypot(a, b) or 1; return a / l, b / l
+    quays = Quays(D['extras']['river'], dist, slope) if city == 'rome' else None
     keep = np.zeros((OUT, OUT), bool); laned = np.zeros((OUT, OUT), bool)
     # ---- the centre as it is: what stands there, and the farms and fields at its edge that make room for houses
     r = D['extras']['river']; bed = lambda x, z: r['x'] + r['amp'] * math.sin((z + r['phase']) * r['freq']) - x
@@ -819,6 +896,9 @@ def build(city):
             for t in v[lawn]: green.polygon([px(p[0], p[2]) for p in t], fill=255)
         if land and wild: what[(near > -14) & ~((lo > 0.015) & (hi < 0.2)) & ((v[:, :, 1].min(1) < -0.03) | (abs(np.array([bed(a, b) for a, b in mid[:, [0, 2]]])) < 9))] = 0      # its rough river bed: the channel goes on below
         if land and not wild: what[(near > -PAD[city] - 0.5) & ~((lo > 0.015) & (hi < 0.2)) & (abs(np.array([[bed(p[0], p[2]) for p in t] for t in v])).min(1) < r['half'] + 2.5)] = 0      # the rough banks behind the town: the quays go on below
+        if quays:                       # the last pieces of the town's quays: they are laid anew, in one line up to the avenue
+            off = abs(np.array([[bed(p[0], p[2]) for p in t] for t in v])); on = lambda z: any(z * way > min(q[0] * way for q in at.values()) - 0.3 for way, at in quays.ends)
+            what[(off.min(1) > r['half'] - 0.4) & (off.max(1) < r['half'] + 0.95) & (hi < 0.7) & np.array([on(z) for z in mid[:, 2]])] = 0
         if land and wild:               # and all the way to the junction, or the edges of two roads show; the plants still see the old piece as street
             w = np.array([p[:2] for q in D['traffic']['paths'] if str(q.get('b')).startswith('far') for p in q['pts']]); shown = what.copy()
             shown[road & (np.array([np.hypot(w[:, 0] - a, w[:, 1] - b).min() for a, b in mid[:, [0, 2]]]) < 5)] = 0; shown.tofile(f[:-4] + '.what')
@@ -943,16 +1023,28 @@ def build(city):
                 z = q_.uniform(-200, 200)
                 if outside_(z, 3): o, s_ = k * q_.uniform(0.6, 2.3), q_.uniform(0.35, 0.75); boulder(g, at_river(z, o, -0.95), s_, rgb(q_.choice(('#8f959d', '#7f8690', '#a1a7af'))), q_); wisp(z - s_ * 0.9, o, s_ * 1.6, s_ * 0.6, '#e6f7f4')
     else:
-        w_ = r['half']      # in Rome tools/river_bed.gd digs the channel further instead of this flat river
+        w_ = r['half']      # in Rome tools/river_bed.gd digs the channel instead of this flat river, and Quays builds its walls
         if city != 'rome': strip(river, -w_ - 3.2, w_ + 3.2, 0.0, rgb(S.get('shore', SHORE)), 0.5); strip(river, -w_, w_, 0.03, rgb(S.get('water', WATER)), 0.5)
         run = lambda z, o, y: (r['x'] + r['amp'] * math.sin((z + r['phase']) * r['freq']) + o, y, z)
-        for i in range(-300, 300, 2):           # the quays of the town go on as far as the avenue
+        for i in range(0 if quays else -300, 0 if quays else 300, 2):           # the quays of the town go on as far as the avenue
             if not -PAD[city] - 1.5 < dist(run(i + 1, 0, 0)[0], i + 1) < 2: continue
             for k in (-1, 1):
                 band = lambda o0, y0, o1, y1, c: g.quad(run(i, k * o0, y0), run(i + 2, k * o0, y0), run(i + 2, k * o1, y1), run(i, k * o1, y1), rgb(c))
                 up = 0.42 if dist(run(i + 1, k * w_, 0)[0], i + 1) < -1.6 else 0.02; band(w_ + 0.55, -0.02, w_ + 10, -0.02, S['ground']); band(w_ - 0.2, -2.2, w_, up, S['kerb']); band(w_, up, w_ + 0.45, up, '#fff6e0' if up > 0.1 else S['kerb']); band(w_ + 0.45, up, w_ + 0.55, -0.02, S['kerb'])
     along(river, 11.5 + max(0, r['half'] - 5), keep); crossing = keep.copy()
-    for a, b in zip(avenue, avenue[1:]):      # where the avenue crosses the river it is a bridge with a low wall on both sides
+    streets = []                               # Rome: the roads along the river, from the avenue into the haze
+    if quays:
+        quays.walls(rgb(S['kerb']), rgb('#fff6e0'), rgb(S['ground'])); quays.bridges(avenue, rgb(S['kerb']), rgb('#fff6e0'), rgb('#c9ae86'))
+        for way, at in quays.ends:
+            for k, (z0, z1, z2) in at.items():
+                u = -k * way; strip(quays.line(k, z0, z1), u * 0.3, u * 1.9, 0.05, rgb(S['kerb'])); far = way * 235
+                strip(quays.line(k, z2, far), u * 0.3, u * (quays.WALK + 0.1), 0.06, rgb(S['kerb']))
+                a = quays.until(z2 - way * 9, way, lambda z: dist(*quays.bank(k, z, quays.ROAD_AT)) > 5.2); streets.append((way, k, quays.line(k, a, far, quays.ROAD_AT)))
+        for way, k, pts in streets:
+            strip(pts, -ROAD[0], ROAD[0], 0.07, rgb(S['kerb'])); strip(pts, -ROAD[1], ROAD[1], 0.1, rgb(S['edge'])); strip(pts, -ROAD[2], ROAD[2], 0.124, rgb(S['tar'])); along(pts, 6.2, keep)
+            for i in range(5, len(pts) - 1, 3): strip(pts[i:i + 2], -0.065, 0.065, 0.14, rgb('#fff3d6'))
+            (a, b), l = pts[1:3], math.dist(pts[1], pts[2]); zebra(*pts[2], (b[0] - a[0]) / l, (b[1] - a[1]) / l, 1.9)
+    for a, b in [] if quays else zip(avenue, avenue[1:]):      # where the avenue crosses the river it is a bridge with a low wall on both sides
         x, z = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
         if abs(x - (r['x'] + r['amp'] * math.sin((z + r['phase']) * r['freq']))) < 11 and dist(x, z) < 8:
             nx, nz = slope(x, z)
@@ -973,7 +1065,7 @@ def build(city):
         j = min(range(len(avenue)), key=lambda j: math.dist(avenue[j], (x, z)))
         for k in (-2, 2): a, b, c = (avenue[(j + k + e) % len(avenue)] for e in (-1, 0, 1)); l = math.dist(a, c); zebra(*b, (c[0] - a[0]) / l, (c[1] - a[1]) / l, 2.6)
     for a, b in zip(avenue, avenue[1:] + avenue[:1]):      # the side that looks out of town is a wide walk with trees
-        if min(abs(bed(*a)), abs(bed(*b))) > 12: strip([a, b], *sorted((4.0 * out_, 6.1 * out_)), 0.06, rgb(S['kerb']))
+        if min(abs(bed(*a)), abs(bed(*b))) > 12 or quays and min(quays.behind(*a), quays.behind(*b)) > 5: strip([a, b], *sorted((4.0 * out_, 6.1 * out_)), 0.06, rgb(S['kerb']))
     for pts in roads:
         if wild: [strip([(2 * pts[0][0] - pts[1][0], 2 * pts[0][1] - pts[1][1])] + pts, -w, w, y, rgb(S[c]), -60) for w, y, c in ((ROAD[0], 0.09, 'kerb'), (ROAD[1], 0.1, 'edge'), (ROAD[2], 0.112, 'tar'))]      # the pavements of the town go on
         else: strip(pts, -2.9, 2.9, 0.07, rgb(S['kerb']), -0.5); strip(pts, -2, 2, 0.124, rgb(S['tar']), -0.5)
@@ -990,10 +1082,43 @@ def build(city):
         else: c = z0 + h * k; cuts.append(((x0, c), (x1, c), wide)); cut(x0, z0, x1, c, deep + 1); cut(x0, c, x1, z1, deep + 1)
     if not wild: cut(-460, -460, 460, 460, 0)
     cuts = [q for q in cuts if q[2] > 4 or min(dist(*bend(*q[0])), dist(*bend(*q[1])), dist(*bend((q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2))) < 45]     # far off the smallest lanes cannot be told apart
-    lanes = [([bend(a[0] + (b[0] - a[0]) * i / 40, a[1] + (b[1] - a[1]) * i / 40) for i in range(41)], w) for a, b, w in cuts]
+    lanes = [([bend(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n + 1)], w) for a, b, w in cuts for n in [max(8, round(math.dist(a, b) / 4)) if quays else 40]]
+    if quays:                                   # streets like those in town. The wide ones run into the avenue, all others end at a street
+        main_ = np.array([p for q in roads for p in q]); all_ = np.concatenate([main_, *(q for _, _, q in streets)]); mouths = []
+        def straight(q, i):                     # does it head for the town here?
+            a, b = q[max(0, i - 1)], q[min(len(q) - 1, i + 1)]; l = math.dist(a, b) or 1; n = slope(*q[i]); return abs((b[0] - a[0]) * n[0] + (b[1] - a[1]) * n[1]) / l
+        for q, w in lanes:
+            e = [dist(*p) for p in q]; ok = [20 < e_ < reach and quays.behind(*p) > 2 for p, e_ in zip(q, e)]
+            for i in range(1, len(q) - 1):      # where it leaves the blocks towards the town
+                if not ok[i] or ok[i - 1] and ok[i + 1] or e[i] > 27: continue
+                s = 1 if not ok[i + 1] else -1; j = i; more = []
+                while 0 <= j + s < len(q) and 5 < e[j + s] < e[j] and straight(q, j + s) > 0.55 and quays.behind(*q[j + s]) > 14: j += s; more.append(j)
+                if not more or e[j] > 10 or any(math.dist(q[j], p) < 17 for p in mouths) or np.hypot(main_[:, 0] - q[j][0], main_[:, 1] - q[j][1]).min() < 14: continue
+                mouths.append(q[j]); u = slope(*q[j]); q[j] = (q[j][0] - u[0] * (e[j] - 5.6), q[j][1] - u[1] * (e[j] - 5.6))
+                for i_ in more: ok[i_] = True
+                l = math.dist(q[j], q[j - s]); a, b = q[j], ((q[j - s][0] - q[j][0]) / l, (q[j - s][1] - q[j][1]) / l); strip([a, (a[0] + b[0] * 5, a[1] + b[1] * 5)], -w / 2 + 0.2, w / 2 - 0.2, 0.1, rgb(S['lane'] if w < 5 else S['tar']))     # over the walk of the avenue
+            onto = {}                           # an end in the middle of nowhere goes on to a street that lies ahead, if there is one
+            for i in range(1, len(q) - 1):
+                if not ok[i] or ok[i - 1] == ok[i + 1]: continue
+                s = 1 if not ok[i + 1] else -1; away = np.hypot(all_[:, 0] - q[i][0], all_[:, 1] - q[i][1])
+                if away.min() < 5 or e[i] > 60 or any(math.dist(q[i], p) < 1 for p in mouths): continue
+                l = math.dist(q[i], q[i - s]); ahead = ((all_[:, 0] - q[i][0]) * (q[i][0] - q[i - s][0]) + (all_[:, 1] - q[i][1]) * (q[i][1] - q[i - s][1])) / l / away
+                away[ahead < 0.75] = 99; b = int(away.argmin())
+                if away[b] < 24 and all(quays.behind(*[a_ + (b_ - a_) * f for a_, b_ in zip(q[i], all_[b])]) > 4 for f in (0.25, 0.5, 0.75, 1)): onto[i, s] = tuple(all_[b])
+            c = 0 if w < 4 else 1 if w < 5 else 2; run = []
+            for i in range(len(q) + 1):
+                if i < len(q) and ok[i]: run += [p for p in (onto.get((i, -1)), q[i], onto.get((i, 1))) if p]; continue
+                if len(run) > 1:
+                    near = [p for p in run if dist(*p) < 75]
+                    strip(near, -w / 2 - 0.6, w / 2 + 0.6, (-0.07, -0.05, -0.03)[c], rgb(S['kerb'])); strip(run, -w / 2 + 0.2, w / 2 - 0.2, (0.0, 0.025, 0.05)[c], rgb(S['lane'] if w < 5 else S['tar'])); along(run, w / 2 + 3, laned)
+                    if c == 2:
+                        for i_ in range(1, len(near) - 1, 2): strip(near[i_:i_ + 2], -0.065, 0.065, 0.066, rgb('#fff3d6'))
+                run = []
+        for p in mouths: mark(*p, 5, crossing)
+        lanes = []
     for q, w in lanes: strip(q, -w / 2, w / 2, -0.09 if w < 4 else -0.06 if w < 5 else -0.03, rgb(S['lane']) if w < 5 else rgb(S['tar']), 20); along([p for p in q if dist(*p) > 21], w / 2 + 3, laned)
     for i in range(0, len(avenue) - 1, 2):
-        if not taken(*avenue[i], keep): strip(avenue[i:i + 2], -0.08, 0.08, 0.13, rgb('#fff3d6'))
+        if not taken(*avenue[i], crossing if quays else keep) or quays and quays.behind(*avenue[i]) < 2.5: strip(avenue[i:i + 2], -0.08, 0.08, 0.13, rgb('#fff3d6'))
     # ---- houses: a front along the avenue, then the blocks
     homes = {}; trees = [[] for _ in D['trees']]; count = 0
     if wild:                                                        # houses of the town itself stand along its edge
@@ -1044,7 +1169,20 @@ def build(city):
             built.append((x, z)); home(x, z, math.atan2(nx, nz), w, (S['high'][0] + R.random() * (S['high'][1] - S['high'][0])) * 0.8, w * 0.88)
             q = Image.fromarray(busy); ImageDraw.Draw(q).polygon([px(x - nz * s * w / 2 + nx * t * w * 0.45, z + nx * s * w / 2 + nz * t * w * 0.45) for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))], fill=1); busy = np.array(q)
     near_built = lambda x, z: any(abs(x - p[0]) < 4.6 and abs(z - p[1]) < 4.6 for p in built)
-    front = [] if wild else ring(14.0); gone = 0; row = []
+    row = []; R2 = random.Random(11); bank_trees = []
+    for way, k, pts in streets:                 # houses that look over the road at the river, and trees along the wall
+        gone = 9; line = quays.line(k, pts[0][1], pts[-1][1], quays.ROAD_AT + 6.9, 0.5); turn = 0
+        for a, b in zip(line, line[1:]):
+            gone += math.dist(a, b)
+            if gone < 6.8 or not 11.5 < dist(*b) < SEEN - 8 or quays.behind(*b) < 12.6 or np.hypot(main_[:, 0] - b[0], main_[:, 1] - b[1]).min() < 7.5 or taken(*b, laned) or any(math.dist(b, p) < 6.6 for p in row): continue
+            gone = 0; l = math.dist(a, b); s = quays.lean(b[1]); h = math.hypot(1, s)
+            home(*b, math.atan2(-k / h, k * s / h), 6.5 + R2.random() * 0.4, S['high'][0] + R2.random() * (S['high'][1] - S['high'][0]), 6 + R2.random() * 0.5); row.append(b)
+        gone = 3; line = quays.line(k, quays.ends[way > 0][1][k][2], pts[-1][1], 1.95, 0.5)
+        for a, b in zip(line, line[1:]):
+            gone += math.dist(a, b)
+            if gone < 5 or not 10.5 < dist(*b) < 85: continue
+            gone = 0; turn += 1; bank_trees.append((b, turn % 2 == 0))
+    front = [] if wild else ring(14.0); gone = 0
     for a, b in zip(front, front[1:]):
         gone += math.dist(a, b)
         if gone < 6.7: continue
@@ -1077,6 +1215,7 @@ def build(city):
             a, b, c, f = at(u - du / 2, v), at(u + du / 2, v), at(u, v - dv / 2), at(u, v + dv / 2)
             home(x, z, -math.atan2(b[1] - a[1], b[0] - a[0]), math.dist(a, b) * 0.97, S['high'][0] + R.random() * (S['high'][1] - S['high'][0]), math.dist(c, f) * (0.85 + R.random() * 0.12))
     if not wild:
+        posts = []
         def planted(x, z, s, y=0.075): tree(x, z, s); flat(x, z, 0.85, y, S['grass'])
         gone = 0
         for a, b in zip(avenue, avenue[1:]):    # the trees of the avenue
@@ -1091,10 +1230,23 @@ def build(city):
                 if gone < 7 or not 13 < e < 75: continue
                 p = (b[0] - (b[1] - a[1]) / l * 4.1 * side, b[1] + (b[0] - a[0]) / l * 4.1 * side); side = -side
                 if np.hypot(spots[:, 0] - p[0], spots[:, 1] - p[1]).min() > 5 and not taken(*p, laned) and abs(bed(*p)) > 9: gone = 0; planted(*p, 0.6, -0.04)
+        if quays:                               # gardens where the outer quarters are still bare
+            spots = np.array([(q[i], q[i + 1]) for q in homes.values() for i in range(0, len(q), 7)]); made = []
+            for _ in range(5000):
+                x, z = R2.uniform(-190, 190), R2.uniform(-165, 165); e = dist(x, z); size = R2.uniform(1.7, 3.6)
+                if not 9 + size < e < 80 or np.hypot(spots[:, 0] - x, spots[:, 1] - z).min() < 4.9 + size or any(math.dist((x, z), p[:2]) < size + p[2] + 1 for p in made): continue
+                if any(taken(x + size * a, z + size * b, k_) for k_ in (keep, laned) for a in (-1, 0, 1) for b in (-1, 0, 1)): continue
+                made.append((x, z, size)); P = [(x + math.cos(i * 0.785) * size * s_, z + math.sin(i * 0.785) * size * s_) for i in range(8) for s_ in [R2.uniform(0.85, 1.1)]]
+                for i in range(1, 7): g.tri(*[(p[0], -0.04, p[1]) for p in (P[0], P[i], P[i + 1])], rgb(S['grass']))
+                for i in range(1 if size < 2.4 else 3): a = i * 2.1 + x; tree(x + math.cos(a) * size * 0.55 * (size > 2.4), z + math.sin(a) * size * 0.55 * (size > 2.4), 0.75)
+        for p, lamp in bank_trees:
+            if lamp: posts.append(p)
+            else: planted(*p, 0.85)
         n = 0; open_spots = [(x + R.uniform(-1, 1), z + R.uniform(-1, 1)) for x in range(-150, 151, 5) for z in range(-150, 151, 5)]; R.shuffle(open_spots)
         for x, z in open_spots:                 # and on what is still empty between the last houses and the avenue
             if n < 45 and -BAND[city] - 8 < dist(x, z) < -2 and not any(taken(x + a, z + b, busy) for a in (-1.8, 0, 1.8) for b in (-1.8, 0, 1.8)) and (not len(groves) or np.hypot(groves[:, 0] - x, groves[:, 1] - z).min() > 4): n += 1; planted(x, z, 0.8, 0.05)
     g.outward(np.array([0, -1e6, 0]))
+    if quays: g.v += quays.m.v                  # its walls know already where they look
     if wild:
         solid = {(round(p[0]), round(p[1])): (p[0], p[1], 4.4) for q in D['traffic']['paths'] for p in q['pts']}; solid.update({(round(x), round(z)): (x, z, 4.4) for q in roads for x, z in q}); solid.update({(round(x), round(z)): (x, z, 6.5) for x, z in river})
         for name in glob.glob(raw + 'static*.bin'):          # the houses at the foot of the mountain
@@ -1137,6 +1289,9 @@ def build(city):
     # ---- trees and lamps: those of the centre, and new ones out here
     for t, more in zip(D['trees'], trees): a = t['at']; t['at'] = [v for i in range(0, len(a), 16) if dist(a[i + 12], a[i + 14]) < -2.2 and not (wild and abs(a[i + 12] - D['transit'][0]['line']['x']) < 5) and not (wild and (lambda q: -30 < q[0] < 21 and -6 < q[1] < 84)(ski(a[i + 12], a[i + 14]))) and not near_built(a[i + 12], a[i + 14]) and not (wild and buried(a[i + 12], a[i + 14])) for v in a[i:i + 16]] + more
     D['halos'] = [h for h in D['halos'] if dist(h[0], h[2]) < 0]
+    def post(x, z):
+        for a_, b_, c_ in (((-.07, -.1, -.07), (.07, 2.6, .07), '#2b3350'), ((-.17, 2.6, -.17), (.17, 2.95, .17), '#ffe9b0'), ((-.23, 2.95, -.23), (.23, 3.06, .23), '#2b3350')): g.v.extend(box(a_, b_, rgb(c_), at=(x, 0, z)))
+    for x, z in posts if quays else []: k = 1 - dist(x, z) / 110; D['halos'].append([round(v, 3) for v in (x, 2.8, z, k, 0.462 * k, 0.112 * k, 3.0)]); post(x, z)
     for pts, o in [(avenue, -3.2 * out_)] + [(q, 2.6) for q in roads]:
         gone = 0
         for a, b in zip(pts, pts[1:]):
@@ -1145,8 +1300,7 @@ def build(city):
             if pts is avenue and taken(b[0], b[1], crossing) and abs(bed(*b)) > 12: continue      # not where streets meet
             gone = 0; l = math.dist(a, b); k = 1 - e / 110; D['halos'].append([round(v, 3) for v in (b[0] - (b[1] - a[1]) / l * o, 2.8, b[1] + (b[0] - a[0]) / l * o, k, 0.462 * k, 0.112 * k, 3.0)])
             if wild or e < 45:                      # the post that carries it
-                x, _, z = D['halos'][-1][:3]
-                for a_, b_, c_ in (((-.07, -.1, -.07), (.07, 2.6, .07), '#2b3350'), ((-.17, 2.6, -.17), (.17, 2.95, .17), '#ffe9b0'), ((-.23, 2.95, -.23), (.23, 3.06, .23), '#2b3350')): g.v.extend(box(a_, b_, rgb(c_), at=(x, 0, z)))
+                x, _, z = D['halos'][-1][:3]; post(x, z)
     g.save(raw + 'around_ground.bin')
     if wild:                                    # how high the land and the roofs are, in squares of 6 metres: the camera stays above them (_place_camera in scripts/main.gd)
         S_, N_ = 6, 67; land_, tops_ = np.zeros((N_, N_)), np.zeros((N_, N_))

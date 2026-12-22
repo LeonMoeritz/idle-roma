@@ -8,7 +8,7 @@ tools/export.js runs in that page and sends exact meshes, streets, walking maps 
 2. In the page: load tools/export.js, then `await exportCity('rome')` (and paris, kyoto, cairo; then `await exportShared()`).
 3. `python tools/queues.py <city>` (waiting lines), `godot --headless --path . --script res://models/_r.gd -- <city>` (a copy of tools/routes.gd: every walking way), `python tools/queues.py join <city>`; then tools/plots.py and tools/outskirts.py. All of them once per export, in this order; cities can run side by side.
 4. `godot --headless --path . --script res://models/_b.gd` (a copy of tools/build_models.gd, with tools/clean_models.gd copied to models/_c.gd beside it) turns tools/raw into models/.
-   Rome only: then `res://models/_q.gd` (a copy of tools/river_bed.gd) lets the walled river run on behind the avenue, into the haze.
+   Rome only: then `res://models/_q.gd` (a copy of tools/river_bed.gd) digs the channel of the walled river on behind the avenue, into the haze. Its quays and the bridges of the avenue are made by `Quays` in tools/outskirts.py.
 5. `godot --headless --path . --script res://models/_t.gd` (a copy of tools/tile_models.gd) cuts each city's still meshes into 32 m tiles: models/<city>/town.scn. Without it the game falls back to the static*.res files, which are drawn whole.
 
 Files per city: data/<city>.json, data/<city>_walk.bin, models/<city>/*.res, icons/<city>_<site>_<stage>.png.
@@ -56,6 +56,7 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - Paris is built from connected blocks as well (`PARIS_BLOCKS` in paris.js, the zinc roofs are in blocks.js).
 - Lamps keep 3 m from traffic lights and never stand in the river. The quays go on from the edge of town to the avenue (tools/outskirts.py), otherwise the rough banks of the open country show.
 - The edge of town (tools/outskirts.py): the ring avenue is a boulevard with lamps, trees on its outer walk and crossings where the streets out of town meet it. Streets up to it have the widths and colours of the town (`ROAD`, `tar`, `edge` in `STYLE`; keep them equal to tools/web/js). Houses close to it take the roof colours of the town (`near`). The haze starts 8 to 16 m behind the border, not at it, otherwise the colours jump from one side of the avenue to the other.
+- Rome's river (`Quays` in tools/outskirts.py): from the last bridges of the town on, walls, walks and the roads along the water follow the banks themselves and end exactly where the avenue begins. Never lay them in steps of whole metres: that left gaps and loose blocks. Streets of Rome's outer quarters end at another street or run into the avenue, never in the open or in the water.
 - No lines in the paving: the user took them for shadows. Only the squares around the sights stay.
 - Bad Gastein: `infill()` in tools/plots.py fills open meadow in the town with houses and cafes (`MORE`), streets and railway first; flower beds and bushes make room as a whole (`static*.gone`). Outside, the river and the pavements must match those in town (colours, glow, number of rocks).
 - Racing cyclists (scripts/racers.gd): one vehicle for the traffic, so they keep to every rule; three riders on the lane behind each other. By daylight only.
