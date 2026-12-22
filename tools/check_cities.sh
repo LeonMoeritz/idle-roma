@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Lets every city run for a while without a screen. Fails on script errors, and on what must never happen
-# (see `faults` in scripts/main.gd): cars that give up, people cutting through a waiting line, trains hitting somebody.
+# (see `faults` in scripts/dev/simulation.gd): cars that give up, people cutting through a waiting line, trains hitting somebody.
 # Run from the root of the repo, after `godot --headless --path . --import`:
 #   tools/check_cities.sh [seconds in the city, 120 if left out]
 # GODOT=/path/to/godot if it is not called "godot".

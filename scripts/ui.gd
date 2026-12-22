@@ -15,7 +15,7 @@ const PANELS := {
 	"away": preload("res://scripts/ui/panels/away_panel.gd"),
 }
 
-var main: Node3D
+var main: Main
 var root := Control.new()
 var labels := Control.new()
 var w := {}                        # widgets of the bars that change, by name
@@ -96,7 +96,7 @@ func sound(note: String) -> void:
 func open_title() -> void:
 	bars = 0.0
 	seen = 0.0
-	main.title_view(true)
+	main.camera.title_view(true)
 	title = Title.new()
 	title.ui = self
 	title.play.connect(_leave_title)
@@ -107,7 +107,7 @@ func _leave_title() -> void:
 	Game.started = true
 	Game.w.seen = true
 	sound("stage")
-	main.title_view(false)
+	main.camera.title_view(false)
 	if Game.away > 0: show_panel("away")
 	Game.save()
 
@@ -339,7 +339,7 @@ func layout() -> void:
 	# frame rate top left; under the bar where a phone leaves no room beside it
 	w.fps.position = Vector2(a.position.x + 10, top if w.top.position.x > a.position.x + 120 else under)
 	if w.party.visible and w.fps.position.y == under: w.fps.position.y = under + w.party.size.y + 6
-	var s: Vector2 = main.size()
+	var s: Vector2 = main.camera.size()
 	var narrow := s.x < 900
 	var low := maxf(8, s.y - a.end.y)   # room the home bar needs
 	# bottom bar: buttons share a phone's width, and on a wide screen it stays clear of the side panel
@@ -366,8 +366,8 @@ func layout() -> void:
 	if alone: sheet.position = a.position + (a.size - sheet.size) / 2
 	w.scroll.scroll_vertical = roundi(sheet_pos)
 	# centre the attraction in what the panel leaves free
-	main.aim.side = 0.0 if narrow or alone else 212.0
-	main.aim.lift = maxf(0, (s.y / 2 - (80 + sheet.position.y) / 2) / s.y * 2 * tan(main.fov() / 2) / sin(main.tilt)) if narrow and not alone else 0.0
+	main.camera.aim.side = 0.0 if narrow or alone else 212.0
+	main.camera.aim.lift = maxf(0, (s.y / 2 - (80 + sheet.position.y) / 2) / s.y * 2 * tan(main.camera.fov() / 2) / sin(main.camera.tilt)) if narrow and not alone else 0.0
 
 # ---- labels over the attractions ----
 func _make_tag(id: String) -> void:
@@ -475,13 +475,13 @@ func tap_site(id: String) -> void:
 func open_transit(id: String) -> void:
 	sound("tap")
 	tab = "projects" if Game.transit_info(id).kind == "falls" else "transit"
-	main.focus_transit(id)
+	main.camera.focus_transit(id)
 	show_panel("projects")
 
 func _put(node: Control, at: Vector3, anchor: Vector2) -> bool:
-	var ok: bool = not main.eye.is_position_behind(at)
-	var p: Vector2 = main.eye.unproject_position(at)
-	var s: Vector2 = main.size()
+	var ok: bool = not main.camera.eye.is_position_behind(at)
+	var p: Vector2 = main.camera.eye.unproject_position(at)
+	var s: Vector2 = main.camera.size()
 	ok = ok and p.x > -80 and p.x < s.x + 80 and p.y > -40 and p.y < s.y + 60
 	node.visible = ok
 	node.reset_size()
@@ -499,7 +499,7 @@ func update(dt: float) -> void:
 	_sheet_glide(dt)
 	_fade_bars(dt)
 	seen = move_toward(seen, 0.0 if title else 1.0, dt * 2)
-	labels.modulate.a = (1 - smoothstep(FADE.x, FADE.y, main.cam.dist)) * seen
+	labels.modulate.a = (1 - smoothstep(FADE.x, FADE.y, main.camera.now.dist)) * seen
 	labels.visible = labels.modulate.a > 0.01 and not main.globe.on
 	every -= dt
 	if every < 0:
@@ -507,7 +507,7 @@ func update(dt: float) -> void:
 		rounds += 1
 		refresh(rounds % 5 == 0)
 		tidy = true
-	if main.cam_moved or tidy: _place_labels()
+	if main.camera.moved or tidy: _place_labels()
 	tidy = false
 	for f in floats:
 		f.t += dt
@@ -540,15 +540,15 @@ func _talk(dt: float) -> void:
 			b.next = 14 + randf() * 14
 		if not b.p and b.next <= 0:
 			b.next = 1.0
-			if main.cam.dist > 95: continue
-			var s: Vector2 = main.size()
+			if main.camera.now.dist > 95: continue
+			var s: Vector2 = main.camera.size()
 			var taken := []
 			for id in tags: taken.append(tags[id].node.get_rect().grow_individual(90, 40, 90, 40))
 			for id in hubs: taken.append(hubs[id].node.get_rect().grow_individual(90, 40, 90, 40))
 			for o in bubbles: if o.p: taken.append(o.node.get_rect().grow_individual(110, 60, 110, 60))
 			var who: Array = main.people.list.filter(func(q):
 				if q.kind != "" or q.state not in ["look", "queue", "guide"]: return false
-				var at: Vector2 = main.eye.unproject_position(q.pos + Vector3.UP * 1.75 * q.size)
+				var at: Vector2 = main.camera.eye.unproject_position(q.pos + Vector3.UP * 1.75 * q.size)
 				return at.x > s.x * 0.15 and at.x < s.x * 0.8 and at.y > s.y * 0.2 and at.y < s.y * 0.7 and not taken.any(func(r): return r.has_point(at)))
 			if who.is_empty(): continue
 			b.p = who.pick_random()
@@ -579,7 +579,7 @@ func open(id: String) -> void:
 	sound("tap")
 	land = id
 	main.select(id)
-	main.focus(id)
+	main.camera.focus(id)
 	show_panel("land")
 
 func close() -> void:
@@ -592,8 +592,8 @@ func close() -> void:
 	if sheet: sheet.queue_free()
 	sheet = null
 	current = null
-	main.aim.side = 0.0
-	main.aim.lift = 0.0
+	main.camera.aim.side = 0.0
+	main.camera.aim.lift = 0.0
 	layout.call_deferred()
 
 func show_panel(m: String) -> void:

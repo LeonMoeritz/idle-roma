@@ -4,7 +4,7 @@ class_name UiPanel extends UiKit
 ## A panel is built anew whenever something big changes, so it keeps nothing but its widgets. What has to last is in ui.gd.
 
 var ui: GameUI
-var main: Node3D
+var main: Main
 var w := {}                 # widgets that change, by name
 var prices: Array = []      # [button, price, is it in gems?] of every price button
 
