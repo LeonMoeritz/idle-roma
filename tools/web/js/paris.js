@@ -266,7 +266,7 @@ const PARIS_BLOCKS = {
   roofs: [['#8294ac', '#7787a0'], ['#6f809b', '#66768f'], ['#93a1b4', '#8896aa'], ['#8a90a8', '#7f859d']], mansard: true, floors: [3, 3, 4], court: '#e6dac3', flat: 0
 };
 const PARIS_THEME = {
-  calm: { course: '#cbbda2', joint: '#d8ccb3', trim: '#faf3e4', square: '#c9bba8' }, spots: PARIS_SPOTS, water: ['#3f8fa8', '#4a9bb3', '#58a9bf', '#a2d3dc', '#e6f4f3'],
+  calm: { trim: '#faf3e4', square: '#c9bba8' }, spots: PARIS_SPOTS, water: ['#3f8fa8', '#4a9bb3', '#58a9bf', '#a2d3dc', '#e6f4f3'],
   grass: '#94ca55', blobs: ['#a4d662', '#83bb48'], pave: '#e6dac3', stones: ['#f2e9d6', '#d5c7ac', '#ebe0ca'], walk: '#f3ead8', slabs: ['#e2d6bf', '#fcf6e9'], kerb: '#bdb29d', tar: '#8b909e', setts: ['#828796', '#979ca9'], bank: '#e0cfae', wall: '#f4e9d2', flowers: [PA.rouge, '#ffffff', '#6f8fe8', C.pink],
   blocks: PARIS_BLOCKS, floors: (R, town) => town && R() < 0.65 ? 3 : 2, houseMax: 96,
   house(k, R, w, d, fl) {

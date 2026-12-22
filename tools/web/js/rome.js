@@ -162,7 +162,7 @@ const ROME_SPOTS = [
 ];
 const ROME_OLIVE = (k, x, z, s) => { k.cyl(x, 0.1, z, 0.09 * s, 0.16 * s, 0.9 * s, 5, '#8a7358'); k.wave(0.02, () => { k.ball(x, 1.35 * s, z, 0.75 * s, '#9db27a', { detail: 0, sy: 0.8 }); k.ball(x + 0.35 * s, 1.1 * s, z + 0.2 * s, 0.5 * s, '#8aa268', { detail: 0, sy: 0.8 }); }); };
 const ROME_THEME = {
-  calm: { course: '#cfb188', joint: '#dcc193', trim: '#f8ecd2', square: '#d0ad90' }, spots: ROME_SPOTS, water: ['#2f9fa6', '#39abb0', '#46b7ba', '#86d3cd', '#e2f6ef'],
+  calm: { trim: '#f8ecd2', square: '#d0ad90' }, spots: ROME_SPOTS, water: ['#2f9fa6', '#39abb0', '#46b7ba', '#86d3cd', '#e2f6ef'],
   grass: '#91c64d', blobs: ['#9dcf57', '#84ba45', '#a8d362'], pave: C.pave, stones: ['#f6e2ba', '#dfc492', '#f1dab0'], walk: '#f6e8ca', slabs: ['#ead6b0', '#fdf3dd'], kerb: '#c9ae86', tar: '#958d92', setts: ['#8d858a', '#9b9397'], bank: C.trav, wall: C.travLight,
   floors: (R, town) => town && R() < 0.55 ? 3 : 2, houseMax: 92,
   house(k, R, w0, d, fl) {
