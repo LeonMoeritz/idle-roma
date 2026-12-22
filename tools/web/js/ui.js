@@ -170,7 +170,7 @@ const UI = {
       <button class="line" data-do="cities" ${Game.w.openAll ? 'disabled' : ''}><span>${Game.w.openAll ? 'Every city is open' : 'Open every city'}</span></button>
       <button class="line danger" data-do="reset"><span>${this.sure ? 'Tap again to erase all progress' : 'Start over'}</span></button><div class="host"><claude-share></claude-share><claude-comment></claude-comment></div>`;
   },
-  p_away() { return `<div class="party">${icon('temple')}<p>You were away for <b>${fmtTime(Game.away.t)}</b>. The ticket booths kept working at half pace.</p></div><p class="left">${cashHtml('ac', '+' + fmt(Game.away.coins))}</p><button class="buy" data-do="close"><span>Back to ${CITY.name}</span></button>`; },
+  p_away() { return `<div class="party">${icon('temple')}<p>You were away for <b>${fmtTime(Game.away.t)}</b>. The ticket booths kept working at a much slower pace.</p></div><p class="left">${cashHtml('ac', '+' + fmt(Game.away.coins))}</p><button class="buy" data-do="close"><span>Back to ${CITY.name}</span></button>`; },
   away() { this.show('away'); },
 
   /* ---- five times a second ---- */
