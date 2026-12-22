@@ -27,7 +27,7 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - Shadows in web builds come from `scripts/sunlight.gd`, not from the DirectionalLight3D (it is hidden there): one picture from
   the sun of what stands still, taken again only when the view or a building changes, and one per frame of what moves. New
   things that move and throw a shadow need `Sunlight.moves(node)` before they are added; new cameras must leave out its two layers.
-- Touch: everything measured on the ground plane (main.gd ground()), never in screen pixels.
+- Touch: everything measured on the ground plane (camera_rig.gd `ground()`), never in screen pixels.
 
 ## Godot-only rules
 - Stars: a sight has 0 stars when it opens and earns one at levels 10, 25, 50, 100 and 200 (game.gd STAR_LEVELS). Looks still change at the web's stage levels.

@@ -39,7 +39,7 @@ class Train:
 	var state := "gone"             # gone, in, wait, out
 	var t := 0.0
 
-var main: Node3D
+var main: Main
 var mat: Material
 var places := {}
 var trains: Array[Train] = []
@@ -206,7 +206,7 @@ func shut(x: float, z: float) -> bool:
 	for c in closed: if closed[c] and absf(z - c) < 9: return true
 	return false
 
-## Is something of this size in the way of a train right now? (only for the test in main.gd)
+## Is something of this size in the way of a train right now? (only for the test in dev/simulation.gd)
 func under_train(x: float, z: float, half: float) -> bool:
 	for q in runs:
 		var f := _front(q, q.t)
@@ -291,6 +291,6 @@ func _fly(p: Place, dt: float) -> void:
 			pitch = -0.26 * smoothstep(0, 0.2, u)
 		_: at = (q[1] as Vector3).lerp(q[2], turn)
 	var pos := p.tr * (at + Vector3(0, 0.12, 0))
-	var s := maxf(0.001, smoothstep(0.33, 0.56, pos.distance_to(main.eye.position) / main.cam.dist)) if at.y > 3 else 1.0   # never right in front of the camera
+	var s := maxf(0.001, smoothstep(0.33, 0.56, pos.distance_to(main.camera.eye.position) / main.camera.now.dist)) if at.y > 3 else 1.0   # never right in front of the camera
 	plane.transform = Transform3D(Basis(Vector3.UP, p.d.ry + lerpf(q[3], q[4], turn)) * Basis(Vector3.RIGHT, pitch) * Basis.from_scale(Vector3.ONE * s), pos)
 	plane.visible = s > 0.01

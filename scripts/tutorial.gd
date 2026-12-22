@@ -23,7 +23,7 @@ const PARTS := 9
 const FIRST_COINS := 10.0      # at least so much lies in the fountain for the first tap
 
 var ui: GameUI
-var main: Node3D
+var main: Main
 var id := ""                   # the sight it is about: the first one of the city
 var n := 0
 var card: PanelContainer
@@ -74,7 +74,7 @@ func go(to: int) -> void:
 		return
 	n = to
 	Game.w.tutorial = n
-	main.touches.clear()
+	main.input.touches.clear()
 	var s := _step()
 	if s.has("panel"):
 		if s.panel == "land":
@@ -83,11 +83,11 @@ func go(to: int) -> void:
 	elif ui.sheet: ui.close()
 	match s.kind:
 		"look":
-			was = main.aim.duplicate()
+			was = main.camera.aim.duplicate()
 			looked = 0.0
 			moved = 0.0
 		"sight":
-			main.focus(id)
+			main.camera.focus(id)
 			if Game.is_fountain(id) and not Game.guides.has(id): Game.s.pots[id] = maxf(Game.pot(id), FIRST_COINS)
 		"upgrade": if ui.buy != "1":
 			ui.buy = "1"
@@ -168,9 +168,9 @@ func update(dt: float) -> void:
 	var s := _step()
 	match s.kind:
 		"look":
-			var step := Vector2(main.aim.x - was.x, main.aim.z - was.z).length() + absf(main.aim.dist - was.dist) + absf(main.aim.az - was.az) * 20
+			var step := Vector2(main.camera.aim.x - was.x, main.camera.aim.z - was.z).length() + absf(main.camera.aim.dist - was.dist) + absf(main.camera.aim.az - was.az) * 20
 			moved += step
-			was = main.aim.duplicate()
+			was = main.camera.aim.duplicate()
 			looked = looked + dt if moved > 2 and step < 0.01 else 0.0     # once the map has come to rest again
 			if looked > 0.7: go(n + 1)
 		"sight": if ui.land == id: go(n + 1)
@@ -203,7 +203,7 @@ func _spot(at: String) -> Rect2:
 func _sight() -> Rect2:
 	var r: Rect2 = ui.tags[id].node.get_rect()
 	var v: Dictionary = Game.site(id)
-	var p: Vector2 = main.eye.unproject_position(Vector3(v.x, 0.5, v.z))
+	var p: Vector2 = main.camera.eye.unproject_position(Vector3(v.x, 0.5, v.z))
 	return r.merge(Rect2(p, Vector2.ZERO).grow(46)).grow(6)
 
 ## Scroll something in the open panel into sight.

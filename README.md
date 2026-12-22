@@ -28,8 +28,9 @@ godot --path .
 
 | Ordner | Inhalt |
 | --- | --- |
-| `scripts/` | Das ganze Spiel in GDScript (`main.gd` Szene und Kamera, `game.gd` Regeln und Spielstand, `ui.gd` Leisten und Rahmen der Menüs, …) |
+| `scripts/` | Das ganze Spiel in GDScript (`main.gd` Szene und Ablauf, `camera_rig.gd` Kamera, `map_input.gd` Finger und Maus, `game.gd` Regeln und Spielstand, `ui.gd` Leisten und Rahmen der Menüs, …) |
 | `scripts/ui/` | Inhalt der Menüs: ein Menü je Datei in `panels/`, Weltkarte (`world_menu.gd`), Bausteine wie Knöpfe und Zeilen (`ui_kit.gd`), Töne (`sounds.gd`) |
+| `scripts/dev/` | Nur zum Prüfen: Bilder (`pictures.gd`) und Simulation (`simulation.gd`) |
 | `shaders/` | Low-Poly-Shader, Halos, Lichtstrahlen |
 | `data/` | Städte als JSON plus Laufkarten (`*_walk.bin`) – **erzeugt**, nicht von Hand ändern |
 | `models/` | Meshes je Stadt (`*.res`) – **erzeugt** |
@@ -50,7 +51,7 @@ Das Spiel kann ohne Bedienung Screenshots machen, z. B.:
 ```bash
 godot --path . -- shot=check.png hour=12 look=4 open=trevi run=20
 ```
-Weitere Schalter stehen in `scripts/main.gd` (`_read_args`).
+Weitere Schalter stehen in `scripts/dev/pictures.gd` (`read_args`).
 
 ## Städte prüfen
 
