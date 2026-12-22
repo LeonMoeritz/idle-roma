@@ -139,16 +139,22 @@ static func press(content: Control, height: int, color: Color, edge: Color, acti
 	b.pressed.connect(func(): if Time.get_ticks_msec() > blocked_until: action.call())   # not at the end of a swipe
 	return b
 
-static func choice(list: Array, on: String, pick: Callable) -> Control:
+static func choice(list: Array, on: String, pick: Callable, height := 36) -> Control:
 	var r := row(4, [])
 	for q in list:
 		var l := label(q[1], 14, RED2 if q[0] == on else INK)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var c := Color.WHITE if q[0] == on else Color("#ecd5aa")
-		var b := press(wide(l), 36, c, c, pick.bind(q[0]), 10, 2)
+		var b := press(wide(l), height, c, c, pick.bind(q[0]), 10, 2)
 		b.size_flags_stretch_ratio = 1
 		r.add_child(wide(b))
 	return panel(Color("#ecd5aa"), 14, 4, 4, [r])
+
+## Text on one line that ends in "…" where there is no more room.
+static func line(l: Label) -> Label:
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.clip_text = true
+	return wide(l)
 
 static func text_button(t: String, action: Callable, color := Color("#f6dfb4")) -> Button: return press(label(t, 15), 46, color, color, action)
 

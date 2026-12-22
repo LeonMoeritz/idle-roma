@@ -25,3 +25,13 @@ func price_button(n: String, price: float, action: Callable, gems := false) -> B
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	prices.append([b, price, gems])
 	return b
+
+## How many levels one tap on an upgrade button buys. The same choice counts in every panel.
+func steps_choice() -> Control:
+	var c := choice([["1", Game.t("x1")], ["10", Game.t("x10")], ["max", Game.t("Max")]], ui.buy, func(v):
+		ui.buy = v
+		ui.sound("tap")
+		ui.render(), 28)
+	c.custom_minimum_size.x = 126
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return c
