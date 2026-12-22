@@ -137,13 +137,13 @@ function buildGiza(k, s, out) {
 const CAIRO_SITES = onLadder([
   { id: 'sphinx', name: 'Great Sphinx', the: 'the Great Sphinx', build: buildSphinx, x: 6, z: -22, w: 17, d: 15, ry: 0.6, gate: [0, 7.5], q: [0, 1], exit: 4.4, road: 'sphinx', glow: '#ffb566', guideName: 'Amira', fact: 'Nobody will say what happened to the nose.',
     spot: (s, r) => { const d = r() < 0.5 ? -1 : 1; return r() < 0.5 ? [d * (2.3 + r() * 1.2), 0.14, 2.6 + r() * 2.8] : [d * (2.4 + r() * 3.2), 0.14, 4 + r() * 1.4]; }, look: [0, 1] },
-  { id: 'khan', name: 'Khan el-Khalili', the: 'Khan el-Khalili', build: buildKhan, x: 63, z: -19, w: 17, d: 14, ry: -0.3, gate: [0, 7], q: [0, 1], exit: 4.6, road: 'khan', glow: '#ffb45a', hours: [9, 24], guideName: 'Karim', fact: 'The first price is a conversation starter.',
+  { id: 'khan', name: 'Khan el-Khalili', the: 'Khan el-Khalili', build: buildKhan, x: 63, z: -19, w: 17, d: 14, ry: -0.3, gate: [0, 7], q: [0, 1], exit: 4.6, road: 'khan', glow: '#ffb45a', guideName: 'Karim', fact: 'The first price is a conversation starter.',
     spot: (s, r) => [(r() - 0.5) * (s >= 4 ? 6 : 8), 0.14, 0.6 + r() * 4], look: [0, -3] },
-  { id: 'simbel', name: 'Abu Simbel', the: 'Abu Simbel', build: buildSimbel, x: -44, z: 28, w: 21, d: 15, ry: 0.3, gate: [0, 7.5], q: [0, 1], exit: 4.6, road: 'simbel', glow: '#ffbe74', hours: [6, 18], guideName: 'Nadia', fact: 'Moved uphill, block by block, to stay dry.',
+  { id: 'simbel', name: 'Abu Simbel', the: 'Abu Simbel', build: buildSimbel, x: -44, z: 28, w: 21, d: 15, ry: 0.3, gate: [0, 7.5], q: [0, 1], exit: 4.6, road: 'simbel', glow: '#ffbe74', hours: [5, 22], guideName: 'Nadia', fact: 'Moved uphill, block by block, to stay dry.',
     spot: (s, r) => [(r() - 0.5) * 11, 0.14, 2.7 + r() * 3], look: [0, 0] },
-  { id: 'citadel', name: 'Saladin Citadel', the: 'the Saladin Citadel', build: buildCitadel, x: 4, z: 30, w: 21, d: 19, ry: 0.35, gate: [0, 9.5], q: [0, 1], exit: 4.6, road: 'citadel', glow: '#ffdaa4', hours: [8, 18], guideName: 'Youssef', fact: 'The best sunset in the city, guards included.',
+  { id: 'citadel', name: 'Saladin Citadel', the: 'the Saladin Citadel', build: buildCitadel, x: 4, z: 30, w: 21, d: 19, ry: 0.35, gate: [0, 9.5], q: [0, 1], exit: 4.6, road: 'citadel', glow: '#ffdaa4', hours: [7, 24], guideName: 'Youssef', fact: 'The best sunset in the city, guards included.',
     spot: (s, r) => r() < 0.7 ? [(r() - 0.5) * 9, 0.14, 6 + r() * 2.2] : [(r() - 0.5) * 9, 0.14, 1.8 + r() * 1.4], look: [0, 0] },
-  { id: 'giza', name: 'Great Pyramids', the: 'the Great Pyramids', build: buildGiza, x: -38, z: -26, w: 33, d: 27, ry: 0.45, gate: [0, 13.5], q: [0, 1], exit: 5, road: 'giza', glow: '#ffad58', hours: [8, 20], guideName: 'Layla', fact: 'Two million blocks, and not one instruction sheet.',
+  { id: 'giza', name: 'Great Pyramids', the: 'the Great Pyramids', build: buildGiza, x: -38, z: -26, w: 33, d: 27, ry: 0.45, gate: [0, 13.5], q: [0, 1], exit: 5, road: 'giza', glow: '#ffad58', guideName: 'Layla', fact: 'Two million blocks, and not one instruction sheet.',
     spot: (s, r) => r() < 0.7 ? [-3 + r() * 12, 0.14, 10.2 + r() * 1.8] : [1 + (r() - 0.5) * 2, 0.14, 4 + r() * 5], look: [0, -4] }
 ]);
 
@@ -152,10 +152,10 @@ function cairoPlan() {
   return {
     river, bridges, piazza: P, rings: [], boats: [[23, 9.4, 0.1], [-26, 22, 0.06]], park: [24.5, 25], balloons: [[60, 24, 26], [-26, 27, 4], [10, 25, -50]],
     nodes: {
-      gateNr: [17.5, -62], gateN: [-12, -62], gateNE: [49, -57], gateE: [76, 0], gateSE: [62, 49], gateSr: [28, 61], gateS: [-14, 63], gateSW: [-45, 56], gateW: [-73, -2],
+      gateNr: [17.5, -62], gateN: [-12, -62], gateNE: [49, -57], gateE: [76, -7], gateSE: [62, 49], gateSr: [28, 61], gateS: [-14, 63], gateW: [-73, -2],
       tE: ringAt(P, 10), tN: ringAt(P, -50), tNW: ringAt(P, -120), tW: ringAt(P, 180), tS: ringAt(P, 100),
       bW1: end(0, -1), bE1: end(0, 1), bW2: end(1, -1), bE2: end(1, 1),
-      sphinx: [14, -10.4], co: west(-14), cn: west(-32), giza: [-29, -7], wst: [-56, 0.5], simbel: [-39.4, 43.6], sou: [-20, 47.5], citadel: [9.8, 45.6], khan: [58.6, -4.8], nn: [-12, -53]
+      sphinx: [14, -10.4], co: west(-14), cn: west(-32), giza: [-29, -7], wst: [-56, 0.5], simbel: [-39.4, 43.6], sou: [-20, 47.5], citadel: [9.8, 45.6], khan: [58.6, -4.8], nn: [-12, -53], termini: [73, 17], airport: [-52, 42.6]
     },
     streets: [
       { name: 'Corniche', pave: 7, pts: ['gateNr', [18.4, -48], 'cn', 'co', 'bW1', west(19), west(30), 'bW2', west(50), 'gateSr'] },
@@ -167,16 +167,16 @@ function cairoPlan() {
       { name: 'Pyramids Road', pave: 9, pts: ['tW', [-20, 0], 'giza', [-43, 0.6], 'wst', 'gateW'] },
       { name: 'Sharia Port Said', pave: 8, pts: ['tS', [-11.6, 20], [-17, 34], 'sou', 'gateS'] },
       { name: 'Sharia Salah Salem', pave: 8, pts: ['sou', [-6, 50], 'citadel', [25, 43], 'bW2'] },
-      { name: 'Temple Road', pave: 8, pts: ['sou', [-29.6, 47.4], 'simbel', [-57, 42.4], [-64, 23], 'wst'] },
-      { name: 'Western Road', pave: 6, pts: ['simbel', 'gateSW'] },
+      { name: 'Temple Road', pave: 8, pts: ['sou', [-29.6, 47.4], 'simbel', [-46.1, 43.8], 'airport', [-57.9, 41.4], [-64, 23], 'wst'] },
+      { name: 'Sharia Ramsis', pave: 7, pts: ['khan', [66.5, 1.5], [72.3, 9], 'termini', [72, 26], [67.5, 37.5], 'bE2'] },
       { name: 'Sharia Gezira', pave: 7, pts: ['bE1', east(-14), east(-32), [45, -47], 'gateNE'] },
-      { name: 'Bazaar Street', pave: 9, pts: ['bE1', 'khan', [69, -3.4], 'gateE'] },
+      { name: 'Bazaar Street', pave: 9, pts: ['bE1', 'khan', [68, -6.5], 'gateE'] },
       { name: 'East Corniche', pave: 8, pts: ['bE1', quay(14), quay(22), quay(31), 'bE2', 'gateSE'] },
       { name: 'Qasr el-Nil Bridge', pave: 0, bridge: true, pts: ['bW1', 'bE1'] },
       { name: 'University Bridge', pave: 0, bridge: true, pts: ['bW2', 'bE2'] },
       { name: 'Midan Tahrir', pave: 9, ring: 'piazza', c: P, pts: ['tE', 'tN', 'tNW', 'tW', 'tS'] }
     ],
-    entrances: ['gateNr', 'gateN', 'gateNE', 'gateE', 'gateE', 'gateSE', 'gateSr', 'gateS', 'gateSW', 'gateW'],
+    entrances: ['gateNr', 'gateN', 'gateNE', 'gateE', 'gateE', 'gateSE', 'gateSr', 'gateS', 'gateW', 'termini', 'airport'],
     bus: ['bW1', 'bW2', 'citadel', 'sou', 'tS', 'tE']
   };
 }
@@ -256,7 +256,7 @@ CITIES.push((() => {
     id: 'cairo', light: CAIRO_LIGHT, name: 'Cairo', country: 'Egypt', lat: 30, lon: 31, pin: [28, 29], stars: 16, hero: 'giza', tagline: 'Sweeping up the sand', text: 'Desert wonders on the banks of the Nile.', stages: ['Buried', 'Dug out', 'Restored', 'Grand', 'Golden'], landmarks: CAIRO_SITES, projects, quests: goals, plan: cairoPlan, theme: CAIRO_THEME,
     traffic: { cinque: 9, berlina: 13, taxi: 9, van: 6, ape: 8, vespa: 6, bus: 1 },
     guideLines: ['This way, habibi!', 'No climbing!', 'Follow the flag!', 'Tea after this.', 'Any questions?', 'Mind the camel!', 'Drink some water!'], touristLines: ['Incredible!', 'Wow!', 'Selfie time!', 'So hot...', 'So old!', 'Falafel next?', 'Is that sand?', 'Photo, please?'],
-    vip: { name: 'the pharaoh', cap: 'The pharaoh', from: ['gateNr', 'gateN', 'gateNE'], to: ['gateS', 'gateSE', 'gateSW'], mid: ['tN', 'sphinx', 'bW1'],
+    vip: { name: 'the pharaoh', cap: 'The pharaoh', from: ['gateNr', 'gateN', 'gateNE'], to: ['gateS', 'gateSE', 'airport'], mid: ['tN', 'sphinx', 'bW1'],
       model(k) { k.box(0, -0.4, 0, 0.5, 0.42, 0.38, '#ffffff', { taper: 0.86 }); k.box(0, -0.35, 0.2, 0.18, 0.4, 0.04, C.gold); k.box(0, 0.02, 0, 0.46, 0.42, 0.3, '#c98d5e', { taper: 1.08 }); k.cyl(0, 0.36, 0, 0.26, 0.36, 0.12, 8, C.gold); k.torus(0, 0.36, 0, 0.34, 0.05, 8, EG.turq); k.box(0, 0.5, -0.12, 0.74, 0.52, 0.34, C.gold, { taper: 0.8 }); for (const d of [-1, 1]) { k.box(d * 0.3, 0.3, 0.08, 0.16, 0.5, 0.2, C.gold); for (let i = 0; i < 3; i++) k.box(d * 0.3, 0.36 + i * 0.15, 0.19, 0.15, 0.06, 0.02, EG.blue); } k.box(0, 0.94, 0, 0.5, 0.14, 0.46, C.gold); k.box(0, 0.98, 0.24, 0.08, 0.2, 0.08, EG.red); k.cyl(0.42, -0.4, 0.14, 0.03, 0.03, 1.5, 5, C.gold); } }
   };
 })());

@@ -126,13 +126,13 @@ function buildCastle(k, s, out) {
 const KYOTO_SITES = onLadder([
   { id: 'inari', name: 'Torii Gates', the: 'the Torii Gates', build: buildInari, x: 22, z: -30, w: 15, d: 16, ry: 0.6, gate: [0, 8], q: [0, 1], exit: 4.2, road: 'inari', glow: '#ff7c4c', guideName: 'Yuki', fact: 'Ten thousand gates, give or take a fox.',
     spot: (s, r) => { if (r() < 0.6) { const t = 0.06 + r() * 0.72, [x, z] = INARI.path(t); return [x + (r() - 0.5) * 0.7, INARI.y(x, z) + 0.06, z]; } return [(r() - 0.5) * 8, 0.14, 4.2 + r() * 2.4]; }, look: [0, -4], tall: 2.9 },
-  { id: 'zen', name: 'Zen Garden', the: 'the Zen Garden', build: buildZen, x: -38, z: 22, w: 18, d: 13, ry: 0.4, gate: [0, 6.5], q: [0, 1], exit: 4.2, road: 'zen', glow: '#ffe0b8', hours: [8, 18], guideName: 'Haruto', fact: 'Fifteen rocks. You can only ever see fourteen.',
+  { id: 'zen', name: 'Zen Garden', the: 'the Zen Garden', build: buildZen, x: -38, z: 22, w: 18, d: 13, ry: 0.4, gate: [0, 6.5], q: [0, 1], exit: 4.2, road: 'zen', glow: '#ffe0b8', hours: [6, 21], guideName: 'Haruto', fact: 'Fifteen rocks. You can only ever see fourteen.',
     spot: (s, r) => s === 1 ? [(r() - 0.5) * 11, 0.14, 2.4 + r() * 2.4] : [(r() - 0.5) * 12.5, 0.14, 4.7 + r() * 0.9], look: [0, 0] },
-  { id: 'kinkaku', name: 'Golden Pavilion', the: 'the Golden Pavilion', build: buildKinkaku, x: -42, z: -32, w: 22, d: 18, ry: 0.5, gate: [0, 9], q: [0, 1], exit: 4, road: 'kinkaku', glow: '#ffc540', hours: [9, 18], guideName: 'Sakura', fact: 'Real gold leaf, thinner than a breath.',
+  { id: 'kinkaku', name: 'Golden Pavilion', the: 'the Golden Pavilion', build: buildKinkaku, x: -42, z: -32, w: 22, d: 18, ry: 0.5, gate: [0, 9], q: [0, 1], exit: 4, road: 'kinkaku', glow: '#ffc540', hours: [7, 23], guideName: 'Sakura', fact: 'Real gold leaf, thinner than a breath.',
     spot: (s, r) => [(r() - 0.5) * 11, 0.14, 7 + r() * 1.2], look: [0, -2] },
   { id: 'pagoda', name: 'Five-Storey Pagoda', the: 'the Five-Storey Pagoda', build: buildPagoda, x: 54, z: -14, w: 14, d: 14, ry: 0.5, gate: [0, 7], q: [0, 1], exit: 4.4, road: 'pagoda', glow: '#ffa066', guideName: 'Ren', fact: 'It sways in an earthquake, and that saves it.',
     spot: (s, r) => [(r() - 0.5) * 7.5, 0.14, 4.6 + r() * 1.4], look: [0, 0] },
-  { id: 'castle', name: 'Nijo Castle', the: 'Nijo Castle', build: buildCastle, x: 42, z: 30, w: 24, d: 22, ry: 0.45, gate: [0, 11], q: [0, 1], exit: 4.6, road: 'castle', glow: '#fff0d4', hours: [9, 20], guideName: 'Aoi', fact: 'The floors chirp, so no ninja gets past.',
+  { id: 'castle', name: 'Nijo Castle', the: 'Nijo Castle', build: buildCastle, x: 42, z: 30, w: 24, d: 22, ry: 0.45, gate: [0, 11], q: [0, 1], exit: 4.6, road: 'castle', glow: '#fff0d4', guideName: 'Aoi', fact: 'The floors chirp, so no ninja gets past.',
     spot: (s, r) => [(r() - 0.5) * 12, 0.14, 8.7 + r() * 1.3], look: [0, 0] }
 ]);
 
@@ -141,10 +141,10 @@ function kyotoPlan() {
   return {
     river, bridges, piazza: P, rings: [], boats: [[20, 10.1, 0.1], [-19, 13.1, 0.08]], park: [-7, 18.5], balloons: [[64, 23, 20], [-60, 24, 8], [2, 24, -58]],
     nodes: {
-      gateN: [0, -62], gateNE: [66, -44], gateE: [76, 0], gateSE: [67, 41], gateS: [19, 62], gateSW: [-42, 57], gateW: [-73, -6], gateNW: [-40, -58],
+      gateN: [0, -62], gateNE: [66, -44], gateE: [76, -4], gateSE: [65, 49], gateS: [19, 62], gateW: [-73, -6], gateNW: [-40, -58],
       gE: ringAt(P, -5), gN: ringAt(P, -75), gW: ringAt(P, 180), gS: ringAt(P, 90),
       bW1: end(0, -1), bE1: end(0, 1), bW2: end(1, -1), bE2: end(1, 1), bW3: end(2, -1), bE3: end(2, 1),
-      inari: [30.5, -17.3], pagoda: [61, -0.6], ne: [57, -35], castle: [51, 48.4], w1: [-22, -3], kinkaku: [-34, -16.4], w2: [-60, -5], zen: [-32.4, 36], mid: [-18, 25], sw: [-58, 32]
+      inari: [30.5, -17.3], pagoda: [61, -0.6], ne: [57, -35], castle: [51, 48.4], w1: [-22, -3], kinkaku: [-34, -16.4], w2: [-60, -5], zen: [-32.4, 36], mid: [-18, 25], sw: [-58, 32], termini: [69.5, 20], airport: [-47, 41]
     },
     streets: [
       { name: 'Shijo-dori', pave: 9, pts: ['gW', 'bE1'] },
@@ -157,14 +157,13 @@ function kyotoPlan() {
       { name: 'Higashi-oji', pave: 7, pts: ['pagoda', [69, -13], [67, -26], 'ne'] },
       { name: 'Kawaramachi', pave: 8, pts: ['gS', [21.4, 22], 'bE2', [18, 50], 'gateS'] },
       { name: 'Oike-dori', pave: 8, pts: ['bE2', [31, 52], 'castle', 'gateSE'] },
-      { name: 'Sanjo-dori', pave: 7, pts: ['castle', [64.6, 34], [67, 18], 'pagoda'] },
+      { name: 'Sanjo-dori', pave: 7, pts: ['castle', [60.8, 38.6], [68, 30], 'termini', [68.8, 11], 'pagoda'] },
       { name: 'Karasuma', pave: 8, pts: ['bW2', [-8, 33.6], 'mid', [-21.4, 11], 'w1'] },
-      { name: 'Ryoan-ji Road', pave: 8, pts: ['mid', [-23.6, 32.4], 'zen', [-46, 38.4], 'sw', [-64, 13], 'w2'] },
-      { name: 'Katsura Road', pave: 6, pts: ['zen', [-37.4, 47], 'gateSW'] },
+      { name: 'Ryoan-ji Road', pave: 8, pts: ['mid', [-23.6, 32.4], 'zen', [-41, 41.4], 'airport', [-53, 40.1], 'sw', [-64, 13], 'w2'] },
       { name: 'Shijo Bridge', pave: 0, bridge: true, pts: ['bW1', 'bE1'] }, { name: 'Gojo Bridge', pave: 0, bridge: true, pts: ['bW2', 'bE2'] }, { name: 'Kamo Bridge', pave: 0, bridge: true, pts: ['bW3', 'bE3'] },
       { name: 'Gion Circle', pave: 9, ring: 'piazza', c: P, pts: ['gE', 'gN', 'gW', 'gS'] }
     ],
-    entrances: ['gateN', 'gateN', 'gateNE', 'gateE', 'gateE', 'gateSE', 'gateS', 'gateS', 'gateSW', 'gateW', 'gateNW'],
+    entrances: ['gateN', 'gateN', 'gateNE', 'gateE', 'gateE', 'gateSE', 'gateS', 'gateS', 'gateW', 'gateNW', 'termini', 'airport'],
     bus: ['gS', 'bE2', 'bW2', 'mid', 'w1', 'bW1', 'bE1', 'gW']
   };
 }
@@ -241,7 +240,7 @@ CITIES.push((() => {
     id: 'kyoto', light: KYOTO_LIGHT, name: 'Kyoto', country: 'Japan', lat: 35, lon: 135.8, stars: 28, hero: 'castle', tagline: 'Raking the gravel', text: 'Temples and blossoms under a snowy peak.', stages: ['Overgrown', 'Repaired', 'Restored', 'Grand', 'Imperial'], landmarks: KYOTO_SITES, projects, quests: goals, plan: kyotoPlan, theme: KYOTO_THEME,
     traffic: { cinque: 13, berlina: 11, taxi: 7, van: 7, ape: 3, vespa: 5, bus: 1 },
     guideLines: ['This way, please!', 'Shoes off, please!', 'Follow the flag!', 'Matcha after this.', 'Any questions?', 'Quiet in the garden!', 'Mind the step!'], touristLines: ['Sugoi!', 'Wow!', 'Selfie time!', 'My feet...', 'So peaceful!', 'Ramen next?', 'Konnichiwa!', 'Photo, please?'],
-    vip: { name: 'the shogun', cap: 'The shogun', from: ['gateN', 'gateNE', 'gateNW'], to: ['gateS', 'gateSE', 'gateSW'], mid: ['gN', 'inari', 'bE1'],
+    vip: { name: 'the shogun', cap: 'The shogun', from: ['gateN', 'gateNE', 'gateNW'], to: ['gateS', 'gateSE', 'airport'], mid: ['gN', 'inari', 'bE1'],
       model(k) { k.box(0, -0.42, 0, 0.62, 0.5, 0.46, '#2f3f6e', { taper: 0.82 }); k.box(0, 0.02, 0, 0.5, 0.44, 0.34, KY.red); k.box(0, 0.1, 0.18, 0.3, 0.3, 0.03, C.gold); for (const d of [-1, 1]) k.box(d * 0.36, 0.2, 0, 0.28, 0.26, 0.42, C.goldDark, { rz: d * -0.25 }); k.dome(0, 0.72, 0, 0.3, 0.26, 8, '#2b2f3d'); k.cyl(0, 0.7, 0, 0.34, 0.42, 0.12, 8, '#2b2f3d'); for (const d of [-1, 1]) k.box(d * 0.2, 0.82, 0.2, 0.07, 0.5, 0.05, C.gold, { rz: d * -0.5 }); k.ball(0, 0.86, 0.26, 0.08, KY.red, { detail: 0 }); } }
   };
 })());

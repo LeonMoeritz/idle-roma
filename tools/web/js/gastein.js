@@ -405,7 +405,7 @@ const PITCH = [[18, 3.2], [41, 4], [64, 3.6]];
 const skiY = (x, z) => { const t = MOUNT.foot - z; return mountY(t) + 0.1 + 0.3 * smooth(4, 12, t) + PITCH.reduce((h, [t0, tall]) => h + tall * smooth(t0, t0 + 11, t) * (1 - smooth(t0 + 11, t0 + 27, t)), 0); };
 const tint = (a, b, t) => { const f = (h, i) => parseInt(h.slice(i, i + 2), 16); return '#' + [1, 3, 5].map((i) => Math.round(mix(f(a, i), f(b, i), clamp01(t))).toString(16).padStart(2, '0')).join(''); };
 /* A slim fir for the thousand metres of forest: few faces, snow = 0 to 1 */
-function pine(k, x, y, z, s, snow) {
+function alpPine(k, x, y, z, s, snow) {
   const a0 = k.rand() * 6, n = 6, g = ['#2c6f50', '#33805b', '#286549'][Math.floor(k.rand() * 3)], cone = (y0, r, y1, c) => { for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.2832, b = a0 + (i + 1) / n * 6.2832; k.raw([x, y + y1 * s, z, x + Math.cos(b) * r * s, y + y0 * s, z + Math.sin(b) * r * s, x + Math.cos(a) * r * s, y + y0 * s, z + Math.sin(a) * r * s], c); } };
   k.box(x, y, z, 0.24 * s, 0.8 * s, 0.24 * s, GA.woodD); cone(0.5, 1.25, 2.4, g); cone(1.5, 0.98, 3.3, tint(g, GA.snow, snow * 0.45)); cone(2.5, 0.68, 4.2, tint(g, GA.snow, snow)); if (snow > 0.5) cone(1.95, 0.72, 3.15, GA.snowS);
 }
@@ -613,9 +613,9 @@ const GASTEIN_SITES = [
     spot: (s, r) => [(r() - 0.5) * 10, 0.14, 4.3 + r() * 1.9], look: [0, 0] },
   { id: 'stollen', name: 'Healing Tunnel', the: 'the Healing Tunnel', build: buildStollen, unlock: 4e4, cost: 8500, growth: 1.115, income: 1000, time: 10, guide: 1.1e6, x: 57.4, z: -39.6, ry: 0, gate: [0, 6.5], q: [0, 1], exit: 4.2, hill: true, road: 'stollen', glow: '#ffcf8f', guideName: 'Toni', fact: 'Miners looked for gold here. They found warm air.', shot: [[26, 21, 34], [0, 2.2, -1.5]],
     spot: (s, r) => [(r() - 0.5) * 9, 0.14, 3 + r() * 1.6], look: [-2, -3] },
-  { id: 'ski', name: 'Ski Slope', the: 'the Ski Slope', build: buildSki, unlock: 1.5e6, cost: 2.5e5, growth: 1.12, income: 2.2e4, time: 18, guide: 3.5e7, x: -46, z: -40, ry: 0.1, gate: [0, 9], q: [0, 1], exit: 4.6, mount: MOUNT, road: 'ski', glow: '#dfeaff', hours: [8, 21], guideName: 'Sepp', fact: 'The last run ends at the hut. Always.',
+  { id: 'ski', name: 'Ski Slope', the: 'the Ski Slope', build: buildSki, unlock: 1.5e6, cost: 2.5e5, growth: 1.12, income: 2.2e4, time: 18, guide: 3.5e7, x: -46, z: -40, ry: 0.1, gate: [0, 9], q: [0, 1], exit: 4.6, mount: MOUNT, road: 'ski', glow: '#dfeaff', hours: [7, 24], guideName: 'Sepp', fact: 'The last run ends at the hut. Always.',
     spot: (s, r) => [(r() - 0.5) * 15, 0.14, 4.6 + r() * 2.6], look: [0, -8], tall: 2.4 },
-  { id: 'steg', name: 'Suspension Bridge', the: 'the Suspension Bridge', build: buildSteg, unlock: 4.5e7, cost: 6.5e6, growth: 1.12, income: 4.8e5, time: 26, guide: 1.1e9, x: -72.2, z: -9.6, ry: Math.PI / 2, gate: [0, 6], q: [0, 1], exit: 4.2, hill: true, span: SPAN, view: { x: -95, z: -22, dist: 112 }, road: 'steg', glow: '#dfeaff', hours: [7, 20], guideName: 'Vroni', fact: '140 metres long and one step wide.', shot: [[52, 66, 84], [0, 13, -22]],
+  { id: 'steg', name: 'Suspension Bridge', the: 'the Suspension Bridge', build: buildSteg, unlock: 4.5e7, cost: 6.5e6, growth: 1.12, income: 4.8e5, time: 26, guide: 1.1e9, x: -72.2, z: -9.6, ry: Math.PI / 2, gate: [0, 6], q: [0, 1], exit: 4.2, hill: true, span: SPAN, view: { x: -95, z: -22, dist: 112 }, road: 'steg', glow: '#dfeaff', guideName: 'Vroni', fact: '140 metres long and one step wide.', shot: [[52, 66, 84], [0, 13, -22]],
     spot: (s, r) => [(r() - 0.5) * 9, 0.14, 2.6 + r() * 1.5], look: [0, -8], tall: 2.4 }
 ].map((l) => Object.assign(l, { w: PLOTS[l.id].w, d: PLOTS[l.id].d }));
 
@@ -741,7 +741,7 @@ const GASTEIN_THEME = {
     put(43, -33.6, 9.6, 5.6, 0.05, () => { G(6.4, 5.6, 7, '#f3dc9c', { tower: true })(); for (const e of [-1, 1]) k.at(e * 4, 0, -0.3, 0, G(2.4, 4.6, 5, '#f8e8b8')); });
     put(41, 19.5, 5.4, 9.6, 0.5, () => church(k));
     /* the village inn with its terrace */
-    put(20.6, 16.4, 9.4, 5, Math.PI / 2, () => {
+    put(19.2, 22, 9.4, 5, Math.PI / 2, () => {
       k.at(-1.5, 0, -0.2, 0, () => chalet(k, 6, 4.6, 3, { town: true, fh: 1.6, walls: ['#fdf8ee', '#fdf8ee', GA.wood], gable: GA.woodD, roof: '#74675e', rh: 2, over: 1, shutter: '#3f7d5c', flowers: 0.8, door: '#3f7d5c' })); k.box(-1.5, 1.8, 2.24, 3.2, 0.62, 0.12, GA.woodD); k.ao = false; k.lit(-1.6, () => lettering(k, 'GASTHOF', -1.5, 1.9, 2.34, 0.092, '#fff3d6')); k.ao = true;
       k.box(3.2, 0.06, 0.2, 2.8, 0.16, 4.4, GA.woodL); for (const [x, z, c] of [[2.7, -0.9, C.red], [3.6, 1.2, '#3f7d5c']]) { parasol(k, x, z, c, 0.2); k.cyl(x, 0.2, z, 0.5, 0.5, 0.74, 8, GA.wood); for (const a of [0.4, 2.5, 4.6]) k.box(x + Math.cos(a) * 0.85, 0.2, z + Math.sin(a) * 0.85, 0.36, 0.42, 0.36, GA.woodD); } k.rail(4.55, -2, 4.55, 2.4, 0.2, 0.55, GA.woodL, { gap: 0.6, post: 0.1, cap: 0.08, capW: 0.1 });
     });

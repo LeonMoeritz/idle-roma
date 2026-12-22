@@ -6,6 +6,7 @@ signal upgraded(id: String)
 signal stage_reached(id: String)
 signal unlocked(id: String)
 signal hired(id: String)
+signal lined(id: String)      # a waiting line was upgraded
 signal paid(id: String, coins: float)
 signal built(id: String)
 signal transit_built(id: String)
@@ -30,14 +31,11 @@ const STAR_INTEREST := 3.0
 const TRANSIT_INTEREST := 4.0
 const TRANSIT_MAX := 6              # open, then five stars
 const PARKING_STAR_COSTS := [1500.0, 25000.0, 600000.0, 20000000.0, 900000000.0]   # parking starts open at level 1
-const EXTRA_TRANSIT := [
-	{"id": "termini", "name": "Central Station", "kind": "train", "text": "Trains bring guests from across the country.", "costs": [5000.0, 60000.0, 1500000.0, 60000000.0, 3000000000.0, 150000000000.0]},
-	{"id": "airport", "name": "International Airport", "kind": "plane", "text": "Flights bring visitors from all over the world.", "costs": [250000.0, 5000000.0, 200000000.0, 8000000000.0, 300000000000.0, 10000000000000.0]},
-]
+const OLD_AIRPORT := [250000.0, 5000000.0, 200000000.0, 8000000000.0, 300000000000.0, 10000000000000.0]   # Bad Gastein once sold an airport nobody could see: its price is paid back
 ## Fountains: no queue, visitors toss coins in. The coins wait in the water until you collect them,
 ## or until a keeper is hired who collects them for you. The water holds this many seconds of coins.
 const FOUNTAINS := ["trevi"]
-## Attractions with no waiting line or red carpet (visitors walk straight in).
+## Attractions with no waiting line (visitors walk straight in).
 const NO_QUEUE := ["trevi", "steps"]
 ## A city for testing: Rome (or any other: "city=test of=paris") with everything built, always the busiest hour, RUSH times the cars and RUSH_PEOPLE people.
 ## Nothing that happens there is saved or counts anywhere else.
@@ -110,7 +108,7 @@ func meta(c := city) -> Dictionary: return cities[c]
 
 # ---- saving ----
 func fresh_world() -> Dictionary: return {"v": 2, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "en", "cities": {}}
-func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "projects": {}, "transit": {"parking": 1}, "stats": {}, "quests": {}, "vips": 0, "pots": {}, "last": now()}
+func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "stats": {}, "quests": {}, "vips": 0, "pots": {}, "last": now()}
 
 func _load() -> void:
 	w = fresh_world()
@@ -163,10 +161,13 @@ func enter(c: String, travelling := false) -> void:
 		fresh.merge(w.cities.get(c, {}), true)
 		w.cities[c] = fresh
 	s = fresh
-	for k in ["levels", "guides", "transit"]:
+	for k in ["levels", "guides", "lines", "transit"]:
 		for id in s[k]: s[k][id] = int(s[k][id])
 	if int(s.transit.get("parking", 0)) < 1: s.transit.parking = 1
-	if data.get("transit", []).any(func(t): return t.id == "falls"): _free_falls()
+	if data.get("transit", []).any(func(t): return t.id == "falls"):
+		_free_falls()
+		for i in int(s.transit.get("airport", 0)): s.coins += OLD_AIRPORT[mini(i, 5)]
+		s.transit.erase("airport")
 	tours = {}
 	s.stats = Tourism.fresh_stats().merged(s.stats, true)
 	tourism.begin()
@@ -180,9 +181,11 @@ func _fill(q: Dictionary) -> void:
 	for id in sites:
 		q.levels[id] = 100
 		q.guides[id] = 1
+		if has_queue(id): q.lines[id] = Tourism.LINE_MAX
 	for p in data.city.projects: q.projects[p.id] = 1
 	for t in data.get("transit", []): q.transit[t.id] = TRANSIT_MAX
 	for i in data.city.goals.size(): q.quests[str(i)] = 1
+	for i in MORE_GOALS.size(): q.quests[str(EXTRA + i)] = 1
 
 func travel(c: String) -> void:
 	if c == city or not is_open_city(c): return
@@ -335,6 +338,16 @@ func hire(id: String) -> bool:
 	if s.guides.has(id) or not lv(id) or not spend(site(id).guide): return false
 	s.guides[id] = 1; hired.emit(id); return true
 
+## What the next level of a waiting line costs, compared with the first upgrades of its sight.
+const LINE_COSTS := [12.0, 90.0, 900.0, 12000.0, 200000.0]
+func line_cost(id: String) -> float: return site(id).cost * LINE_COSTS[mini(tourism.line_level(id), LINE_COSTS.size() - 1)]
+func upgrade_line(id: String) -> bool:
+	var l := tourism.line_level(id)
+	if not lv(id) or not has_queue(id) or l >= Tourism.LINE_MAX or not spend(line_cost(id)): return false
+	s.lines[id] = l + 1
+	lined.emit(id)
+	return true
+
 ## A tourist pays for a visit.
 func take(id: String, c: float) -> void:
 	if is_fountain(id):
@@ -376,8 +389,6 @@ func build(id: String) -> bool:
 # ---- parking garage, station and airport ----
 func transit_list() -> Array:
 	var out: Array = data.get("transit", []).duplicate()
-	for extra in EXTRA_TRANSIT:
-		if not out.any(func(t): return t.id == extra.id): out.append(extra)
 	var rank := {"falls": -1, "parking": 0, "train": 1, "plane": 2}
 	out.sort_custom(func(a, b): return int(rank.get(a.kind, 9)) < int(rank.get(b.kind, 9)))
 	return out
@@ -422,19 +433,40 @@ func goal_count(q: Dictionary) -> Array:
 		"guides": have = s.guides.size()
 		"vips": have = int(s.vips)
 		"stars": have = maxi(0, transit_level(q.id) - 1)
+		"city_stars": have = stars_in(city)
+		"visits": have = int(s.stats.total_visits)
+		"crowd": have = int(s.stats.peak)
+		"transport": for id in s.transit: have += int(s.transit[id]) - (1 if id in ["parking", "falls"] else 0)
+		"lines": for id in s.lines: have += int(s.lines[id])
+		"line": for id in s.lines: have = maxi(have, int(s.lines[id]))
+		"all": have = 1 if sites.all(func(id): return lv(id) >= q.level) else 0
 	return [have, int(q.want)]
-## The next three goals not yet claimed.
+## Goals every city has besides its own. They are counted from EXTRA on in the save, so new ones go to the end.
+const EXTRA := 1000
+const MORE_GOALS := [
+	{"text": "Upgrade a waiting line", "kind": "lines", "want": 1, "gems": 5}, {"text": "Welcome 200 visitors", "kind": "visits", "want": 200, "gems": 5},
+	{"text": "Earn 5 stars in this city", "kind": "city_stars", "want": 5, "gems": 8}, {"text": "Improve transport 5 times", "kind": "transport", "want": 5, "gems": 8},
+	{"text": "Have 80 tourists in town at once", "kind": "crowd", "want": 80, "gems": 8}, {"text": "Welcome 1,500 visitors", "kind": "visits", "want": 1500, "gems": 10},
+	{"text": "Upgrade waiting lines 8 times", "kind": "lines", "want": 8, "gems": 10}, {"text": "Bring one waiting line to its top level", "kind": "line", "want": 5, "gems": 12},
+	{"text": "Earn 12 stars in this city", "kind": "city_stars", "want": 12, "gems": 15}, {"text": "Have 150 tourists in town at once", "kind": "crowd", "want": 150, "gems": 15},
+	{"text": "Welcome 6,000 visitors", "kind": "visits", "want": 6000, "gems": 20}, {"text": "Improve transport 12 times", "kind": "transport", "want": 12, "gems": 20},
+	{"text": "Finish every city project", "kind": "projects", "want": 7, "gems": 25}, {"text": "Earn 18 stars in this city", "kind": "city_stars", "want": 18, "gems": 30},
+	{"text": "Welcome 25,000 visitors", "kind": "visits", "want": 25000, "gems": 40}, {"text": "Raise every attraction to level 100", "kind": "all", "level": 100, "want": 1, "gems": 50},
+	{"text": "Raise every attraction to level 150", "kind": "all", "level": 150, "want": 1, "gems": 80}, {"text": "Welcome 100,000 visitors", "kind": "visits", "want": 100000, "gems": 100}]
+func goal(i: int) -> Dictionary: return MORE_GOALS[i - EXTRA] if i >= EXTRA else data.city.goals[i]
+func goals_total() -> int: return data.city.goals.size() + MORE_GOALS.size()
+## The next three goals of the city not yet claimed, and one of those every city has (more once the others are done).
 func open_goals() -> Array:
 	var out := []
-	var all: Array = data.city.goals
-	for i in all.size():
-		if out.size() >= 3: break
+	var all: Array = range(data.city.goals.size()) + range(EXTRA, EXTRA + MORE_GOALS.size())
+	for i in all:
+		if out.size() >= (4 if i >= EXTRA else 3): continue
 		if s.quests.has(str(i)): continue
-		var c := goal_count(all[i])
-		out.append({"i": i, "q": all[i], "have": mini(c[0], c[1]), "want": c[1], "done": c[0] >= c[1]})
+		var c := goal_count(goal(i))
+		out.append({"i": i, "q": goal(i), "have": mini(c[0], c[1]), "want": c[1], "done": c[0] >= c[1]})
 	return out
 func claim(i: int) -> int:
-	var q: Dictionary = data.city.goals[i]
+	var q := goal(i)
 	var c := goal_count(q)
 	if s.quests.has(str(i)) or c[0] < c[1]: return 0
 	s.quests[str(i)] = 1
@@ -488,7 +520,7 @@ func transit_name(t: Dictionary) -> String: return str(_t_city().get("transit", 
 func transit_text(t: Dictionary) -> String: return str(_t_city().get("transit", {}).get(t.id, {}).get("text", t.text))
 
 func goal_text(txt: String) -> String:
-	return str(_t_city().get("goals", {}).get(txt, txt))
+	return str(_t_city().get("goals", {}).get(txt, t(txt)))
 
 func vip_name(cap := false) -> String:
 	var k := "cap" if cap else "name"

@@ -6,6 +6,7 @@ tools/raw/
 models/_b.gd
 models/_c.gd
 models/_t.gd
+models/_r.gd
 # Builds
 *.pck
 *.wasm

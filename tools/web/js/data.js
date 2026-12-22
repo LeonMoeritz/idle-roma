@@ -47,9 +47,9 @@ const SERVICES = [
 /* Every level makes the vehicle 6% faster and the job 7% shorter; some add a gem per call, some a bigger station. */
 const SERVICE = { max: 10, growth: 5.5, looks: [1, 4, 8], gems: (lv) => 1 + Math.floor(lv / 2.5) };
 
-/* The clock: a day takes 12 minutes, so an hour takes 30 seconds. BUSY = how many visitors come, by hour; the average over the day is 1. */
+/* The clock: a day takes 12 minutes, so an hour takes 30 seconds. BUSY = how many visitors come, by hour; about 1 on average. */
 const DAY = { seconds: 720, hour: 30 };
-const BUSY = [0.45, 0.4, 0.35, 0.35, 0.35, 0.4, 0.6, 0.85, 1.1, 1.3, 1.4, 1.45, 1.45, 1.45, 1.45, 1.5, 1.5, 1.5, 1.4, 1.3, 1.1, 0.95, 0.75, 0.65];
+const BUSY = [0.65, 0.6, 0.55, 0.55, 0.55, 0.6, 0.7, 0.9, 1.1, 1.3, 1.4, 1.45, 1.45, 1.45, 1.45, 1.5, 1.5, 1.5, 1.4, 1.3, 1.15, 1.05, 0.9, 0.75];
 const clockText = (h) => `${Math.floor(h) % 24}:00`;
 
 /* Goals run in order, three at a time. This is the usual run for a five-attraction city. */

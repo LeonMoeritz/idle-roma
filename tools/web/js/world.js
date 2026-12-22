@@ -33,6 +33,12 @@ function buildWorld(scene) {
   /* both outlines run with growing angle: east = from north round to south, west = from south round to north */
   const turn = rim0.findIndex((p) => p[1] < 0 && isE(p)), order = [...rim0.slice(turn), ...rim0.slice(0, turn)];
   for (const poly of [[...order.filter(isE), ...bankE.slice().reverse()], [...order.filter(isW), ...bankW]]) g.slab(poly, 0, 0, T.grass);
+  /* Downtown is paved from wall to wall, so no scraps of lawn are left between the streets; the park and the trees have green of their own. */
+  const paved = T.calm && !T.verge; if (paved) {
+    const wide = (z, s) => { const m = 0.93 + 0.012 * Math.sin(z * 0.31 + s) + 0.008 * Math.sin(z * 0.83 + s * 2), q = 1 - (Math.abs(z) / (MAP.b * m)) ** MAP.p; return q > 0 ? MAP.x + s * MAP.a * m * q ** (1 / MAP.p) : null; };
+    for (const s of [1, -1]) for (let z = -MAP.b; z < MAP.b; z += 1) { const A = wide(z, s), B = wide(z + 1, s), a = riverX(z) + s * RIVER_HALF, b = riverX(z + 1) + s * RIVER_HALF; if (A !== null && B !== null && (A - a) * s > 0 && (B - b) * s > 0) g.quad([a, 0.012, z], [A, 0.012, z], [B, 0.012, z + 1], [b, 0.012, z + 1], T.pave); }
+    if (plan.park) { const [px, pz] = plan.park, p = []; for (let i = 0; i < 22; i++) { const a = i / 22 * PI2, q = 1 + 0.07 * Math.sin(i * 2.3); let x = px + Math.cos(a) * 11.5 * q; const z = pz + Math.sin(a) * 9.2 * q; while (inRiver(x, z, 0.8)) x += px > riverX(z) ? 0.2 : -0.2; p.push([x, z]); } g.slab(p, 0.022, 0, T.grass); }
+  }
   if (T.gravel) T.gravel(g, bankE, bankW); else { g.jitter = 0.03; for (const bank of [bankE, bankW]) for (let i = 0; i < bank.length - 1; i++) { const n = STREAM ? 12 : 1, at = (q) => [0, 1].map((j) => bank[i][j] + (bank[i + 1][j] - bank[i][j]) * q / n); for (let q = 0; q < n; q++) { const A = at(q), B = at(q + 1); if (inStream((A[0] + B[0]) / 2, (A[1] + B[1]) / 2)) continue; g.quad([A[0], 0, A[1]], [B[0], 0, B[1]], [B[0], -2.4, B[1]], [A[0], -2.4, A[1]], T.bank); } } }
   g.jitter = 0;
   const blob = (x, z, r, y, color, n = 9, flat = 0.8) => { const p = [], a0 = R() * 6; for (let j = 0; j < n; j++) { const a = a0 + j / n * PI2, q = r * (0.76 + R() * 0.44); p.push([x + Math.cos(a) * q, z + Math.sin(a) * q * flat]); } if (p.every(([a, b]) => onLand(a, b, 0.5) && !inRiver(a, b, 0.45)) && !T.calm) g.slab(p, y, 0, color); };   // calm = no loose patches (the dice are thrown all the same, so everything else keeps its place)
@@ -144,12 +150,12 @@ function buildWorld(scene) {
   for (const l of LANDMARKS) for (const o of [4.2, -4.2, 5.6, -5.6, 7, -7]) { if (Math.abs(o + l.exit) < 2.3) continue; /* not in front of the exit */ const [x, z] = toWorld(l, l.gate[0] + l.q[0] * 2.4 + l.q[1] * o, l.gate[1] + l.q[1] * 2.4 + l.q[0] * o); if (Streets.nearest(x, z).d < 4.1 || !onLand(x, z, 3) || inRiver(x, z, 1.5) || LANDMARKS.some((m) => Math.hypot(m.x - x, m.z - z) < m.d / 2 - 1)) continue; carts.push([x, z, l.ry]); markDisc(x, z, 1.5); break; }
   /* fire brigade, police, hospital and street cleaning get their places before the houses do (models in services.js) */
   const stations = placeStations(free, markBox, veils, zebras), atDoor = (x, z) => atRamp(parking, x, z) || stations.some((q) => { const dx = x - q.x, dz = z - q.z, c = Math.cos(q.ry), s = Math.sin(q.ry); return Math.abs(c * dx - s * dz - STATION.door) < 1.9 && s * dx + c * dz > 0; });
-  const stops = placeStops(free, markBox, atDoor, zebras), lights = placeLights(), nearLight = (x, z) => lights.some((j) => j.arms.some((a) => a.post && Math.hypot(a.post.x - x, a.post.z - z) < 0.9));
+  const stops = placeStops(free, markBox, atDoor, zebras), lights = placeLights(), nearLight = (x, z) => lights.some((j) => j.arms.some((a) => a.post && Math.hypot(a.post.x - x, a.post.z - z) < 3));
   for (const e of town) if (e.pave >= 8 && !e.ring) for (let i = 9; i < e.pts.length - 6; i += 15) for (const s of [1, -1]) { const p = e.pts[i], x = p[0] + p[2] * 4.6 * s, z = p[1] + p[3] * 4.6 * s; if (cafes.length < 14 && free(x, z, 2.4, 2.4)) { cafes.push([x, z]); markDisc(x, z, 1.4); break; } }
 
   /* houses: rows along both sides of every street, turned to face it, then a second row behind */
   const housesFrom = k.pos.length, houseKits = [];
-  if (T.blocks) { const b = buildBlocks({ R, town, used, cell, mark, markDisc, markBox, inRiver, free, veils, atDoor, spots: T.spots }); houses = b.houses; homes.push(...b.homes); extraKits.push(...b.kits); houseKits.push(...b.kits); }
+  if (T.blocks) { const b = buildBlocks({ look: T.blocks, R, town, used, cell, mark, markDisc, markBox, inRiver, free, veils, atDoor, spots: T.spots }); houses = b.houses; homes.push(...b.homes); extraKits.push(...b.kits); houseKits.push(...b.kits); }
   /* height of the finished roof above a spot: the house is the last thing added to the model */
   const roofAt = (from, x, z) => { const P = k.pos; let best = 0; for (let i = from; i < P.length; i += 9) { const ax = P[i], az = P[i + 2], bx = P[i + 3] - ax, bz = P[i + 5] - az, cx = P[i + 6] - ax, cz = P[i + 8] - az, D = bx * cz - cx * bz; if (Math.abs(D) < 1e-6) continue; const u = ((x - ax) * cz - cx * (z - az)) / D, v = (bx * (z - az) - (x - ax) * bz) / D; if (u < 0 || v < 0 || u + v > 1) continue; best = Math.max(best, P[i + 1] + u * (P[i + 4] - P[i + 1]) + v * (P[i + 7] - P[i + 1])); } return best; };
   const put = (x, z, w1, d1, ry, where) => {
@@ -179,33 +185,25 @@ function buildWorld(scene) {
   if (T.spots && !T.blocks) fillTown(T.spots, () => k, { free, markBox, veils, atDoor });
 
   /* street lamps stand clear of the trees; they are there from the first day and light up at dusk */
-  const lamps = []; for (const e of town) if (!e.bridge) for (let i = 5, s = 1; i < e.pts.length - 4; i += 9, s = -s) { const p = e.pts[i], x = p[0] + p[2] * 3.3 * s, z = p[1] + p[3] * 3.3 * s; if (!LANDMARKS.some((l) => { const [a, b] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); return Math.hypot(a - x, b - z) < 3.4; }) && !atDoor(x, z) && !inStream(x, z, 0.7) && Streets.nearest(x, z).d > 2.7 && !nearLight(x, z) && !stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.6) && !cafes.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.6)) lamps.push([x, z]); }
+  const lamps = []; for (const e of town) if (!e.bridge) for (let i = 5, s = 1; i < e.pts.length - 4; i += 9, s = -s) { const p = e.pts[i], x = p[0] + p[2] * 3.3 * s, z = p[1] + p[3] * 3.3 * s; if (!LANDMARKS.some((l) => { const [a, b] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); return Math.hypot(a - x, b - z) < 3.4; }) && !atDoor(x, z) && !inStream(x, z, 0.7) && !inRiver(x, z, 0.15) && Streets.nearest(x, z).d > 2.7 && !nearLight(x, z) && !stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.6) && !cafes.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.6)) lamps.push([x, z]); }
 
   /* a lamp under the eaves of a house moves along the pavement, or a little towards the road; without room there is none */
   for (let i = lamps.length - 1; i >= 0; i--) {
     const hit = (q) => cafeHit(q, 0.42, 1, 3.7, dressFrom), p = lamps[i]; if (!hit(p)) continue; const n = Streets.nearest(p[0], p[1]), l = Math.hypot(n.x - p[0], n.z - p[1]) || 1, a = (n.x - p[0]) / l, b = (n.z - p[1]) / l;
-    const better = [[0, 0.45], [1.5, 0], [-1.5, 0], [2.6, 0.2], [-2.6, 0.2], [3.8, 0.3], [-3.8, 0.3]].map(([s, c]) => [p[0] + a * c - b * s, p[1] + b * c + a * s]).find((q) => { const d = Streets.nearest(q[0], q[1]).d; return d > 2.7 && d < 3.7 && !hit(q) && !atDoor(q[0], q[1]) && !inStream(q[0], q[1], 0.7) && !nearLight(q[0], q[1]) && !stops.some((c) => Math.hypot(c.x - q[0], c.z - q[1]) < 2.6); });
+    const better = [[0, 0.45], [1.5, 0], [-1.5, 0], [2.6, 0.2], [-2.6, 0.2], [3.8, 0.3], [-3.8, 0.3]].map(([s, c]) => [p[0] + a * c - b * s, p[1] + b * c + a * s]).find((q) => { const d = Streets.nearest(q[0], q[1]).d; return d > 2.7 && d < 3.7 && !hit(q) && !atDoor(q[0], q[1]) && !inStream(q[0], q[1], 0.7) && !inRiver(q[0], q[1], 0.15) && !nearLight(q[0], q[1]) && !stops.some((c) => Math.hypot(c.x - q[0], c.z - q[1]) < 2.6); });
     if (better) lamps[i] = better; else lamps.splice(i, 1);
   }
 
+  const bed = (x, z, r) => { if (!paved) return; const ao = k.ao; k.ao = false; k.slab(Array.from({ length: 7 }, (_, i) => [x + Math.cos(i * 0.8976 + x) * r, z + Math.sin(i * 0.8976 + x) * r]), 0.045, 0, T.grass); k.ao = ao; };
   /* trees fill whatever is left, kept low where they would hide an attraction from the camera */
-  for (let i = 0; i < 1500 * area; i++) { const x = MAP.x + (R() - 0.5) * 2 * MAP.a, z = (R() - 0.5) * 2 * MAP.b, q = R(), s = 0.75 + R() * 0.45; if (!free(x, z, 1.8, 1.8)) continue; if (veils(x, z, 6)) { if (q < 0.5) { k.bush(x, z, s * 1.1, 0.02, q < 0.12 ? C.pink : null); markDisc(x, z, 1.7); } continue; } T.tree(k, x, z, q, s); markDisc(x, z, 1.4); }
+  for (let i = 0; i < 1500 * area; i++) { const x = MAP.x + (R() - 0.5) * 2 * MAP.a, z = (R() - 0.5) * 2 * MAP.b, q = R(), s = 0.75 + R() * 0.45; if (!free(x, z, 1.8, 1.8)) continue; if (veils(x, z, 6)) { if (q < 0.5) { bed(x, z, 0.85); k.bush(x, z, s * 1.1, 0.02, q < 0.12 ? C.pink : null); markDisc(x, z, 1.7); } continue; } bed(x, z, 1.05); T.tree(k, x, z, q, s); markDisc(x, z, 1.4); }
   const lamp0 = new Kit(62); for (const [x, z] of lamps) T.lamp ? T.lamp(lamp0, x, z) : lamp0.lamp(x, z); const lampMesh = lamp0.mesh(); scene.add(lampMesh);
   const build = k.mesh(), solid = [build, lampMesh], glows = [...k.glows, ...lamp0.glows]; scene.add(build);
   for (const q of extraKits) { const m = q.mesh(); solid.push(m); scene.add(m); glows.push(...q.glows); }
 
-  /* Queues: a red carpet from the entry gate towards the street, with ropes on both sides and a ticket booth. */
+  /* The queues are laid out by tools/queues.py once the walking map is known; here is only a grain below the ground in their place. */
   const carpets = {};
-  for (const l of LANDMARKS) {
-    const q = new Kit(3), [gx, gz] = toWorld(l, l.gate[0], l.gate[1]), [ex, ez] = toWorld(l, l.gate[0] + l.q[0], l.gate[1] + l.q[1]), end = Streets.nearest(gx + (ex - gx) * 4.8, gz + (ez - gz) * 4.8); q.ao = false;
-    const n = end.d > 2.7 ? 2 : 1, long = n * 1.6 + 0.8, b = Math.sign(l.exit) * 1.95;   // shorter where the street is close, so people can get round the ropes
-    q.at(gx, 0.1, gz, Math.atan2(ex - gx, ez - gz), () => {
-      q.box(0, 0, long / 2, 2, 0.05, long, C.redDark); for (let i = 0; i < Math.round(long); i++) q.box(0, 0.02, 0.5 + i, 1.7, 0.05, 0.5, i % 2 ? '#ff5a52' : C.red);
-      for (const d of [-1.15, 1.15]) { for (let i = 0; i <= n; i++) { q.cyl(d, 0, 0.8 + i * 1.6, 0.05, 0.14, 0.85, 6, C.gold); q.ball(d, 0.9, 0.8 + i * 1.6, 0.1, C.gold, { detail: 0 }); } for (let i = 0; i < n; i++) q.box(d, 0.62, 1.6 + i * 1.6, 0.07, 0.07, 1.6, C.red); q.box(d, 0.62, 0.36, 0.07, 0.07, 0.88, C.red); }
-      q.box(b, 0, 1.5, 1.1, 1.5, 1.1, C.cream); q.box(b, 0.8, 2.06, 0.8, 0.5, 0.05, C.dark); q.hip(b, 1.5, 1.5, 1.6, 0.5, 1.6, C.red); q.box(b, 0.6, 2.1, 1, 0.1, 0.25, C.wood);
-    });
-    const m = q.mesh(); scene.add(m); carpets[l.id] = m; solid.push(m);
-  }
+  for (const l of LANDMARKS) { const q = new Kit(3); q.box(l.x, -2, l.z, 0.01, 0.01, 0.01, C.white); const m = q.mesh(); scene.add(m); carpets[l.id] = m; solid.push(m); }
   /* walkers keep out of the stations, which can be rebuilt at any time: a plain block stands in for them */
   if (parking) { const b = new Kit(8); b.at(parking.x, 0, parking.z, parking.ry, () => b.box(0, 0.1, 0, PARK.w - 0.1, 2.4, PARK.d - 0.1, C.white)); solid.push(b.mesh()); const m = new Kit(92); m.at(parking.x, 0, parking.z, parking.ry, () => parking.build(m, 3)); const o = m.mesh(); o.userData.transit = 'parking'; transit.push(o); scene.add(o); }
   for (const t of TRANSIT[CITY.id] || []) if (t.walls) { const b = new Kit(8); b.at(t.x, 0, t.z, t.ry, () => t.walls(b)); solid.push(b.mesh()); }
