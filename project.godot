@@ -3,6 +3,7 @@ config_version=5
 [application]
 
 run/max_fps=60
+run/max_fps.web=0
 config/name="Idle World"
 config/description="A low-poly idle game: restore the famous sights of Rome, Paris, Cairo and Kyoto."
 config/use_custom_user_dir=true
