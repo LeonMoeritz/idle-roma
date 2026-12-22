@@ -780,10 +780,12 @@ const GASTEIN_THEME = {
     for (const r of riverRocks()) g.ball(riverX(r.z) + r.o, WATER_Y + r.r * 0.15 + (Math.abs(r.o) > 2.6 ? 0.25 : 0), r.z, r.r, [GA.rock, GA.rockL, GA.rockD, '#a8a69c'][Math.floor(r.q * 4)], { detail: 0, sx: 1.15, sy: 0.75, ry: r.q * 6 });
     g.jitter = j0;
   },
+  /* calm water: a few long thin wisps along the current, and a little foam behind the boulders */
   rapids(w, W) {
-    const R = rng(31), y = WATER_Y + 0.13, sp = () => -0.05, streak = (x, z, l, h, c) => { const t = riverTilt(z), P = (a, b) => [x + Math.sin(t) * a + Math.cos(t) * b, y, z + Math.cos(t) * a - Math.sin(t) * b]; w.quad(P(-l, 0), P(-l * 0.2, h), P(l, 0), P(-l * 0.2, -h), c, sp); };
-    for (const r of riverRocks()) if (Math.abs(r.o) < 2.7) { const x = riverX(r.z) + r.o; streak(x, r.z - r.r * 0.9, r.r * 0.5, r.r * 1.1, '#ffffff'); for (const e of [-1, 1]) streak(x + e * r.r * 0.8, r.z + r.r * 1.4, r.r * 1.7, 0.13, '#ffffff'); }
-    for (const c of [-60, -39, -26, -11, 9, 22, 48]) for (let i = 0; i < 30; i++) { const z = c + (R() - 0.5) * 8, o = (R() - 0.5) * 4.4; streak(riverX(z) + o, z, 0.35 + R() * 0.75, 0.1 + R() * 0.14, i % 3 ? '#ffffff' : W[3]); }
+    const R = rng(31), y = WATER_Y + 0.13, sp = () => -0.05, thin = ['#8fdcd2', '#a6e6dd', '#7fd2c8'];
+    const wisp = (z0, o, l, h, c) => { const n = 5, P = (i, e) => { const t = i / n, z = z0 + (t - 0.5) * l; return [riverX(z) + o + Math.sin(t * 4 + z0) * 0.12 + e * h * Math.sin(Math.PI * Math.min(0.97, t + 0.03)) * (0.7 + 0.3 * Math.sin(i * 2.4 + z0)), y, z]; }; for (let i = 0; i < n; i++) w.quad(P(i, -1), P(i + 1, -1), P(i + 1, 1), P(i, 1), c, sp); };
+    for (const r of riverRocks()) if (Math.abs(r.o) < 2.7 && r.r > 0.32) { wisp(r.z - r.r * 0.9, r.o, r.r * 1.5, r.r * 0.55, '#e6f7f4'); wisp(r.z + r.r * 1.9, r.o + (R() - 0.5) * r.r, r.r * 3, 0.1, '#c9efe9'); }
+    for (let i = 0; i < 58; i++) wisp((R() - 0.5) * 136, (R() - 0.5) * 4.8, 1.3 + R() * 1.7, 0.04 + R() * 0.045, thin[i % 3]);
   },
   /* flags on both sides of the street, nothing across it */
   gate(k) { for (const d of [-1, 1]) { k.box(d * 4.4, 0, 0, 1.2, 1.1, 1.2, GA.stone); k.box(d * 4.4, 1.1, 0, 1.4, 0.16, 1.4, GA.stoneD); k.flag(d * 4.4, 1.2, 0, 4.6, C.red, { stripe: '#ffffff', w: 1.5, fh: 1 }); for (const e of [-0.4, 0, 0.4]) k.ball(d * 4.4 + e, 1.38, 0.4, 0.22, e ? GA.ger : '#ffffff', { detail: 0 }); } },
@@ -813,7 +815,7 @@ CITIES.splice(2, 0, (() => {
   const goals = [up(a, 10, 5), open(b, 5), { text: `Build: ${projects[0].name}`, gems: 5, at: (g) => [g.s.projects.gelato ? 1 : 0, 1] }, { text: 'Hire a tour guide', gems: 5, at: (g) => [Object.keys(g.s.guides).length, 1] }, up(a, 25, 8), stars(1, 8), { text: 'Greet Empress Sisi', gems: 8, at: (g) => [g.s.vips, 1] }, up(b, 25, 8), { text: 'Finish 4 city projects', gems: 15, at: (g) => [Object.keys(g.s.projects).length, 4] }, open(c, 15), up(a, 100, 15), up(b, 50, 20), up(c, 50, 25), { text: 'Make 3 attractions Imperial', gems: 40, at: (g) => [LANDMARKS.filter((l) => g.lv(l.id) >= 100).length, 3] }, stars(5, 60), open(t, 8), up(t, 25, 12), open(h, 25), up(t, 100, 25), up(h, 50, 40), up(h, 100, 60)];
   return {
     id: 'gastein', light: GASTEIN_LIGHT, name: 'Bad Gastein', country: 'Austria', lat: 47.1, lon: 13.1, pin: [54.5, 19], stars: 12, hero: 'hirt', tagline: 'Waxing the skis', text: 'Warm springs and a waterfall under snowy peaks.', stages: ['Forgotten', 'Repaired', 'Restored', 'Grand', 'Imperial'], landmarks: L, projects, quests: goals, plan: gasteinPlan, theme: GASTEIN_THEME,
-    traffic: { cinque: 9, berlina: 10, taxi: 6, van: 6, ape: 2, vespa: 5, bus: 1 },
+    traffic: { cinque: 5, berlina: 5, taxi: 3, van: 2, ape: 1, vespa: 3, bus: 1 },
     guideLines: ['This way, please!', 'Follow the flag!', 'Mind the ice!', 'Hot chocolate after this.', 'Any questions?', 'Breathe in that air!', 'Watch your step!'], touristLines: ['Servus!', 'Wow!', 'Selfie time!', 'My feet...', 'So fresh up here!', 'Strudel next?', 'What a view!', 'Photo, please?'],
     vip: { name: 'Empress Sisi', cap: 'Empress Sisi', from: ['gateN', 'gateN', 'gateN'], to: ['gateN'], mid: ['gN', 'falls', 'bE2'],
       model(k) {

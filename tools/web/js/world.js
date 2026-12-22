@@ -107,7 +107,7 @@ function buildWorld(scene) {
   const w = new Kit(9); w.ao = false; w.glow = 0.18; w.jitter = 0;
   const W = T.water || ['#2dabdc', '#33b6e6', C.water, C.waterLight, '#c8f1fc'], strip = [W[0], W[1], W[2], W[2], W[1], W[0]], zr = []; for (let z = -310; z <= 310; z += Math.abs(z) < 72 ? 1.5 : 4) zr.push(z);
   for (let i = 0; i < zr.length - 1; i++) for (let j = 0; j < 6; j++) { const f = (q) => (q / 3 - 1) * RIVER_HALF, a = zr[i], b = zr[i + 1]; w.quad([riverX(a) + f(j), WATER_Y, a], [riverX(b) + f(j), WATER_Y, b], [riverX(b) + f(j + 1), WATER_Y, b], [riverX(a) + f(j + 1), WATER_Y, a], strip[j], () => -0.05); }
-  for (let i = 0; i < 260; i++) { const z = (R() - 0.5) * (i < 120 ? 128 : 340), o = (R() - 0.5) * RIVER_HALF * 1.65, l = 0.5 + R() * 0.9, h = 0.07 + R() * 0.09, P = (q, s) => [riverX(z + q) + o + s, WATER_Y + 0.12, z + q]; w.quad(P(-l, 0), P(0, h), P(l, 0), P(0, -h), i % 3 ? W[3] : W[4], () => -0.05); }
+  if (!T.rapids) for (let i = 0; i < 260; i++) { const z = (R() - 0.5) * (i < 120 ? 128 : 340), o = (R() - 0.5) * RIVER_HALF * 1.65, l = 0.5 + R() * 0.9, h = 0.07 + R() * 0.09, P = (q, s) => [riverX(z + q) + o + s, WATER_Y + 0.12, z + q]; w.quad(P(-l, 0), P(0, h), P(l, 0), P(0, -h), i % 3 ? W[3] : W[4], () => -0.05); }
   if (T.rapids) T.rapids(w, W);
   if (STREAM) buildStream(w, W, R);
   scene.add(w.mesh({ cast: false }));

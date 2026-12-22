@@ -48,6 +48,7 @@ var jets := []
 var flames := []
 var clock := 0.0
 var save_in := 5.0
+var slope := {"wild": [], "open": []}   # the mountainside of the ski slope, before and after it opens
 # camera: where it looks, how far away, turned how far; t... = where it is going
 var cam := {"x": 20.0, "z": -20.0, "dist": 96.0, "az": PI / 4, "lift": 0.0, "side": 0.0}
 var aim := {"x": 18.0, "z": -21.0, "dist": 68.0, "az": PI / 4, "lift": 0.0, "side": 0.0}
@@ -138,8 +139,9 @@ func mesh(model: String, parent: Node3D = self, cast := true, material: Material
 
 ## A MultiMesh per square of the map, so the squares out of sight are not drawn (Godot culls whole MultiMeshes).
 const TILE := 64.0
-func _tiled(m: Mesh, xforms: Array, extra: Array, material: Material, cast: bool) -> void:
+func _tiled(m: Mesh, xforms: Array, extra: Array, material: Material, cast: bool) -> Array:
 	var cells := {}
+	var made := []
 	for i in xforms.size():
 		var k := Vector2i(floori(xforms[i].origin.x / TILE), floori(xforms[i].origin.z / TILE))
 		if not cells.has(k): cells[k] = []
@@ -162,6 +164,8 @@ func _tiled(m: Mesh, xforms: Array, extra: Array, material: Material, cast: bool
 		node.material_override = material
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
+		made.append(node)
+	return made
 
 func _build_town() -> void:
 	# The still city in squares (tools/tile_models.gd): only what the camera or the sun can see is drawn.
@@ -176,6 +180,9 @@ func _build_town() -> void:
 	# Around the centre lies the rest of the city: simple houses that dissolve into the haze (see tools/outskirts.py).
 	RenderingServer.global_shader_parameter_set("g_edge", load("res://textures/%s_edge.png" % Game.city))
 	mesh("around_ground", self, false)
+	if Game.data.has("slope"):
+		slope.wild.append(mesh("slope_wild", self, false))
+		slope.open.append(mesh("slope_open", self, false))
 	var tinted := ShaderMaterial.new()
 	tinted.shader = preload("res://shaders/tinted.gdshader")
 	var roofs: Array = Game.data.around.roofs.map(func(c): return Color(c).srgb_to_linear())
@@ -202,7 +209,8 @@ func _build_town() -> void:
 		for i in q.at.size() / 16:
 			var a: Array = q.at.slice(i * 16, i * 16 + 16)
 			xforms.append(Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10])), Vector3(a[12], a[13], a[14])))
-		_tiled(Game.res(q.name), xforms, [], mat, not q.name.begins_with("around_low"))   # grass and flowers throw no shadow
+		var made := _tiled(Game.res(q.name), xforms, [], mat, not q.name.begins_with("around_low"))   # grass and flowers throw no shadow
+		if q.has("when"): slope[q.when].append_array(made)
 	for i in Game.data.clouds.size(): clouds.append(mesh("cloud%d" % i, self, false))
 	for i in 9: birds.append(mesh("bird", self, false))
 	for id in Game.data.sites:
@@ -236,6 +244,9 @@ func refresh(id: String) -> bool:
 	v.look = s
 	v.body.mesh = Game.res("%s_%d" % [id, s])
 	extras.set_spin(id, v.node, v.s.stages[s], s)
+	if id == Game.data.get("slope", ""):   # a wild, wooded mountainside until the first run opens
+		for n: Node3D in slope.wild: n.visible = s == 0
+		for n: Node3D in slope.open: n.visible = s > 0
 	v.carpet.visible = s > 0 and Game.has_queue(id)   # no queue, no red carpet
 	_collect_jets()
 	return true
