@@ -253,7 +253,7 @@ CITIES.push((() => {
   const projects = makeProjects({ gelato: ['Juice stands', 'Mango and sugar cane on ice.'], lights: ['Lanterns and tea houses', 'Mint tea under glowing lamps.'], vespa: ['Scooter hire', 'Scooters squeeze through the bazaar.'], boats: ['Nile feluccas', 'White sails drift along the river.'], balloon: ['Balloon rides', 'Sunrise flights over the pyramids.'] });
   const goals = makeGoals(CAIRO_SITES, projects, 'the pharaoh', 'Golden');
   return {
-    id: 'cairo', light: CAIRO_LIGHT, name: 'Cairo', country: 'Egypt', lat: 30, lon: 31, pin: [28, 29], stars: 16, hero: 'giza', tagline: 'Sweeping up the sand', text: 'Desert wonders on the banks of the Nile.', stages: ['Buried', 'Dug out', 'Restored', 'Grand', 'Golden'], landmarks: CAIRO_SITES, projects, quests: goals, plan: cairoPlan, theme: CAIRO_THEME,
+    id: 'cairo', light: CAIRO_LIGHT, name: 'Cairo', country: 'Egypt', lat: 30, lon: 31, stars: 16, hero: 'giza', tagline: 'Sweeping up the sand', text: 'Desert wonders on the banks of the Nile.', stages: ['Buried', 'Dug out', 'Restored', 'Grand', 'Golden'], landmarks: CAIRO_SITES, projects, quests: goals, plan: cairoPlan, theme: CAIRO_THEME,
     traffic: { cinque: 9, berlina: 13, taxi: 9, van: 6, ape: 8, vespa: 6, bus: 1 },
     guideLines: ['This way, habibi!', 'No climbing!', 'Follow the flag!', 'Tea after this.', 'Any questions?', 'Mind the camel!', 'Drink some water!'], touristLines: ['Incredible!', 'Wow!', 'Selfie time!', 'So hot...', 'So old!', 'Falafel next?', 'Is that sand?', 'Photo, please?'],
     vip: { name: 'the pharaoh', cap: 'The pharaoh', from: ['gateNr', 'gateN', 'gateNE'], to: ['gateS', 'gateSE', 'airport'], mid: ['tN', 'sphinx', 'bW1'],

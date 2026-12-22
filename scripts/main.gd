@@ -870,6 +870,7 @@ func _take_shot() -> void:
 			ui.show_fps = true
 		if shot.has("open") and Game.sites.has(shot.open): ui.open(shot.open)   # open=1 only raises every sight
 		if shot.has("tab"): ui.tab = shot.tab
+		if shot.has("page"): ui.page = shot.page
 		if shot.has("panel"): ui.show_panel(shot.panel)
 		if shot.has("world"):
 			ui.open_world()

@@ -58,6 +58,96 @@ def place(q, plot, x, z):
     t[:, :, 0] = plot['x'] + a * co + b * si; t[:, :, 2] = plot['z'] - a * si + b * co
     return t
 
+def box(a, b, c, y0, y1, d, col, glow=0.0):
+    """A box from (a, y0, b) to (c, y1, d)"""
+    P = [(x, y, z) for x in (a, c) for y in (y0, y1) for z in (b, d)]; k = [int(col[i:i + 2], 16) / 255 for i in (1, 3, 5)]; out = []
+    for q in ((0, 1, 3, 2), (4, 6, 7, 5), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)): out += [[(*P[q[i]], *k, 0, glow, 0) for i in w] for w in ((0, 1, 2), (0, 2, 3))]
+    return out
+
+def terrace(w, d, col):
+    """The tables of a cafe in front of its door, w wide and d deep: a wooden floor, parasols, flower boxes"""
+    out = box(-w / 2, 0, w / 2, 0, 0.14, d, '#b98a5a'); white = '#fffaf0'; rgb = lambda h: [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    for k in (-1, 1):
+        x, z = k * w * 0.27, d * 0.5
+        out += box(x - .42, z - .42, x + .42, 0.78, 0.86, z + .42, white) + box(x - .06, z - .06, x + .06, 0.14, 2.3, z + .06, '#8a6242')
+        for a, b in ((-.85, 0), (.85, 0), (0, -.85), (0, .85)): out += box(x + a - .2, z + b - .2, x + a + .2, 0.14, 0.52, z + b + .2, '#a5633a')
+        for i in range(8):                              # the parasol, striped
+            p = lambda j, r, y: (x + math.cos(j * math.pi / 4 + .39) * r, y, z + math.sin(j * math.pi / 4 + .39) * r); c = rgb(col if i % 2 else white)
+            for q in ((p(i, 0, 2.75), p(i + 1, 1.3, 2.2), p(i, 1.3, 2.2)), (p(i, 1.3, 2.2), p(i + 1, 1.3, 2.2), p(i + 1, 1.3, 2.02)), (p(i, 1.3, 2.2), p(i + 1, 1.3, 2.02), p(i, 1.3, 2.02))): out.append([(*v, *c, 0, 0, 0) for v in q])
+    for k in (-1, 1):
+        x = k * (w / 2 - .45); out += box(x - .4, d - .32, x + .4, 0.14, 0.5, d - .04, '#8a5a38') + box(x - .36, d - .3, x + .36, 0.5, 0.68, d - .06, '#e2475c')
+    return np.array(out, np.float32)
+
+def pieces(v):
+    """Which triangles of a model belong together, seen from above: lists of their numbers"""
+    K = 8; sel = np.where((v[:, :, 1].max(1) > 0.055) & (abs(v[:, :, [0, 2]]).max((1, 2)) < 99))[0]; img = Image.new('L', (200 * K, 200 * K)); ink = ImageDraw.Draw(img); at = lambda p: (int((p[0] + 100) * K), int((p[2] + 100) * K))
+    for i in sel: ink.polygon([at(p) for p in v[i]], fill=255, outline=255)
+    left = Image.fromarray(np.where(np.asarray(img) > 0, -1, 0).astype(np.int32)); out = {}
+    for i in sel:
+        a = at(v[i, :, :3].mean(0)); c = left.getpixel(a)
+        if c == 0: continue
+        if c < 0: c = len(out) + 1; ImageDraw.floodfill(left, a, c)
+        out.setdefault(c, []).append(i)
+    return [np.array(q) for q in out.values()]
+
+MORE = {'gastein': 40}       # houses on what is still open meadow inside the town
+
+def infill(city, data, all_, tris):
+    """Looks for open ground and builds on it, closest to the streets and the railway first. Every fourth house is a cafe."""
+    K = 4; size = 200; R = random.Random(12); img = Image.new('L', (size * K, size * K)); ink = ImageDraw.Draw(img); px = lambda x, z: ((x + size / 2) * K, (z + size / 2) * K)
+    def block(x, z, ry, w, d): c, s = math.cos(ry), math.sin(ry); ink.polygon([px(x + a * c + b * s, z - a * s + b * c) for a, b in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))], fill=255)
+    roads = [p[:2] for q in data['traffic']['paths'] for p in q['pts']]; soft = []
+    dot = lambda x, z, r: ink.ellipse([*px(x - r, z - r), *px(x + r, z + r)], fill=255)
+    for f in glob.glob(f'tools/raw/{city}/static*.bin'):
+        v = np.fromfile(f, np.float32)[1:].reshape(-1, 3, 9); hi, lo = v[:, :, 1].max(1), v[:, :, 1].min(1); far = abs(v[:, :, 0]).max() > 250
+        if not far:                                     # flower beds, benches, bushes: a house may take their place, but they go as a whole
+            for q in pieces(v):
+                a, b = v[q][:, :, [0, 2]].min((0, 1)), v[q][:, :, [0, 2]].max((0, 1)); c = (a + b) / 2
+                if 1.25 < max(b - a) < 7.5 and v[q][:, :, 1].max() < 6 and (v[q][:, 0, 7] < 0).sum() < 4 and np.hypot(*(np.array(roads) - c).T).min() > 5.4 and math.hypot(c[0] + 45, c[1] + 9) > 17:
+                    k_ = v[:, 0, 3:6]; under = (hi < 0.17) & (hi > 0.0) & ~((k_[:, 1] > k_[:, 0] * 1.05) & (k_[:, 1] > k_[:, 2] * 1.3)) & (v[:, :, [0, 2]].min(1) > a - .9).all(1) & (v[:, :, [0, 2]].max(1) < b + .9).all(1); q = np.union1d(q, np.where(under)[0]); soft.append((f, q, a, b)); hi[q] = 0
+        for q in v[(hi > 0.085) & (lo < 3) & (abs(v[:, :, [0, 2]]).max((1, 2)) < 99) & (~far | (hi < 0.2))]: ink.polygon([px(p[0], p[2]) for p in q], fill=255, outline=255)
+    for q in tris:
+        for p in q: ink.polygon([px(a[0], a[2]) for a in p], fill=255)
+    for q in data['sites'].values():
+        block(q['x'], q['z'], q['ry'], q['w'] + 6, q['d'] + 6)
+        for p in q.get('slots', []): dot(p[0], p[1], 1.2)
+    q = next(q for q in data['sites'].values() if q.get('mount')); s, c = math.sin(q['ry']), math.cos(q['ry']); block(q['x'] - 48 * s - 5 * c, q['z'] - 48 * c + 5 * s, q['ry'], 68, 88)   # as in tools/outskirts.py
+    for id, back, w, d in (('steg', 34, 74, 56), ('stollen', 13, 24, 16), ('therme', 20, 30, 26)): q = data['sites'][id]; block(q['x'] - back * math.sin(q['ry']), q['z'] - back * math.cos(q['ry']), q['ry'], w, d)
+    for q in data['transit']: block(q['cx'], q['cz'], q['ry'], q['w'] + 5, q['d'] + 6)
+    x = data['transit'][0]['line']['x']; block(x, 0, 0, 6.0, 190); falls = next(q for q in data['transit'] if q['id'] == 'falls'); dot(falls['x'], falls['z'], 22)
+    ink.ellipse([*px(-60, -23), *px(-31, 4)], fill=255)      # the park
+    for p in roads: dot(*p, 4.3)
+    for w in data['ways'].values():
+        for q in w:
+            for a, b in zip(q[::2], q[1::2]): dot(a, b, 1.0)
+    for z in np.arange(-90, 90, 1): r = data['extras']['river']; dot(r['x'] + r['amp'] * math.sin((z + r['phase']) * r['freq']), z, 6.2)
+    busy = np.array(img) > 0; X, Z = np.meshgrid((np.arange(size * K) + .5) / K - size / 2, (np.arange(size * K) + .5) / K - size / 2); m = data['map']
+    busy |= (abs((X - m['x']) / m['a']) ** m['p'] + abs((Z - m['z']) / m['b']) ** m['p']) > np.where((abs(X - x) < 22) & (Z > 0), 1.45, 1.1)
+    small = lambda h, k: (h[0] * np.array([k, k, k] + [1] * 6, np.float32), h[1] * k, h[2] * k, h[3] * k); fine = [h for h in all_ if h[1] <= 8.3 and h[2] <= 7.4 and h[3] < 8 and h[1] / h[2] > 0.7]
+    roads = np.array(roads); kinds = fine + [small(h, k) for k in (0.82, 0.72) for h in fine if h[3] < 6.2]; made = []; near_ = lambda x, z: np.hypot(roads[:, 0] - x, roads[:, 1] - z)
+    spots = [(x, z) for x in np.arange(-74, 73, 0.5) for z in np.arange(-60, 69, 1.0)]; gone = []; far_ = {p: min(near_(*p).min() - 7, abs(p[0] - x) - 14) for p in spots}; spots.sort(key=lambda p: far_[p] + R.random() * 5); used = {}; last = None
+    for px_, pz in spots:
+        if len(made) >= MORE[city]: break
+        cafe = len(made) % 4 == 1; order = sorted(range(len(kinds)), key=lambda i: used.get(i, 0) * 3 + (i == last) * 5 + (i >= len(fine)) * 2 + R.random() * 3)[:14]; e = near_(px_, pz); to = roads[e.argmin()]
+        ry = math.atan2(to[0] - px_, to[1] - pz) if e.min() < 17 else (math.pi / 2 if px_ < x else -math.pi / 2)      # towards the street, or the railway
+        side = math.pi / 2 if px_ < x else -math.pi / 2
+        for i, ry in [(i, ry) for i in order] + [(i, side) for i in order if abs(px_ - x) < 14]:
+            h = kinds[i]; w, d = h[1], h[2] + (3.3 if cafe else 0); u, v = np.meshgrid(np.arange(-w / 2 - .3, w / 2 + .31, .25), np.arange(-d / 2 - .3, d / 2 + .31, .25)); c, s = math.cos(ry), math.sin(ry)
+            i_, j_ = (((px_ + u * c + v * s) + size / 2) * K).astype(int), (((pz - u * s + v * c) + size / 2) * K).astype(int)
+            if busy[j_, i_].any(): continue
+            plot = {'x': round(float(px_), 3), 'z': round(float(pz), 3), 'ry': round(ry, 3), 'w': round(w, 2), 'd': round(d, 2), 'more': 2 if cafe else 1}; made.append(plot); used[i] = used.get(i, 0) + 1; last = i
+            tris.append(place(h[0], plot, 0, -(d - h[2]) / 2)); reach = math.hypot(w, d) / 2 + .3
+            for q in list(soft):                        # what has to go for it
+                x_, z_ = np.meshgrid(np.linspace(q[2][0], q[3][0], 5) - px_, np.linspace(q[2][1], q[3][1], 5) - pz)
+                if ((abs(x_ * c - z_ * s) < w / 2 + .5) & (abs(x_ * s + z_ * c) < d / 2 + .5)).any(): gone.append(q); soft = [o for o in soft if o is not q]
+            if cafe: tris.append(place(terrace(w - 0.6, 3.2, R.choice(('#e2475c', '#2f9e8f', '#f0a52e'))), plot, 0, d / 2 - 3.3))
+            q = Image.fromarray(busy); ImageDraw.Draw(q).polygon([px(px_ + a * c + b * s, pz - a * s + b * c) for a, b in ((-w / 2 - 1, -d / 2 - .8), (w / 2 + 1, -d / 2 - .8), (w / 2 + 1, d / 2 + .8), (-w / 2 - 1, d / 2 + .8))], fill=1); busy = np.array(q)
+            break
+    for f in glob.glob(f'tools/raw/{city}/static*.bin'): np.array([i for q in gone if q[0] == f for i in q[1]], np.int32).tofile(f[:-4] + '.gone')
+    print(city, len(gone), 'small things make room; more houses', len(made), [(p['x'], p['z'], p['more']) for p in made]); data['plots'] += made
+    for q in data['trees']:                             # their trees make room
+        a = q['at']; q['at'] = [v for i in range(0, len(a), 16) if q['name'].startswith('around_') or not any(math.hypot(a[i + 12] - p['x'], a[i + 14] - p['z']) < math.hypot(p['w'], p['d']) / 2 + 0.8 for p in made) for v in a[i:i + 16]]
+
 def build(city):
     name = f'data/{city}.json'; data = json.load(open(name, encoding='utf-8')); R = random.Random(5)
     if 'services' in data:      # fresh from the exporter
@@ -71,6 +161,7 @@ def build(city):
         assert light.min() > -0.01, light.min()
         np.maximum(light, 0).astype(np.float32).tofile(path)
         data['plots'] = [{k: q[k] for k in ('x', 'z', 'ry')} for q in data.pop('services').values()]
+    data['plots'] = [p for p in data['plots'] if not p.get('more')]
     all_ = houses(city, data); fit = [h for h in all_ if h[2] <= D + 0.5 and h[1] <= W]; tris = []; used = set()
     for plot in data['plots']:
         best = None                                                         # one house or two side by side: fill the plot as well as possible
@@ -85,6 +176,7 @@ def build(city):
         tris.append(place(a[0], plot, -w / 2 + a[1] / 2, front(a)))
         if j >= 0: b = fit[j]; tris.append(place(b[0], plot, w / 2 - b[1] / 2, front(b)))
         print(city, 'plot', round(plot['x']), round(plot['z']), [[round(q, 1) for q in fit[k][1:]] for k in (i, j) if k >= 0])
+    if city in MORE: infill(city, data, all_, tris)
     v = np.concatenate(tris).reshape(-1); np.concatenate([[len(v) // 9], v]).astype(np.float32).tofile(f'tools/raw/{city}/plots.bin')
     if not any(q['name'] == 'plots' for q in data['statics']): data['statics'].append({'name': 'plots', 'cast': True})
     open(name, 'w', encoding='utf-8', newline='').write(json.dumps(data, ensure_ascii=False, separators=(',', ':')))

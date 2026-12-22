@@ -64,6 +64,7 @@ class Car:
 	var dwell := 0.0          # how much longer it stays
 	var errand := false       # sent on a way of its own by parking.gd, otherwise a car like any other
 	var size := 1.0
+	var racers: Racers        # three cyclists who ride as one
 	var stop := 0.0
 	var arrived := false
 	var why := FREE           # why it may not enter the junction ahead
@@ -236,6 +237,15 @@ func setup() -> void:
 		var c := _own("bus", "res://models/bus.res", 2.35, 4.6)
 		c.loop = true
 		c.i = i
+	if Game.files() == "gastein":
+		var c := Car.new()
+		c.kind = "racers"; c.half = Racers.HALF; c.size = Racers.HALF; c.top = Racers.SPEED
+		c.racers = Racers.new()
+		c.mesh = c.racers
+		add_child(c.racers)
+		c.racers.setup(mat)
+		c.wait = 15 + randf() * 30
+		cars.append(c)
 	_make_beams()
 
 var mat: Material
@@ -265,6 +275,13 @@ func add_guest(kind: String, node: Node3D, half: float, top: float) -> Car:
 	cars.append(c)
 	beams.instance_count = cars.size()
 	return c
+
+## The cyclists set off now, if they are not on their way already.
+func send_racers() -> void:
+	for c in cars:
+		if not c.racers or not c.segs.is_empty(): continue
+		c.wait = 0
+		c.racers.anytime = true
 
 ## Vespas and the buses come with their city projects.
 func show_kind(kind: String, on: bool) -> void:
@@ -597,6 +614,7 @@ func _release(c: Car) -> void:
 
 func start(c: Car, anywhere := false) -> void:
 	_release(c)
+	if c.racers: c.racers.anytime = false
 	c.segs = segments(Game.data.bus.route, true) if c.loop else trip()
 	if c.segs.is_empty():
 		c.wait = 2
@@ -864,6 +882,9 @@ func update(t: float, dt: float, night: float) -> void:
 			continue
 		c.wait -= dt
 		if c.wait > 0: continue
+		if c.racers and night > 0.2 and not c.racers.anytime:   # they only train by daylight
+			c.wait = 10
+			continue
 		if not c.mesh and (driving >= fleet * (0.4 + 0.6 * minf(1, Game.busy() / 1.1)) or driving >= room_for): c.wait = 2 + randf() * 3   # fewer cars at night
 		else:
 			start(c)
@@ -885,7 +906,7 @@ func update(t: float, dt: float, night: float) -> void:
 		if not c.seen or c.segs.is_empty() or c.gone > 0 or c.shown < 0.5 or c.ry == INF or (c.mesh and not c.mesh.visible): continue
 		var b := Basis(Vector3.UP, c.ry)
 		var front := c.size if c.mesh else c.half
-		beams.set_instance_transform(lit, Transform3D(b.scaled(Vector3(0.55 if front < 0.8 else 1.0, 1, 1)), Vector3(c.pos.x, 0.165, c.pos.y) + b.z * (front - 0.1)))
+		beams.set_instance_transform(lit, Transform3D(b.scaled(Vector3(0.55 if front < 0.8 or c.racers else 1.0, 1, 1)), Vector3(c.pos.x, 0.165, c.pos.y) + b.z * (front - 0.1)))
 		lit += 1
 	beams.visible_instance_count = lit
 
@@ -1022,7 +1043,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 			_release(c)
 			c.segs = []
 			c.pos = Vector2.INF
-			c.wait = 0.5 + randf() * 3
+			c.wait = randf_range(Racers.PAUSE.x, Racers.PAUSE.y) if c.racers else 0.5 + randf() * 3
 			_hide(c)
 			return
 	if c.v == 0 and c.still > 0.5 and c.gone == 0 and c.shown >= 1 and c.placed != (c.mesh != null): return   # stands where it stood
@@ -1039,6 +1060,10 @@ func _drive(c: Car, t: float, dt: float) -> void:
 	var k := clampf(1 - c.gone if c.gone > 0 else 1.0 if c.loop or c.errand else minf(c.shown, (c.total - c.done) / 1.6), 0.001, 1)
 	var y := 0.125 + (absf(sin(t * 9 + c.half * 7 + c.i)) * 0.018 if c.v > 0.5 else 0.0)
 	var b := Basis(Vector3.UP, c.ry if c.ry != INF else 0.0).scaled(Vector3.ONE * k)
+	if c.racers:
+		c.racers.visible = c.seen
+		if c.seen: c.racers.place(c, self, c.v * dt, k)
+		return
 	if c.mesh:
 		c.mesh.transform = Transform3D(b, Vector3(c.pos.x, y, c.pos.y))
 		return
@@ -1063,6 +1088,9 @@ func _to_stop(c: Car, dt: float) -> float:
 	return INF
 
 func _hide(c: Car) -> void:
+	if c.racers:
+		c.racers.visible = false
+		return
 	if c.mesh:
 		c.mesh.scale = Vector3.ONE * 0.001
 		return

@@ -302,7 +302,7 @@ CITIES.push((() => {
   const projects = makeProjects({ gelato: ['Crêpe stands', 'Warm crêpes by every queue.'], lights: ['Cafés and fairy lights', 'The City of Light earns its name.'], vespa: ['Scooter hire', 'Scooters zip along the boulevards.'], boats: ['Seine cruises', 'Glass boats glide between the bridges.'], balloon: ['Balloon rides', 'Where hot-air balloons were invented.'] });
   const goals = makeGoals(PARIS_SITES, projects, 'the empress', 'Royal');
   return {
-    id: 'paris', light: PARIS_LIGHT, name: 'Paris', country: 'France', lat: 48.8, lon: 2.3, pin: [51, -2], stars: 6, hero: 'eiffel', tagline: 'Warming up the croissants', text: 'Grand boulevards and one famous tower.', stages: ['Old', 'Repaired', 'Restored', 'Grand', 'Royal'], landmarks: PARIS_SITES, projects, quests: goals, plan: parisPlan, theme: PARIS_THEME,
+    id: 'paris', light: PARIS_LIGHT, name: 'Paris', country: 'France', lat: 48.8, lon: 2.3, stars: 6, hero: 'eiffel', tagline: 'Warming up the croissants', text: 'Grand boulevards and one famous tower.', stages: ['Old', 'Repaired', 'Restored', 'Grand', 'Royal'], landmarks: PARIS_SITES, projects, quests: goals, plan: parisPlan, theme: PARIS_THEME,
     traffic: { cinque: 12, berlina: 14, taxi: 7, van: 7, ape: 1, vespa: 6, bus: 1 },
     guideLines: ['Par ici, please!', 'No touching!', 'Follow the flag!', 'Croissant after this.', 'Any questions?', 'Ooh la la.', 'Mind the pigeons!'], touristLines: ['Magnifique!', 'Wow!', 'Selfie time!', 'My feet...', 'So romantic!', 'Baguette next?', 'Bonjour!', 'Photo, please?'],
     vip: { name: 'the empress', cap: 'The empress', from: ['gateNr', 'gateN', 'gateW'], to: ['gateS', 'gateSE', 'gateE'], mid: ['cN', 'moulin', 'bW1'],
