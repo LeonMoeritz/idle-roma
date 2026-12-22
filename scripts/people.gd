@@ -294,7 +294,7 @@ func send(t: Tourism.Tourist) -> void:
 	var to := "g:" + t.gate if t.state == "leave" else "t:" + t.goal
 	var pts := PackedVector4Array()
 	if p.state == "queue" and p.slot >= 0:           # out of the line, back past the others
-		for n in range(p.slot + 1, _last(p.place) + 1): pts.append(Vector4(p.place.slots[n].x, 0.12, p.place.slots[n].y, 0))
+		for n in range(_line_at(p), p.place.slots.size()): pts.append(Vector4(p.place.slots[n].x, 0.12, p.place.slots[n].y, 0))
 	p.slot = -1
 	p.spot = -1
 	p.place = places.get(t.goal)
@@ -347,7 +347,14 @@ func line_up(t: Tourism.Tourist) -> void:
 	t.body.state = "queue"
 	t.body.slot = -1
 
-func _last(h: Place) -> int: return mini(h.slots.size(), Game.tourism.max_queue(h.id)) - 1
+## The place in line somebody is at or has just walked past; one more than there are while they are still at its open end.
+func _line_at(p: Person) -> int: return p.place.slots.size() if p.slot < 0 else p.slot + p.path.size() - p.leg
+
+## The way along the line from there to place n, never across the ropes.
+func _up_line(p: Person, n: int) -> PackedVector4Array:
+	var pts := PackedVector4Array()
+	for k in range(_line_at(p) - 1, n - 1, -1): pts.append(Vector4(p.place.slots[k].x, 0.15, p.place.slots[k].y, 0))
+	return pts
 
 ## The ticket is sold, or there is none to buy: on to a good view.
 func go_in(t: Tourism.Tourist) -> void:
@@ -355,10 +362,12 @@ func go_in(t: Tourism.Tourist) -> void:
 	if not p: return
 	var h: Place = places[t.goal]
 	p.place = h
+	var pts := _up_line(p, 0) if p.state == "queue" and p.slot >= 0 else PackedVector4Array()
 	p.slot = -1
 	p.state = "enter"
 	p.spot = choose(h)
-	go(p, points(map(h).enter[p.spot]))
+	pts.append_array(points(map(h).enter[p.spot]))
+	go(p, pts)
 
 func go_out(t: Tourism.Tourist) -> void:
 	var p: Person = t.body
@@ -411,18 +420,16 @@ func _skip_ahead(p: Person, part: float) -> void:
 	put_at(p, xyz(p.path[n]))
 	go(p, p.path.slice(n))
 
-## Everybody moves up; whoever is new walks along the ropes to the end of the line.
+## Everybody moves up; whoever is new comes in at the open end and walks all along the ropes to the last one waiting.
 func _run_line(h: Place) -> void:
 	var line: Array = Game.tourism.spots[h.id].queue
 	for n in line.size():
 		var t: Tourism.Tourist = line[n]
 		var p: Person = t.body
 		if not p or p.slot == n: continue
-		var from := p.slot - 1 if p.slot >= 0 else _last(h)
+		var pts := _up_line(p, n)
 		p.slot = n
 		t.ready = false
-		var pts := PackedVector4Array()
-		for k in range(maxi(from, n), n - 1, -1): pts.append(Vector4(h.slots[mini(k, h.slots.size() - 1)].x, 0.15, h.slots[mini(k, h.slots.size() - 1)].y, 0))
 		go(p, pts)
 
 func _turn_in_line(p: Person) -> void:
