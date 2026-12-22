@@ -81,6 +81,9 @@ class Car:
 ## At any moment a crossing belongs to the people on it or to a car, never to both.
 class Zebra:
 	var lit := false         # does it have a light?
+	var mid := Vector2.ZERO     # its middle, and the way people walk (test city)
+	var across := Vector2.ZERO
+	var who: Array = []         # the people on it or about to step on it
 	var firm := false        # the gap for a car that has waited very long: people cannot cut it short
 	var busy := false
 	var ask := false
@@ -159,6 +162,9 @@ func _join(paths: Array) -> Array[PackedVector2Array]:
 				all[j][k] = bend[n + k]
 	return all
 
+## The test city does without some of the crossings (tools/routes.gd). Numbers from a file are never whole for Array.has().
+static func _is_gone(zebra: int) -> bool: return float(zebra) in Game.data.get("gone", [])
+
 func setup() -> void:
 	var D: Dictionary = Game.data.traffic
 	deg = D.deg
@@ -173,7 +179,7 @@ func setup() -> void:
 		for i in range(1, w.pts.size()): w.cum.append(w.cum[-1] + w.pts[i].distance_to(w.pts[i - 1]))
 		w.length = w.cum[-1]
 		_find_tracks(w)
-		w.zebras = q.zebras
+		w.zebras = q.zebras.filter(func(z): return not _is_gone(int(z[0])))
 		w.zebras.sort_custom(func(a, b): return a[1] < b[1])   # in driving order
 		if q.has("node"):
 			w.node = q.node
@@ -199,9 +205,14 @@ func setup() -> void:
 	_find_right_of_way()
 	roads.build(lanes, deg, func(x: float, z: float) -> bool: return people.stands(x, z), mat)
 	add_child(roads)
+	smart = roads.on
+	if smart:
+		_measure_crossings()
+		people.kerb_gap = 1.0      # not where cars cut the corner
 	if roads.on: signals.add_walkers(func(x: float, z: float) -> bool: return people.stands(x, z), mat)
 	for w in ways: if roads.on and w.node == "" and not w.outer and not w.ring: w.pace = Roads.PACE if roads.main.has(w.a + ">" + w.b) else Roads.SLOW
 	for w in ways: if w.node == "" and w.a < w.b and w.length < 5.7: signals.couple(w.a, w.b)
+	if smart: signals.watch(self)
 	var all := 0.0
 	for w in ways: if w.node == "": all += w.length
 	room_for = int(all * FULL / 4.4)
@@ -695,6 +706,81 @@ func start(c: Car, anywhere := false) -> void:
 		return
 	c.segs[c.si].cars.append(c)
 
+# ---- the test city: who is really in the way ----
+var smart := false
+
+## Where on a crossing each lane runs: w.zebras gets a third number, metres from its middle.
+func _measure_crossings() -> void:
+	var on := {}
+	for w in ways:
+		for k in w.zebras:
+			var z := zebras[int(k[0])]
+			if z.across == Vector2.ZERO: z.across = (at(w, k[1] + 0.3) - at(w, k[1] - 0.3)).normalized().orthogonal()
+			on.get_or_add(z, []).append([w, k])
+	for z: Zebra in on:
+		var a := Vector2.INF
+		var b := -Vector2.INF
+		for q in on[z]:
+			var p := at(q[0], q[1][1])
+			a = a.min(p)
+			b = b.max(p)
+		z.mid = (a + b) / 2
+		for q in on[z]: q[1].append((at(q[0], q[1][1]) - z.mid).dot(z.across))
+
+## Does this car have to let somebody cross (§ 26)? Only who is in its lane or will be by the time it is past:
+## not who has left its lane behind, nor who has only just set foot on the far side.
+func _in_way(z: Zebra, k: Array, c: Car, near := 1.0) -> bool:
+	if not z.busy: return false
+	if k.size() < 3: return true
+	var time := (maxf(near, 0) + 1.6 + c.half * 2) / maxf(c.v, 2.6) + 0.1      # until it is past
+	for p: People.Person in z.who:
+		var to: float = k[2] - (Vector2(p.pos.x, p.pos.z) - z.mid).dot(z.across)
+		var v := Vector2(sin(p.want), cos(p.want)).dot(z.across)
+		if absf(v) < 0.5: return true      # turns round, or walks along it
+		to *= signf(v)
+		if to > -1.1 and to < 1.1 + p.speed * time: return true
+	return false
+
+## Is there a place inside the junction to wait in front of this crossing, without standing on the one before it?
+func _can_wait(c: Car, t: Way, k: Array) -> bool:
+	var from := 0.0
+	for o in t.zebras: if o[1] < k[1] - 0.5: from = o[1] + 0.75
+	return k[1] - 0.8 - from >= c.half * 2
+
+## Is anybody coming who could use a green light? Not who cannot go anyway because the street behind is full.
+func queue(node: String, phase: int) -> bool:
+	for w: Way in into.get(node, []):
+		if signals.spots[node].from.get(w.a, 0) != phase: continue
+		for c in w.cars:
+			if w.length - c.d - c.half > 1.5 + c.v * 1.1: continue
+			if c.why == ROOM and c.v < 0.3 and c.still > 2: continue
+			return true
+	return false
+
+## Does anybody want to turn across a crossing where people have green now?
+func turners(node: String, phase: int) -> bool:
+	for w: Way in into.get(node, []):
+		if signals.spots[node].from.get(w.a, 0) != phase: continue
+		var c := _head(w)
+		if c and _turns(c, next(c), phase): return true
+	for h in holds.get(node, []): if h[0].segs[h[0].si] == h[1] and h[0].v < 0.5 and _turns(h[0], h[1], phase): return true
+	return false
+
+func _turns(c: Car, t: Way, phase: int) -> bool:
+	if t == null: return false
+	for k in t.zebras:
+		var a = signals.arm_of.get(int(k[0]))
+		if a and a[1] != phase and zebras[int(k[0])].busy: return true
+	return false
+
+## People at a red light of this phase's street: they need another phase.
+func people_wait(node: String, phase: int) -> bool:
+	for p: People.Person in people.kerb:
+		if not p.asks: continue
+		var a = signals.arm_of.get(p.asks - 1)
+		if a and a[0] == node and a[1] == phase: return true
+	return false
+
 # ---- driving ----
 func at(s: Way, d: float) -> Vector2:
 	d = clampf(d, 0, s.length)
@@ -776,7 +862,7 @@ func let_go(c: Car, zs: Array, dt: float) -> void:
 		if z.rest > 0 and z.turn <= 0 and not long: return
 	for z: Zebra in zs:
 		if z.turn <= 0:
-			z.turn = 3
+			z.turn = 4.5 if smart else 3.0      # long enough for more than one car
 			lively[z] = true
 			z.firm = long
 			z.rest = 6
@@ -840,6 +926,7 @@ func may_enter(c: Car, t: Way) -> bool:
 		if t.clash.has(q[1].i): return _no(c, CLASH, q[0])
 	for q in t.zebras:
 		var z := zebras[int(q[0])]
+		if smart and (_can_wait(c, t, q) or not _in_way(z, q, c) and not (z.ask and z.turn <= 0)): continue   # whoever turns waits right in front of the crossing (§ 9.3)
 		if z.busy or (z.ask and z.turn <= 0):
 			if c.v < 0.4: let_go(c, t.zebras.map(func(k): return zebras[int(k[0])]), _step)
 			return _no(c, WAIT)
@@ -859,7 +946,7 @@ func may_enter(c: Car, t: Way) -> bool:
 	c.why = FREE
 	c.by = null
 	c.push = false
-	for q in t.zebras: _claim(zebras[int(q[0])])
+	for q in t.zebras: if not smart or not _can_wait(c, t, q): _claim(zebras[int(q[0])])
 	return true
 
 ## This crossing belongs to the car that is being moved, at least until that car is moved again.
@@ -930,6 +1017,7 @@ func _look_at_crossings(dt: float) -> void:
 	lively = {}
 	for z: Zebra in on:
 		z.busy = false
+		z.who.clear()
 		z.ask = false
 		z.kept -= dt
 		z.car = z.kept > 0
@@ -944,10 +1032,14 @@ func _look_at_crossings(dt: float) -> void:
 			var s := c.segs[c.si]
 			var gone := c.d if s == w else w.length + c.d if s == w.to else -9.0
 			for k in w.zebras:
+				if smart and gone + c.half < k[1] - 1.6 and _can_wait(c, w, k): continue
 				if gone - c.half < k[1] + 0.75 and (c.still < 1.5 or gone + c.half > k[1] - 0.75): wake(int(k[0])).car = true
 	for p: People.Person in people.kerb:
-		if p.on: wake(p.on - 1).busy = true
-		elif p.into: wake(p.into - 1).busy = true
+		var here := p.on if p.on else p.into
+		if here:
+			var z := wake(here - 1)
+			z.busy = true
+			if smart: z.who.append(p)
 		if p.asks and not signals.cars_first(p.asks - 1):
 			var z := wake(p.asks - 1)
 			z.ask = true
@@ -1078,9 +1170,10 @@ func _drive(c: Car, t: float, dt: float) -> void:
 				claims = true
 				continue
 			if near > 8: break
-			if q.node != "" and not z.busy: continue
-			var hold: bool = z.busy or (z.ask and near > brake + 0.3)
-			var jam: bool = c.lead != null and c.lead.v < 1.5 and gap < near + 2 + c.half * 2
+			var there := _in_way(z, k, c, near) if smart else z.busy
+			if q.node != "" and not there and not (smart and _can_wait(c, q, k)): continue
+			var hold: bool = there or (z.ask and near > brake + 0.3)
+			var jam: bool = q.node == "" and c.lead != null and c.lead.v < 1.5 and gap < near + 2 + c.half * 2
 			if hold or jam:
 				if near + 0.62 < gap:
 					gap = near + 0.62

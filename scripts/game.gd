@@ -212,6 +212,8 @@ func enter(c: String, travelling := false) -> void:
 	city = c
 	data = world.duplicate()
 	data.merge(_json("res://data/%s.json" % files(c)), true)
+	var other := "res://data/%s_test.json" % files(c)      # streets of its own (tools/routes.gd)
+	if c == TEST and FileAccess.file_exists(other): data.merge(_json(other), true)
 	sites.assign(meta(c).order)
 	var fresh := fresh_city(c)
 	if c == TEST:

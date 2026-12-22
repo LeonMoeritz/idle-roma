@@ -13,6 +13,7 @@ const PANELS := {
 	"stats": preload("res://scripts/ui/panels/stats_panel.gd"),
 	"settings": preload("res://scripts/ui/panels/settings_panel.gd"),
 	"away": preload("res://scripts/ui/panels/away_panel.gd"),
+	"test_city": preload("res://scripts/ui/panels/test_city_panel.gd"),
 }
 
 var main: Main
@@ -192,7 +193,16 @@ func _make_top() -> void:
 	w.fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	w.party_t = UiKit.label("", 17, UiKit.BROWN, UiKit.HEAD)
 	w.party = UiKit.panel(UiKit.GOLD, 18, 9, 4, [UiKit.row(5, [UiKit.icon("festa", 26), w.party_t])])
-	for n in ["top", "party", "fps"]: board.add_child(w[n])
+	var sign_i := UiKit.label("i", 25, Color.WHITE, UiKit.HEAD)      # the test city: what is different here?
+	sign_i.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sign_i.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	w.info = _part(sign_i, 46, "test_city")
+	w.info.custom_minimum_size.x = 46
+	var blue := UiKit.style(Color("#2f6fd0"), 23, 0, 0)
+	blue.border_color = Color.WHITE
+	blue.set_border_width_all(3)
+	w.info.add_theme_stylebox_override("panel", blue)
+	for n in ["top", "party", "fps", "info"]: board.add_child(w[n])
 	_make_dock()
 
 # ---- bottom bar ----
@@ -272,7 +282,7 @@ func _make_board() -> void:
 	board_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	board_pic.draw.connect(func():
 		var to := get_window().get_final_transform()
-		for part in [["top", "party", "fps"], ["dock"]]:
+		for part in [["top", "party", "fps"], ["info"], ["dock"]]:
 			var r := Rect2()
 			for n in part:
 				if w[n].visible: r = r.merge(w[n].get_rect()) if r.has_area() else w[n].get_rect()
@@ -339,6 +349,9 @@ func layout() -> void:
 	# frame rate top left; under the bar where a phone leaves no room beside it
 	w.fps.position = Vector2(a.position.x + 10, top if w.top.position.x > a.position.x + 120 else under)
 	if w.party.visible and w.fps.position.y == under: w.fps.position.y = under + w.party.size.y + 6
+	w.info.visible = Game.testing() and bars > 0.01 and not main.globe.on
+	w.info.reset_size()
+	w.info.position = Vector2(a.end.x - w.info.size.x - 10, under)
 	var s: Vector2 = main.camera.size()
 	var narrow := s.x < 900
 	var low := maxf(8, s.y - a.end.y)   # room the home bar needs
@@ -809,9 +822,10 @@ func _fade_bars(dt: float) -> void:
 	if bars == to and w.dock.visible == (bars > 0.01 and not main.globe.on): return
 	bars = move_toward(bars, to, dt * (6 if Game.started else 2))
 	board_new = 2
-	for n in ["top", "party", "dock"]: w[n].modulate.a = bars
+	for n in ["top", "party", "dock", "info"]: w[n].modulate.a = bars
 	w.top.visible = bars > 0.01
 	w.dock.visible = bars > 0.01 and not main.globe.on
+	w.info.visible = w.dock.visible and Game.testing()
 
 func _input(e: InputEvent) -> void:
 	if sheet and not world.box: _sheet_input(e)

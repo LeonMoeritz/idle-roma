@@ -18,6 +18,9 @@ var lens := MultiMesh.new()
 var glow := MultiMesh.new()
 var check := 0.0
 var walkers := []           # [crossing, are people shown green?], two heads each: one on either side of the street
+var smart := false          # lights that look at the traffic: in the test city, see _decide()
+var look := 0.0
+var traffic: Traffic
 var men := [MultiMesh.new(), MultiMesh.new()]   # the red man who stands, the green man who walks
 
 func setup() -> void:
@@ -27,7 +30,7 @@ func setup() -> void:
 		spots[j.node] = q
 		for a in j.arms:
 			q.from[a.from] = int(a.phase)
-			if a.zebra >= 0: arm_of[int(a.zebra)] = [j.node, int(a.phase)]
+			if a.zebra >= 0 and not Traffic._is_gone(int(a.zebra)): arm_of[int(a.zebra)] = [j.node, int(a.phase)]
 			if a.post == null: continue
 			var b := Basis(Vector3.UP, a.post[2])
 			posts.append([j.node, int(a.phase), -1, y.map(func(h): return Vector3(a.post[0], h, a.post[1]) + b.z * 0.17), b])
@@ -56,7 +59,7 @@ func add_walkers(ok: Callable, mat: Material) -> void:
 	var places := []
 	for j in Game.data.signals:
 		for a in j.arms:
-			if a.zebra < 0 or a.post == null: continue
+			if a.zebra < 0 or a.post == null or Traffic._is_gone(int(a.zebra)): continue
 			var b := Basis(Vector3.UP, a.post[2])
 			var here := Vector3(a.post[0], 0, a.post[1])
 			var there := here - b.x * WIDE
@@ -123,9 +126,56 @@ func show_all(yes: bool) -> void:
 	on = yes
 	visible = yes
 
+# ---- lights that look at the traffic (test city) ----
+const LEAST := 4.0          # seconds of green at least ...
+const MOST := 15.0          # ... and at most while others are waiting
+const CLEAR := 1.3          # red for all, so that the junction gets empty
+const WALK := 5.0           # so long people have green together with the cars beside them; then those who turn get their chance
+
+## As real lights do: green lasts as long as cars keep coming, ends early when nobody uses it, and a street nobody waits
+## in is left out. People ask with a button. at: phase, step: 2 green, 1 yellow, 0 red for all, t: seconds in this step.
+func _decide(node: String, q: Dictionary, dt: float) -> void:
+	q.t += dt
+	if q.step == 1:
+		if q.t >= YELLOW:
+			q.step = 0
+			q.t = 0.0
+		return
+	if q.step == 0:
+		if q.t >= CLEAR:
+			q.at = q.next
+			q.step = 2
+			q.t = 0.0
+			q.walk = true
+		return
+	if q.t > WALK:
+		if traffic.turners(node, q.at): q.turned = clock
+		q.walk = clock - q.turned > 1.5
+	if q.t < LEAST: return
+	var on_ := -1
+	for i in range(1, q.phases):
+		var p: int = (q.at + i) % q.phases
+		if traffic.queue(node, p):
+			on_ = p
+			break
+	if on_ < 0 and traffic.people_wait(node, q.at): on_ = (q.at + 1) % q.phases
+	if on_ < 0 or (q.t < MOST and traffic.queue(node, q.at)): return
+	q.next = on_
+	q.step = 1
+	q.t = 0.0
+
+func watch(t: Traffic) -> void:
+	traffic = t
+	smart = true
+	for node in spots:
+		var q: Dictionary = spots[node]
+		if q.has("pair"): continue
+		q.merge({"at": randi() % int(q.phases), "step": 2, "t": randf() * 4, "next": 0, "walk": true, "turned": -9.0})
+
 ## 0 red, 1 yellow, 2 green
 func state(node: String, phase: int) -> int:
 	var q: Dictionary = spots[node]
+	if q.has("at"): return q.step if phase == q.at else 0
 	var t := fmod(clock + q.shift, q.phases * TURN) - phase * TURN
 	return 0 if t < 0 or t >= GREEN + YELLOW else 2 if t < GREEN else 1
 
@@ -136,7 +186,10 @@ func open(node: String, from: String) -> bool:
 ## Two junctions so close together that a bus does not fit in between get one control: half a phase apart, so that every
 ## street of one has a moment of green together with the way on through the other.
 func couple(a: String, b: String) -> void:
-	if spots.has(a) and spots.has(b): spots[b].shift = spots[a].shift + TURN / 2
+	if not spots.has(a) or not spots.has(b): return
+	spots[b].shift = spots[a].shift + TURN / 2
+	spots[a].pair = b
+	spots[b].pair = a
 
 ## Yellow after green: whoever stands in the junction may clear it.
 func clearing(node: String, from: String) -> bool:
@@ -147,13 +200,22 @@ func cars_first(crossing: int) -> bool:
 	if not on or not arm_of.has(crossing): return false
 	var a: Array = arm_of[crossing]
 	var q: Dictionary = spots[a[0]]
+	if q.has("at"):
+		if q.step == 2: return q.at == a[1] or not q.walk
+		return q.step == 1 or q.next == a[1]
 	var all: float = q.phases * TURN
 	return state(a[0], a[1]) > 0 or fposmod(a[1] * TURN - fmod(clock + q.shift, all), all) < 1.6
 
 func update(dt: float) -> void:
 	clock += dt
 	check -= dt
-	if not on or check > 0: return
+	if not on: return
+	if smart:
+		look += dt
+		if look >= 0.2:
+			for n in spots: if spots[n].has("at"): _decide(n, spots[n], look)
+			look = 0.0
+	if check > 0: return
 	check = 0.1
 	for i in walkers.size():
 		var w: Array = walkers[i]
