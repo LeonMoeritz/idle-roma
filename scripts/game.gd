@@ -110,6 +110,29 @@ func res(name: String) -> Resource: return load("res://models/%s/%s.res" % [file
 func has_res(name: String) -> bool: return ResourceLoader.exists("res://models/%s/%s.res" % [files(), name])
 func meta(c := city) -> Dictionary: return cities[c]
 
+# ---- the files of a city: on the web each city is a download of its own (tools/stamp.py cuts them out, web/shell.html fetches them) ----
+const PACK := "/cities/%s.pck"     # where the page puts the one it has fetched before the start
+var page: JavaScriptObject = JavaScriptBridge.get_interface("idleWorldCities") if OS.has_feature("web") else null
+
+## Are the files of this city there? A download that has arrived is opened.
+func has_city(c: String) -> bool:
+	var has := "res://data/%s.json" % files(c)
+	if FileAccess.file_exists(has): return true
+	var at := PACK % files(c)
+	if not FileAccess.file_exists(at):
+		if not page or page.state(files(c)) != 1: return false
+		DirAccess.make_dir_recursive_absolute(at.get_base_dir())
+		var f := FileAccess.open(at, FileAccess.WRITE)
+		if not f: return false
+		f.store_buffer(JavaScriptBridge.js_buffer_to_packed_byte_array(page.take(files(c))))
+		f.close()
+	return ProjectSettings.load_resource_pack(at, false) and FileAccess.file_exists(has)
+
+## Begin to download a city, if that is still to be done.
+func ask_city(c: String) -> void: if page and not has_city(c): page.ask(files(c))
+## How much of it has arrived, 0 to 1, or -1 if it cannot be had.
+func city_part(c: String) -> float: return float(page.state(files(c))) if page else -1.0
+
 # ---- saving ----
 func fresh_world() -> Dictionary: return {"v": 2, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "de" if OS.get_locale_language() == "de" else "en", "tutorial": 0, "cities": {}}
 func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "stats": {}, "quests": {}, "vips": 0, "pots": {}, "last": now()}
@@ -124,7 +147,8 @@ func _load() -> void:
 	w.tutorial = int(w.tutorial)
 	if w.get("lang", "en") not in ["en", "de"]: w.lang = "en"
 	if not cities.has(w.city) or w.city == TEST: w.city = "rome"
-	enter(w.city)
+	if has_city(w.city): enter(w.city)
+	else: city = w.city     # the page fetched another one: main.gd gets this one first
 
 ## The saved game, or the backup if the save is missing or damaged; null if there is neither.
 func _read_save() -> Variant:

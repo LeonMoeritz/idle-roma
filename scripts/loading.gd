@@ -66,6 +66,7 @@ func _build(c: String) -> void:
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	note = _label("", 17, Color.WHITE, head)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var under := _label(Game.city_tagline(c) if c else Game.t("Restore the famous sights of the world"), 18, CREAM)
 	under.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -133,6 +134,28 @@ func step(done: float) -> void:
 	if page and OS.has_feature("web"):       # drawn once: the page can take its own away
 		page = false
 		JavaScriptBridge.eval("window.idleWorldReady && window.idleWorldReady()", true)
+
+## Wait for the files of a city (web only, else they are there already). False if they cannot be had.
+func fetch(c: String) -> bool:
+	if Game.has_city(c): return true
+	Game.ask_city(c)
+	var all := lerpf(from, 1.0, DOWNLOAD)
+	while true:
+		var part := Game.city_part(c)
+		if part < 0: return false
+		if part >= 1: break
+		goal = maxf(goal, lerpf(from, all, part))
+		await get_tree().process_frame
+	from = maxf(goal, all)     # what is built after that fills the rest
+	return Game.has_city(c)
+
+## The files did not come: say so for a moment.
+func sorry() -> void:
+	note.text = Game.t("The city could not be loaded. Please check your connection.")
+	if not Game.data.is_empty(): Game.save()     # the next line may open the page anew
+	JavaScriptBridge.eval("window.idleWorldCheck && window.idleWorldCheck()", true)   # or there is a new version, and the old files are gone
+	await get_tree().create_timer(3.0).timeout
+	note.text = ""
 
 ## Everything is there: fill the bar, then fade away.
 func finish() -> void:
