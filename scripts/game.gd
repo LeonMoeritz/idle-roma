@@ -260,7 +260,8 @@ func waiting_in(c: String) -> float:
 
 # ---- time of day ----
 func hour() -> float: return w.day / data.day.hour
-## Bad Gastein has seasons: each lasts one day of the game (12 minutes). year = 0 to 4: spring, summer, autumn, winter.
+## The season is the same in every city and always in the header, but so far only Bad Gastein changes with it (has_seasons).
+## Each lasts one day of the game (12 minutes). year = 0 to 4: spring, summer, autumn, winter.
 const SEASONS := ["Spring", "Summer", "Autumn", "Winter"]
 var year: float:
 	get: return w.get("year", 0.0)
