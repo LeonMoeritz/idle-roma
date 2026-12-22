@@ -51,6 +51,47 @@ func setup(camera: Camera3D, s: Sunlight) -> void:
 	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sheet.custom_aabb = AABB(Vector3(-2000, -2000, -2000), Vector3(4000, 4000, 4000))
 	add_child(sheet)
+	_warm_up()
+
+## Building a shader takes a phone up to a second. These are first needed in the middle of the game, so each is drawn once
+## while the city is loading, on a tiny picture nobody sees.
+func _warm_up() -> void:
+	var plates: Array[Shader] = [preload("res://shaders/plate.gdshader"), preload("res://shaders/plate_tinted.gdshader")]
+	var a := _tiny(plates, 1.0)
+	var b := _tiny([preload("res://shaders/backdrop.gdshader")], eye.get_viewport().scaling_3d_scale)   # Godot builds another one for a picture that is not sharp
+	await RenderingServer.frame_post_draw
+	a.queue_free()
+	b.queue_free()
+
+func _tiny(shaders: Array[Shader], scale: float) -> SubViewport:
+	var v := SubViewport.new()
+	v.size = Vector2i(8, 8)
+	v.scaling_3d_scale = scale
+	v.own_world_3d = true
+	v.positional_shadow_atlas_size = 0
+	v.gui_disable_input = true
+	v.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var c := Camera3D.new()
+	v.add_child(c)
+	for s in shaders:
+		var many := MultiMeshInstance3D.new()   # and another one for many of the same
+		many.multimesh = MultiMesh.new()
+		many.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		many.multimesh.use_custom_data = true
+		many.multimesh.mesh = QuadMesh.new()
+		many.multimesh.instance_count = 1
+		many.multimesh.set_instance_transform(0, Transform3D())   # it starts out as nothing but zeros, and is not drawn then
+		var one := MeshInstance3D.new()
+		one.mesh = many.multimesh.mesh
+		for m: GeometryInstance3D in [one, many]:
+			m.material_override = ShaderMaterial.new()
+			m.material_override.shader = s
+			m.position.z = -2
+			m.set_meta("twin", true)
+			v.add_child(m)
+	add_child(v)
+	c.current = true
+	return v
 
 func _add(n: GeometryInstance3D) -> void:
 	var from: ShaderMaterial = n.material_override

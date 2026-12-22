@@ -3,8 +3,8 @@ class_name Quality extends Node
 ## first the smooth edges (by far the most expensive part), then the light of every single pixel, sharpness last.
 ## If that does not help, because it is not the graphics card that is slow, it takes the steps back
 ## and lets everybody in the city take fewer turns instead (Glide.calm). The shadows always stay.
-## It measures twice: while the camera moves, and while it stands still, which is far less work (scripts/plate.gd). That is
-## also why the picture gets its full sharpness back as soon as the camera rests.
+## It measures twice: while the camera moves, and while it stands still, which is far less work (scripts/plate.gd). The
+## sharpness is the same for both: with every change of it Godot makes its buffers anew, and the first picture after that is black.
 
 const STEPS := [   # smooth edges, sharpness, light per corner instead of per pixel (LITE in lowpoly.gdshaderinc, web builds only), shadows of what moves in every n-th frame
 	[Viewport.MSAA_4X, 1.0, false, 1],
@@ -35,13 +35,8 @@ var sun: DirectionalLight3D
 var sunlight: Sunlight
 var auto := true         # off for test pictures
 var covered := false     # the globe is on screen and needs no shadows
-static var sharp := 1.0   # the full sharpness: that of a resting picture
-var heavy := false       # even that is too much for this device
-var rests := false:       # is the city only a picture right now?
-	set(v):
-		if v == rests: return
-		rests = v
-		_sharpen()
+static var sharp := 1.0   # how sharp the city is drawn (1 = every pixel of the screen)
+var rests := false       # is the city only a picture right now?
 var last := 0.0
 var gap := 0.0
 var since := 0.0         # when it starts to measure
@@ -91,8 +86,14 @@ func apply() -> void:
 func _sharpen() -> void:
 	var s := get_window().size
 	var most := 1.0 if Game.w.get("quality", "auto") == "high" else minf(1, sqrt(PIXELS / maxf(1, s.x * s.y)))
-	sharp = most if not heavy and Game.w.get("quality", "auto") == "auto" else most * STEPS[step][1]
-	get_viewport().scaling_3d_scale = sharp if rests else most * STEPS[step][1]
+	sharp = most * STEPS[step][1]
+	var vp := get_viewport()
+	if is_equal_approx(vp.scaling_3d_scale, sharp): return
+	vp.scaling_3d_scale = sharp
+	if Sunlight.used and Engine.get_frames_drawn() > 0: _skip.call_deferred()
+
+## Draws the black picture that follows a change of sharpness right away, so that the next one covers it before anybody sees it.
+func _skip() -> void: RenderingServer.force_draw(false)
 
 func _remember() -> void:
 	Game.w.step = step
@@ -133,7 +134,7 @@ func _notification(what: int) -> void:   # a tab in the background hardly draws:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_OUT]: _again(2.0)
 
 func _process(_dt: float) -> void:
-	if not auto or step >= (NO_CARD if lame else LAST) and from < 0 and heavy or Game.w.get("quality", "auto") != "auto": return
+	if not auto or step >= (NO_CARD if lame else LAST) and from < 0 or Game.w.get("quality", "auto") != "auto": return
 	var now := Time.get_ticks_usec() / 1e6
 	var before := gap
 	gap = now - last
@@ -163,10 +164,6 @@ func _process(_dt: float) -> void:
 			_remember()
 			_again(AGAIN)
 			return
-	if k == 1 and not heavy and STEPS[step][1] < 1:
-		heavy = true
-		apply()
-		return
 	if step >= (NO_CARD if lame else LAST): return
 	if from < 0:
 		from = step
