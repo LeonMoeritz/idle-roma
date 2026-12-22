@@ -71,6 +71,7 @@ func add_walkers(ok: Callable, mat: Material) -> void:
 	var node := MeshInstance3D.new()
 	node.mesh = st.commit()
 	node.material_override = mat
+	Plate.still(node)
 	add_child(node)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

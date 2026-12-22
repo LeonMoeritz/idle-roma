@@ -19,7 +19,11 @@ var on := true
 var top := 0.0               # how high and how low the city goes
 var low := -3.0
 var held := Rect2()          # what the still picture shows, in metres as the sun sees it
-var stale := true
+var stale := true:
+	set(v):
+		stale = v
+		if v: news += 1
+var news := 0                # counts how often something in the city has changed
 var pause := 1               # the shadows of what moves are taken in every n-th frame
 var turn := 0
 var told := [Vector3.ZERO, Color(), -1.0]   # what the shaders know about the sun

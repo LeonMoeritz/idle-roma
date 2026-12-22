@@ -1,0 +1,177 @@
+class_name Plate extends Node
+## While the camera stands still, the houses and streets need not be drawn anew for every frame. They are taken once, into
+## three pictures of the size of the screen: how they look in the shadow, what the sun adds to that, and how far away
+## everything is. From then on a single sheet shows them (BACKDROP in lowpoly.gdshaderinc). It knows the distances, so people
+## and cars still pass behind the houses, and it works out the shadows of whatever moves and those of the clouds, as before.
+## Trees, grass and water move and are always drawn. As soon as the camera moves, the real city is back in the same frame.
+## Only for the simpler OpenGL mode (web builds), like scripts/sunlight.gd.
+
+const DIM := 8               # layers: what each of the three cameras sees ...
+const SUN := 16
+const DEEP := 32
+const TOWN := 64             # ... the real city ...
+const LIVE := 128            # ... and what replaces it while the camera stands still
+const WAIT := 4              # frames to stand still first; the shadows are up to date by then
+const EVERY := 1.0           # seconds after which the pictures are taken again at night, when windows light up and go out
+const STEP := 0.004          # as soon as the light has changed by this much (of the brightest it can be), too
+
+static var on := true        # off to compare
+var eye: Camera3D
+var sunlight: Sunlight
+var pics: Array[SubViewport] = []
+var sheet := MeshInstance3D.new()
+var paint := ShaderMaterial.new()
+var shown := false
+var calm := 0
+var place := []
+var light := []
+var age := 0.0
+var due: Array[SubViewport] = []   # still to be taken, one in each frame
+var town: Array[GeometryInstance3D] = []
+var twins := {}              # a piece of the city -> its double, seen by the three cameras only
+var live := {}               # a piece of the city -> the part of it that sways or ripples
+var mats := {}               # material -> the one of the double
+var todo: Array[MeshInstance3D] = []
+var checked := -1
+
+## Marks a piece of the city that stands still.
+static func still(n: Node) -> void: n.set_meta("town", true)
+
+func setup(camera: Camera3D, s: Sunlight) -> void:
+	eye = camera
+	sunlight = s
+	if not Sunlight.used: return
+	for n in get_parent().find_children("*", "GeometryInstance3D", true, false): if n.has_meta("town"): _add(n)
+	eye.cull_mask &= ~(DIM | SUN | DEEP | LIVE)
+	paint.shader = preload("res://shaders/backdrop.gdshader")
+	var q := QuadMesh.new()
+	sheet.mesh = q
+	sheet.material_override = paint
+	sheet.layers = LIVE
+	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sheet.custom_aabb = AABB(Vector3(-2000, -2000, -2000), Vector3(4000, 4000, 4000))
+	add_child(sheet)
+
+func _add(n: GeometryInstance3D) -> void:
+	var from: ShaderMaterial = n.material_override
+	if not mats.has(from):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/plate_tinted.gdshader") if from.shader == preload("res://shaders/tinted.gdshader") else preload("res://shaders/plate.gdshader")
+		mats[from] = m
+	var t: GeometryInstance3D = MultiMeshInstance3D.new() if n is MultiMeshInstance3D else MeshInstance3D.new()
+	if n is MultiMeshInstance3D: t.multimesh = n.multimesh
+	else: t.mesh = n.mesh
+	t.material_override = mats[from]
+	t.layers = DIM | SUN | DEEP
+	t.set_meta("twin", true)
+	t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(t)
+	n.layers = TOWN
+	n.visibility_changed.connect(func(): place = [])
+	town.append(n)
+	twins[n] = t
+
+func _make_pics() -> void:
+	for k: int in [DIM, SUN, DEEP]:
+		var v := SubViewport.new()
+		v.positional_shadow_atlas_size = 0
+		v.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		v.gui_disable_input = true
+		var c := Camera3D.new()
+		c.cull_mask = k
+		if k != DIM:                 # where there is nothing: no sun, and as far away as can be
+			c.environment = Environment.new()
+			c.environment.background_mode = Environment.BG_COLOR
+			c.environment.background_color = Color.BLACK if k == SUN else Color(1, 1, 0)
+		v.add_child(c)
+		add_child(v)
+		c.current = true
+		pics.append(v)
+	paint.set_shader_parameter("dim_pic", pics[0].get_texture())
+	paint.set_shader_parameter("sun_pic", pics[1].get_texture())
+	paint.set_shader_parameter("deep_pic", pics[2].get_texture())
+
+func _show(yes: bool) -> void:
+	if yes == shown: return
+	shown = yes
+	eye.cull_mask = eye.cull_mask & ~TOWN | LIVE if yes else eye.cull_mask & ~LIVE | TOWN
+
+## busy = something in the city is growing right now
+func update(dt: float, busy: bool, glow: Array) -> void:
+	if not Sunlight.used: return
+	var vp := eye.get_viewport()
+	var now := [eye.global_transform, eye.near, eye.far, eye.size, eye.frustum_offset, vp.size, vp.scaling_3d_scale, vp.msaa_3d, sunlight.on, sunlight.news, sunlight.held, Quality.defined]
+	if busy or not on or now != place:
+		place = now
+		calm = 0
+		due.clear()
+		_show(false)
+		return
+	calm += 1
+	age += dt
+	if calm < WAIT: return
+	if not due.is_empty():
+		due.pop_front().render_target_update_mode = SubViewport.UPDATE_ONCE
+		if due.is_empty(): _show(true)
+		return
+	if not shown:
+		if not _ready_to_go(): return
+		_take(true)
+		light = glow
+		return
+	var other := false
+	for i in glow.size(): if absf(glow[i] - light[i]) > STEP: other = true
+	if other or age > EVERY and glow[-1] > 0:
+		_take(glow[-1] > 0)
+		light = glow
+
+func _size() -> Vector2i:
+	var vp := eye.get_viewport()
+	return Vector2i(Vector2(vp.size) * vp.scaling_3d_scale)
+
+func _take(all: bool) -> void:
+	if pics.is_empty(): _make_pics()
+	due.clear()
+	age = 0.0
+	for m: ShaderMaterial in mats:
+		mats[m].set_shader_parameter("flood", m.get_shader_parameter("flood"))
+		mats[m].set_shader_parameter("reach", eye.far)
+	paint.set_shader_parameter("reach", eye.far)
+	for v in pics:
+		if v == pics[2] and not all: continue
+		if v.size != _size(): v.size = _size()
+		var smooth := eye.get_viewport().msaa_3d if v != pics[2] else Viewport.MSAA_DISABLED   # distances cannot be blended
+		if v.msaa_3d != smooth: v.msaa_3d = smooth
+		var c: Camera3D = v.get_child(0)
+		c.projection = eye.projection
+		c.near = eye.near
+		c.far = eye.far
+		c.size = eye.size
+		c.frustum_offset = eye.frustum_offset
+		c.global_transform = eye.global_transform
+		due.append(v)
+
+# ---- what sways ----
+## Trees are not part of the city, but some of its pieces have grass, flags or water in them. A few of them in each frame.
+func _ready_to_go() -> bool:
+	if checked != sunlight.news:
+		checked = sunlight.news
+		todo.clear()
+		for n in town:
+			if n is MeshInstance3D and (twins[n].mesh != n.mesh or not live.has(n)): todo.append(n)
+	var until := Time.get_ticks_usec() + 3000
+	while not todo.is_empty() and Time.get_ticks_usec() < until:
+		var n: MeshInstance3D = todo.pop_back()
+		twins[n].mesh = n.mesh
+		var m := LivePart.of(n.mesh)
+		if not live.has(n): live[n] = null
+		if m and not live[n]:
+			var t := MeshInstance3D.new()
+			t.material_override = n.material_override
+			t.layers = LIVE
+			t.set_meta("twin", true)
+			t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.add_child(t)
+			live[n] = t
+		if live[n]: live[n].mesh = m
+	return todo.is_empty()

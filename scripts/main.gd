@@ -31,6 +31,7 @@ var mat := ShaderMaterial.new()
 var night := Night.new()
 var quality := Quality.new()
 var sunlight := Sunlight.new()
+var plate := Plate.new()
 var people := People.new()
 var traffic := Traffic.new()
 var signals := Signals.new()
@@ -82,7 +83,7 @@ func _ready() -> void:
 	eye.projection = Camera3D.PROJECTION_FRUSTUM
 	add_child(eye)
 	_build_town()
-	for n in [night, people, traffic, signals, fx, extras, mood, transit, parking, globe, quality, sunlight]: add_child(n)
+	for n in [night, people, traffic, signals, fx, extras, mood, transit, parking, globe, quality, sunlight, plate]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	mood.setup(mat)
@@ -125,6 +126,7 @@ func _ready() -> void:
 	_relight()
 	people.populate()
 	sunlight.setup(sun, eye)
+	plate.setup(eye, sunlight)
 	Game.upgraded.connect(_on_upgrade)
 	Game.stage_reached.connect(_on_grow)
 	Game.unlocked.connect(_on_grow)
@@ -180,18 +182,21 @@ func _build_town() -> void:
 	var town_at := "res://models/%s/town.scn" % Game.files()
 	if ResourceLoader.exists(town_at):
 		var town: Node3D = load(town_at).instantiate()
-		for t: MeshInstance3D in town.get_children(): t.material_override = mat   # each tile keeps its own shadow setting
+		for t: MeshInstance3D in town.get_children():   # each tile keeps its own shadow setting
+			t.material_override = mat
+			Plate.still(t)
 		add_child(town)
 	else:
 		for q in Game.data.statics:
-			if Game.res(q.name).get_surface_count(): mesh(q.name, self, q.cast)
+			if Game.res(q.name).get_surface_count(): Plate.still(mesh(q.name, self, q.cast))
 	# Around the centre lies the rest of the city: simple houses that dissolve into the haze (see tools/outskirts.py).
 	RenderingServer.global_shader_parameter_set("g_edge", load("res://textures/%s_edge.png" % Game.files()))
-	if not ResourceLoader.exists(town_at): mesh("around_ground", self, false)   # else it is among the squares
+	if not ResourceLoader.exists(town_at): Plate.still(mesh("around_ground", self, false))   # else it is among the squares
 	if Game.data.has("slope"):
 		slope.wild.append(mesh("slope_wild", self, false))
 		slope.first.append(mesh("slope_first", self, false))
 		slope.full.append(mesh("slope_open", self, false))
+		for k in slope: for n in slope[k]: Plate.still(n)
 	var tinted := ShaderMaterial.new()
 	tinted.shader = preload("res://shaders/tinted.gdshader")
 	var roofs: Array = Game.data.around.roofs.map(func(c): return Color(c).srgb_to_linear())
@@ -203,7 +208,7 @@ func _build_town() -> void:
 			var o := i * 7
 			xforms.append(Transform3D(Basis(Vector3.UP, q[o + 2]) * Basis.from_scale(Vector3(q[o + 3], q[o + 5], q[o + 4])), Vector3(q[o], -0.12, q[o + 1])))
 			tints.append(roofs[int(q[o + 6])])
-		_tiled(Game.res(name), xforms, tints, tinted, not name.begins_with("around_far"))
+		for n in _tiled(Game.res(name), xforms, tints, tinted, not name.begins_with("around_far")): Plate.still(n)
 	# a sheet under it all, so that the haze never ends
 	var sheet := MeshInstance3D.new()
 	var flat := PlaneMesh.new()
@@ -211,6 +216,7 @@ func _build_town() -> void:
 	sheet.mesh = flat
 	sheet.position.y = -4
 	sheet.material_override = mat
+	Plate.still(sheet)
 	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sheet)
 	var leafy := ShaderMaterial.new()   # the same shader, but every tree gets its own green
@@ -243,6 +249,7 @@ func _build_town() -> void:
 		v.node.rotation.y = v.s.ry
 		add_child(v.node)
 		v.body.material_override = v.mat
+		Plate.still(v.body)
 		v.node.add_child(v.body)
 		sites[id] = v
 		if not v.s.full:
@@ -250,6 +257,7 @@ func _build_town() -> void:
 			continue
 		if Game.has_queue(id): v.line = mesh(id + "_line0")
 		if v.s.has("hours"): v.closed = mesh(id + "_closed", v.node)
+		for n in [v.line, v.closed]: if n: Plate.still(n)
 	frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	frame.material_override = mat
 	frame.visible = false
@@ -773,6 +781,8 @@ func _process(real: float) -> void:
 		env.background_color = Globe.SKY
 		RenderingServer.global_shader_parameter_set("g_fog", Vector2(900, 1000))
 	sunlight.update(dt)
+	plate.paint.set_shader_parameter("power", night.power)
+	plate.update(dt, flying, night.now)
 	ui.update(dt)
 	save_in -= dt
 	if save_in < 0:

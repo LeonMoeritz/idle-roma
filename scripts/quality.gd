@@ -14,7 +14,8 @@ const PIXELS := 2.2e6    # a phone has twice as many, too small to tell apart: t
 const FIXED := {"high": 0, "medium": 2, "low": 4}
 const NO_CARD := 2       # when the processor has to draw: straight to this one, and no further (a smaller picture hardly saves it anything)
 const LAST := 3          # "auto" never gets coarser than this
-const PAINT := [preload("res://shaders/lowpoly.gdshader"), preload("res://shaders/tinted.gdshader"), preload("res://shaders/car.gdshader"), preload("res://shaders/fx.gdshader"), preload("res://shaders/tree.gdshader"), preload("res://shaders/person.gdshader")]
+const PAINT := [preload("res://shaders/lowpoly.gdshader"), preload("res://shaders/tinted.gdshader"), preload("res://shaders/car.gdshader"), preload("res://shaders/fx.gdshader"), preload("res://shaders/tree.gdshader"), preload("res://shaders/person.gdshader"),
+	preload("res://shaders/plate.gdshader"), preload("res://shaders/plate_tinted.gdshader"), preload("res://shaders/backdrop.gdshader")]
 const SLOW := 52.0       # frames per second that are not enough
 const HELPS := 1.08      # a step down that makes it less than this much faster does not help
 const TRIES := 2         # steps to try before giving up ...

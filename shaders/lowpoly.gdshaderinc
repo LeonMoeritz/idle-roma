@@ -52,6 +52,19 @@ varying float l_lamp;                // how much of the street lights it catches
 #endif
 #endif
 
+#ifdef PLATE
+uniform float reach = 500.0;         // how far away the deepest spot of the picture is
+varying float stirs;                 // sways or ripples: that is not still
+#endif
+#ifdef BACKDROP
+uniform sampler2D dim_pic : filter_nearest, repeat_disable;    // how the city looks in the shadow
+uniform sampler2D sun_pic : filter_nearest, repeat_disable;    // what the sun adds to that
+uniform sampler2D deep_pic : filter_nearest, repeat_disable;   // how far away: red and green; blue = a television flickers here
+uniform float reach = 500.0;
+uniform vec3 power = vec3(1.0);      // how strong the sun is, compared with the light in the shadow
+varying vec3 ray;                    // from the camera through this pixel, one metre deep
+#endif
+
 #ifdef PERSON
 uniform vec3 skin[6];
 uniform vec3 hair[10];
@@ -113,6 +126,9 @@ vec3 in_season(vec3 c, vec3 s0, vec3 wn) {
 
 // Each lit window has its own warm light; one in twelve flickers blue with a television.
 vec3 room() {
+#ifdef PLATE
+	if (lamp_hue > 0.92) return vec3(0.32, 0.45, 0.85);   // the sheet lets it flicker
+#endif
 	if (lamp_hue > 0.92) return vec3(0.32, 0.45, 0.85) * (0.75 + 0.25 * sin(g_time * 7.0 + lamp_hue * 90.0) * sin(g_time * 2.3));
 	return mix(vec3(1.0, 0.5, 0.13), vec3(1.0, 0.72, 0.38), lamp_hue / 0.92);
 }
@@ -124,7 +140,18 @@ float haze_at(float far) {
 	return 1.0 - (1.0 - mist) * (1.0 - smoothstep(g_fog.x, g_fog.y, far));
 }
 
+#ifdef BACKDROP
 void vertex() {
+	vec4 p = INV_PROJECTION_MATRIX * vec4(VERTEX.xy * 2.0, 0.0, 1.0);
+	ray = mat3(INV_VIEW_MATRIX) * (p.xyz / -p.z);
+	haze = vec3(0.0);
+	POSITION = vec4(VERTEX.xy * 2.0, 0.0, 1.0);
+}
+#else
+void vertex() {
+#ifdef PLATE
+	stirs = UV.x == 0.0 ? 0.0 : 1.0;
+#endif
 	tint = vec3(1.0);
 #ifdef GLIDE
 	// People and cars: MODEL_MATRIX is a message from scripts/glide.gd, "from here to there in so many milliseconds".
@@ -293,6 +320,8 @@ void vertex() {
 #endif
 }
 
+#endif
+
 // Glitter on water: a few small, soft diamonds that flash up and fade (1 = on), seeded per cell of a turned grid.
 float glitter(vec2 xz, float t) {
 	vec2 q = mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071)) * xz * 1.6, cell = floor(q), f = fract(q) - 0.5;
@@ -332,14 +361,61 @@ float sun_shadow(vec3 wn, float far) {
 	ivec2 i = ivec2(floor(t)), top = ivec2(int(g_shadow.x) - 1);
 	ivec2 a = clamp(i, ivec2(0), top), b = clamp(i + 1, ivec2(0), top);
 	vec4 s = step(vec4(z), vec4(depth_in(texelFetch(g_still, a, 0)), depth_in(texelFetch(g_still, ivec2(b.x, a.y), 0)), depth_in(texelFetch(g_still, ivec2(a.x, b.y), 0)), depth_in(texelFetch(g_still, b, 0))));
+#ifndef PLATE
 	if (textureLod(g_moving, q.xy, 0.0).a > 0.0)
 		s = min(s, step(vec4(z), vec4(depth_in(texelFetch(g_moving, a, 0)), depth_in(texelFetch(g_moving, ivec2(b.x, a.y), 0)), depth_in(texelFetch(g_moving, ivec2(a.x, b.y), 0)), depth_in(texelFetch(g_moving, b, 0)))));
+#endif
 	float open = mix(mix(s.x, s.y, f.x), mix(s.z, s.w, f.x), f.y);
 	return mix(mix(1.0, open, shade), 1.0, smoothstep(g_shadow.w * 0.8, g_shadow.w, far));
 }
 #endif
 
+#ifdef PLATE
+// One shader for three pictures: which one is taken, the layer of the camera says.
+vec3 plate(uint layers, float far, vec3 dim, vec3 sun) {
+	if (layers == 8u) return exactly(min(dim, vec3(1.0)));
+	if (layers == 16u) return exactly(min(sun, vec3(1.0)));
+	float deep = clamp(far / reach, 0.0, 0.9999) * 255.0;
+	return exactly(vec3(floor(deep) / 255.0, fract(deep), lamp_on > 0.5 && glow > -1.0 && glow < 0.0 && lamp_hue > 0.92 ? (1.0 + floor(fract(lamp_hue * 90.0 / TAU) * 254.0)) / 255.0 : 0.0));
+}
+#endif
+
+#ifdef BACKDROP
+void fragment() {
+	vec3 dim = textureLod(dim_pic, SCREEN_UV, 0.0).rgb, sun = textureLod(sun_pic, SCREEN_UV, 0.0).rgb, deep = textureLod(deep_pic, SCREEN_UV, 0.0).rgb;
+	float far = (floor(deep.r * 255.0 + 0.5) + deep.g) / 255.0 * reach;   // the picture has 10 bits per colour, which do not hit every 255th
+	at = CAMERA_POSITION_WORLD + ray * far;
+	vec4 clip = PROJECTION_MATRIX * vec4(0.0, 0.0, -far, 1.0);
+	DEPTH = clip.z / clip.w * 0.5 + 0.5;
+	if (deep.b > 0.0) dim *= pow(0.75 + 0.25 * sin(g_time * 7.0 + (deep.b * 255.0 - 1.0) / 254.0 * TAU) * sin(g_time * 2.3), 0.4545);
+	if (sun.r + sun.g + sun.b > 0.0) {
+		float open = cloud_shade();
+		if (g_shadow.x > 0.0 && far < g_shadow.w) {
+			vec3 q = (g_sun_map * vec4(at, 1.0)).xyz;
+			if (textureLod(g_moving, q.xy, 0.0).a > 0.0 && q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) {
+				float z = q.z - g_shadow.z;
 #ifdef LITE
+				float free = step(z - g_shadow.z * 2.0, depth_in(texelFetch(g_moving, ivec2(q.xy * g_shadow.x), 0)));
+#else
+				vec2 t = q.xy * g_shadow.x - 0.5, f = fract(t);
+				ivec2 a = ivec2(floor(t));
+				vec4 s = step(vec4(z), vec4(depth_in(texelFetch(g_moving, a, 0)), depth_in(texelFetch(g_moving, a + ivec2(1, 0), 0)), depth_in(texelFetch(g_moving, a + ivec2(0, 1), 0)), depth_in(texelFetch(g_moving, a + ivec2(1), 0))));
+				float free = mix(mix(s.x, s.y, f.x), mix(s.z, s.w, f.x), f.y);
+#endif
+				open *= mix(free, 1.0, smoothstep(g_shadow.w * 0.8, g_shadow.w, far));
+			}
+		}
+#ifdef LITE
+		sun *= open;
+#else
+		// less sun does not simply mean less of the same: the same sums as below, for a part of it
+		vec3 part = (pow(1.0 + open * power, vec3(0.4545)) - 1.0) / (pow(1.0 + power, vec3(0.4545)) - 1.0);
+		sun = max(pow(part, vec3(0.416666667)) * (sun + 0.055) - 0.055, vec3(0.0)) * step(0.001, sun);
+#endif
+	}
+	ALBEDO = min(dim + sun, vec3(1.0));
+}
+#elif defined(LITE)
 void fragment() {
 	vec3 seen = l_dim;
 #ifdef NIGHT
@@ -349,10 +425,18 @@ void fragment() {
 	seen = mix(seen, vec3(0.69, 0.81, 0.92) * (seen * 0.6 + 0.4), l_pane * (0.14 + 0.18 * step(0.62, fract((at.x + at.z) * 0.55 + at.y * 0.8))));
 	// the same as depth_in(), without a condition: nothing there (alpha 0) counts as 2
 	ivec2 i = ivec2(l_map.xy);
-	vec2 deep = vec2(dot(texelFetch(g_still, i, 0), vec4(1.0, 1.0 / 255.0, 0.0, -2.0)), dot(texelFetch(g_moving, i, 0), vec4(1.0, 1.0 / 255.0, 0.0, -2.0)));
+	vec2 deep = vec2(dot(texelFetch(g_still, i, 0), vec4(1.0, 1.0 / 255.0, 0.0, -2.0)), 0.0);
+#ifndef PLATE
+	deep.y = dot(texelFetch(g_moving, i, 0), vec4(1.0, 1.0 / 255.0, 0.0, -2.0));
+#endif
 	vec2 inside = step(abs(l_map.xy - 0.5 * g_shadow.x), vec2(0.5 * g_shadow.x - 1.0));
 	float open = 1.0 - shade * inside.x * inside.y * (1.0 - step(l_map.z, min(deep.x, deep.y)));
+#ifdef PLATE
+	if (stirs > 0.0) discard;
+	ALBEDO = plate(CAMERA_VISIBLE_LAYERS, -VERTEX.z, mix(min(seen, vec3(1.0)), haze, l_mist), l_sun * open * (1.0 - l_mist));
+#else
 	ALBEDO = mix(min(seen + l_sun * open * cloud_shade(), vec3(1.0)), haze, l_mist);
+#endif
 }
 #elif defined(DEPTH)
 void fragment() {
@@ -396,6 +480,11 @@ void fragment() {
 	if (add.r + add.g + add.b > 0.0) seen += encode(add);
 	if (mist > 0.0) seen = to_screen(mix(to_light(seen), haze, mist));
 	float facing = dot(wn, g_sun);
+#ifdef PLATE
+	if (stirs > 0.0) discard;
+	float share = facing > 0.0 && mist < 1.0 ? sun_shadow(wn, -VERTEX.z) : 0.0;
+	ALBEDO = plate(CAMERA_VISIBLE_LAYERS, -VERTEX.z, seen, share > 0.0 ? to_screen(c * (encode(f + facing * share * g_sun_color * 0.25) - dim) * (1.0 - mist)) : vec3(0.0));
+#else
 	if (facing > 0.0 && mist < 1.0) {
 		float open = sun_shadow(wn, -VERTEX.z);
 		if (open > 0.0) {
@@ -407,6 +496,7 @@ void fragment() {
 		}
 	}
 	ALBEDO = min(seen, vec3(1.0));
+#endif
 #else
 	ALBEDO = c;
 	EMISSION = c * f + add;
