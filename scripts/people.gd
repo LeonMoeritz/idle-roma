@@ -30,6 +30,7 @@ class Person:
 	var moving := false
 	var wob := 0.1
 	var path := PackedVector4Array()   # w = 1: step inside here
+	var sway := STRAIGHT     # the next point of it that has to be moved a little to the right, see _sway
 	var leg := 0
 	var from := Vector3.INF
 	var skip := 0.0
@@ -179,26 +180,24 @@ func points(a: Array) -> PackedVector4Array:
 	return out
 
 ## Everybody keeps a little to the right of the ideal line, each by their own amount, wherever there is room.
-func stroll(pts: PackedVector4Array, wob: float) -> PackedVector4Array:
-	if pts.is_empty(): return pts
-	var out := PackedVector4Array([pts[0]])
-	for i in range(1, pts.size()):
-		var p := pts[i]
-		if i == pts.size() - 1:
-			out.append(p)
-			break
-		var a := Vector2(out[-1].x, out[-1].z)
-		var n := Vector2(pts[i + 1].x, pts[i + 1].z)
-		var d := (n - a).normalized()
-		var q := p
-		for k in [1.0, 0.6, 0.3]:
-			var v := Vector2(p.x - d.y * wob * k, p.z + d.x * wob * k)
-			if clear(a, v) and clear(v, n):
-				q = Vector4(v.x, p.y, v.y, 0)
-				break
-		out.append(q)
-	return out
+## Worked out on the way, one point after the other, just before it is needed: a whole way at once took too long for one picture.
+func _sway(p: Person) -> void:
+	var i := p.sway
+	p.sway += 1
+	if i >= p.path.size() - 1:
+		p.sway = STRAIGHT
+		return
+	var at := p.path[i]
+	var a := Vector2(p.path[i - 1].x, p.path[i - 1].z)
+	var n := Vector2(p.path[i + 1].x, p.path[i + 1].z)
+	var d := (n - a).normalized() * p.wob
+	for k: float in [1.0, 0.6, 0.3]:
+		var v := Vector2(at.x - d.y * k, at.z + d.x * k)
+		if clear(a, v) and clear(v, n):
+			p.path[i] = Vector4(v.x, at.y, v.y, 0)
+			return
 
+const STRAIGHT := 1 << 30
 var transit_level := Callable()
 
 ## The way from one place to another, by their names in the list of ways; empty when there is none.
@@ -249,8 +248,10 @@ func drop(p: Person) -> void:
 	# smallest numbers are handed out first, so the people on the map stay at the front of the list
 	free_ids.insert(free_ids.bsearch_custom(p.i, func(a, b): return a > b), p.i)
 
-func go(p: Person, pts: PackedVector4Array) -> void:
+## loose: from which point on they may leave the ideal line; this one and the last one stay.
+func go(p: Person, pts: PackedVector4Array, loose := STRAIGHT) -> void:
 	p.path = pts; p.leg = 0; p.from = Vector3.INF; p.skip = 0; p.hidden = false
+	p.sway = loose + 1 if loose < pts.size() else STRAIGHT
 
 func put_at(p: Person, a: Vector3) -> void:
 	p.pos = a
@@ -275,21 +276,24 @@ func face(p: Person, h: Place) -> void:
 
 ## Of a few good places, the one with the most room around it.
 func choose(h: Place) -> int:
+	var spots: Array = map(h).spots
+	var count := spots.size()
+	var full := PackedVector2Array()
+	for t in visitors(h.id):
+		var o: Person = t.body
+		if not o or o.place != h or o.spot < 0 or o.spot >= count: continue
+		var q: Array = spots[o.spot]
+		full.append(Vector2(q[0], q[2]))
 	var best := 0
 	var most := -1.0
-	var count: int = map(h).spots.size()
 	for k in 7:
-		var q := randi() % count
-		var a := spot_at(h, q)
-		var room := 9.0
-		for t in visitors(h.id):
-			var o: Person = t.body
-			if not o or o.place != h or o.spot < 0 or o.spot >= count: continue
-			var b := spot_at(h, o.spot)
-			room = minf(room, Vector2(b.x - a.x, b.z - a.z).length())
+		var n := randi() % count
+		var a := Vector2(spots[n][0], spots[n][2])
+		var room := 81.0
+		for b in full: room = minf(room, a.distance_squared_to(b))
 		if room > most:
 			most = room
-			best = q
+			best = n
 	return best
 
 ## A tourist sets off: to the line of the next sight, or home. Further ways are sometimes done by bus.
@@ -308,9 +312,10 @@ func send(t: Tourism.Tourist) -> void:
 	p.spot = -1
 	p.place = places.get(t.goal)
 	if not _by_bus(p, t, to, pts):
-		pts.append_array(stroll(way(t.here, to), p.wob))
+		var n := pts.size()
+		pts.append_array(way(t.here, to))
 		p.state = t.state
-		go(p, pts)
+		go(p, pts, n)
 	if fresh and not p.path.is_empty(): put_at(p, xyz(p.path[0]))
 
 func _join(p: Person, t: Tourism.Tourist) -> void:
@@ -328,9 +333,10 @@ func _by_bus(p: Person, t: Tourism.Tourist, to: String, pts: PackedVector4Array)
 	if spot == Vector4.INF: return false
 	p.next = b
 	w.append(spot)
-	pts.append_array(stroll(w, p.wob))
+	var n := pts.size()
+	pts.append_array(w)
 	p.state = "to_stop"
-	go(p, pts)
+	go(p, pts, n)
 	return true
 
 ## The bus has brought them to their stop, or they have waited long enough and walk after all.
@@ -342,11 +348,11 @@ func from_bus(p: Person, at: Vector2, wait: float) -> void:
 	if w.is_empty():         # no bus came: the stop only knows the way to its own sight, so back there and on from there
 		w = way("s:" + p.next.id, t.here)
 		w.append_array(way(t.here, to))
-	pts.append_array(stroll(w, p.wob))
+	pts.append_array(w)
 	p.next = null
 	p.state = t.state
 	put_at(p, Vector3(at.x, 0.12, at.y))
-	go(p, pts)
+	go(p, pts, 1)
 	p.hidden = true          # they appear at the door one after the other
 	p.show = 0
 	p.skip = 0.5 + wait
@@ -417,8 +423,12 @@ func _seat(p: Person, h: Place) -> void:
 func _skip_ahead(p: Person, part: float) -> void:
 	var n := int(p.path.size() * part)
 	if n < 1 or n >= p.path.size(): return
+	if p.sway < STRAIGHT:
+		p.sway = maxi(p.sway, n)
+		_sway(p)
+	var loose := p.sway < STRAIGHT
 	put_at(p, xyz(p.path[n]))
-	go(p, p.path.slice(n))
+	go(p, p.path.slice(n), 0 if loose else STRAIGHT)
 
 ## Everybody moves up; whoever is new walks along the ropes to the end of the line.
 func _run_line(h: Place) -> void:
@@ -455,7 +465,7 @@ func _send_local(part := 0.0) -> void:
 	var w := _line(errands.pick_random())
 	if randf() < 0.5: w = reversed(w)
 	put_at(p, xyz(w[0]))
-	go(p, stroll(w, p.wob))
+	go(p, w, 0)
 	_skip_ahead(p, part)
 
 ## Somebody at the water who can toss a coin now.
@@ -484,6 +494,7 @@ func step(p: Person, dt: float) -> bool:
 	if p.leg >= p.path.size():
 		p.moving = false
 		return true
+	while p.sway <= p.leg + 1: _sway(p)
 	var tgt := p.path[p.leg]
 	if p.from == Vector3.INF:
 		p.from = p.pos
@@ -589,7 +600,7 @@ func _turn(p: Person, t: float) -> void:
 	if p.on or p.into or p.asks:
 		p.near = true
 		kerb[p] = true
-		if p.on or p.into: traffic.zebras[(p.on if p.on else p.into) - 1].busy = true
+		if p.on or p.into: traffic.wake((p.on if p.on else p.into) - 1).busy = true
 	elif p.near:
 		p.near = false
 		kerb.erase(p)
@@ -845,7 +856,8 @@ func spawn_vip() -> void:
 	put_at(p, xyz(pts[0]))
 	pts = pts.slice(1)
 	pts.append_array(b.slice(1))
-	go(p, stroll(pts, 0.15))
+	p.wob = 0.15
+	go(p, pts, 0)
 	p.robe = MeshInstance3D.new()
 	p.robe.mesh = Game.res("toga")
 	p.robe.material_override = robe_mat

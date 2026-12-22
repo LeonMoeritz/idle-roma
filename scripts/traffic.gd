@@ -327,7 +327,8 @@ func _make_beams() -> void:
 
 # ---- trips ----
 ## The way that feels shortest right now (Dijkstra). Works on numbers, because a trip asks for two or three of these at once.
-func route(a: String, b: String) -> Array:
+## bad: streets to keep out of if there is any other way; back: the street that would be a U-turn.
+func route(a: String, b: String, bad := {}, back: Way = null) -> Array:
 	if spots.is_empty(): _number()
 	var from: int = spots[a]
 	var goal: int = spots[b]
@@ -353,6 +354,9 @@ func route(a: String, b: String) -> Array:
 		for w: Way in exits[u]:
 			var v := w.goes
 			var d := near + w.cost
+			if u == from and back:
+				if w == back: continue
+			if bad and bad.has(w): d += 250.0
 			var old := dist[v]
 			if d >= old: continue
 			if old == INF: todo.append(v)
@@ -490,31 +494,10 @@ func _detour(c: Car) -> bool:
 	var bad := {t.to: true}
 	var on := next(c, 3)
 	if on and on.node != "" and t.to.length < c.half * 2 + 0.9: bad[on.to] = true
-	var dist := {s: 0.0}
-	var prev := {}
-	var todo := {s: true}
-	var done := {}
-	while not todo.is_empty():
-		var w: Way = null
-		for q: Way in todo: if w == null or dist[q] < dist[w]: w = q
-		if w == goal and w != s: break
-		todo.erase(w)
-		done[w] = true
-		for o: Way in out.get(w.b, []):
-			if o.b == w.a or done.has(o) or (o != goal and o.b.begins_with("far")): continue
-			var d: float = dist[w] + (o.cost if o.cost else _cost(o)) + (250.0 if bad.has(o) else 0.0)
-			if not dist.has(o) or d < dist[o]:
-				dist[o] = d
-				prev[o] = w
-				todo[o] = true
-	if not prev.has(goal): return false
-	var ids := [goal.b, goal.a]
-	var w := goal
-	while prev[w] != s:
-		w = prev[w]
-		ids.append(w.a)
-	ids.append(s.a)
-	ids.reverse()
+	var ids := route(s.b, goal.a, bad, lanes.get(s.b + ">" + s.a))
+	if ids.is_empty() or (ids.size() > 1 and ids[-2] == goal.b) or (ids.size() == 1 and goal.b == s.a): return false
+	ids.push_front(s.a)
+	ids.append(goal.b)
 	var way := segments(ids)
 	if way.size() < 2 or (way[1] == t and (way.size() < 4 or way[3] == on)): return false
 	c.segs = c.segs.slice(0, c.si) + way
@@ -794,6 +777,7 @@ func let_go(c: Car, zs: Array, dt: float) -> void:
 	for z: Zebra in zs:
 		if z.turn <= 0:
 			z.turn = 3
+			lively[z] = true
 			z.firm = long
 			z.rest = 6
 	c.blocked = 0
@@ -883,6 +867,7 @@ var _keep := 0.0
 var pace := TURN         # seconds between two turns now
 func _claim(z: Zebra) -> void:
 	z.car = true
+	lively[z] = true
 	z.kept = maxf(z.kept, _keep)
 
 var since := 0.0        # ... the crossings were looked at
@@ -933,13 +918,24 @@ func update(t: float, dt: float, night: float) -> void:
 		c.mesh.transform = Glide.pose(c.msg, t)
 		if c.v > 0.5: c.mesh.position.y += absf(sin(t * 9 + c.own * 40)) * 0.018
 
+## Only the crossings where something is going on need a look; the others stay as they are.
+var lively := {}
+func wake(i: int) -> Zebra:
+	var z := zebras[i]
+	lively[z] = true
+	return z
+
 func _look_at_crossings(dt: float) -> void:
-	for z in zebras:
+	var on := lively
+	lively = {}
+	for z: Zebra in on:
 		z.busy = false
 		z.ask = false
 		z.kept -= dt
 		z.car = z.kept > 0
 		z.rest -= dt
+		if z.turn > 0: z.turn -= dt
+		if z.car or z.rest > 0 or z.turn > 0: lively[z] = true
 	# a car in a junction keeps the crossings on its way until it has passed them
 	for n in holds:
 		for q in holds[n]:
@@ -948,18 +944,16 @@ func _look_at_crossings(dt: float) -> void:
 			var s := c.segs[c.si]
 			var gone := c.d if s == w else w.length + c.d if s == w.to else -9.0
 			for k in w.zebras:
-				if gone - c.half < k[1] + 0.75 and (c.still < 1.5 or gone + c.half > k[1] - 0.75): zebras[int(k[0])].car = true
+				if gone - c.half < k[1] + 0.75 and (c.still < 1.5 or gone + c.half > k[1] - 0.75): wake(int(k[0])).car = true
 	for p: People.Person in people.kerb:
-		if p.on: zebras[p.on - 1].busy = true
-		elif p.into: zebras[p.into - 1].busy = true
+		if p.on: wake(p.on - 1).busy = true
+		elif p.into: wake(p.into - 1).busy = true
 		if p.asks and not signals.cars_first(p.asks - 1):
-			var z := zebras[p.asks - 1]
+			var z := wake(p.asks - 1)
 			z.ask = true
 			if signals.on and p.held > 9 and not (z.firm and z.turn > 0):   # red for the cars, and still no chance to cross: no more turning cars for a moment
 				z.turn = 0
 				z.rest = 4
-	for z in zebras:
-		if z.turn > 0: z.turn -= dt
 
 func _turn(c: Car, t: float) -> void:
 	_step = minf(now - c.last, 0.35) if c.last >= 0 else 0.0

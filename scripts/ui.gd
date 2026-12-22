@@ -334,6 +334,18 @@ func _make_board() -> void:
 	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(board)
 	add_child(layer)
+	_watch(board)
+
+## Whatever is drawn anew, moved, shown or hidden on the bars: they need a new picture.
+func _watch(n: Node) -> void:
+	if n is Control and not n.draw.is_connected(_board_changed):
+		n.draw.connect(_board_changed)
+		n.item_rect_changed.connect(_board_changed)
+		n.visibility_changed.connect(_board_changed)
+		n.child_entered_tree.connect(_watch)
+	for c in n.get_children(): _watch(c)
+
+func _board_changed() -> void: board_new = maxi(board_new, 1)
 
 func _draw_board() -> void:
 	if board_new <= 0: return
@@ -540,7 +552,6 @@ func update(dt: float) -> void:
 		rounds += 1
 		refresh(rounds % 5 == 0)
 		tidy = true
-		board_new = 2
 	if main.cam_moved or tidy: _place_labels()
 	tidy = false
 	for f in floats:
@@ -1169,7 +1180,10 @@ func refresh(all := true) -> void:
 			var box: StyleBoxFlat = w.season.get_theme_stylebox("panel").duplicate()
 			box.bg_color = Color(["#d9628f", "#3f9a4c", "#c8692a", "#3f7fc4"][i])
 			w.season.add_theme_stylebox_override("panel", box)
-		w.season_bar.queue_redraw()
+		var part := int(fmod(Game.year, 1) * 80)
+		if w.get("season_part", -1) != part:
+			w.season_part = part
+			w.season_bar.queue_redraw()
 	w.interest_l.text = "%d%%" % roundi(Game.interest())
 	w.tourists_l.text = "%d/%d" % [Game.tourism.in_city(), Game.tourism.city_cap()]
 	if w.facts.visible == main.globe.on: _layout()
