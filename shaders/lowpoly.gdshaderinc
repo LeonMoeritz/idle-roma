@@ -126,6 +126,48 @@ float haze_at(float far) {
 
 void vertex() {
 	tint = vec3(1.0);
+#ifdef GLIDE
+	// People and cars: MODEL_MATRIX is a message from scripts/glide.gd, "from here to there in so many milliseconds".
+	float own = fract(MODEL_MATRIX[3].z), sec = floor(MODEL_MATRIX[3].z) * 0.001, way = clamp((g_time - MODEL_MATRIX[2].z) / max(sec, 0.001), 0.0, 1.0);
+	float yaw = mix(MODEL_MATRIX[2].x, MODEL_MATRIX[2].y, way), size = mix(MODEL_MATRIX[3].x, MODEL_MATRIX[3].y, way);
+	float pace = length(MODEL_MATRIX[1].xz - MODEL_MATRIX[0].xz) / max(sec, 0.001);   // metres per second
+	vec3 here = mix(MODEL_MATRIX[0].xyz, MODEL_MATRIX[1].xyz, way);
+	mat3 turn = mat3(vec3(cos(yaw), 0.0, -sin(yaw)), vec3(0.0, 1.0, 0.0), vec3(sin(yaw), 0.0, cos(yaw)));
+#ifdef PERSON
+	float gait = g_time * (8.8 + 3.8 * own) + own * 40.0, swing = sin(gait) * step(0.3, pace);
+#endif
+#endif
+#ifdef FX
+	// Confetti, drops and flames: MODEL_MATRIX says how each one was thrown (scripts/fx.gd), the rest is worked out here.
+	vec3 here = MODEL_MATRIX[0].xyz, v = MODEL_MATRIX[1].xyz, size = vec3(0.0);
+	mat3 turned = mat3(1.0);
+	int kind = int(INSTANCE_CUSTOM.a + 0.5);
+	if (kind == 0) {
+		float g = MODEL_MATRIX[2].x, drag = MODEL_MATRIX[2].y, age = g_time - MODEL_MATRIX[2].z, life = abs(MODEL_MATRIX[3].x), r = MODEL_MATRIX[3].z, f = age / life;
+		if (f >= 0.0 && f < 1.0) {
+			size = vec3(MODEL_MATRIX[3].y * (MODEL_MATRIX[3].x < 0.0 ? (0.5 + f * 2.0) * (1.0 - f) * 1.8 : min(1.0, (1.0 - f) * 3.0)));
+			float high = max(0.0, here.y - 0.15), land = 1e6, falls = 1e6;      // when it lands, and when it falls no faster
+			if (g > 0.0) land = (v.y + sqrt(v.y * v.y + 2.0 * g * high)) / g;
+			if (g > 0.0 && drag > 0.0) {
+				falls = max(0.0, (v.y + 2.2) / g);
+				if (land > falls) land = falls + (high + v.y * falls - 0.5 * g * falls * falls) / 2.2;
+			}
+			float a = min(age, falls), b = min(age, land), slide = b + 0.07 * (1.0 - exp(-(age - b) / 0.07));
+			if (drag > 0.0) slide = (1.0 - exp(-drag * slide)) / drag;
+			here = vec3(here.x + v.x * slide, max(0.15, here.y + v.y * a - 0.5 * g * a * a - 2.2 * (age - a)), here.z + v.z * slide);
+			vec3 e = vec3(r + age * 6.0, r * 2.0 + age * 5.0, age * 4.0), c = cos(e), s = sin(e);
+			turned = mat3(vec3(c.y, 0.0, -s.y), vec3(0.0, 1.0, 0.0), vec3(s.y, 0.0, c.y)) * mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, c.x, s.x), vec3(0.0, -s.x, c.x)) * mat3(vec3(c.z, s.z, 0.0), vec3(-s.z, c.z, 0.0), vec3(0.0, 0.0, 1.0));
+		}
+	} else if (kind == 1) {
+		float sec = MODEL_MATRIX[2].x, u = fract(g_time / sec + MODEL_MATRIX[2].y) * sec, s = 0.11 + 0.06 * u / sec;
+		size = vec3(s, s * 1.3, s);
+		here = vec3(here.x + v.x * u, max(0.3, here.y + v.y * u - 4.5 * u * u), here.z + v.z * u);
+	} else {
+		float i = v.x, big = v.y, u = fract(g_time * 1.5 + i * 0.25 + abs(here.x)), s = 0.21 * (1.0 - u) * (0.8 + sin(g_time * 20.0 + i) * 0.2) * big;
+		size = vec3(s, s * 1.4, s);
+		here += vec3(sin(g_time * 8.0 + i * 2.0) * 0.08, u * 0.9 * big, 0.0);
+	}
+#endif
 #ifndef DEPTH   // shadows need none of this, and those of trees hold still
 	glow = UV.y;
 	wet = UV.x < 0.0 ? 1.0 : 0.0;
@@ -151,6 +193,9 @@ void vertex() {
 #ifdef TINTED
 	if (UV2.x > 0.5) tint = INSTANCE_CUSTOM.rgb;
 #endif
+#ifdef FX
+	if (kind == 2) { float u = fract(g_time * 1.5 + v.x * 0.25 + abs(MODEL_MATRIX[0].x)); tint = u < 0.4 ? vec3(1.0000, 0.6445, 0.0452) : u < 0.7 ? vec3(1.0000, 0.2918, 0.0144) : vec3(0.8879, 0.0823, 0.0242); }
+#endif
 #ifdef TREE
 	// no two trees alike: the green leaves of each take a shade of their own, yellower or bluer, lighter or darker
 	float h = fract(sin(dot(MODEL_MATRIX[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
@@ -163,11 +208,11 @@ void vertex() {
 #endif
 #endif
 #ifdef PERSON
-	// custom = swing of the legs, skin + 6 hair + 60 shirt, pants + 12 hat + 96 pack, what they wear (1 long hair, 2 hat, 4 pack, 8 flag, 16 no shirt: a VIP in robes)
+	// custom = nothing, skin + 6 hair + 60 shirt, pants + 12 hat + 96 pack, what they wear (1 long hair, 2 hat, 4 pack, 8 flag, 16 no shirt: a VIP in robes)
 	int part = int(UV2.x + 0.5), a = int(INSTANCE_CUSTOM.y + 0.5), b = int(INSTANCE_CUSTOM.z + 0.5), wear = int(INSTANCE_CUSTOM.w + 0.5);
 	bool show = true;
 	if (part < 2) {
-		float r = INSTANCE_CUSTOM.x * (part == 0 ? 0.75 : -0.75), c = cos(r), s = sin(r);
+		float r = swing * (part == 0 ? 0.75 : -0.75), c = cos(r), s = sin(r);
 		VERTEX.yz = vec2(VERTEX.y * c - VERTEX.z * s, VERTEX.y * s + VERTEX.z * c);
 		tint = pants[b % 12];
 	} else if (part == 2) { tint = shirt[a / 60]; show = (wear & 16) == 0; }
@@ -179,7 +224,20 @@ void vertex() {
 	if (part > 2 && part < 7) VERTEX += vec3(0.0, 0.47, 0.01);
 	if (!show) VERTEX = vec3(0.0);
 #endif
+#ifdef FX
+	at = here + turned * (VERTEX * size);
+#elif defined(GLIDE)
+#ifdef PERSON
+	float lean = swing * 0.05, up = 0.42 + mix(sin(g_time * 2.0 + own * 40.0) * 0.012, abs(cos(gait)) * 0.07, step(0.3, pace));
+	mat3 turned = turn * mat3(vec3(cos(lean), sin(lean), 0.0), vec3(-sin(lean), cos(lean), 0.0), vec3(0.0, 0.0, 1.0));
+	at = here + vec3(0.0, up * size, 0.0) + turned * VERTEX * size;
+#else
+	mat3 turned = turn;
+	at = here + vec3(0.0, abs(sin(g_time * 9.0 + own * 40.0)) * 0.018 * step(0.5, pace), 0.0) + turned * VERTEX * size;
+#endif
+#else
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#endif
 #ifdef LITE
 	paint = to_light(COLOR.rgb) * tint;
 #elif !defined(DEPTH)
@@ -190,7 +248,11 @@ void vertex() {
 #endif
 #ifdef LITE
 	// The same sums as in fragment() below. The models have flat faces, so the light is the same all over each of them.
+#if defined(GLIDE) || defined(FX)
+	vec3 wn = turned * NORMAL;
+#else
 	vec3 wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+#endif
 	if (dot(wn, CAMERA_POSITION_WORLD - at) < 0.0) wn = -wn;
 	vec3 c = meadow(paint, COLOR.rgb, wn), add = vec3(0.0);
 #if defined(SEASON) && !defined(PERSON)
@@ -224,6 +286,10 @@ void vertex() {
 	l_lamp = (1.0 - smoothstep(2.6, 8.5, at.y)) * (0.8 + 0.2 * wn.y) * g_night;
 	l_dim = encode(add);
 #endif
+#endif
+#if defined(GLIDE) || defined(FX)
+	NORMAL = mat3(VIEW_MATRIX) * (turned * NORMAL);
+	VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
 #endif
 }
 

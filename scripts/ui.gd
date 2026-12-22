@@ -489,11 +489,9 @@ func update(dt: float) -> void:
 	if every < 0:
 		every = 0.2
 		refresh()
-	for id in tags:
-		var s: Dictionary = Game.site(id)
-		if _put(tags[id].node, Vector3(s.x, main.height(id) + 0.6, s.z), Vector2(0.5, 1.1)) and _below_bar(tags[id].node): tags[id].pie.queue_redraw()
-	for id in hubs:
-		if _put(hubs[id].node, Vector3(hubs[id].d.cx, main.transit.height(id) + 0.6, hubs[id].d.cz), Vector2(0.5, 1.1)): _below_bar(hubs[id].node)
+		tidy = true
+	if main.cam_moved or tidy: _place_labels()
+	tidy = false
 	for f in floats:
 		f.t += dt
 		if f.t > 1.3:
@@ -504,6 +502,14 @@ func update(dt: float) -> void:
 		f.node.modulate.a = (1.3 - f.t) / 0.4 if f.t > 0.9 else 1.0
 	_talk(dt)
 	_world_frame()
+
+var tidy := true     # do the labels have to be put in their places again?
+func _place_labels() -> void:
+	for id in tags:
+		var s: Dictionary = Game.site(id)
+		if _put(tags[id].node, Vector3(s.x, main.height(id) + 0.6, s.z), Vector2(0.5, 1.1)) and _below_bar(tags[id].node): tags[id].pie.queue_redraw()
+	for id in hubs:
+		if _put(hubs[id].node, Vector3(hubs[id].d.cx, main.transit.height(id) + 0.6, hubs[id].d.cz), Vector2(0.5, 1.1)): _below_bar(hubs[id].node)
 
 ## Speech bubbles: a few a minute, and only where nothing else is written.
 func _talk(dt: float) -> void:
@@ -1042,6 +1048,8 @@ func refresh() -> void:
 	w.party_t.text = "2x " + Game.fmt_time(Game.w.festa)
 	for m in dock:
 		var on: bool = main.globe.on if m == "world" else mode == m and not main.globe.on
+		if dock[m].get("on") == on: continue
+		dock[m].on = on
 		dock[m].tag.add_theme_stylebox_override("panel", style(RED if on else NIGHT, 9, 9, 1))
 		dock[m].pic.position.y = -5.0 if on else 0.0
 	var badges := {

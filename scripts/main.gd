@@ -46,7 +46,7 @@ var vip_in := 45.0              # seconds until the next famous guest
 var ui := GameUI.new()
 var frame := MeshInstance3D.new()
 var clouds: Array[MeshInstance3D] = []
-var birds: Array[MeshInstance3D] = []
+var birds := MultiMesh.new()
 var jets := []
 var flames := []
 var clock := 0.0
@@ -93,8 +93,6 @@ func _ready() -> void:
 	traffic.buses = buses
 	traffic.signals = signals
 	people.stage_of = stage
-	people.in_view = in_view
-	traffic.in_view = in_view
 	traffic.people = people
 	traffic.mat = mat
 	var gold := ShaderMaterial.new()   # the famous guest has no label: a shimmer gives him away
@@ -224,7 +222,17 @@ func _build_town() -> void:
 		var made := _tiled(Game.res(q.name), xforms, [], mat if q.name.begins_with("around_low") else leafy, not q.name.begins_with("around_low"))   # grass and flowers throw no shadow
 		if q.has("when"): slope[q.when].append_array(made)
 	for i in Game.data.clouds.size(): clouds.append(mesh("cloud%d" % i, self, false))
-	for i in 9: birds.append(mesh("bird", self, false))
+	birds.transform_format = MultiMesh.TRANSFORM_3D
+	birds.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
+	birds.mesh = Game.res("bird")
+	birds.instance_count = 9
+	for i in 9: birds.set_instance_color(i, Color.WHITE)
+	var flock := MultiMeshInstance3D.new()
+	flock.multimesh = birds
+	flock.material_override = mat
+	flock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flock.custom_aabb = AABB(Vector3(-300, 0, -300), Vector3(600, 60, 600))
+	add_child(flock)
 	for id in Game.data.sites:
 		var v := Site.new()
 		v.id = id
@@ -507,18 +515,21 @@ func _blocked(t: float) -> bool:
 		if i == 6 and y < r.tops[z * n + x] + cam.dist * 0.15 + 1.5: return true
 	return false
 
-## Is this spot in the picture, or so close to its edge that a car there still throws a shadow into it?
-var edges: Array[Plane] = []
-func in_view(p: Vector3) -> bool:
-	for e in edges: if e.distance_to(p) > 9: return false
-	return true
-
+var cam_moved := true        # has the camera moved in this frame?
+var placed := {}
+var placed_how := []
 func _place_camera(dt: float) -> void:
-	for k in cam: cam[k] += (aim[k] - cam[k]) * (1 - exp(-dt * 7))
+	for k in cam: cam[k] = aim[k] if absf(aim[k] - cam[k]) < 0.0005 else cam[k] + (aim[k] - cam[k]) * (1 - exp(-dt * 7))
+	# nothing to work out while it stands still
+	var how := [size(), flying, globe.on, tilt]
+	cam_moved = cam != placed or how != placed_how
+	if not cam_moved: return
+	placed = cam.duplicate()
+	placed_how = how
 	var want := TILT - (0.13 * smoothstep(80, 200, cam.dist) if Game.data.get("valley", false) else 0.0)
 	if Game.data.has("relief") and not globe.on:   # look down more steeply where the camera would sink into the mountains
 		while want < 1.36 and _blocked(want): want += 0.04
-	tilt += (want - tilt) * (1 - exp(-dt * (9 if want > tilt else 3)))
+	tilt = want if absf(want - tilt) < 0.0002 else tilt + (want - tilt) * (1 - exp(-dt * (9 if want > tilt else 3)))
 	var out := Vector3(sin(cam.az), 0, cos(cam.az))
 	var mid: Vector3 = Vector3(cam.x, 0, cam.z) + out * cam.lift * cam.dist
 	eye.look_at_from_position(mid + out * cos(tilt) * cam.dist + Vector3.UP * sin(tilt) * cam.dist, mid + Vector3.UP)
@@ -531,7 +542,7 @@ func _place_camera(dt: float) -> void:
 	RenderingServer.global_shader_parameter_set("g_fog", Vector2(cam.dist + 30, cam.dist + 340))
 	# Past the end of the haze everything has the haze's colour anyway: nothing there needs drawing.
 	eye.far = cam.dist + 360 if not flying else 700.0
-	edges = eye.get_frustum()
+	Glide.look(eye, size())
 
 # ---- touch and mouse ----
 # Everything is measured on the city itself, not in screen pixels, so it feels the same on every screen:
@@ -685,25 +696,32 @@ func _tap(p: Vector2) -> void:
 	else: ui.tap_site(best)
 
 # ---- every frame ----
+const SLOWLY := 0.1      # seconds between two looks at what changes slowly: the light, the season, closing times
+var slow_in := 0.0
+var was_globe := false
 func _process(real: float) -> void:
 	var dt := minf(real, 0.05)
 	clock += dt
 	RenderingServer.global_shader_parameter_set("g_time", clock)
-	RenderingServer.global_shader_parameter_set("g_border", 0.0 if globe.on else 1.0)
 	if shot.is_empty(): Game.tick(minf(real, 60))
+	slow_in -= real
+	if slow_in <= 0 or was_globe != globe.on:
+		slow_in = SLOWLY
+		was_globe = globe.on
+		RenderingServer.global_shader_parameter_set("g_border", 0.0 if globe.on else 1.0)
+		for id in Game.sites: if sites[id].closed: sites[id].closed.visible = sites[id].look > 0 and not Game.is_open(id)
+		if globe.on: night.update(12)
+		else: night.update()
+		quality.set_night(night.night > 0)
+		quality.set_seasons(Game.has_seasons())
 	for id in Game.sites:
 		var v: Site = sites[id]
-		if v.closed: v.closed.visible = v.look > 0 and not Game.is_open(id)
 		if v.pop >= 1: continue
 		sunlight.stale = true
 		v.pop = minf(1, v.pop + dt * 2.2)
 		var p := maxf(0, v.pop)
 		var w := sin(p * PI * 3) * (1 - p) * 0.12
 		v.node.scale = Vector3(1 - w * 0.5, (1 + w) * (0.05 + (v.pop + 0.6) / 0.6 * 0.95 if v.pop < 0 else 1.0), 1 - w * 0.5)
-	if globe.on: night.update(12)
-	else: night.update()
-	quality.set_night(night.night > 0)
-	quality.set_seasons(Game.has_seasons())
 	people.update(clock, dt)
 	signals.update(dt)
 	buses.update(dt)
@@ -715,7 +733,7 @@ func _process(real: float) -> void:
 		if vip_in <= 0:
 			people.spawn_vip()
 			vip_in = 90
-	fx.update(clock, dt, jets, flames)
+	fx.update(clock, jets, flames)
 	extras.update(clock, dt, cam.dist, eye.position, stage)
 	mood.update(clock, Vector3(cam.x, 0, cam.z), cam.dist, eye.position, night.night, not globe.on)
 	_gleam(dt)
@@ -754,18 +772,23 @@ func _fly() -> void:
 	for i in clouds.size():
 		var u: Dictionary = Game.data.clouds[i]
 		clouds[i].visible = show > 0.02
+		if show <= 0.02: continue
 		clouds[i].position = Vector3(u.x + sin(clock * 0.02 + i) * 14, u.y + sin(clock * 0.3 + i) * 0.5, u.z + cos(clock * 0.017 + i * 2) * 10)
 		clouds[i].basis = Basis(Vector3.UP, -0.785).scaled(Vector3.ONE * u.s * maxf(0.01, show))
-	for n in birds.size():
+	var up := 0
+	for n in birds.instance_count:
 		var f := n / 5
 		var i := n % 5
 		var a := clock * (-0.085 if f else 0.07) + f * 2
 		var w := ((i + 1) >> 1) * (1 if i % 2 else -1)
 		var b := a - absi(w) * 0.045 * (-1 if f else 1)
 		var r := (62 if f else 44) + w * 2.0
-		birds[n].position = Vector3(m.x + cos(b) * r * 1.2, 17 + f * 4 + sin(clock * 0.7 + i) * 0.5, sin(b) * r)
-		var s: float = 0.8 * maxf(0.001, smoothstep(0.33, 0.56, birds[n].position.distance_to(eye.position) / cam.dist))
-		birds[n].basis = Basis(Vector3.UP, -b + (PI if f else 0.0)) * Basis.from_scale(Vector3(s, s * sin(clock * 8 + i * 1.3), s))
+		var p := Vector3(m.x + cos(b) * r * 1.2, 17 + f * 4 + sin(clock * 0.7 + i) * 0.5, sin(b) * r)
+		if not Glide.sees(p): continue
+		var s: float = 0.8 * maxf(0.001, smoothstep(0.33, 0.56, p.distance_to(eye.position) / cam.dist))
+		birds.set_instance_transform(up, Transform3D(Basis(Vector3.UP, -b + (PI if f else 0.0)) * Basis.from_scale(Vector3(s, s * sin(clock * 8 + i * 1.3), s)), p))
+		up += 1
+	birds.visible_instance_count = up
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]: Game.save()
