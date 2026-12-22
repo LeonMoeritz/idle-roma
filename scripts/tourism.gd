@@ -150,9 +150,8 @@ func most_visits(id: String) -> float:
 func visit_time(id: String) -> float: return Game.tour_time(id)
 
 ## Tourists per second arriving by each transport mode, driven by transport level, public interest and time of day.
-func rate(mode: String) -> float:
-	if opened().is_empty(): return 0.0
-	var demand := (Game.interest() / 40.0) * Game.busy()
+func demand() -> float: return 0.0 if opened().is_empty() else (Game.interest() / 40.0) * Game.busy()
+func rate(mode: String, demand := demand()) -> float:
 	match mode:
 		"car":
 			return (0.40 + 0.24 * (parking_level() - 1)) * demand
@@ -240,7 +239,8 @@ func _grow(a: Array) -> Array:
 
 func _arrivals(dt: float) -> void:
 	var st := stats()
-	for m in MODES: owed[m] = minf(float(owed[m]) + rate(m) * dt, 2.0)
+	var now := demand()
+	for m in MODES: owed[m] = minf(float(owed[m]) + rate(m, now) * dt, 2.0)
 	_turn = (_turn + 1) % MODES.size()
 	for k in MODES.size():
 		var m: String = MODES[(_turn + k) % MODES.size()]

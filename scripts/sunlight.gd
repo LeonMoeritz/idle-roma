@@ -19,11 +19,20 @@ var on := true
 var top := 0.0               # how high and how low the city goes
 var low := -3.0
 var held := Rect2()          # what the still picture shows, in metres as the sun sees it
-var stale := true
+var stale := true:
+	set(v):
+		stale = v
+		if v: news += 1
+var news := 0                # counts how often something in the city has changed
+var pause := 1               # the shadows of what moves are taken in every n-th frame
+var turn := 0
+var told := [Vector3.ZERO, Color(), -1.0]   # what the shaders know about the sun
+var place := []              # from where the camera looked last time
 var age := 0.0
 var twins := {}              # what throws a shadow -> its double, seen by the sun only
 var flat := ShaderMaterial.new()
 var flat_person := ShaderMaterial.new()
+var flat_car := ShaderMaterial.new()
 
 static func _static_init() -> void: used = RenderingServer.get_current_rendering_method() == "gl_compatibility"
 
@@ -38,6 +47,7 @@ func setup(light: DirectionalLight3D, camera: Camera3D) -> void:
 	eye.cull_mask &= ~(STILL | MOVES)
 	flat.shader = preload("res://shaders/depth.gdshader")
 	flat_person.shader = preload("res://shaders/depth_person.gdshader")
+	flat_car.shader = preload("res://shaders/depth_car.gdshader")
 	for v: SubViewport in [still, moving]:
 		v.size = Vector2i(SIZE, SIZE)
 		v.transparent_bg = true
@@ -67,7 +77,8 @@ func _sort(n: Node) -> void:
 	t.set_meta("twin", true)
 	t.custom_aabb = n.custom_aabb
 	t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	t.material_override = flat_person if n.material_override is ShaderMaterial and n.material_override.shader == People.SHADER else flat
+	var shader: Shader = n.material_override.shader if n.material_override is ShaderMaterial else null
+	t.material_override = flat_person if shader == People.SHADER else flat_car if shader == Traffic.SHADER else flat
 	t.layers = MOVES if n.has_meta("moves") else STILL
 	twins[n] = t
 	n.tree_exiting.connect(func(): twins.erase(n))
@@ -81,15 +92,23 @@ func _sort(n: Node) -> void:
 
 func update(dt: float) -> void:
 	if not used: return
-	RenderingServer.global_shader_parameter_set("g_sun", sun.global_basis.z)
-	var c := sun.light_color.srgb_to_linear() * sun.light_energy
-	RenderingServer.global_shader_parameter_set("g_sun_color", Vector3(c.r, c.g, c.b))
-	moving.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	if sun.global_basis.z != told[0] or sun.light_color != told[1] or sun.light_energy != told[2]:
+		told = [sun.global_basis.z, sun.light_color, sun.light_energy]
+		RenderingServer.global_shader_parameter_set("g_sun", sun.global_basis.z)
+		var c := sun.light_color.srgb_to_linear() * sun.light_energy
+		RenderingServer.global_shader_parameter_set("g_sun_color", Vector3(c.r, c.g, c.b))
+		place = []
+	turn += 1
+	if on and (turn % pause == 0 or stale): moving.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if not on:
 		RenderingServer.global_shader_parameter_set("g_shadow", Vector4.ZERO)
 		stale = true
+		place = []
 		return
 	age += dt
+	var here := [eye.global_transform, eye.size, eye.frustum_offset, eye.get_viewport().get_visible_rect().size, sun.directional_shadow_max_distance, top, low]
+	if here == place and not stale and age <= EVERY: return
+	place = here
 	var far := sun.directional_shadow_max_distance
 	var want := _seen(far)
 	var side := maxf(want.size.x, want.size.y)
@@ -140,5 +159,6 @@ func _take(want: Rect2, side: float) -> void:
 	var m := Basis(b.x * w, -b.y * w, -b.z / (2 * d)).transposed()   # its rows are x, y and how deep
 	RenderingServer.global_shader_parameter_set("g_sun_map", Projection(Transform3D(m, Vector3(0.5, 0.5, 0.5) - m * at)))
 	still.render_target_update_mode = SubViewport.UPDATE_ONCE
+	moving.render_target_update_mode = SubViewport.UPDATE_ONCE
 	stale = false
 	age = 0.0

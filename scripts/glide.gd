@@ -1,0 +1,93 @@
+class_name Glide extends RefCounted
+## Many things that move, in one MultiMesh. A script only says a few times a second "from here to there, starting now";
+## the graphics card works out every picture in between (GLIDE in lowpoly.gdshaderinc). That saves most of the work of
+## moving hundreds of people and cars. Only who is in the picture has a place, so nothing else is drawn.
+##
+## The twelve numbers of a transform carry the message, not a real place in the city:
+##   basis.x = from, basis.y = to, basis.z = (turned how far at first, and in the end, start time), origin = (size at
+##   first, in the end, whole milliseconds it takes + a number from 0 to 0.99 that is the thing's own)
+## So the node that shows the MultiMesh has to stay at the origin.
+
+# What the camera sees, set by main.gd whenever it moves.
+const EDGE := 9.0                     # so close to the edge of the picture, a car or a person still throws a shadow into it
+static var eye := Transform3D()       # from the city to the camera
+static var open := Vector2.ONE        # half the width and the height of the picture, one metre in front of the camera
+static var aside := 0.0               # how far it is moved to the side there
+static var far := 700.0
+static var spare := Vector2.ZERO      # EDGE, measured along the picture
+static var calm := 1.0                # above 1 on a slow processor: everybody takes fewer turns, see quality.gd
+static var looks_new := 0             # counts how often the camera has moved
+
+static func look(c: Camera3D, s: Vector2) -> void:
+	eye = c.global_transform.affine_inverse()
+	open = Vector2(s.x / s.y, 1) * c.size / 2 / c.near
+	aside = c.frustum_offset.x / c.near
+	far = c.far + EDGE
+	spare = Vector2(sqrt(1 + open.x * open.x), sqrt(1 + open.y * open.y)) * EDGE
+	looks_new += 1
+
+## Is this spot in the picture, or so close to its edge that a car there still throws a shadow into it?
+static func sees(p: Vector3) -> bool:
+	var q := eye * p
+	return q.z < EDGE and -q.z < far and absf(q.x + aside * q.z) < spare.x - q.z * open.x and absf(q.y) < spare.y - q.z * open.y
+
+var mm: MultiMesh
+var who := []                         # who has the n-th place
+var place := {}                       # and the other way round
+var at: Array[Transform3D] = []
+var looks: Array[Color] = []
+
+func _init(m: MultiMesh) -> void:
+	mm = m
+	mm.custom_aabb = AABB(Vector3(-400, -10, -400), Vector3(800, 60, 800))   # else Godot measures it anew after every change
+	mm.visible_instance_count = 0
+
+static func say(from: Vector3, to: Vector3, yaw0: float, yaw1: float, t: float, size0: float, size1: float, sec: float, own: float) -> Transform3D:
+	return Transform3D(from, to, Vector3(yaw0, yaw1, t), Vector3(size0, size1, floorf(sec * 1000) + own))
+
+## How much of the way is done at time t
+static func part(x: Transform3D, t: float) -> float: return clampf((t - x.basis.z.z) * 1000 / maxf(1, floorf(x.origin.z)), 0, 1)
+
+## The real transform at time t, for models that are nodes of their own
+static func pose(x: Transform3D, t: float) -> Transform3D:
+	var u := part(x, t)
+	return Transform3D(Basis(Vector3.UP, lerpf(x.basis.z.x, x.basis.z.y, u)).scaled(Vector3.ONE * lerpf(x.origin.x, x.origin.y, u)), x.basis.x.lerp(x.basis.y, u))
+
+func put(o: Object, x: Transform3D, look := Color.WHITE) -> void:
+	var n: int = place.get(o, -1)
+	if n < 0:
+		n = who.size()
+		if n >= mm.instance_count: return
+		place[o] = n
+		who.append(o)
+		at.append(x)
+		looks.append(look)
+		if mm.use_custom_data: mm.set_instance_custom_data(n, look)
+		mm.visible_instance_count = n + 1
+	at[n] = x
+	mm.set_instance_transform(n, x)
+
+## The last one moves up, so that there are no gaps.
+func take(o: Object) -> void:
+	var n: int = place.get(o, -1)
+	if n < 0: return
+	var last := who.size() - 1
+	if n < last:
+		who[n] = who[last]
+		at[n] = at[last]
+		looks[n] = looks[last]
+		place[who[n]] = n
+		mm.set_instance_transform(n, at[n])
+		if mm.use_custom_data: mm.set_instance_custom_data(n, looks[n])
+	who.pop_back()
+	at.pop_back()
+	looks.pop_back()
+	place.erase(o)
+	mm.visible_instance_count = last
+
+func clear() -> void:
+	who.clear()
+	at.clear()
+	looks.clear()
+	place.clear()
+	mm.visible_instance_count = 0

@@ -22,7 +22,9 @@ var bodies: Array[MeshInstance3D] = []
 var wheels := MultiMesh.new()
 var legs := MultiMesh.new()
 var anytime := false         # sent off from the settings, even at night
-var way := 0.0               # metres ridden, turns wheels and pedals
+var way := 0.0               # metres ridden, turns wheels and pedals ...
+var before := 0.0            # ... and at the start of this step
+var steps: Array[Transform3D] = [Transform3D(), Transform3D(), Transform3D()]   # of each of them, see scripts/glide.gd
 
 func setup(mat: Material) -> void:
 	for c in SHIRTS:
@@ -49,19 +51,34 @@ func _show(n: GeometryInstance3D, mat: Material) -> void:
 	Sunlight.moves(n)
 	add_child(n)
 
-## After the group has moved: everybody to their place in the line.
-func place(c: Traffic.Car, traffic: Traffic, moved: float, size: float) -> void:
+## The group has got on by this much: everybody to their place in the line, within so many seconds.
+func place(c: Traffic.Car, traffic: Traffic, moved: float, t: float, sec: float) -> void:
+	var u := Glide.part(steps[0], t)
+	before = lerpf(before, way, u) if visible else way
 	way += moved
 	for i in 3:
 		var o := (1 - i) * APART
 		var f: Vector2 = _on(c, traffic, o + FRONT)
 		var r: Vector2 = _on(c, traffic, o + REAR)
 		var d := (f - r).normalized() if f.distance_squared_to(r) > 1e-6 else Vector2(0, 1)
-		var at := Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)).scaled(Vector3.ONE * size), Vector3(r.x - d.x * REAR, 0.125, r.y - d.y * REAR))
+		var to := Vector3(r.x - d.x * REAR, 0.125, r.y - d.y * REAR)
+		var yaw := atan2(d.x, d.y)
+		var x := steps[i]
+		if not visible: steps[i] = Glide.say(to, to, yaw, yaw, t, c.room, c.room, sec, 0)
+		else:
+			var y := lerpf(x.basis.z.x, x.basis.z.y, u)
+			steps[i] = Glide.say(x.basis.x.lerp(x.basis.y, u), to, y, y + angle_difference(y, yaw), t, lerpf(x.origin.x, x.origin.y, u), c.room, sec, 0)
+
+## In between, in every frame.
+func ride(t: float) -> void:
+	if not visible: return
+	var gone := lerpf(before, way, Glide.part(steps[0], t))
+	for i in 3:
+		var at := Glide.pose(steps[i], t)
 		bodies[i].transform = at
 		for k in 2:
-			wheels.set_instance_transform(i * 2 + k, at * Transform3D(Basis(Vector3.RIGHT, way / WHEEL), Vector3(0, WHEEL, FRONT if k else REAR)))
-			_leg(i * 6 + k * 3, at, -1.0 if k else 1.0, way * 1.15 + i * 1.9 + k * PI)
+			wheels.set_instance_transform(i * 2 + k, at * Transform3D(Basis(Vector3.RIGHT, gone / WHEEL), Vector3(0, WHEEL, FRONT if k else REAR)))
+			_leg(i * 6 + k * 3, at, -1.0 if k else 1.0, gone * 1.15 + i * 1.9 + k * PI)
 
 func _on(c: Traffic.Car, traffic: Traffic, o: float) -> Vector2: return traffic.ahead(c, o) if o >= 0 else traffic.behind(c, -o)
 

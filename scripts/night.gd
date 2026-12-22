@@ -6,6 +6,8 @@ const POWER := [0.0, 0.2, 0.29, 0.37, 0.44, 0.52]
 var sun: DirectionalLight3D
 var env: Environment
 var night := 0.0
+var now := []                # the light in numbers, for plate.gd: the last one says whether windows are lit
+var power := Vector3.ONE     # how strong the sun is, compared with the light in the shadow
 var base: Image
 var img: Image
 var tex: ImageTexture
@@ -76,11 +78,16 @@ func update(h := Game.hour()) -> void:
 	sun.light_color = _mix(a.sun, b.sun, t).linear_to_srgb(); sun.light_energy = lerpf(a.p, b.p, t) / PI
 	var q := lerpf(a.q, b.q, t); night = lerpf(a.n, b.n, t)
 	var d: Array = Game.data.haze; var haze := Color(d[0], d[1], d[2]).lerp(_mix(a.haze, b.haze, t), lerpf(a.m, b.m, t))
-	RenderingServer.global_shader_parameter_set("g_up", _vec(_mix(a.up, b.up, t)) * q)
-	RenderingServer.global_shader_parameter_set("g_down", _vec(_mix(a.down, b.down, t)) * q)
+	var up := _vec(_mix(a.up, b.up, t)) * q
+	var down := _vec(_mix(a.down, b.down, t)) * q
+	RenderingServer.global_shader_parameter_set("g_up", up)
+	RenderingServer.global_shader_parameter_set("g_down", down)
 	RenderingServer.global_shader_parameter_set("g_haze", _vec(haze)); env.background_color = haze.linear_to_srgb()
 	RenderingServer.global_shader_parameter_set("g_night", night)
 	var w: Array = Game.data.windows; i = 0
 	while i < w.size() - 2 and w[i + 1][0] <= h: i += 1
 	RenderingServer.global_shader_parameter_set("g_win", lerpf(w[i][1], w[i + 1][1], (h - w[i][0]) / (w[i + 1][0] - w[i][0])))
 	halos.visible = night > 0.02
+	var s := _vec(sun.light_color.srgb_to_linear()) * sun.light_energy
+	power = s * 0.25 * 0.75 / down.lerp(up, 0.9).clampf(0.001, 100.0) * PI
+	now = [up.x, up.y, up.z, down.x, down.y, down.z, s.x, s.y, s.z, haze.r, haze.g, haze.b, night]

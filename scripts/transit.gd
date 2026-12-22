@@ -67,6 +67,7 @@ func setup(material: Material) -> void:
 		p.node.position = Vector3(d.cx, 0, d.cz)
 		p.body.position = -p.node.position
 		p.body.material_override = mat
+		Plate.still(p.body)
 		p.node.add_child(p.body)
 		add_child(p.node)
 		places[p.id] = p
