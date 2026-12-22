@@ -117,7 +117,7 @@ func claim(p: People.Person, i: int) -> bool:
 	e.who[best] = p
 	p.end = e
 	p.nr = best
-	p.go_in = 0.1 + e.worth[best] * 0.35 + p.own * 0.3      # those in front start first
+	p.go_in = 0.1 + e.worth[best] * 0.35 + p.own * 0.15      # those in front start first
 	p.into = 0
 	return true
 

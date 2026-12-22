@@ -24,6 +24,7 @@ func run(steps: int, until := Callable()) -> void:
 	var busy := 0
 	var touch := [0, 0, 0]      # pairs of people who stand or walk inside each other, added up over all looks
 	var part := [0, 0, 0]
+	var flow: FlowMeter = FlowMeter.new(main) if main.shot.has("flow") else null
 	for i in steps:
 		if until.is_valid() and until.call(): break
 		main.clock += step
@@ -49,6 +50,7 @@ func run(steps: int, until := Callable()) -> void:
 		main.transit.update(step)
 		main.parking.update(step)
 		_count_greens(green, went)
+		if flow: flow.step(step)
 		part[0] += t1 - t0; part[1] += t2 - t3; part[2] += Time.get_ticks_usec() - t2
 		busy += Time.get_ticks_usec() - t0 - (t3 - t1)
 		if i % 4: continue
@@ -116,6 +118,7 @@ func run(steps: int, until := Callable()) -> void:
 		var worst := full.keys()
 		worst.sort_custom(func(a, b): return full[a] > full[b])
 		print("full kerbs: ", worst.slice(0, 8).map(func(k): return "%d at (%d, %d): %d times, room for %d and %d" % [k, Game.data.crossings[k - 1].x, Game.data.crossings[k - 1].z, full[k], main.people.crowd.ends[k * 2 - 2].places.size(), main.people.crowd.ends[k * 2 - 1].places.size()]))
+	if flow: flow.report()
 	print("people inside each other: %.2f pairs at a time where both stand, %.2f where one walks, %.2f of them at bus stops" % [touch[0] / float(jam.n), touch[1] / float(jam.n), touch[2] / float(jam.n)])
 	if main.people.crowd: print("crowds: ", main.people.crowd.rounds, " went round one, ", main.people.crowd.no_way, " times there was no room; ", r.held_up, " looks at somebody held up in the street")
 	print("simulated ", roundi(steps * step), " s: ", r, " script per frame ", busy / maxi(1, steps), " us (people, traffic, rest: ", part.map(func(v): return v / maxi(1, steps)), "), total ", (Time.get_ticks_usec() - start) / 1000, " ms")

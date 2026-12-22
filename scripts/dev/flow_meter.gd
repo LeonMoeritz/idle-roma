@@ -1,0 +1,272 @@
+class_name FlowMeter extends RefCounted
+## Does the traffic flow? Looks at every car in every step of a simulation (flow=1) and measures what a person who watches the
+## street would notice: who stands although nothing is in the way, how far in front of a crossing cars stop, how long they
+## take to go on when the last person has left it, how a queue sets off at green, and who drives at yellow and at red.
+
+const EDGE := 1.0            # half the width of a crossing, as in tools/crossings.py
+var main: Main
+var t: Traffic
+var needless := {}           # what they wanted to do -> [seconds they stood in front, seconds of it without anybody in the way, how often longer than a second]
+var reasons := {}            # ... -> why they stood needlessly -> seconds
+var good := {}               # ... -> what was in the way -> seconds
+var stood := {}              # car -> seconds it has been standing needlessly
+var stops: Array[float] = []       # metres between the car and the crossing it stopped at
+var onward: Array[float] = []      # seconds until a car moves on once its lane is free of people
+var freed := {}              # car -> when its lane became free
+var starts := []             # n-th car of a queue -> seconds after green
+var greens := {}             # lane -> [when it turned green, the queue]
+var lit := {"green": 0, "yellow": 0, "yellow, could have stopped": 0, "red": 0}
+var was := {}                # car -> [v, way]
+var ambers := {}             # lane -> when it turned yellow
+var fast := {}               # car -> metres to the line and speed when its light turned yellow
+var reds := {}                # crossing -> when the light of its cars turned red
+var lag: Array[float] = []   # seconds until its people have green
+var rights := {}             # car that turns right -> [the turn, slowest so far, was somebody in the way?]
+var slowest: Array[float] = []     # how fast those with a clear way were at their slowest
+var halts := 0
+var metres := 0.0
+var seconds := 0.0
+var gas := {}                # car -> [did it speed up last?, since when]
+var on_crossing := 0.0       # seconds that cars stood on a crossing, or in the middle of a junction behind somebody else
+var in_junction := 0.0
+var told := {}
+var jolts := 0               # speeds up, and brakes again within half a second
+var hard := 0                # brakes as in an emergency
+var brief := 0               # stops of less than 1.5 seconds: stop and go
+var since := {}              # car -> when it stopped
+var stepped := [0, 0]        # people who set foot on a crossing without lights; those in front of a car that was still coming
+var foot := {}
+
+func _init(m: Main) -> void:
+	main = m
+	t = m.traffic
+	for i in 6: starts.append([] as Array[float])
+
+func step(dt: float) -> void:
+	var now := main.clock
+	if t.signals.on: _look_at_lights(now)
+	_look_at_people()
+	for c in t.cars:
+		if c.segs.is_empty() or c.gone > 0 or c.pos == Vector2.INF or c.errand or not c.on or c.racers:
+			was.erase(c); since.erase(c); freed.erase(c); stood.erase(c)
+			continue
+		var s := c.segs[c.si]
+		var old: Array = was.get(c, [c.v, s])
+		if old[1] != s and s.node != "" and t.signals.on and t.signals.spots.has(s.node): _enters(c, s)
+		was[c] = [c.v, s]
+		metres += c.v * dt
+		seconds += dt
+		var pull: float = c.v - old[0]
+		if absf(pull) > 0.03:
+			var g: Array = gas.get_or_add(c, [pull > 0, now])
+			if g[0] != (pull > 0):
+				if g[0] and pull < -0.1 and now - g[1] < 0.5: jolts += 1
+				g[0] = pull > 0
+				g[1] = now
+			if pull < -0.7 and c.v > 0: hard += 1
+		if c.v < 0.1 and not since.has(c):
+			since[c] = now
+			halts += 1
+		elif c.v > 0.4 and since.has(c):
+			if now - since[c] < 1.5: brief += 1
+			since.erase(c)
+		if since.has(c) and now - since[c] > 2: _look_under(c, dt)
+		_look_at_crossing(c, now, old[0])
+		_look_at_junction(c, dt)
+		_look_at_right(c)
+
+func _look_at_right(c: Traffic.Car) -> void:
+	var s := c.segs[c.si]
+	var w := s if s.node != "" else t.next(c)
+	if rights.has(c) and rights[c][0] != w:
+		if s == rights[c][0].to and not rights[c][2]: slowest.append(rights[c][1])
+		rights.erase(c)
+	if w == null or w.says != 2 or s != w and s.length - c.d > 5: return
+	var r: Array = rights.get_or_add(c, [w, 9.0, false])
+	r[1] = minf(r[1], c.v)
+	if r[2]: return
+	if c.why != Traffic.FREE and s != w or _gap(c) < 5 or c.dwell > 0 or t.signals.on and s != w and not t.signals.open(w.node, s.a): r[2] = true
+	for k in w.zebras: if _people_at(int(k[0])): r[2] = true
+
+## Does it stand on a crossing, or in a junction where it is in the way?
+func _look_under(c: Traffic.Car, dt: float) -> void:
+	var base := -c.d
+	for n in [0, -1]:
+		var q := t.next(c, n)
+		if q == null: break
+		if n < 0: base -= q.length
+		for k in q.zebras:
+			var near: float = base + k[1]
+			if near - c.half < EDGE - 0.15 and near + c.half > 0.15 - EDGE:
+				on_crossing += dt
+				if main.shot.has("where") and not told.has(c): print("on a crossing: ", c.kind, " ", q.a, ">", q.b, q.node, " from ", q.from.a if q.from else "", " to ", q.to.b if q.to else "", " at %.1f of %.1f, crossing at %.1f, lead %.1f" % [c.d, c.segs[c.si].length, k[1], _gap(c)])
+				told[c] = true
+				return
+	told.erase(c)
+	if c.segs[c.si].node != "" and c.lead: in_junction += dt
+
+## The next crossing in front of this car: [crossing, metres from its bumper to the stripes, k], or [].
+func _crossing(c: Traffic.Car) -> Array:
+	var base := -c.d
+	for n in 3:
+		var q := t.next(c, n)
+		if q == null: break
+		for k in q.zebras:
+			var near: float = base + k[1] - c.half - EDGE
+			if near > -0.3 and near < 3: return [t.zebras[int(k[0])], near, k, int(k[0])]
+		base += q.length
+		if base > 6: break
+	return []
+
+func _people_at(i: int) -> bool:
+	return t.people.kerb.keys().any(func(p): return p.on == i + 1 or p.into == i + 1 or p.asks == i + 1)
+
+func _look_at_crossing(c: Traffic.Car, now: float, v: float) -> void:
+	var z := _crossing(c)
+	if z.is_empty() or c.lead and _gap(c) < z[1] + 1.2:
+		freed.erase(c)
+		return
+	if c.v < 0.1 and v >= 0.1 and _people_at(z[3]) and z[1] < 2: stops.append(z[1])
+	if c.v > 0.3:
+		if freed.has(c) and freed[c] > 0: onward.append(now - freed[c])
+		freed.erase(c)
+		return
+	if c.v > 0.1: return
+	var busy: bool = t._in_way(z[0], z[2], c, z[1]) or t._asked(z[0])
+	if busy: freed[c] = -1.0
+	elif freed.get(c, 0.0) < 0 and c.why == Traffic.FREE: freed[c] = now
+
+func _look_at_junction(c: Traffic.Car, dt: float) -> void:
+	var s := c.segs[c.si]
+	var nx := t.next(c)
+	if c.v > 0.15 or s.node != "" or nx == null or nx.node == "" or s.length - c.d - c.half > 2.2 or c.dwell > 0:
+		stood.erase(c)
+		return
+	var what: String = "into the roundabout" if nx.to.ring and not s.ring else "out of the roundabout" if s.ring and not nx.to.ring else "in the roundabout" if s.ring else ["straight on", "left", "right"][nx.says]
+	if t.signals.on and not t.signals.open(nx.node, s.a): return      # red is red
+	var a: Array = needless.get_or_add(what, [0.0, 0.0, 0])
+	a[0] += dt
+	var by := ""
+	for w: Traffic.Way in [s, nx]:
+		for k in w.zebras:
+			var near: float = k[1] - c.d + (0.0 if w == s else s.length) - c.half - EDGE
+			if near < -0.3 or not _people_at(int(k[0])): continue
+			var z := t.zebras[int(k[0])]
+			by = "people in the way" if t._in_way(z, k, c, near) else "people who wait" if t._asked(z) else by if by != "" else "people elsewhere on it"
+	if by == "people elsewhere on it": by = ""
+	for o in t.cars:
+		if by != "" or o == c or o.segs.is_empty() or o.pos == Vector2.INF: continue
+		var os := o.segs[o.si]
+		var its: Traffic.Way = os if os.node == nx.node else t.next(o) if os.node == "" else null
+		if os == nx.to and o.d - o.half < c.half * 2 + 0.9 and o.v < 1.5: by = "street full"
+		elif its and its.node == nx.node and (its == nx or nx.clash.has(its.i) or its.from == s and os == its and o.d - o.half < 2.4) and (os == its or os.length - o.d - o.half < 4.0 and o.v > 0.3): by = "car" if o.v > 0.3 else "car that stands in the junction"
+		elif its and its.node == nx.node and nx.first.has(its) and t.signals.open(nx.node, os.a) and os.length - o.d - o.half < 2.0: by = "right of way of a car that stands"
+	if by != "":
+		var g: Dictionary = good.get_or_add(what, {})
+		g[by] = snappedf(g.get(by, 0.0) + dt, 0.01)
+		stood.erase(c)
+		return
+	a[1] += dt
+	stood[c] = stood.get(c, 0.0) + dt
+	if stood[c] >= 1.0 and stood[c] - dt < 1.0: a[2] += 1
+	var why: String = ["free", "wait", "clash", "room", "yield"][c.why] + (" lead" if c.lead and _gap(c) < 1.5 else "")
+	var r: Dictionary = reasons.get_or_add(what, {})
+	r[why] = snappedf(r.get(why, 0.0) + dt, 0.01)
+	if main.shot.has("where") and stood[c] >= 1.0 and stood[c] - dt < 1.0: print("needless ", what, " ", why, " ", c.kind, " ", s.a, ">", s.b, " to ", nx.to.b, " of ", nx.to.length, " m, by ", ("%s v %.1f on %s>%s %s" % [c.by.kind, c.by.v, c.by.segs[c.by.si].a, c.by.segs[c.by.si].b, c.by.segs[c.by.si].node]) if c.by and not c.by.segs.is_empty() else "-")
+
+func _look_at_lights(now: float) -> void:
+	for z: int in t.signals.arm_of:
+		var a: Array = t.signals.arm_of[z]
+		var red := t.signals.state(a[0], a[1]) == 0
+		if not red: reds[z] = -1.0
+		elif reds.get(z, 0.0) < 0: reds[z] = now
+		if reds.get(z, 0.0) > 0 and not t.signals.cars_first(z):
+			lag.append(now - reds[z])
+			reds[z] = 0.0
+	for node: String in t.signals.spots:
+		for w: Traffic.Way in t.into.get(node, []):
+			var st := t.signals.state(node, t.signals.spots[node].from.get(w.a, 0))
+			if st == 2 and not greens.has(w):
+				var line := w.cars.filter(func(c): return c.v < 0.3 and c.dwell <= 0)
+				line.sort_custom(func(a, b): return a.d > b.d)
+				if line.is_empty() or w.length - line[0].d - line[0].half > 2.5: line = []
+				greens[w] = [now, line, 0.0]
+			elif st != 2: greens.erase(w)
+			if st == 1 and not ambers.has(w):
+				ambers[w] = now
+				for c in w.cars: fast[c] = [w.length - c.d - c.half, c.v]
+			elif st != 1: ambers.erase(w)
+	for w in greens:
+		var line: Array = greens[w][1]
+		while not line.is_empty():
+			var c: Traffic.Car = line[0]
+			if not c in w.cars or c.v > 0.3:
+				var n: int = greens[w][1].size()
+				var i := int(greens[w][2])
+				if i < 6: starts[i].append(now - greens[w][0])
+				greens[w][2] += 1
+				line.pop_front()
+			else: break
+
+func _enters(c: Traffic.Car, s: Traffic.Way) -> void:
+	var st := t.signals.state(s.node, t.signals.spots[s.node].from.get(s.from.a, 0))
+	# (the middle of the car is on the line now: its front has been over it for a moment)
+	var ago: float = main.clock - ambers.get(s.from, main.clock)
+	if st == 2: lit.green += 1
+	elif st == 1:
+		lit.yellow += 1
+		var f: Array = fast.get(c, [0.0, 0.0])
+		if f[0] > f[1] * f[1] / 6.0 + f[1] * 0.3 + 0.3: lit["yellow, could have stopped"] += 1
+	else: lit.red += 1
+
+func _look_at_people() -> void:
+	for p in t.people.kerb:
+		if not p.on:
+			foot.erase(p)
+			continue
+		if foot.has(p): continue
+		foot[p] = true
+		if t.signals.arm_of.has(p.on - 1) and t.signals.on: continue
+		stepped[0] += 1
+		var z := t.zebras[p.on - 1]
+		for c in t.cars:
+			if c.segs.is_empty() or c.v < 1.5 or c.pos == Vector2.INF or c.pos.distance_to(z.mid) > 7: continue
+			var q := _crossing(c)
+			if q.is_empty() or q[0] != z or q[1] > c.v * c.v / 8 or q[1] < 0: continue
+			var side: float = (Vector2(p.pos.x, p.pos.z) - z.mid).dot(z.across) - (q[2][2] if q[2].size() > 2 else 0.0)
+			if absf(side) < 2.0:
+				stepped[1] += 1
+				break
+	for p in foot.keys(): if not t.people.kerb.has(p): foot.erase(p)
+
+## Metres to the car in front.
+func _gap(c: Traffic.Car) -> float:
+	var o := c.lead
+	if o == null or o.segs.is_empty(): return 99.0
+	var base := -c.d
+	for n in 5:
+		var q := t.next(c, n)
+		if q == null: break
+		if o.segs[o.si] == q: return base + o.d - o.half - c.half
+		base += q.length
+	return 99.0
+
+static func _mid(a: Array, part := 0.5) -> String:
+	if a.is_empty(): return "-"
+	var b := a.duplicate()
+	b.sort()
+	return "%.2f" % b[mini(b.size() - 1, int(b.size() * part))]
+
+func report() -> void:
+	for what in needless:
+		var a: Array = needless[what]
+		print("flow: %s: first in line stood %.0f s, %.0f s of it with nobody in the way, %d times for over a second  %s, else %s" % [what, a[0], a[1], a[2], reasons.get(what, {}), good.get(what, {})])
+	print("flow: stopped %s m in front of a crossing (10 %% %s, 90 %% %s, %d times); went on after %s s (90 %% %s, longest %s, %d times)" % [_mid(stops), _mid(stops, 0.1), _mid(stops, 0.9), stops.size(), _mid(onward), _mid(onward, 0.9), _mid(onward, 1.0), onward.size()])
+	if t.signals.on:
+		print("flow: seconds after green until the 1st, 2nd ... car moves: ", starts.map(func(a): return "%s (90 %% %s)" % [_mid(a), _mid(a, 0.9)]))
+		print("flow: people have green %s s after the cars have red (longest %s, %d times)" % [_mid(lag), _mid(lag, 1.0), lag.size()])
+		print("flow: drove into the junction at ", lit)
+	print("flow: %d turned right with a clear way, at their slowest %s m/s (10 %% %s)" % [slowest.size(), _mid(slowest), _mid(slowest, 0.1)])
+	print("flow: stood on a crossing for %.0f s, in a junction behind somebody for %.0f s" % [on_crossing, in_junction])
+	print("flow: per 1000 m: %.1f times gas and brake within half a second, %.1f times braked hard" % [1000.0 * jolts / maxf(1, metres), 1000.0 * hard / maxf(1, metres)])
+	print("flow: %.2f m/s on average, %.1f stops per 100 m, %d of %d shorter than 1.5 s; %d people set foot on a crossing without lights, %d of them in front of a car that was still coming" % [metres / maxf(1, seconds), 100.0 * halts / maxf(1, metres), brief, halts, stepped[0], stepped[1]])
