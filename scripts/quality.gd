@@ -134,6 +134,7 @@ static func warm_up(town: Node) -> Node3D:
 	var box := Node3D.new()
 	var all := []
 	for s: Shader in CITY + LATER:       # those in PLATE are done by plate.gd
+		if not Sunlight.used and s.resource_path.get_file().begins_with("depth"): continue   # only for the shadows of the OpenGL mode, elsewhere they cannot be built
 		var m := ShaderMaterial.new()
 		m.shader = s
 		all.append(m)

@@ -41,7 +41,7 @@ func setup(material: Material) -> void:
 	refresh()
 
 func refresh() -> void:
-	for id in groups: groups[id].visible = Game.has_project(id) or get_parent().preview == 5
+	for id in groups: groups[id].visible = Economy.has_project(id) or get_parent().preview == 5
 
 ## The parts of an attraction's look that turn, put back each time the look changes.
 func set_spin(id: String, node: Node3D, st: Dictionary, look: int) -> void:

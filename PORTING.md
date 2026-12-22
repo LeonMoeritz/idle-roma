@@ -31,22 +31,22 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - Touch: everything measured on the ground plane (camera_rig.gd `ground()`), never in screen pixels.
 
 ## Godot-only rules
-- Stars: a sight has 0 stars when it opens and earns one at levels 10, 25, 50, 100 and 200 (game.gd STAR_LEVELS). Looks still change at the web's stage levels.
-- Fountains (game.gd FOUNTAINS, export.js OPEN_SITES): exported without fence, no queue. Coins pile up in the water (up to POT_SECONDS of income) until collected with the button in the panel (or a tap on the fountain while the panel is open), or a hired keeper collects them.
+- Stars: a sight has 0 stars when it opens and earns one at levels 10, 25, 50, 100 and 200 (economy.gd STAR_LEVELS). Looks still change at the web's stage levels.
+- Fountains (economy.gd FOUNTAINS, export.js OPEN_SITES): exported without fence, no queue. Coins pile up in the water (up to POT_SECONDS of income) until collected with the button in the panel (or a tap on the fountain while the panel is open), or a hired keeper collects them.
 - Station and airport (tools/web/js/transit.js, scripts/transit.gd): 0 = empty site, 1 = open, 6 = five stars. Each step adds TRANSIT_INTEREST to public interest and to income. Costs are in transit.js.
 
 - Every city has a station and an airport of its own except Bad Gastein, which has no airport (what older saves paid for one is given back in `enter()`). `TR_LOOK` in transit.js holds what differs: colours, trains, planes and the middle of the station's front. `hubPair()` puts them in place: the station at the eastern edge, the airport in the south west, both beside a street node called `termini` / `airport`. No `gateSW` there: its road would cross the runway. `places_of()` in tools/outskirts.py lets the border of the town run around them.
 
 ## Tourists, tickets and waiting lines
 - Nobody cuts through a line: people come in at its open end, move up and give up only along `slots` (`_up_line()` in people.gd). The simulation counts breaches as `through a line` (`where=1` says who); it must stay 0.
-- There are no gates. Every sight with tickets has one waiting line in a style of its own (belts, ropes, chains, barriers, a plain row at the hotel), made by tools/queues.py as `models/<city>/<sight>_line0..5.res`. The number is the level of the line: it gets longer and sells faster (`TICKET_TIME`, `LINE_FASTER`, `LINE_MAX` in tourism.gd, `LINE_COSTS` in game.gd), but keeps its style.
+- There are no gates. Every sight with tickets has one waiting line in a style of its own (belts, ropes, chains, barriers, a plain row at the hotel), made by tools/queues.py as `models/<city>/<sight>_line0..5.res`. The number is the level of the line: it gets longer and sells faster (`TICKET_TIME`, `LINE_FASTER`, `LINE_MAX` in tourism.gd, `LINE_COSTS` in economy.gd), but keeps its style.
 - A ticket is sold when the first in line gets in: only then is money earned. The pie over their head (shaders/ticket.gdshader) shows how far the sale is. A full sight sells nothing and its line stands still.
 - Every tourist is one object from arriving (car, train, plane, on foot) over a list of sights to leaving the same day. Tourists wear hats, packs and cameras, locals plain clothes and shopping bags (parts of `models/person.res`, `exportPerson()` in export.js). A tap on somebody tells who it is.
 - Nobody appears or vanishes in the street: `scripts/doors.gd` has the last steps through the doors of the station, airport and car park (measures from transit.js, parking.js and gastein.js; keep them equal when a building changes). `tools/routes.gd` starts their ways in front of the door, never across the road. At a bus (`Buses._steps`) people get on in front and off in the middle, and it waits until the doors are free (`ready`, at most `HOLD` seconds).
 - The pace of the game is set in tourism.gd: `TICKET` (what a ticket costs; everything earned follows from it) and `city_cap()` (a new city holds 12 tourists; sights, stars and transport make room for more).
 - Tourists come one by one and without a beat (`_arrivals()`): random gaps, quieter and busier spells (`_tide()`), fewer the fuller the town is (`ROOM`), and an empty town takes at least `FILL` seconds to fill up. A new city begins with four of them.
 - Pictures: `open=1` opens all sights, `lines=N` the level of the lines, `transit=N` the stations.
-- Goals: `data.city.goals` first, then `MORE_GOALS` in game.gd, which are the same in every city and are saved under `EXTRA + i`.
+- Goals: `data.city.goals` first, then `MORE_GOALS` in goals.gd, which are the same in every city and are saved under `EXTRA + i`.
 - The settings have two pages, Game and Developer. The developer page is there in Godot and on the web page, not in the app of a store (`_dev()` in ui/panels/settings_panel.gd).
 
 ## Speed on the web (OpenGL mode)

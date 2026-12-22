@@ -8,7 +8,7 @@ func build() -> Control:
 	var all := int(Game.data.traffic.zebras)
 	var gone: int = Game.data.get("gone", []).size()
 	var kids := [
-		switch(Game.t("Traffic lights"), Game.has_project("signals"), func(): main.switch_lights(); ui.sound("tap"); ui.render()),
+		switch(Game.t("Traffic lights"), Economy.has_project("signals"), func(): main.switch_lights(); ui.sound("tap"); ui.render()),
 		paragraph(Game.t("Off: signs show who goes first."))]
 	if gone: kids.append(_part("Fewer crossings", [Game.t("%d instead of %d: mostly one for each stretch of street, not one at each end.") % [all - gone, all],
 		Game.t("People take the way over the crossings that are left.")]))
