@@ -132,22 +132,22 @@ func _make_card() -> void:
 	if card: card.queue_free()
 	var s := _step()
 	var t := words()
-	var x := ui.press(ui.label(Game.t("Skip tutorial"), 14, GameUI.SOFT), 40, Color.TRANSPARENT, Color.TRANSPARENT, end, 10, 4)
+	var x := UiKit.press(UiKit.label(Game.t("Skip tutorial"), 14, UiKit.SOFT), 40, Color.TRANSPARENT, Color.TRANSPARENT, end, 10, 4)
 	x.custom_minimum_size.x = _text_width(x) + 10
-	dots = ui.row(3, [])
+	dots = UiKit.row(3, [])
 	for i in PARTS:
-		var d := ui.panel(GameUI.GOLD2 if i <= s.part else Color("#dcc193"), 4, 4, 4, [])
+		var d := UiKit.panel(UiKit.GOLD2 if i <= s.part else Color("#dcc193"), 4, 4, 4, [])
 		d.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		dots.add_child(d)
-	next = ui.press(ui.label(Game.t(s.get("go", "Next")), 18, GameUI.BROWN, ui.head), 44, GameUI.GOLD, GameUI.GOLD2, func():
+	next = UiKit.press(UiKit.label(Game.t(s.get("go", "Next")), 18, UiKit.BROWN, UiKit.HEAD), 44, UiKit.GOLD, UiKit.GOLD2, func():
 		ui.sound("tap")
 		go(n + 1), 14, 16)
 	next.custom_minimum_size.x = _text_width(next) + 36
-	var top := ui.row(12, [ui.icon("guide", 52), ui.wide(ui.column(1, [ui._wrap(t[0], 21, GameUI.INK, ui.head), ui._wrap(t[1], 15, GameUI.INK)]))])
-	var foot := ui.row(4, [x, ui.wide(Control.new()), dots, ui.wide(Control.new()), next])
+	var top := UiKit.row(12, [UiKit.icon("guide", 52), UiKit.wide(UiKit.column(1, [UiKit.paragraph(t[0], 21, UiKit.INK, UiKit.HEAD), UiKit.paragraph(t[1], 15, UiKit.INK)]))])
+	var foot := UiKit.row(4, [x, UiKit.wide(Control.new()), dots, UiKit.wide(Control.new()), next])
 	foot.custom_minimum_size.y = 44
 	if s.part == PARTS - 1: x.visible = false
-	card = ui.panel(GameUI.PAPER, 20, 14, 10, [ui.column(6, [top, foot])])
+	card = UiKit.panel(UiKit.PAPER, 20, 14, 10, [UiKit.column(6, [top, foot])])
 	var box: StyleBoxFlat = card.get_theme_stylebox("panel")
 	box.border_color = Color.WHITE
 	box.set_border_width_all(4)
@@ -194,7 +194,7 @@ func _spot(at: String) -> Rect2:
 		"sheet": return ui.sheet.get_rect().grow(2) if ui.sheet else Rect2()
 		"buy", "stars":
 			if ui.mode != "land" or ui.land != id or not Game.lv(id): return _sight()
-			var c: Control = ui.w.buy if at == "buy" else ui.w.pstars[0].get_parent()
+			var c: Control = ui.current.w.buy if at == "buy" else ui.current.w.pstars[0].get_parent()
 			return _bring(c).grow(5)
 		"sight": return _sight()
 	return ui.dock[at].button.get_global_rect().grow(2)
@@ -212,14 +212,14 @@ func _bring(c: Control) -> Rect2:
 	var box: Rect2 = ui.w.scroll.get_global_rect()
 	var off := maxf(0, r.end.y + 8 - box.end.y) - maxf(0, box.position.y + 4 - r.position.y)
 	if absf(off) > 1 and box.size.y > r.size.y + 12:
-		ui.sheet_pos = clampf(ui.sheet_pos + off, 0, ui._sheet_max())
+		ui.sheet_pos = clampf(ui.sheet_pos + off, 0, ui.sheet_max())
 		ui.w.scroll.scroll_vertical = roundi(ui.sheet_pos)
 	return r.intersection(box)
 
 ## The card goes where it covers neither the light nor, if possible, the open panel and the top bar.
 ## On a phone held sideways there is no such place: then only the light counts.
 func _place() -> void:
-	var a := ui._inset()
+	var a := ui.safe_area()
 	var left := maxf(10, a.position.x + 8)
 	var right := minf(size.x - 10, a.end.x - 8)
 	var beside: bool = ui.sheet and size.x >= 900      # the panel stands on the right
