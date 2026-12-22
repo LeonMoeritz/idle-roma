@@ -815,6 +815,7 @@ func _fly() -> void:
 		clouds[i].position = Vector3(u.x + sin(clock * 0.02 + i) * 14, u.y + sin(clock * 0.3 + i) * 0.5, u.z + cos(clock * 0.017 + i * 2) * 10)
 		clouds[i].basis = Basis(Vector3.UP, -0.785).scaled(Vector3.ONE * u.s * maxf(0.01, show))
 	var up := 0
+	var near := false
 	for n in birds.instance_count:
 		var f := n / 5
 		var i := n % 5
@@ -823,7 +824,8 @@ func _fly() -> void:
 		var b := a - absi(w) * 0.045 * (-1 if f else 1)
 		var r := (62 if f else 44) + w * 2.0
 		var p := Vector3(m.x + cos(b) * r * 1.2, 17 + f * 4 + sin(clock * 0.7 + i) * 0.5, sin(b) * r)
-		if not Glide.sees(p): continue
+		if i == 0: near = Glide.sees(p)        # one for the whole flock, they keep close together
+		if not near: continue
 		var s: float = 0.8 * maxf(0.001, smoothstep(0.33, 0.56, p.distance_to(eye.position) / cam.dist))
 		birds.set_instance_transform(up, Transform3D(Basis(Vector3.UP, -b + (PI if f else 0.0)) * Basis.from_scale(Vector3(s, s * sin(clock * 8 + i * 1.3), s)), p))
 		up += 1
