@@ -19,6 +19,7 @@ static var step := 0     # outlives the change of city
 static var defined := "" # what the shaders are built with now
 static var full := []    # their code as it is in the files
 var night := false
+var seasons := false     # does this city have any?
 var lame := false        # no graphics card at work
 var sun: DirectionalLight3D
 var sunlight: Sunlight
@@ -59,10 +60,10 @@ func _again(wait: float) -> void:
 	bad = 0
 	since = Time.get_ticks_usec() / 1e6 + wait
 
-## The shaders for slow devices leave out what is not needed right now: street lights by day.
+## The shaders for slow devices leave out what is not needed right now: street lights by day, snow and leaves where there are no seasons.
 func _build() -> void:
 	var want := ""
-	if Sunlight.used and STEPS[step][2]: want = "#define LITE\n" + ("#define NIGHT\n" if night else "")
+	if Sunlight.used and STEPS[step][2]: want = "#define LITE\n" + ("#define NIGHT\n" if night else "") + ("#define SEASON\n" if seasons else "")
 	if want == defined: return
 	if full.is_empty(): for s: Shader in PAINT: full.append(s.code)
 	defined = want
@@ -71,6 +72,11 @@ func _build() -> void:
 func set_night(on: bool) -> void:
 	if on == night: return
 	night = on
+	_build()
+
+func set_seasons(on: bool) -> void:
+	if on == seasons: return
+	seasons = on
 	_build()
 
 func cover(on: bool) -> void:

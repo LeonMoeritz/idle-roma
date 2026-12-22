@@ -57,15 +57,19 @@ class Car:
 	var size := 1.0
 	var stop := 0.0
 	var arrived := false
+	var seen := true          # in the picture
+	var late := randf() * 0.05   # seconds it has not been moved for, because nobody can see it
 
 ## At any moment a crossing belongs to the people on it or to a car, never to both.
 class Zebra:
 	var busy := false
 	var ask := false
 	var car := false
+	var kept := 0.0      # seconds it stays with a car that does not get a say in every frame
 	var turn := 0.0      # seconds people leave to the cars
 	var rest := 0.0
 
+const LATE := 0.051      # cars out of sight move only this often: as much as a slow device leaves between two frames anyway
 const BOX := AABB(Vector3(-400, -10, -400), Vector3(800, 60, 800))
 var people: People
 var buses: Buses
@@ -568,14 +572,21 @@ func may_enter(c: Car, t: Way, through := false) -> bool:
 	if short and on and on.node != "" and on != t and not may_enter(c, on, true): return false
 	h.append([c, t])
 	c.held.append(t.node)
-	for q in t.zebras: zebras[int(q[0])].car = true
+	for q in t.zebras: _claim(zebras[int(q[0])])
 	return true
+
+## This crossing belongs to the car that is being moved, at least until that car is moved again.
+var _keep := 0.0
+func _claim(z: Zebra) -> void:
+	z.car = true
+	z.kept = maxf(z.kept, _keep)
 
 func update(t: float, dt: float, night: float) -> void:
 	for z in zebras:
 		z.busy = false
 		z.ask = false
-		z.car = false
+		z.kept -= dt
+		z.car = z.kept > 0
 		z.rest -= dt
 	# a car in a junction keeps the crossings on its way until it has passed them
 	for n in holds:
@@ -607,7 +618,11 @@ func update(t: float, dt: float, night: float) -> void:
 	for c in cars:
 		if not c.on: continue
 		if not c.segs.is_empty():
-			_drive(c, t, dt)
+			c.late += dt
+			if not c.seen and c.late + dt < LATE: continue
+			_keep = 0.0 if c.seen else LATE
+			_drive(c, t, minf(c.late, LATE))
+			c.late = 0
 			continue
 		c.wait -= dt
 		if c.wait > 0: continue
@@ -616,7 +631,8 @@ func update(t: float, dt: float, night: float) -> void:
 	# only the cars in the picture are sent to the graphics card (a hidden one costs as much as any other)
 	var used := {}
 	for c in cars:
-		if c.mesh or not c.placed or not in_view.call(c.at.origin): continue
+		c.seen = c.pos != Vector2.INF and in_view.call(Vector3(c.pos.x, 0, c.pos.y))
+		if c.mesh or not c.placed or not c.seen: continue
 		var n: int = used.get(c.kind, 0)
 		used[c.kind] = n + 1
 		sets[c.kind].set_instance_transform(n, c.at)
@@ -624,14 +640,14 @@ func update(t: float, dt: float, night: float) -> void:
 	for k in sets: sets[k].visible_instance_count = used.get(k, 0)
 	beam_node.visible = night > 0.03
 	if not beam_node.visible: return
-	for i in cars.size():
-		var c := cars[i]
-		if c.segs.is_empty() or c.pos == Vector2.INF or c.gone > 0 or c.shown < 0.5 or c.ry == INF or (c.mesh and not c.mesh.visible):
-			beams.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
-			continue
+	var lit := 0
+	for c in cars:
+		if not c.seen or c.segs.is_empty() or c.gone > 0 or c.shown < 0.5 or c.ry == INF or (c.mesh and not c.mesh.visible): continue
 		var b := Basis(Vector3.UP, c.ry)
 		var front := c.size if c.mesh else c.half
-		beams.set_instance_transform(i, Transform3D(b.scaled(Vector3(0.55 if front < 0.8 else 1.0, 1, 1)), Vector3(c.pos.x, 0.165, c.pos.y) + b.z * (front - 0.1)))
+		beams.set_instance_transform(lit, Transform3D(b.scaled(Vector3(0.55 if front < 0.8 else 1.0, 1, 1)), Vector3(c.pos.x, 0.165, c.pos.y) + b.z * (front - 0.1)))
+		lit += 1
+	beams.visible_instance_count = lit
 
 ## Would this car have to stop on the rails, because the street behind them is full or its junction is closed?
 func _no_room(c: Car, q: Way, k: Array, n: int) -> bool:
@@ -695,7 +711,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 			var brake := c.v * c.v / 30 + c.v * 0.15
 			if mid + c.half + 0.75 < 0: continue
 			if near < 0:
-				z.car = true
+				_claim(z)
 				continue
 			if near > 8: break
 			if q.node != "" and not z.busy: continue
@@ -706,7 +722,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 					gap = near + 0.62
 					reason = hold
 				if hold and c.v < 0.4: let_go(c, [z], dt)
-			elif near < brake + 0.4: z.car = true
+			elif near < brake + 0.4: _claim(z)
 		if n >= 0: base += q.length
 	var goal := minf(vmax, sqrt(maxf(0, gap - 0.7) * 11))
 	c.v += clampf(goal - c.v, -15 * dt, 4.2 * dt)

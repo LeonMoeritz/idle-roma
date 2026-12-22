@@ -186,7 +186,7 @@ func _build_town() -> void:
 			if Game.res(q.name).get_surface_count(): mesh(q.name, self, q.cast)
 	# Around the centre lies the rest of the city: simple houses that dissolve into the haze (see tools/outskirts.py).
 	RenderingServer.global_shader_parameter_set("g_edge", load("res://textures/%s_edge.png" % Game.city))
-	mesh("around_ground", self, false)
+	if not ResourceLoader.exists(town_at): mesh("around_ground", self, false)   # else it is among the squares
 	if Game.data.has("slope"):
 		slope.wild.append(mesh("slope_wild", self, false))
 		slope.first.append(mesh("slope_first", self, false))
@@ -694,6 +694,7 @@ func _process(real: float) -> void:
 	if globe.on: night.update(12)
 	else: night.update()
 	quality.set_night(night.night > 0)
+	quality.set_seasons(Game.has_seasons())
 	people.update(clock, dt)
 	signals.update(dt)
 	buses.update(dt)
@@ -804,7 +805,7 @@ func _take_shot() -> void:
 			people.spawn_vip()
 			vip_in = 999
 		if shot.has("hire"): Game.s.guides[shot.hire] = 1
-		_simulate(int(float(shot.get("run", "10")) * 20))   # let the city run for a while first
+		_simulate(int(float(shot.get("run", "10")) / float(shot.get("step", "0.05"))))   # let the city run for a while first
 		if shot.has("rose"):   # until Matteo sells one
 			for i in 4000:
 				_simulate(1)
@@ -856,6 +857,7 @@ func _take_shot() -> void:
 
 ## Runs the city without drawing it and counts everything that should not happen.
 func _simulate(steps: int, until := Callable()) -> void:
+	var step := float(shot.get("step", "0.05"))   # seconds; step=0.0166 runs like a fast device
 	var r := {"trips": 0, "car hits car": 0, "car hits person": 0, "waiting > 20 s": 0, "in": 0, "left": 0, "on road": 0, "train hits": 0}
 	var before := {}
 	var stuck := {}
@@ -864,18 +866,18 @@ func _simulate(steps: int, until := Callable()) -> void:
 	var part := [0, 0, 0]
 	for i in steps:
 		if until.is_valid() and until.call(): break
-		clock += 0.05
-		if shot.has("clock"): Game.tick(0.05)
-		else: Game.tourism.tick(0.05)
+		clock += step
+		if shot.has("clock"): Game.tick(step)
+		else: Game.tourism.tick(step)
 		var t0 := Time.get_ticks_usec()
-		people.update(clock, 0.05)
+		people.update(clock, step)
 		var t1 := Time.get_ticks_usec()
-		signals.update(0.05)
-		buses.update(0.05)
-		traffic.update(clock, 0.05, night.night)
+		signals.update(step)
+		buses.update(step)
+		traffic.update(clock, step, night.night)
 		var t2 := Time.get_ticks_usec()
-		transit.update(0.05)
-		parking.update(0.05)
+		transit.update(step)
+		parking.update(step)
 		part[0] += t1 - t0; part[1] += t2 - t1; part[2] += Time.get_ticks_usec() - t2
 		busy += Time.get_ticks_usec() - t0
 		if i % 4: continue
@@ -916,7 +918,7 @@ func _simulate(steps: int, until := Callable()) -> void:
 	for id in Game.sites: r[id] = [people.places[id].inside.size(), people.places[id].queue.size()]
 	if buses.on: print("bus: got on ", buses.rode, ", got off ", buses.came, ", waiting ", buses.stops.map(func(s): return "%s %d" % [s.id, s.waiting.size()]))
 	if not parking.d.is_empty(): print("parking: ", parking.came, " came back, ", parking.guests.map(func(g): return g.state))
-	print("simulated ", steps / 20, " s: ", r, " script per frame ", busy / maxi(1, steps), " us (people, traffic, rest: ", part.map(func(v): return v / maxi(1, steps)), "), total ", (Time.get_ticks_usec() - start) / 1000, " ms")
+	print("simulated ", roundi(steps * step), " s: ", r, " script per frame ", busy / maxi(1, steps), " us (people, traffic, rest: ", part.map(func(v): return v / maxi(1, steps)), "), total ", (Time.get_ticks_usec() - start) / 1000, " ms")
 ## How far a point is from the nearest place where people may walk.
 func _off_by(p: Vector3) -> float:
 	for r in range(1, 12):

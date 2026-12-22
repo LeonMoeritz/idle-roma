@@ -42,6 +42,7 @@ varying flat vec3 haze;              // colour of the haze, ready for the screen
 varying vec3 l_dim;                  // how it looks in the shadow
 varying vec3 l_sun;                  // what the sun adds to that
 varying float l_mist;
+varying vec3 l_map;                  // where to look for shadows, in pixels, and how deep it lies there, less 2
 varying float l_pane;                // glass that mirrors the sky
 #ifdef NIGHT
 varying vec3 l_paint;
@@ -192,7 +193,7 @@ void vertex() {
 	vec3 wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	if (dot(wn, CAMERA_POSITION_WORLD - at) < 0.0) wn = -wn;
 	vec3 c = meadow(paint, COLOR.rgb, wn), add = vec3(0.0);
-#ifndef PERSON
+#if defined(SEASON) && !defined(PERSON)
 	c = in_season(c, COLOR.rgb, wn);
 #endif
 	vec3 f = mix(g_down, g_up, 0.5 * wn.y + 0.5) / PI;
@@ -208,11 +209,14 @@ void vertex() {
 		c = mix(c, vec3(1.0, 0.55, 0.06), k);
 		add += vec3(0.22, 0.05, 0.0) * k;
 	}
+#ifdef NIGHT
 	f += max(vec3(0.0), flood.rgb * (0.22 + 0.9 * exp(-max(0.0, at.y) / flood.w)) * (0.8 + 0.28 * dot(wn, vec3(-0.6, 0.0, 0.8)) - 0.4 * max(0.0, wn.y))) * g_night;
-	vec3 dim = encode(f);
+#endif
+	vec3 dim = encode(f), more = c * (encode(f + max(0.0, dot(wn, g_sun)) * g_sun_color * 0.25) - dim);
 	l_dim = encode(c) * dim + encode(add);
-	l_sun = to_screen(c * (encode(f + max(0.0, dot(wn, g_sun)) * g_sun_color * 0.25) - dim));
-	if (g_border == 0.0) l_sun = to_screen(to_light(l_dim) + c * (encode(f + max(0.0, dot(wn, g_sun)) * g_sun_color * 0.25) - dim)) - l_dim;   // the globe
+	float globe = 1.0 - g_border;
+	l_sun = to_screen(to_light(l_dim) * globe + more) - l_dim * globe;
+	l_map = (g_sun_map * vec4(at, 1.0)).xyz * vec3(g_shadow.x, g_shadow.x, 1.0) - vec3(0.0, 0.0, g_shadow.z * 3.0 + 2.0);
 	l_mist = haze_at(-(VIEW_MATRIX * vec4(at, 1.0)).z);
 #ifdef NIGHT
 	l_paint = encode(c);
@@ -239,11 +243,13 @@ vec3 sky_glass(vec3 c, float dark) {
 }
 
 // Soft cloud shadows drift over the town: three slow waves in different directions, a little bent, overlap into soft blobs,
-// the sun is dimmed under the thick parts. Cheap on purpose: it runs for every pixel.
+// the sun is dimmed under the thick parts. It runs for every pixel, so waves() stands in for sin() (at most 0.02 off).
+vec3 waves(vec3 x) { vec3 s = abs(fract(x * 0.15915494 - 0.25) * 2.0 - 1.0); return s * s * (3.0 - 2.0 * s) * 2.0 - 1.0; }
+
 float cloud_shade() {
 	vec2 p = at.xz / 40.0 + g_time * vec2(0.013, 0.007);
-	p += 0.8 * sin(p.yx * vec2(0.83, 0.71) + vec2(1.3, 0.4));   // bend the waves, so the blobs do not line up
-	float n = sin(p.x * 1.73 + p.y * 0.61) + sin(p.y * 1.37 - p.x * 0.97 + 1.7) + sin((p.x + p.y) * 0.89 + 4.1);
+	p += 0.8 * waves(vec3(p.yx * vec2(0.83, 0.71) + vec2(1.3, 0.4), 0.0)).xy;   // bend the waves, so the blobs do not line up
+	float n = dot(waves(vec3(p.x * 1.73 + p.y * 0.61, p.y * 1.37 - p.x * 0.97 + 1.7, (p.x + p.y) * 0.89 + 4.1)), vec3(1.0));
 	return 1.0 - 0.35 * smoothstep(0.9, 2.1, n);
 }
 
@@ -275,12 +281,11 @@ void fragment() {
 	seen += l_paint * (0.9339 * a + 0.1057 * sqrt(a) -0.0392 * l);   // as good as encode(), without the slow pow()
 #endif
 	seen = mix(seen, vec3(0.69, 0.81, 0.92) * (seen * 0.6 + 0.4), l_pane * (0.14 + 0.18 * step(0.62, fract((at.x + at.z) * 0.55 + at.y * 0.8))));
-	vec3 q = (g_sun_map * vec4(at, 1.0)).xyz;
-	float open = 1.0;
-	if (g_shadow.x > 0.0 && -VERTEX.z < g_shadow.w && q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) {
-		ivec2 i = ivec2(q.xy * g_shadow.x);
-		open = mix(1.0, step(q.z - g_shadow.z * 3.0, min(depth_in(texelFetch(g_still, i, 0)), depth_in(texelFetch(g_moving, i, 0)))), shade);
-	}
+	// the same as depth_in(), without a condition: nothing there (alpha 0) counts as 2
+	ivec2 i = ivec2(l_map.xy);
+	vec2 deep = vec2(dot(texelFetch(g_still, i, 0), vec4(1.0, 1.0 / 255.0, 0.0, -2.0)), dot(texelFetch(g_moving, i, 0), vec4(1.0, 1.0 / 255.0, 0.0, -2.0)));
+	vec2 inside = step(abs(l_map.xy - 0.5 * g_shadow.x), vec2(0.5 * g_shadow.x - 1.0));
+	float open = 1.0 - shade * inside.x * inside.y * (1.0 - step(l_map.z, min(deep.x, deep.y)));
 	ALBEDO = mix(min(seen + l_sun * open * cloud_shade(), vec3(1.0)), haze, l_mist);
 }
 #elif defined(DEPTH)

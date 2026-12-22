@@ -1,10 +1,11 @@
-# Cuts the still part of each city (the static*.res meshes, plots, edge) into square tiles, so Godot only draws
+# Cuts the still part of each city (the static*.res meshes, plots, edge, and the ground around it) into square tiles, so Godot only draws
 # and shadows the tiles the camera can see. Run after build_models.gd; tools/ is hidden from Godot, so:
 # cp tools/tile_models.gd models/_t.gd && godot --headless --path . --script res://models/_t.gd [city ...] ; rm models/_t.gd
 # Writes models/<city>/town.scn: one MeshInstance3D per tile and shadow setting, all with the same arrays as before.
 extends SceneTree
 
 var CELL := 32.0   # metres; bigger = fewer draw calls, smaller = less drawn outside the picture
+const AROUND := 64.0   # the same for the ground around the city, which is seen from further away
 
 func _init() -> void:
 	var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
@@ -18,7 +19,8 @@ func _tile(city: String) -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % city))
 	var buckets := {}   # "i,j,cast" -> {v, n, c, uv, uv2, idx, map}
 	var before := 0
-	for q in data.statics:
+	for q in data.statics + [{"name": "around_ground", "cast": false}]:
+		var cell := AROUND if q.name == "around_ground" else CELL
 		var m: Mesh = load("res://models/%s/%s.res" % [city, q.name])
 		for s in m.get_surface_count():
 			var a := m.surface_get_arrays(s)
@@ -27,7 +29,7 @@ func _tile(city: String) -> void:
 			before += idx.size() / 3
 			for t in range(0, idx.size(), 3):
 				var mid := (v[idx[t]] + v[idx[t + 1]] + v[idx[t + 2]]) / 3.0
-				var key := "%d,%d,%d" % [floori(mid.x / CELL), floori(mid.z / CELL), 1 if q.cast else 0]
+				var key := "%s%d,%d,%d" % ["g" if cell == AROUND else "", floori(mid.x / cell), floori(mid.z / cell), 1 if q.cast else 0]
 				if not buckets.has(key):
 					buckets[key] = {"v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedColorArray(), "uv": PackedVector2Array(), "uv2": PackedVector2Array(), "idx": PackedInt32Array(), "map": {}}
 				var b: Dictionary = buckets[key]

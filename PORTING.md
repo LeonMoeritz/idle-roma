@@ -52,6 +52,11 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - The camera's far plane ends where the haze is complete (`cam.dist + 360`): past it everything has the haze's colour anyway.
 - Pools (people, confetti, water drops, flames) set `visible_instance_count` to the part in use. An empty place scaled to zero still costs as much as a full one: 330 people were drawn twice (picture and shadow) when 6 were walking.
 - Cars and people are only sent to the graphics card while they are in the picture (`in_view` in main.gd).
+- Cars out of the picture are moved 20 times a second at most (`LATE` in traffic.gd), those in it in every frame. Check with
+  `run=200 step=0.0166`, which counts accidents at the pace of a fast device (without `step` it runs at 20 frames per second).
+- The ground around the city is cut into squares of 64 m with the rest (`tools/tile_models.gd`). Squares of 16 m instead of 32 m for the
+  town were tried: a third fewer triangles, but more draw calls and no gain that could be measured. The uncut `static*.res`, `plots.res`
+  and `around_ground.res` are only the source for the squares and are left out of the export.
 - `scripts/quality.gd` gives up detail on slow devices: smooth edges, then light per pixel (`LITE` in lowpoly.gdshaderinc), then
   sharpness. Without a graphics card it goes straight to LITE at full sharpness: there the shader costs most (branches that are not taken
   cost as well), a smaller picture hardly helps. Such a browser can be had with Chromium's `--use-angle=swiftshader`.
