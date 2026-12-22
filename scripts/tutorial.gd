@@ -226,6 +226,7 @@ func _bring(c: Control) -> Rect2:
 func _place() -> void:
 	var a := ui.safe_area()
 	var left := maxf(10, a.position.x + 8)
+	if ui.desktop(): left = ui.w.dock.get_rect().end.x + 12   # beside the rail of the menus
 	var right := minf(size.x - 10, a.end.x - 8)
 	var beside: bool = ui.sheet and size.x >= 900      # the panel stands on the right
 	if beside: right = minf(right, ui.sheet.position.x - 12)
@@ -236,7 +237,7 @@ func _place() -> void:
 	var x := (left + right - w) / 2
 	var h := card.size.y
 	var top: float = ui.w.top.position.y + ui.w.top.size.y + 14
-	var low: float = minf(ui.w.dock.position.y, size.y) - h - 14
+	var low: float = (size.y if ui.desktop() else minf(ui.w.dock.position.y, size.y)) - h - 14
 	var light := hole if _step().get("at", "") != "sheet" else Rect2()
 	var taken := [ui.sheet.get_rect() if ui.sheet else Rect2(), ui.w.top.get_rect()]
 	var best := INF
