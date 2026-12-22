@@ -134,6 +134,7 @@ func back(p: People.Person, i: int, mv: float) -> bool:
 		if d < least and people.clear(at, to):
 			least = d
 			best = to
+	if best == Vector2.INF: best = _safe(at)
 	if best == Vector2.INF: return false
 	at = at.move_toward(best, mv)
 	p.pos.x = at.x
@@ -141,6 +142,15 @@ func back(p: People.Person, i: int, mv: float) -> bool:
 	p.from = Vector3.INF
 	p.moving = true
 	return true
+
+## The nearest pavement that no car passes closely.
+func _safe(at: Vector2) -> Vector2:
+	for strict in [true, false]:
+		for r in range(1, 15):
+			for k in 12:
+				var v := at + Vector2.from_angle(TAU * k / 12) * r * 0.25
+				if _free(v) and (not strict or people.clear(at, v)): return v
+	return Vector2.INF
 
 func leave(p: People.Person) -> void:
 	if not p.end: return

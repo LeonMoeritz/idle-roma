@@ -148,11 +148,10 @@ func show_all(yes: bool) -> void:
 # yellow. Everything in this little world moves about twice as fast as in a real one, and so the times are half as long.
 const CYCLE := 36.0
 const AMBER := 2.0          # yellow
-const CLEAR := 1.0          # red for all; with yellow and READY long enough for whoever has just set foot on the crossing
+const CLEAR := 0.8          # red for all: a moment later people have green; with yellow and READY long enough for whoever has just set foot on the crossing
 const READY := 1.0          # red with yellow. People have green already, so that who turns sees them on the road
 const BETWEEN := AMBER + CLEAR + READY
 const LEAST := 6.0          # seconds of green at least
-const WALK := 0.6           # this part of the green people have together with the cars beside them; then those who turn get their chance
 const WAVE := 5.0           # metres per second: the speed the green waves run at
 
 ## at: phase, step: 2 green, 1 yellow, 0 red for all, 3 red with yellow, t: seconds in this step, begin, end: the green of
@@ -165,22 +164,16 @@ func _decide(node: String, q: Dictionary, dt: float) -> void:
 		q.step = [3, 0, 2, 2][q.step]
 		if q.step != 3: return
 		q.at = q.next
-		q.walk = true
-		q.went = clock
 		return
 	var since: float = clock - q.shift
 	var round_ := floori(since / CYCLE)
 	var u := since - round_ * CYCLE
 	if round_ != q.round:
 		q.round = round_
-		if q.at == q.main:
-			q.walk = true
-			q.went = clock
-	if q.walk and clock - q.went > (q.end[q.at] - q.begin[q.at]) * WALK and traffic.turners(node, q.at): q.walk = false
 	if q.t < LEAST: return
 	if q.at != q.main:
 		if u < q.begin[q.at] - 1: u += CYCLE      # late
-		if u < q.end[q.at] and (q.has("pair") or traffic.queue(node, q.at) or q.walk and traffic.people_wait(node, q.main)): return     # (or not all of them have set out yet)
+		if u < q.end[q.at] and (q.has("pair") or traffic.queue(node, q.at) or traffic.people_wait(node, q.main)): return     # (or not all of them have set out yet)
 	elif u < q.end[q.main]: return
 	for i in range(1, q.phases):
 		var p: int = (q.main + i) % int(q.phases)
@@ -220,7 +213,7 @@ func watch(t: Traffic) -> void:
 		q.had = []
 		q.had.resize(n)
 		q.had.fill(-1)
-		q.merge({"at": q.main, "step": 2, "t": 0.0, "next": q.main, "walk": true, "went": 0.0, "round": -1})
+		q.merge({"at": q.main, "step": 2, "t": 0.0, "next": q.main, "round": -1})
 	_plan_waves()
 
 ## When the cycle of each junction starts: so that as many cars as possible find green on the next light of a main road, too.
@@ -307,7 +300,7 @@ func cars_first(crossing: int) -> bool:
 	var a: Array = arm_of[crossing]
 	var q: Dictionary = spots[a[0]]
 	if q.has("at"):
-		if q.step >= 2: return q.at == a[1] or q.step == 2 and not q.walk
+		if q.step >= 2: return q.at == a[1]      # cars red, people green: all the time, until the cars are about to get green again
 		return a[1] == q.at or a[1] == q.next
 	var all: float = q.phases * TURN
 	return state(a[0], a[1]) > 0 or fposmod(a[1] * TURN - fmod(clock + q.shift, all), all) < 1.6
