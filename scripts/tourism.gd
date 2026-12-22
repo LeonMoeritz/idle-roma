@@ -140,8 +140,8 @@ func max_queue(id: String, level := -1) -> int:
 	return 0 if not Game.has_queue(id) else mini(Game.site(id).slots.size(), 6 + 2 * (line_level(id) if level < 0 else level))
 ## Seconds to sell one ticket.
 func ticket_time(id: String, level := -1) -> float: return TICKET_TIME * pow(LINE_FASTER, line_level(id) if level < 0 else level)
-## How far the ticket of the first in line is, or -1 when nobody is served.
-func selling(id: String) -> float: return spots[id].sold if spots.has(id) and spots[id].selling else -1.0
+## How far the ticket of the first in line is, or -1 when nobody is served. Runs on between two steps, so the circle turns smoothly.
+func selling(id: String) -> float: return minf(1.0, spots[id].sold + acc / ticket_time(id)) if spots.has(id) and spots[id].selling else -1.0
 ## The most visits per second this sight can manage: the desk or the room inside, whichever is less.
 func most_visits(id: String) -> float:
 	var room := cap_of(id) / (visit_time(id) + 2 * YARD)
