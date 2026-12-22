@@ -782,7 +782,8 @@ func _process(real: float) -> void:
 		RenderingServer.global_shader_parameter_set("g_fog", Vector2(900, 1000))
 	sunlight.update(dt)
 	plate.paint.set_shader_parameter("power", night.power)
-	plate.update(dt, flying, night.now)
+	plate.update(dt, flying, mood.season + night.now)
+	quality.rests = plate.shown
 	ui.update(dt)
 	save_in -= dt
 	if save_in < 0:

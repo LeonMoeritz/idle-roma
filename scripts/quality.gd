@@ -3,6 +3,8 @@ class_name Quality extends Node
 ## first the smooth edges (by far the most expensive part), then the light of every single pixel, sharpness last.
 ## If that does not help, because it is not the graphics card that is slow, it takes the steps back
 ## and lets everybody in the city take fewer turns instead (Glide.calm). The shadows always stay.
+## It measures twice: while the camera moves, and while it stands still, which is far less work (scripts/plate.gd). That is
+## also why the picture gets its full sharpness back as soon as the camera rests.
 
 const STEPS := [   # smooth edges, sharpness, light per corner instead of per pixel (LITE in lowpoly.gdshaderinc, web builds only), shadows of what moves in every n-th frame
 	[Viewport.MSAA_4X, 1.0, false, 1],
@@ -33,11 +35,20 @@ var sun: DirectionalLight3D
 var sunlight: Sunlight
 var auto := true         # off for test pictures
 var covered := false     # the globe is on screen and needs no shadows
+static var sharp := 1.0   # the full sharpness: that of a resting picture
+var heavy := false       # even that is too much for this device
+var rests := false:       # is the city only a picture right now?
+	set(v):
+		if v == rests: return
+		rests = v
+		_sharpen()
 var last := 0.0
 var gap := 0.0
-var frames := 0
-var since := 0.0
-var bad := 0
+var since := 0.0         # when it starts to measure
+var frames := [0, 0]     # while the camera moves, and while it rests ...
+var took := [0.0, 0.0]   # ... and how long they took
+var bad := [0, 0]
+var kind := 0            # which of the two it was that was too slow
 var from := -1           # the step it was on before it began to look for a faster one ...
 var was := 0.0           # ... and how fast it was there
 
@@ -80,7 +91,8 @@ func apply() -> void:
 func _sharpen() -> void:
 	var s := get_window().size
 	var most := 1.0 if Game.w.get("quality", "auto") == "high" else minf(1, sqrt(PIXELS / maxf(1, s.x * s.y)))
-	get_viewport().scaling_3d_scale = STEPS[step][1] * most
+	sharp = most if not heavy and Game.w.get("quality", "auto") == "auto" else most * STEPS[step][1]
+	get_viewport().scaling_3d_scale = sharp if rests else most * STEPS[step][1]
 
 func _remember() -> void:
 	Game.w.step = step
@@ -89,8 +101,9 @@ func _remember() -> void:
 
 ## Count afresh, but not before the city has settled.
 func _again(wait: float) -> void:
-	frames = 0
-	bad = 0
+	frames = [0, 0]
+	took = [0.0, 0.0]
+	bad = [0, 0]
 	since = Time.get_ticks_usec() / 1e6 + wait
 
 ## The shaders for slow devices leave out what is not needed right now: street lights by day, snow and leaves where there are no seasons.
@@ -120,23 +133,26 @@ func _notification(what: int) -> void:   # a tab in the background hardly draws:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_OUT]: _again(2.0)
 
 func _process(_dt: float) -> void:
-	if not auto or step >= (NO_CARD if lame else LAST) and from < 0 or Game.w.get("quality", "auto") != "auto": return
+	if not auto or step >= (NO_CARD if lame else LAST) and from < 0 and heavy or Game.w.get("quality", "auto") != "auto": return
 	var now := Time.get_ticks_usec() / 1e6
 	var before := gap
 	gap = now - last
 	last = now
 	if gap > 1.0 and before < 0.5: _again(1.0)   # one long pause between quick frames: the tab was away
 	if now < since: return
-	frames += 1
-	if now - since < 2.0 or frames < 4: return
-	var fps := frames / (now - since)
-	frames = 0
-	since = now
-	bad = bad + 1 if fps < SLOW else 0
-	if bad == 0 and from >= 0:                # fast enough now
+	var k := int(rests)
+	frames[k] += 1
+	took[k] += gap
+	if took[k] < 1.0 + k or frames[k] < 4: return   # the camera seldom moves for long
+	var fps: float = frames[k] / took[k]
+	frames[k] = 0
+	took[k] = 0.0
+	if from >= 0 and k != kind: return        # still busy with the other one
+	bad[k] = bad[k] + 1 if fps < SLOW else 0
+	if bad[k] == 0 and from >= 0:             # fast enough now
 		from = -1
 		_remember()
-	if fps >= CRAWL and bad < 2 or bad == 0: return
+	if fps >= CRAWL and bad[k] < 2 or bad[k] == 0: return
 	if from >= 0:
 		if fps > was * HELPS: from = -1       # better, but not enough yet: go on from here
 		elif step - from >= TRIES or step >= (NO_CARD if lame else LAST):
@@ -147,10 +163,15 @@ func _process(_dt: float) -> void:
 			_remember()
 			_again(AGAIN)
 			return
+	if k == 1 and not heavy and STEPS[step][1] < 1:
+		heavy = true
+		apply()
+		return
 	if step >= (NO_CARD if lame else LAST): return
 	if from < 0:
 		from = step
 		was = fps
+		kind = k
 	step += 1
 	apply()
 

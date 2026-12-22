@@ -502,7 +502,7 @@ func _detour(c: Car) -> bool:
 		done[w] = true
 		for o: Way in out.get(w.b, []):
 			if o.b == w.a or done.has(o) or (o != goal and o.b.begins_with("far")): continue
-			var d: float = dist[w] + _cost(o) + (250.0 if bad.has(o) else 0.0)
+			var d: float = dist[w] + (o.cost if o.cost else _cost(o)) + (250.0 if bad.has(o) else 0.0)
 			if not dist.has(o) or d < dist[o]:
 				dist[o] = d
 				prev[o] = w

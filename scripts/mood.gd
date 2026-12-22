@@ -90,6 +90,7 @@ func _snowing(t: float) -> float:
 	if u < 0 or u > 0.93: return 0.0
 	return maxf(1 - smoothstep(0.12, 0.17, u), smoothstep(0.1, 0.6, sin(t * 0.021 + 1.2)))
 
+var season := []             # how much there is of each, for plate.gd
 ## What the shader paints: snow on everything, autumn leaves, blossoms. Each season comes slowly and goes slowly.
 func _paint(on: bool) -> void:
 	var c := Vector3.ZERO
@@ -97,6 +98,7 @@ func _paint(on: bool) -> void:
 		var y := Game.year
 		var part := func(n: float) -> float: return smoothstep(0.0, 0.1, y - n) * (1 - smoothstep(1.0, 1.07, y - n)) if y >= n else 0.0
 		c = Vector3(part.call(3.0) + (1 - smoothstep(0.0, 0.07, y)), part.call(2.0), part.call(0.0))
+		season = [c.x, c.y, c.z]
 	RenderingServer.global_shader_parameter_set("g_season", c)
 
 func update(t: float, focus: Vector3, dist: float, eye: Vector3, night: float, on: bool) -> void:

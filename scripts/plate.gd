@@ -100,7 +100,7 @@ func _show(yes: bool) -> void:
 func update(dt: float, busy: bool, glow: Array) -> void:
 	if not Sunlight.used: return
 	var vp := eye.get_viewport()
-	var now := [eye.global_transform, eye.near, eye.far, eye.size, eye.frustum_offset, vp.size, vp.scaling_3d_scale, vp.msaa_3d, sunlight.on, sunlight.news, sunlight.held, Quality.defined]
+	var now := [eye.global_transform, eye.near, eye.far, eye.size, eye.frustum_offset, vp.size, Quality.step, Quality.sharp, vp.msaa_3d, sunlight.on, sunlight.news, sunlight.held, Quality.defined]
 	if busy or not on or now != place:
 		place = now
 		calm = 0
@@ -126,8 +126,7 @@ func update(dt: float, busy: bool, glow: Array) -> void:
 		light = glow
 
 func _size() -> Vector2i:
-	var vp := eye.get_viewport()
-	return Vector2i(Vector2(vp.size) * vp.scaling_3d_scale)
+	return Vector2i(Vector2(eye.get_viewport().size) * Quality.sharp)
 
 func _take(all: bool) -> void:
 	if pics.is_empty(): _make_pics()

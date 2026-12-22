@@ -310,7 +310,12 @@ func payout(id: String, level := -1) -> float:
 	return site(id).income * l * level_mult(l) * city_mult() * busy()
 func tour_time(id: String) -> float: return site(id).time / (2.0 if s.guides.has(id) and not is_fountain(id) and not sells(id) else 1.0)
 func rate(id: String) -> float: return payout(id) / tour_time(id) if lv(id) and is_open(id) else 0.0
-func per_sec() -> float: return sites.reduce(func(t, id): return t + rate(id), 0.0)
+func per_sec() -> float:      # the sum of all rates; what they have in common is worked out only once
+	var t := 0.0
+	for id in sites:
+		var l := lv(id)
+		if l and is_open(id): t += site(id).income * l * level_mult(l) / tour_time(id)
+	return t * city_mult() * busy()
 func cost(id: String, n := 1) -> float:
 	var g: float = site(id).growth
 	return site(id).cost * pow(g, lv(id) - 1) * (pow(g, n) - 1) / (g - 1)
