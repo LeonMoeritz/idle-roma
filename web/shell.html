@@ -67,12 +67,84 @@ $GODOT_HEAD_INCLUDE
 		say.append(document.createElement('br'), b);
 	}
 
+	// Each city is a file of its own. tools/stamp.py lists them here: name -> [address, size]. Without the list everything is in the main file.
+	const packs = window.idleWorldPacks || {};
+	const has = (city) => Object.prototype.hasOwnProperty.call(packs, city);
+	const got = {};
+	async function download(city) {
+		const [url, size] = packs[city], stop = new AbortController();
+		let idle;
+		const alive = () => { clearTimeout(idle); idle = setTimeout(() => stop.abort(), 20000); };   // nothing for so long: try again
+		try {
+			alive();
+			const r = await fetch(url, { signal: stop.signal });
+			if (!r.ok) throw new Error(url + ': ' + r.status);
+			const data = new Uint8Array(size), reader = r.body.getReader();
+			let at = 0;
+			for (;;) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				alive();
+				data.set(value, at);
+				at += value.length;
+				got[city].part = Math.min(0.999, at / size);
+			}
+			if (at !== size) throw new Error(url + ': incomplete');
+			return data;
+		} finally { clearTimeout(idle); }
+	}
+	window.idleWorldCities = {   // for scripts/game.gd
+		ask(city) {
+			if (got[city] && got[city].part >= 0) return;
+			const g = got[city] = { part: has(city) ? 0 : -1 };
+			if (g.part < 0) return;
+			(async () => {
+				for (let n = 1; ; n++) {
+					try { g.data = await download(city); g.part = 1; return; } catch (e) {
+						console.warn(e);
+						if (n === 3) { g.part = -1; return; }
+						await new Promise((r) => setTimeout(r, 1000 * n));
+					}
+				}
+			})();
+		},
+		state: (city) => got[city] ? got[city].part : -1,
+		take(city) { const d = got[city].data; delete got[city]; return d; },
+	};
+
+	// The city of the saved game, read from where Godot keeps it in the browser. A wrong guess only costs time: the game asks for the right one.
+	function lastCity() {
+		return new Promise((resolve) => {
+			const say = (c) => resolve(has(c) ? c : 'rome');
+			setTimeout(say, 1500);
+			try {
+				const open = indexedDB.open('/userfs');
+				open.onupgradeneeded = () => open.transaction.abort();   // the first visit: leave it to Godot to set it up
+				open.onerror = (e) => { e.preventDefault(); say(); };
+				open.onsuccess = () => {
+					const db = open.result;
+					try {
+						const q = db.transaction('FILE_DATA').objectStore('FILE_DATA').get('/userfs/godot/app_userdata/Idle Roma/save.json');
+						q.onerror = () => { db.close(); say(); };
+						q.onsuccess = () => {
+							db.close();
+							try { say(JSON.parse(new TextDecoder().decode(q.result.contents)).city); } catch (e) { say(); }
+						};
+					} catch (e) { db.close(); say(); }
+				};
+			} catch (e) { say(); }
+		});
+	}
+
 	const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
 	if (missing.length) {
 		fail(words.missing + missing.join(', '));
 		return;
 	}
-	new Engine($GODOT_CONFIG).startGame({
+	const config = $GODOT_CONFIG;
+	const main = config.mainPack || config.executable + '.pck';
+	const engine = new Engine(Object.assign({}, config, {
+		args: ['--main-pack', main].concat(config.args || []),
 		onProgress(now, all) {
 			if (!(all > 0)) return;
 			const part = Math.min(1, now / all);
@@ -80,7 +152,13 @@ $GODOT_HEAD_INCLUDE
 			bar.setAttribute('aria-valuenow', Math.round(part * DOWNLOAD));
 			say.textContent = part < 1 ? words.load + ' ' + Math.floor(part * 100) + ' %' : words.start;
 		},
-	}).then(() => setTimeout(gone, 5000), (error) => fail(words.fail, error));
+	}));
+	// Like engine.startGame(), but the city has to be there too before it begins.
+	lastCity().then((city) => Promise.all([
+		engine.init(config.executable),
+		engine.preloadFile(main, main),
+		has(city) && engine.preloadFile(packs[city][0], '/cities/' + city + '.pck'),
+	])).then(() => engine.start()).then(() => setTimeout(gone, 5000), (error) => fail(words.fail, error));
 }());
 </script>
 </body>
