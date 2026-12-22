@@ -51,6 +51,13 @@ godot --path . -- shot=check.png hour=12 look=4 open=trevi run=20
 ```
 Weitere Schalter stehen in `scripts/main.gd` (`_read_args`).
 
+## Städte prüfen
+
+Lässt jede Stadt zwei Minuten ohne Bild laufen und meldet Skriptfehler, steckengebliebene Autos und Leute, die durch Warteschlangen laufen. Die CI macht das bei jedem Pull Request:
+```bash
+tools/check_cities.sh
+```
+
 ## Build und Deployment
 
 `.github/workflows/deploy-web.yml` baut bei jedem Pull Request die Web-Version (als Test) und veröffentlicht sie bei jedem Push auf `main` über GitHub Pages.

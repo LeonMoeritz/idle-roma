@@ -6,6 +6,9 @@ class_name LivePart
 static var made := {}       # model -> its moving part, null if it has none
 static var still := {}      # city -> {model: size} of those without one
 
+## Lets go of the models of the last city, which would stay in memory for good otherwise.
+static func forget() -> void: made.clear()
+
 static func of(m: Mesh) -> Mesh:
 	if not m is ArrayMesh: return null
 	if not made.has(m): made[m] = _find(m)

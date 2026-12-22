@@ -20,6 +20,9 @@ signal collected(id: String, coins: float)
 signal lang_changed
 
 const SAVE := "user://save.json"   # the folder keeps the game's first name (project.godot), or old saves would be lost
+const SAVE_NEW := "user://save.new.json"          # written first, so that SAVE is always a whole file
+const SAVE_BACKUP := "user://save.backup.json"    # the save before the last one
+const SAVE_DAMAGED := "user://save.damaged.json"  # a save that could not be read, kept instead of overwritten
 const SHARED := ["gems", "festa", "muted", "seen", "day", "year", "lang"]   # the same in every city; coins stay local
 ## A sight earns its stars at these levels: none when it opens, five at the top.
 const STAR_LEVELS := [10, 25, 50, 100, 200]
@@ -136,7 +139,7 @@ func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "
 
 func _load() -> void:
 	w = fresh_world()
-	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE)) if FileAccess.file_exists(SAVE) else null
+	var d = _read_save()
 	if d is Dictionary and d.get("v") == 1:   # the first Godot version held Rome only
 		d = {"v": 2, "city": "rome", "gems": d.get("gems", 15), "day": d.get("day", w.day), "seen": true, "cities": {"rome": {"coins": d.get("coins", 20.0), "levels": d.get("levels", {}), "guides": d.get("guides", {}), "last": d.get("last", now())}}}
 	if d is Dictionary and d.get("v") == 2: w.merge(d, true)
@@ -147,11 +150,37 @@ func _load() -> void:
 	if has_city(w.city): enter(w.city)
 	else: city = w.city     # the page fetched another one: main.gd gets this one first
 
+## The saved game, or the backup if the save is missing or damaged; null if there is neither.
+func _read_save() -> Variant:
+	var saved = _read_save_file(SAVE)
+	if saved != null: return saved
+	if FileAccess.file_exists(SAVE):
+		push_warning("The save cannot be read. It is kept as " + SAVE_DAMAGED)
+		DirAccess.rename_absolute(SAVE, SAVE_DAMAGED)
+	return _read_save_file(SAVE_BACKUP)
+
+## A whole save of a version this game knows, else null.
+func _read_save_file(path: String) -> Variant:
+	if not FileAccess.file_exists(path): return null
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK: return null
+	if json.data is Dictionary and json.data.get("v") in [1.0, 2.0]: return json.data
+	return null
+
 func save() -> void:
 	if not saving: return
 	s.last = now()
-	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify(w.merged(kept, true) if testing() else w))
+	_write_save(JSON.stringify(w.merged(kept, true) if testing() else w))
+
+## Writes a new file and only then lets it take the place of the old one: a crash halfway never costs the progress.
+func _write_save(text: String) -> void:
+	var file := FileAccess.open(SAVE_NEW, FileAccess.WRITE)
+	if not file: return
+	var written := file.store_string(text)
+	file.close()
+	if not written: return
+	if FileAccess.file_exists(SAVE): DirAccess.rename_absolute(SAVE, SAVE_BACKUP)
+	DirAccess.rename_absolute(SAVE_NEW, SAVE)
 
 ## The waterfall is open from the start, without a star. It used to be a sight with tickets: its levels go to the
 ## first sight now, its stars stay.
