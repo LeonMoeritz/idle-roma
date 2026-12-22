@@ -18,6 +18,7 @@ const RIB := Color("#f7f5f0")
 
 var on := false
 var arms := {}              # junction -> the two streets of the main road there, by the junction at their other end
+var chains := []            # the main roads: junction after junction
 var main := {}              # "a>b" -> is this lane part of a main road?
 var missing: Array[String] = []     # approaches with no room for a sign
 var bare := MeshInstance3D.new()    # signs on poles of their own
@@ -30,7 +31,8 @@ var lit_paint := MeshInstance3D.new()       # ... and with lights
 func find(lanes: Dictionary, deg: Dictionary) -> void:
 	on = Game.testing()     # tried out in the test city first
 	var all: Dictionary = Game.read_json("res://data/roads.json")
-	for chain in all.get(Game.files(), []):
+	chains = all.get(Game.files(), [])
+	for chain in chains:
 		for i in range(1, chain.size()):
 			var k: String = chain[i - 1] + ">" + chain[i]
 			assert(lanes.has(k), "no street " + k)

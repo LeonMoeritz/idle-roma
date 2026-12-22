@@ -22,6 +22,7 @@ class End:
 	var who: Array[People.Person] = []
 
 var people: People
+var homeless := {}            # crossing -> how often nobody found a place there (counted for scripts/dev/simulation.gd)
 var always := false           # also those nobody sees, for scripts/dev/simulation.gd
 var close := PackedByteArray()        # cells within three metres of a crossing
 var swept := PackedByteArray()        # pavement that the cars pass so closely that nobody should stand there
@@ -66,7 +67,7 @@ func plan(ways: Array) -> void:
 func _find_places(e: End) -> void:
 	var found := []
 	for row in 5:
-		for k in range(-5, 6):
+		for k in range(-10, 11):       # far from the crossing only when it is crowded
 			var x := k * 0.74 + (0.37 if row % 2 else 0.0)
 			var y := e.half + 0.3 + row * 0.7
 			var at := e.mid + e.out * y + e.along * x
@@ -82,6 +83,10 @@ func _find_places(e: End) -> void:
 func _free(at: Vector2) -> bool:
 	var c := people.cell(at.x, at.y)
 	return c >= 0 and people.ok[c] in [1, 2] and swept[c] == 0
+
+func is_swept(at: Vector3) -> bool:
+	var c := people.cell(at.x, at.z)
+	return c >= 0 and swept[c] == 1
 
 # ---- waiting ----
 func by_crossing(p: People.Person) -> bool:
@@ -102,7 +107,9 @@ func claim(p: People.Person, i: int) -> bool:
 		if c < least and people.clear(at, e.places[k]):
 			least = c
 			best = k
-	if best < 0 or least > 6: return false
+	if best < 0 or least > 9:
+		if always: homeless[i] = homeless.get(i, 0) + 1
+		return false
 	e.who[best] = p
 	p.end = e
 	p.nr = best

@@ -9,7 +9,7 @@ var faults: Array[String] = []
 ## Runs the city without drawing it and counts everything that should not happen.
 func run(steps: int, until := Callable()) -> void:
 	var step := float(main.shot.get("step", "0.05"))   # seconds; step=0.0166 runs like a fast device
-	var r := {"trips": 0, "car hits car": 0, "car hits person": 0, "waiting > 20 s": 0, "in": 0, "left": 0, "on road": 0, "train hits": 0, "through a line": 0}
+	var r := {"trips": 0, "car hits car": 0, "car hits person": 0, "waiting > 40 s": 0, "in": 0, "left": 0, "on road": 0, "train hits": 0, "through a line": 0}
 	var was_at := {}
 	var cut := {}
 	var before := {}
@@ -94,8 +94,8 @@ func run(steps: int, until := Callable()) -> void:
 				if main.shot.has("where"): print("off by ", _off_by(q.pos), " ", q.state, " ", q.pos.snappedf(0.1), " leg ", q.leg)
 			if q.state in ["walk", "leave", "to_stop", "errand"] and not q.moving:
 				stuck[q] = stuck.get(q, 0) + 1
-				if stuck[q] == 100:
-					r["waiting > 20 s"] += 1
+				if stuck[q] == 200:
+					r["waiting > 40 s"] += 1
 					if main.shot.has("where"): print("stuck ", q.state, " ", q.pos.snappedf(0.1), " held ", q.held, " hidden ", q.hidden)
 			else: stuck.erase(q)
 	for id in Game.sites: r[id] = [main.people.shown(id), main.people.waiting(id)]
@@ -107,6 +107,12 @@ func run(steps: int, until := Callable()) -> void:
 	if not main.parking.d.is_empty(): print("parking: ", main.parking.came, " came back, ", main.parking.guests.map(func(g): return g.state))
 	print("traffic: %d arrived, %d gave up, %.0f cars at a time, %.0f %% standing, longest wait %.0f s, %d cars waited over 60 s" % [main.traffic.arrived, main.traffic.gave_up, jam.cars / jam.n, 100 * jam.standing / maxf(1, jam.cars), jam.longest, jam["over 60 s"].size()])
 	if went[0]: print("lights: %d queues of 3 or more, %.1f cars in each, %.1f of them got through with one green" % [went[0], went[1] / float(went[0]), went[2] / float(went[0])])
+	if main.signals.smart and main.signals.on: print("lights: ", main.signals.waves())
+	if main.people.crowd:
+		var full: Dictionary = main.people.crowd.homeless
+		var worst := full.keys()
+		worst.sort_custom(func(a, b): return full[a] > full[b])
+		print("full kerbs: ", worst.slice(0, 8).map(func(k): return "%d at (%d, %d): %d times, room for %d and %d" % [k, Game.data.crossings[k - 1].x, Game.data.crossings[k - 1].z, full[k], main.people.crowd.ends[k * 2 - 2].places.size(), main.people.crowd.ends[k * 2 - 1].places.size()]))
 	print("people inside each other: %.2f pairs at a time where both stand, %.2f where one walks" % [touch[0] / float(jam.n), touch[1] / float(jam.n)])
 	print("simulated ", roundi(steps * step), " s: ", r, " script per frame ", busy / maxi(1, steps), " us (people, traffic, rest: ", part.map(func(v): return v / maxi(1, steps)), "), total ", (Time.get_ticks_usec() - start) / 1000, " ms")
 	for kind in ["train hits", "through a line"]:

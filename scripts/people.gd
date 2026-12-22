@@ -566,6 +566,11 @@ func step(p: Person, dt: float) -> bool:
 		return false
 	# At the kerb: wait while the crossing belongs to the cars. Whoever has waited for a moment asks to cross.
 	if low:
+		if crowd and p.asks and not p.on and traffic.taken(p.asks) and not crowd.is_swept(p.pos):    # found no place, and waits further back
+			p.moving = false
+			p.held += dt
+			crowd.step(p, dx / maxf(d, 0.001), dz / maxf(d, 0.001), 0, dt)
+			return false
 		var i := 0
 		if d < kerb_gap and p.leg + 1 < p.path.size():
 			var n := p.path[p.leg + 1]
@@ -575,11 +580,16 @@ func step(p: Person, dt: float) -> bool:
 			var f := kerb_gap / maxf(0.001, d)
 			i = zebra(p.pos.x + dx * f, p.pos.z + dz * f)
 		p.into = i if i and not zebra(p.pos.x, p.pos.z) else 0
+		var j := 0
 		if crowd and not i and not p.on and crowd.by_crossing(p):       # in time, so that they do not walk into those who wait already
-			var j := _crossing_ahead(p, tgt, dx, dz, d, 2.7)
-			if j and traffic.taken(j) and crowd.claim(p, j): return false
+			j = _crossing_ahead(p, tgt, dx, dz, d, 2.7)
+			if j and traffic.taken(j):
+				if crowd.claim(p, j): return false
+				if not crowd.is_swept(p.pos):      # no place left: a few steps back, but not on the road
+					i = j
+					p.into = j
 		if p.into and traffic.taken(i):
-			if crowd and crowd.claim(p, i): return false
+			if crowd and i != j and crowd.claim(p, i): return false
 			p.into = 0
 			p.moving = false
 			if crowd: crowd.step(p, dx / maxf(d, 0.001), dz / maxf(d, 0.001), 0, dt)     # no place left: at least not on top of each other

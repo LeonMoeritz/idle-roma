@@ -139,41 +139,58 @@ func show_all(yes: bool) -> void:
 	on = yes
 	visible = yes
 
-# ---- lights that look at the traffic (test city) ----
-const LEAST := 4.0          # seconds of green at least ...
-const MOST := 15.0          # ... and at most while others are waiting
-const CLEAR := 1.3          # red for all, so that the junction gets empty
-const WALK := 5.0           # so long people have green together with the cars beside them; then those who turn get their chance
+# ---- lights as in a real city (test city) ----
+# After the German guidelines (RiLSA): all junctions share one cycle, so that green waves can run along the main roads. In it
+# the main road has its green at a fixed time; the other streets get theirs only when a car or a button asks for it, and what
+# they do not use goes back to the main road. In between come yellow, red for all until the junction is clear, and red with
+# yellow. Everything in this little world moves about twice as fast as in a real one, and so the times are half as long.
+const CYCLE := 36.0
+const AMBER := 2.0          # yellow
+const CLEAR := 1.0          # red for all; with yellow and READY long enough for whoever has just set foot on the crossing
+const READY := 1.0          # red with yellow. People have green already, so that who turns sees them on the road
+const BETWEEN := AMBER + CLEAR + READY
+const LEAST := 6.0          # seconds of green at least
+const WALK := 0.6           # this part of the green people have together with the cars beside them; then those who turn get their chance
+const WAVE := 5.0           # metres per second: the speed the green waves run at
 
-## As real lights do: green lasts as long as cars keep coming, ends early when nobody uses it, and a street nobody waits
-## in is left out. People ask with a button. at: phase, step: 2 green, 1 yellow, 0 red for all, t: seconds in this step.
+## at: phase, step: 2 green, 1 yellow, 0 red for all, 3 red with yellow, t: seconds in this step, begin, end: the green of
+## each phase in the cycle, shift: when the cycle of this junction starts, had: the cycle in which a phase had its last turn
 func _decide(node: String, q: Dictionary, dt: float) -> void:
 	q.t += dt
-	if q.step == 1:
-		if q.t >= YELLOW:
-			q.step = 0
-			q.t = 0.0
+	if q.step != 2:
+		if q.t < [CLEAR, AMBER, 0, READY][q.step]: return
+		q.t -= [CLEAR, AMBER, 0, READY][q.step]
+		q.step = [3, 0, 2, 2][q.step]
+		if q.step != 3: return
+		q.at = q.next
+		q.walk = true
+		q.went = clock
 		return
-	if q.step == 0:
-		if q.t >= CLEAR:
-			q.at = q.next
-			q.step = 2
-			q.t = 0.0
+	var since: float = clock - q.shift
+	var round_ := floori(since / CYCLE)
+	var u := since - round_ * CYCLE
+	if round_ != q.round:
+		q.round = round_
+		if q.at == q.main:
 			q.walk = true
-		return
-	if q.t > WALK:
-		if traffic.turners(node, q.at): q.turned = clock
-		q.walk = clock - q.turned > 1.5
+			q.went = clock
+	if q.walk and clock - q.went > (q.end[q.at] - q.begin[q.at]) * WALK and traffic.turners(node, q.at): q.walk = false
 	if q.t < LEAST: return
-	var on_ := -1
+	if q.at != q.main:
+		if u < q.begin[q.at] - 1: u += CYCLE      # late
+		if u < q.end[q.at] and (q.has("pair") or traffic.queue(node, q.at) or q.walk and traffic.people_wait(node, q.main)): return     # (or not all of them have set out yet)
+	elif u < q.end[q.main]: return
 	for i in range(1, q.phases):
-		var p: int = (q.at + i) % q.phases
-		if traffic.queue(node, p):
-			on_ = p
-			break
-	if on_ < 0 and traffic.people_wait(node, q.at): on_ = (q.at + 1) % q.phases
-	if on_ < 0 or (q.t < MOST and traffic.queue(node, q.at)): return
-	q.next = on_
+		var p: int = (q.main + i) % int(q.phases)
+		if p == q.at or q.had[p] == round_ or u + BETWEEN + LEAST > q.end[p] + 0.5: continue
+		if not q.has("pair") and not traffic.queue(node, p) and not traffic.people_wait(node, q.at): continue
+		q.had[p] = round_
+		_change(q, p)
+		return
+	if q.at != q.main: _change(q, q.main)
+
+func _change(q: Dictionary, to: int) -> void:
+	q.next = to
 	q.step = 1
 	q.t = 0.0
 
@@ -182,13 +199,87 @@ func watch(t: Traffic) -> void:
 	smart = true
 	for node in spots:
 		var q: Dictionary = spots[node]
-		if q.has("pair"): continue
-		q.merge({"at": randi() % int(q.phases), "step": 2, "t": randf() * 4, "next": 0, "walk": true, "turned": -9.0})
+		var n := int(q.phases)
+		var arms = t.roads.arms.get(node)
+		q.main = q.from.get(arms[0], 0) if arms else 0
+		var green := CYCLE - n * BETWEEN
+		var most := green * (0.58 if n == 2 else 0.44) if arms else green / n
+		q.begin = []
+		q.end = []
+		q.begin.resize(n)
+		q.end.resize(n)
+		var at := 0.0
+		for i in n:
+			var p: int = (q.main + i) % n
+			q.begin[p] = at
+			at += most if i == 0 else (green - most) / (n - 1)
+			q.end[p] = at
+			at += BETWEEN
+		q.had = []
+		q.had.resize(n)
+		q.had.fill(-1)
+		q.merge({"at": q.main, "step": 2, "t": 0.0, "next": q.main, "walk": true, "went": 0.0, "round": -1})
+	_plan_waves()
 
-## 0 red, 1 yellow, 2 green
+## When the cycle of each junction starts: so that as many cars as possible find green on the next light of a main road, too.
+func _plan_waves() -> void:
+	var links := {}             # junction -> [[other one, green here: begin, end, green there: begin, end, seconds, is it before?], ...]
+	for node in spots:
+		links[node] = []
+		spots[node].shift = 0.0
+	var order := []
+	for chain: Array in traffic.roads.chains:
+		for way: Array in [chain, chain.duplicate()]:
+			if way != chain: way.reverse()
+			var last := ""
+			var from := 0
+			var far := 0.0
+			for i in way.size():
+				if i: far += traffic.lanes[way[i - 1] + ">" + way[i]].length + 6
+				var node: String = way[i]
+				if not spots.has(node): continue
+				if not node in order: order.append(node)
+				var q: Dictionary = spots[node]
+				var p: int = q.from.get(way[i - 1], q.main) if i else q.main
+				if last != "" and last != node:
+					var o: Dictionary = spots[last]
+					var time := far / WAVE
+					var weight := 1.0 if way == chain else 0.7        # both ways at once only works by halves: one of them comes first
+					links[node].append([last, o.begin[from], o.end[from], q.begin[p], q.end[p], time, weight])
+					links[last].append([node, q.begin[p], q.end[p], o.begin[from], o.end[from], -time, weight])
+				last = node
+				from = p
+				far = 0.0
+	for turn in 5:
+		for node in order:
+			var q: Dictionary = spots[node]
+			if q.has("pair") and order.find(q.pair) < order.find(node) and order.has(q.pair): continue
+			var best := -1.0
+			var shift: float = q.shift
+			for s in int(CYCLE):
+				var sum := 0.0
+				for l in links[node]:
+					if turn == 0 and order.find(l[0]) > order.find(node): continue
+					sum += l[6] * _overlap(spots[l[0]].shift + l[1] + l[5], l[2] - l[1], s + l[3], l[4] - l[3])
+				if sum > best + 0.01:
+					best = sum
+					shift = s
+			q.shift = shift
+			if q.has("pair"): spots[q.pair].shift = shift + CYCLE / 4
+	for node in spots:            # not on a main road
+		if order.has(node) or spots[node].has("pair") and order.has(spots[node].pair): continue
+		spots[node].shift = randf() * CYCLE
+		if spots[node].has("pair"): spots[spots[node].pair].shift = spots[node].shift + CYCLE / 4
+
+## Seconds that two times of green have in common, each of which comes back in every cycle.
+func _overlap(a: float, long_a: float, b: float, long_b: float) -> float:
+	var d := fposmod(b - a, CYCLE)
+	return maxf(0, minf(long_a, d + long_b) - d) + maxf(0, minf(long_a, d - CYCLE + long_b))
+
+## 0 red, 1 yellow, 2 green, 3 red with yellow
 func state(node: String, phase: int) -> int:
 	var q: Dictionary = spots[node]
-	if q.has("at"): return q.step if phase == q.at else 0
+	if q.has("at"): return q.step if phase == q.at else 0      # (at is the next one from red with yellow on)
 	var t := fmod(clock + q.shift, q.phases * TURN) - phase * TURN
 	return 0 if t < 0 or t >= GREEN + YELLOW else 2 if t < GREEN else 1
 
@@ -214,8 +305,8 @@ func cars_first(crossing: int) -> bool:
 	var a: Array = arm_of[crossing]
 	var q: Dictionary = spots[a[0]]
 	if q.has("at"):
-		if q.step == 2: return q.at == a[1] or not q.walk
-		return q.step == 1 or q.next == a[1]
+		if q.step >= 2: return q.at == a[1] or q.step == 2 and not q.walk
+		return a[1] == q.at or a[1] == q.next
 	var all: float = q.phases * TURN
 	return state(a[0], a[1]) > 0 or fposmod(a[1] * TURN - fmod(clock + q.shift, all), all) < 1.6
 
@@ -226,7 +317,7 @@ func update(dt: float) -> void:
 	if smart:
 		look += dt
 		if look >= 0.2:
-			for n in spots: if spots[n].has("at"): _decide(n, spots[n], look)
+			for n in spots: _decide(n, spots[n], look)
 			look = 0.0
 	if check > 0: return
 	check = 0.1
@@ -242,7 +333,27 @@ func update(dt: float) -> void:
 		var s := state(p[0], p[1])
 		if s == p[2]: continue
 		p[2] = s
-		for k in 3: lens.set_instance_color(i * 3 + k, Color(LIT[k] if k == s else DARK[k]))
+		for k in 3: lens.set_instance_color(i * 3 + k, Color(LIT[k] if k == s or s == 3 and k < 2 else DARK[k]))
+		s %= 3
 		var c := Color(LIT[s]).srgb_to_linear()
 		glow.set_instance_transform(i, Transform3D(Basis(), p[3][s]))
 		glow.set_instance_custom_data(i, Color(c.r, c.g, c.b, 1.9))
+
+## How good the waves are: share of the green of one light that arrives in green at the next (for scripts/dev/simulation.gd).
+func waves() -> String:
+	var got := 0.0
+	var all := 0.0
+	for chain: Array in traffic.roads.chains:
+		var last := ""
+		var far := 0.0
+		for i in chain.size():
+			if i: far += traffic.lanes[chain[i - 1] + ">" + chain[i]].length + 6
+			if not spots.has(chain[i]): continue
+			var q: Dictionary = spots[chain[i]]
+			if last != "":
+				var o: Dictionary = spots[last]
+				got += _overlap(o.shift + far / WAVE, o.end[o.main], q.shift, q.end[q.main])
+				all += o.end[o.main]
+			last = chain[i]
+			far = 0.0
+	return "%d %% of the green on main roads runs on to the next light" % (100 * got / maxf(1, all))

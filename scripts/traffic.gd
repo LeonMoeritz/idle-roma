@@ -40,6 +40,9 @@ class Car:
 	var i := 0
 	var half := 1.0
 	var top := 5.0
+	var lead_v := 0.0       # how fast what is in front of it goes
+	var wakes := 0.0        # seconds it has had free road in front of it and still stands
+	var calm := 0.0         # how long this driver takes to notice, and how gently they drive (test city)
 	var segs: Array[Way] = []
 	var si := 0
 	var d := 0.0
@@ -249,6 +252,7 @@ func setup() -> void:
 			c.i = i
 			c.half = k.len / 2
 			c.top = k.speed * (0.9 + randf() * 0.2)
+			c.calm = randf()
 			cars.append(c)
 			_hide(c)
 			start(c, true)
@@ -839,12 +843,14 @@ func gap_ahead(c: Car) -> float:
 	var s := c.segs[c.si]
 	var base := -c.d
 	c.lead = null
+	c.lead_v = 0.0
 	for o in s.cars:
 		if o == c or o.d <= c.d: continue
 		var g := o.d - c.d - o.half - c.half
 		if g < best:
 			best = g
 			c.lead = o
+			c.lead_v = o.v
 	for n in range(1, 5):
 		base += s.length
 		if base > 11: break
@@ -856,11 +862,14 @@ func gap_ahead(c: Car) -> float:
 			if g < best:
 				best = g
 				c.lead = o
+				c.lead_v = o.v
 		if q.node != "":
 			for m in s.turns:
 				if m == q: continue
 				for o in m.cars:
-					if o.d - o.half < 2.4: best = minf(best, o.d + base - o.half - c.half)
+					if o.d - o.half < 2.4 and o.d + base - o.half - c.half < best:
+						best = o.d + base - o.half - c.half
+						c.lead_v = 0.0
 		s = q
 	# inside a junction paths fan out, so look at what is physically in front as well
 	if c.segs[c.si].node != "" and c.pos != Vector2.INF:
@@ -871,7 +880,9 @@ func gap_ahead(c: Car) -> float:
 			var q := o.pos - c.pos
 			var along := q.dot(f)
 			if along > 0.3 and along < c.half + o.half + 2 and absf(q.cross(f)) < 1.25 and cos(o.ry - c.ry) > -0.2:
-				best = minf(best, along - c.half - o.half)
+				if along - c.half - o.half < best:
+					best = along - c.half - o.half
+					c.lead_v = 0.0
 	return best
 
 ## A car that has waited for people for a moment gets its turn; after that people come first again for a while.
@@ -1193,11 +1204,12 @@ func _drive(c: Car, t: float, dt: float) -> void:
 	var nx := next(c)
 	var vmax := c.top * (1.6 if s.outer else s.pace)
 	var gap := gap_ahead(c)
+	var open_ := gap
 	var reason := false
 	if s.node != "": vmax = minf(vmax, 3.1 if s.bend > 0.5 else 4.6)
 	elif nx and nx.node != "":
 		if nx.bend > 0.5 and left < 4: vmax = minf(vmax, 3 + left * 0.5)
-		if left < c.half + 1 + c.v * c.v / 9 and not may_enter(c, nx): gap = minf(gap, left - c.half + 0.7)
+		if left < c.half + 1 + c.v * c.v / (6 if smart else 9) and not may_enter(c, nx): gap = minf(gap, left - c.half + 0.7)
 	var last := c.errand and c.si == c.segs.size() - 1
 	if last: vmax = minf(vmax, sqrt(maxf(0, c.stop - c.d) * 9) + 0.12)   # roll up to the spot
 	if c.loop: vmax = minf(vmax, _to_stop(c, dt))
@@ -1225,7 +1237,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 			var z := zebras[int(k[0])]
 			var mid: float = from + k[1]
 			var near := mid - c.half - rim
-			var brake := c.v * c.v / 30 + c.v * 0.15
+			var brake := c.v * c.v / (14 if smart else 30) + c.v * 0.15
 			if mid + c.half + rim < 0: continue
 			if near < 0:
 				_claim(z)
@@ -1249,8 +1261,19 @@ func _drive(c: Car, t: float, dt: float) -> void:
 			elif near < brake + 0.4: _claim(z)
 		if n >= 0: base += q.length
 	var goal := minf(vmax, sqrt(maxf(0, gap - 0.7) * 11))
+	var pull := 4.2
+	if smart:
+		# As people drive (after the "intelligent driver model"): the distance grows with the speed, about a second behind
+		# whoever is in front and closer when that one moves on, brakes are used gently, the faster the car the slower it
+		# gains speed, and at a green light everybody needs a moment before they follow.
+		var v := c.lead_v if gap == open_ else 0.0
+		goal = minf(vmax, sqrt(maxf(0, gap - 0.7) * 6 + (v * v * 0.8 if gap > 0.9 else 0.0)))
+		pull = (3.4 - c.calm) * (1.1 - c.v / (vmax + 0.5))
+		if c.v < 0.05:
+			c.wakes = c.wakes + dt if goal > 0.3 else 0.0
+			if c.wakes < 0.15 + c.calm * 0.4: goal = 0.0
 	c.brakes = goal < c.v - 0.05 or c.v < 0.1
-	c.v += clampf(goal - c.v, -15 * dt, 4.2 * dt)
+	c.v += clampf(goal - c.v, -15 * dt, maxf(0.3, pull) * dt)
 	c.rests = c.v < 0.01 and gap < 0.75 and c.still > 0.3 and not reason and not claims and c.held.is_empty() and s.node == "" \
 		and not c.loop and not c.errand and c.gone == 0 and c.shown >= 1 and c.lead != null and c.lead.v < 0.01
 	if gap < 0.3 and reason: c.v = 0
