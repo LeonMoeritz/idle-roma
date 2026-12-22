@@ -62,6 +62,7 @@ class Car:
 	var dwell := 0.0          # how much longer it stays
 	var errand := false       # sent on a way of its own by parking.gd, otherwise a car like any other
 	var size := 1.0
+	var racers: Racers        # three cyclists who ride as one
 	var stop := 0.0
 	var arrived := false
 	var why := FREE           # why it may not enter the junction ahead
@@ -243,6 +244,16 @@ func setup() -> void:
 		var c := _own("bus", "res://models/bus.res", 2.35, 4.6)
 		c.loop = true
 		c.i = i
+	if Game.files() == "gastein":
+		var c := Car.new()
+		c.kind = "racers"; c.half = Racers.HALF; c.size = Racers.HALF; c.top = Racers.SPEED
+		c.racers = Racers.new()
+		c.mesh = c.racers
+		add_child(c.racers)
+		c.racers.setup(mat)
+		c.wait = 15 + randf() * 30
+		cars.append(c)
+		owns.append(c)
 	_make_beams()
 
 var mat: Material
@@ -274,6 +285,13 @@ func add_guest(kind: String, node: Node3D, half: float, top: float) -> Car:
 	owns.append(c)
 	beams.instance_count = cars.size()
 	return c
+
+## The cyclists set off now, if they are not on their way already.
+func send_racers() -> void:
+	for c in cars:
+		if not c.racers or not c.segs.is_empty(): continue
+		c.wait = 0
+		c.racers.anytime = true
 
 ## Vespas and the buses come with their city projects.
 func show_kind(kind: String, on: bool) -> void:
@@ -650,6 +668,7 @@ func _release(c: Car) -> void:
 
 func start(c: Car, anywhere := false) -> void:
 	_release(c)
+	if c.racers: c.racers.anytime = false
 	c.segs = segments(Game.data.bus.route, true) if c.loop else trip()
 	if c.segs.is_empty():
 		c.wait = 2
@@ -872,6 +891,7 @@ var whose := 0
 var fleet := 0
 var driving := 0
 var dark := false
+var gloom := 0.0             # how dark it is
 func update(t: float, dt: float, night: float) -> void:
 	now += dt
 	since += dt
@@ -889,6 +909,7 @@ func update(t: float, dt: float, night: float) -> void:
 		_look_at_crossings(since)
 		since = 0
 	_look_around()
+	gloom = night
 	if dark != (night > 0.03):
 		dark = not dark
 		lamps.clear()
@@ -906,6 +927,9 @@ func update(t: float, dt: float, night: float) -> void:
 		elif dark: lamps.take(c)
 	for c in owns:
 		if not c.told: continue
+		if c.racers:
+			c.racers.ride(t)
+			continue
 		c.mesh.transform = Glide.pose(c.msg, t)
 		if c.v > 0.5: c.mesh.position.y += absf(sin(t * 9 + c.own * 40)) * 0.018
 
@@ -943,6 +967,9 @@ func _turn(c: Car, t: float) -> void:
 	if c.segs.is_empty():
 		c.wait -= _step
 		if c.wait > 0: return
+		if c.racers and gloom > 0.2 and not c.racers.anytime:   # they only train by daylight
+			c.wait = 10
+			return
 		if not c.mesh and (driving >= fleet * (0.4 + 0.6 * minf(1, Game.busy() / 1.1)) or driving >= room_for): c.wait = 2 + randf() * 3   # fewer cars at night
 		else:
 			start(c)
@@ -968,7 +995,10 @@ func _show(c: Car, t: float, dt: float) -> void:
 			c.msg = Glide.say(x.basis.x.lerp(x.basis.y, u), to, yaw, yaw + angle_difference(yaw, c.ry), t, lerpf(x.origin.x, x.origin.y, u), c.room, sec, c.own)
 		c.told = true
 	var seen := Glide.sees(to)
-	if not c.mesh:
+	if c.racers:
+		if seen and (news or not c.racers.visible): c.racers.place(c, self, c.v * dt, t, clampf(dt, TURN, 0.35) * 1.2)
+		c.racers.visible = seen
+	elif not c.mesh:
 		var g: Glide = shapes[c.kind]
 		if not seen: g.take(c)
 		elif news or not g.place.has(c): g.put(c, c.msg, c.tint)
@@ -978,7 +1008,7 @@ func _show(c: Car, t: float, dt: float) -> void:
 		var front := c.size if c.mesh else c.half
 		var m := c.msg
 		m.origin.x = front - 0.1
-		m.origin.y = 0.55 if front < 0.8 else 1.0
+		m.origin.y = 0.55 if front < 0.8 or c.racers else 1.0
 		lamps.put(c, m)
 
 ## Would this car have to stop on the rails, because the street behind them is full or its junction is closed?
@@ -1114,7 +1144,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 			_release(c)
 			c.segs = []
 			c.pos = Vector2.INF
-			c.wait = 0.5 + randf() * 3
+			c.wait = randf_range(Racers.PAUSE.x, Racers.PAUSE.y) if c.racers else 0.5 + randf() * 3
 			if not c.mesh: driving -= 1
 			_hide(c)
 			return
@@ -1151,5 +1181,6 @@ func _to_stop(c: Car, dt: float) -> float:
 func _hide(c: Car) -> void:
 	c.told = false
 	if lamps: lamps.take(c)
-	if c.mesh: c.mesh.scale = Vector3.ONE * 0.001
+	if c.racers: c.racers.visible = false
+	elif c.mesh: c.mesh.scale = Vector3.ONE * 0.001
 	else: shapes[c.kind].take(c)

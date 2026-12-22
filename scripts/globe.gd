@@ -1,16 +1,17 @@
 class_name Globe extends Node3D
-## The world menu: a low-poly Earth with each city's finest attraction standing on it.
+## The world menu: a low-poly Earth. The cities on it are small dots with a name, drawn by ui.gd.
 ## It sits far below the city with a camera of its own; the city keeps running while it is open.
 
 signal landed
 const AT := Vector3(0, -3000, 0)
 const SKY := Color("#24406e")
+const FRONT := 0.3      # cities nearer to the edge than this are not shown
 
 var R := 10.0
 var ball := Node3D.new()
 var eye := Camera3D.new()
 var plane: MeshInstance3D
-var pins := {}          # city -> {node, base, h, s}
+var pins := {}          # city -> its place on the ball
 var puffs: Array[MeshInstance3D] = []
 var on := false
 var sel := ""
@@ -49,15 +50,7 @@ func setup(mat: Material) -> void:
 	add_child(eye)
 	_mesh("globe", ball, mat)
 	_mesh("globe_hills", ball, mat)
-	for c in Game.cities:
-		var on_globe: Dictionary = g.pins[Game.files(c)]
-		var a: Array = on_globe.at
-		var m := _mesh("pin_" + Game.files(c), ball, mat)
-		var base := Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10])).orthonormalized(), Vector3(a[12], a[13], a[14]))
-		if c == Game.TEST:
-			_stand(m, _pin(c)[0], _pin(c)[1], base.origin.length())
-			base = m.transform
-		pins[c] = {"node": m, "base": base, "h": float(on_globe.h), "s": 0.0}
+	for c in Game.cities: pins[c] = ll(_pin(c)[0], _pin(c)[1], R * 1.004)
 	for i in g.puffs.size(): puffs.append(_mesh("globe_puff%d" % (i % 3), ball, mat))
 	plane = _mesh("globe_plane", ball, mat)
 	plane.visible = false
@@ -103,8 +96,8 @@ func show_globe(c: String) -> void:
 	on = true
 	visible = true
 	zoom = 0
-	near = 1
-	t_near = 1
+	near = 1.55 if _tall() else 1.3   # close enough to tell the cities of Europe apart
+	t_near = near
 	eye.current = true
 	look(c, true)
 
@@ -112,7 +105,7 @@ func hide_globe() -> void:
 	on = false
 	visible = false
 
-## Cities sit a little above the middle, so their attractions are seen from the side.
+## Cities sit a little above the middle, clear of the card.
 func look(c: String, now := false) -> void:
 	sel = c
 	var p := _pin(c)
@@ -138,9 +131,9 @@ func closer(k: float) -> void:
 func city_at(p: Vector2, reach: float) -> String:
 	var best := ""
 	for c in pins:
-		var q: Vector3 = ball.basis * pins[c].base.origin
-		if q.z / R < 0.25: continue
-		var d := eye.unproject_position(AT + q + Vector3(0, pins[c].h * pins[c].s * 0.4, 0)).distance_to(p)
+		var at := spot(c)
+		if at[1] < FRONT: continue
+		var d: float = at[0].distance_to(p)
 		if d < reach:
 			reach = d
 			best = c
@@ -193,19 +186,7 @@ func update(dt: float) -> void:
 	for i in puffs.size():
 		var u: Dictionary = g.puffs[i]
 		_stand(puffs[i], u.lat, u.lon + clock * u.v, R * 1.09)
-	for c in pins:
-		var p: Dictionary = pins[c]
-		var want := (1.3 + sin(clock * 3) * 0.02 if c == sel else 1.0) * (1.0 if Game.is_open_city(c) else 0.86)
-		p.s = want if p.s == 0 else p.s + (want - p.s) * k
-		p.node.transform = Transform3D(p.base.basis.scaled_local(Vector3.ONE * p.s), p.base.origin)
-
-## Where a city's name goes on screen, just clear of its model; and whether it faces us.
+## Where a city lies on screen, and how far it faces us (1 = straight on, below 0 = behind).
 func spot(c: String) -> Array:
-	var p: Dictionary = pins[c]
-	var q: Vector3 = ball.basis * p.base.origin
-	var sn := maxf(0, q.y / R)
-	var cs := sqrt(maxf(0, 1 - sn * sn))
-	var v := q
-	v.y += p.s * maxf(0.72 * cs + p.h * sn * 0.6, p.h * sn) + 0.14
-	v.x += q.x / R * p.h * p.s * 0.5
-	return [eye.unproject_position(AT + v), q.z / R > 0.3]
+	var q: Vector3 = ball.basis * pins[c]
+	return [eye.unproject_position(AT + q), q.z / R]

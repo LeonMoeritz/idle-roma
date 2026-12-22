@@ -19,7 +19,7 @@ STYLE = {   # colours of the ground as in the centre; roofs are tints; high = he
     'paris': dict(ground='#e6dac3', kerb='#f3ead8', tar='#8b909e', edge='#bdb29d', near=['#7587a4', '#6a7c9b', '#8090aa'], lane='#aeaba6', grass='#8fc256', roofs=['#8294ac', '#6f809b', '#93a1b4', '#8a90a8', '#a3adb8'], water='#4f9fb6', walls=['#efe5cf', '#e6d8bb', '#f3ecdc'], park=0.10, high=(4.2, 5.8), trees=[0, 0, 1]),
     'cairo': dict(ground='#f0d7a6', kerb='#f8e6c2', tar='#a1928c', edge='#c79f68', lane='#c4ad8a', grass='#b7bf66', roofs=['#f6e6c2', '#ead2a4', '#e2bf98', '#f1dcb6', '#d8bd98'], water='#3a90bc', walls=['#e3c493', '#d3ab74', '#efdcb4'], park=0.05, high=(2.8, 5.2), trees=[0, 0, 0]),
     'kyoto': dict(ground='#e6e3d8', kerb='#e0dccf', tar='#878994', edge='#a5a294', near=['#5d6b85', '#69788f', '#667470'], lane='#aeada6', grass='#86bb55', roofs=['#62718a', '#74829a', '#6a7c7c', '#83786e', '#566379'], water='#5ab5a5', walls=['#e6dcc6', '#a98767', '#8a6a50'], park=0.17, high=(2.4, 3.4), trees=[0, 0, 1]),
-    'gastein': dict(ground='#86c257', kerb='#a5a396', tar='#878b95', lane='#c9c4b0', grass='#7ab84e', roofs=['#8a6a54', '#a07658', '#74675e', '#97604a', '#b0875f'], walls=['#f3ead6', '#a8754a', '#8a5a38'], park=0, high=(3.4, 5.2), trees=[0], shore='#a9adb0', water='#3aada2'),
+    'gastein': dict(ground='#86c257', kerb='#e6e3d8', edge='#a5a396', tar='#878b95', lane='#c9c4b0', grass='#7ab84e', roofs=['#8a6a54', '#a07658', '#74675e', '#97604a', '#b0875f'], walls=['#f3ead6', '#a8754a', '#8a5a38'], park=0, high=(3.4, 5.2), trees=[0], shore='#a9adb0', water='#3aada2'),
 }
 ALPINE = {'gastein': 0.2}        # mountains instead of more city; how fast they fade compared with the city
 SHORE, WATER = '#d8cba6', '#38c0f0'
@@ -686,6 +686,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         c_, s_ = math.cos(q['ry']), math.sin(q['ry']); a, b = q['w'] / 2 + m, q['d'] / 2 + m; ink.polygon(shape([(q['x'] + i * a * c_ + j * b * s_, 0, q['z'] - i * a * s_ + j * b * c_) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]), fill=1)
     for k in range(6):                          # the falls, their pool and the stream to the river
         for t in np.fromfile(f'tools/raw/{city}/falls_{k}.bin', np.float32)[1:].reshape(-1, 3, 9): ink.polygon(shape(t), fill=1, outline=1)
+    for q in D['traffic']['paths']: ink.line(shape([(p[0], 0, p[1]) for p in q['pts']]), fill=1, width=14)      # the streets, up to where they are laid again
     no = taken_ | (np.array(full).T > 0) | (np.array(lawn_).T == 0); gr = D['grid']; ok_ = np.fromfile(f'data/{city}_walk.bin', np.uint8)[:gr['W'] * gr['H']].reshape(gr['H'], gr['W'])
     for j, i in np.argwhere(ok_ > 0): no[int((gr['X0'] + i * gr['S'] - ox) * 2), int((gr['Z0'] + j * gr['S'] - oz) * 2)] = True
     for x, z in trod.tolist():
@@ -785,12 +786,14 @@ def build(city):
     busy = Image.new('L', (OUT, OUT)); ink = ImageDraw.Draw(busy); px = lambda x, z: ((x + HALF) / 2 / HALF * OUT, (z + HALF) / 2 / HALF * OUT)
     inside = lambda x, z, more=0: any(max(in_place(q, x, z)) < more for q in places)
     for f in glob.glob(raw + 'static*.bin'):
-        v = np.fromfile(f, np.float32)[1:].reshape(-1, 3, 9); what = np.ones(len(v), np.uint8); lo, hi = v[:, :, 1].min(1), v[:, :, 1].max(1); mid = v[:, :, :3].mean(1); land = abs(v[:, :, 0]).max() > 250 and not inside(*mid[abs(mid[:, 0]).argmax()][[0, 2]], 200) if city == 'rome' else abs(v[:, :, 0]).max() > 250
+        v = np.fromfile(f, np.float32)[1:].reshape(-1, 3, 9); what = np.ones(len(v), np.uint8); lo, hi = v[:, :, 1].min(1), v[:, :, 1].max(1); mid = v[:, :, :3].mean(1)
+        if os.path.exists(f[:-4] + '.gone'): i = np.fromfile(f[:-4] + '.gone', np.int32); what[i] = 0; v[i] = v[i][:, :1]; v[i, :, 1] = -9; hi[i] = lo[i] = -9; mid[i] = 0      # made room for houses (tools/plots.py)
+        land = abs(v[:, :, 0]).max() > 250 and not inside(*mid[abs(mid[:, 0]).argmax()][[0, 2]], 200) if city == 'rome' else abs(v[:, :, 0]).max() > 250
         near = np.array([dist(x, z) for x, z in mid[:, [0, 2]]])
         if land:
             c = v[:, 0, 3:6]; road = (lo > 0.06) & (hi < 0.2) & (wild | ~((c[:, 1] > c[:, 0] * 1.05) & (c[:, 1] > c[:, 2] * 1.4)))
-            if not wild:                            # the roads between the last junction and the border are laid again further down, with the pavements of the town
-                w = np.array([p for q in exits for p in q]); what[road & (np.array([np.hypot(w[:, 0] - a, w[:, 1] - b).min() for a, b in mid[:, [0, 2]]]) < 5)] = 0
+            # the roads between the last junction and the border are laid again further down, with the pavements of the town
+            w = np.array([p for q in exits for p in q]); what[road & (np.array([np.hypot(w[:, 0] - a, w[:, 1] - b).min() for a, b in mid[:, [0, 2]]]) < 5)] = 0
             country = ~road & (hi > (-0.05 if wild else -0.9)) & ((c[:, 1] > c[:, 0] * 1.05) & (c[:, 1] > c[:, 2] * 1.4) | (city == 'cairo') & (c[:, 2] < c[:, 0] * 0.66) | (near > -14))
             what[country] = 2; solid = road
             for t in v[country]:
@@ -816,7 +819,10 @@ def build(city):
             for t in v[lawn]: green.polygon([px(p[0], p[2]) for p in t], fill=255)
         if land and wild: what[(near > -14) & ~((lo > 0.015) & (hi < 0.2)) & ((v[:, :, 1].min(1) < -0.03) | (abs(np.array([bed(a, b) for a, b in mid[:, [0, 2]]])) < 9))] = 0      # its rough river bed: the channel goes on below
         if land and not wild: what[(near > -PAD[city] - 0.5) & ~((lo > 0.015) & (hi < 0.2)) & (abs(np.array([[bed(p[0], p[2]) for p in t] for t in v])).min(1) < r['half'] + 2.5)] = 0      # the rough banks behind the town: the quays go on below
-        what.tofile(f[:-4] + '.what')
+        if land and wild:               # and all the way to the junction, or the edges of two roads show; the plants still see the old piece as street
+            w = np.array([p[:2] for q in D['traffic']['paths'] if str(q.get('b')).startswith('far') for p in q['pts']]); shown = what.copy()
+            shown[road & (np.array([np.hypot(w[:, 0] - a, w[:, 1] - b).min() for a, b in mid[:, [0, 2]]]) < 5)] = 0; shown.tofile(f[:-4] + '.what')
+        else: what.tofile(f[:-4] + '.what')
         for t in v[solid]:
             if max(dist(p[0], p[2]) for p in t) > -60: ink.polygon([px(p[0], p[2]) for p in t], fill=255)
     for a, b, w, h, c_, s_ in places: ink.polygon([px(a + u * w * c_ + v * h * s_, b - u * w * s_ + v * h * c_) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))], fill=255)
@@ -916,15 +922,15 @@ def build(city):
     if wild:                                                        # the walled channel of the town, at the same level
         # water, gravel and boulders as in the middle of town, all the way up and down the valley
         half_ = 3.7; first_ = len(g.v); q_ = random.Random(77); at_river = lambda z, o, y: (r['x'] + r['amp'] * math.sin((z + r['phase']) * r['freq']) + o, y, z)
-        for i, c in enumerate(('#2f9c93', '#3aada2', '#4fbfb2', '#4fbfb2', '#3aada2', '#2f9c93')): strip(river, (i / 3 - 1) * half_, ((i + 1) / 3 - 1) * half_, -0.9, rgb(c), -17)
+        for i, c in enumerate(('#2f9c93', '#3aada2', '#4fbfb2', '#4fbfb2', '#3aada2', '#2f9c93')): strip(river, (i / 3 - 1) * half_, ((i + 1) / 3 - 1) * half_, -0.86, rgb(c), -17)
         def wisp(z0, o, l, h, c):               # thin foam along the current
             P = lambda i, e: at_river(z0 + (i / 5 - 0.5) * l, o + math.sin(i * 0.8 + z0) * 0.12 + e * h * math.sin(math.pi * min(0.97, i / 5 + 0.03)), -0.76)
             for i in range(5): g.quad(P(i, -1), P(i + 1, -1), P(i + 1, 1), P(i, 1), rgb(c))
         outside_ = lambda z, a=2: a < dist(at_river(z, 0, 0)[0], z) < 200
-        for i in range(150):
+        for i in range(260):                    # as many as in town, otherwise the river changes at the border
             z = q_.uniform(-300, 300)
             if outside_(z): wisp(z, q_.uniform(-2.4, 2.4), q_.uniform(1.3, 3), q_.uniform(0.04, 0.09), q_.choice(('#8fdcd2', '#a6e6dd', '#7fd2c8')))
-        for i in range(first_, len(g.v)): p = g.v[i]; g.v[i] = (*p[:6], -0.05, *p[7:])      # it ripples
+        for i in range(first_, len(g.v)): p = g.v[i]; g.v[i] = (*p[:6], -0.05, 0.18, *p[8:])      # it ripples, and shines like the water in town
         for k in (-1, 1):
             strip(river, k * 5.3, k * 9.5, -0.05, rgb(S['ground']), -17)
             lip = lambda z: k * (4.05 + 0.3 * math.sin(z * 2.3 + k) + 0.25 * math.sin(z * 0.61)); inn = lambda z: k * (3.05 + 0.4 * math.sin(z * 0.55 + k * 2) + 0.25 * math.sin(z * 1.7 + k))
@@ -933,7 +939,7 @@ def build(city):
                 a, b = i, i + 1; g.quad(at_river(a, k * 6, -0.09), at_river(b, k * 6, -0.09), at_river(b, lip(b), -0.3), at_river(a, lip(a), -0.3), rgb(q_.choice(('#7fb755', '#7db553'))))
                 g.quad(at_river(a, lip(a), -0.3), at_river(b, lip(b), -0.3), at_river(b, inn(b), -1.1), at_river(a, inn(a), -1.1), rgb(q_.choice(('#b8b5aa', '#aaa79c', '#c4c1b5', '#9d9b93'))))
                 if q_.random() < 0.5 and outside_(i, 3): boulder(g, at_river(i, k * q_.uniform(2.7, 4.0), -0.85 + q_.random() * 0.2), 0.2 + 0.75 * q_.random() ** 2, rgb(q_.choice(('#8f959d', '#7f8690', '#a1a7af', '#a8a69c'))), q_)
-            for i in range(26):                 # some lie in the water
+            for i in range(100):                # some lie in the water
                 z = q_.uniform(-200, 200)
                 if outside_(z, 3): o, s_ = k * q_.uniform(0.6, 2.3), q_.uniform(0.35, 0.75); boulder(g, at_river(z, o, -0.95), s_, rgb(q_.choice(('#8f959d', '#7f8690', '#a1a7af'))), q_); wisp(z - s_ * 0.9, o, s_ * 1.6, s_ * 0.6, '#e6f7f4')
     else:
@@ -956,7 +962,7 @@ def build(city):
             for o in (-0.7, 0.7): strip(line, t + o - 0.09, t + o + 0.09, 0.09, rgb('#6d6468'), 0.0)
     if wild:
         for pts in roads:
-            for k in (-1, 1): strip(pts, k * 2.88, k * 4.6, 0.06, rgb(S['ground']), 1, y1=-0.05); strip(pts, k * 4.6, k * 8.2, -0.05, rgb(S['ground']), 1, y1=-0.6)
+            for k in (-1, 1): strip(pts, k * 2.98, k * 4.6, 0.08, rgb(S['ground']), 1, y1=-0.05); strip(pts, k * 4.6, k * 8.2, -0.05, rgb(S['ground']), 1, y1=-0.6)
     for pts in ([] if wild else roads):          # pavements up to the avenue, and crossings where the two meet
         n = next(i for i, p in enumerate(pts) if dist(*p) > -0.5) + 1; first = pts[:n]
         strip(first, -ROAD[0], ROAD[0], 0.1, rgb(S['kerb'])); strip(first, -ROAD[1], ROAD[1], 0.112, rgb(S['edge'])); strip(first, -ROAD[2], ROAD[2], 0.124, rgb(S['tar']))
@@ -968,7 +974,9 @@ def build(city):
     for a, b in zip(avenue, avenue[1:] + avenue[:1]):      # the side that looks out of town is a wide walk with trees
         if min(abs(bed(*a)), abs(bed(*b))) > 12: strip([a, b], *sorted((4.0 * out_, 6.1 * out_)), 0.06, rgb(S['kerb']))
     for pts in roads:
-        strip(pts, -2.9, 2.9, 0.07, rgb(S['kerb']), -0.5); strip(pts, -2, 2, 0.124, rgb(S['tar']), -0.5); along(pts, 6.6, keep); along(pts, 4.5, crossing)
+        if wild: [strip([(2 * pts[0][0] - pts[1][0], 2 * pts[0][1] - pts[1][1])] + pts, -w, w, y, rgb(S[c]), -60) for w, y, c in ((ROAD[0], 0.09, 'kerb'), (ROAD[1], 0.1, 'edge'), (ROAD[2], 0.112, 'tar'))]      # the pavements of the town go on
+        else: strip(pts, -2.9, 2.9, 0.07, rgb(S['kerb']), -0.5); strip(pts, -2, 2, 0.124, rgb(S['tar']), -0.5)
+        along(pts, 6.6, keep); along(pts, 4.5, crossing)
         for i in range(0, len(pts) - 1, 3): strip(pts[i:i + 2], -0.07, 0.07, 0.14, rgb('#fff3d6'), 7.5)
     bend = lambda x, z: (x + 13 * math.sin(z * 0.021 + 1) + 7 * math.sin(z * 0.053 + x * 0.02), z + 14 * math.sin(x * 0.019 + 2) + 6 * math.sin(x * 0.047 - z * 0.017))
     # cut again and again, never in the middle, until the pieces are the size of a block: no two quarters look alike

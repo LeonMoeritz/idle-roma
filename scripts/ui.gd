@@ -669,7 +669,7 @@ func render() -> void:
 	sb.add_theme_stylebox_override("scroll", rail)
 	for q in [["grabber", "#d9bd8c"], ["grabber_highlight", "#cfae78"], ["grabber_pressed", "#c29d62"]]: sb.add_theme_stylebox_override(q[0], style(Color(q[1]), 3))
 	sb.scrolling.connect(func(): sheet_pos = sb.value; sheet_vel = 0.0; sheet_goal = -1.0)
-	var now := mode + land + tab
+	var now := mode + land + tab + page
 	if now != sheet_of:   # another panel starts at the top, the same one stays where it was
 		sheet_of = now
 		sheet_pos = 0.0
@@ -788,52 +788,96 @@ func _chip() -> Label:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
 
+## A line with a switch on its right.
+func _switch(t: String, on: bool, action: Callable) -> Button:
+	var knob := Control.new()
+	knob.custom_minimum_size = Vector2(46, 26)
+	knob.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	knob.draw.connect(func():
+		var c := Color("#5fae4a") if on else Color("#c9b48c")
+		for x: float in [13.0, 33.0]: knob.draw_circle(Vector2(x, 13), 13, c, true, -1, true)
+		knob.draw_rect(Rect2(13, 0, 20, 26), c)
+		knob.draw_circle(Vector2(33 if on else 13, 13), 10, Color.WHITE, true, -1, true))
+	return press(row(8, [wide(label(t, 16)), knob]), 48, SAND, SAND, action, 14, 14)
+
+## A line that leads somewhere or does something at once.
+func _go(t: String, action: Callable, sign := "›") -> Button:
+	var s := label(sign, 22, SOFT, head)
+	return press(row(8, [wide(label(t, 16)), s]), 48, SAND, SAND, action, 14, 14)
+
+func _group(t: String, kids: Array) -> Control:
+	var c := column(6, [])
+	if t: c.add_child(label(t, 17, RED2, head))
+	for k in kids: c.add_child(k)
+	return c
+
+var page := "game"         # which page of the settings is open: game or dev
+## The developer page is there while the game is being made: in Godot and on the test page, but not in the app of a store.
+func _dev() -> bool: return OS.is_debug_build() or OS.has_feature("web")
+
 func _p_settings() -> Control:
-	var help := label(Game.t("Drag to move, pinch to zoom, twist two fingers to turn the map." if DisplayServer.is_touchscreen_available() else "Drag to move, scroll to zoom. Turn the map with a right-click drag, or Q and E."), 14, SOFT)
-	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var tools := [help,
-		_line(Game.t("Tourist statistics"), func(): sound("tap"); show_panel("stats")),
-		label(Game.t("Language"), 14, SOFT),
-		_segments([["en", "English"], ["de", "Deutsch"]], Game.lang, func(v):
+	if not _dev(): return _settings_game()
+	return column(12, [_segments([["game", Game.t("Game")], ["dev", Game.t("Developer")]], page, func(v):
+		page = v
+		sure = false
+		sound("tap")
+		render()), _settings_dev() if page == "dev" else _settings_game()])
+
+func _settings_game() -> Control:
+	var last := _line(Game.t("Tap again to erase all progress" if sure else "Start over"), func():
+		if not sure:
+			sure = true
+			render()
+			return
+		Game.reset()
+		get_tree().reload_current_scene(), Color("#fbd6c9"))
+	return column(16, [
+		_group(Game.t("Language"), [_segments([["en", "English"], ["de", "Deutsch"]], Game.lang, func(v):
 			sound("tap")
-			Game.set_lang(v)),
-		_line(Game.t("Sound: off" if muted else "Sound: on"), func(): muted = not muted; Game.w.muted = muted; sound("tap"); render()),
-		_line(Game.t("Frame rate: shown" if show_fps else "Frame rate: hidden"), func(): show_fps = not show_fps; render()),
-		label(Game.t("Graphics (lower is faster)"), 14, SOFT),
-		_segments([["auto", Game.t("Automatic")], ["high", Game.t("High")], ["medium", Game.t("Medium")], ["low", Game.t("Low")]], Game.w.get("quality", "auto"), func(v):
+			Game.set_lang(v))]),
+		_group(Game.t("Sound"), [_switch(Game.t("Sounds"), not muted, func(): muted = not muted; Game.w.muted = muted; sound("tap"); render())]),
+		_group(Game.t("Graphics"), [_segments([["auto", Game.t("Automatic")], ["high", Game.t("High")], ["medium", Game.t("Medium")], ["low", Game.t("Low")]], Game.w.get("quality", "auto"), func(v):
 			main.quality.choose(v)
 			sound("tap")
-			render()),
-		_chip()]
-	if Game.testing(): tools.append(_line(Game.t("Traffic lights: on" if Game.has_project("signals") else "Traffic lights: off"), func(): main.switch_lights(); sound("tap"); render()))
-	if OS.is_debug_build(): tools.append_array([   # not in the version for players
-		label(Game.t("Prototype tools"), 19, RED2, head), label(Game.t("Look at both attractions at a given stage"), 14, SOFT),
-		_segments([["0", Game.t("Off")], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"]], str(main.preview), func(v):
+			render()), _wrap(Game.t("Lower runs faster and saves battery."))]),
+		_group(Game.t("Your city"), [_go(Game.t("Tourist statistics"), func(): sound("tap"); show_panel("stats"))]),
+		_group(Game.t("Controls"), [_wrap(Game.t("Drag to move, pinch to zoom, twist two fingers to turn the map." if DisplayServer.is_touchscreen_available() else "Drag to move, scroll to zoom. Turn the map with a right-click drag, or Q and E."), 14)]),
+		_group(Game.t("Progress"), [last])])
+
+func _settings_dev() -> Control:
+	var look := [_segments([["6", Game.t("Dawn")], ["12", Game.t("Noon")], ["18.3", Game.t("Sunset")], ["21", Game.t("Evening")], ["1", Game.t("Night")]], "", func(v):
+		Game.day = float(v) * 30
+		sound("tap"))]
+	if Game.has_seasons():
+		var names := []
+		for i in 4: names.append([str(i), Game.t(Game.SEASONS[i])])
+		look.append(_segments(names, str(int(Game.year)), func(v):
+			Game.year = int(v) + 0.02
+			sound("tap")
+			render()))
+	var streets := []
+	if Game.testing(): streets.append(_switch(Game.t("Traffic lights"), Game.has_project("signals"), func(): main.switch_lights(); sound("tap"); render()))
+	if Game.files() == "gastein": streets.append(_go(Game.t("Send the racing cyclists"), func():
+		main.traffic.send_racers()
+		sound("tap"), "+"))
+	var kids := [_group(Game.t("Speed"), [_switch(Game.t("Show frame rate"), show_fps, func(): show_fps = not show_fps; sound("tap"); render()), _chip()]),
+		_group(Game.t("Time and season" if Game.has_seasons() else "Time of day"), look),
+		_group(Game.t("Show all sights at a stage"), [_segments([["0", Game.t("Off")], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"]], str(main.preview), func(v):
 			main.set_preview(int(v))
-			render()),
-		label(Game.t("Time of day"), 14, SOFT),
-		_segments([["6", Game.t("Dawn")], ["12", Game.t("Noon")], ["18.3", Game.t("Sunset")], ["21", Game.t("Evening")], ["1", Game.t("Night")]], "", func(v):
-			Game.day = float(v) * 30
-			sound("tap")),
-		_line(Game.t("Add an hour of income"), func():
+			render())])]
+	if not streets.is_empty(): kids.append(_group(Game.t("Streets"), streets))
+	kids.append(_group(Game.t("Cheats"), [
+		_go(Game.t("Add an hour of income"), func():
 			Game.earn(maxf(1000, Game.income_in(Game.city) * 3600))
-			sound("coin")),
-		_line(Game.t("Add 50 gems"), func():
+			sound("coin"), "+"),
+		_go(Game.t("Add 50 gems"), func():
 			Game.w.gems += 50
-			sound("vip")),
-		_line(Game.t("Every city is open" if Game.w.openAll else "Open every city"), func():
-			Game.w.openAll = true
+			sound("vip"), "+"),
+		_switch(Game.t("Every city is open"), Game.w.openAll, func():
+			Game.w.openAll = not Game.w.openAll
 			sound("vip")
-			render())])
-	tools.append(
-		_line(Game.t("Tap again to erase all progress" if sure else "Start over"), func():
-			if not sure:
-				sure = true
-				render()
-				return
-			Game.reset()
-			get_tree().reload_current_scene(), Color("#fbd6c9")))
-	return column(8, tools)
+			render())]))
+	return column(16, kids)
 
 func _p_list() -> Control:
 	var rows := column(8, [])
@@ -1230,6 +1274,8 @@ func _refresh_sheet() -> void:
 # ---- the world ----
 var world_box: Control
 var pin_tags := {}
+var dots: Control         # the cities on the globe
+var dot_at := {}          # city -> [where on screen, how solid]
 var cards := {}
 var card := {}             # the city that was tapped on the globe
 var city_list := false     # the list of cities is open
@@ -1338,12 +1384,11 @@ func _style_pin_tag(c: String) -> void:
 	var open := Game.is_open_city(c)
 	pt.small.visible = sel
 	pt.name.add_theme_font_size_override("font_size", 13 if sel else 12)
-	var st := style(NIGHT, 12, 9 if sel else 8, 3 if sel else 2)
-	if sel:
-		st.border_color = GOLD
-		st.set_border_width_all(2)
+	var st := style(NIGHT if sel else Color.TRANSPARENT, 10, 9 if sel else 5, 3 if sel else 4)   # only the chosen city has a frame, the others are plain names
 	pt.node.add_theme_stylebox_override("panel", st)
-	pt.node.modulate.a = 1.0 if (open or sel) else 0.78
+	pt.name.add_theme_constant_override("outline_size", 0 if sel else 5)
+	pt.name.add_theme_color_override("font_outline_color", Color(0.1, 0.16, 0.28, 0.75))
+	pt.alpha = 1.0 if open or sel else 0.85
 	if sel: pt.node.move_to_front()
 
 func open_world() -> void:
@@ -1360,6 +1405,11 @@ func open_world() -> void:
 	w.stars = label("", 21, Color.WHITE, head)
 	w.how = panel(NIGHT, 16, 12, 3, [row(5, [icon("star", 24), w.stars])])
 	world_box.add_child(w.how)
+	dots = Control.new()
+	dots.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dots.draw.connect(_draw_dots)
+	world_box.add_child(dots)
 	pin_tags = {}
 	cards = {}
 	var order: Array = Game.cities.keys()
@@ -1377,7 +1427,7 @@ func open_world() -> void:
 		tb.pressed.connect(pick.bind(c))
 		tag.add_child(tb)
 		world_box.add_child(tag)
-		pin_tags[c] = {"node": tag, "name": name, "small": small}
+		pin_tags[c] = {"node": tag, "name": name, "small": small, "side": 0, "alpha": 1.0}
 		# its line in the list: a tap turns the globe there, the button flies there at once
 		var title_l := label(Game.city_name(c), 18, INK, head)
 		var info := label("", 12, SOFT)
@@ -1515,35 +1565,54 @@ func _world_frame() -> void:
 	var hb: float = w.top.position.y + w.top.size.y
 	main.globe.lift = s.y / 2 - (hb + (foot if wide_screen else y)) / 2
 	main.globe.band = (foot if wide_screen else y) - hb - 12
-	# project visible tags and push overlapping tags apart
-	var shown: Array = []
+	# every city is a dot; its name stands beside it, on the first side where nothing is in the way
+	dot_at = {}
+	var top: float = (hb if wide_screen else how.position.y + how.size.y) + 4
 	for c in pin_tags:
-		var t: Control = pin_tags[c].node
 		var p: Array = main.globe.spot(c)
-		t.visible = p[1] and not city_list and not main.flying and p[0].y > hb + 16 and p[0].y < y
-		if not t.visible: continue
+		var solid := smoothstep(Globe.FRONT, Globe.FRONT + 0.15, p[1]) if not city_list and not main.flying else 0.0
+		if solid > 0 and p[0].y > top + 8 and p[0].y < y - 8: dot_at[c] = [p[0], solid]
+		else: pin_tags[c].node.visible = false
+	dots.queue_redraw()
+	var room := Rect2(maxf(6.0, a.position.x), top, minf(s.x - 6.0, a.end.x) - maxf(6.0, a.position.x), y - 6 - top)
+	var order: Array = dot_at.keys()
+	order.sort_custom(func(u, v): return u == main.globe.sel and v != main.globe.sel)   # the chosen one first
+	var full: Array[Rect2] = []
+	for c in order: full.append(Rect2(dot_at[c][0], Vector2.ZERO).grow(9))
+	for i in order.size():
+		var tag: Dictionary = pin_tags[order[i]]
+		var t: Control = tag.node
+		var p: Vector2 = dot_at[order[i]][0]
+		t.visible = true
+		t.modulate.a = dot_at[order[i]][1] * tag.alpha
 		t.reset_size()
-		shown.append({"c": c, "node": t, "pos": Vector2(p[0].x - t.size.x / 2, p[0].y - t.size.y), "size": t.size, "sel": c == main.globe.sel})
-	var gap := 6.0
-	var lo := Vector2(maxf(6.0, a.position.x), (w.top.position.y + w.top.size.y if wide_screen else how.position.y + how.size.y) + 4)
-	var hi := Vector2(minf(s.x - 6.0, a.end.x), y - 6)
-	for _pass in 6:
-		shown.sort_custom(func(u, v): return u.pos.y < v.pos.y)
-		for u in shown: u.pos = u.pos.clamp(lo, (hi - u.size).max(lo))
-		for i in shown.size():
-			var u: Dictionary = shown[i]
-			for j in range(i + 1, shown.size()):
-				var v: Dictionary = shown[j]
-				var ru := Rect2(u.pos, u.size).grow(gap * 0.5)
-				var rv := Rect2(v.pos, v.size).grow(gap * 0.5)
-				if not ru.intersects(rv): continue
-				var oy := minf(ru.end.y, rv.end.y) - maxf(ru.position.y, rv.position.y)
-				if u.sel and not v.sel: v.pos.y += oy
-				elif v.sel and not u.sel: u.pos.y -= oy
-				else:
-					u.pos.y -= oy * 0.5
-					v.pos.y += oy * 0.5
-	for item in shown: item.node.position = item.pos.round()
+		var best := INF
+		var was: int = tag.side
+		for k in 4:
+			var side := (was + k) % 4       # where it was before comes first, so names do not jump about
+			var r := Rect2(p + [Vector2(11, -t.size.y / 2), Vector2(-11 - t.size.x, -t.size.y / 2), Vector2(-t.size.x / 2, -11 - t.size.y), Vector2(-t.size.x / 2, 11)][side], t.size)
+			var bad := r.get_area() - r.intersection(room).get_area()
+			for j in full.size(): if j != i: bad += r.intersection(full[j]).get_area()
+			if bad < best - 1.0:
+				best = bad
+				tag.side = side
+				t.position = r.position
+			if best < 1.0: break
+		full.append(Rect2(t.position, t.size))
+
+## Gold: open, pale: still locked, with a slow ring: where you are.
+func _draw_dots() -> void:
+	for c in dot_at:
+		var p: Vector2 = dot_at[c][0]
+		var a: float = dot_at[c][1]
+		var open := Game.is_open_city(c)
+		var r := (7.0 if c == main.globe.sel else 5.0) if open else (6.0 if c == main.globe.sel else 4.0)
+		if c == Game.city:
+			var u := fmod(main.globe.clock * 0.45, 1.0)
+			dots.draw_circle(p, r + 3 + u * 11, Color(1, 0.85, 0.4, 0.45 * (1 - u) * a), true, -1, true)
+		dots.draw_circle(p + Vector2(0, 1.5), r + 2.5, Color(0.08, 0.1, 0.2, 0.35 * a), true, -1, true)
+		dots.draw_circle(p, r + 2, Color(1, 0.98, 0.93, a * (1.0 if open else 0.75)), true, -1, true)
+		dots.draw_circle(p, r, Color(GOLD if open else Color("#7d8aa3"), a), true, -1, true)
 
 # ---- the curtain while a city is built ----
 ## Drawn over everything and kept by Game, so it stays up while the scene is rebuilt. Returns the line for earnings.

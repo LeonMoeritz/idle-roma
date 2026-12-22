@@ -171,12 +171,11 @@ async function exportShared() {
   if (!Globe.scene) Globe.build(); const B = Globe.ball; B.updateMatrixWorld(true);
   await mesh('globe', [[B.children[0].geometry, null]]); await mesh('globe_hills', [[B.children[1].geometry, null]]); await mesh('globe_plane', [[Globe.plane.geometry, null]]);
   for (let i = 0; i < 3; i++) await mesh('globe_puff' + i, [[Globe.puffs[i].geometry, null]]);
-  const pins = {}; for (const p of Globe.pins) { const [m, b] = p.o.children; m.updateMatrix(); await mesh('pin_' + p.c.id, [[m.geometry, m.matrix], [b.geometry, null]]); p.o.updateMatrix(); pins[p.c.id] = { at: Array.from(p.o.matrix.elements, r3), h: r3(p.h) }; }
   /* ---- icons ---- */
   for (const k in ICONS) { const box = k === 'cash' ? 'width="192" height="160" viewBox="0 4 48 40"' : 'width="162" height="162" viewBox="-3 -3 54 54"', strip = (s) => s.replace(/^<svg[^>]*>/, `<svg xmlns="http://www.w3.org/2000/svg" ${box}>`); await send(`icons/${k}.svg`, strip(icon(k, 1))); await send(`icons/${k}_s.svg`, strip(icon(k))); }
   /* ---- the rules ---- */
   const hex = X.hex, D = {
-    cities: CITIES.map((c) => c.id), cars, look: { SKIN, HAIR, SHIRT, PANTS }, globe: { R: Globe.R, pins, puffs: Globe.puffs.map((m) => m.userData) },
+    cities: CITIES.map((c) => c.id), cars, look: { SKIN, HAIR, SHIRT, PANTS }, globe: { R: Globe.R, puffs: Globe.puffs.map((m) => m.userData) },
     sky: SKY.map((k) => ({ h: k.h, sun: hex(k.sun), p: k.p, up: hex(k.up), down: hex(k.down), q: k.q, haze: hex(k.haze), m: k.m, n: k.n })), windows: WINDOWS, busy: BUSY, day: DAY,
     stageLevels: STAGE_LEVELS, stageMult: STAGE_MULT, lateStep: LATE_STEP, group: GROUP, starBonus: STAR_BONUS, festa: FESTA, offline: OFFLINE, queue: QUEUE_LINES,
     services: SERVICES, service: { max: SERVICE.max, growth: SERVICE.growth, looks: SERVICE.looks, gems: Array.from({ length: SERVICE.max + 1 }, (_, i) => SERVICE.gems(i)) },

@@ -42,7 +42,11 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - Every tourist is one object from arriving (car, train, plane, on foot) over a list of sights to leaving the same day. Tourists wear hats, packs and cameras, locals plain clothes and shopping bags (parts of `models/person.res`, `exportPerson()` in export.js). A tap on somebody tells who it is.
 - Pictures: `open=1` opens all sights, `lines=N` the level of the lines, `transit=N` the stations.
 - Goals: `data.city.goals` first, then `MORE_GOALS` in game.gd, which are the same in every city and are saved under `EXTRA + i`.
-- Prototype tools in the settings are only there in debug builds.
+- The settings have two pages, Game and Developer. The developer page is there in Godot and on the web page, not in the app of a store (`_dev()` in ui.gd).
+
+## Speed on the web (OpenGL mode)
+- What moves says "from here to there in so many milliseconds" about ten times a second (scripts/glide.gd); the shader or `Glide.pose()` fills in the frames between. Anything new that rides or walks should do the same.
+- While the camera stands still, houses and streets are one picture with depth (scripts/plate.gd). Whatever stands still in a city needs `Plate.still(node)`, and `sunlight.stale = true` when it changes. Swaying or rippling triangles (UV.x not 0) are cut out for it by tools/live_parts.gd; the deployment runs that, and without it the game does it by itself, only slower.
 
 ## Ground, outer houses
 - Downtown is paved from wall to wall (`paved` in world.js) except in Bad Gastein; trees stand in small round lawns, the park has a lawn of its own. Loose grass between the streets looked like a mistake.
@@ -50,6 +54,9 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - Lamps keep 3 m from traffic lights and never stand in the river. The quays go on from the edge of town to the avenue (tools/outskirts.py), otherwise the rough banks of the open country show.
 - The edge of town (tools/outskirts.py): the ring avenue is a boulevard with lamps, trees on its outer walk and crossings where the streets out of town meet it. Streets up to it have the widths and colours of the town (`ROAD`, `tar`, `edge` in `STYLE`; keep them equal to tools/web/js). Houses close to it take the roof colours of the town (`near`). The haze starts 8 to 16 m behind the border, not at it, otherwise the colours jump from one side of the avenue to the other.
 - No lines in the paving: the user took them for shadows. Only the squares around the sights stay.
+- Bad Gastein: `infill()` in tools/plots.py fills open meadow in the town with houses and cafes (`MORE`), streets and railway first; flower beds and bushes make room as a whole (`static*.gone`). Outside, the river and the pavements must match those in town (colours, glow, number of rocks).
+- Racing cyclists (scripts/racers.gd): one vehicle for the traffic, so they keep to every rule; three riders on the lane behind each other. By daylight only.
+- The globe shows cities as dots at their real place, drawn by ui.gd; no models.
 
 ## Rome's layout
 - tools/web/js/rome.js romePlan(): the real map, much simplified. North is up. S-shaped Tiber, Vatican and Castel Sant'Angelo west, Piazza Venezia in the middle, Forum beside the Colosseum, Circus Maximus south, Termini east, airport south-west.
