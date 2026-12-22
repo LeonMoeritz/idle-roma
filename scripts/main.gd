@@ -69,6 +69,7 @@ func _ready() -> void:
 	set_process(false)               # nothing moves before everything is there
 	set_process_unhandled_input(false)
 	quality.set_process(false)
+	LivePart.forget()
 	var pictures := false
 	for a in OS.get_cmdline_user_args(): if a.begins_with("shot="): pictures = true
 	for a in OS.get_cmdline_user_args(): if a.begins_with("of="): Game._add_test_city(a.substr(3))   # the test city as a copy of another one
