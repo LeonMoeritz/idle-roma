@@ -29,6 +29,7 @@ var env := Environment.new()
 var eye := Camera3D.new()
 var mat := ShaderMaterial.new()
 var night := Night.new()
+var quality := Quality.new()
 var people := People.new()
 var traffic := Traffic.new()
 var signals := Signals.new()
@@ -79,7 +80,7 @@ func _ready() -> void:
 	eye.projection = Camera3D.PROJECTION_FRUSTUM
 	add_child(eye)
 	_build_town()
-	for n in [night, people, traffic, signals, fx, extras, mood, transit, parking, globe]: add_child(n)
+	for n in [night, people, traffic, signals, fx, extras, mood, transit, parking, globe, quality]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	mood.setup(mat)
@@ -100,6 +101,7 @@ func _ready() -> void:
 	people.rose_bought.connect(_on_rose)
 	people.blocked = func(x: float, z: float) -> bool: return parking.blocked(x, z) or transit.shut(x, z)
 	_read_args()
+	quality.setup(sun, shot.is_empty())
 	people.setup()
 	signals.setup()
 	traffic.setup()
@@ -377,7 +379,7 @@ func look(x: float, z: float, dist: float) -> void:
 func open_world() -> void:
 	if globe.on: return
 	touches.clear()
-	sun.shadow_enabled = false
+	quality.cover(true)   # no shadows on the globe
 	globe.show_globe(Game.city)
 
 func close_world() -> void:
@@ -385,7 +387,7 @@ func close_world() -> void:
 	touches.clear()
 	globe.hide_globe()
 	eye.current = true
-	sun.shadow_enabled = true
+	quality.cover(false)   # shadows again, if the device can afford them
 
 ## Fly over the globe, draw the curtain, and build the other city behind it.
 func travel(c: String) -> void:

@@ -28,6 +28,8 @@ var key := ""
 var buy := "1"
 var every := 0.0
 var sure := false
+var chip := Quality.chip()
+var no_card := Quality.no_card(chip)
 var show_fps := true    # frame rate top left; can be hidden in the settings
 var fps_n := 0
 var fps_t := 0.0
@@ -697,6 +699,13 @@ func _segments(list: Array, on: String, pick: Callable) -> Control:
 
 func _line(t: String, action: Callable, color := Color("#f6dfb4")) -> Button: return press(label(t, 15), 46, color, color, action)
 
+## Which graphics chip draws the city, and what to do if there is none at work.
+func _chip() -> Label:
+	var l := label(Game.t("Graphics chip: %s") % chip, 13, RED2 if no_card else SOFT)
+	if no_card: l.text += "\n" + Game.t("Your graphics card is not in use. Turn on hardware acceleration in the settings of the browser and restart it.")
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
 func _p_settings() -> Control:
 	var help := label(Game.t("Drag to move, pinch to zoom, twist two fingers to turn the map." if DisplayServer.is_touchscreen_available() else "Drag to move, scroll to zoom. Turn the map with a right-click drag, or Q and E."), 14, SOFT)
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -708,11 +717,12 @@ func _p_settings() -> Control:
 			Game.set_lang(v)),
 		_line(Game.t("Sound: off" if muted else "Sound: on"), func(): muted = not muted; Game.w.muted = muted; sound("tap"); render()),
 		_line(Game.t("Frame rate: shown" if show_fps else "Frame rate: hidden"), func(): show_fps = not show_fps; render()),
-		label(Game.t("Sharpness of the city (lower is faster)"), 14, SOFT),
-		_segments([["1", Game.t("Full")], ["0.75", "75%"], ["0.5", "50%"]], str(get_viewport().scaling_3d_scale).trim_suffix(".0"), func(v):
-			get_viewport().scaling_3d_scale = float(v)
+		label(Game.t("Graphics (lower is faster)"), 14, SOFT),
+		_segments([["auto", Game.t("Automatic")], ["high", Game.t("High")], ["medium", Game.t("Medium")], ["low", Game.t("Low")]], Game.w.get("quality", "auto"), func(v):
+			main.quality.choose(v)
 			sound("tap")
 			render()),
+		_chip(),
 		label(Game.t("Prototype tools"), 19, RED2, head), label(Game.t("Look at both attractions at a given stage"), 14, SOFT),
 		_segments([["0", Game.t("Off")], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"]], str(main.preview), func(v):
 			main.set_preview(int(v))
@@ -1492,6 +1502,6 @@ func _process(_dt: float) -> void:
 	if fps_t == 0.0: fps_t = now
 	if now - fps_t < 0.5: return
 	var ms := (now - fps_t) * 1000.0 / fps_n
-	w.fps_l.text = "%d FPS · %.1f ms" % [roundi(1000.0 / ms), ms]
+	w.fps_l.text = "%d FPS · %.1f ms" % [roundi(1000.0 / ms), ms] + ("\n" + Game.t("no graphics card in use") if no_card and OS.has_feature("web") else "")
 	fps_n = 0
 	fps_t = now
