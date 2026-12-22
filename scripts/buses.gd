@@ -4,6 +4,8 @@ class_name Buses extends RefCounted
 
 const ROOM := 5                                  # people at a stop
 const SIDE := [0.0, 0.75, -0.75, 1.4, -1.4]      # where they stand, along the kerb
+const INSIDE := 1.03                             # in the test city under the roof of the shelter, so far behind that: the pavement in front stays free
+const SEATS := [0.0, 0.66, -0.66, 1.3, -1.3]
 
 class Stop:
 	var id := ""
@@ -110,6 +112,15 @@ func ready(s: Stop) -> bool:
 ## Somebody would like to take the bus: returns the spot to stand on, or INF when the stop is full.
 func join(s: Stop, p: People.Person) -> Vector4:
 	if s.waiting.size() >= ROOM: return Vector4.INF
+	if people.crowd:
+		var in_ := (s.stand - s.door).normalized() * INSIDE
+		for o in SEATS:
+			var at: Vector2 = s.stand + s.along * o + in_
+			if s.waiting.any(func(q): return Vector2(q.path[-1].x, q.path[-1].z).distance_to(at) < 0.5): continue
+			s.waiting.append(p)
+			p.stop = s
+			return Vector4(at.x, 0.12, at.y, 0)
+		return Vector4.INF
 	for o in SIDE:
 		var at: Vector2 = s.stand + s.along * o
 		var c := people.cell(at.x, at.y)

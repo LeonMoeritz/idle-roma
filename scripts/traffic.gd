@@ -22,6 +22,7 @@ class Way:
 	var from: Way
 	var to: Way
 	var bend := 0.0
+	var stand := 0.0         # half the length of the longest car that can wait in the short street behind this turn without being in anybody's way
 	var clash := {}          # turns in the way of this one -> where on them a car is past it, INF: only when it has left the junction
 	var circle := -1         # which roundabout it is part of
 	var first: Array[Way] = []   # turns that have right of way over this one ...
@@ -103,6 +104,7 @@ class Zebra:
 enum {FREE, WAIT, CLASH, ROOM, YIELD}   # WAIT ends by itself: lights, people, barriers. YIELD: somebody has right of way
 const FULL := 0.25         # how much of all lanes may be covered with cars; more wait outside the city
 const PATIENCE := 6.0    # seconds in front of a full street before looking for another way
+const CLEAR_OF := 1.4    # metres between the middles of two lanes, so that cars on them do not touch
 const LOST := 300.0      # a car that has not moved for so long is taken away: a safety net, it should never happen
 const TURN := 0.1        # seconds from one turn of a car to the next; the graphics card fills in the way between
 const RULES := 0.05      # ... and how often the crossings are looked at
@@ -213,6 +215,7 @@ func setup() -> void:
 	smart = roads.on
 	if smart:
 		_measure_crossings()
+		_measure_exits()
 		rim = 1.05
 		people.kerb_gap = 1.0      # not where cars cut the corner
 		if people.crowd: people.crowd.plan(ways)
@@ -754,6 +757,24 @@ func _measure_crossings() -> void:
 		z.mid = (a + b) / 2
 		for q in on[z]: q[1].append((at(q[0], q[1][1]) - z.mid).dot(z.across))
 
+## Behind some junctions the street is shorter than a car. Whoever waits at its end for the next junction still has their tail
+## in this one: how long may the car be, so that nobody else has to stop for it?
+func _measure_exits() -> void:
+	for w in ways:
+		if w.node == "" or w.to.ring or w.to.length > 5.0: continue
+		var free := 0.0      # everything from here on lies clear of the others
+		for o in into[w.node].reduce(func(all, f): return all + f.turns, []):
+			if o == w or o.to == w.to: continue
+			for i in ceili(w.length / 0.1):
+				var p := at(w, i * 0.1)
+				if i * 0.1 <= free: continue
+				for j in ceili(o.length / 0.2) + 1:
+					if p.distance_squared_to(at(o, minf(j * 0.2, o.length))) < CLEAR_OF * CLEAR_OF:
+						free = i * 0.1
+						break
+		for i in w.clash: if ways[i].to != w.to and w.clash[i] != INF: free = maxf(free, w.clash[i])
+		w.stand = (w.length + w.to.length - free - 0.3) / 2
+
 ## Does this car have to let somebody cross (§ 26)? Only who is in its lane or will be by the time it is past:
 ## not who has left its lane behind, nor who has only just set foot on the far side.
 func _in_way(z: Zebra, k: Array, c: Car, near := 1.0) -> bool:
@@ -973,7 +994,7 @@ func may_enter(c: Car, t: Way) -> bool:
 		if o: return _no(c, YIELD, o)
 	# a street too short to wait in: only go when the way through the junction behind it is free as well
 	var on := next(c, 3)
-	if short and on and on.node != "" and on != t and not may_enter(c, on): return false
+	if short and c.half > t.stand and on and on.node != "" and on != t and not may_enter(c, on): return false
 	h.append([c, t])
 	c.held.append(t.node)
 	t.to.fed_by = t.from

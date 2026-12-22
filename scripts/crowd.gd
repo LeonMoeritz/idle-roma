@@ -7,6 +7,10 @@ const NEAR := 0.62            # metres from middle to middle: closer than that, 
 const BEHIND := 0.9           # that much room to whoever walks in front
 const CARE := 150.0           # people further from the camera are too small for anybody to see whether they touch
 const SEE := 1.5              # so far ahead somebody looks
+const FAR := 7.0              # ... and so far when it comes to people who stand in the way: one way round all of them
+const STEP := 0.15            # they look for room beside their way in such steps ...
+const WAYS := 16              # ... and so many of them to either side
+const LOOK := 0.5             # seconds between two such looks
 const PATIENCE := 0.8         # seconds of standing in each other's way until they squeeze past ...
 const SQUEEZE := 0.5          # ... and so long that takes
 
@@ -295,6 +299,129 @@ func step(p: People.Person, fx: float, fz: float, mv: float, dt: float, to := Ve
 		p.jam += dt
 		if p.jam > PATIENCE: p.jam = -SQUEEZE
 	return mv * pace
+
+## Does a crowd stand in the way, at a bus stop, a kerb, a cart? Then they go round all of it, in one bend that begins in
+## time and never leaves the pavement. True if they have a new way.
+func go_round(p: People.Person) -> bool:
+	# the way ahead, a point every half metre, up to the next crossing: whoever waits there gets out of the way in time
+	var line := PackedVector2Array([Vector2(p.pos.x, p.pos.z)])
+	var legs := PackedInt32Array([p.leg])
+	var at := line[0]
+	var low := at
+	var high := at
+	var leg := p.leg
+	var mine := 0
+	while line.size() * 0.5 <= FAR and leg < p.path.size():
+		var to := Vector2(p.path[leg].x, p.path[leg].z)
+		var d := at.distance_to(to)
+		if d < 0.5:
+			if p.path[leg].w > 0.5: break
+			leg += 1
+			if d > 0.01 and leg < p.path.size():      # on round the corner, so that the points stay half a metre apart
+				var n := Vector2(p.path[leg].x, p.path[leg].z)
+				at = to.move_toward(n, 0.5 - d)
+			else: continue
+		else: at = at.move_toward(to, 0.5)
+		var c := people.cell(at.x, at.y)
+		if c < 0: break
+		if people.zeb[c]:
+			mine = people.zeb[c]
+			break
+		line.append(at)
+		legs.append(leg)
+		low = low.min(at)
+		high = high.max(at)
+	var n := line.size()
+	if n < 5: return false
+	# who stands near it: how far along, how far to the right
+	var those := PackedVector2Array()
+	var first := 1e9
+	for x in range(clampi(int((low.x - 1) * 0.5 + WIDE / 2.0), 0, WIDE - 1), clampi(int((high.x + 1) * 0.5 + WIDE / 2.0), 0, WIDE - 1) + 1):
+		for z in range(clampi(int((low.y - 1) * 0.5 + WIDE / 2.0), 0, WIDE - 1), clampi(int((high.y + 1) * 0.5 + WIDE / 2.0), 0, WIDE - 1) + 1):
+			var all = squares[x * WIDE + z]
+			if all == null: continue
+			for q: People.Person in all:
+				if q.moving or q == p or q.end and q.end.i == mine: continue
+				var o := Vector2(q.pos.x, q.pos.z)
+				var k := 0
+				var r := 1e9
+				for i in n:
+					var e := line[i].distance_squared_to(o)
+					if e < r: r = e; k = i
+				if r > 9: continue
+				var f := (line[mini(k + 1, n - 1)] - line[maxi(k - 1, 0)]).normalized()
+				var v := o - line[k]
+				var s := Vector2(k * 0.5 + v.dot(f), f.cross(v))
+				if s.x < 0.3: continue
+				those.append(s)
+				if absf(s.y) < NEAR - 0.04: first = minf(first, s.x)
+	if first > 1e8: return false
+	# all who stand close to one another are one crowd
+	var a := first
+	var b := first
+	var more := true
+	while more:
+		more = false
+		for s in those:
+			if absf(s.y) < 1.6 and s.x > a - 1.5 and s.x < b + 1.5 and (s.x < a or s.x > b):
+				a = minf(a, s.x)
+				b = maxf(b, s.x)
+				more = true
+	var i0 := maxi(1, floori((a - 0.7) * 2))
+	var i1 := ceili((b + 0.6) * 2)
+	if i1 > n - 2:
+		if first > 2 or n * 0.5 < FAR: return false       # they see its end later, or want to go there
+		i1 = n - 2
+	if i1 < i0: return false
+	# how far to the left and right is there pavement all along? 1: only where cars pass closely, 2: none
+	var bad := PackedByteArray()
+	bad.resize(WAYS * 2 + 1)
+	for i in range(i0, i1 + 1):
+		var r := (line[i + 1] - line[i - 1]).normalized().orthogonal() * -STEP
+		for side: int in [1, -1]:
+			for k in range(0 if side > 0 else 1, WAYS + 1):
+				var n_ := WAYS + k * side
+				if bad[n_] == 2: break
+				var c := people.cell(line[i].x + r.x * k * side, line[i].y + r.y * k * side)
+				if c < 0 or people.ok[c] == 0 or people.zeb[c]:
+					for m in range(k, WAYS + 1): bad[WAYS + m * side] = 2
+					break
+				if swept[c]: bad[n_] = 1
+	for how in 4:
+		var room := NEAR + 0.08 if how % 2 == 0 else NEAR - 0.1
+		for k in range(1, WAYS + 1):
+			for side: int in [1, -1]:
+				if bad[WAYS + k * side] > (1 if how > 1 else 0): continue
+				var o := side * k * STEP
+				var ok := true
+				for s in those:
+					if s.x > i0 * 0.5 - 0.5 and s.x < i1 * 0.5 + 0.5 and absf(s.y - o) < room:
+						ok = false
+						break
+				if not ok: continue
+				var bend := PackedVector4Array()
+				for i in range(i0, i1 + 1):
+					var v := line[i] + (line[i + 1] - line[i - 1]).normalized().orthogonal() * -o
+					if i > i0 and v.distance_squared_to(Vector2(bend[-1].x, bend[-1].z)) < 0.04: continue
+					bend.append(Vector4(v.x, 0.12, v.y, 0))
+				if not people.clear(line[0], Vector2(bend[0].x, bend[0].z)) or not people.clear(Vector2(bend[-1].x, bend[-1].z), line[i1 + 1]): continue
+				var on := legs[i1 + 1]
+				bend.append(Vector4(line[i1 + 1].x, 0.12, line[i1 + 1].y, 0))
+				var many := bend.size()
+				bend.append_array(p.path.slice(on))
+				if p.sway < People.STRAIGHT: p.sway = maxi(p.sway - on, 1) + many
+				p.path = bend
+				p.leg = 0
+				p.porch = 0
+				p.from = Vector3.INF
+				rounds += 1
+				return true
+	p.look_in = 1.0
+	no_way += 1
+	return false
+
+var rounds := 0              # how many went round a crowd, and how many found no way (for scripts/dev/simulation.gd)
+var no_way := 0
 
 ## May they step aside to there? Not onto the road.
 func _may(p: People.Person, x: float, z: float, to: Vector2) -> bool:

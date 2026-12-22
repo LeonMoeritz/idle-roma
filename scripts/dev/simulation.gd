@@ -9,7 +9,7 @@ var faults: Array[String] = []
 ## Runs the city without drawing it and counts everything that should not happen.
 func run(steps: int, until := Callable()) -> void:
 	var step := float(main.shot.get("step", "0.05"))   # seconds; step=0.0166 runs like a fast device
-	var r := {"trips": 0, "car hits car": 0, "car hits person": 0, "waiting > 40 s": 0, "in": 0, "left": 0, "on road": 0, "train hits": 0, "through a line": 0}
+	var r := {"trips": 0, "car hits car": 0, "car hits person": 0, "waiting > 40 s": 0, "in": 0, "left": 0, "on road": 0, "held_up": 0, "train hits": 0, "through a line": 0}
 	var was_at := {}
 	var cut := {}
 	var before := {}
@@ -22,7 +22,7 @@ func run(steps: int, until := Callable()) -> void:
 	main.camera.place(1.0)      # so that it is known what is in the picture
 	var start := Time.get_ticks_usec()
 	var busy := 0
-	var touch := [0, 0]      # pairs of people who stand or walk inside each other, added up over all looks
+	var touch := [0, 0, 0]      # pairs of people who stand or walk inside each other, added up over all looks
 	var part := [0, 0, 0]
 	for i in steps:
 		if until.is_valid() and until.call(): break
@@ -89,11 +89,14 @@ func run(steps: int, until := Callable()) -> void:
 					r["car hits person"] += 1
 					if main.shot.has("where"): print("hit by ", c.kind, " from the car park" if c.errand else "", " v ", snappedf(c.v, 0.1), " still ", snappedf(c.still, 0.1), " at ", c.pos, " along ", snappedf(d.dot(f), 0.1), " person ", q.state, " ", q.kind, " ", q.pos.snappedf(0.1), " moving ", q.moving, " crossing ", main.people.zebra(q.pos.x, q.pos.z), " in turn ", c.segs[c.si].node if not c.segs.is_empty() else "")
 			var cell := main.people.cell(q.pos.x, q.pos.z)
-			if q.state in ["walk", "leave", "to_stop", "errand"] and cell >= 0 and main.people.ok[cell] == 0 and q.leg > q.porch:
+			if q.state in ["walk", "leave", "to_stop", "errand"] and cell >= 0 and main.people.ok[cell] == 0 and q.leg > q.porch and not (q.stop and q.leg == q.path.size() - 1):     # (under the roof of the bus stop)
 				r["on road"] += 1
 				if main.shot.has("where"): print("off by ", _off_by(q.pos), " ", q.state, " ", q.pos.snappedf(0.1), " leg ", q.leg)
 			if q.state in ["walk", "leave", "to_stop", "errand"] and not q.moving:
 				stuck[q] = stuck.get(q, 0) + 1
+				if not q.end and not q.asks and not q.into and q.skip <= 0:
+					r.held_up += 1
+					if main.shot.has("where"): print("held up ", q.i, " ", q.state, " ", q.pos.snappedf(0.1), " held ", snappedf(q.held, 0.1), " jam ", snappedf(q.jam, 0.1), " leg ", q.leg, "/", q.path.size(), " by ", main.people.list.filter(func(o): return o != q and not o.hidden and o.pos.distance_to(q.pos) < 0.7).map(func(o): return o.state + ("+" if o.moving else "-")))
 				if stuck[q] == 200:
 					r["waiting > 40 s"] += 1
 					if main.shot.has("where"): print("stuck ", q.state, " ", q.pos.snappedf(0.1), " held ", q.held, " hidden ", q.hidden)
@@ -113,7 +116,8 @@ func run(steps: int, until := Callable()) -> void:
 		var worst := full.keys()
 		worst.sort_custom(func(a, b): return full[a] > full[b])
 		print("full kerbs: ", worst.slice(0, 8).map(func(k): return "%d at (%d, %d): %d times, room for %d and %d" % [k, Game.data.crossings[k - 1].x, Game.data.crossings[k - 1].z, full[k], main.people.crowd.ends[k * 2 - 2].places.size(), main.people.crowd.ends[k * 2 - 1].places.size()]))
-	print("people inside each other: %.2f pairs at a time where both stand, %.2f where one walks" % [touch[0] / float(jam.n), touch[1] / float(jam.n)])
+	print("people inside each other: %.2f pairs at a time where both stand, %.2f where one walks, %.2f of them at bus stops" % [touch[0] / float(jam.n), touch[1] / float(jam.n), touch[2] / float(jam.n)])
+	if main.people.crowd: print("crowds: ", main.people.crowd.rounds, " went round one, ", main.people.crowd.no_way, " times there was no room; ", r.held_up, " looks at somebody held up in the street")
 	print("simulated ", roundi(steps * step), " s: ", r, " script per frame ", busy / maxi(1, steps), " us (people, traffic, rest: ", part.map(func(v): return v / maxi(1, steps)), "), total ", (Time.get_ticks_usec() - start) / 1000, " ms")
 	for kind in ["train hits", "through a line"]:
 		if r[kind]: faults.append("%s: %d" % [kind, r[kind]])
@@ -133,6 +137,7 @@ func _count_touching(touch: Array) -> void:
 					var d: float = at.distance_to(o[1])
 					if d > 0.42: continue
 					touch[1 if q.moving or o[0].moving else 0] += 1
+					if main.buses.stops.any(func(b): return at.distance_to(b.stand) < 3): touch[2] += 1
 					if main.shot.has("touch"): print("touch ", q.i, "_", o[0].i, " ", snappedf(d, 0.1), " at ", at.snappedf(0.1), " ", q.state, " ", "walks" if q.moving else "stands", " / ", o[0].state, " ", "walks" if o[0].moving else "stands")
 		near.get_or_add(k, []).append([q, at])
 

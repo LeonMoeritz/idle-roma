@@ -71,6 +71,7 @@ class Person:
 	var fz := 0.0
 	var minds := false        # goes round others: only who can be seen, see Crowd.CARE
 	var jam := 0.0            # seconds they could not go on; < 0 while they squeeze past
+	var look_in := 0.0        # seconds until they look again whether a crowd stands in their way
 
 class Place:
 	var id := ""
@@ -361,6 +362,10 @@ func _by_bus(p: Person, t: Tourism.Tourist, to: String, pts: PackedVector4Array)
 	var spot := buses.join(a, p)
 	if spot == Vector4.INF: return false
 	p.next = b
+	if crowd and w.size() > 1:          # straight to their own place under the roof, not all over the same point
+		var in_ := (a.stand - a.door).normalized() * Buses.INSIDE
+		var v := Vector2(spot.x, spot.z) - in_
+		if clear(Vector2(w[-2].x, w[-2].z), v): w[-1] = Vector4(v.x, 0.12, v.y, 0)
 	w.append(spot)
 	var n := pts.size()
 	pts.append_array(w)
@@ -609,6 +614,10 @@ func step(p: Person, dt: float) -> bool:
 	p.held = 0
 	p.asks = 0
 	if p.minds and low and d > 0.05 and p.state in OUTSIDE:
+		p.look_in -= dt
+		if p.look_in <= 0 and not p.on:
+			p.look_in = Crowd.LOOK
+			if crowd.go_round(p): return step(p, dt)
 		mv = crowd.step(p, dx / d, dz / d, mv, dt, Vector2(tgt.x, tgt.z))
 		if mv < 0.001:
 			p.moving = false
