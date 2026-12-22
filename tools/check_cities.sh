@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Lets every city run for a while without a screen. Fails on script errors, and on what must never happen
+# (see `faults` in scripts/main.gd): cars that give up, people cutting through a waiting line, trains hitting somebody.
+# Run from the root of the repo, after `godot --headless --path . --import`:
+#   tools/check_cities.sh [seconds in the city, 120 if left out]
+# GODOT=/path/to/godot if it is not called "godot".
+set -uo pipefail
+godot="${GODOT:-godot}"
+seconds="${1:-120}"
+logs="$(mktemp -d)"
+trap 'rm -rf "$logs"' EXIT
+
+check() {   # name, then the arguments for the game
+	local name="$1" log="$logs/$1.log" code=0
+	shift
+	timeout 300 "$godot" --headless --path . -- shot=none run="$seconds" "$@" > "$log" 2>&1 || code=$?
+	# the exit code says nothing about script errors, and without the last line the simulation did not get to its end
+	if [ "$code" -ne 0 ] || grep -q "SCRIPT ERROR" "$log" || ! grep -q "^simulated" "$log"; then
+		echo "FAILED  $name (exit code $code)"
+		tail -n 40 "$log"
+		return 1
+	fi
+	echo "ok      $name: $(grep "^traffic" "$log")"
+}
+
+jobs=()
+for city in rome paris cairo kyoto gastein; do
+	check "$city" city="$city" open=1 look=5 lines=3 transit=4 &
+	jobs+=($!)
+done
+check rush-hour city=test of=paris &   # the test city: five times the cars
+jobs+=($!)
+
+failed=0
+for job in "${jobs[@]}"; do wait "$job" || failed=1; done
+exit "$failed"
