@@ -83,15 +83,46 @@ var deg := {}
 var beams := MultiMesh.new()
 var beam_node := MultiMeshInstance3D.new()
 
+## Where two streets meet in a bend, the lane on the inside ends behind the start of the next one and the lane on the
+## outside before it. Both are bent to a point in the middle, so that nobody has to jump or turn back.
+func _join(paths: Array) -> Array[PackedVector2Array]:
+	var all: Array[PackedVector2Array] = []
+	for q in paths:
+		var line := PackedVector2Array()
+		for p in q.pts: line.append(Vector2(p[0], p[1]))
+		all.append(line)
+	for i in paths.size():
+		var q: Dictionary = paths[i]
+		if q.has("node") or int(deg.get(q.b, 0)) != 2: continue
+		for j in paths.size():
+			var o: Dictionary = paths[j]
+			if o.has("node") or o.a != q.b or o.b == q.a: continue
+			var last := all[i][-1]
+			var first := all[j][0]
+			var mid := (last + first) / 2
+			for k in all[i].size(): all[i][k] += (mid - last) * (1 - smoothstep(0, 5, all[i][k].distance_to(last)))
+			for k in all[j].size(): all[j][k] += (mid - first) * (1 - smoothstep(0, 5, all[j][k].distance_to(first)))
+			var n := mini(6, mini(all[i].size(), all[j].size()) - 1)   # and the bend itself gets round
+			var from := all[i].size() - 1 - n
+			var bend := all[i].slice(from) + all[j].slice(1, n + 1)
+			for pass_ in 10:
+				var old := bend.duplicate()
+				for k in range(1, bend.size() - 1): bend[k] = (old[k - 1] + old[k] * 2 + old[k + 1]) / 4
+			for k in n + 1:
+				all[i][from + k] = bend[k]
+				all[j][k] = bend[n + k]
+	return all
+
 func setup() -> void:
 	var D: Dictionary = Game.data.traffic
 	deg = D.deg
 	for i in int(D.zebras): zebras.append(Zebra.new())
+	var joined := _join(D.paths)
 	for q in D.paths:
 		var w := Way.new()
 		w.i = ways.size()
 		ways.append(w)
-		for p in q.pts: w.pts.append(Vector2(p[0], p[1]))
+		w.pts = joined[w.i]
 		w.cum.append(0)
 		for i in range(1, w.pts.size()): w.cum.append(w.cum[-1] + w.pts[i].distance_to(w.pts[i - 1]))
 		w.length = w.cum[-1]
@@ -419,6 +450,14 @@ func ahead(c: Car, f: float) -> Vector2:
 		i = (i + 1) % c.segs.size()
 	return at(c.segs[i], d)
 
+func behind(c: Car, f: float) -> Vector2:
+	var i := c.si
+	var d := c.d - f
+	while d < 0 and (c.loop or i > 0):
+		i = posmod(i - 1, c.segs.size())
+		d += c.segs[i].length
+	return at(c.segs[i], d) if d >= 0 else at(c.segs[i], 0) + (at(c.segs[i], 0) - at(c.segs[i], 0.4)).normalized() * -d
+
 func next(c: Car, n := 1) -> Way:
 	if c.loop: return c.segs[posmod(c.si + n, c.segs.size())]
 	return c.segs[c.si + n] if c.si + n >= 0 and c.si + n < c.segs.size() else null
@@ -696,11 +735,15 @@ func _drive(c: Car, t: float, dt: float) -> void:
 			c.wait = 0.5 + randf() * 3
 			_hide(c)
 			return
-	c.pos = at(cur, c.d)
-	var f := ahead(c, 0.55) - c.pos
+	# both axles follow the lane, so a long bus swings round a bend instead of spinning on the spot
+	var axle := maxf(1.0, c.half * 0.7)
+	var front := ahead(c, axle)
+	var back := behind(c, axle)
+	c.pos = (front + back) / 2
+	var f := front - back
 	if f.length_squared() > 1e-8:
 		var ry := atan2(f.x, f.y)
-		c.ry = ry if c.ry == INF or (c.si == 0 and c.d <= 0.55) else c.ry + angle_difference(c.ry, ry) * minf(1, dt * 11)
+		c.ry = ry if c.ry == INF or (c.si == 0 and c.d <= 0.55) else c.ry + angle_difference(c.ry, ry) * minf(1, dt * 16)
 	c.shown = minf(1, c.shown + dt * 2.5)
 	var k := clampf(1 - c.gone if c.gone > 0 else 1.0 if c.loop or c.errand else minf(c.shown, (c.total - c.done) / 1.6), 0.001, 1)
 	var y := 0.125 + (absf(sin(t * 9 + c.half * 7 + c.i)) * 0.018 if c.v > 0.5 else 0.0)
