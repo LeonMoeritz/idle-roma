@@ -96,6 +96,15 @@ They follow the German road traffic regulations (StVO); please add no rules of o
 - It is not in the save, and gems and parties earned there are taken back on leaving (`kept`). To take it out of the game, remove `_add_test_city()`.
 - `Game.files()` is the city whose files are used: `res://models/<files>/`, `data/<files>.json`. Pictures of it: `city=test run=60`. New rules for traffic and people are tried out here first.
 
+## Start, loading screen and tutorial
+- Order: web page (`web/shell.html`, shows the download) > `scripts/loading.gd` > `scripts/title.gd` > offline earnings > `scripts/tutorial.gd`.
+- The page and `loading.gd` look the same on purpose: change colours and places in both. The page fills the bar to 70 % (`DOWNLOAD` in both files), the game fills the rest and then calls `idleWorldReady()`. `tools/stamp.py` puts the font and the picture beside the page.
+- `main.gd _ready()` builds the city in pieces with `await _built(share)` between them, so the bar can move. Nothing runs before `_open()`: `_process` and input are off until then. A new slow step gets its own `_built()`. With `shot=` there is no loading screen and nothing waits.
+- `Loading` belongs to the autoload `Game`, so it stays up while the scene is rebuilt (travelling, starting over).
+- A new game stands still behind the title screen; `Game.started` says that it has been left (once per start of the app).
+- `Game.w.tutorial`: the step, -1 when finished or skipped. Saves from before the tutorial get -1. Steps are the list `STEPS`, their words in `words()`. Only what is lit up can be touched.
+- Pictures: `title=1`, `tutorial=3` (any step), with `lang=de` and `--resolution 390x780` for a phone.
+
 ## Drawing less (performance)
 - The still city is drawn from `models/<city>/town.scn`: one mesh per 32 m tile and shadow setting, so Godot leaves out what the camera and the sun cannot see. Trees and the houses around the centre are MultiMeshes per 64 m square for the same reason (main.gd `_tiled`).
 - The camera's far plane ends where the haze is complete (`cam.dist + 360`): past it everything has the haze's colour anyway.

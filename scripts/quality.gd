@@ -88,6 +88,8 @@ func apply() -> void:
 	sunlight.on = sun.shadow_enabled
 	_again(3.0)
 
+func wait(sec: float) -> void: _again(sec)
+
 func _sharpen() -> void:
 	var s := get_window().size
 	var most := 1.0 if Game.w.get("quality", "auto") == "high" else minf(1, sqrt(PIXELS / maxf(1, s.x * s.y)))

@@ -59,13 +59,29 @@ var aim := {"x": 18.0, "z": -21.0, "dist": 68.0, "az": PI / 4, "lift": 0.0, "sid
 var touches := {}
 var moved := 0.0
 var shot := {}
+var loading: Loading      # the loading screen while the city is built
+
+## So much of the city is built. Lets the loading screen draw; pictures for checking are made without one.
+func _built(done: float) -> void:
+	if loading: await loading.step(done)
 
 func _ready() -> void:
+	set_process(false)               # nothing moves before everything is there
+	set_process_unhandled_input(false)
+	quality.set_process(false)
+	var pictures := false
+	for a in OS.get_cmdline_user_args(): if a.begins_with("shot="): pictures = true
 	for a in OS.get_cmdline_user_args(): if a.begins_with("of="): Game._add_test_city(a.substr(3))   # the test city as a copy of another one
 	for a in OS.get_cmdline_user_args():   # pictures for checking can be taken in any city
 		if a.begins_with("city=") and a.substr(5) != Game.city:
 			Game.saving = false
 			Game.enter(a.substr(5))
+	GameUI.fit(get_window())
+	if not pictures:
+		loading = Loading.current()
+		if not loading: loading = Loading.open()
+		get_viewport().disable_3d = true   # behind the loading screen nobody sees the city
+		await _built(0.05)
 	mat.shader = preload("res://shaders/lowpoly.gdshader")
 	env.background_mode = Environment.BG_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
@@ -82,11 +98,12 @@ func _ready() -> void:
 	eye.far = 700
 	eye.projection = Camera3D.PROJECTION_FRUSTUM
 	add_child(eye)
-	_build_town()
+	await _build_town()
 	for n in [night, people, traffic, signals, fx, extras, mood, transit, parking, globe, quality, sunlight, plate]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	mood.setup(mat)
+	await _built(0.6)
 	_start_camera()
 	night.setup(sun, env)
 	people.traffic = traffic
@@ -106,9 +123,11 @@ func _ready() -> void:
 	_read_args()
 	quality.setup(sun, sunlight, shot.is_empty())
 	people.setup()
+	await _built(0.68)
 	signals.setup()
 	if shot.has("load"): for k in Game.data.traffic.counts: if k != "vespa": Game.data.traffic.counts[k] *= float(shot.load)   # load=5: five times the cars
 	traffic.setup()
+	await _built(0.78)
 	buses.setup(people, traffic)
 	transit.main = self
 	traffic.shut = transit.shut
@@ -118,12 +137,14 @@ func _ready() -> void:
 	parking.people = people
 	parking.level = func(id: String) -> int: return 0 if "parking" in shot.get("off", "").split(",") else transit.level(id)
 	parking.setup()
+	await _built(0.85)
 	fx.setup()
 	_projects()
 	ui.main = self
 	add_child(ui)
 	for id in Game.sites: refresh(id)
 	_relight()
+	await _built(0.92)
 	people.populate()
 	sunlight.setup(sun, eye)
 	plate.setup(eye, sunlight)
@@ -138,6 +159,30 @@ func _ready() -> void:
 	Game.festa_started.connect(_on_festa)
 	Game.tossed.connect(_on_tossed)
 	Game.collected.connect(_on_collected)
+	_open()
+
+## Everything is built: raise the curtain. The first pictures take longest, so they are drawn behind it.
+func _open() -> void:
+	get_viewport().disable_3d = false
+	set_process(true)
+	if not Game.started and (shot.is_empty() or shot.has("title")): ui.open_title()
+	elif Game.away > 0: ui.show_panel("away")
+	if loading:
+		await _built(0.96)
+		for i in 3: await get_tree().process_frame
+		if Game.started: ui.sound("stage")   # a browser allows no sound before the first tap
+		loading.finish()
+	set_process_unhandled_input(true)
+	quality.set_process(true)
+	quality.wait(3.0)
+
+## Erase everything and begin again with the title screen.
+func start_over() -> void:
+	if flying: return
+	flying = true
+	await Loading.open("", true).covered()
+	Game.reset()
+	get_tree().reload_current_scene()
 
 func mesh(model: String, parent: Node3D = self, cast := true, material: Material = mat) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
@@ -189,6 +234,7 @@ func _build_town() -> void:
 	else:
 		for q in Game.data.statics:
 			if Game.res(q.name).get_surface_count(): Plate.still(mesh(q.name, self, q.cast))
+	await _built(0.2)
 	# Around the centre lies the rest of the city: simple houses that dissolve into the haze (see tools/outskirts.py).
 	RenderingServer.global_shader_parameter_set("g_edge", load("res://textures/%s_edge.png" % Game.files()))
 	if not ResourceLoader.exists(town_at): Plate.still(mesh("around_ground", self, false))   # else it is among the squares
@@ -209,6 +255,7 @@ func _build_town() -> void:
 			xforms.append(Transform3D(Basis(Vector3.UP, q[o + 2]) * Basis.from_scale(Vector3(q[o + 3], q[o + 5], q[o + 4])), Vector3(q[o], -0.12, q[o + 1])))
 			tints.append(roofs[int(q[o + 6])])
 		for n in _tiled(Game.res(name), xforms, tints, tinted, not name.begins_with("around_far")): Plate.still(n)
+	await _built(0.35)
 	# a sheet under it all, so that the haze never ends
 	var sheet := MeshInstance3D.new()
 	var flat := PlaneMesh.new()
@@ -228,6 +275,7 @@ func _build_town() -> void:
 			xforms.append(Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10])), Vector3(a[12], a[13], a[14])))
 		var made := _tiled(Game.res(q.name), xforms, [], mat if q.name.begins_with("around_low") else leafy, not q.name.begins_with("around_low"))   # grass and flowers throw no shadow
 		if q.has("when"): slope[q.when].append_array(made)
+	await _built(0.48)
 	for i in Game.data.clouds.size(): clouds.append(mesh("cloud%d" % i, self, false))
 	birds.transform_format = MultiMesh.TRANSFORM_3D
 	birds.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
@@ -406,6 +454,16 @@ func _on_festa() -> void:
 		var s: Dictionary = Game.site(id)
 		if stage(id): fx.burst(Vector3(s.x, 4, s.z), 40, CONFETTI, {"w": s.w, "d": s.d, "speed": 9.0, "life": 2.6, "drag": 1.0, "size": 0.3})
 
+## The title screen looks at the city from further away and circles slowly around it, then the camera comes down.
+func title_view(on: bool) -> void:
+	if on:
+		aim.dist = 150.0 if tall() else 120.0
+		cam.dist = aim.dist
+		return
+	aim.az = cam.az + angle_difference(cam.az, PI / 4)
+	aim.dist = 68.0
+	limit()
+
 ## Glide the camera to a spot of the city.
 func look(x: float, z: float, dist: float) -> void:
 	aim.x = x
@@ -434,10 +492,10 @@ func travel(c: String) -> void:
 	ui.sound("fly")
 	globe.fly(Game.city, c, 2.4)
 	await globe.landed
-	var note := ui.curtain(c)
-	await get_tree().create_timer(0.38).timeout
+	var veil := Loading.open(c, true)
+	await veil.covered()
 	Game.travel(c)
-	if Game.away > 0: note.text = Game.t("+%s bank notes while you were away") % Game.fmt(Game.away)
+	if Game.away > 0: veil.note.text = Game.t("+%s bank notes while you were away") % Game.fmt(Game.away)
 	Game.away = 0
 	get_tree().reload_current_scene()
 
@@ -687,6 +745,9 @@ func _globe_input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE: ui.close_world()
 
 func _tap(p: Vector2) -> void:
+	if ui.tutor:
+		ui.tutor.tap(p)
+		return
 	var from := eye.project_ray_origin(p)
 	var dir := eye.project_ray_normal(p)
 	var guest := people.vip
@@ -737,7 +798,8 @@ func _process(real: float) -> void:
 	var dt := minf(real, 0.05)
 	clock += dt
 	RenderingServer.global_shader_parameter_set("g_time", clock)
-	if shot.is_empty(): Game.tick(minf(real, 60))
+	if shot.is_empty() and (Game.w.seen or not ui.title): Game.tick(minf(real, 60))   # a new game does not begin before its title screen is left
+	if ui.title: aim.az += dt * 0.05
 	slow_in -= real
 	if slow_in <= 0 or was_globe != globe.on:
 		slow_in = SLOWLY
@@ -853,6 +915,9 @@ func _read_args() -> void:
 	mood.tryst = shot.has("pair")
 	extras.refresh()
 	Game.coins = 1234567
+	if shot.has("tutorial"):   # tutorial=6: this step of the tutorial (scripts/tutorial.gd)
+		Game.coins = 20
+		Game.w.tutorial = int(shot.tutorial)
 	if shot.has("transit"):
 		for t in Game.data.get("transit", []): Game.s.transit[t.id] = int(shot.transit)
 	if shot.has("open"):

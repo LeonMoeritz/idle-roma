@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#cf2b34">
+<title>$GODOT_PROJECT_NAME</title>
+<!-- The page around the web version: shows the download. scripts/loading.gd takes over with the same look (colours, places, the bar at 70 %).
+     title.ttf and title.png are put beside this page by tools/stamp.py; without them it still works. -->
+<style>
+@font-face { font-family: Title; src: url(title.ttf); font-display: swap; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #cf2b34; touch-action: none; }
+#canvas { display: block; }
+#canvas:focus { outline: none; }
+#load { position: fixed; inset: 0; background: #cf2b34; color: #ffe9c0; font: 800 15px/1.4 Nunito, system-ui, sans-serif; text-align: center; transition: opacity .25s; user-select: none; -webkit-user-select: none; }
+#load.gone { opacity: 0; pointer-events: none; }
+#mid { position: absolute; left: 24px; right: 24px; top: 8px; bottom: calc(7% + 82px); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; }
+#mid img { height: clamp(70px, 26vh, 210px); }
+h1 { margin: 0; font: 400 54px/1.15 Title, system-ui, sans-serif; color: #fff; }
+#mid p { margin: 0; font-size: 18px; }
+#foot { position: absolute; left: 50%; bottom: 7%; width: min(100vw - 48px, 380px); height: 74px; transform: translateX(-50%); }
+#bar { box-sizing: border-box; height: 18px; padding: 3px; border-radius: 9px; background: #7c1520; }
+#fill { box-sizing: border-box; height: 12px; min-width: 12px; width: 0; border-radius: 6px; background: #ffc629; transition: width .2s; }
+#say { margin-top: 12px; }
+#say.bad { color: #fff; }
+button { margin-top: 8px; padding: 8px 20px; border: 0; border-radius: 12px; background: #ffc629; color: #5a2806; font: inherit; cursor: pointer; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="load">
+	<div id="mid"><img src="title.png" alt="" onerror="this.remove()"><h1>$GODOT_PROJECT_NAME</h1><p id="tag"></p></div>
+	<div id="foot"><div id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div><div id="say" aria-live="polite"></div></div>
+</div>
+<script src="$GODOT_URL"></script>
+<script>
+(function () {
+	const DOWNLOAD = 70;   // per cent of the bar; the game fills the rest (DOWNLOAD in scripts/loading.gd)
+	const german = /^de\b/i.test(navigator.language || '');
+	const words = german
+		? { tag: 'Restauriere die berühmten Sehenswürdigkeiten der Welt', load: 'Lädt …', start: 'Startet …', fail: 'Das Spiel konnte nicht geladen werden.', again: 'Noch einmal versuchen', missing: 'Diesem Browser fehlt: ' }
+		: { tag: 'Restore the famous sights of the world', load: 'Loading …', start: 'Starting …', fail: 'The game could not be loaded.', again: 'Try again', missing: 'This browser is missing: ' };
+	const at = (id) => document.getElementById(id);
+	const load = at('load'), fill = at('fill'), bar = at('bar'), say = at('say');
+	if (german) document.documentElement.lang = 'de';
+	at('tag').textContent = words.tag;
+	say.textContent = words.load;
+
+	let over = false;
+	function gone() {
+		if (over) return;
+		over = true;
+		load.classList.add('gone');
+		setTimeout(() => load.remove(), 400);
+	}
+	window.idleWorldReady = gone;   // the game calls this as soon as its own loading screen has been drawn
+
+	function fail(text, error) {
+		if (over) return;
+		if (error) console.error(error);
+		say.className = 'bad';
+		say.textContent = text;
+		const b = document.createElement('button');
+		b.textContent = words.again;
+		b.onclick = () => location.reload();
+		say.append(document.createElement('br'), b);
+	}
+
+	const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+	if (missing.length) {
+		fail(words.missing + missing.join(', '));
+		return;
+	}
+	new Engine($GODOT_CONFIG).startGame({
+		onProgress(now, all) {
+			if (!(all > 0)) return;
+			const part = Math.min(1, now / all);
+			fill.style.width = part * DOWNLOAD + '%';
+			bar.setAttribute('aria-valuenow', Math.round(part * DOWNLOAD));
+			say.textContent = part < 1 ? words.load + ' ' + Math.floor(part * 100) + ' %' : words.start;
+		},
+	}).then(() => setTimeout(gone, 5000), (error) => fail(words.fail, error));
+}());
+</script>
+</body>
+</html>
