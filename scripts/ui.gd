@@ -16,7 +16,6 @@ var main: Node3D
 var root := Control.new()
 var labels := Control.new()
 var head: Font = preload("res://fonts/LilitaOne-Regular.ttf")   # headings and numbers
-var text := FontVariation.new()    # small text
 var w := {}                        # widgets that change, by name
 var tags := {}
 var floats: Array[Dictionary] = []
@@ -36,21 +35,35 @@ var fps_t := 0.0
 var player := AudioStreamPlayer.new()
 var muted := false
 
-func _ready() -> void:
-	text.base_font = preload("res://fonts/Nunito.ttf")
-	text.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 800}
+var title: Title          # the title screen, while it is up
+var tutor: Tutorial       # the tutorial, while it runs
+var front := CanvasLayer.new()   # for both of them: over all panels
+var seen := 1.0           # how solid the labels over the city are; none on the title screen
+
+## Text and buttons as large as the screen of the device needs them.
+static func fit(window: Window) -> void:
 	var scale := 1.0
 	if OS.has_feature("android"): scale = DisplayServer.screen_get_dpi() / 160.0
 	elif OS.has_feature("ios") or OS.has_feature("web_ios") or OS.has_feature("web_android"): scale = DisplayServer.screen_get_scale()
-	get_window().content_scale_factor = scale
-	add_child(root)
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	window.content_scale_factor = scale
+
+static func make_theme() -> Theme:
+	var small := FontVariation.new()
+	small.base_font = preload("res://fonts/Nunito.ttf")
+	small.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 800}
 	var theme := Theme.new()
-	theme.default_font = text
+	theme.default_font = small
 	theme.default_font_size = 15
 	theme.set_color("font_color", "Label", INK)
-	root.theme = theme
+	return theme
+
+func _ready() -> void:
+	add_child(root)
+	front.layer = layer + 1
+	add_child(front)
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = make_theme()
 	labels.set_anchors_preset(Control.PRESET_FULL_RECT)
 	labels.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(labels)
@@ -75,10 +88,37 @@ func _ready() -> void:
 	add_child(player)
 	muted = Game.w.muted
 	Game.lang_changed.connect(_apply_lang)
-	if Game.away > 0: show_panel("away")
-	_lift_curtain()
 	get_window().size_changed.connect(_layout)
 	_layout()
+
+# ---- title screen and tutorial ----
+func open_title() -> void:
+	bars = 0.0
+	seen = 0.0
+	main.title_view(true)
+	title = Title.new()
+	title.ui = self
+	title.play.connect(_leave_title)
+	front.add_child(title)
+
+func _leave_title() -> void:
+	title = null
+	Game.started = true
+	Game.w.seen = true
+	sound("stage")
+	main.title_view(false)
+	if Game.away > 0: show_panel("away")
+	Game.save()
+
+## The tutorial starts as soon as nothing else is open, and goes on where it was left.
+func _teach(dt: float) -> void:
+	if tutor and tutor.gone: tutor = null
+	if tutor: tutor.update(dt)
+	elif Game.w.tutorial >= 0 and not title and mode == "" and not main.globe.on and not main.flying and (main.shot.is_empty() or main.shot.has("tutorial")):
+		tutor = Tutorial.new()
+		tutor.ui = self
+		tutor.main = main
+		front.add_child(tutor)
 
 # ---- building blocks ----
 func style(color: Color, radius := 14, x := 0, y := 0, edge := Color.TRANSPARENT, edge_h := 0) -> StyleBoxFlat:
@@ -483,7 +523,8 @@ const FADE := Vector2(118, 138)
 func update(dt: float) -> void:
 	_sheet_glide(dt)
 	_fade_bars(dt)
-	labels.modulate.a = 1 - smoothstep(FADE.x, FADE.y, main.cam.dist)
+	seen = move_toward(seen, 0.0 if title else 1.0, dt * 2)
+	labels.modulate.a = (1 - smoothstep(FADE.x, FADE.y, main.cam.dist)) * seen
 	labels.visible = labels.modulate.a > 0.01 and not main.globe.on
 	every -= dt
 	if every < 0:
@@ -504,6 +545,7 @@ func update(dt: float) -> void:
 		f.node.modulate.a = (1.3 - f.t) / 0.4 if f.t > 0.9 else 1.0
 	_talk(dt)
 	_world_frame()
+	_teach(dt)
 
 ## Speech bubbles: a few a minute, and only where nothing else is written.
 func _talk(dt: float) -> void:
@@ -771,8 +813,7 @@ func _settings_game() -> Control:
 			sure = true
 			render()
 			return
-		Game.reset()
-		get_tree().reload_current_scene(), Color("#fbd6c9"))
+		main.start_over(), Color("#fbd6c9"))
 	return column(16, [
 		_group(Game.t("Language"), [_segments([["en", "English"], ["de", "Deutsch"]], Game.lang, func(v):
 			sound("tap")
@@ -784,7 +825,10 @@ func _settings_game() -> Control:
 			render()), _wrap(Game.t("Lower runs faster and saves battery."))]),
 		_group(Game.t("Your city"), [_go(Game.t("Tourist statistics"), func(): sound("tap"); show_panel("stats"))]),
 		_group(Game.t("Controls"), [_wrap(Game.t("Drag to move, pinch to zoom, twist two fingers to turn the map." if DisplayServer.is_touchscreen_available() else "Drag to move, scroll to zoom. Turn the map with a right-click drag, or Q and E."), 14)]),
-		_group(Game.t("Progress"), [last])])
+		_group(Game.t("Progress"), [_go(Game.t("Show the tutorial again"), func():
+			sound("tap")
+			Game.w.tutorial = 0
+			close()), last])])
 
 func _settings_dev() -> Control:
 	var look := [_segments([["6", Game.t("Dawn")], ["12", Game.t("Noon")], ["18.3", Game.t("Sunset")], ["21", Game.t("Evening")], ["1", Game.t("Night")]], "", func(v):
@@ -1093,7 +1137,7 @@ func refresh() -> void:
 	w.coins.text = Game.fmt(Game.coins)
 	w.rate.text = Game.fmt(Game.income_now()) + "/s"
 	w.gems.text = str(Game.gems)
-	w.fps.visible = show_fps
+	w.fps.visible = show_fps and not title
 	var h := Game.hour()
 	w.time.text = "%d:%d0" % [int(h), int(fmod(h, 1) * 6)]
 	w.sun.texture = load("res://icons/%s.svg" % ("moon" if h < 6 or h >= 19.5 else "sun"))
@@ -1298,7 +1342,7 @@ func _sheet_glide(dt: float) -> void:
 ## While the settings are open there is nothing else on the screen: the bars fade out and come back afterwards.
 var bars := 1.0
 func _fade_bars(dt: float) -> void:
-	bars = move_toward(bars, 0.0 if mode == "settings" else 1.0, dt * 6)
+	bars = move_toward(bars, 0.0 if mode == "settings" or title else 1.0, dt * (6 if Game.started else 2))
 	for n in ["top", "party", "dock"]: w[n].modulate.a = bars
 	w.top.visible = bars > 0.01
 	w.dock.visible = bars > 0.01 and not main.globe.on
@@ -1542,37 +1586,6 @@ func _draw_dots() -> void:
 		dots.draw_circle(p + Vector2(0, 1.5), r + 2.5, Color(0.08, 0.1, 0.2, 0.35 * a), true, -1, true)
 		dots.draw_circle(p, r + 2, Color(1, 0.98, 0.93, a * (1.0 if open else 0.75)), true, -1, true)
 		dots.draw_circle(p, r, Color(GOLD if open else Color("#7d8aa3"), a), true, -1, true)
-
-# ---- the curtain while a city is built ----
-## Drawn over everything and kept by Game, so it stays up while the scene is rebuilt. Returns the line for earnings.
-func curtain(c: String) -> Label:
-	var layer := CanvasLayer.new()
-	layer.layer = 50
-	layer.name = "Curtain"
-	var veil := ColorRect.new()
-	veil.color = RED
-	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var note := label("", 17, Color.WHITE, head)
-	var box := column(4, [label(Game.city_name(c), 54, Color.WHITE, head), label(Game.city_tagline(c), 18, Color("#ffe9c0")), note])
-	for l in box.get_children(): l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	veil.add_child(box)
-	layer.add_child(veil)
-	Game.add_child(layer)
-	veil.modulate.a = 0
-	veil.create_tween().tween_property(veil, "modulate:a", 1.0, 0.3)
-	return note
-
-func _lift_curtain() -> void:
-	var layer := Game.get_node_or_null("Curtain")
-	if not layer: return
-	layer.name = "Going"
-	sound("stage")
-	var veil: Control = layer.get_child(0)
-	var t := veil.create_tween()
-	t.tween_interval(0.6 if veil.get_child(0).get_child(2).text else 0.25)
-	t.tween_property(veil, "modulate:a", 0.0, 0.5)
-	t.tween_callback(layer.queue_free)
 
 # ---- tiny synth ----
 const NOTES := {"coin": [[988, 0.0, 0.09], [1319, 0.06, 0.16]], "up": [[523, 0.0, 0.14], [659, 0.05, 0.14], [784, 0.1, 0.14]], "tap": [[620, 0.0, 0.06]],

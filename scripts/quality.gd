@@ -54,6 +54,8 @@ func apply() -> void:
 	sunlight.on = sun.shadow_enabled
 	_again(3.0)
 
+func wait(sec: float) -> void: _again(sec)
+
 ## Count afresh, but not before the city has settled.
 func _again(wait: float) -> void:
 	frames = 0

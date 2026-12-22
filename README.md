@@ -33,6 +33,7 @@ godot --path .
 | `data/` | Städte als JSON plus Laufkarten (`*_walk.bin`) – **erzeugt**, nicht von Hand ändern |
 | `models/` | Meshes je Stadt (`*.res`) – **erzeugt** |
 | `icons/` | Bilder der Sehenswürdigkeiten – **erzeugt** |
+| `web/` | Seite um die Web-Version mit dem Ladebalken für den Download (`shell.html`) |
 | `tools/web/` | Die Web-Version, aus der Städte und Modelle exportiert werden |
 | `tools/` | Exporter (`export.js`, `receive.py`, `build_models.gd`) und Build-Helfer |
 

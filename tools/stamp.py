@@ -1,7 +1,7 @@
 """Makes sure phones never show an old version: the game file is named after the version, and the page looks for a newer
-   one when it opens and whenever somebody comes back to it.
+   one when it opens and whenever somebody comes back to it. Also puts the font and the picture of web/shell.html beside it.
    python tools/stamp.py <folder of the web export> <version>"""
-import os, re, sys
+import os, re, shutil, sys
 
 CHECK = """<script>
 (function () {
@@ -34,5 +34,7 @@ swap('<script src="index.js">', f'<script src="index.js?v={version}">')
 swap('</head>', CHECK.replace('VERSION', version) + '</head>')
 os.rename(os.path.join(folder, 'index.pck'), os.path.join(folder, pack))
 open(page, 'w', encoding='utf-8', newline='').write(s)
+home = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+for a, b in [('fonts/LilitaOne-Regular.ttf', 'title.ttf'), ('icons/rome_colosseum_5.png', 'title.png')]: shutil.copyfile(os.path.join(home, a), os.path.join(folder, b))
 open(os.path.join(folder, 'version.txt'), 'w').write(version)
 print('version', version)

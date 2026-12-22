@@ -58,6 +58,7 @@ var tourism := Tourism.new()
 var away := 0.0                    # bank notes earned while away, to show once
 var away_for := 0.0
 var saving := true
+var started := false               # the title screen has been left
 var lang: String:
 	get: return str(w.get("lang", "en"))
 
@@ -107,7 +108,7 @@ func has_res(name: String) -> bool: return ResourceLoader.exists("res://models/%
 func meta(c := city) -> Dictionary: return cities[c]
 
 # ---- saving ----
-func fresh_world() -> Dictionary: return {"v": 2, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "en", "cities": {}}
+func fresh_world() -> Dictionary: return {"v": 2, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "de" if OS.get_locale_language() == "de" else "en", "tutorial": 0, "cities": {}}
 func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "stats": {}, "quests": {}, "vips": 0, "pots": {}, "last": now()}
 
 func _load() -> void:
@@ -116,6 +117,8 @@ func _load() -> void:
 	if d is Dictionary and d.get("v") == 1:   # the first Godot version held Rome only
 		d = {"v": 2, "city": "rome", "gems": d.get("gems", 15), "day": d.get("day", w.day), "seen": true, "cities": {"rome": {"coins": d.get("coins", 20.0), "levels": d.get("levels", {}), "guides": d.get("guides", {}), "last": d.get("last", now())}}}
 	if d is Dictionary and d.get("v") == 2: w.merge(d, true)
+	if d is Dictionary and not d.has("tutorial") and w.seen: w.tutorial = -1   # who has played before knows the basics
+	w.tutorial = int(w.tutorial)
 	if w.get("lang", "en") not in ["en", "de"]: w.lang = "en"
 	if not cities.has(w.city) or w.city == TEST: w.city = "rome"
 	enter(w.city)
@@ -139,7 +142,10 @@ func _free_falls() -> void:
 
 func reset() -> void:
 	kept = {}
-	w = fresh_world()
+	started = false
+	var keep := {}
+	for k in ["lang", "muted", "quality"]: if w.has(k): keep[k] = w[k]   # how the device is set up is not progress
+	w = fresh_world().merged(keep, true)
 	enter("rome")
 	save()
 
