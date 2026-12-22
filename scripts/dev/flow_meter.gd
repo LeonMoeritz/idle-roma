@@ -90,7 +90,7 @@ func _look_at_line(c: Traffic.Car, dt: float) -> void:
 		return
 	if c.v > 0.3: return
 	var a: Array = line.get_or_add(c, [0.0, {}, s.a + ">" + s.b])
-	var why: String = "red" if t.signals.on and not t.signals.open(nx.node, s.a) else ["free", "people", "clash", "room", "right of way"][c.why]
+	var why: String = ("red, and the street behind full" if c.why == Traffic.ROOM else "red") if t.signals.on and not t.signals.open(nx.node, s.a) else ["free", "people", "clash", "room", "right of way"][c.why]
 	a[0] += dt
 	a[1][why] = snappedf(a[1].get(why, 0.0) + dt, 0.01)
 

@@ -192,7 +192,9 @@ func _cross(p: People.Person, e: End) -> void:
 	while k < p.path.size() and k < p.leg + 8:
 		if (Vector2(p.path[k].x, p.path[k].z) - e.mid).dot(e.out) < 0.3 - e.half: break
 		k += 1
-	if k >= p.path.size() or k >= p.leg + 8: return
+	if k >= p.path.size() or k >= p.leg + 8:
+		_rejoin(p, e)
+		return
 	var at := Vector2(p.pos.x, p.pos.z)
 	var on := Vector2(p.path[k].x, p.path[k].z)
 	var x := clampf((at - e.mid).dot(e.along), -0.75, 0.75)
@@ -207,6 +209,30 @@ func _cross(p: People.Person, e: End) -> void:
 		p.leg = 0
 		p.porch = 0
 		return
+	_rejoin(p, e)
+
+## Whoever was pushed aside while they waited goes back to the crossing first: from where they are now, the straight way to
+## the next corner may lead over the road beside it, where no driver expects them.
+func _rejoin(p: People.Person, e: End) -> void:
+	if p.leg >= p.path.size(): return
+	var at := Vector2(p.pos.x, p.pos.z)
+	var on := Vector2(p.path[p.leg].x, p.path[p.leg].z)
+	if people.clear(at, on): return
+	for out_: float in [0.1, 0.6]:
+		for x: float in [0.0, 0.5, -0.5]:
+			var a := e.mid + e.out * (e.half + out_) + e.along * x
+			if not people.clear(at, a) or not people.clear(a, on): continue
+			p.path = PackedVector4Array([Vector4(a.x, 0.12, a.y, 0)]) + p.path.slice(p.leg)
+			if p.sway < People.STRAIGHT: p.sway = maxi(p.sway - p.leg, 0) + 1
+			p.leg = 0
+			p.porch = 0
+			return
+
+## They found no place, waited further back, and go on now.
+func go_on(p: People.Person, i: int) -> void:
+	var e := ends[i * 2 - 2]
+	if (Vector2(p.pos.x, p.pos.z) - e.mid).dot(e.out) < 0: e = ends[i * 2 - 1]
+	_rejoin(p, e)
 
 # ---- walking ----
 func _square(x: float, z: float) -> int:

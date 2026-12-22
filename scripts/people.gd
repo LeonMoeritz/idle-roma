@@ -584,7 +584,7 @@ func step(p: Person, dt: float) -> bool:
 		if crowd and p.asks and not p.on and traffic.taken(p.asks) and not crowd.is_swept(p.pos):    # found no place, and waits further back
 			p.moving = false
 			p.held += dt
-			crowd.step(p, dx / maxf(d, 0.001), dz / maxf(d, 0.001), 0, dt)
+			crowd.step(p, dx / maxf(d, 0.001), dz / maxf(d, 0.001), 0, dt, Vector2(tgt.x, tgt.z))
 			return false
 		var i := 0
 		if d < kerb_gap and p.leg + 1 < p.path.size():
@@ -607,10 +607,17 @@ func step(p: Person, dt: float) -> bool:
 			if crowd and i != j and crowd.claim(p, i): return false
 			p.into = 0
 			p.moving = false
-			if crowd and not crowd.back(p, i, mv): crowd.step(p, dx / maxf(d, 0.001), dz / maxf(d, 0.001), 0, dt)     # no place left: at least not on top of each other
+			if crowd and not crowd.back(p, i, mv): crowd.step(p, dx / maxf(d, 0.001), dz / maxf(d, 0.001), 0, dt, Vector2(tgt.x, tgt.z))     # no place left: at least not on top of each other
 			p.held += dt
 			p.asks = i if p.held > 0.5 else 0
 			return false
+		if crowd and p.asks and not p.on:
+			i = p.asks
+			p.asks = 0
+			p.held = 0
+			p.from = Vector3.INF
+			crowd.go_on(p, i)
+			return step(p, dt)
 	p.held = 0
 	p.asks = 0
 	if p.minds and low and d > 0.05 and p.state in OUTSIDE:
