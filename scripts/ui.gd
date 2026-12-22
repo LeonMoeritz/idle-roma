@@ -1358,8 +1358,8 @@ func open_world() -> void:
 		world_box.add_child(tag)
 		pin_tags[c] = {"node": tag, "name": name, "small": small, "side": 0, "alpha": 1.0}
 		# its line in the list: a tap turns the globe there, the button flies there at once
-		var title_l := label(Game.city_name(c), 18, INK, head)
-		var info := label("", 12, SOFT)
+		var title_l := _wrap(Game.city_name(c), 18, INK, head)   # both wrap: a long line would push the list off a phone's screen
+		var info := _wrap("", 12)
 		var go_l := label("", 15, BROWN, head)
 		go_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var go := press(wide(go_l), 40, GOLD, GOLD2, func(): main.travel(c), 13, 10)
@@ -1369,7 +1369,7 @@ func open_world() -> void:
 		back.flat = true
 		back.focus_mode = Control.FOCUS_NONE
 		back.pressed.connect(pick.bind(c))
-		var line := panel(SAND, 14, 8, 5, [])
+		var line := wide(panel(SAND, 14, 8, 5, []))
 		line.add_child(back)
 		line.add_child(row(8, [picture("res://icons/%s_%s_5.png" % [Game.files(c), Game.meta(c).hero], Vector2(54, 44)), wide(column(-1, [title_l, info])), go]))
 		lines.add_child(line)
@@ -1489,8 +1489,8 @@ func _world_frame() -> void:
 		if two: for c in cards: cards[c].node.custom_minimum_size.x = (bw - 24) / 2
 		else: for c in cards: cards[c].node.custom_minimum_size.x = 0
 		box.size = Vector2(bw, 0)
-		# on a wide screen it stands beside the globe
-		box.position = Vector2(x1 - bw if wide_screen else (s.x - bw) / 2, y - 10 - box.size.y)
+		# on a wide screen it stands beside the globe; the list in two columns covers it and stays in the middle
+		box.position = Vector2(x1 - bw if wide_screen and not two else (x0 + x1 - bw) / 2, y - 10 - box.size.y)
 	var hb: float = w.top.position.y + w.top.size.y
 	main.globe.lift = s.y / 2 - (hb + (foot if wide_screen else y)) / 2
 	main.globe.band = (foot if wide_screen else y) - hb - 12
