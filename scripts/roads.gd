@@ -24,7 +24,7 @@ var paint := MeshInstance3D.new()
 ## Which streets have priority where. lanes: "a>b" -> Traffic.Way.
 func find(lanes: Dictionary, deg: Dictionary) -> void:
 	on = Game.testing()     # tried out in the test city first
-	var all: Dictionary = Game._json("res://data/roads.json")
+	var all: Dictionary = Game.read_json("res://data/roads.json")
 	for chain in all.get(Game.files(), []):
 		for i in range(1, chain.size()):
 			var k: String = chain[i - 1] + ">" + chain[i]

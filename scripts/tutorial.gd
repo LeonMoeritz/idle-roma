@@ -88,7 +88,7 @@ func go(to: int) -> void:
 			moved = 0.0
 		"sight":
 			main.camera.focus(id)
-			if Game.is_fountain(id) and not Game.guides.has(id): Game.s.pots[id] = maxf(Game.pot(id), FIRST_COINS)
+			if Economy.is_fountain(id) and not Game.guides.has(id): Game.s.pots[id] = maxf(Economy.pot(id), FIRST_COINS)
 		"upgrade": if ui.buy != "1":
 			ui.buy = "1"
 			if ui.sheet: ui.render()
@@ -108,19 +108,19 @@ func end() -> void:
 
 ## Heading and words of every step.
 func words() -> Array:
-	var name := Game.site_name(id)
+	var name := Texts.site_name(id)
 	match n:
-		0: return [Game.t("Welcome to %s!") % Game.city_name(), Game.t("The famous sights here have fallen into ruin. Restore them, and tourists will come from all over the world.")]
+		0: return [Game.t("Welcome to %s!") % Texts.city_name(), Game.t("The famous sights here have fallen into ruin. Restore them, and tourists will come from all over the world.")]
 		1: return [Game.t("Look around"), Game.t("Drag to move the map, pinch to zoom." if DisplayServer.is_touchscreen_available() else "Drag to move the map, scroll to zoom.")]
 		2:
-			if Game.is_fountain(id) and not Game.guides.has(id): return [Game.t("Collect your first coins"), Game.t("%s: visitors toss coins into the water. Tap it to scoop them out.") % name]
+			if Economy.is_fountain(id) and not Game.guides.has(id): return [Game.t("Collect your first coins"), Game.t("%s: visitors toss coins into the water. Tap it to scoop them out.") % name]
 			return [Game.t("Visit a sight"), Game.t("Tap this sight to see how it is doing: %s.") % name]
 		3: return [Game.t("Upgrade it"), Game.t("Put the money to work. With every level, each visitor pays more.")]
-		4: return [Game.t("Reach for the stars"), Game.t("The first star comes at level %d, along with a new look. Every star brings more tourists to town.") % Game.STAR_LEVELS[0]]
+		4: return [Game.t("Reach for the stars"), Game.t("The first star comes at level %d, along with a new look. Every star brings more tourists to town.") % Economy.STAR_LEVELS[0]]
 		5: return [Game.t("Your city at a glance"), Game.t("Money, time of day, season, public interest, tourists in town and gems. Tap any of them to learn more.")]
 		6: return [Game.t("More sights"), Game.t("Tap here to see what else there is to restore.")]
 		7:
-			for k in Game.sites: if not Game.lv(k): return [Game.t("More sights"), Game.t("Next: %s, for %s bank notes. Each new sight earns far more than the one before.") % [Game.site_name(k), Game.fmt(Game.site(k).unlock)]]
+			for k in Game.sites: if not Economy.lv(k): return [Game.t("More sights"), Game.t("Next: %s, for %s bank notes. Each new sight earns far more than the one before.") % [Texts.site_name(k), Texts.fmt(Game.site(k).unlock)]]
 			return [Game.t("More sights"), Game.t("Every sight here is open. Tap one to go there.")]
 		8: return [Game.t("Build up the city"), Game.t("Sights are not everything. Tap here to build.")]
 		9: return [Game.t("Build up the city"), Game.t("Projects raise the income of every sight. Under Transport you bring more tourists into town.")]
@@ -176,7 +176,7 @@ func update(dt: float) -> void:
 		"sight": if ui.land == id: go(n + 1)
 		"dock": if ui.mode == s.at: go(n + 1)
 	s = _step()
-	next.visible = s.kind in ["info", "look"] or s.kind == "upgrade" and Game.coins < Game.cost(id)
+	next.visible = s.kind in ["info", "look"] or s.kind == "upgrade" and Game.coins < Economy.cost(id)
 	hole = _spot(s.get("at", ""))
 	dim = move_toward(dim, 0.0 if s.kind == "look" else 0.55, dt * 2.5)
 	var m: ShaderMaterial = veil.material
@@ -193,7 +193,7 @@ func _spot(at: String) -> Rect2:
 		"top": return ui.w.top.get_rect().grow(4)
 		"sheet": return ui.sheet.get_rect().grow(2) if ui.sheet else Rect2()
 		"buy", "stars":
-			if ui.mode != "land" or ui.land != id or not Game.lv(id): return _sight()
+			if ui.mode != "land" or ui.land != id or not Economy.lv(id): return _sight()
 			var c: Control = ui.current.w.buy if at == "buy" else ui.current.w.pstars[0].get_parent()
 			return _bring(c).grow(5)
 		"sight": return _sight()

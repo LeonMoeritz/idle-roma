@@ -28,8 +28,9 @@ godot --path .
 
 | Ordner | Inhalt |
 | --- | --- |
-| `scripts/` | Das ganze Spiel in GDScript (`main.gd` Szene und Ablauf, `camera_rig.gd` Kamera, `map_input.gd` Finger und Maus, `game.gd` Regeln und Spielstand, `ui.gd` Leisten und Rahmen der Menüs, …) |
+| `scripts/` | Das ganze Spiel in GDScript (`main.gd` Szene und Ablauf, `camera_rig.gd` Kamera, `map_input.gd` Finger und Maus, `game.gd` Zustand des Spiels, `ui.gd` Leisten und Rahmen der Menüs, …) |
 | `scripts/ui/` | Inhalt der Menüs: ein Menü je Datei in `panels/`, Weltkarte (`world_menu.gd`), Bausteine wie Knöpfe und Zeilen (`ui_kit.gd`), Töne (`sounds.gd`) |
+| `scripts/game/` | Die Regeln: Preise und Einnahmen (`economy.gd`), Ziele (`goals.gd`), Namen und Zahlen (`texts.gd`), Spielstand auf dem Gerät (`save_file.gd`) |
 | `scripts/dev/` | Nur zum Prüfen: Bilder (`pictures.gd`) und Simulation (`simulation.gd`) |
 | `shaders/` | Low-Poly-Shader, Halos, Lichtstrahlen |
 | `data/` | Städte als JSON plus Laufkarten (`*_walk.bin`) – **erzeugt**, nicht von Hand ändern |

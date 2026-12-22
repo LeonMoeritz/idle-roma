@@ -86,8 +86,8 @@ func begin() -> void:
 	var want := clampi(roundi((rate("car") + rate("train") + rate("plane")) * 110.0), 5, roundi(city_cap() * 0.7))
 	if Game.stress.people: want = city_cap()
 	var modes: Array[String] = ["car"]
-	if Game.transit_level("termini") > 0: modes.append("train")
-	if Game.transit_level("airport") > 0: modes.append("plane")
+	if Economy.transit_level("termini") > 0: modes.append("train")
+	if Economy.transit_level("airport") > 0: modes.append("plane")
 	for i in want:
 		var m: String = modes[i % modes.size()]
 		if m == "car" and parked >= garage_slots() and not Game.stress.people: continue
@@ -108,19 +108,19 @@ func begin() -> void:
 func opened() -> Array[String]:
 	var out: Array[String] = []
 	for id in Game.sites:
-		if Game.lv(id) and Game.is_open(id): out.append(id)
+		if Economy.lv(id) and Game.is_open(id): out.append(id)
 	return out
 
-func parking_level() -> int: return maxi(1, Game.transit_level("parking"))
+func parking_level() -> int: return maxi(1, Economy.transit_level("parking"))
 
 func city_cap() -> int:
 	var n := 0
 	for id in Game.sites:
-		if Game.lv(id): n += 1
-	var tr := Game.transit_level("termini") + Game.transit_level("airport") + maxi(0, parking_level() - 1) + maxi(0, Game.transit_level("falls") - 1)
+		if Economy.lv(id): n += 1
+	var tr := Economy.transit_level("termini") + Economy.transit_level("airport") + maxi(0, parking_level() - 1) + maxi(0, Economy.transit_level("falls") - 1)
 	if Game.stress.people: return Game.stress.people
 	if Game.testing(): return 420
-	return mini(250, 26 + 9 * n + 2 * Game.stars_in(Game.city) + 6 * tr + (14 if Game.has_project("bus") else 0))
+	return mini(250, 26 + 9 * n + 2 * Economy.stars_in(Game.city) + 6 * tr + (14 if Economy.has_project("bus") else 0))
 
 func garage_slots(level := -1) -> int:
 	var l := parking_level() if level < 0 else level
@@ -128,18 +128,18 @@ func garage_slots(level := -1) -> int:
 
 ## How many tourists a sight holds at once. Grows with upgrades, look stages and stars.
 func cap_of(id: String, level := -1) -> int:
-	var l := Game.lv(id) if level < 0 else level
+	var l := Economy.lv(id) if level < 0 else level
 	if l <= 0: return 0
-	var st := Game.stage_of(l)
-	var sr := Game.stars_of(l)
+	var st := Economy.stage_of(l)
+	var sr := Economy.stars_of(l)
 	var c := 2 + 2 * st + sr + mini(6, l / 35)
-	return roundi(c * 1.6) if not Game.has_queue(id) else c
+	return roundi(c * 1.6) if not Economy.has_queue(id) else c
 
 # ---- the waiting line ----
 func line_level(id: String) -> int: return int(Game.s.get("lines", {}).get(id, 0))
 ## Room for this many in line. The places themselves are laid out by tools/queues.py.
 func max_queue(id: String, level := -1) -> int:
-	return 0 if not Game.has_queue(id) else mini(Game.site(id).slots.size(), 6 + 2 * (line_level(id) if level < 0 else level))
+	return 0 if not Economy.has_queue(id) else mini(Game.site(id).slots.size(), 6 + 2 * (line_level(id) if level < 0 else level))
 ## Seconds to sell one ticket.
 func ticket_time(id: String, level := -1) -> float: return TICKET_TIME * pow(LINE_FASTER, line_level(id) if level < 0 else level)
 ## How far the ticket of the first in line is, or -1 when nobody is served. Runs on between two steps, so the circle turns smoothly.
@@ -147,21 +147,21 @@ func selling(id: String) -> float: return minf(1.0, spots[id].sold + acc / ticke
 ## The most visits per second this sight can manage: the desk or the room inside, whichever is less.
 func most_visits(id: String) -> float:
 	var room := cap_of(id) / (visit_time(id) + 2 * YARD)
-	return minf(room, 1.0 / ticket_time(id)) if Game.has_queue(id) else room
+	return minf(room, 1.0 / ticket_time(id)) if Economy.has_queue(id) else room
 
-func visit_time(id: String) -> float: return Game.tour_time(id)
+func visit_time(id: String) -> float: return Economy.tour_time(id)
 
 ## Tourists per second arriving by each transport mode, driven by transport level, public interest and time of day.
-func demand() -> float: return 0.0 if opened().is_empty() else (Game.interest() / 40.0) * Game.busy()
+func demand() -> float: return 0.0 if opened().is_empty() else (Economy.interest() / 40.0) * Game.busy()
 func rate(mode: String, demand := demand()) -> float:
 	match mode:
 		"car":
 			return (0.40 + 0.24 * (parking_level() - 1)) * demand
 		"train":
-			var l := Game.transit_level("termini")
+			var l := Economy.transit_level("termini")
 			return 0.0 if l < 1 else (0.32 + 0.25 * (l - 1)) * demand
 		"plane":
-			var l := Game.transit_level("airport")
+			var l := Economy.transit_level("airport")
 			return 0.0 if l < 1 else (0.28 + 0.27 * (l - 1)) * demand
 	return 0.0
 
@@ -171,23 +171,23 @@ func queue_len(id: String) -> int: return spots[id].queue.size() if spots.has(id
 func site_rate(id: String) -> float: return spots[id].rate if spots.has(id) else 0.0
 
 func wait_of(id: String) -> float:
-	if not spots.has(id) or not Game.has_queue(id): return 0.0
+	if not spots.has(id) or not Economy.has_queue(id): return 0.0
 	return spots[id].queue.size() / maxf(0.01, most_visits(id))
 
 ## What one tourist spends at this sight: depends on level, attraction (stage & stars) and capacity.
 func price(id: String, level := -1) -> float:
-	var l := Game.lv(id) if level < 0 else level
+	var l := Economy.lv(id) if level < 0 else level
 	if l <= 0: return 0.0
 	var d: Dictionary = Game.site(id)
-	var base: float = float(d.income) / float(d.time) * l * Game.level_mult(l) * Game.city_mult()
+	var base: float = float(d.income) / float(d.time) * l * Economy.level_mult(l) * Economy.city_mult()
 	var dur := pow(float(d.time) / 4.0, 0.65)
-	var qual := 1.0 + 0.14 * Game.stage_of(l) + 0.10 * Game.stars_of(l) + 0.025 * cap_of(id, l)
+	var qual := 1.0 + 0.14 * Economy.stage_of(l) + 0.10 * Economy.stars_of(l) + 0.025 * cap_of(id, l)
 	return base * dur * qual * TICKET
 
 func attraction(id: String) -> float:
-	var l := Game.lv(id)
+	var l := Economy.lv(id)
 	if l <= 0: return 0.0
-	return (1.0 + 0.8 * Game.stage(id) + 0.65 * Game.site_stars(id)) * (1.0 + 0.012 * mini(l, 120))
+	return (1.0 + 0.8 * Economy.stage(id) + 0.65 * Economy.site_stars(id)) * (1.0 + 0.012 * mini(l, 120))
 
 # ---- simulation step ----
 func tick(dt: float) -> void:
@@ -232,7 +232,7 @@ func _step(dt: float) -> void:
 		while st.hist_inc.size() > KEEP: st.hist_inc.pop_front()
 		while st.hist_tou.size() > KEEP: st.hist_tou.pop_front()
 	st.minutes = float(st.minutes) + dt / 60.0
-	var pot := Game.per_sec()
+	var pot := Economy.per_sec()
 	if pot > 0: st.eff = clampf(float(st.eff) + (clampf(rate_now / pot, 0.1, 2.5) - float(st.eff)) * dt / 180.0, 0.1, 2.5)
 
 func _grow(a: Array) -> Array:
@@ -299,7 +299,7 @@ func at(name: String) -> Vector2:
 func far(a: String, b: String) -> float: return at(a).distance_to(at(b)) * DETOUR
 func _travel(a: String, b: String) -> float:
 	var d := far(a, b)
-	return d / WALK * (0.7 if Game.has_project("bus") and d > BUS_FROM else 1.0)
+	return d / WALK * (0.7 if Economy.has_project("bus") and d > BUS_FROM else 1.0)
 
 ## Pick the next sight weighted by attraction, distance and queue wait, or head home.
 func _next(t: Tourist) -> void:
@@ -311,7 +311,7 @@ func _next(t: Tourist) -> void:
 		for id in opened():
 			if id in t.done or t.turned.has(id): continue
 			var sp: Spot = spots[id]
-			if not Game.has_queue(id):
+			if not Economy.has_queue(id):
 				if sp.inside.size() >= cap_of(id):
 					t.turned[id] = true
 					st.skipped[id] = int(st.skipped.get(id, 0)) + 1
@@ -323,7 +323,7 @@ func _next(t: Tourist) -> void:
 					st.skipped[id] = int(st.skipped.get(id, 0)) + 1
 					continue
 			var way := _travel(t.here, "t:" + id)
-			var wait_pen := wait_of(id) if Game.has_queue(id) else 0.0
+			var wait_pen := wait_of(id) if Economy.has_queue(id) else 0.0
 			picks.append(id)
 			weights.append(attraction(id) / (1.0 + way / 25.0) / (1.0 + wait_pen / 20.0))
 		if not picks.is_empty():
@@ -349,13 +349,13 @@ func arrived(t: Tourist) -> void:
 	var id := t.goal
 	t.here = "t:" + id
 	var s: Spot = spots[id]
-	var full := s.queue.size() >= max_queue(id) if Game.has_queue(id) else s.inside.size() >= cap_of(id)
+	var full := s.queue.size() >= max_queue(id) if Economy.has_queue(id) else s.inside.size() >= cap_of(id)
 	if full or not Game.is_open(id):
 		var st := stats()
 		if full: st.skipped[id] = int(st.skipped.get(id, 0)) + 1
 		t.turned[id] = true
 		_next(t)
-	elif Game.has_queue(id):
+	elif Economy.has_queue(id):
 		t.state = "queue"
 		t.waited = 0.0
 		t.t = 1.0
@@ -394,7 +394,7 @@ func _gone(t: Tourist) -> void:
 
 func _run(id: String, dt: float) -> void:
 	var s: Spot = spots[id]
-	var open := Game.is_open(id) and Game.lv(id) > 0
+	var open := Game.is_open(id) and Economy.lv(id) > 0
 	var cap := cap_of(id)
 	for i in range(s.inside.size() - 1, -1, -1):
 		var t := s.inside[i]
@@ -403,7 +403,7 @@ func _run(id: String, dt: float) -> void:
 		t.t -= dt
 		if t.t > 0: continue
 		if t.state == "visit":
-			if not Game.has_queue(id): _pay(t, id)     # here nobody buys a ticket: they toss a coin, or spend something on the steps
+			if not Economy.has_queue(id): _pay(t, id)     # here nobody buys a ticket: they toss a coin, or spend something on the steps
 			t.state = "out"
 			t.ready = false
 			t.t = YARD
@@ -451,7 +451,7 @@ func _pay(t: Tourist, id: String) -> void:
 	st.total_visits = int(st.total_visits) + 1
 	spots[id].earned += c
 	_earned += c
-	Game.take(id, c)
+	Economy.take(id, c)
 
 # ---- numbers for the statistics ----
 func avg_stay() -> float:
@@ -475,7 +475,7 @@ func turned_share() -> float:
 func ranking() -> Array[String]:
 	var out: Array[String] = []
 	for id in Game.sites:
-		if Game.lv(id): out.append(id)
+		if Economy.lv(id): out.append(id)
 	var v: Dictionary = stats().visits
 	out.sort_custom(func(a, b): return int(v.get(a, 0)) > int(v.get(b, 0)))
 	return out
@@ -489,16 +489,16 @@ func advice() -> String:
 	var worst := ""
 	var most := 0
 	for id in Game.sites:
-		if not Game.lv(id): continue
+		if not Economy.lv(id): continue
 		var live: int = queue_len(id) * 3
 		var n: int = int(st.skipped.get(id, 0)) + int(st.gave_up.get(id, 0)) * 2 + live
 		if n > most:
 			most = n
 			worst = id
 	if worst != "" and (queue_len(worst) >= maxi(4, cap_of(worst) / 2) or most >= 10):
-		return Game.t("Long line at %s: tourists walk past or give up. Upgrade its line, or the sight so more fit in.") % Game.site_name(worst)
+		return Game.t("Long line at %s: tourists walk past or give up. Upgrade its line, or the sight so more fit in.") % Texts.site_name(worst)
 	if all.size() >= city_cap() * 0.95:
-		if not Game.has_project("bus"): return Game.t("The town is full of tourists. Unlock the bus service so they finish faster and make room for new ones.")
+		if not Economy.has_project("bus"): return Game.t("The town is full of tourists. Unlock the bus service so they finish faster and make room for new ones.")
 		return Game.t("The town is full of tourists. Guides, new sights and stars make room for more.")
-	if not Game.has_project("bus") and avg_stay() > 80.0: return Game.t("Tourists spend a lot of their stay walking. A bus service gets them through town faster.")
+	if not Economy.has_project("bus") and avg_stay() > 80.0: return Game.t("Tourists spend a lot of their stay walking. A bus service gets them through town faster.")
 	return Game.t("Things run smoothly. More public interest and more transport bring more tourists.")

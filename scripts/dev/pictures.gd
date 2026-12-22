@@ -35,7 +35,7 @@ func read_args() -> void:
 	if shot.has("open"):
 		for i in Game.sites.size(): Game.levels[Game.sites[i]] = [30, 26, 12, 10, 8, 5, 3, 1][i]
 	if shot.has("lines"):
-		for id in Game.sites: if Game.has_queue(id): Game.s.lines[id] = int(shot.lines)
+		for id in Game.sites: if Economy.has_queue(id): Game.s.lines[id] = int(shot.lines)
 	for k in main.camera.now:
 		if shot.has(k): main.camera.aim[k] = float(shot[k])
 		main.camera.now[k] = main.camera.aim[k]
@@ -48,12 +48,12 @@ func frame() -> void:
 	if shot.n == 2:
 		if shot.has("buy"):   # projects are paid for as in the game
 			Game.coins = 1e12
-			for id in shot.buy.split(","): print("built ", id, " ", Game.build(id), ", again ", Game.build(id), ", income x", snappedf(Game.city_mult(), 0.01))
+			for id in shot.buy.split(","): print("built ", id, " ", Economy.build(id), ", again ", Economy.build(id), ", income x", snappedf(Economy.city_mult(), 0.01))
 			for k in main.camera.now:   # building moves the camera to the new thing: keep the picture that was asked for
 				if shot.has(k): main.camera.aim[k] = float(shot[k]); main.camera.now[k] = main.camera.aim[k]
 		if shot.has("stars"):   # stars=parking buys everything it has, one step after the other
 			Game.coins = 1e15
-			for i in 7: print("bought ", shot.stars, " ", Game.build_transit(shot.stars), ", level ", Game.transit_level(shot.stars), ", look ", main.transit.places[shot.stars].look, ", income x", snappedf(Game.transit_mult(), 0.01))
+			for i in 7: print("bought ", shot.stars, " ", Economy.build_transit(shot.stars), ", level ", Economy.transit_level(shot.stars), ", look ", main.transit.places[shot.stars].look, ", income x", snappedf(Economy.transit_mult(), 0.01))
 		if shot.has("vip"):
 			main.people.spawn_vip()
 			main.vip_in = 999

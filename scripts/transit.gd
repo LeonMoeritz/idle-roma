@@ -97,7 +97,7 @@ func _part(model: String) -> MeshInstance3D:
 	return m
 
 ## 0 = the empty site, 1 = open without a star, 6 = five stars.
-func level(id: String) -> int: return main.preview + 1 if main.preview else Game.transit_level(id)
+func level(id: String) -> int: return main.preview + 1 if main.preview else Economy.transit_level(id)
 
 func refresh(id := "") -> void:
 	for k in places:

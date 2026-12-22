@@ -66,7 +66,7 @@ func _ready() -> void:
 	LivePart.forget()
 	var checking := false
 	for a in OS.get_cmdline_user_args(): if a.begins_with("shot="): checking = true
-	for a in OS.get_cmdline_user_args(): if a.begins_with("of="): Game._add_test_city(a.substr(3))   # the test city as a copy of another one
+	for a in OS.get_cmdline_user_args(): if a.begins_with("of="): Game.add_test_city(a.substr(3))   # the test city as a copy of another one
 	for a in OS.get_cmdline_user_args():   # pictures for checking can be taken in any city
 		if a.begins_with("city=") and a.substr(5) != Game.city:
 			Game.saving = false
@@ -324,7 +324,7 @@ func _build_town() -> void:
 		if not v.s.full:
 			v.body.mesh = load("res://models/%s_0.res" % id)
 			continue
-		if Game.has_queue(id): v.line = mesh(id + "_line0")
+		if Economy.has_queue(id): v.line = mesh(id + "_line0")
 		if v.s.has("hours"): v.closed = mesh(id + "_closed", v.node)
 		for n in [v.line, v.closed]: if n: Plate.still(n)
 	frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -333,7 +333,7 @@ func _build_town() -> void:
 	add_child(frame)
 
 # ---- attractions ----
-func stage(id: String) -> int: return preview if preview else Game.stage(id)
+func stage(id: String) -> int: return preview if preview else Economy.stage(id)
 
 func refresh(id: String) -> bool:
 	var v: Site = sites[id]
@@ -376,7 +376,7 @@ func _relight() -> void:
 		mats[id] = sites[id].mat
 	var lit := {}
 	for id in transit.places: lit[id] = transit.places[id].look - 1
-	night.refresh(looks, mats, Game.has_project("lights") or preview == 5, lit)
+	night.refresh(looks, mats, Economy.has_project("lights") or preview == 5, lit)
 
 func set_preview(s: int) -> void:
 	preview = s
@@ -401,7 +401,7 @@ func switch_lights() -> void:
 	else: Game.s.projects.signals = 1
 	_projects()
 
-func _has(id: String) -> bool: return Game.has_project(id) or preview == 5 and id not in shot.get("off", "").split(",")
+func _has(id: String) -> bool: return Economy.has_project(id) or preview == 5 and id not in shot.get("off", "").split(",")
 
 ## The station, the airport or the car park has opened or won a star.
 func _on_transit(id: String) -> void:
@@ -411,7 +411,7 @@ func _on_transit(id: String) -> void:
 	_collect_jets()
 	_relight()
 	camera.focus_transit(id)
-	var d: Dictionary = Game.transit_info(id)
+	var d: Dictionary = Economy.transit_info(id)
 	fx.burst(Vector3(d.cx, 0.3, d.cz), 110, DUST, {"w": 20.0, "d": 20.0, "speed": 2.8, "life": 1.0, "size": 0.5, "g": 0.4, "puff": true, "up": 0.6})
 	fx.burst(Vector3(d.cx, transit.height(id) * 0.6, d.cz), 150, CONFETTI, {"w": 16.0, "d": 16.0, "speed": 11.0, "spread": 0.45, "life": 3.0, "size": 0.32, "drag": 1.1, "g": 8.0})
 
@@ -419,8 +419,8 @@ func _on_transit(id: String) -> void:
 func greet_vip() -> void:
 	var p := people.vip
 	if not p or p.state == "gone": return
-	var c := Game.vip_reward()
-	ui.float_text(p.pos + Vector3(0, 2, 0), "+" + Game.fmt(c))
+	var c := Economy.vip_reward()
+	ui.float_text(p.pos + Vector3(0, 2, 0), "+" + Texts.fmt(c))
 	fx.burst(p.pos + Vector3(0, 1.2, 0), 40, ["#ffc629", "#fff3bd", "#7d2f86"], {"speed": 5.0})
 	ui.sound("vip")
 	p.state = "gone"
@@ -446,13 +446,13 @@ func _on_rose(seller: People.Person, buyer: People.Person) -> void:
 	fx.throw(seller.pos + Vector3(0, 1.15, 0), buyer.pos + Vector3(0, 0.95 * buyer.size, 0), "#e0213a", 0.45, 0.2)
 	await get_tree().create_timer(0.45).timeout
 	people.give_rose(buyer)
-	Game.sell_rose()
+	Economy.sell_rose()
 	ui.float_text(seller.pos + Vector3(0, 2.2, 0), "+1", "gem")
 
 ## The coins are scooped out of the water.
 func _on_collected(id: String, c: float) -> void:
 	var s: Dictionary = Game.site(id)
-	ui.float_text(Vector3(s.x, height(id) * 0.75, s.z), "+" + Game.fmt(c))
+	ui.float_text(Vector3(s.x, height(id) * 0.75, s.z), "+" + Texts.fmt(c))
 	ui.sound("coin")
 	fx.burst(Vector3(s.lookAt[0], 0.6, s.lookAt[1]), 30, ["#ffc629", "#ffe27a", "#e2950f", "#ffffff"], {"w": 2.0, "speed": 6.0, "up": 1.3, "spread": 0.35, "life": 1.1, "size": 0.2})
 
@@ -479,7 +479,7 @@ func close_world() -> void:
 
 ## Fly over the globe, draw the curtain, and build the other city behind it.
 func travel(c: String) -> void:
-	if flying or c == Game.city or not Game.is_open_city(c): return
+	if flying or c == Game.city or not Economy.is_open_city(c): return
 	flying = true
 	ui.sound("fly")
 	Game.ask_city(c)             # the flight is time to download
@@ -492,7 +492,7 @@ func travel(c: String) -> void:
 		get_tree().reload_current_scene()
 		return
 	Game.travel(c)
-	if Game.away > 0: veil.note.text = Game.t("+%s bank notes while you were away") % Game.fmt(Game.away)
+	if Game.away > 0: veil.note.text = Game.t("+%s bank notes while you were away") % Texts.fmt(Game.away)
 	Game.away = 0
 	get_tree().reload_current_scene()
 
@@ -535,7 +535,7 @@ func _on_paid(id: String, c: float) -> void:
 	v.owed += c
 	if clock - v.paid_at < 0.9: return
 	v.paid_at = clock
-	ui.float_text(Vector3(v.s.x, height(id) * 0.75, v.s.z), "+" + Game.fmt(v.owed))
+	ui.float_text(Vector3(v.s.x, height(id) * 0.75, v.s.z), "+" + Texts.fmt(v.owed))
 	v.owed = 0
 	if selected == id: ui.sound("coin")
 
@@ -622,7 +622,7 @@ func _gleam(dt: float) -> void:
 	if people.vip and people.vip.state != "gone":
 		fx.burst(people.vip.pos + Vector3(0, 0.4 + randf() * 1.6, 0), 2, ["#ffc629", "#fff3bd"], {"w": 0.9, "d": 0.9, "speed": 0.7, "up": 0.9, "spread": 0.3, "life": 1.1, "size": 0.11, "g": -0.5})
 	for id in Game.sites:
-		if Game.site_stars(id) < 5: continue
+		if Economy.site_stars(id) < 5: continue
 		var s: Dictionary = Game.site(id)
 		fx.burst(Vector3(s.x, height(id) * (0.3 + randf() * 0.7), s.z), 2, ["#ffc629", "#fff3bd"], {"w": s.w * 0.8, "d": s.d * 0.8, "speed": 1.2, "up": 1.0, "spread": 0.3, "life": 1.4, "size": 0.18, "g": -0.6})
 

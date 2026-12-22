@@ -16,7 +16,7 @@ func _style_pin_tag(c: String) -> void:
 	if not pin_tags.has(c): return
 	var pt: Dictionary = pin_tags[c]
 	var sel: bool = c == main.globe.sel
-	var open := Game.is_open_city(c)
+	var open := Economy.is_open_city(c)
 	pt.small.visible = sel
 	pt.name.add_theme_font_size_override("font_size", 13 if sel else 12)
 	var st := style(NIGHT if sel else Color.TRANSPARENT, 10, 9 if sel else 5, 3 if sel else 4)   # only the chosen city has a frame, the others are plain names
@@ -53,7 +53,7 @@ func open() -> void:
 	for s in ["h", "v"]: lines.add_theme_constant_override(s + "_separation", 6)
 	for c in order:
 		var small := label("", 11, Color("#ffe9c0"))
-		var name := label(Game.city_name(c), 14, Color.WHITE, HEAD)
+		var name := label(Texts.city_name(c), 14, Color.WHITE, HEAD)
 		for l in [name, small]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var tag := panel(NIGHT, 12, 8, 2, [column(-2, [name, small])])
 		var tb := Button.new()
@@ -64,7 +64,7 @@ func open() -> void:
 		box.add_child(tag)
 		pin_tags[c] = {"node": tag, "name": name, "small": small, "side": 0, "alpha": 1.0}
 		# its line in the list: a tap turns the globe there, the button flies there at once
-		var title_l := label(Game.city_name(c), 18, INK, HEAD)
+		var title_l := label(Texts.city_name(c), 18, INK, HEAD)
 		var info := label("", 12, SOFT)
 		var go_l := label("", 15, BROWN, HEAD)
 		go_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -128,43 +128,43 @@ func tap(p: Vector2) -> void:
 		refresh()
 
 func _city_state(c: String) -> String:
-	if not Game.is_open_city(c): return Game.t("Opens at %d stars. You have %d.") % [Game.meta(c).stars, Game.stars()]
+	if not Economy.is_open_city(c): return Game.t("Opens at %d stars. You have %d.") % [Game.meta(c).stars, Economy.stars()]
 	if c == Game.TEST: return Game.t("For testing only")
-	var t: String = Game.t("%d of %d stars") % [Game.stars_in(c), Game.meta(c).order.size() * 5]
-	if Game.w.cities.has(c): t += Game.t(",  %s per second") % Game.fmt(Game.income_in(c) * (1.0 if c == Game.city else Game.data.offline.rate))
+	var t: String = Game.t("%d of %d stars") % [Economy.stars_in(c), Game.meta(c).order.size() * 5]
+	if Game.w.cities.has(c): t += Game.t(",  %s per second") % Texts.fmt(Economy.income_in(c) * (1.0 if c == Game.city else Game.data.offline.rate))
 	return t
 
 func _city_button(c: String) -> String:
-	var need: int = int(Game.meta(c).stars) - Game.stars()
-	return Game.t("You are here") if c == Game.city else Game.t("Travel") if Game.is_open_city(c) else Game.t("%d more star" if need == 1 else "%d more stars") % need
+	var need: int = int(Game.meta(c).stars) - Economy.stars()
+	return Game.t("You are here") if c == Game.city else Game.t("Travel") if Economy.is_open_city(c) else Game.t("%d more star" if need == 1 else "%d more stars") % need
 
 func refresh() -> void:
 	if not box: return
-	var all := Game.stars()
+	var all := Economy.stars()
 	w.stars.text = "%d %s" % [all, Game.t("star" if all == 1 else "stars")]
 	w.back_l.text = Game.t("Back")
 	w.cities_l.text = Game.t("Cities")
 	for c in cards:
 		var q: Dictionary = cards[c]
-		q.title.text = Game.city_name(c)
-		q.info.text = _city_state(c) if Game.is_open_city(c) else Game.t("Opens at %d stars") % Game.meta(c).stars
+		q.title.text = Texts.city_name(c)
+		q.info.text = _city_state(c) if Economy.is_open_city(c) else Game.t("Opens at %d stars") % Game.meta(c).stars
 		q.go_l.text = _city_button(c)
-		q.go.disabled = c == Game.city or not Game.is_open_city(c)
+		q.go.disabled = c == Game.city or not Economy.is_open_city(c)
 		var been: bool = Game.w.cities.has(c)
-		pin_tags[c].name.text = Game.city_name(c)
-		pin_tags[c].small.text = Game.t("You are here") if c == Game.city else (Game.t("+%s bank notes") % Game.fmt(Game.waiting_in(c)) if been else Game.t("Full load" if c == Game.TEST else "New city")) if Game.is_open_city(c) else Game.t("Locked")
+		pin_tags[c].name.text = Texts.city_name(c)
+		pin_tags[c].small.text = Game.t("You are here") if c == Game.city else (Game.t("+%s bank notes") % Texts.fmt(Economy.waiting_in(c)) if been else Game.t("Full load" if c == Game.TEST else "New city")) if Economy.is_open_city(c) else Game.t("Locked")
 		_style_pin_tag(c)
 	var on: String = main.globe.sel
 	w.list.visible = city_list
 	card.node.visible = not city_list and on != Game.city
 	card.pic.texture = load("res://icons/%s_%s_5.png" % [Game.files(on), Game.meta(on).hero])
-	card.title.text = Game.city_name(on)
-	card.desc.text = Game.city_text(on)
+	card.title.text = Texts.city_name(on)
+	card.desc.text = Texts.city_text(on)
 	card.info.text = _city_state(on)
 	card.go_l.text = _city_button(on)
-	card.go.disabled = not Game.is_open_city(on)
-	card.go_c.visible = Game.is_open_city(on) and Game.waiting_in(on) >= 1
-	w.wc.text = "+" + Game.fmt(Game.waiting_in(on))
+	card.go.disabled = not Economy.is_open_city(on)
+	card.go_c.visible = Economy.is_open_city(on) and Economy.waiting_in(on) >= 1
+	w.wc.text = "+" + Texts.fmt(Economy.waiting_in(on))
 
 ## Every frame while the globe is open: buttons, card and list in place, and the names over the cities kept apart.
 func update() -> void:
@@ -240,7 +240,7 @@ func _draw_dots() -> void:
 	for c in dot_at:
 		var p: Vector2 = dot_at[c][0]
 		var a: float = dot_at[c][1]
-		var open := Game.is_open_city(c)
+		var open := Economy.is_open_city(c)
 		var r := (7.0 if c == main.globe.sel else 5.0) if open else (6.0 if c == main.globe.sel else 4.0)
 		if c == Game.city:
 			var u := fmod(main.globe.clock * 0.45, 1.0)

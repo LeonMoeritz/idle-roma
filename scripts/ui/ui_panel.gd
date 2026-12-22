@@ -20,7 +20,7 @@ func refresh_prices() -> void:
 
 func price_button(n: String, price: float, action: Callable, gems := false) -> Button:
 	var b := press(cash(w, n, 16, BROWN) if not gems else row(5, [icon("gem", 24), label(n, 16, BROWN, HEAD)]), 42, GOLD, GOLD2, action, 13, 10)
-	if not gems: w[n].text = Game.fmt(price)
+	if not gems: w[n].text = Texts.fmt(price)
 	b.custom_minimum_size.x = 104
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	prices.append([b, price, gems])

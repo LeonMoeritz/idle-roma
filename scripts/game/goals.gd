@@ -1,0 +1,59 @@
+class_name Goals extends Object
+## What there is to reach in a city, and the gems for it. Which goals are claimed is saved in Game.s.quests.
+
+## Goals every city has besides its own. They are counted from EXTRA on in the save, so new ones go to the end.
+const EXTRA := 1000
+const MORE_GOALS := [
+	{"text": "Upgrade a waiting line", "kind": "lines", "want": 1, "gems": 5}, {"text": "Welcome 200 visitors", "kind": "visits", "want": 200, "gems": 5},
+	{"text": "Earn 5 stars in this city", "kind": "city_stars", "want": 5, "gems": 8}, {"text": "Improve transport 5 times", "kind": "transport", "want": 5, "gems": 8},
+	{"text": "Have 80 tourists in town at once", "kind": "crowd", "want": 80, "gems": 8}, {"text": "Welcome 1,500 visitors", "kind": "visits", "want": 1500, "gems": 10},
+	{"text": "Upgrade waiting lines 8 times", "kind": "lines", "want": 8, "gems": 10}, {"text": "Bring one waiting line to its top level", "kind": "line", "want": 5, "gems": 12},
+	{"text": "Earn 12 stars in this city", "kind": "city_stars", "want": 12, "gems": 15}, {"text": "Have 150 tourists in town at once", "kind": "crowd", "want": 150, "gems": 15},
+	{"text": "Welcome 6,000 visitors", "kind": "visits", "want": 6000, "gems": 20}, {"text": "Improve transport 12 times", "kind": "transport", "want": 12, "gems": 20},
+	{"text": "Finish every city project", "kind": "projects", "want": 7, "gems": 25}, {"text": "Earn 18 stars in this city", "kind": "city_stars", "want": 18, "gems": 30},
+	{"text": "Welcome 25,000 visitors", "kind": "visits", "want": 25000, "gems": 40}, {"text": "Raise every attraction to level 100", "kind": "all", "level": 100, "want": 1, "gems": 50},
+	{"text": "Raise every attraction to level 150", "kind": "all", "level": 150, "want": 1, "gems": 80}, {"text": "Welcome 100,000 visitors", "kind": "visits", "want": 100000, "gems": 100}]
+
+static func goal(i: int) -> Dictionary: return MORE_GOALS[i - EXTRA] if i >= EXTRA else Game.data.city.goals[i]
+
+static func total() -> int: return Game.data.city.goals.size() + MORE_GOALS.size()
+
+static func count(q: Dictionary) -> Array:
+	var have := 0
+	match q.kind:
+		"level": have = Economy.lv(q.id)
+		"open": have = 1 if Economy.lv(q.id) else 0
+		"best": have = Game.sites.filter(func(id): return Economy.lv(id) >= q.level).size()
+		"projects": have = Game.s.projects.size()
+		"project": have = 1 if Game.s.projects.has(q.id) else 0
+		"guides": have = Game.s.guides.size()
+		"vips": have = int(Game.s.vips)
+		"stars": have = maxi(0, Economy.transit_level(q.id) - 1)
+		"city_stars": have = Economy.stars_in(Game.city)
+		"visits": have = int(Game.s.stats.total_visits)
+		"crowd": have = int(Game.s.stats.peak)
+		"transport": for id in Game.s.transit: have += int(Game.s.transit[id]) - (1 if id in ["parking", "falls"] else 0)
+		"lines": for id in Game.s.lines: have += int(Game.s.lines[id])
+		"line": for id in Game.s.lines: have = maxi(have, int(Game.s.lines[id]))
+		"all": have = 1 if Game.sites.all(func(id): return Economy.lv(id) >= q.level) else 0
+	return [have, int(q.want)]
+
+## The next three goals of the city not yet claimed, and one of those every city has (more once the others are done).
+static func open() -> Array:
+	var out := []
+	var all: Array = range(Game.data.city.goals.size()) + range(EXTRA, EXTRA + MORE_GOALS.size())
+	for i in all:
+		if out.size() >= (4 if i >= EXTRA else 3): continue
+		if Game.s.quests.has(str(i)): continue
+		var c := count(goal(i))
+		out.append({"i": i, "q": goal(i), "have": mini(c[0], c[1]), "want": c[1], "done": c[0] >= c[1]})
+	return out
+
+static func claim(i: int) -> int:
+	var q := goal(i)
+	var c := count(q)
+	if Game.s.quests.has(str(i)) or c[0] < c[1]: return 0
+	Game.s.quests[str(i)] = 1
+	Game.w.gems += int(q.gems)
+	Game.claimed.emit(i)
+	return int(q.gems)

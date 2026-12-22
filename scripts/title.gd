@@ -44,8 +44,8 @@ func _build() -> void:
 	var start := UiKit.press(_middle(UiKit.label(Game.t("Continue" if back else "Play"), 28, UiKit.BROWN, UiKit.HEAD)), 66, UiKit.GOLD, UiKit.GOLD2, _start, 20)
 	var kids: Array = [start]
 	if back:
-		var all := Game.stars()
-		var line := UiKit.row(6, [UiKit.label(Game.city_name(), 17, Color.WHITE, UiKit.HEAD), UiKit.icon("star", 20), UiKit.label(str(all), 17, Color.WHITE, UiKit.HEAD), UiKit.icon("cash", 22), UiKit.label(Game.fmt(Game.coins), 17, Color.WHITE, UiKit.HEAD)])
+		var all := Economy.stars()
+		var line := UiKit.row(6, [UiKit.label(Texts.city_name(), 17, Color.WHITE, UiKit.HEAD), UiKit.icon("star", 20), UiKit.label(str(all), 17, Color.WHITE, UiKit.HEAD), UiKit.icon("cash", 22), UiKit.label(Texts.fmt(Game.coins), 17, Color.WHITE, UiKit.HEAD)])
 		line.alignment = BoxContainer.ALIGNMENT_CENTER
 		kids.push_front(line)
 	kids.append(UiKit.choice([["en", "English"], ["de", "Deutsch"]], Game.lang, func(v):
