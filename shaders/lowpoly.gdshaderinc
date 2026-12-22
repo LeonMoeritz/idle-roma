@@ -11,6 +11,7 @@ global uniform vec3 g_haze;
 global uniform vec2 g_fog;
 global uniform sampler2D g_edge : filter_linear, repeat_disable;   // distance to the border of the centre: 128 = on it, one step = 1.5 metres
 global uniform float g_border;                    // 0 = no border (the globe)
+global uniform vec3 g_season;                    // how much of winter (snow), autumn and spring there is
 uniform vec4 flood = vec4(0.0, 0.0, 0.0, 1.0);   // floodlight colour, and how high it reaches
 uniform float shade = 1.0;                        // 0 = shadows of others do not fall on it
 uniform float shine = 0.0;                        // a band of gold runs over it: the famous guest
@@ -18,6 +19,7 @@ varying vec3 at;
 varying float glow;
 varying vec3 tint;
 varying flat float lamp_on;   // is this window lit?
+varying float leafy;          // it sways: a tree or a bush
 varying float wet;            // water: the sun glints on the ripples
 
 #ifdef PERSON
@@ -33,6 +35,7 @@ void vertex() {
 	glow = UV.y;
 	tint = vec3(1.0);
 	wet = UV.x < 0.0 ? 1.0 : 0.0;
+	leafy = UV.x > 0.0 && UV.x < 0.05 ? 1.0 : 0.0;   // grass sways more
 	// Few windows are lit. Each has its own number (UV.y); a third of them change their mind now and then.
 	lamp_on = 0.0;
 	if (UV.y < 0.0 && UV.y > -1.0) {
@@ -87,6 +90,21 @@ void fragment() {
 	NORMAL = n;
 	vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	vec3 c = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb)) * tint;
+#ifndef PERSON
+	if (g_season.x + g_season.y + g_season.z > 0.0 && wet < 0.5 && glow <= 0.0) {
+		vec3 s = COLOR.rgb;
+		float green = step(s.r * 1.05, s.g) * step(s.b * 1.25, s.g) * step(s.r * -1.0 + s.g * 0.48, 0.0), h = fract(sin(dot(floor(at.xz * 0.32), vec2(12.9898, 78.233))) * 43758.5453);
+		float leaf = green * leafy;   // crowns of the round trees and bushes; firs stay green
+		c = mix(c, mix(h < 0.4 ? vec3(0.80, 0.27, 0.03) : h < 0.75 ? vec3(0.86, 0.45, 0.04) : vec3(0.62, 0.12, 0.04), c, 0.18), leaf * g_season.y);
+		c = mix(c, c * vec3(1.75, 0.95, 0.75), green * (1.0 - leafy) * g_season.y * 0.6);
+		c = mix(c, h < 0.42 ? vec3(0.90, 0.45, 0.58) : c * vec3(1.25, 1.25, 0.9), leaf * g_season.z);
+		c = mix(c, c * vec3(1.12, 1.14, 0.8), green * (1.0 - leafy) * g_season.z);
+		// snow lies on whatever faces the sky; the wheels keep the streets half clear
+		float road = step(at.y, 0.3) * step(s.r, s.b - 0.02) * step(s.r, 0.66), drift = 0.5 + 0.25 * sin(at.x * 0.9 + sin(at.z * 0.7) * 1.6) + 0.25 * sin(at.z * 1.1 + at.x * 0.35);
+		float cover = smoothstep(0.2, 0.5, wn.y) * mix(0.93, 0.22 + 0.34 * drift, road) * smoothstep(drift * 0.7, drift * 0.7 + 0.3, g_season.x);
+		c = mix(c, vec3(0.80, 0.87, 0.97), max(cover, green * 0.35 * g_season.x));
+	}
+#endif
 	vec3 f = mix(g_down, g_up, 0.5 * wn.y + 0.5) / PI;
 	vec3 add = vec3(0.0);
 	if (glow > 0.0) f += glow * mix(1.0, glow < 0.195 ? 0.3 : glow < 0.3 ? 3.0 : 1.5, g_night);

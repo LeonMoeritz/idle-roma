@@ -107,7 +107,7 @@ function grandHotel(k, w, d, fl, o = {}) {
 }
 
 /* The grand hotel beside the falls that closed long ago: dark, boarded up, with ivy on its walls and a hole in its roof. On some nights two people sit on its chimney (scripts/mood.gd). */
-const LOST = { x: 33.4, z: -33.2, w: 4.8, d: 4.8, ry: 0.05, fl: 7, fh: 1.5, seat: [0.55, 0.75] }, LOST_TOP = 0.4 + LOST.fl * LOST.fh + 1.63, LOST_SEAT = LOST_TOP + 1.42;
+const LOST = { x: 33.8, z: -32.9, w: 4.8, d: 4.8, ry: 0.15, fl: 7, fh: 1.5, seat: [0.55, 0.75] }, LOST_TOP = 0.4 + LOST.fl * LOST.fh + 1.63, LOST_SEAT = LOST_TOP + 1.42;
 function lostHotel(k) {
   const { w, d, fl, fh } = LOST, H = 0.4 + fl * fh, R = k.rand, wall = '#bdb5a2', t = '#a39b8a', dark = '#23252e', board = ['#8a7358', '#766148', '#96805f'], ivy = ['#4f7a3e', '#5d8a45', '#426b38'], ao = k.ao;
   k.box(0, 0, 0, w + 0.24, 0.42, d + 0.24, GA.stoneD); k.box(0, 0.4, 0, w, H - 0.4, d, wall); k.box(0, 0.4 + fh, 0, w + 0.16, 0.13, d + 0.16, t); k.box(0, H - 0.06, 0, w + 0.44, 0.2, d + 0.44, t);
@@ -178,8 +178,8 @@ function buildFalls(k, look, out = {}) {
   const s = Math.max(0, look), H = fallRock(s), w = FALL_W[s], stone = s >= 5 ? '#e9e6dc' : GA.stone, iron = '#3f4a5e', wetRock = ['#838b9b', '#767e90', '#8f97a6', '#7c8a86']; out.move = out.move || null;
   field(k, -8.3, 8.3, 20, -7.8, 2, 13, H, (x, y, z, up) => up > 0.66 && Math.abs(x - fallX(z)) > fallHalf(s, z) + 0.4 ? (k.rand() < 0.5 ? GA.moss : GA.mossD) : k.rand() < 0.3 ? GA.rock : k.rand() < 0.55 ? GA.rockD : wetRock[0]);
   /* the wood closes in on both sides */
-  for (const [x, z, q] of [[-5, -6.2, 0.95], [-6.7, -5.4, 0.8], [-5.2, -4, 0.85], [-6.5, -3, 0.7], [4.6, -6.3, 1], [6.3, -5.7, 0.85], [5.1, -4.3, 0.8], [6.6, -3.6, 0.75], [5.4, -2, 0.62], [7.1, -1.7, 0.55]]) k.fir(x, z, q, H(x, z) - 0.2);
-  for (const [x, z, q] of [[-4.6, -2.8, 0.8], [4.7, -3.1, 0.75], [6.2, -0.7, 0.85]]) k.ball(x, H(x, z) + q * 0.3, z, q, k.rand() < 0.5 ? GA.moss : GA.mossD, { detail: 0, sy: 0.7, ry: x });
+  for (const [x, z, q] of [[-5.1, -4, 0.8], [-6.5, -3.2, 0.7], [4.9, -3.2, 0.7], [5, -2.4, 0.5]]) k.fir(x, z, q, H(x, z) - 0.2);
+  for (const [x, z, q] of [[-4.6, -2.8, 0.8], [4.7, -3.6, 0.6]]) k.ball(x, H(x, z) + q * 0.3, z, q, k.rand() < 0.5 ? GA.moss : GA.mossD, { detail: 0, sy: 0.7, ry: x });
   /* dark slabs, and the water on them in strands, white where it drops */
   const nu = 22, zs = []; for (let i = 0; i <= 21; i++) zs.push(mix(FALL_END, -7.1, i / 21));
   const P = (i, j, up) => { const z = zs[i], u = j / nu * 2 - 1, r = Math.sin(i * 12.9 + j * 78.2) * 43758.5, q = (r - Math.floor(r) - 0.5) * (i && i < 21 ? 1 : 0); return [fallX(z) + (u + q * 0.05) * fallHalf(s, z), fallBed(s, u, z) + up + (up ? 0 : q * 0.08), z + (up ? 0.26 : 0)]; }, ao = k.ao;
@@ -194,31 +194,27 @@ function buildFalls(k, look, out = {}) {
   /* foam that rides the water all the way down, and on through the town */
   if (out.move) {
     const c = Math.cos(FALLS.ry), n = Math.sin(FALLS.ry), stream = STREAM.slice(1).map(([x, z, , y]) => { const dx = x - FALLS.x, dz = z - FALLS.z; return [c * dx - n * dz, y + 0.08, n * dx + c * dz]; });
-    [-0.72, -0.4, -0.06, 0.3, 0.86].forEach((u, i) => mover(k, out, { mode: 'fall', n: 22 + s * 3, sec: 25 + i * 1.7, off: i * 0.013, pts: [...zs.slice().reverse().map((z) => [fallX(z) + u * fallHalf(s, z), fallBed(s, u, z) + 0.36, z + 0.14]), ...stream.map(([x, y, z]) => [x + u * 1.3, y, z])] }, (q) => { q.ao = false; q.glow = 0.22; q.ball(0, 0, 0, 0.15, '#ffffff', { detail: 0, sx: 0.9, sy: 1.5 }); q.ball(0.2, 0.05, 0.05, 0.1, GA.fall, { detail: 0 }); q.glow = 0; q.ao = true; }));
+    [-0.72, -0.4, -0.06, 0.3, 0.86].forEach((u, i) => mover(k, out, { mode: 'fall', n: (i ? 9 : 16) + s * 2, sec: (i ? 10 : 22) + i * 0.9, off: i * 0.013, pts: [...zs.slice().reverse().map((z) => [fallX(z) + u * fallHalf(s, z), fallBed(s, u, z) + 0.36, z + 0.14]), ...stream.slice(0, 1).map(([x, y, z]) => [x + u * 1.3, y - 0.25, z])] }, (q) => { q.ao = false; q.glow = 0.22; q.ball(0, 0, 0, 0.15, '#ffffff', { detail: 0, sx: 0.9, sy: 1.5 }); q.ball(0.2, 0.05, 0.05, 0.1, GA.fall, { detail: 0 }); q.glow = 0; q.ao = true; }));
     out.jets = [-1, 0, 1].map((i) => [fallX(-1.3) + i * w * 0.62, 0, -0.8, i * 0.5, 0.7, 0.4 + s * 0.09, 6 + s]);
   }
   /* the big mossy boulder in front of the fan, and smaller ones in the pool and on its banks */
   k.ball(2.5, 0.1, 0.7, 1.15, GA.rock, { detail: 0, sx: 1.25, sy: 0.85, ry: 0.5, rz: 0.25 }); k.ball(2.75, 0.72, 0.5, 0.75, GA.moss, { detail: 0, sx: 1.2, sy: 0.4, ry: 0.5 });
   for (const [x, z, r] of [[-3.5, 0.9, 0.8], [-2.6, 1.7, 0.5], [3.3, 1.9, 0.55], [-3.9, 2.1, 0.45], [0.3, 1.3, 0.34], [1.3, 5.2, 0.36], [-0.9, 7.6, 0.34], [-1.5, 5.6, 0.3]]) k.ball(x, -0.15, z, r, r > 0.5 ? GA.rock : x > 0 ? GA.rockL : GA.rockD, { detail: 0, sx: 1.2, sy: 0.8, ry: x });
-  /* the old bridge over the lip of the falls */
-  {
-    const z = -6.55, y = 9.25, L = 5.6; k.at(fallX(z), 0, z, -0.05, () => {
-      for (const e of [-1, 1]) { k.arch(0, y - 1.9, e * 0.7, L, 2.7, 0.3, 3.1, 2.1, e > 0 ? stone : GA.stoneD, { seg: 9 }); k.box(0, y + 1.3, e * 0.7, L + 0.2, 0.14, 0.42, '#d8d5ca'); }
-      k.box(0, y + 0.55, 0, L, 0.2, 1.3, GA.stoneD); for (const x of [-1.9, 1.9]) k.lamp(x, 0.7, 0.9, y + 1.42);
-    });
-  }
+  /* the lip: the stream comes out between boulders of the mountain, no bridge up here */
+  for (const [x, y, z, r, c] of [[-2.3, 8.7, -6.9, 1.05, GA.rockD], [-3.5, 8.9, -7.4, 0.95, GA.rock], [2.4, 8.75, -7, 1, GA.rock], [3.6, 8.9, -7.3, 1.1, GA.rockD], [-2, 8.1, -5.9, 0.7, GA.rock], [2.5, 8, -5.8, 0.75, GA.rockL]]) k.ball(fallX(z) + x, y, z, r, c, { detail: 0, sx: 1.15, sy: 0.85, ry: x * 3 });
+  for (const [x, y, z, r] of [[-3.4, 9.6, -7.3, 0.7], [3.7, 9.65, -7.2, 0.8]]) k.ball(fallX(z) + x, y, z, r, GA.moss, { detail: 0, sy: 0.45, ry: x });
   /* the stone bridge that carries the street */
   k.at(0, 0, FALLS.road, FALLS_STREET, () => {
     for (const e of [-1, 1]) {
-      const z = e * 3.22, L = 7.6; k.arch(0, -1.5, z, L, 1.6, 0.34, 4, 1.35, e > 0 ? stone : GA.stoneD, { seg: 9 }); k.box(0, 0.06, z, L, 0.56, 0.34, stone); k.box(0, 0.62, z, L + 0.2, 0.12, 0.5, s >= 5 ? '#fffaf0' : '#d8d5ca');
+      const z = e * 3.22, L = 8.4; k.arch(0, -1.5, z, L, 1.6, 0.34, 4, 1.35, e > 0 ? stone : GA.stoneD, { seg: 9 }); k.box(0, 0.06, z, L, 0.56, 0.34, stone); k.box(0, 0.62, z, L + 0.2, 0.12, 0.5, s >= 5 ? '#fffaf0' : '#d8d5ca');
       for (const x of [-L / 2, L / 2]) { k.box(x, 0, z, 0.66, 0.95, 0.66, stone); k.box(x, 0.95, z, 0.8, 0.12, 0.8, '#d8d5ca'); if (s >= 2) k.lamp(x, z, 1.7, 1.05); }
       if (s >= 1) for (let i = 0; i < 4; i++) { const x = (i - 1.5) * 1.7; k.box(x, 0.5, z + e * 0.34, 1.1, 0.26, 0.3, GA.woodD); k.ball(x - 0.25, 0.84, z + e * 0.34, 0.24, i % 2 ? C.pink : GA.ger, { detail: 0, sx: 1.3 }); k.ball(x + 0.28, 0.82, z + e * 0.34, 0.22, i % 2 ? GA.ger : '#ffffff', { detail: 0, sx: 1.3 }); }
     }
   });
   /* benches, then a terrace by the pool, a lookout beside the falls, a footbridge in the spray */
-  if (s >= 1) { k.bench(-6.2, 8.6, 1.3); k.bench(4.8, 7.2, -1.2); }
+  if (s >= 1) { k.bench(-6.2, 8.6, 1.3); k.bench(4.9, 9.4, -2.4); }
   if (s >= 2) {
-    const x = 5.6, z = 2.6; k.box(x, 0.02, z, 3.6, 0.34, 4.6, GA.stone); k.box(x, 0.36, z, 3.8, 0.1, 4.8, GA.woodL); k.rail(x - 1.8, z - 2.3, x - 1.8, z + 2.3, 0.46, 0.62, s >= 4 ? iron : GA.woodD, { gap: 0.8, post: 0.1, cap: 0.1, capW: 0.14, capColor: s >= 5 ? '#e9e6dc' : undefined }); k.rail(x - 1.8, z - 2.3, x + 1.8, z - 2.3, 0.46, 0.62, s >= 4 ? iron : GA.woodD, { gap: 0.8, post: 0.1, cap: 0.1, capW: 0.14 }); k.at(0, 0.36, 0, 0, () => k.bench(x + 1, z, -Math.PI / 2));
+    const x = 5.8, z = 6; k.box(x, 0.02, z, 3.6, 0.34, 4.6, GA.stone); k.box(x, 0.36, z, 3.8, 0.1, 4.8, GA.woodL); k.rail(x - 1.8, z - 2.3, x - 1.8, z + 2.3, 0.46, 0.62, s >= 4 ? iron : GA.woodD, { gap: 0.8, post: 0.1, cap: 0.1, capW: 0.14, capColor: s >= 5 ? '#e9e6dc' : undefined }); k.rail(x - 1.8, z - 2.3, x + 1.8, z - 2.3, 0.46, 0.62, s >= 4 ? iron : GA.woodD, { gap: 0.8, post: 0.1, cap: 0.1, capW: 0.14 }); k.at(0, 0.36, 0, 0, () => k.bench(x + 1, z, -Math.PI / 2));
   }
   if (s >= 3) {
     const bz = 3.6, L = 7.4, by = 0.95; for (const d of [-0.55, 0.55]) k.arch(0, -0.7, bz + d, L, by + 0.7, 0.24, 5.4, 1.35, d > 0 ? stone : GA.stoneD, { seg: 9 }); k.box(0, by, bz, L, 0.18, 1.5, '#d8d5ca'); for (const d of [-0.68, 0.68]) k.rail(-L / 2, bz + d, L / 2, bz + d, by + 0.18, 0.5, s >= 4 ? iron : GA.woodD, { gap: 0.7, post: 0.09, cap: 0.09, capW: 0.15, capColor: s >= 5 ? '#e9e6dc' : undefined }); for (let i = 0; i < 3; i++) for (const e of [-1, 1]) if (e < 0 || s < 2) k.box(e * (L / 2 + 0.3 + i * 0.36), 0, bz, 0.38, by - 0.05 - i * 0.3, 1.4, stone);
@@ -279,9 +275,9 @@ function waterSlide(k, out, y0) {
 }
 /* After the real one from 1968: a long house of bare concrete, set into the rock, with terraces, flower boxes and outside stairs. */
 function buildTherme(k, s, out) {
-  plaza(k, 'therme', s); const Ht = [0, 4.4, 4.8, 5.4, 6.4, 6.8][s], H = (x, z) => (Ht * (0.8 + 0.2 * Math.sin(x * 0.55 + 1)) + bump(x, z) * 0.6) * (1 - smooth(-6.6, -4.2, z)) * (1 - smooth(6.6, 9.3, Math.abs(x) + bump(z, x) * 0.4)) * smooth(-8.8, -7.7, z) - 0.02;
-  field(k, -9.4, 9.4, 18, -8.8, -3.6, 7, H, (x, y, z, up) => up > 0.72 && y > 1 ? (k.rand() < 0.5 ? GA.moss : GA.mossD) : k.rand() < 0.35 ? GA.rockL : k.rand() < 0.5 ? GA.rock : GA.rockD);
-  for (const [x, z, q] of [[-7, -7.2, 0.8], [-1.6, -7.3, 0.9], [3.2, -7.1, 0.75], [7.4, -7, 0.95]]) k.fir(x, z, q, H(x, z) - 0.15); out.h = Ht + 2.6;
+  plaza(k, 'therme', s); const Ht = 6.5, foot = (x) => mix(-6.2, -4.5, smooth(3.4, 5, x)), H = (x, z) => (Ht * (0.88 + 0.12 * Math.sin(x * 0.55 + 1)) + bump(x, z) * 0.6) * (1 - smooth(foot(x) - 1.5, foot(x), z)) * (1 - smooth(7.2, 9.4, Math.abs(x) + bump(z, x) * 0.4)) - 0.02;   // the foot of the mountain, the same at every level; the slope goes on behind it (spa in tools/outskirts.py)
+  field(k, -9.4, 9.4, 18, -9.6, -3.8, 9, H, (x, y, z, up) => up > 0.72 && y > 1 ? (k.rand() < 0.5 ? GA.moss : GA.mossD) : k.rand() < 0.35 ? GA.rockL : k.rand() < 0.5 ? GA.rock : GA.rockD);
+  for (const [x, z, q] of [[-7, -8.4, 0.8], [-1.6, -8.6, 0.9], [3, -8.5, 0.75], [7, -7.6, 0.85]]) k.fir(x, z, q, H(x, z) - 0.15); out.h = Ht + 2.6;
   const big = [0, [1.6, 7.6, -0.9, 1.9], [1.4, 8, -0.9, 2.4], [1, 8.2, -0.9, 2.8], [0.9, 8.2, -0.9, 3], [0.9, 8.2, -0.9, 3]][s];
   basin(k, ...big, s, [0, 1, 3, 5, 6, 7][s]); cascade(k, out, 6.5, big[2] - 0.05, s); steam(k, out, 5, 0.6, 1.6, 0); if (s >= 3) steam(k, out, 7.6, 0.6, 1.9, 2);
   if (s === 1) {
@@ -403,8 +399,10 @@ function runs(z) {
   return [c, w, mix(c - w - v, -18 + Math.sin(z * 0.13) * 1.1, apart), v];
 }
 const pisteX = (z) => runs(z)[0], offRun = (x, z) => { const [c, w, d, v] = runs(z); return Math.min(Math.abs(x - c) - w, Math.abs(x - d) - v); };
-/* steep pitches and flat stretches take turns; the wood stands a little higher than the runs */
-const skiY = (x, z) => { const t = MOUNT.foot - z, off = Math.max(0, offRun(x, z)); return mountY(t) * (1 - smooth(14.5, 20.5, x) * (1 - smooth(25, 31, t))) + 0.1 + (1 + Math.sin(t * 0.2 - 1.2)) * 0.9 * smooth(6, 20, t) + smooth(0.2, 2.6, off) * (0.35 + bump(x * 0.6, z * 0.6) * 0.8) * smooth(4, 20, t) - 5 * smooth(15.5, 21, x) - 5 * smooth(24, 30, -x) - 7 * smooth(74, 80, t); };
+/* steep pitches and flat stretches take turns, where the mountain has its steps of rock. The ground itself, with the snow on the runs
+   and the forest, is one and the same mountain at every level: see run_height() in tools/outskirts.py, which has the same numbers. */
+const PITCH = [[18, 3.2], [41, 4], [64, 3.6]];
+const skiY = (x, z) => { const t = MOUNT.foot - z; return mountY(t) + 0.1 + 0.3 * smooth(4, 12, t) + PITCH.reduce((h, [t0, tall]) => h + tall * smooth(t0, t0 + 11, t) * (1 - smooth(t0 + 11, t0 + 27, t)), 0); };
 const tint = (a, b, t) => { const f = (h, i) => parseInt(h.slice(i, i + 2), 16); return '#' + [1, 3, 5].map((i) => Math.round(mix(f(a, i), f(b, i), clamp01(t))).toString(16).padStart(2, '0')).join(''); };
 /* A slim fir for the thousand metres of forest: few faces, snow = 0 to 1 */
 function pine(k, x, y, z, s, snow) {
@@ -436,33 +434,17 @@ const cabin = (c, cap) => (q) => q.at(0, 0, 0, 0, () => {
   q.box(0, -0.62, 0, 0.08, 0.62, 0.08, '#3a4152'); q.box(0, -2, 0, 1.15, 0.5, 1.35, c); q.lit(0.3, () => q.box(0, -1.5, 0, 1.08, 0.55, 1.28, '#c8f0fb')); q.box(0, -0.95, 0, 1.2, 0.34, 1.4, cap, { taper: 0.7 });
   for (const e of [-1, 1]) for (const f of [-1, 1]) q.box(e * 0.54, -1.5, f * 0.64, 0.09, 0.56, 0.09, '#fffaf0');
 }, 1.35);
-/* the mountainside: its columns follow the runs, so their edges are smooth lines; snow thins out softly into the wood */
+/* the last metres of the runs: snow that comes off the hillside into the finish */
 function skiField(k, s) {
-  const Y = skiY, parts = [[7, 0], [4, 1], [5, 0], [8, 1], [6, 0]], cols = parts.reduce((a, p) => a + p[0], 0), nz = 40, ao = k.ao; k.ao = false;
-  const kind = []; parts.forEach(([n, r]) => { for (let i = 0; i < n; i++) kind.push(r); });
-  const V = Array.from({ length: nz + 1 }, (_, j) => {
-    const z0 = -84 + j * 80.8 / nz, z1 = z0 + (j && j < nz ? (k.rand() - 0.5) * 0.5 : 0), [c, w, d, v] = runs(z1), at = [-MOUNT.left, d - v, d + v, c - w, c + w, MOUNT.half], row = [];
-    parts.forEach(([n, r], p) => { for (let i = p ? 1 : 0; i <= n; i++) { const wide = at[p + 1] - at[p], inner = i > 0 && i < n && !r ? 0.45 * clamp01(wide / 4) : 0, x = mix(at[p], at[p + 1], (i + (k.rand() - 0.5) * inner) / n), z = z1 + (inner ? (k.rand() - 0.5) * 0.7 : 0); row.push([x, Y(x, z), z]); } }); return row;
+  const nz = 10, ao = k.ao; k.ao = false; const V = Array.from({ length: nz + 1 }, (_, j) => {
+    const z = -17.5 + j * 14.2 / nz, t = MOUNT.foot - z, [c, w, d, v] = runs(z), y = skiY(0, z) + 0.07 - 0.45 * smooth(10, 13.5, t), a = d - v, b = c + w, row = [[a - 1.6, y - 1, z]];
+    for (let i = 0; i <= 12; i++) row.push([mix(a, b, i / 12), y, z + (i && i < 12 ? (k.rand() - 0.5) * 0.5 : 0)]); row.push([b + 1.6, y - 1, z]); return row;
   });
-  const tri = (a, b, c, run, i) => {
-    if (Math.max(a[1], b[1], c[1]) < 0.13) return; const u = [0, 1, 2].map((q) => b[q] - a[q]), v = [0, 1, 2].map((q) => c[q] - a[q]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], up = Math.abs(n[1]) / (Math.hypot(...n) || 1), x = (a[0] + b[0] + c[0]) / 3, y = (a[1] + b[1] + c[1]) / 3, z = (a[2] + b[2] + c[2]) / 3, q = k.rand(); let col;
-    if (run) col = s === 1 ? tint('#8fbf62', '#eef4fa', 0.15 + y * 0.022 + q * 0.5) : tint('#e9f1f9', '#fbfdff', (i % 2) * 0.55 + q * 0.45);      // groomed in lanes
-    else {
-      const off = offRun(x, z), rim = Math.min(1, (21.5 - x) / 5, (x + MOUNT.left + 0.5) / 7), snow = clamp01((s === 1 ? 0.2 : 0.72) - off * 0.05 + y * 0.022 + bump(x * 0.35, z * 0.35) * 0.22 + (q - 0.5) * 0.25) * Math.max(smooth(18, 28, y), clamp01(rim));
-      col = up < 0.7 && y > 5 ? tint(q < 0.5 ? GA.rock : GA.rockD, GA.snowS, snow * 0.35) : tint(q < 0.5 ? '#6fa650' : '#649b4a', q < 0.6 ? '#e3edf5' : '#d6e3ee', snow);
-    }
-    k.raw(n[1] >= 0 ? [...a, ...b, ...c] : [...a, ...c, ...b], col);
-  };
-  for (let j = 0; j < nz; j++) for (let i = 0; i < cols; i++) { const a = V[j][i], b = V[j][i + 1], c = V[j + 1][i + 1], d = V[j + 1][i], r = kind[i] || i > 10 && i < 16 && b[0] - a[0] < 0.4; if ((i + j) % 2) { tri(a, d, c, r, i); tri(a, c, b, r, i); } else { tri(a, d, b, r, i); tri(b, d, c, r, i); } }
+  for (let j = 0; j < nz; j++) for (let i = 0; i < 14 - 1; i++) { const a = V[j][i], b = V[j][i + 1], c = V[j + 1][i + 1], d = V[j + 1][i], side = i === 0 || i === 12, col = () => side ? (s === 1 ? '#7fb055' : '#dfe9f2') : s === 1 ? tint('#8fbf62', '#eef4fa', 0.1 + k.rand() * 0.45) : tint('#e9f1f9', '#fbfdff', (i % 2) * 0.55 + k.rand() * 0.45); k.raw([...a, ...d, ...c], col()); k.raw([...a, ...c, ...b], col()); }
   k.ao = ao;
 }
 function buildSki(k, s, out) {
   plaza(k, 'ski', s); const Y = skiY, LX = 12.6; out.h = 8; skiField(k, s);
-  /* the forest: thick on the island between the runs and along their outer edges, a lane cut free for the lift */
-  const stand = []; for (let i = 0; i < 900 && stand.length < (s === 1 ? 90 : 130); i++) {
-    const z = -10 - k.rand() * 66, x = -28 + k.rand() * 47, off = offRun(x, z); if (off < 1.3 || off > 9 && k.rand() < 0.5 || s > 1 && Math.abs(x - mix(9.4, LX, clamp01(-z / 72))) < 2.5 || s >= 3 && Math.hypot(x + 9.4, z + 41) < 5.4 || Math.abs(x + 5) < 1.6 && z < -69 || x > 17.5) continue;
-    if (stand.some(([a, b]) => Math.hypot(a - x, b - z) < 1.9)) continue; stand.push([x, z]); const y = Y(x, z); pine(k, x, y - 0.3, z, 0.85 + k.rand() * 0.6, s === 1 ? smooth(14, 30, y) : 0.45 + 0.5 * smooth(4, 24, y));
-  }
   /* skiers swing down the main run, or take the one through the wood */
   const run = (wide, n, wood = 0, top = -74) => Array.from({ length: 64 }, (_, i) => { const t = i / 63, z = mix(top, -1.2, t), [c, w, d, v] = runs(z), x = (wood ? mix(c, d, smooth(0, 0.08, t) * (1 - smooth(0.84, 0.98, t))) : c) + Math.sin(t * Math.PI * n) * (wood ? v - 0.9 : w - 1.2) * wide * Math.min(1, t * 6); return [x, Math.max(0.16, Y(x, z)) + 0.1, z]; });
   if (s === 1) { /* an old rope lift that no longer runs */
@@ -640,7 +622,7 @@ const GASTEIN_SITES = [
 function gasteinPlan() {
   const river = { x: 4, amp: 8, freq: 0.04, phase: 10, half: 3.6 }, { bridges, end } = riverPoints(river, [-48, -2, 38]), P = { x: 28, z: 8, r: 6.5 };
   return {
-    stream: [[-1.6, 3.9, -0.33], [0.4, 3.7, -0.35], [2.6, 3.2, -0.36], [4.6, 2.5, -0.38], [6, 2.05, -0.5], [9.5, 1.95, -0.54], [10.1, 1.95, -0.66], [18, 1.9, -0.7]].map(([z, w, y]) => [FALLS.x + 0.1 + Math.sin(FALLS.ry) * z, FALLS.z + Math.cos(FALLS.ry) * z, w, y]).concat([[12.6, -15.6, 1.95, -0.74], [9.4, -13.2, 2.2, -0.78], [5.5, -11.4, 2.5, -0.87]]),
+    stream: [[-1.6, 3.9, -0.33], [0.4, 3.7, -0.35], [2.6, 3.2, -0.36], [4.6, 2.5, -0.38], [6, 2.05, -0.5], [9.5, 1.95, -0.54], [10.1, 1.95, -0.66], [18, 1.9, -0.7]].map(([z, w, y]) => [FALLS.x + 0.1 + Math.sin(FALLS.ry) * z, FALLS.z + Math.cos(FALLS.ry) * z, w, y]).concat([[13, -15.9, 1.95, -0.73], [11, -14.4, 2.1, -0.76], [9.4, -13.4, 2.6, -0.79], [8, -12.7, 3.5, -0.82], [6.7, -12.2, 4.3, -0.85], [5.4, -11.9, 4.5, -0.89]]),
     map: { x: 2, z: 0, a: 78, b: 62, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[18, 13, 0.09], [-25, 15, 0.08]], park: [-44.5, -8], balloons: [[62, 24, 18], [-60, 25, 14], [-8, 27, -46]],
     nodes: {
       gateN: [5, -61],
@@ -669,6 +651,24 @@ function gasteinPlan() {
   };
 }
 
+/* the old power house at the foot of the falls: rough stone, tall round windows, and the pipe that brings the water down */
+function powerHouse(k) {
+  const W = '#b9b4a8', D = '#8f8b82', R = '#5b6472', w = 5.2, d = 4.2, h = 3; k.box(0, 0, 0, w + 0.24, 0.5, d + 0.24, D); k.box(0, 0.4, 0, w, h - 0.4, d, W); k.at(0, h, 0, Math.PI / 2, () => gableRoof(k, 0, d, w, 1.5, 0.35, R, { side: W, trim: '#dcd8cb' }));
+  for (const x of [-1.75, 0, 1.75]) { k.box(x, 0.75, d / 2 + 0.03, 1, 1.35, 0.1, '#dcd8cb'); k.cyl(x, 2.1, d / 2 - 0.02, 0.5, 0.5, 0.1, 12, '#dcd8cb', { rx: Math.PI / 2 }); k.lit(dusk(0.1, 0.5), () => { k.box(x, 0.85, d / 2 + 0.09, 0.76, 1.25, 0.06, '#4a6b86'); }); k.box(x, 0.85, d / 2 + 0.13, 0.07, 1.25, 0.04, '#dcd8cb'); k.box(x, 1.45, d / 2 + 0.13, 0.76, 0.07, 0.04, '#dcd8cb'); }
+  for (const e of [-1, 1]) for (const z of [-1, 1]) k.box(e * (w / 2 + 0.03), 0.9, z * 1, 0.1, 1.3, 0.7, '#4a6b86');
+  for (const e of [-1, 1]) k.box(e * w / 2, 0.4, d / 2, 0.36, h - 0.4, 0.36, '#dcd8cb');
+  k.beam([-1.6, 1.2, -d / 2], [-1.9, 7.4, -d / 2 - 4.4], 0.5, '#7d4a3c'); for (const t of [0.25, 0.55, 0.85]) k.box(-1.6 - 0.3 * t, 1.1 + 6.2 * t - 0.5, -d / 2 - 4.4 * t, 0.8, 0.5, 0.4, D);
+}
+/* a small resting place where the street bends behind the northern bridge: a lime tree with a bench around it, a trough, flowers and the yellow signs of the hiking paths */
+function corner(k, { markBox, markDisc }) {
+  const [nx, nz] = NODES.bW1, x = nx - 4.7, z = nz - 6.1, stone = '#d6d3c6', ring = (r, n = 18) => Array.from({ length: n }, (_, i) => { const a = -i / n * Math.PI * 2; return [x + Math.cos(a) * r, z + Math.sin(a) * r]; });
+  markDisc(x, z, 4.6); k.ao = false; k.slab(ring(3.7), 0.045, 0.04, '#c4bfae'); k.slab(ring(3.4), 0.09, 0.03, stone); k.slab([[x - 0.2, z + 2], [x + 2, z + 0.6], [nx - 1.2, nz - 3], [nx - 3.2, nz - 1.8]].reverse(), 0.085, 0.03, stone); k.ao = true;
+  k.cyl(x, 0.08, z, 1.05, 1.15, 0.36, 10, GA.stone); k.cyl(x, 0.4, z, 0.9, 0.9, 0.1, 10, '#7a5a3c'); k.tree(x, z, 1.35, 0.4);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, r = 1.55; k.at(x + Math.cos(a) * r, 0, z + Math.sin(a) * r, -a + Math.PI / 2, () => { k.box(0, 0.42, 0, 1.18, 0.1, 0.48, GA.woodL); if (i % 2) k.box(0, 0.08, 0, 0.14, 0.36, 0.4, GA.woodD); }); }
+  gardenBed(k, x - 2.7, z - 1.5, 1.2, 1.6, 7, [GA.ger, '#ffffff', C.gold]); gardenBed(k, x + 1.2, z - 2.9, 1.8, 0.9, 7, [C.pink, '#ffffff', GA.ger]);
+  k.at(x - 2.3, 0, z + 1.9, 0.9, () => { k.box(0, 0.08, 0, 1.7, 0.5, 0.75, GA.woodD); k.box(0, 0.52, 0, 1.46, 0.08, 0.52, '#6fd3ea'); k.box(-0.95, 0.08, 0, 0.22, 1.15, 0.22, GA.wood); k.box(-0.7, 0.9, 0, 0.4, 0.09, 0.09, '#8a8f99'); });
+  k.at(x + 2.6, 0, z - 0.7, 0.75, () => { k.cyl(0, 0.08, 0, 0.07, 0.07, 2.3, 6, '#8a8f99'); for (const [y, a, l] of [[2.05, 0, 1.05], [1.75, 0.5, 0.9], [1.45, -0.4, 0.95]]) k.at(0, y, 0, a, () => { k.box(l / 2 - 0.1, 0, 0, l, 0.22, 0.06, '#ffd23c'); k.box(l / 2 - 0.05, 0.08, 0.035, l * 0.6, 0.05, 0.02, '#2b3350'); }); });
+}
 /* a white church with a tall pointed tower, front to +z */
 function church(k) {
   const W = '#fbf6ea', R = '#5e6b7c'; k.box(0, 0, -0.6, 4.6, 0.4, 8, GA.stoneD); k.box(0, 0.3, -0.6, 4.2, 3.6, 7.6, W); k.at(0, 3.9, -0.6, 0, () => gableRoof(k, 0, 4.2, 7.6, 2.8, 0.4, R, { side: W, trim: '#e9e2d0' }));
@@ -731,10 +731,13 @@ const GASTEIN_THEME = {
   },
   /* what everybody knows of the place: the Grand Hotel de l'Europe, the Straubinger beside the falls, and the parish church */
   dress(k, { free, markBox, markDisc }) {
-    const put = (x, z, w, d, ry, fn) => { k.at(x, 0, z, ry, () => { k.ao = false; k.slab([[-w / 2 - 0.5, -d / 2 - 0.5], [w / 2 + 0.5, -d / 2 - 0.5], [w / 2 + 0.5, d / 2 + 1.1], [-w / 2 - 0.5, d / 2 + 1.1]].reverse(), 0.09, 0.05, '#dcd8cb'); k.ao = true; fn(); }); markBox(x, z, w + 1.6, d + 2.4, ry); }, G = (w, d, fl, wall, o = {}) => () => grandHotel(k, w, d, fl, Object.assign({ town: true, fh: 1.45, wall, roof: GA.slate, awning: '#b8433a' }, o));
+    const put = (x, z, w, d, ry, fn) => { k.at(x, 0, z, ry, () => { k.box(0, 0, d / 2 + 0.45, 1.7, 0.14, 0.9, GA.stone); fn(); }); markBox(x, z, w + 1.6, d + 2.4, ry); }, G = (w, d, fl, wall, o = {}) => () => grandHotel(k, w, d, fl, Object.assign({ town: true, fh: 1.45, wall, roof: GA.slate, awning: '#b8433a' }, o));
+    { const c = Math.cos(1.2), s = Math.sin(1.2), a = -2.5, b = -20; markBox(-48.2 + a * c + b * s, 19.4 - a * s + b * c, 26, 20, 1.2); }   // the mountain that comes down to the rock spa: tools/outskirts.py
     /* tall and narrow on both sides of the falls, their feet in the rock */
     put(12.5, -37.6, 4.6, 4.8, -0.2, G(4.6, 4.8, 8, '#f6e3a6', { awning: '#3f7d5c' })); put(12.4, -45.4, 4.6, 4.4, -0.15, G(4.6, 4.4, 9, '#fbf1dc', { tower: true }));
-    put(LOST.x, LOST.z, LOST.w, LOST.d, LOST.ry, () => lostHotel(k)); put(31.2, -42, 4.8, 4.4, 0, G(4.8, 4.4, 9, '#f3dc9c', { roof: '#7a5548' })); put(38.4, -42.4, 4.4, 4.2, 0.05, G(4.4, 4.2, 7, '#f0cfb4'));
+    put(LOST.x, LOST.z, LOST.w, LOST.d, LOST.ry, () => lostHotel(k)); put(31, -41.6, 4.8, 4.6, -0.1, G(4.8, 4.6, 9, '#f3dc9c', { roof: '#7a5548' })); put(38, -41.4, 4.8, 4.4, 0.05, G(4.8, 4.4, 8, '#f0cfb4'));
+    put(27.2, -33.6, 5.2, 4.2, -0.25, () => powerHouse(k));
+    corner(k, { markBox, markDisc });
     put(43, -33.6, 9.6, 5.6, 0.05, () => { G(6.4, 5.6, 7, '#f3dc9c', { tower: true })(); for (const e of [-1, 1]) k.at(e * 4, 0, -0.3, 0, G(2.4, 4.6, 5, '#f8e8b8')); });
     put(41, 19.5, 5.4, 9.6, 0.5, () => church(k));
     /* the village inn with its terrace */
@@ -774,8 +777,8 @@ const GASTEIN_THEME = {
     const col = ['#b8b5aa', '#aaa79c', '#c4c1b5', '#9d9b93'], j0 = g.jitter; g.jitter = 0.05;
     for (const [bank, s] of [[E, 1], [W, -1]]) for (let i = 0; i < bank.length - 1; i++) for (let q = 0; q < 4; q++) {
       const at = (t) => [0, 1].map((n) => bank[i][n] + (bank[i + 1][n] - bank[i][n]) * t), A = at(q / 4), B = at((q + 1) / 4), lip = (z) => 0.4 + 0.2 * Math.sin(z * 2.3 + s), inn = (z) => lip(z) + 1 + 0.45 * Math.sin(z * 0.55 + s * 2) + 0.25 * Math.sin(z * 1.7 + s), P = (p, o, y) => [p[0] - s * o, y, p[1]];
-      if (inStream((A[0] + B[0]) / 2, (A[1] + B[1]) / 2)) continue;
-      g.quad(P(A, 0, 0), P(B, 0, 0), P(B, lip(B[1]), -0.34), P(A, lip(A[1]), -0.34), (i + q) % 3 ? '#86a35c' : '#9c9a80'); g.quad(P(A, lip(A[1]), -0.34), P(B, lip(B[1]), -0.34), P(B, inn(B[1]), -1.15), P(A, inn(A[1]), -1.15), col[(i * 3 + q) % 4]);
+      if (s > 0 && inStream((A[0] + B[0]) / 2, (A[1] + B[1]) / 2)) continue;
+      g.quad(P(A, 0, 0), P(B, 0, 0), P(B, lip(B[1]), -0.34), P(A, lip(A[1]), -0.34), '#7fb250'); g.quad(P(A, lip(A[1]), -0.34), P(B, lip(B[1]), -0.34), P(B, inn(B[1]), -1.15), P(A, inn(A[1]), -1.15), col[(i * 3 + q) % 4]);
     }
     for (const r of riverRocks()) g.ball(riverX(r.z) + r.o, WATER_Y + r.r * 0.15 + (Math.abs(r.o) > 2.6 ? 0.25 : 0), r.z, r.r, [GA.rock, GA.rockL, GA.rockD, '#a8a69c'][Math.floor(r.q * 4)], { detail: 0, sx: 1.15, sy: 0.75, ry: r.q * 6 });
     g.jitter = j0;
