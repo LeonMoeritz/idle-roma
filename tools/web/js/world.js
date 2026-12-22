@@ -57,14 +57,8 @@ function buildWorld(scene) {
   });
   for (const c of RINGS) g.slab(arcPts(c.x, c.z, c.r - 2.6, c.r - 2.6, 0, PI2, 40).slice(0, -1), 0.034, 0, T.pave);
   for (const l of LANDMARKS) { const P = PLOTS[l.id], big = { w: P.w + 4, d: P.d + 4, rf: P.rf + 2, rb: P.rb + 2 }; if (!l.inRing) g.slab(plotOutline(big).map(([x, z]) => toWorld(l, x, z)).map(([x, z]) => { while (inRiver(x, z, 0.3)) x += x > riverX(z) ? 0.2 : -0.2; return [x, z]; }), 0.034, 0, T.pave); }
-  /* calm paving instead of loose patches: a dark course along every street, slabs across it, and a square of small setts around each sight */
+  /* a square of small setts around each sight; the rest of the paving stays plain (lines along the streets looked like stray shadows) */
   if (T.calm) {
-    const land = (x, z, o) => onLand(x, z, 1.2) && !inRiver(x, z, 0.5) && Streets.nearest(x, z).d > o - 0.25;   // stops where the paving of the next street begins
-    for (const e of town) if (e.pave > 5 && !e.bridge) for (const s of [1, -1]) for (let i = 0; i < e.pts.length - 1; i++) {
-      const P = e.pts[i], Q = e.pts[i + 1], L = e.lim[s > 0 ? 0 : 1], end = Math.min(Math.abs(L[i]), Math.abs(L[i + 1])) - 0.15, to = Math.min(end, 7.4), at = (p, o) => Object.assign([p[0] + p[2] * o * s, 0.037, p[1] + p[3] * o * s], { o }), put = (a, b, c, d, col) => { const q = [a, b, c, d]; if (q.every((v) => v.o <= end && land(v[0], v[2], v.o))) s > 0 ? g.quad(a, b, c, d, col) : g.quad(d, c, b, a, col); };
-      put(at(P, 3.75), at(Q, 3.75), at(Q, 4.05), at(P, 4.05), T.calm.course); put(at(P, 7.4), at(Q, 7.4), at(Q, 7.6), at(P, 7.6), T.calm.joint);
-      if (i % 3 === 0 && to > 4.6) { const l = Math.hypot(Q[0] - P[0], Q[1] - P[1]), M = P.map((v, j) => v + (Q[j] - v) * 0.13 / l); put(at(P, 4.05), at(M, 4.05), at(M, to), at(P, to), T.calm.joint); }
-    }
     for (const l of LANDMARKS) {
       const P = PLOTS[l.id], out = (m) => plotOutline({ w: P.w + m, d: P.d + m, rf: P.rf + m / 2, rb: P.rb + m / 2 }).map(([x, z]) => toWorld(l, x, z)).map(([x, z]) => { while (inRiver(x, z, 0.3)) x += x > riverX(z) ? 0.2 : -0.2; return [x, z]; });
       if (l.inRing) { const c = RINGS[0]; g.slab(arcPts(c.x, c.z, c.r - 2.9, c.r - 2.9, 0, PI2, 40).slice(0, -1), 0.05, 0, T.calm.trim); g.slab(arcPts(c.x, c.z, c.r - 3.2, c.r - 3.2, 0, PI2, 40).slice(0, -1), 0.058, 0, T.calm.square); }

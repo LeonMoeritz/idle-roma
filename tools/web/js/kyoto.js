@@ -193,7 +193,7 @@ const KYOTO_SPOTS = [
 ];
 const KYOTO_ROOFS = ['#62718a', '#74829a', '#6a7c7c', '#83786e', '#566379', '#8a939f'];
 const KYOTO_THEME = {
-  calm: { course: '#b7b3a3', joint: '#c5c1b2', trim: '#f4f1e8', square: '#b9b4a6' }, spots: KYOTO_SPOTS, water: ['#48a394', '#54afa0', '#63bcab', '#aadfd0', '#ecf9f3'],
+  calm: { trim: '#f4f1e8', square: '#b9b4a6' }, spots: KYOTO_SPOTS, water: ['#48a394', '#54afa0', '#63bcab', '#aadfd0', '#ecf9f3'],
   grass: '#8fc75c', blobs: ['#a0d46c', '#7db84f'], pave: '#d4d0c2', stones: ['#e6e3d8', '#bfbbac', '#dcd8cb'], walk: '#e6e3d8', slabs: ['#d2cec0', '#f3f1ea'], kerb: '#a5a294', tar: '#878994', setts: ['#7d7f8b', '#94969f'], bank: '#b5b2a4', wall: '#d9d6ca', flowers: [C.pink, '#ffd6e5', '#ffffff', KY.red],
   floors: (R, town) => R() < (town ? 0.7 : 0.4) ? 2 : 1, houseMax: 98,
   house(k, R, w, d, fl) {

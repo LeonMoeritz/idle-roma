@@ -117,10 +117,10 @@ vec3 room() {
 	return mix(vec3(1.0, 0.5, 0.13), vec3(1.0, 0.72, 0.38), lamp_hue / 0.92);
 }
 
-// Behind the border the rest of the city dissolves into the haze: paler at once, gone after 140 metres.
+// Behind the border the rest of the city dissolves into the haze: the first streets still look like the town, after 145 metres all is gone.
 float haze_at(float far) {
 	float away = (textureLod(g_edge, at.xz / 800.0 + 0.5, 0.0).r * 255.0 - 128.0) * 1.5;
-	float mist = g_border * (0.10 * smoothstep(0.0, 14.0, away) + 0.90 * smoothstep(6.0, 140.0, away));
+	float mist = g_border * (0.06 * smoothstep(8.0, 40.0, away) + 0.94 * smoothstep(16.0, 145.0, away));
 	return 1.0 - (1.0 - mist) * (1.0 - smoothstep(g_fog.x, g_fog.y, far));
 }
 

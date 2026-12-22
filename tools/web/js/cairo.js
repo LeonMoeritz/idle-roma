@@ -207,7 +207,7 @@ const CAIRO_SPOTS = [
 ];
 const CAIRO_ROOFS = ['#f6e6c2', '#ead2a4', '#e2bf98', '#f1dcb6', '#d8bd98', '#e8c9ac'];
 const CAIRO_THEME = {
-  calm: { course: '#d6b07a', joint: '#e1c48f', trim: '#fcefd2', square: '#d9ab7c' }, spots: CAIRO_SPOTS, water: ['#2a7fae', '#358bb9', '#429ac4', '#8fcbe0', '#e4f4f8'],
+  calm: { trim: '#fcefd2', square: '#d9ab7c' }, spots: CAIRO_SPOTS, water: ['#2a7fae', '#358bb9', '#429ac4', '#8fcbe0', '#e4f4f8'],
   grass: '#e9c785', blobs: ['#f1d399', '#dfb771'], pave: '#f0d7a6', stones: ['#f8e6c0', '#dfbd84', '#f3dcae'], walk: '#f8e6c2', slabs: ['#ecd2a0', '#fdf2d8'], kerb: '#c79f68', tar: '#a1928c', setts: ['#97887f', '#ab9c95'], bank: '#d9b27a', wall: '#f6dfb3', flowers: [EG.red, C.gold, '#fff', '#e87f9c'],
   floors: (R, town) => town && R() < 0.5 ? 3 : R() < 0.5 ? 2 : 1, houseMax: 98,
   house(k, R, w, d, fl) {
