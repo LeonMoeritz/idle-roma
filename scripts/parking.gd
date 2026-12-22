@@ -75,6 +75,7 @@ func setup() -> void:
 		add_child(g.node)
 		_below(g, 1.0 + i * 5.0)
 		guests.append(g)
+	_round()      # finds its ways now, not while the city is on screen
 
 ## From the dark below up to the lane; side = which half of the ramp.
 func _lay(w: Track, tr: Transform3D, side: float, along: float) -> void:
@@ -141,9 +142,18 @@ func _round() -> Array[Traffic.Way]:
 
 func _others(g: Guest, state: String) -> Array: return guests.filter(func(o): return o != g and o.state == state)
 
+## Is somebody on the drive already?
+func _busy() -> bool:
+	for g in guests: if g.free: return true
+	return false
+
+var look_in := 0.0
 func update(dt: float) -> void:
 	if d.is_empty(): return
 	var l: int = level.call(d.id)
+	look_in -= dt
+	var look := look_in <= 0   # is the pavement free? Nobody has to know that in every single frame
+	if look: look_in = 0.15
 	for i in guests.size():
 		var g := guests[i]
 		match g.state:
@@ -157,7 +167,7 @@ func update(dt: float) -> void:
 				_move(g, up, dt, true)
 			"up":
 				var stop := up.gate - g.c.size - 0.1   # behind the barrier until the road and the pavement are free
-				if not g.free and g.s > stop - 0.6 and _clear() and not guests.any(func(o): return o.free) and traffic.claim(g.c, d.lane.a, d.lane.b, d.out, q.run): g.free = true
+				if not g.free and g.s > stop - 0.6 and look and not _busy() and _clear() and traffic.claim(g.c, d.lane.a, d.lane.b, d.out, q.run): g.free = true
 				_move(g, up, dt, true, INF if g.free else stop)
 				if g.s < up.cum[-1]: continue
 				var way := _round()
@@ -171,7 +181,7 @@ func update(dt: float) -> void:
 			"drive":
 				if g.c.segs.is_empty():        # it was stuck for too long and has left the streets
 					_below(g, 8)
-				elif g.c.arrived and _others(g, "down").is_empty() and _clear() and not guests.any(func(o): return o.free) and traffic.room_ahead(g.c, 0.6):
+				elif look and g.c.arrived and _others(g, "down").is_empty() and not _busy() and _clear() and traffic.room_ahead(g.c, 0.6):
 					g.state = "down"
 					g.free = true
 					g.s = 0.0
@@ -196,6 +206,7 @@ func _move(g: Guest, w: Track, dt: float, out: bool, stop := INF) -> void:
 	if g.s > w.cum[-1] - 0.8: a = p + (p - b)
 	if not out and g.s < 0.8: b = p - Vector3(sin(g.c.ry), 0, cos(g.c.ry)) * 0.8
 	var f := (a - b).normalized()
+	g.c.told = false      # placed from here, not by traffic.gd
 	g.node.transform = Transform3D(Basis.looking_at(-f), p)
 	g.c.pos = Vector2(p.x, p.z)
 	if out or g.s >= 0.8: g.c.ry = atan2(f.x, f.z)

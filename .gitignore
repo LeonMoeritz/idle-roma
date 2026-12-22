@@ -7,6 +7,9 @@ models/_b.gd
 models/_c.gd
 models/_t.gd
 models/_r.gd
+models/_l.gd
+# Worked out from the models when the game is published (tools/live_parts.gd)
+models/*/live_*.res
 # Builds
 *.pck
 *.wasm

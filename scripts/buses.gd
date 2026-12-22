@@ -16,6 +16,7 @@ class Stop:
 	var waiting: Array[People.Person] = []
 	var riders: Array[People.Person] = []   # on a bus on their way here
 	var last := -999.0       # when a bus was here
+	var doors: Array[People.Person] = []    # getting on or off right now
 
 var on := false
 var people: People
@@ -57,27 +58,54 @@ func _used(s: Stop) -> bool:
 ## Does a bus stop here at all? Not at building sites and closed sights, unless somebody waits.
 func wanted(s: Stop) -> bool: return _used(s) or not s.waiting.is_empty() or not s.riders.is_empty()
 
-## A bus has pulled up: people get off, others get on. Returns how long it stays.
-func pull_up(s: Stop) -> float:
+## The doors of the bus (busMesh() in tools/web/js/traffic.js), in its own frame: on its right, which is -x.
+const IN := 0.65             # people get on in front
+const OUT := -1.05           # and off in the middle
+const EACH := 0.55           # seconds between two people at one door
+const HOLD := 15.0           # no bus waits longer than this
+
+## From the pavement up into the bus, through the door at z.
+func _steps(at: Transform3D, z: float) -> PackedVector4Array:
+	var out := PackedVector4Array()
+	for q in [Vector3(-1.4, 0.12, z), Vector3(-0.98, 0.14, z), Vector3(-0.7, 0.4, z), Vector3(-0.1, 0.4, z)]:
+		var p := at * Vector3(q.x, 0, q.z)
+		out.append(Vector4(p.x, q.y, p.z, 0))
+	return out
+
+## A bus has pulled up, standing at `at`: people get off, then others get on. Returns how long it stays at least.
+func pull_up(s: Stop, at: Transform3D) -> float:
+	s.doors.clear()
 	var off := 0
+	var down := _steps(at, OUT)
+	down.reverse()
 	for p in s.riders.duplicate():
 		if p.t > 0: continue
 		s.riders.erase(p)
-		people.from_bus(p, s.door + s.along * (0.85 if off % 2 else -0.85), off * 0.45)
+		people.from_bus(p, down, off * EACH)
+		s.doors.append(p)
 		off += 1
 		came += 1
 	var n := 0
-	for p in s.waiting.duplicate():
-		if p.state != "wait": continue
-		var to := s.door + s.along * (0.85 if n % 2 else -0.85)
+	var line := s.waiting.filter(func(p): return p.state == "wait")
+	var door := _steps(at, IN)
+	var first := Vector2(door[0].x, door[0].z)
+	line.sort_custom(func(a, b): return Vector2(a.pos.x, a.pos.z).distance_to(first) < Vector2(b.pos.x, b.pos.z).distance_to(first))
+	for p in line:
 		p.state = "board"
-		people.go(p, PackedVector4Array([Vector4(to.x, 0.12, to.y, 0)]))
+		people.go(p, door)
+		p.t = 0.3 + (off + n) * EACH
 		s.waiting.erase(p)
+		s.doors.append(p)
 		n += 1
 		rode += 1
 	var early := clamp((every - (clock - s.last)) * 0.4, 0, 6) as float   # wait a little when the bus in front is close
 	s.last = clock
-	return 2.6 + maxi(off, n) * 0.45 + early
+	return 2.6 + early
+
+## Is everybody through the doors?
+func ready(s: Stop) -> bool:
+	if clock - s.last > HOLD: return true
+	return not s.doors.any(func(p): return p.state == "board" or (p.state != "gone" and p.leg < p.porch))
 
 ## Somebody would like to take the bus: returns the spot to stand on, or INF when the stop is full.
 func join(s: Stop, p: People.Person) -> Vector4:
@@ -98,3 +126,4 @@ func reset() -> void:
 	for s in stops:
 		s.waiting.clear()
 		s.riders.clear()
+		s.doors.clear()

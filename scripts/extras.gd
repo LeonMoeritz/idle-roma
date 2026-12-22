@@ -26,10 +26,7 @@ func setup(material: Material) -> void:
 		g.visible = false
 		add_child(g)
 		groups[id] = g
-	_part("gelato", groups.gelato)
-	_part("cafes", groups.lights)
-	_part("lights", groups.signals)
-	_part("bus_stops", groups.bus)
+	for q in [["gelato", "gelato"], ["cafes", "lights"], ["lights", "signals"], ["bus_stops", "bus"]]: Plate.still(_part(q[0], groups[q[1]]))
 	for i in 2:
 		if Game.has_res("boat%d" % i): boats.append(_part("boat%d" % i, groups.boats))
 	for i in 3:

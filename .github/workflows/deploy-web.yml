@@ -72,6 +72,11 @@ jobs:
           godot --version
           mkdir -p "$PWD/build/web"
           godot --headless --path . --import
+          # which parts of the models move: saves phones the work (see tools/live_parts.gd)
+          cp tools/live_parts.gd models/_l.gd
+          godot --headless --path . --script res://models/_l.gd
+          rm -f models/_l.gd models/_l.gd.uid
+          ls models/*/live_none.res
           godot --headless --path . --export-release "Web" "$PWD/build/web/index.html"
           python3 tools/stamp.py "$PWD/build/web" "$GITHUB_SHA"
           touch "$PWD/build/web/.nojekyll"

@@ -59,11 +59,12 @@ static func make_theme() -> Theme:
 
 func _ready() -> void:
 	add_child(root)
-	front.layer = layer + 1
+	front.layer = 5      # the bars have one of their own, see _make_board()
 	add_child(front)
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = make_theme()
+	board.theme = root.theme
 	labels.set_anchors_preset(Control.PRESET_FULL_RECT)
 	labels.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(labels)
@@ -276,7 +277,7 @@ func _make_top() -> void:
 	w.fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	w.party_t = label("", 17, BROWN, head)
 	w.party = panel(GOLD, 18, 9, 4, [row(5, [icon("festa", 26), w.party_t])])
-	for n in ["top", "party", "fps"]: root.add_child(w[n])
+	for n in ["top", "party", "fps"]: board.add_child(w[n])
 	_make_dock()
 
 # ---- bottom bar ----
@@ -334,7 +335,66 @@ func _make_dock() -> void:
 		bar.add_child(b)
 		dock[q[0]] = {"button": b, "tag": tag, "label": tag_l, "badge": badge, "n": n, "pic": pic, "name": q[2]}
 	w.dock = bar
-	root.add_child(bar)
+	board.add_child(bar)
+	_make_board()
+
+## The bars look the same in nearly every picture, but the graphics card had to be told all about them each time.
+## So they are drawn into a picture of their own, only when something on them may have changed, and the screen shows that picture.
+## Taps still go to the buttons: they stay in the tree where they are, only their drawing goes elsewhere.
+var board := Control.new()
+var board_vp := SubViewport.new()
+var board_pic := Control.new()
+var board_new := 2       # for how many pictures more it has to be drawn; twice, because containers may need a second go
+func _make_board() -> void:
+	board_vp.transparent_bg = true
+	board_vp.disable_3d = true
+	board_vp.gui_disable_input = true
+	board_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(board_vp)
+	var m := CanvasItemMaterial.new()
+	m.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+	board_pic.material = m
+	board_pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	board_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	board_pic.draw.connect(func():
+		var to := get_window().get_final_transform()
+		for part in [["top", "party", "fps"], ["dock"]]:
+			var r := Rect2()
+			for n in part:
+				if w[n].visible: r = r.merge(w[n].get_rect()) if r.has_area() else w[n].get_rect()
+			if not r.has_area(): continue
+			r = (to * r.grow(10)).intersection(Rect2(Vector2.ZERO, board_vp.size))
+			r = Rect2(r.position.floor(), r.size.ceil())
+			board_pic.draw_texture_rect_region(board_vp.get_texture(), to.affine_inverse() * r, r))
+	root.add_child(board_pic)
+	var layer := CanvasLayer.new()
+	layer.layer = 2     # taps reach it before the labels and the globe
+	layer.custom_viewport = board_vp
+	board.set_anchors_preset(Control.PRESET_FULL_RECT)
+	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(board)
+	add_child(layer)
+	_watch(board)
+
+## Whatever is drawn anew, moved, shown or hidden on the bars: they need a new picture.
+func _watch(n: Node) -> void:
+	if n is Control and not n.draw.is_connected(_board_changed):
+		n.draw.connect(_board_changed)
+		n.item_rect_changed.connect(_board_changed)
+		n.visibility_changed.connect(_board_changed)
+		n.child_entered_tree.connect(_watch)
+	for c in n.get_children(): _watch(c)
+
+func _board_changed() -> void: board_new = maxi(board_new, 1)
+
+func _draw_board() -> void:
+	if board_new <= 0: return
+	board_new -= 1
+	var s := get_window().size
+	if board_vp.size != s: board_vp.size = s
+	board_vp.global_canvas_transform = get_window().get_final_transform()
+	board_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	board_pic.queue_redraw()
 
 func _inset() -> Rect2:   # what the notch and the home bar leave free
 	var full := Vector2(DisplayServer.window_get_size())
@@ -377,6 +437,7 @@ func _layout() -> void:
 	var room := s.x - (430.0 if sheet and not narrow else 0.0)
 	bar.position = Vector2((room - bar.size.x) / 2, s.y - low - bar.size.y)
 	for m in dock: dock[m].badge.position = Vector2(bw / 2 + 14, -4)
+	board_new = 2
 	if not sheet: return
 	var wdt := minf(460, s.x - 20) if narrow else 410.0
 	var tall := minf(s.y * 0.6, 560) if narrow else s.y - 90
@@ -529,12 +590,11 @@ func update(dt: float) -> void:
 	every -= dt
 	if every < 0:
 		every = 0.2
-		refresh()
-	for id in tags:
-		var s: Dictionary = Game.site(id)
-		if _put(tags[id].node, Vector3(s.x, main.height(id) + 0.6, s.z), Vector2(0.5, 1.1)) and _below_bar(tags[id].node): tags[id].pie.queue_redraw()
-	for id in hubs:
-		if _put(hubs[id].node, Vector3(hubs[id].d.cx, main.transit.height(id) + 0.6, hubs[id].d.cz), Vector2(0.5, 1.1)): _below_bar(hubs[id].node)
+		rounds += 1
+		refresh(rounds % 5 == 0)
+		tidy = true
+	if main.cam_moved or tidy: _place_labels()
+	tidy = false
 	for f in floats:
 		f.t += dt
 		if f.t > 1.3:
@@ -546,6 +606,15 @@ func update(dt: float) -> void:
 	_talk(dt)
 	_world_frame()
 	_teach(dt)
+	_draw_board()
+
+var tidy := true     # do the labels have to be put in their places again?
+func _place_labels() -> void:
+	for id in tags:
+		var s: Dictionary = Game.site(id)
+		if _put(tags[id].node, Vector3(s.x, main.height(id) + 0.6, s.z), Vector2(0.5, 1.1)) and _below_bar(tags[id].node): tags[id].pie.queue_redraw()
+	for id in hubs:
+		if _put(hubs[id].node, Vector3(hubs[id].d.cx, main.transit.height(id) + 0.6, hubs[id].d.cz), Vector2(0.5, 1.1)): _below_bar(hubs[id].node)
 
 ## Speech bubbles: a few a minute, and only where nothing else is written.
 func _talk(dt: float) -> void:
@@ -1133,7 +1202,9 @@ func _refresh_stats() -> void:
 			box.get_child(i).custom_minimum_size.y = 2.0 + 60.0 * v / peak
 
 ## Five times a second.
-func refresh() -> void:
+## all = also what hardly ever changes, or is slow to count
+var rounds := -1
+func refresh(all := true) -> void:
 	w.coins.text = Game.fmt(Game.coins)
 	w.rate.text = Game.fmt(Game.income_now()) + "/s"
 	w.gems.text = str(Game.gems)
@@ -1141,18 +1212,17 @@ func refresh() -> void:
 	var h := Game.hour()
 	w.time.text = "%d:%d0" % [int(h), int(fmod(h, 1) * 6)]
 	w.sun.texture = load("res://icons/%s.svg" % ("moon" if h < 6 or h >= 19.5 else "sun"))
-	if w.season.visible != Game.has_seasons():
-		w.season.visible = Game.has_seasons()
-		_layout()
-	if w.season.visible:
-		var i := int(Game.year) % 4
-		if w.get("season_now", -1) != i or w.season_l.text != Game.t(Game.SEASONS[i]):
-			w.season_now = i
-			w.season_i.texture = load("res://icons/%s.svg" % Game.SEASONS[i].to_lower())
-			w.season_l.text = Game.t(Game.SEASONS[i])
-			var box: StyleBoxFlat = w.season.get_theme_stylebox("panel").duplicate()
-			box.bg_color = Color(["#d9628f", "#3f9a4c", "#c8692a", "#3f7fc4"][i])
-			w.season.add_theme_stylebox_override("panel", box)
+	var part := int(Game.year) % 4
+	if w.get("season_now", -1) != part or w.season_l.text != Game.t(Game.SEASONS[part]):
+		w.season_now = part
+		w.season_i.texture = load("res://icons/%s.svg" % Game.SEASONS[part].to_lower())
+		w.season_l.text = Game.t(Game.SEASONS[part])
+		var box: StyleBoxFlat = w.season.get_theme_stylebox("panel").duplicate()
+		box.bg_color = Color(["#d9628f", "#3f9a4c", "#c8692a", "#3f7fc4"][part])
+		w.season.add_theme_stylebox_override("panel", box)
+	var passed := int(fmod(Game.year, 1) * 80)
+	if w.get("season_passed", -1) != passed:
+		w.season_passed = passed
 		w.season_bar.queue_redraw()
 	w.interest_l.text = "%d%%" % roundi(Game.interest())
 	w.tourists_l.text = "%d/%d" % [Game.tourism.in_city(), Game.tourism.city_cap()]
@@ -1163,8 +1233,16 @@ func refresh() -> void:
 	w.party_t.text = "2x " + Game.fmt_time(Game.w.festa)
 	for m in dock:
 		var on: bool = main.globe.on if m == "world" else mode == m and not main.globe.on
+		if dock[m].get("on") == on: continue
+		dock[m].on = on
 		dock[m].tag.add_theme_stylebox_override("panel", style(RED if on else NIGHT, 9, 9, 1))
 		dock[m].pic.position.y = -5.0 if on else 0.0
+	if all: _refresh_badges()
+	if main.globe.on: _refresh_world()
+	if not sheet: return
+	_refresh_sheet()
+
+func _refresh_badges() -> void:
 	var badges := {
 		"list": Game.sites.filter(func(id): return not Game.lv(id) and Game.coins >= Game.site(id).unlock).size(),
 		"projects": Game.data.city.projects.filter(func(p): return not Game.has_project(p.id) and Game.coins >= p.cost).size() + Game.transit_list().filter(func(t): return Game.transit_level(t.id) < Game.TRANSIT_MAX and Game.coins >= Game.transit_cost(t.id)).size(),
@@ -1173,8 +1251,8 @@ func refresh() -> void:
 	for m in badges:
 		dock[m].badge.visible = badges[m] > 0
 		dock[m].n.text = str(badges[m])
-	if main.globe.on: _refresh_world()
-	if not sheet: return
+
+func _refresh_sheet() -> void:
 	if _key() != key:
 		render()
 		return
@@ -1342,7 +1420,10 @@ func _sheet_glide(dt: float) -> void:
 ## While the settings are open there is nothing else on the screen: the bars fade out and come back afterwards.
 var bars := 1.0
 func _fade_bars(dt: float) -> void:
-	bars = move_toward(bars, 0.0 if mode == "settings" or title else 1.0, dt * (6 if Game.started else 2))
+	var to := 0.0 if mode == "settings" or title else 1.0
+	if bars == to and w.dock.visible == (bars > 0.01 and not main.globe.on): return
+	bars = move_toward(bars, to, dt * (6 if Game.started else 2))
+	board_new = 2
 	for n in ["top", "party", "dock"]: w[n].modulate.a = bars
 	w.top.visible = bars > 0.01
 	w.dock.visible = bars > 0.01 and not main.globe.on

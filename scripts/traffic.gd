@@ -31,12 +31,10 @@ class Way:
 	var fed_by: Way          # the lane the last car came from (zip merging)
 	var turns: Array[Way] = []
 	var tracks: Array = []   # where it crosses the railway: [from, to, middle]
-
-var in_view := func(_p: Vector3) -> bool: return true   # is it in the picture, or close enough to throw a shadow into it?
+	var cost := 0.0          # how long it feels, see _cost, not older than a second ...
+	var goes := 0            # ... and the number of the junction it leads to
 
 class Car:
-	var at := Transform3D()
-	var placed := false
 	var kind := ""
 	var i := 0
 	var half := 1.0
@@ -73,8 +71,12 @@ class Car:
 	var push := false         # may enter although the street behind is full, because everybody in it is about to move up
 	var detours := 0
 	var rests := false        # stands in a queue: nothing to work out until the car in front moves
-	var seen := true          # in the picture
-	var late := randf() * 0.05   # seconds it has not been moved for, because nobody can see it
+	var idle := false        # stands still or is out of the picture: every second turn will do
+	var last := -1.0          # when it had its last turn
+	var msg := Transform3D()  # what the graphics card knows: from where to where, see glide.gd
+	var told := false         # does it know anything yet?
+	var own := randf() * 0.99
+	var room := 1.0           # how big it is drawn: cars grow and shrink where they come and go
 
 ## At any moment a crossing belongs to the people on it or to a car, never to both.
 class Zebra:
@@ -91,9 +93,10 @@ enum {FREE, WAIT, CLASH, ROOM, YIELD}   # WAIT ends by itself: lights, people, b
 const FULL := 0.25         # how much of all lanes may be covered with cars; more wait outside the city
 const PATIENCE := 6.0    # seconds in front of a full street before looking for another way
 const LOST := 300.0      # a car that has not moved for so long is taken away: a safety net, it should never happen
-const WAITS := 0.1
+const TURN := 0.1        # seconds from one turn of a car to the next; the graphics card fills in the way between
+const RULES := 0.05      # ... and how often the crossings are looked at
+const SHADER := preload("res://shaders/car.gdshader")
 var _step := 0.0         # seconds the car that is being moved has to catch up
-const LATE := 0.051      # cars out of sight move only this often: as much as a slow device leaves between two frames anyway
 const BOX := AABB(Vector3(-400, -10, -400), Vector3(800, 60, 800))
 var people: People
 var buses: Buses
@@ -120,7 +123,10 @@ var circles := []                   # roundabouts: {ways, cars} = its lanes and 
 var room_for := 0                   # cars the streets can take before nothing moves any more
 var untie_in := 0.0
 var now := 0.0
+var shapes := {}                    # kind of car -> Glide
+var owns: Array[Car] = []            # cars with a model of their own
 var beams := MultiMesh.new()
+var lamps: Glide
 var beam_node := MultiMeshInstance3D.new()
 
 ## Where two streets meet in a bend, the lane on the inside ends behind the start of the next one and the lane on the
@@ -214,11 +220,12 @@ func setup() -> void:
 		mm.instance_count = int(k.n)
 		for i in mm.instance_count: mm.set_instance_color(i, Color.WHITE)
 		sets[id] = mm
+		shapes[id] = Glide.new(mm)
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		node.custom_aabb = BOX
 		node.material_override = ShaderMaterial.new()
-		node.material_override.shader = preload("res://shaders/tinted.gdshader")
+		node.material_override.shader = SHADER
 		Sunlight.moves(node)
 		add_child(node)
 		for i in int(k.n):
@@ -246,6 +253,7 @@ func setup() -> void:
 		c.racers.setup(mat)
 		c.wait = 15 + randf() * 30
 		cars.append(c)
+		owns.append(c)
 	_make_beams()
 
 var mat: Material
@@ -265,6 +273,7 @@ func _own(kind: String, model: String, half: float, top: float) -> Car:
 	m.visible = false
 	c.mesh = m
 	cars.append(c)
+	owns.append(c)
 	return c
 
 ## A car of the underground car park.
@@ -273,6 +282,7 @@ func add_guest(kind: String, node: Node3D, half: float, top: float) -> Car:
 	c.kind = kind; c.half = half; c.size = half; c.top = top
 	c.on = false; c.errand = true; c.mesh = node
 	cars.append(c)
+	owns.append(c)
 	beams.instance_count = cars.size()
 	return c
 
@@ -294,6 +304,7 @@ func show_kind(kind: String, on: bool) -> void:
 			_release(c)
 			c.segs = []
 			c.pos = Vector2.INF
+			c.told = false
 
 func _make_beams() -> void:
 	var st := SurfaceTool.new()
@@ -306,6 +317,7 @@ func _make_beams() -> void:
 	beams.transform_format = MultiMesh.TRANSFORM_3D
 	beams.mesh = st.commit()
 	beams.instance_count = cars.size()
+	lamps = Glide.new(beams)
 	beam_node.multimesh = beams
 	beam_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	beam_node.custom_aabb = BOX
@@ -314,26 +326,70 @@ func _make_beams() -> void:
 	add_child(beam_node)
 
 # ---- trips ----
-func route(a: String, b: String) -> Array:
-	var dist := {a: 0.0}
-	var prev := {}
-	var todo := {a: true}
+## The way that feels shortest right now (Dijkstra). Works on numbers, because a trip asks for two or three of these at once.
+## bad: streets to keep out of if there is any other way; back: the street that would be a U-turn.
+func route(a: String, b: String, bad := {}, back: Way = null) -> Array:
+	if spots.is_empty(): _number()
+	var from: int = spots[a]
+	var goal: int = spots[b]
+	var dist := PackedFloat32Array()
+	var prev := PackedInt32Array()
+	dist.resize(names.size())
+	dist.fill(INF)
+	prev.resize(names.size())
+	dist[from] = 0
+	var todo := PackedInt32Array([from])
 	while not todo.is_empty():
-		var u := ""
-		for n: String in todo:
-			if u == "" or dist[n] < dist[u]: u = n
-		if u == b: break
-		todo.erase(u)
-		for w: Way in out.get(u, []):
-			var d: float = dist[u] + _cost(w)
-			if not dist.has(w.b) or d < dist[w.b]:
-				dist[w.b] = d
-				prev[w.b] = u
-				todo[w.b] = true
-	if not dist.has(b): return []
+		var k := 0
+		var near := INF
+		for i in todo.size():
+			var x := dist[todo[i]]
+			if x < near:
+				near = x
+				k = i
+		var u := todo[k]
+		if u == goal: break
+		todo[k] = todo[-1]
+		todo.resize(todo.size() - 1)
+		for w: Way in exits[u]:
+			var v := w.goes
+			var d := near + w.cost
+			if u == from and back:
+				if w == back: continue
+			if bad and bad.has(w): d += 250.0
+			var old := dist[v]
+			if d >= old: continue
+			if old == INF: todo.append(v)
+			dist[v] = d
+			prev[v] = u
+	if dist[goal] == INF: return []
 	var p := [b]
-	while p[0] != a: p.push_front(prev[p[0]])
+	while goal != from:
+		goal = prev[goal]
+		p.push_front(names[goal])
 	return p
+
+var spots := {}                  # the junctions by number, for route()
+var names := PackedStringArray()
+var exits: Array[Array] = []
+var streets: Array[Way] = []
+var tolls := 0
+func _number() -> void:
+	streets.assign(lanes.values())
+	for w in streets:
+		for n in [w.a, w.b]:
+			if spots.has(n): continue
+			spots[n] = names.size()
+			names.append(n)
+			exits.append(out.get(n, []))
+		w.goes = spots[w.b]
+		w.cost = _cost(w)
+
+## How full the streets are: a few at a time, all of them within a second.
+func _look_around() -> void:
+	for i in mini(4, streets.size()):
+		tolls = (tolls + 1) % streets.size()
+		streets[tolls].cost = _cost(streets[tolls])
 
 func segments(ids: Array, loop := false) -> Array[Way]:
 	var s: Array[Way] = []
@@ -438,31 +494,10 @@ func _detour(c: Car) -> bool:
 	var bad := {t.to: true}
 	var on := next(c, 3)
 	if on and on.node != "" and t.to.length < c.half * 2 + 0.9: bad[on.to] = true
-	var dist := {s: 0.0}
-	var prev := {}
-	var todo := {s: true}
-	var done := {}
-	while not todo.is_empty():
-		var w: Way = null
-		for q: Way in todo: if w == null or dist[q] < dist[w]: w = q
-		if w == goal and w != s: break
-		todo.erase(w)
-		done[w] = true
-		for o: Way in out.get(w.b, []):
-			if o.b == w.a or done.has(o) or (o != goal and o.b.begins_with("far")): continue
-			var d: float = dist[w] + _cost(o) + (250.0 if bad.has(o) else 0.0)
-			if not dist.has(o) or d < dist[o]:
-				dist[o] = d
-				prev[o] = w
-				todo[o] = true
-	if not prev.has(goal): return false
-	var ids := [goal.b, goal.a]
-	var w := goal
-	while prev[w] != s:
-		w = prev[w]
-		ids.append(w.a)
-	ids.append(s.a)
-	ids.reverse()
+	var ids := route(s.b, goal.a, bad, lanes.get(s.b + ">" + s.a))
+	if ids.is_empty() or (ids.size() > 1 and ids[-2] == goal.b) or (ids.size() == 1 and goal.b == s.a): return false
+	ids.push_front(s.a)
+	ids.append(goal.b)
 	var way := segments(ids)
 	if way.size() < 2 or (way[1] == t and (way.size() < 4 or way[3] == on)): return false
 	c.segs = c.segs.slice(0, c.si) + way
@@ -550,6 +585,8 @@ func send(c: Car, segs: Array[Way], d: float, stop: float) -> void:
 	c.still = 0; c.blocked = 0; c.gone = 0; c.shown = 1; c.done = d; c.total = 0; c.detours = 0; c.why = FREE; c.push = false; c.rests = false
 	for s in segs: c.total += s.length
 	segs[0].cars.append(c)
+	c.told = true                 # goes on from where it is now
+	c.msg = Glide.say(c.mesh.position, c.mesh.position, c.ry, c.ry, now, 1, 1, 0, c.own)
 
 func room_ahead(c: Car, m: float) -> bool:
 	for o in c.segs[c.si].cars:
@@ -740,6 +777,7 @@ func let_go(c: Car, zs: Array, dt: float) -> void:
 	for z: Zebra in zs:
 		if z.turn <= 0:
 			z.turn = 3
+			lively[z] = true
 			z.firm = long
 			z.rest = 6
 	c.blocked = 0
@@ -826,22 +864,78 @@ func may_enter(c: Car, t: Way) -> bool:
 
 ## This crossing belongs to the car that is being moved, at least until that car is moved again.
 var _keep := 0.0
+var pace := TURN         # seconds between two turns now
 func _claim(z: Zebra) -> void:
 	z.car = true
+	lively[z] = true
 	z.kept = maxf(z.kept, _keep)
 
+var since := 0.0        # ... the crossings were looked at
+var turn := 0.0         # whose turn it is
+var whose := 0
+var fleet := 0
+var driving := 0
+var dark := false
+var gloom := 0.0             # how dark it is
 func update(t: float, dt: float, night: float) -> void:
 	now += dt
+	since += dt
 	untie_in -= dt
 	if untie_in < 0:
 		untie_in = 1
 		_untie()
-	for z in zebras:
+		fleet = 0
+		driving = 0
+		for c in cars:
+			if c.mesh: continue
+			fleet += 1
+			if not c.segs.is_empty(): driving += 1
+	if since >= RULES - 0.001:
+		_look_at_crossings(since)
+		since = 0
+	_look_around()
+	gloom = night
+	if dark != (night > 0.03):
+		dark = not dark
+		lamps.clear()
+	beam_node.visible = dark
+	# a few at a time, one after the other
+	pace = clampf(cars.size() / 2200.0, TURN * Glide.calm, 0.15)      # less often when there are many
+	_keep = pace * 2.6
+	turn = minf(turn + cars.size() * dt / pace, cars.size())
+	while turn >= 1:
+		turn -= 1
+		whose = (whose + 1) % cars.size()
+		var c := cars[whose]
+		if c.idle: c.idle = false
+		elif c.on: _turn(c, t)
+		elif dark: lamps.take(c)
+	for c in owns:
+		if not c.told: continue
+		if c.racers:
+			c.racers.ride(t)
+			continue
+		c.mesh.transform = Glide.pose(c.msg, t)
+		if c.v > 0.5: c.mesh.position.y += absf(sin(t * 9 + c.own * 40)) * 0.018
+
+## Only the crossings where something is going on need a look; the others stay as they are.
+var lively := {}
+func wake(i: int) -> Zebra:
+	var z := zebras[i]
+	lively[z] = true
+	return z
+
+func _look_at_crossings(dt: float) -> void:
+	var on := lively
+	lively = {}
+	for z: Zebra in on:
 		z.busy = false
 		z.ask = false
 		z.kept -= dt
 		z.car = z.kept > 0
 		z.rest -= dt
+		if z.turn > 0: z.turn -= dt
+		if z.car or z.rest > 0 or z.turn > 0: lively[z] = true
 	# a car in a junction keeps the crossings on its way until it has passed them
 	for n in holds:
 		for q in holds[n]:
@@ -850,65 +944,66 @@ func update(t: float, dt: float, night: float) -> void:
 			var s := c.segs[c.si]
 			var gone := c.d if s == w else w.length + c.d if s == w.to else -9.0
 			for k in w.zebras:
-				if gone - c.half < k[1] + 0.75 and (c.still < 1.5 or gone + c.half > k[1] - 0.75): zebras[int(k[0])].car = true
-	for p in people.kerb:
-		if p.on: zebras[p.on - 1].busy = true
-		elif p.into: zebras[p.into - 1].busy = true
+				if gone - c.half < k[1] + 0.75 and (c.still < 1.5 or gone + c.half > k[1] - 0.75): wake(int(k[0])).car = true
+	for p: People.Person in people.kerb:
+		if p.on: wake(p.on - 1).busy = true
+		elif p.into: wake(p.into - 1).busy = true
 		if p.asks and not signals.cars_first(p.asks - 1):
-			var z := zebras[p.asks - 1]
+			var z := wake(p.asks - 1)
 			z.ask = true
 			if signals.on and p.held > 9 and not (z.firm and z.turn > 0):   # red for the cars, and still no chance to cross: no more turning cars for a moment
 				z.turn = 0
 				z.rest = 4
-	var driving := 0
-	for z in zebras:
-		if z.turn > 0: z.turn -= dt
-	var fleet := 0
-	for c in cars:
-		if c.mesh: continue
-		fleet += 1
-		if not c.segs.is_empty(): driving += 1
-	for c in cars:
-		if not c.on: continue
-		if not c.segs.is_empty():
-			c.late += dt
-			# whoever stands and waits looks around ten times a second
-			var waits := c.v == 0 and c.still > 0.5 and c.gone == 0 and c.shown >= 1 and not c.loop and not c.errand
-			if (waits or not c.seen) and c.late + dt < (WAITS if waits else LATE): continue
-			_keep = WAITS if waits else 0.0 if c.seen else LATE
-			_step = minf(c.late, WAITS if waits else LATE)
-			_drive(c, t, _step)
-			c.late = 0
-			continue
-		c.wait -= dt
-		if c.wait > 0: continue
-		if c.racers and night > 0.2 and not c.racers.anytime:   # they only train by daylight
+
+func _turn(c: Car, t: float) -> void:
+	_step = minf(now - c.last, 0.35) if c.last >= 0 else 0.0
+	c.last = now
+	if c.segs.is_empty():
+		c.wait -= _step
+		if c.wait > 0: return
+		if c.racers and gloom > 0.2 and not c.racers.anytime:   # they only train by daylight
 			c.wait = 10
-			continue
+			return
 		if not c.mesh and (driving >= fleet * (0.4 + 0.6 * minf(1, Game.busy() / 1.1)) or driving >= room_for): c.wait = 2 + randf() * 3   # fewer cars at night
 		else:
 			start(c)
 			if not c.mesh: driving += 1
-	# only the cars in the picture are sent to the graphics card (a hidden one costs as much as any other)
-	var used := {}
-	for c in cars:
-		c.seen = c.pos != Vector2.INF and in_view.call(Vector3(c.pos.x, 0, c.pos.y))
-		if c.mesh or not c.placed or not c.seen: continue
-		var n: int = used.get(c.kind, 0)
-		used[c.kind] = n + 1
-		sets[c.kind].set_instance_transform(n, c.at)
-		sets[c.kind].set_instance_custom_data(n, c.tint)
-	for k in sets: sets[k].visible_instance_count = used.get(k, 0)
-	beam_node.visible = night > 0.03
-	if not beam_node.visible: return
-	var lit := 0
-	for c in cars:
-		if not c.seen or c.segs.is_empty() or c.gone > 0 or c.shown < 0.5 or c.ry == INF or (c.mesh and not c.mesh.visible): continue
-		var b := Basis(Vector3.UP, c.ry)
+		return
+	_drive(c, t, _step)
+	if c.segs.is_empty(): return
+	_show(c, t, _step)
+	c.idle = c.v == 0 and c.still > 0.5 or pace < 0.11 and not c.mesh and not shapes[c.kind].place.has(c)
+
+## Tell the graphics card where this car will be at its next turn.
+func _show(c: Car, t: float, dt: float) -> void:
+	if c.pos == Vector2.INF: return
+	var to := Vector3(c.pos.x, 0.125, c.pos.y)
+	var x := c.msg
+	var news := not c.told or x.basis.y != to or not is_equal_approx(x.origin.y, c.room)
+	if news:
+		var sec := clampf(dt, TURN, 0.35) * 1.2      # a little longer than it takes, so that no car ever stops in between
+		if not c.told: c.msg = Glide.say(to, to, c.ry, c.ry, t, c.room, c.room, sec, c.own)
+		else:
+			var u := Glide.part(x, t)
+			var yaw := lerpf(x.basis.z.x, x.basis.z.y, u)
+			c.msg = Glide.say(x.basis.x.lerp(x.basis.y, u), to, yaw, yaw + angle_difference(yaw, c.ry), t, lerpf(x.origin.x, x.origin.y, u), c.room, sec, c.own)
+		c.told = true
+	var seen := Glide.sees(to)
+	if c.racers:
+		if seen and (news or not c.racers.visible): c.racers.place(c, self, c.v * dt, t, clampf(dt, TURN, 0.35) * 1.2)
+		c.racers.visible = seen
+	elif not c.mesh:
+		var g: Glide = shapes[c.kind]
+		if not seen: g.take(c)
+		elif news or not g.place.has(c): g.put(c, c.msg, c.tint)
+	if not dark: return
+	if not seen or c.gone > 0 or c.shown < 0.5 or (c.mesh and not c.mesh.visible): lamps.take(c)
+	elif news or not lamps.place.has(c):
 		var front := c.size if c.mesh else c.half
-		beams.set_instance_transform(lit, Transform3D(b.scaled(Vector3(0.55 if front < 0.8 or c.racers else 1.0, 1, 1)), Vector3(c.pos.x, 0.165, c.pos.y) + b.z * (front - 0.1)))
-		lit += 1
-	beams.visible_instance_count = lit
+		var m := c.msg
+		m.origin.x = front - 0.1
+		m.origin.y = 0.55 if front < 0.8 or c.racers else 1.0
+		lamps.put(c, m)
 
 ## Would this car have to stop on the rails, because the street behind them is full or its junction is closed?
 func _no_room(c: Car, q: Way, k: Array, n: int) -> bool:
@@ -1044,9 +1139,10 @@ func _drive(c: Car, t: float, dt: float) -> void:
 			c.segs = []
 			c.pos = Vector2.INF
 			c.wait = randf_range(Racers.PAUSE.x, Racers.PAUSE.y) if c.racers else 0.5 + randf() * 3
+			if not c.mesh: driving -= 1
 			_hide(c)
 			return
-	if c.v == 0 and c.still > 0.5 and c.gone == 0 and c.shown >= 1 and c.placed != (c.mesh != null): return   # stands where it stood
+	if c.v == 0 and c.still > 0.5 and c.gone == 0 and c.shown >= 1 and c.told: return   # stands where it stood
 	# both axles follow the lane, so a long bus swings round a bend instead of spinning on the spot
 	var axle := maxf(1.0, c.half * 0.7)
 	var front := ahead(c, axle)
@@ -1057,23 +1153,13 @@ func _drive(c: Car, t: float, dt: float) -> void:
 		var ry := atan2(f.x, f.y)
 		c.ry = ry if c.ry == INF or (c.si == 0 and c.d <= 0.55) else c.ry + angle_difference(c.ry, ry) * minf(1, dt * 16)
 	c.shown = minf(1, c.shown + dt * 2.5)
-	var k := clampf(1 - c.gone if c.gone > 0 else 1.0 if c.loop or c.errand else minf(c.shown, (c.total - c.done) / 1.6), 0.001, 1)
-	var y := 0.125 + (absf(sin(t * 9 + c.half * 7 + c.i)) * 0.018 if c.v > 0.5 else 0.0)
-	var b := Basis(Vector3.UP, c.ry if c.ry != INF else 0.0).scaled(Vector3.ONE * k)
-	if c.racers:
-		c.racers.visible = c.seen
-		if c.seen: c.racers.place(c, self, c.v * dt, k)
-		return
-	if c.mesh:
-		c.mesh.transform = Transform3D(b, Vector3(c.pos.x, y, c.pos.y))
-		return
-	c.at = Transform3D(b, Vector3(c.pos.x, y, c.pos.y))
-	c.placed = true
+	c.room = clampf(1 - c.gone if c.gone > 0 else 1.0 if c.loop or c.errand else minf(c.shown, (c.total - c.done) / 1.6), 0.001, 1)
 
 ## How fast a bus may go because of the next stop.
 func _to_stop(c: Car, dt: float) -> float:
 	if c.dwell > 0:
 		c.dwell -= dt
+		if c.dwell <= 0 and c.served and not buses.ready(c.served): c.dwell = 0.1   # nobody is left in the door
 		c.still = 0
 		c.v = 0
 		return 0.0
@@ -1082,16 +1168,14 @@ func _to_stop(c: Car, dt: float) -> float:
 		if s == c.served or s.d < c.d - 0.3 or not buses.wanted(s): continue
 		if c.d >= s.d - 0.08:
 			c.served = s
-			c.dwell = buses.pull_up(s)
+			c.dwell = buses.pull_up(s, Transform3D(Basis(Vector3.UP, c.ry), Vector3(c.pos.x, 0, c.pos.y)))
 			return 0.0
 		return sqrt((s.d - c.d) * 7) + 0.12
 	return INF
 
 func _hide(c: Car) -> void:
-	if c.racers:
-		c.racers.visible = false
-		return
-	if c.mesh:
-		c.mesh.scale = Vector3.ONE * 0.001
-		return
-	c.placed = false
+	c.told = false
+	if lamps: lamps.take(c)
+	if c.racers: c.racers.visible = false
+	elif c.mesh: c.mesh.scale = Vector3.ONE * 0.001
+	else: shapes[c.kind].take(c)

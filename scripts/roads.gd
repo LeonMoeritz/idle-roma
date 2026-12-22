@@ -68,6 +68,7 @@ func build(lanes: Dictionary, deg: Dictionary, ok: Callable, mat: Material) -> v
 		m.mesh = st[i].commit()
 		m.material_override = mat
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if m == paint else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		Plate.still(m)
 		add_child(m)
 
 func lights(are_on: bool) -> void:
