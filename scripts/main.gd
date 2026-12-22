@@ -1037,7 +1037,8 @@ func _through_line(q: People.Person, a: Vector2, b: Vector2) -> String:
 			if i + 1 == s.size(): continue   # anybody may pass the open end
 			if absf((b - a).normalized().cross((d - c).normalized())) < 0.3: continue
 			var x = Geometry2D.segment_intersects_segment(a, b, c, d)
-			if x != null and minf(x.distance_to(c), x.distance_to(d)) > 0.05: return id
+			# a step round a corner of the lane begins and ends on it, that is no crossing
+			if x != null and minf(x.distance_to(c), x.distance_to(d)) > 0.05 and minf(x.distance_to(a), x.distance_to(b)) > 0.01: return id
 		if q.state == "queue" and q.place == people.places[id] and off > 0.2: return id
 	return ""
 
