@@ -1168,22 +1168,18 @@ func refresh(all := true) -> void:
 	var h := Game.hour()
 	w.time.text = "%d:%d0" % [int(h), int(fmod(h, 1) * 6)]
 	w.sun.texture = load("res://icons/%s.svg" % ("moon" if h < 6 or h >= 19.5 else "sun"))
-	if w.season.visible != Game.has_seasons():
-		w.season.visible = Game.has_seasons()
-		_layout()
-	if w.season.visible:
-		var i := int(Game.year) % 4
-		if w.get("season_now", -1) != i or w.season_l.text != Game.t(Game.SEASONS[i]):
-			w.season_now = i
-			w.season_i.texture = load("res://icons/%s.svg" % Game.SEASONS[i].to_lower())
-			w.season_l.text = Game.t(Game.SEASONS[i])
-			var box: StyleBoxFlat = w.season.get_theme_stylebox("panel").duplicate()
-			box.bg_color = Color(["#d9628f", "#3f9a4c", "#c8692a", "#3f7fc4"][i])
-			w.season.add_theme_stylebox_override("panel", box)
-		var part := int(fmod(Game.year, 1) * 80)
-		if w.get("season_part", -1) != part:
-			w.season_part = part
-			w.season_bar.queue_redraw()
+	var part := int(Game.year) % 4
+	if w.get("season_now", -1) != part or w.season_l.text != Game.t(Game.SEASONS[part]):
+		w.season_now = part
+		w.season_i.texture = load("res://icons/%s.svg" % Game.SEASONS[part].to_lower())
+		w.season_l.text = Game.t(Game.SEASONS[part])
+		var box: StyleBoxFlat = w.season.get_theme_stylebox("panel").duplicate()
+		box.bg_color = Color(["#d9628f", "#3f9a4c", "#c8692a", "#3f7fc4"][part])
+		w.season.add_theme_stylebox_override("panel", box)
+	var passed := int(fmod(Game.year, 1) * 80)
+	if w.get("season_passed", -1) != passed:
+		w.season_passed = passed
+		w.season_bar.queue_redraw()
 	w.interest_l.text = "%d%%" % roundi(Game.interest())
 	w.tourists_l.text = "%d/%d" % [Game.tourism.in_city(), Game.tourism.city_cap()]
 	if w.facts.visible == main.globe.on: _layout()
