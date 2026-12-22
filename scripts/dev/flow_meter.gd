@@ -29,6 +29,7 @@ var seconds := 0.0
 var gas := {}                # car -> [did it speed up last?, since when]
 var on_crossing := 0.0       # seconds that cars stood on a crossing, or in the middle of a junction behind somebody else
 var in_junction := 0.0
+var under := {}              # "where and why" -> seconds on a crossing
 var told := {}
 var jolts := 0               # speeds up, and brakes again within half a second
 var hard := 0                # brakes as in an emergency
@@ -49,7 +50,7 @@ func _init(m: Main) -> void:
 func step(dt: float) -> void:
 	var now := main.clock
 	if t.signals.on: _look_at_lights(now)
-	_look_at_people()
+	_look_at_people(dt)
 	for c in t.cars:
 		if c.segs.is_empty() or c.gone > 0 or c.pos == Vector2.INF or c.errand or not c.on or c.racers:
 			was.erase(c); since.erase(c); freed.erase(c); stood.erase(c)
@@ -101,6 +102,7 @@ func _look_at_right(c: Traffic.Car) -> void:
 		if s == rights[c][0].to and not rights[c][2]: slowest.append(rights[c][1])
 		rights.erase(c)
 	if w == null or w.says != 2 or s != w and s.length - c.d > 5: return
+	if not rights.has(c) and c.v < 1: return      # it only sets off
 	var r: Array = rights.get_or_add(c, [w, 9.0, false])
 	r[1] = minf(r[1], c.v)
 	if r[2]: return
@@ -118,6 +120,10 @@ func _look_under(c: Traffic.Car, dt: float) -> void:
 			var near: float = base + k[1]
 			if near - c.half < EDGE - 0.15 and near + c.half > 0.15 - EDGE:
 				on_crossing += dt
+				var ahead := []      # crossings in front of it with somebody on them
+				for z in q.zebras: if z[1] > k[1] and _people_at(int(z[0])): ahead.append(int(z[0]))
+				var place := "%s>%s>%s %s%s%s" % [q.from.a if q.from else q.a, q.node, q.to.b if q.to else q.b, "" if n == 0 else "(left it) ", "people at the next one " if ahead else "", "somebody %.0f m ahead" % _gap(c) if _gap(c) < 3 else ""]
+				under[place] = under.get(place, 0.0) + dt
 				if main.shot.has("where") and not told.has(c): print("on a crossing: ", c.kind, " ", q.a, ">", q.b, q.node, " from ", q.from.a if q.from else "", " to ", q.to.b if q.to else "", " at %.1f of %.1f, crossing at %.1f, lead %.1f" % [c.d, c.segs[c.si].length, k[1], _gap(c)])
 				told[c] = true
 				return
@@ -236,14 +242,19 @@ func _enters(c: Traffic.Car, s: Traffic.Way) -> void:
 		lit.yellow += 1
 		var f: Array = fast.get(c, [0.0, 0.0])
 		if f[0] > f[1] * f[1] / 6.0 + f[1] * 0.3 + 0.3: lit["yellow, could have stopped"] += 1
-	else: lit.red += 1
+	else:
+		lit.red += 1
+		if main.shot.has("where"): print("in at red: %s from %s to %s v %.1f; at yellow it was %s before the line at %s" % [c.kind if "kind" in c else "car", s.from.a, s.to.b, c.v, fast.get(c, ["?"])[0], fast.get(c, [0, "?"])[1]])
 
-func _look_at_people() -> void:
+func _look_at_people(dt: float) -> void:
 	for p in t.people.kerb:
 		var red: bool = t.signals.on and p.asks and t.signals.arm_of.has(p.asks - 1) and not p.on
-		if red and not button.has(p): button[p] = main.clock
-		elif not red and button.has(p):
-			patience.append(main.clock - button[p])
+		if red:
+			var b: Array = button.get_or_add(p, [main.clock, 0.0, p.asks - 1])
+			if not t.signals.cars_first(p.asks - 1): b[1] += dt      # green, but cars that turn are in the way
+		elif button.has(p):
+			patience.append(main.clock - button[p][0])
+			if main.shot.has("where") and patience[-1] > 30: print("at a red light for %.0f s, %.0f s of it green: crossing %d at %s" % [patience[-1], button[p][1], button[p][2], t.zebras[button[p][2]].mid.snappedf(0.1)])
 			button.erase(p)
 		if not p.on:
 			foot.erase(p)
@@ -262,6 +273,10 @@ func _look_at_people() -> void:
 				stepped[1] += 1
 				break
 	for p in foot.keys(): if not t.people.kerb.has(p): foot.erase(p)
+	for p in button.keys():
+		if t.people.kerb.has(p): continue
+		patience.append(main.clock - button[p][0])
+		button.erase(p)
 
 ## Metres to the car in front.
 func _gap(c: Traffic.Car) -> float:
@@ -289,6 +304,10 @@ func report() -> void:
 	for a in waits: for r in a[1]: sum[r] = snappedf(sum.get(r, 0.0) + a[1][r], 0.1)
 	print("flow: %d cars stood first in line, half of them for less than %s s, 90 %% %s, 97 %% %s, longest %s; seconds in all: %s" % [secs.size(), _mid(secs), _mid(secs, 0.9), _mid(secs, 0.97), _mid(secs, 1.0), sum])
 	if not patience.is_empty(): print("flow: %d people waited at a red light, half of them for less than %s s, 90 %% %s, longest %s" % [patience.size(), _mid(patience), _mid(patience, 0.9), _mid(patience, 1.0)])
+	if main.shot.has("where"):
+		var places := under.keys()
+		places.sort_custom(func(a, b): return under[a] > under[b])
+		for a in places.slice(0, 12): print("on a crossing for %.1f s: %s" % [under[a], a])
 	if main.shot.has("where"): for a in waits.slice(-12): print("at the line for %.0f s: %s %s" % [a[0], a[2], a[1]])
 	for what in needless:
 		var a: Array = needless[what]

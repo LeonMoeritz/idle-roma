@@ -153,7 +153,7 @@ const GAP := 2.0            # and in the other streets in so many
 const ASK := 3.0            # a red light notices a car so many seconds before it gets there
 const AMBER := 2.0          # yellow
 const CLEAR := 0.8          # red for all: a moment later people have green; with yellow and READY long enough for whoever has just set foot on the crossing
-const READY := 1.0          # red with yellow. People have green already, so that who turns sees them on the road
+const READY := 0.5          # red with yellow. People have green already, so that who turns sees them on the road
 const BETWEEN := AMBER + CLEAR + READY
 const LEAST := 6.0          # seconds of green at least
 const WAVE := 5.0           # metres per second: the speed the green waves run at
@@ -178,6 +178,11 @@ func _decide(node: String, q: Dictionary, dt: float) -> void:
 		if button or traffic.queue(node, p, ASK):
 			next = p
 			break
+	for i in range(1, q.phases):      # a short street that is full comes first, or the junction before it gets stuck
+		var p: int = (q.at + i) % int(q.phases)
+		if traffic.spills(node, p) and not traffic.spills(node, q.at):
+			_change(q, p)
+			return
 	var used := traffic.queue(node, q.at, COMING if q.at == q.main else GAP)
 	if next < 0:
 		if q.at != q.main and not used: _change(q, q.main)

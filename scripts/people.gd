@@ -721,7 +721,10 @@ func _turn(p: Person, t: float) -> void:
 			drop(p)
 			return
 	if crowd and (p.minds or p.square >= 0): crowd.note(p)
-	if p.moving or p.on: p.on = zebra(p.pos.x, p.pos.z) if p.pos.y < 0.2 and not p.hidden else 0
+	if p.moving or p.on:
+		var i := zebra(p.pos.x, p.pos.z) if p.pos.y < 0.2 and not p.hidden else 0
+		# (pushed off the stripes a little they are still on the road, and drivers look out for them)
+		if i or not p.on or p.pos.y >= 0.2 or p.hidden or ok[cell(p.pos.x, p.pos.z)] > 0: p.on = i
 	if p.on or p.into or p.asks:
 		p.near = true
 		kerb[p] = true

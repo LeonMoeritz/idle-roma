@@ -89,7 +89,7 @@ func run(steps: int, until := Callable()) -> void:
 				var f := Vector2(sin(c.ry), cos(c.ry))
 				if absf(d.dot(f)) < c.half and absf(d.cross(f)) < 0.6:
 					r["car hits person"] += 1
-					if main.shot.has("where"): print("hit by ", c.kind, " from the car park" if c.errand else "", " v ", snappedf(c.v, 0.1), " still ", snappedf(c.still, 0.1), " at ", c.pos, " along ", snappedf(d.dot(f), 0.1), " person ", q.state, " ", q.kind, " ", q.pos.snappedf(0.1), " moving ", q.moving, " crossing ", main.people.zebra(q.pos.x, q.pos.z), " in turn ", c.segs[c.si].node if not c.segs.is_empty() else "")
+					if main.shot.has("where"): print("hit by ", c.kind, " from the car park" if c.errand else "", " v ", snappedf(c.v, 0.1), " still ", snappedf(c.still, 0.1), " at ", c.pos, " along ", snappedf(d.dot(f), 0.1), " person ", q.state, " ", q.kind, " ", q.pos.snappedf(0.1), " moving ", q.moving, " crossing ", main.people.zebra(q.pos.x, q.pos.z), " in turn ", c.segs[c.si].node + " from " + (c.segs[c.si].from.a if c.segs[c.si].from else c.segs[c.si].a) if not c.segs.is_empty() else "")
 			var cell := main.people.cell(q.pos.x, q.pos.z)
 			if q.state in ["walk", "leave", "to_stop", "errand"] and cell >= 0 and main.people.ok[cell] == 0 and q.leg > q.porch and not (q.stop and q.leg == q.path.size() - 1):     # (under the roof of the bus stop)
 				r["on road"] += 1

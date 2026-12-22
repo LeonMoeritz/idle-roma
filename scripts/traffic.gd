@@ -832,7 +832,7 @@ func _needed(z: Zebra) -> bool:
 ## there has to stop? If not, can it drive on into the junction?
 func _fits_behind(c: Car, n: int, k: Array) -> bool:
 	var q := next(c, n)
-	var room: float = q.length - k[1] - 0.55
+	var room: float = q.length - k[1] - rim
 	for o in q.cars: if o != c and o.d > k[1] and not _moves_on(o, q): room -= o.half * 2 + 0.8
 	for i in range(n + 1, n + 4):
 		q = next(c, i)
@@ -860,6 +860,15 @@ func queue(node: String, phase: int, ahead := 1.1) -> bool:
 			if w.length - c.d - c.half > 1.5 + c.v * ahead: continue
 			if c.why == ROOM and c.v < 0.3 and c.still > 2: continue
 			return true
+	return false
+
+## Is one of this phase's streets so full that somebody at the junction before it cannot go on? (as sensors for tailbacks tell in a real city)
+func spills(node: String, phase: int) -> bool:
+	for w: Way in into.get(node, []):
+		if signals.spots[node].from.get(w.a, 0) != phase or w.length > 13 or w.cars.is_empty(): continue
+		for u: Way in into.get(w.a, []):
+			var c := _head(u)
+			if c and c.why == ROOM and c.still > 1 and next(c) and next(c).to == w: return true
 	return false
 
 ## People at a red light of this phase's street: they need another phase.
@@ -1374,11 +1383,16 @@ func _give_back(c: Car) -> void:
 		for i in range(h.size() - 1, -1, -1): if h[i][0] == c and h[i][1] == t: h.remove_at(i)
 		if not h.any(func(q): return q[0] == c): c.held.erase(t.node)
 
+## Is it on a crossing already, and would still stand on it if it stopped at the line now?
+func _would_block(c: Car, s: Way) -> bool:
+	for k in s.zebras: if c.d + c.half > k[1] - rim and s.length - c.half * 2 < k[1] + rim - 0.1: return true
+	return false
+
 func _drive(c: Car, t: float, dt: float) -> void:
 	var s := c.segs[c.si]
 	if c.rests:
 		var l := c.lead
-		if l and l.v < 0.05 and not l.segs.is_empty() and l.segs[l.si] == s and l.d > c.d:
+		if l and l.v < 0.05 and l.d > c.d and s.cars.has(l):      # (still there: it may have parked meanwhile)
 			c.still += dt
 			return
 		c.rests = false
@@ -1386,7 +1400,8 @@ func _drive(c: Car, t: float, dt: float) -> void:
 	var nx := next(c)
 	if smart and s.node == "" and not c.held.is_empty():
 		# (yellow or red: whoever can still brake in front of the line does so, § 37)
-		var brakes := nx != null and nx.node in c.held and not signals.open(nx.node, s.a) and left - c.half > 0.25 + c.v * c.v / 6
+		var brakes := nx != null and nx.node in c.held and not signals.open(nx.node, s.a) and left - c.half > 0.25 + c.v * c.v / 6 \
+			and not (c.v > 1 and _would_block(c, s))
 		if brakes or (c.still > 0.5 or c.loop and c.dwell > 0) and c.wakes == 0: _give_back(c)
 	var vmax := c.top * (1.6 if s.outer else s.pace)
 	var gap := gap_ahead(c)
