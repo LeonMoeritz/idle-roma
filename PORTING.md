@@ -121,5 +121,8 @@ They follow the German road traffic regulations (StVO); please add no rules of o
 - `scripts/quality.gd` gives up detail on slow devices: smooth edges, then light per pixel (`LITE` in lowpoly.gdshaderinc), then
   sharpness. Without a graphics card it goes straight to LITE at full sharpness: there the shader costs most (branches that are not taken
   cost as well), a smaller picture hardly helps. Such a browser can be had with Chromium's `--use-angle=swiftshader`.
+- Never change `scaling_3d_scale` when the camera starts or stops: Godot then makes its buffers anew, and the first picture after that
+  has a black city. It is only changed together with the step, and that one picture is drawn unseen (`_skip` in quality.gd).
+- Shaders that are first needed in the middle of the game are built while loading (`_warm_up` in plate.gd), or the game stands still for up to a second.
 - Measure with `godot --path . -- shot=out.png ...`: the line it prints has the real frame time and, below `drawn:`, triangles and draw calls for picture and shadows. Software rendering (no GPU) is limited by pixels, so judge culling by triangles and draw calls, not by its frame time.
 - `check=<file>` writes every placed thing of the scene as triangles; `python3 tools/scene_check.py <file>` lists things that stand inside houses, float or sink.
