@@ -501,7 +501,7 @@ func start_festa() -> bool:
 	festa_started.emit()
 	return true
 func vip_reward() -> float:
-	var c := maxf(50, income_in(city) * 90)
+	var c := maxf(15, income_in(city) * efficiency() * 50)   # so many seconds of what the city really earns
 	earn(c)
 	w.gems += 3
 	s.vips += 1
