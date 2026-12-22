@@ -1,0 +1,170 @@
+class_name UiKit extends RefCounted
+## The building blocks of every menu: colours, labels, rows, buttons. They know nothing about the game.
+## Panels inherit from here and write `row(...)`; everybody else writes `UiKit.row(...)`.
+
+const INK := Color("#3b1d2a")
+const NIGHT := Color("#43202fe6")
+const RED := Color("#cf2b34")
+const RED2 := Color("#a81f2d")
+const GOLD := Color("#ffc629")
+const GOLD2 := Color("#e2950f")
+const PAPER := Color("#fff8ea")
+const SAND := Color("#fbe7c0")
+const SOFT := Color("#8a6a62")
+const BROWN := Color("#5a2806")
+const HEAD: Font = preload("res://fonts/LilitaOne-Regular.ttf")   # headings and numbers
+
+static var blocked_until := 0       # buttons do nothing before this moment (Time.get_ticks_msec): the touch was a swipe
+
+static func make_theme() -> Theme:
+	var small := FontVariation.new()
+	small.base_font = preload("res://fonts/Nunito.ttf")
+	small.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 800}
+	var theme := Theme.new()
+	theme.default_font = small
+	theme.default_font_size = 15
+	theme.set_color("font_color", "Label", INK)
+	return theme
+
+# ---- text and pictures ----
+static func style(color: Color, radius := 14, x := 0, y := 0, edge := Color.TRANSPARENT, edge_h := 0) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = color
+	s.set_corner_radius_all(radius)
+	s.content_margin_left = x; s.content_margin_right = x; s.content_margin_top = y; s.content_margin_bottom = y
+	if edge_h:
+		s.border_color = edge
+		s.border_width_bottom = edge_h
+	return s
+
+static func label(t: String, size := 15, color := INK, font: Font = null) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	if font: l.add_theme_font_override("font", font)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+static func paragraph(t: String, size := 13, color := SOFT, font: Font = null) -> Label:
+	var l := label(t, size, color, font) if font else label(t, size, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return wide(l)
+
+static func named(title: String) -> Label: return paragraph(title, 17, INK, HEAD)
+
+static func icon(n: String, size := 24) -> TextureRect:
+	return picture("res://icons/%s.svg" % n, Vector2(size, size))
+
+static func picture(path: String, size: Vector2) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = load(path)
+	t.custom_minimum_size = size
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
+
+## The white icons of the dark top bar on light paper.
+static func dark(t: TextureRect) -> TextureRect:
+	t.modulate = SOFT
+	return t
+
+## An amount of money. Its label is kept in `widgets` under this name, so that it can be changed later.
+static func cash(widgets: Dictionary, name: String, size := 18, color := INK) -> Container:
+	var l := label("", size, color, HEAD)
+	widgets[name] = l
+	return row(5, [icon("cash", size + 8), l])
+
+# ---- boxes ----
+static func fill(box: Container, kids: Array) -> Container:
+	for k in kids: box.add_child(k)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return box
+
+static func row(gap: int, kids: Array) -> Container:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", gap)
+	return fill(h, kids)
+
+static func column(gap: int, kids: Array) -> Container:
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", gap)
+	return fill(v, kids)
+
+static func panel(color: Color, radius: int, x: int, y: int, kids: Array) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", style(color, radius, x, y))
+	for k in kids: p.add_child(k)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+static func wide(c: Control) -> Control:
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return c
+
+static func middle(c: Control, stretch := true) -> Control:
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return wide(c) if stretch else c
+
+static func group(t: String, kids: Array) -> Control:
+	var c := column(6, [])
+	if t: c.add_child(label(t, 17, RED2, HEAD))
+	for k in kids: c.add_child(k)
+	return c
+
+static func item(pic: String, title: String, text: Control, right: Control) -> Control:
+	return panel(SAND, 14, 11, 8, [column(3, [row(10, [icon(pic, 36), middle(named(title)), middle(right, false)]), text])])
+
+# ---- buttons ----
+## A button with anything on it.
+static func press(content: Control, height: int, color: Color, edge: Color, action: Callable, radius := 16, pad := 14) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(0, height)
+	var edge_h := 5 if edge != color else 0
+	for s in ["normal", "hover", "focus"]: b.add_theme_stylebox_override(s, style(color, radius, 0, 0, edge, edge_h))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("pressed", style(color.darkened(0.05), radius, 0, 0, edge, edge_h))
+	b.add_theme_stylebox_override("disabled", style(Color("#e4d3b6"), radius, 0, 0, Color("#cdb894"), edge_h))
+	var m := MarginContainer.new()
+	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	m.add_theme_constant_override("margin_left", pad)
+	m.add_theme_constant_override("margin_right", pad)
+	m.add_theme_constant_override("margin_bottom", edge_h)
+	fill(m, [content])
+	b.add_child(m)
+	b.pressed.connect(func(): if Time.get_ticks_msec() > blocked_until: action.call())   # not at the end of a swipe
+	return b
+
+static func choice(list: Array, on: String, pick: Callable) -> Control:
+	var r := row(4, [])
+	for q in list:
+		var l := label(q[1], 14, RED2 if q[0] == on else INK)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var c := Color.WHITE if q[0] == on else Color("#ecd5aa")
+		var b := press(wide(l), 36, c, c, pick.bind(q[0]), 10, 2)
+		b.size_flags_stretch_ratio = 1
+		r.add_child(wide(b))
+	return panel(Color("#ecd5aa"), 14, 4, 4, [r])
+
+static func text_button(t: String, action: Callable, color := Color("#f6dfb4")) -> Button: return press(label(t, 15), 46, color, color, action)
+
+## A line that leads somewhere or does something at once.
+static func link(t: String, action: Callable, sign := "›") -> Button:
+	var s := label(sign, 22, SOFT, HEAD)
+	return press(row(8, [wide(label(t, 16)), s]), 48, SAND, SAND, action, 14, 14)
+
+## A line with a switch on its right.
+static func switch(t: String, on: bool, action: Callable) -> Button:
+	var knob := Control.new()
+	knob.custom_minimum_size = Vector2(46, 26)
+	knob.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	knob.draw.connect(func():
+		var c := Color("#5fae4a") if on else Color("#c9b48c")
+		for x: float in [13.0, 33.0]: knob.draw_circle(Vector2(x, 13), 13, c, true, -1, true)
+		knob.draw_rect(Rect2(13, 0, 20, 26), c)
+		knob.draw_circle(Vector2(33 if on else 13, 13), 10, Color.WHITE, true, -1, true))
+	return press(row(8, [wide(label(t, 16)), knob]), 48, SAND, SAND, action, 14, 14)
