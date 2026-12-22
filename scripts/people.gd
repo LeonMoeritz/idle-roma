@@ -1,12 +1,16 @@
 class_name People extends Node3D
-## Visitors and guides. Everybody is one instance of one model; the shader dresses them and swings their legs.
+## Everybody in the streets. Each of them is one instance of one model; the shader dresses them and swings their legs.
+## Tourists are the ones of tourism.gd, one person each: bright shirts, sun hat, camera or backpack. They follow their trip
+## from sight to sight and stand in line. Locals wear plain clothes, carry a shopping bag at most, come out of the house
+## doors, run their errands and never stop at a sight. All ways come from tools/routes.gd.
 
 const MAX := 330
 const SHADER := preload("res://shaders/person.gdshader")
 const HATS := ["#f7dfa6", "#ffffff", "#f3b35c", "#e8483f"]
 const PACKS := ["#e8483f", "#3d8bea", "#36b08f", "#ffb52e", "#7a5238"]
 const EXTRA_HAIR := ["#2a2a33", "#d8d3cf", "#2a2a33"]                                       # 7 Matteo, 8 VIP
-const EXTRA_SHIRT := ["#d8372f", "#2f62c9", "#ffffff", "#ff8f2e", "#2a2a33", "#ffffff"]     # 14 Matteo
+const EXTRA_SHIRT := ["#d8372f", "#2f62c9", "#ffffff", "#ff8f2e", "#2a2a33", "#ffffff",     # 14 Matteo
+	"#6f6c78", "#857a6e", "#4c586b", "#9a9288", "#5d6a5f", "#735a56"]                         # 16 to 21 the locals
 const EXTRA_PANTS := ["#3a3f4a", "#26324a", "#e0343c", "#2f6f4f", "#2a2a33", "#f7cfa8"]     # 10 Matteo, 11 VIP
 
 class Person:
@@ -21,21 +25,20 @@ class Person:
 	var show := 1.0
 	var out := 1.0
 	var hidden := false
-	var stop: Buses.Stop     # the bus stop this person uses
+	var stop: Buses.Stop     # the bus stop this person waits at
+	var next: Buses.Stop     # and the one they get off at
 	var moving := false
 	var wob := 0.1
 	var path := PackedVector4Array()   # w = 1: step inside here
 	var leg := 0
 	var from := Vector3.INF
 	var skip := 0.0
-	var yard := 0            # points of the path that lie inside the attraction
-	var gate := 0            # points of the path up to the entrance, on the way in
-	var state := ""          # walk, queue, enter, look, leave, guide, gone
+	var state := ""          # walk, queue, enter, look, out, leave, to_stop, wait, board, ride, guide, errand, gone
 	var t := 0.0
+	var trip                 # the Tourism.Tourist this person is, or null
 	var place: Place
 	var spot := -1
 	var slot := -1
-	var ready := false
 	var held := 0.0
 	var asks := 0
 	var on := 0              # the crossing this person is on
@@ -54,31 +57,20 @@ class Person:
 	var cheer := 0.0
 	var hop := 0.0
 	var looks := Color()
-	var kind := ""           # "" or vip: people who are not here to sightsee
+	var kind := ""           # "" tourist or guide, "local", or "vip"
 	var robe: MeshInstance3D  # carried along: the VIP's clothes, Matteo's roses, or the rose somebody bought
 	var buy := 0.0            # stands still to buy a rose
 
 class Place:
 	var id := ""
 	var s: Dictionary
-	var inside: Array[Person] = []
-	var queue: Array[Person] = []
-	var slots: Array[Vector2] = []
-	var coming := 0
+	var slots: Array[Vector2] = []   # places in line, the first at the desk
 	var guide: Person
 	var rose_in := 5.0       # until the next rose is sold, where the guide sells roses
 	var dir := Vector2.ZERO
-	var t := 0.0
-	var adm := 0.0
 	var open := true
-	var fountain := false   # coin-tossing fountain (no flag on keeper)
-	var no_queue := false   # no queue: visitors walk straight in
-	var shown := 0          # people between entrance and exit right now: the number on the label
-	var going := 0          # those of them who are on their way out
-	var busy := -1.0        # how full the tourists in tourism.gd keep it, and their queue, averaged over a while
-	var line := 0.0
-	var holds := 0          # how many people it has room for
-	var last := 0.0
+	var fountain := false    # coin-tossing fountain (no flag on keeper)
+	var last := 0.0          # when it was last looked after
 
 var list: Array[Person] = []
 var places := {}
@@ -139,10 +131,19 @@ func setup() -> void:
 		h.s = Game.site(id)
 		h.dir = Vector2(h.s.dir[0], h.s.dir[1])
 		h.fountain = Game.is_fountain(id)
-		h.no_queue = not Game.has_queue(id)
 		for p in h.s.slots: h.slots.append(Vector2(p[0], p[1]))
 		places[id] = h
 		rounds.append(h)
+	_setup_tickets()
+
+## Everybody tourism.gd knows of gets a body, wherever they are by now.
+func populate() -> void:
+	Game.tourism.people = self
+	for t in Game.tourism.all: _embody(t)
+	for i in locals_now(): _send_local(randf())
+
+func _exit_tree() -> void:
+	if Game.tourism.people == self: Game.tourism.people = null
 
 # ---- the walking map ----
 func cell(x: float, z: float) -> int:
@@ -198,28 +199,19 @@ func stroll(pts: PackedVector4Array, wob: float) -> PackedVector4Array:
 		out.append(q)
 	return out
 
-## Where somebody enters or leaves town. The station and the airport join in once they are open, and are used more with every star.
 var transit_level := Callable()
-func _gate(routes: Dictionary = {}) -> String:
-	var all := Game.data.entrances as Array
-	var hub_nodes := {}
-	for t in Game.data.get("transit", []):
-		all = all.filter(func(e): return e != t.node)
-		if t.kind == "falls": continue          # nobody arrives by waterfall
-		var mode := "car" if t.kind == "parking" else "train" if t.kind == "train" else "plane"
-		var l: int = transit_level.call(t.id) if transit_level.is_valid() else 0
-		if l > 0 and (routes.is_empty() or routes.has(t.node)): hub_nodes[mode] = t.node
-	var r := randf()
-	for mode in hub_nodes:
-		var sh := Game.tourism.mode_share(mode) * (0.75 if mode == "car" else 1.0)
-		if r < sh: return hub_nodes[mode]
-		r -= sh
-	return all.pick_random()
 
-func route(h: Place, goal: String) -> PackedVector4Array:
-	var rts: Dictionary = h.s.routes[goal]
-	var gate := _gate(rts)
-	return points(rts[gate].pick_random())
+## The way from one place to another, by their names in the list of ways; empty when there is none.
+func way(a: String, b: String) -> PackedVector4Array:
+	var ways: Dictionary = Game.data.ways
+	if ways.has(a + ">" + b): return _line(ways[a + ">" + b].pick_random())
+	if ways.has(b + ">" + a): return reversed(_line(ways[b + ">" + a].pick_random()))
+	return PackedVector4Array()
+
+func _line(a: Array) -> PackedVector4Array:
+	var out := PackedVector4Array()
+	for i in range(0, a.size(), 2): out.append(Vector4(a[i], 0.12, a[i + 1], 0))
+	return out
 
 func reversed(a: PackedVector4Array) -> PackedVector4Array:
 	var b := a.duplicate()
@@ -227,18 +219,21 @@ func reversed(a: PackedVector4Array) -> PackedVector4Array:
 	return b
 
 # ---- coming and going ----
-func make(place: Place, state: String) -> Person:
+func make(state: String, kind := "") -> Person:
 	if free_ids.is_empty(): return null
 	var p := Person.new()
 	p.i = free_ids.pop_back()
-	p.place = place
 	p.state = state
+	p.kind = kind
 	p.own = randf() * 0.99
 	p.speed = 2.1 + p.own * 0.9
 	p.size = (0.94 + randf() * 0.2) * (0.72 if randf() < 0.14 else 1.0)
 	p.wob = 0.03 + randf() * 0.36
-	var wear := (1 if randf() < 0.45 else 0) + (2 if randf() < 0.28 else 0) + (4 if randf() < 0.35 else 0)
-	p.looks = Color(0, randi() % 6 + 6 * (randi() % 7) + 60 * (randi() % 10), randi() % 6 + 12 * (randi() % 4) + 96 * (randi() % 5), wear)
+	var hair := 1 if randf() < 0.45 else 0
+	if kind == "local": p.looks = Color(0, randi() % 6 + 6 * (randi() % 7) + 60 * (16 + randi() % 6), [0, 1, 1, 3][randi() % 4], hair + (64 if randf() < 0.35 and p.size > 0.9 else 0))
+	else:   # nobody is taken for a tourist without at least two of these: sun hat, backpack, camera
+		var wear: int = [2 + 4, 2 + 32, 4 + 32, 2 + 4 + 32][randi() % 4]
+		p.looks = Color(0, randi() % 6 + 6 * (randi() % 7) + 60 * (randi() % 9), randi() % 6 + 12 * (randi() % 4) + 96 * (randi() % 5), hair + wear)
 	list.append(p)
 	return p
 
@@ -246,6 +241,7 @@ func drop(p: Person) -> void:
 	if p.robe: p.robe.queue_free()
 	dressed.erase(p)
 	if p == vip: vip = null
+	if p.trip and p.trip.body == p: p.trip.body = null
 	if p.stop: p.stop.waiting.erase(p)
 	list.erase(p)
 	shapes.take(p)
@@ -264,36 +260,11 @@ func put_at(p: Person, a: Vector3) -> void:
 func xyz(v: Vector4) -> Vector3: return Vector3(v.x, v.y, v.z)
 func look(h: Place) -> int: return stage_of.call(h.id)
 func map(h: Place) -> Dictionary: return h.s.stages[maxi(1, look(h))]
-## How many people an attraction shows right now, and how long its queue is: what the tourists in tourism.gd do, none when closed.
-const CALM := 12.0   # seconds of averaging: a visit in tourism.gd can be over in 3 seconds, nobody walks that fast
-const SPARE := 2     # this many more are on their way, to take the place of those who have seen enough
-func _follow(h: Place, dt: float) -> void:
-	var on := Game.is_open(h.id)
-	var a := float(Game.tourism.inside(h.id)) if on else 0.0
-	var b := float(Game.tourism.queue_len(h.id)) if on else 0.0
-	var f := 1.0 if h.busy < 0 else minf(1, dt / CALM)
-	h.busy = maxf(0, h.busy) + (a - maxf(0, h.busy)) * f
-	h.line += (b - h.line) * f
-func room(h: Place) -> int: return h.holds
-func _room(h: Place) -> int: return mini(map(h).spots.size(), Game.tourism.cap_of(h.id))
-func cap_of(h: Place) -> int: return clampi(roundi(h.busy), 1, maxi(1, room(h) - (SPARE if h.no_queue else 0))) if Game.is_open(h.id) and room(h) > 0 else 0
-func line_of(h: Place) -> int: return 0 if h.no_queue or not Game.is_open(h.id) else mini(h.slots.size() - SPARE, roundi(h.line))
+func visitors(id: String) -> Array: return Game.tourism.spots[id].inside if places.has(id) and Game.tourism.spots.has(id) else []
 
-## The people who are on the grounds: past the entrance and not yet out of the exit.
-func shown(id: String) -> int: return places[id].shown if places.has(id) else 0
-func waiting(id: String) -> int: return places[id].queue.size() if places.has(id) else 0
-const LEAVING := ["leave", "to_stop"]
-func _count() -> void:
-	for id in places:
-		var h: Place = places[id]
-		h.going = 0
-		h.shown = 0
-		for p in h.inside:
-			if p.state == "look" or p.leg > p.gate: h.shown += 1
-	for p in list:
-		if p.place and p.state in LEAVING and p.leg < p.yard:
-			p.place.going += 1
-			p.place.shown += 1
+## The people on the grounds and in line: exactly those tourism.gd counts.
+func shown(id: String) -> int: return Game.tourism.inside(id)
+func waiting(id: String) -> int: return Game.tourism.queue_len(id)
 
 func spot_at(h: Place, i: int) -> Vector3:
 	var q: Array = map(h).spots[i]
@@ -311,8 +282,9 @@ func choose(h: Place) -> int:
 		var q := randi() % count
 		var a := spot_at(h, q)
 		var room := 9.0
-		for o in h.inside:
-			if o.spot < 0 or o.spot >= count: continue
+		for t in visitors(h.id):
+			var o: Person = t.body
+			if not o or o.place != h or o.spot < 0 or o.spot >= count: continue
 			var b := spot_at(h, o.spot)
 			room = minf(room, Vector2(b.x - a.x, b.z - a.z).length())
 		if room > most:
@@ -320,68 +292,175 @@ func choose(h: Place) -> int:
 			best = q
 	return best
 
-func arrive(h: Place) -> void:
-	var s: Buses.Stop = buses.of.get(h.id) if buses.on else null
-	if s and s.due < Buses.ROOM - 1 and randf() < Buses.SHARE:   # this one comes with the next bus
-		s.due += 1
-		h.coming += 1
-		return
-	var pts := route(h, "tail")
-	if pts.is_empty(): return
-	var p := make(h, "walk")
+## A tourist sets off: to the line of the next sight, or home. Further ways are sometimes done by bus.
+func send(t: Tourism.Tourist) -> void:
+	var p: Person = t.body
+	if not p:
+		p = make("new")
+		if not p: return          # the streets are full: this one gets there unseen
+		_join(p, t)
+	var fresh := p.state == "new"
+	var to := "g:" + t.gate if t.state == "leave" else "t:" + t.goal
+	var pts := PackedVector4Array()
+	if p.state == "queue" and p.slot >= 0:           # out of the line, back past the others
+		for n in range(p.slot + 1, _last(p.place) + 1): pts.append(Vector4(p.place.slots[n].x, 0.12, p.place.slots[n].y, 0))
+	p.slot = -1
+	p.spot = -1
+	p.place = places.get(t.goal)
+	if not _by_bus(p, t, to, pts):
+		pts.append_array(stroll(way(t.here, to), p.wob))
+		p.state = t.state
+		go(p, pts)
+	if fresh and not p.path.is_empty(): put_at(p, xyz(p.path[0]))
+
+func _join(p: Person, t: Tourism.Tourist) -> void:
+	p.trip = t
+	t.body = p
+
+func _by_bus(p: Person, t: Tourism.Tourist, to: String, pts: PackedVector4Array) -> bool:
+	if not buses.on or randf() < 0.45 or Game.tourism.far(t.here, to) < Tourism.BUS_FROM: return false
+	var a := buses.near(t.here)
+	var b := buses.near(to)
+	if not a or not b or a == b or not buses._used(a) or not buses._used(b): return false
+	var w := way(t.here, "s:" + a.id)
+	if w.is_empty() or way("s:" + b.id, to).is_empty(): return false
+	var spot := buses.join(a, p)
+	if spot == Vector4.INF: return false
+	p.next = b
+	w.append(spot)
+	pts.append_array(stroll(w, p.wob))
+	p.state = "to_stop"
+	go(p, pts)
+	return true
+
+## The bus has brought them to their stop, or they have waited long enough and walk after all.
+func from_bus(p: Person, at: Vector2, wait: float) -> void:
+	var t: Tourism.Tourist = p.trip
+	var to := "g:" + t.gate if t.state == "leave" else "t:" + t.goal
+	var pts := PackedVector4Array([Vector4(at.x, 0.12, at.y, 0)])
+	var w := way("s:" + p.next.id, to)
+	if w.is_empty():         # no bus came: the stop only knows the way to its own sight, so back there and on from there
+		w = way("s:" + p.next.id, t.here)
+		w.append_array(way(t.here, to))
+	pts.append_array(stroll(w, p.wob))
+	p.next = null
+	p.state = t.state
+	put_at(p, Vector3(at.x, 0.12, at.y))
+	go(p, pts)
+	p.hidden = true          # they appear at the door one after the other
+	p.show = 0
+	p.skip = 0.5 + wait
+
+func line_up(t: Tourism.Tourist) -> void:
+	if not t.body: return
+	t.body.state = "queue"
+	t.body.slot = -1
+
+func _last(h: Place) -> int: return mini(h.slots.size(), Game.tourism.max_queue(h.id)) - 1
+
+## The ticket is sold, or there is none to buy: on to a good view.
+func go_in(t: Tourism.Tourist) -> void:
+	var p: Person = t.body
 	if not p: return
-	put_at(p, xyz(pts[0]))
-	go(p, stroll(pts, p.wob).slice(1))
-	h.coming += 1
-
-func leave(p: Person) -> void:
-	var h := p.place
-	var way := route(h, "exit%d" % maxi(1, look(h)))
-	if way.is_empty():
-		p.t = 2
-		return
-	h.inside.erase(p)
-	p.state = "leave"
-	var s: Buses.Stop = buses.of.get(h.id) if buses.on and randf() < Buses.SHARE else null
-	if s:
-		var by_bus: Array = h.s.routes["exit%d" % maxi(1, look(h))].get("bus", [])
-		var spot := buses.join(s, p) if not by_bus.is_empty() else Vector4.INF
-		if spot != Vector4.INF:
-			p.state = "to_stop"
-			way = points(by_bus.pick_random())
-			way.insert(0, spot)
-	var a := points(map(h).leave[p.spot])
-	p.yard = a.size()
-	a.append_array(stroll(reversed(way), p.wob))
-	if p.yard > 0: h.going += 1
-	go(p, a)
-
-func go_home(p: Person, h: Place) -> void:
-	p.state = "leave"
-	p.yard = 0
-	p.speed *= 0.9
-	go(p, stroll(reversed(route(h, "tail")), p.wob))
-
-func enter(p: Person, h: Place) -> void:
+	var h: Place = places[t.goal]
+	p.place = h
+	p.slot = -1
 	p.state = "enter"
 	p.spot = choose(h)
-	p.gate = 0
-	h.inside.append(p)
 	go(p, points(map(h).enter[p.spot]))
 
-func walk_in(p: Person, h: Place) -> void:
-	p.state = "enter"
+func go_out(t: Tourism.Tourist) -> void:
+	var p: Person = t.body
+	if not p: return
+	p.state = "out"
+	p.hop = 0
+	go(p, points(map(p.place).leave[p.spot]))
+
+func home(t: Tourism.Tourist) -> void:
+	if t.body: t.body.state = "gone"
+	t.body = null
+
+## Puts a tourist where the trip has got to.
+func _embody(t: Tourism.Tourist) -> void:
+	var p := make(t.state)
+	if not p: return
+	_join(p, t)
+	if t.state == "out": t.state = "visit"
+	match t.state:
+		"visit":
+			_seat(p, places[t.goal])
+			t.ready = true
+		"queue":
+			p.place = places[t.goal]
+			p.state = "queue"
+			p.slot = Game.tourism.spots[t.goal].queue.find(t)
+			var q: Vector2 = p.place.slots[mini(p.slot, p.place.slots.size() - 1)]
+			put_at(p, Vector3(q.x, 0.15, q.y))
+			_turn_in_line(p)
+			t.ready = true
+		_:
+			p.state = "new"
+			send(t)
+			if p.state == t.state: _skip_ahead(p, randf() * 0.9)
+
+func _seat(p: Person, h: Place) -> void:
+	p.state = "look"
+	p.hop = 0
+	p.place = h
 	p.spot = choose(h)
-	h.inside.append(p)
-	var pts := PackedVector4Array()
-	for n in range(h.slots.size() - 2, -1, -1): pts.append(Vector4(h.slots[n].x, 0.15, h.slots[n].y, 0))
-	p.gate = pts.size()
-	pts.append_array(points(map(h).enter[p.spot]))
-	go(p, pts)
+	go(p, PackedVector4Array())
+	put_at(p, spot_at(h, p.spot))
+	face(p, h)
+	p.ry = p.want
+
+## Somewhere along the way already.
+func _skip_ahead(p: Person, part: float) -> void:
+	var n := int(p.path.size() * part)
+	if n < 1 or n >= p.path.size(): return
+	put_at(p, xyz(p.path[n]))
+	go(p, p.path.slice(n))
+
+## Everybody moves up; whoever is new walks along the ropes to the end of the line.
+func _run_line(h: Place) -> void:
+	var line: Array = Game.tourism.spots[h.id].queue
+	for n in line.size():
+		var t: Tourism.Tourist = line[n]
+		var p: Person = t.body
+		if not p or p.slot == n: continue
+		var from := p.slot - 1 if p.slot >= 0 else _last(h)
+		p.slot = n
+		t.ready = false
+		var pts := PackedVector4Array()
+		for k in range(maxi(from, n), n - 1, -1): pts.append(Vector4(h.slots[mini(k, h.slots.size() - 1)].x, 0.15, h.slots[mini(k, h.slots.size() - 1)].y, 0))
+		go(p, pts)
+
+func _turn_in_line(p: Person) -> void:
+	var h := p.place
+	if p.slot > 0:
+		var d := h.slots[mini(p.slot, h.slots.size() - 1) - 1] - h.slots[mini(p.slot, h.slots.size() - 1)]
+		p.want = atan2(d.x, d.y)
+	else: p.want = atan2(-h.dir.x, -h.dir.y)
+
+# ---- the locals ----
+func locals_now() -> int:
+	if Game.testing(): return Game.RUSH_PEOPLE - 470
+	return roundi((14 + 22 * minf(1.5, Game.busy())) * (0.6 if Game.has_seasons() else 1.0))
+
+## Out of one door and in at another, or out of town; part = how far they are already.
+func _send_local(part := 0.0) -> void:
+	var errands: Array = Game.data.errands
+	if errands.is_empty(): return
+	var p := make("errand", "local")
+	if not p: return
+	var w := _line(errands.pick_random())
+	if randf() < 0.5: w = reversed(w)
+	put_at(p, xyz(w[0]))
+	go(p, stroll(w, p.wob))
+	_skip_ahead(p, part)
 
 ## Somebody at the water who can toss a coin now.
 func tosser(id: String) -> Person:
-	var all: Array = places[id].inside.filter(func(p): return p.state == "look" and not p.moving and p.cheer <= 0)
+	var all: Array = visitors(id).map(func(t): return t.body).filter(func(p): return p and p.state == "look" and not p.moving and p.cheer <= 0)
 	return all.pick_random() if not all.is_empty() else null
 
 ## One step along the way; true when there.
@@ -415,7 +494,7 @@ func step(p: Person, dt: float) -> bool:
 	var mv := p.speed * dt
 	# wait in front of a garage while its vehicle comes out or goes in
 	var low := p.pos.y < 0.2
-	if low and _gates(p.pos) and d > 0.01 and p.kind == "" and blocked.call(p.pos.x + dx / d * 0.6, p.pos.z + dz / d * 0.6) and not blocked.call(p.pos.x, p.pos.z):
+	if low and _gates(p.pos) and d > 0.01 and p.kind != "vip" and blocked.call(p.pos.x + dx / d * 0.6, p.pos.z + dz / d * 0.6) and not blocked.call(p.pos.x, p.pos.z):
 		p.moving = false
 		return false
 	# At the kerb: wait while the crossing belongs to the cars. Whoever has waited for a moment asks to cross.
@@ -460,23 +539,22 @@ var rota := 0.0
 var next := 0
 var shapes: Glide
 var turn := 0.0              # whose turn it is
-var late := 0.0
 var clock := 0.0
 var kerb := {}               # those on a crossing or about to use one, for traffic.gd
+var local_in := 0.0
 func update(t: float, dt: float) -> void:
 	clock += dt
-	late += dt
-	if late >= PACE:
-		_count()
-		if Game.testing(): for i in 4: if free_ids.size() > 40: arrive(places.values().pick_random())   # streets full of people: whoever finds the queue full goes home
-		late = 0
+	local_in -= dt
+	if local_in <= 0:
+		local_in = 0.4
+		var n := 0
+		for p in list: if p.kind == "local": n += 1
+		if n < locals_now(): _send_local()
 	rota += rounds.size() * dt / PACE
 	while rota >= 1:
 		rota -= 1
 		next = (next + 1) % rounds.size()
 		var h := rounds[next]
-		h.holds = _room(h)
-		_follow(h, clock - h.last)
 		if look(h): _run_place(h, clock - h.last)
 		h.last = clock
 	# a few at a time, one after the other
@@ -492,6 +570,7 @@ func update(t: float, dt: float) -> void:
 			_turn(p, t)
 			p.idle = not p.near and (p.calm or pace < 0.11 and not shapes.place.has(p))   # never at a crossing, and nobody may take too long a step
 	for p in dressed: if is_instance_valid(p.robe): p.robe.transform = pose(p, t)
+	_draw_tickets(t)
 
 var at := 0
 var dressed: Array[Person] = []   # carry something that is a node of its own
@@ -499,7 +578,7 @@ func _turn(p: Person, t: float) -> void:
 	var gone := minf(clock - p.last, 0.4) if p.last >= 0 else 0.0
 	p.last = clock
 	p.grow += gone * 3
-	_think(p, p.place, t, gone)
+	_think(p, t, gone)
 	if p.state == "gone":
 		p.out -= gone * 3
 		p.grow = p.out
@@ -516,34 +595,50 @@ func _turn(p: Person, t: float) -> void:
 		kerb.erase(p)
 	_show(p, t, gone)
 
+## The pie chart over whoever is being served.
+var pies := MultiMesh.new()
+var facing := Basis()        # of the camera
+var solid := 1.0             # fades away with the labels when the camera is far out
+func _setup_tickets() -> void:
+	pies.transform_format = MultiMesh.TRANSFORM_3D
+	pies.use_custom_data = true
+	pies.use_colors = true
+	var q := QuadMesh.new()
+	q.size = Vector2(0.95, 0.95)
+	pies.mesh = q
+	pies.instance_count = places.size()
+	for i in places.size(): pies.set_instance_color(i, Color.WHITE)
+	pies.visible_instance_count = 0
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = pies
+	node.custom_aabb = AABB(Vector3(-200, -10, -200), Vector3(400, 60, 400))
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/ticket.gdshader")
+	m.render_priority = 5
+	node.material_override = m
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+
+func _draw_tickets(t: float) -> void:
+	var n := 0
+	for id in places:
+		var part: float = Game.tourism.selling(id)
+		if part < 0 or solid <= 0.01 or Game.tourism.spots[id].queue.is_empty(): continue
+		var p: Person = Game.tourism.spots[id].queue[0].body
+		if not p or not shapes.place.has(p): continue
+		pies.set_instance_transform(n, Transform3D(facing, Glide.pose(p.msg, t).origin + Vector3(0, 2.15 * p.size + 0.25, 0)))
+		pies.set_instance_custom_data(n, Color(part, solid, 0, 0))
+		n += 1
+	pies.visible_instance_count = n
+
 func _run_place(h: Place, dt: float) -> void:
 	var open := Game.is_open(h.id)
-	var cap := cap_of(h)
-	h.t -= dt
-	h.adm -= dt
-	# closing time: nobody new, the queue goes home and the others make their way to the exit
-	if not open:
-		for p in h.queue: go_home(p, h)
-		h.queue.clear()
-		if h.open:
-			for p in h.inside: p.t = minf(p.t, 0.5 + randf() * 7)
 	h.open = open
-	if open and h.inside.size() + h.queue.size() + h.coming < cap + line_of(h) + SPARE and h.t <= 0:
-		arrive(h)
-		h.t = 0.35 + randf() * 0.7
-	while h.queue.size() > line_of(h) + SPARE: go_home(h.queue.pop_back(), h)
-	for n in h.queue.size():
-		var p := h.queue[n]
-		if p.slot == n: continue
-		p.slot = n
-		var q := h.slots[mini(n, h.slots.size() - 1)]
-		go(p, PackedVector4Array([Vector4(q.x, 0.15, q.y, 0)]))
-	if not h.queue.is_empty() and h.queue[0].ready and h.inside.size() < cap and h.inside.size() + h.going < room(h) and h.adm <= 0:
-		enter(h.queue.pop_front(), h)
-		h.adm = 0.35
+	_run_line(h)
 	if open and Game.guides.has(h.id) and not h.guide:
-		var g := make(h, "guide")
+		var g := make("guide")
 		if g:
+			g.place = h
 			g.size = 1.12
 			g.looks = Color(0, 2 + 6 * (randi() % 7), 4, 2 if h.fountain else 2 + 8)   # red shirt, straw hat; a flag for guides, not for the fountain keeper
 			put_at(g, Vector3(h.s.post[0], 0.15, h.s.post[1]))
@@ -565,7 +660,7 @@ func _sell(h: Place, dt: float) -> void:
 	if h.rose_in > 0: return
 	g.want = atan2(h.dir.x, h.dir.y)
 	for p in list:
-		if p.place != h or p.kind != "" or p.robe or p.grow < 1 or p.state not in ["walk", "enter", "look", "leave"]: continue
+		if not p.trip or p.robe or p.grow < 1 or p.state not in ["walk", "enter", "look", "out", "leave"]: continue
 		if Vector2(p.pos.x - g.pos.x, p.pos.z - g.pos.z).length() > 3.4: continue
 		p.buy = 2.2
 		p.want = atan2(g.pos.x - p.pos.x, g.pos.z - p.pos.z)
@@ -617,59 +712,60 @@ func _block(st: SurfaceTool, c: Vector3, s: Vector3, color: Color) -> void:
 		q.call(Vector3(k, -1, -1), Vector3(k, 1, -1), Vector3(k, 1, 1), Vector3(k, -1, 1))
 		q.call(Vector3(-1, -1, k), Vector3(1, -1, k), Vector3(1, 1, k), Vector3(-1, 1, k))
 
-const BUS := ["to_stop", "wait", "board", "off"]
-const STANDS := ["look", "guide", "gone"]
-func _think(p: Person, h: Place, t: float, dt: float) -> void:
+func _think(p: Person, t: float, dt: float) -> void:
 	if p.buy > 0:
 		p.buy -= dt
 		p.moving = false
-		if p.buy <= 0 and h: p.want = INF
+		if p.buy <= 0 and p.place: p.want = INF
 		return
-	if p.state in BUS:   # bus passengers
-		if not step(p, dt): return
-		if p.state == "to_stop":
+	match p.state:
+		"look":
+			p.moving = false
+			p.cheer -= dt
+			p.hop = maxf(0, sin(t * 7 + p.i) * (0.22 if p.cheer > 0 else 0.0))
+		"guide", "gone": pass
+		"wait":
+			p.moving = false
+			p.t -= dt
+			if p.t < 0:                       # no bus for so long: on foot, then
+				p.stop.waiting.erase(p)
+				var at := p.stop.stand
+				p.next = p.stop
+				p.stop = null
+				from_bus(p, at, 0)
+		"ride":
+			p.t -= dt
+			if p.t < -50:                     # the bus is stuck somewhere: they get off and walk the rest
+				p.next.riders.erase(p)
+				from_bus(p, p.next.stand, 0)
+		_:
+			if step(p, dt): _there(p)
+
+## The end of the way.
+func _there(p: Person) -> void:
+	match p.state:
+		"walk", "leave": Game.tourism.arrived(p.trip)
+		"queue":
+			if p.slot >= 0 and not p.trip.ready:
+				_turn_in_line(p)
+				Game.tourism.in_line(p.trip)
+		"enter":
+			p.state = "look"
+			p.trip.ready = true
+			face(p, p.place)
+		"out": Game.tourism.outside(p.trip, p.place.id)
+		"to_stop":
 			p.state = "wait"
-			p.t = 150
+			p.t = 100
 			var d := p.stop.door - p.stop.stand
 			p.want = atan2(d.x, d.y) + (randf() - 0.5) * 1.2
-		elif p.state != "wait": p.state = "gone"
-		else:
-			p.t -= dt
-			if p.t < 0: p.state = "gone"
-		return
-	if not h:   # the VIP walks where he is sent
-		if p.state != "gone" and step(p, dt) and p.kind == "vip": p.state = "gone"
-		return
-	if p.state not in STANDS and step(p, dt):
-		match p.state:
-			"walk":
-				if h.no_queue and h.open and h.inside.size() + h.going >= room(h): return   # full: wait until somebody has left
-				h.coming -= 1
-				if h.no_queue:   # straight on along the old line into the site
-					walk_in(p, h)
-					return
-				p.state = "queue"
-				p.ready = false
-				p.slot = -1
-				h.queue.append(p)
-			"queue":
-				p.ready = true
-				p.want = atan2(-h.dir.x, -h.dir.y)
-			"enter":
-				p.state = "look"
-				p.t = 5 + randf() * 9
-				face(p, h)
-			"leave":
-				p.state = "gone"
-	elif p.state == "look":
-		p.moving = false
-		p.t -= dt
-		p.cheer -= dt
-		p.hop = maxf(0, sin(t * 7 + p.i) * (0.22 if p.cheer > 0 else 0.0))
-		var next := 1 if not h.queue.is_empty() and h.queue[0].ready else 0   # somebody is waiting for this place
-		if p.t <= 0 and h.inside.size() > cap_of(h) - next:
-			p.hop = 0
-			leave(p)
+		"board":                              # on the bus: out of sight until it gets there
+			p.state = "ride"
+			p.hidden = true
+			p.t = Game.tourism.far("t:" + p.stop.id if p.stop.hub == "" else "g:" + p.stop.hub, "t:" + p.next.id if p.next.hub == "" else "g:" + p.next.hub) / 7.0
+			p.stop = null
+			p.next.riders.append(p)
+		_: p.state = "gone"
 
 ## Tell the graphics card where this person will be at the next turn.
 func _show(p: Person, t: float, dt: float) -> void:
@@ -712,56 +808,20 @@ func pose(p: Person, t: float) -> Transform3D:
 	var up := absf(cos(gait)) * 0.07 if moves else sin(t * 2 + p.own * 40) * 0.012
 	return Transform3D(x.basis * Basis(Vector3.BACK, sin(gait) * 0.05 if moves else 0.0), x.origin + Vector3.UP * (0.42 + up) * size)
 
-## Put a crowd in place at once, for the first load and newly opened sites.
-func seed_crowd(id: String) -> void:
-	var h: Place = places[id]
-	if not look(h): return
-	h.holds = _room(h)
-	h.open = Game.is_open(id)
-	h.busy = -1.0
-	_follow(h, 0)
-	for i in range(h.inside.size() + h.going, cap_of(h)):
-		var p := make(h, "look")
-		if not p: break
-		p.t = 3 + randf() * 10
-		p.spot = choose(h)
-		h.inside.append(p)
-		put_at(p, spot_at(h, p.spot))
-		face(p, h)
-		p.ry = p.want
-	for i in range(h.queue.size(), line_of(h) - 1):
-		var p := make(h, "queue")
-		if not p: break
-		h.queue.append(p)
-		var q := h.slots[mini(i, h.slots.size() - 1)]
-		put_at(p, Vector3(q.x, 0.15, q.y))
-	_count()
-
 ## After a new look the old viewpoints may be inside walls.
 func reseat(id: String) -> void:
-	var h: Place = places[id]
-	var group := h.inside
-	h.inside = []
-	for p in group:
-		p.state = "look"
-		p.hop = 0
-		p.t = 4 + randf() * 8
-		p.spot = choose(h)
-		h.inside.append(p)
-		go(p, PackedVector4Array())
-		put_at(p, spot_at(h, p.spot))
+	for t in visitors(id):
+		var p: Person = t.body
+		if not p: continue
+		if t.state == "out":
+			t.state = "visit"
+			t.t = 1 + randf() * 3
+		_seat(p, places[id])
+		t.ready = true
 		p.grow = 0
 		p.show = 1
-		face(p, h)
-		p.ry = p.want
-	for p in list:
-		if p.place == h and p.state in ["leave", "to_stop"] and p.leg < p.yard:
-			go(p, p.path.slice(p.yard))
-			put_at(p, xyz(p.path[0]))
-			p.yard = 0
-			p.grow = 0
-	_count()
 
+# ---- people who are not here to sightsee ----
 # ---- people who are not here to sightsee ----
 ## Clothes by number: skin, hair, shirt, pants, hat (-1 none), pack (-1 none), more = 16 for a VIP in robes.
 func dress(p: Person, skin: int, hair: int, shirt: int, pants: int, hat := -1, pack := -1, more := 0) -> void:
@@ -774,9 +834,8 @@ func spawn_vip() -> void:
 	var walks: Array = Game.data.vip.walks
 	if vip or walks.is_empty(): return
 	var w: Array = walks.pick_random()
-	var p := make(null, "stroll")
+	var p := make("stroll", "vip")
 	if not p: return
-	p.kind = "vip"
 	p.size = 1.45
 	p.speed = 1.7
 	dress(p, 0, 8, 0, 11, -1, -1, 16)
@@ -795,18 +854,10 @@ func spawn_vip() -> void:
 	vip = p
 
 func cheer(id: String, sec: float) -> void:
-	for p in places[id].inside: p.cheer = sec
+	for t in visitors(id): if t.body: t.body.cheer = sec
 
 func clear_all() -> void:
 	if buses: buses.reset()
 	while not list.is_empty(): drop(list[0])
-	for id in places:
-		var h: Place = places[id]
-		h.inside = []
-		h.queue = []
-		h.coming = 0
-		h.guide = null
-		h.shown = 0
-		h.going = 0
-		h.busy = -1.0
-		h.line = 0.0
+	for id in places: places[id].guide = null
+	populate()

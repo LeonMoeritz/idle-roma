@@ -55,7 +55,7 @@ varying float l_lamp;                // how much of the street lights it catches
 #ifdef PERSON
 uniform vec3 skin[6];
 uniform vec3 hair[10];
-uniform vec3 shirt[16];
+uniform vec3 shirt[22];
 uniform vec3 pants[12];
 uniform vec3 hats[8];
 uniform vec3 packs[6];
@@ -208,7 +208,7 @@ void vertex() {
 #endif
 #endif
 #ifdef PERSON
-	// custom = nothing, skin + 6 hair + 60 shirt, pants + 12 hat + 96 pack, what they wear (1 long hair, 2 hat, 4 pack, 8 flag, 16 no shirt: a VIP in robes)
+	// custom = nothing, skin + 6 hair + 60 shirt, pants + 12 hat + 96 pack, what they wear (1 long hair, 2 hat, 4 pack, 8 flag, 16 no shirt: a VIP in robes, 32 camera, 64 shopping bag)
 	int part = int(UV2.x + 0.5), a = int(INSTANCE_CUSTOM.y + 0.5), b = int(INSTANCE_CUSTOM.z + 0.5), wear = int(INSTANCE_CUSTOM.w + 0.5);
 	bool show = true;
 	if (part < 2) {
@@ -220,7 +220,7 @@ void vertex() {
 	else if (part < 6) { tint = hair[(a / 6) % 10]; show = ((wear & 1) == 1) == (part == 5); }
 	else if (part == 6) { tint = hats[(b / 12) % 8]; show = (wear & 2) > 0; }
 	else if (part == 7) { tint = packs[b / 96]; show = (wear & 4) > 0; }
-	else show = (wear & 8) > 0;
+	else show = (wear & (part == 8 ? 8 : part == 9 ? 32 : 64)) > 0;
 	if (part > 2 && part < 7) VERTEX += vec3(0.0, 0.47, 0.01);
 	if (!show) VERTEX = vec3(0.0);
 #endif

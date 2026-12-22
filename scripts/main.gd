@@ -14,7 +14,7 @@ class Site:
 	var node := Node3D.new()
 	var body := MeshInstance3D.new()
 	var mat := ShaderMaterial.new()
-	var carpet: MeshInstance3D
+	var line: MeshInstance3D     # ropes and ticket desk of the waiting line, one model per level (tools/queues.py)
 	var closed: MeshInstance3D
 	var look := -1
 	var pop := 1.0
@@ -123,12 +123,13 @@ func _ready() -> void:
 	add_child(ui)
 	for id in Game.sites: refresh(id)
 	_relight()
-	for id in Game.sites: people.seed_crowd(id)
+	people.populate()
 	sunlight.setup(sun, eye)
 	Game.upgraded.connect(_on_upgrade)
 	Game.stage_reached.connect(_on_grow)
 	Game.unlocked.connect(_on_grow)
 	Game.hired.connect(func(_id): ui.sound("up"))
+	Game.lined.connect(_on_lined)
 	Game.paid.connect(_on_paid)
 	Game.built.connect(_on_built)
 	Game.transit_built.connect(_on_transit)
@@ -247,7 +248,7 @@ func _build_town() -> void:
 		if not v.s.full:
 			v.body.mesh = load("res://models/%s_0.res" % id)
 			continue
-		v.carpet = mesh(id + "_carpet")
+		if Game.has_queue(id): v.line = mesh(id + "_line0")
 		if v.s.has("hours"): v.closed = mesh(id + "_closed", v.node)
 	frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	frame.material_override = mat
@@ -270,9 +271,17 @@ func refresh(id: String) -> bool:
 		for n: Node3D in slope.open: n.visible = s > 0
 		for n: Node3D in slope.first: n.visible = s == 1
 		for n: Node3D in slope.full: n.visible = s > 1
-	v.carpet.visible = s > 0 and Game.has_queue(id)   # no queue, no red carpet
+	if v.line: v.line.visible = s > 0
+	show_line(id)
 	_collect_jets()
 	return true
+
+## The waiting line as long as its level makes it.
+func show_line(id: String) -> void:
+	var v: Site = sites[id]
+	if not v.line: return
+	v.line.mesh = Game.res("%s_line%d" % [id, Tourism.LINE_MAX if preview == 5 else Game.tourism.line_level(id)])
+	sunlight.stale = true
 
 func _collect_jets() -> void:
 	jets = transit.sprays()
@@ -296,10 +305,9 @@ func set_preview(s: int) -> void:
 	preview = s
 	_projects()
 	transit.refresh()
-	people.clear_all()
 	for id in Game.sites:
 		if refresh(id): sites[id].pop = 0
-		people.seed_crowd(id)
+	people.clear_all()
 	_relight()
 
 ## Where the camera looks when a city opens.
@@ -432,6 +440,12 @@ func _on_built(_id: String) -> void:
 	aim.dist = maxf(aim.dist, 110)
 	limit()
 
+func _on_lined(id: String) -> void:
+	show_line(id)
+	var h: Dictionary = Game.site(id)
+	fx.burst(Vector3(h.slots[0][0], 0.4, h.slots[0][1]), 26, ["#fff3dc", "#f2d18c", "#ffc629"], {"w": 4.0, "d": 4.0, "speed": 3.0, "life": 0.9, "size": 0.25})
+	ui.sound("up")
+
 func _on_upgrade(id: String) -> void:
 	var v: Site = sites[id]
 	v.pop = 0
@@ -448,7 +462,6 @@ func _on_grow(id: String) -> void:
 	refresh(id)
 	_relight()
 	people.reseat(id)
-	people.seed_crowd(id)
 	v.pop = -0.6
 	fx.burst(Vector3(v.s.x, 0.3, v.s.z), 110, DUST, {"w": v.s.w, "d": v.s.d, "speed": 2.8, "life": 1.0, "size": 0.5, "g": 0.4, "puff": true, "up": 0.6})
 	fx.burst(Vector3(v.s.x, height(id) * 0.6, v.s.z), 150, CONFETTI, {"w": v.s.w * 0.7, "d": v.s.d * 0.7, "speed": 11.0, "spread": 0.45, "life": 3.0, "size": 0.32, "drag": 1.1, "g": 8.0})
@@ -692,6 +705,19 @@ func _tap(p: Vector2) -> void:
 		if hit != null and (hit as Vector3).distance_to(inv * from) < near:
 			near = (hit as Vector3).distance_to(inv * from)
 			best = id
+	if best == "" or ui.mode == "":      # somebody walking there? They are small, so the nearest within a finger's width
+		var who: People.Person = null
+		var least := 30.0 * get_window().content_scale_factor * (1.0 if best == "" else 0.6)
+		if cam.dist < 60:
+			for q in people.list:
+				if q.hidden or q.state == "gone" or q.kind not in ["", "local"] or q.state == "guide": continue
+				var d := eye.unproject_position(q.pos + Vector3(0, 0.8, 0)).distance_to(p)
+				if d < least:
+					least = d
+					who = q
+		if who:
+			ui.ask(who)
+			return
 	if best == "": ui.close()
 	else: ui.tap_site(best)
 
@@ -722,6 +748,8 @@ func _process(real: float) -> void:
 		var p := maxf(0, v.pop)
 		var w := sin(p * PI * 3) * (1 - p) * 0.12
 		v.node.scale = Vector3(1 - w * 0.5, (1 + w) * (0.05 + (v.pop + 0.6) / 0.6 * 0.95 if v.pop < 0 else 1.0), 1 - w * 0.5)
+	people.facing = eye.global_basis
+	people.solid = 0.0 if globe.on else 1 - smoothstep(ui.FADE.x, ui.FADE.y, cam.dist)
 	people.update(clock, dt)
 	signals.update(dt)
 	buses.update(dt)
@@ -816,6 +844,8 @@ func _read_args() -> void:
 		for t in Game.data.get("transit", []): Game.s.transit[t.id] = int(shot.transit)
 	if shot.has("open"):
 		for i in Game.sites.size(): Game.levels[Game.sites[i]] = [30, 26, 12, 10, 8, 5, 3, 1][i]
+	if shot.has("lines"):
+		for id in Game.sites: if Game.has_queue(id): Game.s.lines[id] = int(shot.lines)
 	for k in cam:
 		if shot.has(k): aim[k] = float(shot[k])
 		cam[k] = aim[k]
@@ -951,16 +981,20 @@ func _simulate(steps: int, until := Callable()) -> void:
 					r["car hits person"] += 1
 					if shot.has("where"): print("hit by ", c.kind, " from the car park" if c.errand else "", " v ", snappedf(c.v, 0.1), " still ", snappedf(c.still, 0.1), " at ", c.pos, " along ", snappedf(d.dot(f), 0.1), " person ", q.state, " ", q.kind, " ", q.pos.snappedf(0.1), " moving ", q.moving, " crossing ", people.zebra(q.pos.x, q.pos.z), " in turn ", c.segs[c.si].node if not c.segs.is_empty() else "")
 			var cell := people.cell(q.pos.x, q.pos.z)
-			if q.state in ["walk", "leave", "to_stop", "off"] and q.leg >= q.yard and cell >= 0 and people.ok[cell] == 0:
+			if q.state in ["walk", "leave", "to_stop", "errand"] and cell >= 0 and people.ok[cell] == 0:
 				r["on road"] += 1
-				if shot.has("where"): print("off by ", _off_by(q.pos), " ", q.state, " ", q.pos.snappedf(0.1), " leg ", q.leg - q.yard)
-			if q.state in ["walk", "leave", "to_stop", "off"] and not q.moving:
+				if shot.has("where"): print("off by ", _off_by(q.pos), " ", q.state, " ", q.pos.snappedf(0.1), " leg ", q.leg)
+			if q.state in ["walk", "leave", "to_stop", "errand"] and not q.moving:
 				stuck[q] = stuck.get(q, 0) + 1
 				if stuck[q] == 100:
 					r["waiting > 20 s"] += 1
 					if shot.has("where"): print("stuck ", q.state, " ", q.pos.snappedf(0.1), " held ", q.held, " hidden ", q.hidden)
 			else: stuck.erase(q)
-	for id in Game.sites: r[id] = [people.places[id].inside.size(), people.places[id].queue.size()]
+	for id in Game.sites: r[id] = [people.shown(id), people.waiting(id)]
+	var tour := Game.tourism
+	var by := {}
+	for q in people.list: by[q.kind + q.state] = by.get(q.kind + q.state, 0) + 1
+	print("people: ", by, " in town ", tour.in_city(), " of ", tour.city_cap(), ", visits ", tour.stats().visits, " skipped ", tour.stats().skipped, " gave up ", tour.stats().gave_up, " left ", tour.stats().left, ", sights each %.1f, stay %.0f s" % [tour.avg_sights(), tour.avg_stay()])
 	if buses.on: print("bus: got on ", buses.rode, ", got off ", buses.came, ", waiting ", buses.stops.map(func(s): return "%s %d" % [s.id, s.waiting.size()]))
 	if not parking.d.is_empty(): print("parking: ", parking.came, " came back, ", parking.guests.map(func(g): return g.state))
 	print("traffic: %d arrived, %d gave up, %.0f cars at a time, %.0f %% standing, longest wait %.0f s, %d cars waited over 60 s" % [traffic.arrived, traffic.gave_up, jam.cars / jam.n, 100 * jam.standing / maxf(1, jam.cars), jam.longest, jam["over 60 s"].size()])

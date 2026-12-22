@@ -181,7 +181,37 @@
     "+%s per tourist": "+%s pro Tourist",
     ", +%d capacity": ", +%d Kapazität",
     "%d/%d inside · %d waiting · %s visits": "%d/%d drin · %d warten · %s Besuche",
-    "%d/%d visitors · %s visits": "%d/%d Besucher · %s Besuche"
+    "%d/%d visitors · %s visits": "%d/%d Besucher · %s Besuche",
+    "Upgrade a waiting line": "Baue eine Warteschlange aus",
+    "Welcome 200 visitors": "Empfange 200 Besucher",
+    "Earn 5 stars in this city": "Hole 5 Sterne in dieser Stadt",
+    "Improve transport 5 times": "Verbessere den Verkehr 5-mal",
+    "Have 80 tourists in town at once": "Habe 80 Touristen gleichzeitig in der Stadt",
+    "Welcome 1,500 visitors": "Empfange 1.500 Besucher",
+    "Upgrade waiting lines 8 times": "Baue Warteschlangen 8-mal aus",
+    "Bring one waiting line to its top level": "Bringe eine Warteschlange auf die höchste Stufe",
+    "Earn 12 stars in this city": "Hole 12 Sterne in dieser Stadt",
+    "Have 150 tourists in town at once": "Habe 150 Touristen gleichzeitig in der Stadt",
+    "Welcome 6,000 visitors": "Empfange 6.000 Besucher",
+    "Improve transport 12 times": "Verbessere den Verkehr 12-mal",
+    "Finish every city project": "Schließe alle Stadtprojekte ab",
+    "Earn 18 stars in this city": "Hole 18 Sterne in dieser Stadt",
+    "Welcome 25,000 visitors": "Empfange 25.000 Besucher",
+    "Raise every attraction to level 100": "Bringe jede Attraktion auf Stufe 100",
+    "Raise every attraction to level 150": "Bringe jede Attraktion auf Stufe 150",
+    "Welcome 100,000 visitors": "Empfange 100.000 Besucher",
+    "Waiting line": "Warteschlange",
+    "A ticket takes %s. Room for %d people.": "Ein Ticket dauert %s. Platz für %d Leute.",
+    "A ticket takes %s, then %s. Room for %d people, then %d.": "Ein Ticket dauert %s, danach %s. Platz für %d Leute, danach %d.",
+    "I live here.": "Ich wohne hier.",
+    "Now I am going home.": "Jetzt fahre ich nach Hause.",
+    "I am waiting for %s.": "Ich warte auf: %s.",
+    "I am visiting %s.": "Ich besuche: %s.",
+    "My next stop: %s.": "Mein nächstes Ziel: %s.",
+    "Tourist": "Tourist",
+    "1 sight so far": "1 Attraktion gesehen",
+    "%d sights so far": "%d Attraktionen gesehen",
+    "Long line at %s: tourists walk past or give up. Upgrade its line, or the sight so more fit in.": "Lange Schlange bei %s: Touristen gehen vorbei oder geben auf. Baue die Warteschlange aus, oder die Attraktion, damit mehr hineinpassen."
   },
   "world": {
     "queue": [
@@ -335,12 +365,12 @@
           "text": "Gäste stellen ihr Auto unter der Stadt ab."
         },
         "termini": {
-          "name": "Hauptbahnhof",
-          "text": "Züge bringen Gäste aus dem ganzen Land."
+          "name": "Gare du Nord",
+          "text": "Schnellzüge bringen Gäste aus London, Brüssel und ganz Frankreich."
         },
         "airport": {
-          "name": "Internationaler Flughafen",
-          "text": "Flüge bringen Besucher aus aller Welt."
+          "name": "Flughafen Charles de Gaulle",
+          "text": "Flugzeuge bringen Gäste aus aller Welt."
         }
       },
       "name": "Paris",
@@ -461,10 +491,6 @@
         "falls": {
           "name": "Gasteiner Wasserfall",
           "text": "Er donnert vom Berg mitten durch den Ort."
-        },
-        "airport": {
-          "name": "Internationaler Flughafen",
-          "text": "Flüge bringen Besucher aus aller Welt."
         }
       },
       "name": "Bad Gastein",
@@ -584,12 +610,12 @@
           "text": "Gäste stellen ihr Auto unter der Stadt ab."
         },
         "termini": {
-          "name": "Hauptbahnhof",
-          "text": "Züge bringen Gäste aus dem ganzen Land."
+          "name": "Bahnhof Kyoto",
+          "text": "Der Shinkansen bringt Gäste aus Tokio und Osaka."
         },
         "airport": {
-          "name": "Internationaler Flughafen",
-          "text": "Flüge bringen Besucher aus aller Welt."
+          "name": "Flughafen Kansai",
+          "text": "Flugzeuge bringen Gäste aus aller Welt."
         }
       },
       "name": "Kyoto",
@@ -704,12 +730,12 @@
           "text": "Gäste stellen ihr Auto unter der Stadt ab."
         },
         "termini": {
-          "name": "Hauptbahnhof",
-          "text": "Züge bringen Gäste aus dem ganzen Land."
+          "name": "Ramses-Bahnhof",
+          "text": "Züge bringen Gäste den Nil entlang, von Alexandria bis Assuan."
         },
         "airport": {
-          "name": "Internationaler Flughafen",
-          "text": "Flüge bringen Besucher aus aller Welt."
+          "name": "Internationaler Flughafen Kairo",
+          "text": "Flugzeuge bringen Gäste aus aller Welt."
         }
       },
       "name": "Kairo",

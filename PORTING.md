@@ -6,8 +6,9 @@ tools/export.js runs in that page and sends exact meshes, streets, walking maps 
 ## How a city gets here
 1. Serve the web version (port 8377) and the receiver `python tools/receive.py` (port 8378).
 2. In the page: load tools/export.js, then `await exportCity('rome')` (and paris, kyoto, cairo; then `await exportShared()`).
-3. `godot --headless --path . --script res://models/_b.gd` (a copy of tools/build_models.gd, with tools/clean_models.gd copied to models/_c.gd beside it) turns tools/raw into models/.
-4. `godot --headless --path . --script res://models/_t.gd` (a copy of tools/tile_models.gd) cuts each city's still meshes into 32 m tiles: models/<city>/town.scn. Without it the game falls back to the static*.res files, which are drawn whole.
+3. `python tools/queues.py <city>` (waiting lines), `godot --headless --path . --script res://models/_r.gd -- <city>` (a copy of tools/routes.gd: every walking way), `python tools/queues.py join <city>`; then tools/plots.py and tools/outskirts.py. All of them once per export, in this order; cities can run side by side.
+4. `godot --headless --path . --script res://models/_b.gd` (a copy of tools/build_models.gd, with tools/clean_models.gd copied to models/_c.gd beside it) turns tools/raw into models/.
+5. `godot --headless --path . --script res://models/_t.gd` (a copy of tools/tile_models.gd) cuts each city's still meshes into 32 m tiles: models/<city>/town.scn. Without it the game falls back to the static*.res files, which are drawn whole.
 
 Files per city: data/<city>.json, data/<city>_walk.bin, models/<city>/*.res, icons/<city>_<site>_<stage>.png.
 Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, cars, trucks, globe).
@@ -30,8 +31,23 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 
 ## Godot-only rules
 - Stars: a sight has 0 stars when it opens and earns one at levels 10, 25, 50, 100 and 200 (game.gd STAR_LEVELS). Looks still change at the web's stage levels.
-- Fountains (game.gd FOUNTAINS, export.js OPEN_SITES): exported without fence or gates, no queue. Coins pile up in the water (up to POT_SECONDS of income) until tapped, or a hired keeper collects them.
+- Fountains (game.gd FOUNTAINS, export.js OPEN_SITES): exported without fence, no queue. Coins pile up in the water (up to POT_SECONDS of income) until tapped, or a hired keeper collects them.
 - Station and airport (tools/web/js/transit.js, scripts/transit.gd): 0 = empty site, 1 = open, 6 = five stars. Each step adds TRANSIT_INTEREST to public interest and to income. Costs are in transit.js.
+
+- Every city has a station and an airport of its own except Bad Gastein, which has no airport (what older saves paid for one is given back in `enter()`). `TR_LOOK` in transit.js holds what differs: colours, trains, planes and the middle of the station's front. `hubPair()` puts them in place: the station at the eastern edge, the airport in the south west, both beside a street node called `termini` / `airport`. No `gateSW` there: its road would cross the runway. `places_of()` in tools/outskirts.py lets the border of the town run around them.
+
+## Tourists, tickets and waiting lines
+- There are no gates. Every sight with tickets has one waiting line in a style of its own (belts, ropes, chains, barriers, a plain row at the hotel), made by tools/queues.py as `models/<city>/<sight>_line0..5.res`. The number is the level of the line: it gets longer and sells faster (`TICKET_TIME`, `LINE_FASTER`, `LINE_MAX` in tourism.gd, `LINE_COSTS` in game.gd), but keeps its style.
+- A ticket is sold when the first in line gets in: only then is money earned. The pie over their head (shaders/ticket.gdshader) shows how far the sale is. A full sight sells nothing and its line stands still.
+- Every tourist is one object from arriving (car, train, plane, on foot) over a list of sights to leaving the same day. Tourists wear hats, packs and cameras, locals plain clothes and shopping bags (parts of `models/person.res`, `exportPerson()` in export.js). A tap on somebody tells who it is.
+- Pictures: `open=1` opens all sights, `lines=N` the level of the lines, `transit=N` the stations.
+- Goals: `data.city.goals` first, then `MORE_GOALS` in game.gd, which are the same in every city and are saved under `EXTRA + i`.
+- Prototype tools in the settings are only there in debug builds.
+
+## Ground, outer houses
+- Downtown is paved from wall to wall (`paved` in world.js) except in Bad Gastein; trees stand in small round lawns, the park has a lawn of its own. Loose grass between the streets looked like a mistake.
+- Paris is built from connected blocks as well (`PARIS_BLOCKS` in paris.js, the zinc roofs are in blocks.js).
+- Lamps keep 3 m from traffic lights and never stand in the river. The quays go on from the edge of town to the avenue (tools/outskirts.py), otherwise the rough banks of the open country show.
 
 ## Rome's layout
 - tools/web/js/rome.js romePlan(): the real map, much simplified. North is up. S-shaped Tiber, Vatican and Castel Sant'Angelo west, Piazza Venezia in the middle, Forum beside the Colosseum, Circus Maximus south, Termini east, airport south-west.
