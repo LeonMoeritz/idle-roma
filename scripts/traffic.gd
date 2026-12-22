@@ -828,6 +828,20 @@ func _needed(z: Zebra) -> bool:
 			if near > 0 and near < 9 and (c.v > 0.5 or near < 4) and (w.node != "" or w.turns.is_empty() or z.lanes[w] < w.length or next(c) in z.lanes): return true
 	return false
 
+## Is there a place for this car between the crossing k on its n-th way from here and the next junction, even if everybody
+## there has to stop? If not, can it drive on into the junction?
+func _fits_behind(c: Car, n: int, k: Array) -> bool:
+	var q := next(c, n)
+	var room: float = q.length - k[1] - 0.55
+	for o in q.cars: if o != c and o.d > k[1] and not _moves_on(o, q): room -= o.half * 2 + 0.8
+	for i in range(n + 1, n + 4):
+		q = next(c, i)
+		if q == null: return true      # leaves the town
+		if q.node != "": break
+		room += q.length
+		for o in q.cars: if not _moves_on(o, q): room -= o.half * 2 + 0.8
+	return room > c.half * 2 or room > 0 and q.node != "" and may_enter(c, q)
+
 ## Is there a place inside the junction to wait in front of this crossing, without standing on the one before it?
 func _can_wait(c: Car, t: Way, k: Array) -> bool:
 	return _room_before(t, k) >= c.half * 2
@@ -1431,10 +1445,8 @@ func _drive(c: Car, t: float, dt: float) -> void:
 				hold = there or _asked(z) and (near > brake + 0.3 or c.v < 0.4)
 				# nobody drives onto it who might have to stop on it in a jam (§ 26, 2)
 				if q.node == "" and c.lead != null and c.lead.v < (3.5 if z.ask else 2.5) and gap + c.lead.v * c.lead.v / 10 < near + 2.7 + c.half * 2: jam = true
-				# nor who has to wait for the junction behind it, but does not fit in between
-				if not jam and not hold and vmax > 0.3 and q.node == "" and near < 1 + c.v * c.v / 6 and q.length - k[1] - 0.55 < c.half * 2:
-					var on := next(c, n + 1)
-					jam = on != null and on.node != "" and not may_enter(c, on)
+				# nor who does not fit in between it and the next junction, unless that one is free for them
+				if not jam and not hold and vmax > 0.3 and q.node == "" and near < 1 + c.v * c.v / 6: jam = not _fits_behind(c, n, k)
 			if hold or jam:
 				# half a metre from the stripes, where there is room for it
 				var back := clampf(_room_before(q, k) - c.half * 2, 0, 0.4) if smart and near > 0.1 else 0.0
