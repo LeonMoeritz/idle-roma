@@ -12,7 +12,7 @@ const rimPoint = (i, m = 1) => { const a = i / RIM * Math.PI * 2, c = Math.cos(a
 
 function buildLand(scene) {
   const T = CITY.theme.land, R = rng(T.seed * 97 + 5), noise = noiseMaker(T.seed), PI2 = Math.PI * 2, pick = (a) => a[Math.floor(R() * a.length)];
-  const ways = [...Streets.edges.filter((e) => e.outer).map((e) => e.pts), ...TAILS], keepPts = T.keep || [], lakes = T.lakes || [];
+  const ways = [...Streets.edges.filter((e) => e.outer).map((e) => e.pts), ...TAILS], keepPts = T.keep || transitKeep(), lakes = T.lakes || [];
   /* Continuous segment distance to outer roads, so sparse tail samples never leave gaps. */
   const roadSegs = [];
   for (const w of ways) for (let i = 0; i < w.length - 1; i++) roadSegs.push([w[i][0], w[i][1], w[i + 1][0], w[i + 1][1]]);

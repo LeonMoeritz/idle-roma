@@ -188,13 +188,13 @@ function buildEiffel(k, s, out) {
 const PARIS_SITES = onLadder([
   { id: 'moulin', name: 'Moulin Rouge', the: 'the Moulin Rouge', build: buildMoulin, x: -10, z: -30, w: 15, d: 13, ry: 0.5, gate: [0, 6.5], q: [0, 1], exit: 4, road: 'moulin', glow: '#ff6a72', guideName: 'Colette', fact: 'The sails have not ground flour for a long time.',
     spot: (s, r) => [(r() - 0.5) * 9.5, 0.14, 2.6 + r() * 2.8], look: [0, -2] },
-  { id: 'arc', name: 'Arc de Triomphe', the: 'the Arc de Triomphe', build: buildArc, x: -41, z: 20, w: 15, d: 12, ry: 0.35, gate: [0, 6], q: [0, 1], exit: 4.4, road: 'arc', glow: '#ffcf8c', hours: [10, 23], inRing: true, guideName: 'Armand', fact: 'Twelve avenues meet here. Nobody has right of way.',
+  { id: 'arc', name: 'Arc de Triomphe', the: 'the Arc de Triomphe', build: buildArc, x: -41, z: 20, w: 15, d: 12, ry: 0.35, gate: [0, 6], q: [0, 1], exit: 4.4, road: 'arc', glow: '#ffcf8c', hours: [8, 24], inRing: true, guideName: 'Armand', fact: 'Twelve avenues meet here. Nobody has right of way.',
     spot: (s, r) => r() < 0.75 ? [(r() - 0.5) * 9, 0.14, 3.7 + r() * 1.2] : [(r() - 0.5) * 2, 0.14, -1.6 + r() * 1.4], look: [0, 0] },
-  { id: 'dame', name: 'Notre-Dame', the: 'Notre-Dame', build: buildDame, x: 56.2, z: 18.5, w: 14, d: 24, ry: 0.6, gate: [0, 12], q: [0, 1], exit: 4.4, road: 'dame', glow: '#ffd6a0', hours: [8, 19], guideName: 'Lucie', fact: 'The gargoyles are drain pipes with ambition.',
+  { id: 'dame', name: 'Notre-Dame', the: 'Notre-Dame', build: buildDame, x: 56.2, z: 18.5, w: 14, d: 24, ry: 0.6, gate: [0, 12], q: [0, 1], exit: 4.4, road: 'dame', glow: '#ffd6a0', hours: [7, 22], guideName: 'Lucie', fact: 'The gargoyles are drain pipes with ambition.',
     spot: (s, r) => [(r() - 0.5) * 8, 0.14, 6.4 + r() * 4.4], look: [0, 0] },
-  { id: 'louvre', name: 'Louvre', the: 'the Louvre', build: buildLouvre, x: -2, z: 30, w: 27, d: 21, ry: 0.3, gate: [0, 10.5], q: [0, 1], exit: -4.6, road: 'louvre', glow: '#ffd08e', hours: [9, 21], guideName: 'Hugo', fact: 'Seeing everything would take you a hundred days.',
+  { id: 'louvre', name: 'Louvre', the: 'the Louvre', build: buildLouvre, x: -2, z: 30, w: 27, d: 21, ry: 0.3, gate: [0, 10.5], q: [0, 1], exit: -4.6, road: 'louvre', glow: '#ffd08e', hours: [8, 24], guideName: 'Hugo', fact: 'Seeing everything would take you a hundred days.',
     spot: (s, r) => r() < 0.6 ? [(r() - 0.5) * 14, 0.14, 6.8 + r() * 2.6] : [(r() < 0.5 ? -1 : 1) * (7.2 + r() * 0.5), 0.14, -1 + r() * 7], look: [0, 1] },
-  { id: 'eiffel', name: 'Eiffel Tower', the: 'the Eiffel Tower', build: buildEiffel, x: -47, z: -32, w: 23, d: 23, ry: 0.6, gate: [0, 11.5], q: [0, 1], exit: 4.4, road: 'eiffel', glow: '#ffb03a', hours: [9, 24], guideName: 'Margot', fact: 'It was meant to stand for twenty years.',
+  { id: 'eiffel', name: 'Eiffel Tower', the: 'the Eiffel Tower', build: buildEiffel, x: -47, z: -32, w: 23, d: 23, ry: 0.6, gate: [0, 11.5], q: [0, 1], exit: 4.4, road: 'eiffel', glow: '#ffb03a', guideName: 'Margot', fact: 'It was meant to stand for twenty years.',
     spot: (s, r) => { const a = r() * 6.28, R = 3.5 + r() * 0.7; return r() < 0.5 ? [Math.cos(a) * R, 0.14, Math.sin(a) * R] : [(r() - 0.5) * 11, 0.14, 8.8 + r() * 1.6]; }, look: [0, 0] }
 ]);
 
@@ -203,10 +203,10 @@ function parisPlan() {
   return {
     river, bridges, piazza: P, rings: [E], boats: [[17, 8.2, 0.12], [-28.4, 19.6, 0.07]], park: [45, -17], balloons: [[62, 24, -24], [-24, 26, -50], [24, 23, 54]],
     nodes: {
-      gateN: [-30, -61], gateNr: [5, -63], gateNr2: [31, -62], gateNE: [64, -46], gateE: [76, -4], gateSE: [62, 48], gateS: [4, 63], gateSW: [-45, 56], gateWS: [-70, 28], gateW: [-73, -5],
+      gateN: [-30, -61], gateNr: [5, -63], gateNr2: [31, -62], gateNE: [64, -46], gateE: [76, -4], gateSE: [62, 48], gateS: [4, 63], gateWS: [-70, 28], gateW: [-73, -5],
       cE: ringAt(P, 0), cN: ringAt(P, -95), cW: ringAt(P, 155), eE: ringAt(E, -24), eN: ringAt(E, -100), eW: ringAt(E, 170), eS: ringAt(E, 110), arc: ringAt(E, 70), eSE: ringAt(E, 40),
       bW1: end(0, -1), bE1: end(0, 1), bW2: end(1, -1), bE2: end(1, 1),
-      moulin: [-4, -18.5], eiffel: [-36.5, -16], mars: [-50, -8], dame: [65.5, 35.4], lq: [62, -5], ger: [54, -27], louvre: [3, 46.8], sud: [-25, 45], qN: west(-38), eN2: east(-30)
+      moulin: [-4, -18.5], eiffel: [-36.5, -16], mars: [-50, -8], dame: [65.5, 35.4], lq: [62, -5], ger: [54, -27], louvre: [3, 46.8], sud: [-25, 45], termini: [75, 17], airport: [-42, 54.5], qN: west(-38), eN2: east(-30)
     },
     streets: [
       { name: 'Champs-Élysées', pave: 9, pts: ['cW', [-15, 8.4], 'eE'] },
@@ -215,14 +215,14 @@ function parisPlan() {
       { name: 'Avenue Kléber', pave: 7, pts: ['mars', 'eN'] },
       { name: 'Boulevard Saint-Germain', pave: 8, pts: ['eSE', 'sud', [-11, 49.4], 'louvre', [16, 43], 'bW2'] },
       { name: 'Avenue d’Italie', pave: 6, pts: ['louvre', [4.6, 55], 'gateS'] },
-      { name: 'Rue de Vaugirard', pave: 6, pts: ['sud', [-35, 51], 'gateSW'] },
+      { name: 'Rue de Vaugirard', pave: 6, pts: ['sud', [-27.4, 53], [-35.9, 58], 'airport'] },
       { name: 'Avenue Foch', pave: 6, pts: ['eW', 'gateWS'] },
-      { name: 'Avenue Marceau', pave: 6, pts: ['eS', [-48, 45], 'gateSW'] },
+      { name: 'Avenue Marceau', pave: 6, pts: ['eS', [-51.5, 45], [-48.1, 51], 'airport'] },
       { name: 'Quai du Louvre', pave: 7, pts: ['gateNr', [4.4, -50], 'qN', west(-20), 'bW1', west(12), west(22), 'bW2'] },
       { name: 'Boulevard Haussmann', pave: 8, pts: ['qN', [-6, -45.6], [-20, -51], 'gateN'] },
       { name: 'Quai d’Orsay', pave: 7, pts: ['gateNr2', [26.6, -49], 'eN2', east(-15), 'bE1', east(13), east(23), 'bE2'] },
       { name: 'Boulevard Saint-Michel', pave: 8, pts: ['bE1', [48, -5.8], 'lq', 'gateE'] },
-      { name: 'Rue Monge', pave: 7, pts: ['lq', [73, 7], [74.5, 21], 'dame'] },
+      { name: 'Rue Monge', pave: 7, pts: ['lq', [71, 1.5], [74.6, 9], 'termini', [74.2, 25], 'dame'] },
       { name: 'Quai de la Tournelle', pave: 8, pts: ['bE2', [49, 42], 'dame', 'gateSE'] },
       { name: 'Rue de Rennes', pave: 8, pts: ['eN2', [38, -34.6], 'ger', 'lq'] },
       { name: 'Avenue du Maine', pave: 6, pts: ['ger', 'gateNE'] },
@@ -231,7 +231,7 @@ function parisPlan() {
       { name: 'Place de la Concorde', pave: 9, ring: 'piazza', c: P, pts: ['cE', 'cN', 'cW'] },
       { name: 'Place de l’Étoile', pave: 4.6, ring: 'arena', c: E, pts: ['eE', 'eN', 'eW', 'eS', 'arc', 'eSE'] }
     ],
-    entrances: ['gateN', 'gateNr', 'gateNr2', 'gateNE', 'gateE', 'gateE', 'gateSE', 'gateS', 'gateSW', 'gateWS', 'gateW'],
+    entrances: ['gateN', 'gateNr', 'gateNr2', 'gateNE', 'gateE', 'gateE', 'gateSE', 'gateS', 'gateWS', 'gateW', 'termini', 'airport'],
     bus: ['bW1', 'bW2', 'louvre', 'sud', 'eSE', 'eE', 'cW', 'cE']
   };
 }
@@ -260,10 +260,15 @@ const PARIS_SPOTS = [
   SPOT.bed(34, 8, PA.stoneL, [C.pink, '#fff3e0', '#8f7ad0'], (k, r) => { if (r() < 0.5) { k.bench(0, 0, 0, 0.05); k.pot(1.15, 0.05, 0, 0.9, PA.rouge); k.pot(-1.15, 0.05, 0, 0.9, '#ffffff'); } else for (const x of [-0.8, 0, 0.8]) { k.box(x, 0.05, 0, 0.5, 0.42, 0.5, '#8f7355'); k.ball(x, 0.8, 0, 0.36, '#5f9f55', { detail: 1 }); } })
 ];
 const PARIS_ROOFS = ['#8294ac', '#93a1b4', '#6f809b', '#8a90a8', '#a3adb8', '#7a8b9c'];
+/* Houses wall to wall as in Haussmann's streets: pale stone, one height, dormers in zinc roofs, iron balconies, red and blue awnings; see blocks.js */
+const PARIS_BLOCKS = {
+  walls: ['#efe5cf', '#e6d8bb', '#f3ecdc', '#eadfc8', '#f6eedd'], base: ['#d5c29d', '#cbb892', '#d9c9a8', '#4f6478', '#7c3f40'], ridge: PA.zincD, trim: '#fdf8ea', shutters: ['#e4d8c0', '#dcd3c2', '#cfd3d6'], cloth: [PA.rouge, PA.bleu, '#2f6f5b', '#f7efe0'],
+  roofs: [['#8294ac', '#7787a0'], ['#6f809b', '#66768f'], ['#93a1b4', '#8896aa'], ['#8a90a8', '#7f859d']], mansard: true, floors: [3, 3, 4], court: '#e6dac3', flat: 0
+};
 const PARIS_THEME = {
   calm: { course: '#cbbda2', joint: '#d8ccb3', trim: '#faf3e4', square: '#c9bba8' }, spots: PARIS_SPOTS, water: ['#3f8fa8', '#4a9bb3', '#58a9bf', '#a2d3dc', '#e6f4f3'],
   grass: '#94ca55', blobs: ['#a4d662', '#83bb48'], pave: '#e6dac3', stones: ['#f2e9d6', '#d5c7ac', '#ebe0ca'], walk: '#f3ead8', slabs: ['#e2d6bf', '#fcf6e9'], kerb: '#bdb29d', tar: '#8b909e', setts: ['#828796', '#979ca9'], bank: '#e0cfae', wall: '#f4e9d2', flowers: [PA.rouge, '#ffffff', '#6f8fe8', C.pink],
-  floors: (R, town) => town && R() < 0.65 ? 3 : 2, houseMax: 96,
+  blocks: PARIS_BLOCKS, floors: (R, town) => town && R() < 0.65 ? 3 : 2, houseMax: 96,
   house(k, R, w, d, fl) {
     const wall = PARIS_WALLS[Math.floor(R() * 6)], fh = 1.55, h = fl * fh + 0.35, aw = PARIS_AWN[Math.floor(R() * 4)]; k.box(0, 0.03, 0, w + 1, 0.1, d + 1, '#d8cbb0'); k.box(0, 0.1, 0, w, h, d, wall); k.box(0, 0.1, 0, w + 0.12, fh + 0.05, d + 0.12, R() < 0.3 ? aw : PA.stoneD); for (let f = 1; f <= fl; f++) k.box(0, f === fl ? h : f * fh + 0.2, 0, w + (f === fl ? 0.4 : 0.22), f === fl ? 0.16 : 0.1, d + (f === fl ? 0.4 : 0.22), PA.stoneL);
     houseSides(k, R, w + 0.06, d + 0.06, fl, { fh, ww: 0.42, wh: 0.94, glass: '#53617c', balcony: '#454c60', awning: aw, door: '#2f5a6b', gap: 1.25 });
@@ -280,7 +285,7 @@ const PARIS_THEME = {
   land: {
     haze: '#dfe8f2', hill: 8, peak: 21, seed: 23, road: '#c7bba3', shore: '#d8c9a3', woods: 0.55,
     ground: ['#94ca55', '#a6d664', '#86bd4e', '#bcdc72', '#d6d67c'], high: ['#86b25f', '#95ba6c', '#a5c07c'],
-    lakes: [[-120, 44, 14], [96, -78, 12]],
+    lakes: [[-175, 10, 14], [96, -78, 12]],
     fields: [['#9b7fd6', '#6fa653', 'rows'], ['#ecca62', '#dcb247', 'wheat'], ['#b79be8', '#78ad5a', 'rows'], ['#8fc04f', '#b59a6b', 'vine'], ['#f4d95e', '#8fbf4a', 'low']], fieldCount: 40,
     trees: [[3, (k) => k.poplar(0, 0, 1.25, 0)], [4, (k) => k.tree(0, 0, 1.4, 0)], [1, (k) => k.blossom(0, 0, 1.2, 0)], [1, (k) => k.bush(0, 0, 1.6, 0)]], treeCount: 720, avenue: 0,
     farm(k, R, i) { const w = 3.6 + R() * 1.6; k.box(0, -0.6, 0, w, 2.5, 3.2, PARIS_WALLS[i % 6]); mansard(k, 0, 1.9, 0, w + 0.4, 3.6, 1.5, 1.2, i % 3 ? '#a8604a' : PA.zinc); for (const x of [-w / 4, w / 4]) { k.lit(dusk(), () => k.box(x, 0.7, 1.62, 0.55, 0.8, 0.08, '#53617c')); for (const e of [-0.42, 0.42]) k.box(x + e, 0.7, 1.64, 0.26, 0.8, 0.08, '#6f8fe8'); } k.box(0, 0, 1.63, 0.7, 1.3, 0.1, '#2f5a6b'); k.box(w * 0.3, 2.6, 0, 0.4, 1.4, 0.5, PA.stoneD); },

@@ -1,6 +1,6 @@
 /* Exports the web version for Godot: exact models, streets, walking maps, lamp light and numbers.
    Load it in the page (served on 127.0.0.1:8377, receiver on 8378), then: await exportAll()
-   Each city goes to data/<city>.json, data/<city>_walk.bin, tools/raw/<city>/ and icons/<city>_*.png;
+   Each city goes to data/<city>.json, tools/raw/<city>/ and icons/<city>_*.png;
    what every city shares goes to data/world.json and tools/raw/ (people, cars, trucks, globe). */
 const X = {
   r3: (v) => Math.round(v * 1000) / 1000,
@@ -63,7 +63,7 @@ async function exportCity(to) {
   for (let i = 0; i < G.boats.children.length; i++) await mesh(M('boat' + i), [[G.boats.children[i].geometry, null]]);
   for (let i = 0; i < G.balloon.children.length; i++) await mesh(M('balloon' + i), [[G.balloon.children[i].geometry, null]]);
   if (P === 'gastein') { const { x, z, ry, seat: [a, b] } = LOST, q = ry + 0.5, u = a + 0.15 * Math.sin(0.5), v = b + 0.15 * Math.cos(0.5); await mesh(M('pair'), [[lostPair().geometry(), null]]); D.extras.pair = [x + u * Math.cos(ry) + v * Math.sin(ry), LOST_SEAT, z - u * Math.sin(ry) + v * Math.cos(ry), q].map(r3); }
-  const plan = CITY.plan(); D.extras.boats = plan.boats; D.extras.balloons = G.balloon.children.map((m) => m.userData); D.extras.river = { x: RIVER.x, amp: RIVER.amp, freq: RIVER.freq, phase: RIVER.phase, y: WATER_Y }; 
+  const plan = CITY.plan(); D.extras.boats = plan.boats; D.extras.balloons = G.balloon.children.map((m) => m.userData); D.extras.river = { x: RIVER.x, amp: RIVER.amp, freq: RIVER.freq, phase: RIVER.phase, half: RIVER_HALF, y: WATER_Y };
   /* ---- bus stops, the round that joins them in the shortest order, and the traffic lights ---- */
   await mesh(M('bus_stops'), G.bus.children.map((m) => [m.geometry, m.matrixWorld])); await mesh(M('lights'), G.signals.children.map((m) => [m.geometry, m.matrixWorld])); await mesh('bus', [[busMesh().geometry, null]]);
   { const T = view.traffic, S = W.stops.map((q) => { const [a, b] = q.s > 0 ? [q.e.a, q.e.b] : [q.e.b, q.e.a]; return { a, b, d: T.nearest(T.lane(a, b), ...q.mid) }; }), n = S.length, way = S.map((p, i) => S.map((q, j) => i === j ? null : T.plan(p, q))), cost = way.map((r, i) => r.map((s, j) => s ? s.reduce((a, q) => a + q.len, 0) - S[i].d - T.lane(S[j].a, S[j].b).len + S[j].d : 1e9));
@@ -82,13 +82,12 @@ async function exportCity(to) {
     if (W.parking) { const q = W.parking, T = view.traffic, [a, b] = q.s > 0 ? [q.e.a, q.e.b] : [q.e.b, q.e.a], l = T.lane(a, b), at = (x) => T.nearest(l, ...q.at(x, PARK.d / 2 + 4 - ROAD.off)); Object.assign(D.transit.at(-1), { lane: { a, b }, in: r3(at(PARK.ramp + PARK.lane + PARK.run)), out: r3(at(PARK.ramp - PARK.lane - PARK.run)), ramp: PARK }); }
   }
   if (TRANSIT[P]) {
-    const a = new Kit(93); buildTrain(a); await mesh(M('train'), [[a.geometry(), null]]); [[TR.green, TR.red], ['#2f62c9', C.gold], ['#d9703a', C.white]].forEach((c, i) => { const q = new Kit(94); buildPlane(q, ...c); planes[i] = q; }); for (let i = 0; i < 3; i++) await mesh(M('plane' + i), [[planes[i].geometry(), null]]);
+    const a = new Kit(93); buildTrain(a); await mesh(M('train'), [[a.geometry(), null]]); trLook().fleet.forEach((c, i) => { const q = new Kit(94); buildPlane(q, ...c); planes[i] = q; }); for (let i = 0; i < 3; i++) await mesh(M('plane' + i), [[planes[i].geometry(), null]]);
   }
-  /* ---- city services: stations in three looks, the places where something can happen ---- */
+  /* ---- city services: the places where something could happen (the services themselves are gone from the game) ---- */
   const S = view.services, posts = Object.values(S.posts), pth = view.people.paths; D.services = {};
   const beat = (q) => { const out = []; for (const dir of [-1, 1]) { const side = []; for (let j = 1; j < 9; j++) { const p = q.e.pts[q.i + dir * j]; if (!p) break; const x = p[0] + p[2] * 2.95 * q.s, z = p[1] + p[3] * 2.95 * q.s; if (!pth.stand(x, z)) break; side.push([x, 0.12, z]); } out.push(side); } return round([...out[0].reverse(), [q.e.pts[q.i][0] + q.e.pts[q.i][2] * 2.95 * q.s, 0.12, q.e.pts[q.i][1] + q.e.pts[q.i][3] * 2.95 * q.s], ...out[1]]); };
   for (const p of posts) {
-    for (let s = 1; s <= 3; s++) { const k = new Kit(200 + s); k.inner = -0.05; buildStation(k, p.id, s, P); await mesh(M(`station_${p.id}_${s}`), [[k.geometry(), p.station.matrixWorld]]); }
     const spots = S.reach(p).map((q) => Object.assign({ x: r3(q.x), z: r3(q.z), kerb: q.kerb.map(r3), k: { a: q.k.a, b: q.k.b, d: r3(q.k.d) } }, q.house ? { house: true, h: r3(q.h), roof: round(q.roof) } : { v: q.v.map(r3) }, p.id === 'police' ? { beat: beat(q) } : {}));
     D.services[p.id] = { x: r3(p.q.x), z: r3(p.q.z), ry: r3(p.q.ry), home: p.home.map(r3), door: p.door.map(r3), face: r3(p.face), n: p.n.map(r3), lane: p.lane, out: r3(p.out), back: r3(p.back), run: r3(p.run), len: SERVICE_LOOK[p.id].len, spots };
   }
@@ -96,7 +95,6 @@ async function exportCity(to) {
   const inst = kids.slice(1 + n), bodies = inst.filter((m) => m.isInstancedMesh && !m.material.isShaderMaterial); await mesh(M('toga'), [[bodies[8].geometry, null]]);
   D.vip = { name: CITY.vip.name, cap: CITY.vip.cap, walks: [] };
   for (let i = 0; i < 12; i++) { const a = CITY.vip.from[i % 3], b = CITY.vip.to[(i * 2 + 1) % CITY.vip.to.length], [mx, mz] = NODES[CITY.vip.mid[i % CITY.vip.mid.length]], k = i % 3, A = pth.route(a, k, mx, mz), B = pth.route(b, k, mx, mz); if (A && B) D.vip.walks.push([round(A), round(B)]); }
-  for (const q of D.bus.stops) if (q.hub) q.walk = round(view.people.paths.route(q.hub, 0, ...q.stand) || []);
   /* ---- attractions ---- */
   const PP = view.people, paths = PP.paths, glowsOf = {};
   for (const l of LANDMARKS) {
@@ -110,14 +108,17 @@ async function exportCity(to) {
       if (m.out.chariots) st.chariots = m.out.chariots; if (m.out.fighters) st.fighters = true; if (!q) continue;
       const Q = paths.site(l, q); st.spots = Q.spots.map((o) => Q.place(o).map(r3)); st.enter = Q.spots.map((o) => round(Q.enter(o))); st.leave = Q.spots.map((o) => round(Q.leave(o, 0))); st.exit = [Q.exits[0].x, Q.exits[0].z];
     }
-    await mesh(M(l.id + '_carpet'), [[W.carpets[l.id].geometry, null]]); if (view.sites[l.id].shut) await mesh(M(l.id + '_closed'), [[view.sites[l.id].shut.geometry, null]]);
-    const h = PP.places[l.id]; Object.assign(s, { head: [h.gx, h.gz], dir: [h.dx, h.dz], slots: h.slots, tail: h.tail, post: h.post, routes: {} });
-    const goals = [['tail', h.tail], ...s.stages.slice(1).map((t, i) => ['exit' + (i + 1), t.exit])]; for (const [g, [x, z]] of goals) { s.routes[g] = {}; for (const e of new Set([...ENTRANCES, ...(W.parking ? ['parking'] : [])])) s.routes[g][e] = [0, 1, 2].map((k) => round(paths.route(e, k, x, z) || [])); if (W.stops.some((q) => q.id === l.id)) s.routes[g].bus = [0, 1].map((k) => round(paths.route('bus_' + l.id, k, x, z) || [])).filter((q) => q.length); }
+    if (view.sites[l.id].shut) await mesh(M(l.id + '_closed'), [[view.sites[l.id].shut.geometry, null]]);
+    const h = PP.places[l.id]; Object.assign(s, { head: [h.gx, h.gz], dir: [h.dx, h.dz] });
+    /* the queue and all the ways between the places are worked out by tools/queues.py and tools/routes.gd */
     view.select(l); const rim = kids[0].children.at(-1); await mesh(M(l.id + '_frame'), [[rim.geometry, null]]); for (let q = 1; q <= 5; q++) { UI.makeThumb(l, q); const b = await (await fetch(UI.thumbs[l.id + q])).blob(); await send(`icons/${P}_${l.id}_${q}.png`, b); }
   }
   view.select(null); D.entrances = ENTRANCES;
+  /* where people come into town, one spot for each side of the street, and the doors of the houses the locals come out of */
+  D.starts = {}; { const g = paths.grid, at = (c) => c < 0 ? null : [g.X0 + (c % g.W + 0.5) * g.S, g.Z0 + (Math.floor(c / g.W) + 0.5) * g.S].map(r3); for (const e of new Set([...ENTRANCES, ...(W.parking ? ['parking'] : [])])) D.starts[e] = [0, 1, 2].map((k) => at(paths.tree(e, k).start)).filter(Boolean); }
+  D.doors = W.homes.map((q) => [q.x + Math.sin(q.ry) * (q.d / 2 + 1.5), q.z + Math.cos(q.ry) * (q.d / 2 + 1.5)]).filter(([x, z]) => paths.stand(x, z)).map((p) => p.map(r3));
   if (view.sites.circus) { for (let i = 0; i < 4; i++) await mesh(M('chariot' + i), [[EXTRA.chariot(i), null]]); for (let i = 0; i < 2; i++) await mesh(M('fighter' + i), [[EXTRA.fighter(i), null]]); D.extras.circus = { half: CIR.half }; }
-  const g = paths.grid, Z = new Uint8Array(g.W * g.H); for (let j = 0; j < g.H; j++) for (let i = 0; i < g.W; i++) Z[j * g.W + i] = paths.zebra(g.X0 + (i + 0.5) * g.S, g.Z0 + (j + 0.5) * g.S); await send(`data/${P}_walk.bin`, new Blob([g.ok, Z])); D.grid = { S: g.S, X0: g.X0, Z0: g.Z0, W: g.W, H: g.H };
+  const g = paths.grid, Z = new Uint8Array(g.W * g.H); for (let j = 0; j < g.H; j++) for (let i = 0; i < g.W; i++) Z[j * g.W + i] = paths.zebra(g.X0 + (i + 0.5) * g.S, g.Z0 + (j + 0.5) * g.S); await send(`tools/raw/${P}/walk.map`, new Blob([g.ok, Z])); D.grid = { S: g.S, X0: g.X0, Z0: g.Z0, W: g.W, H: g.H };
   /* ---- traffic ---- */
   const T = view.traffic, all = [], id = new Map(), zi = new Map(W.zebras.map((p, i) => [p, i])), add = (s, o) => { if (id.has(s)) return id.get(s); id.set(s, all.length); all.push(Object.assign({ pts: s.pts.map((p) => [r3(p[0]), r3(p[1])]), zebras: s.zebras.map((q) => [zi.get(q.z.p), r3(q.d)]) }, o)); return all.length - 1; }, dirs = [], turns = [];
   for (const e of Streets.edges) { dirs.push([e.a, e.b, e]); if (!e.oneway) dirs.push([e.b, e.a, e]); } for (const [a, b, e] of dirs) add(T.lane(a, b), { a, b, ring: !!e.ring, outer: !!e.outer, street: r3(e.len) });
@@ -147,11 +148,20 @@ async function exportCity(to) {
   await send(`data/${P}.json`, JSON.stringify(D)); return { city: P, models: Object.keys(X.log).length, json: JSON.stringify(D).length };
 }
 
+/* One model for everybody; the shader shows only what each of them wears: tourists a camera, hat and pack, locals a shopping bag. */
+async function exportPerson(bodies) {
+  if (!bodies) { const probe = new THREE.Group(); buildWorld(probe); bodies = view.root.children.slice(1 + probe.children.length).filter((m) => m.isInstancedMesh && !m.material.isShaderMaterial); }
+  const cam = new Kit(71), bag = new Kit(72); cam.ao = bag.ao = false;
+  cam.box(0, 0.13, 0.22, 0.27, 0.17, 0.12, '#2b2e38'); cam.box(0, 0.3, 0.22, 0.1, 0.05, 0.08, '#2b2e38'); cam.box(0, 0.16, 0.3, 0.12, 0.12, 0.08, '#8fc7e8'); for (const d of [-1, 1]) cam.box(d * 0.13, 0.27, 0.17, 0.045, 0.24, 0.04, '#c9372f', { rz: d * -0.3 });
+  bag.box(0.4, -0.3, 0.02, 0.1, 0.27, 0.27, '#d9b27c'); for (const d of [-0.07, 0.07]) bag.box(0.4, -0.03, 0.02 + d, 0.03, 0.13, 0.03, '#8a6440');
+  await X.mesh('person', [...bodies.slice(0, 10).filter((m, i) => i !== 8).map((m, i) => [m.geometry, null, i]), [cam.geometry(), null, 9], [bag.geometry(), null, 10]]);   // leg leg body head hairA hairB hat pack flag camera bag
+}
+
 /* What every city shares: people, vehicles, the globe, icons and the rules of the game. */
 async function exportShared() {
   Game.save = () => {}; const { mesh, send, r3 } = X, kids = view.root.children, probe = new THREE.Group(); buildWorld(probe); const n = probe.children.length;
   const inst = kids.slice(1 + n), bodies = inst.filter((m) => m.isInstancedMesh && !m.material.isShaderMaterial);
-  await mesh('person', bodies.slice(0, 10).filter((m, i) => i !== 8).map((m, i) => [m.geometry, null, i]));   // leg leg body head hairA hairB hat pack flag
+  await exportPerson(bodies);
   const cars = {}; let at = 10; for (const id in CAR_KINDS) { await mesh('car_' + id, [[bodies[at].geometry, null, 1], [bodies[at + 1].geometry, null, 0]]); at += 2; cars[id] = { len: CAR_KINDS[id].len, speed: CAR_KINDS[id].speed, colors: CAR_KINDS[id].colors }; }
   const own = view.traffic.cars.filter((c) => c.mesh && !c.service); for (const c of own.filter((c) => c.id === 'vespa').slice(0, 6).map((c, i) => [c, i])) await mesh('vespa' + c[1], [[c[0].mesh.geometry, null]]);
   await mesh('bus', [[own.find((c) => c.id === 'bus').mesh.geometry, null]]);

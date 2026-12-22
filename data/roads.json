@@ -23,7 +23,7 @@
     ["tW", "giza", "wst", "gateW"],
     ["tS", "sou", "gateS"],
     ["gateN", "nn", "tNW"],
-    ["sou", "simbel", "wst"]
+    ["sou", "simbel", "airport", "wst"]
   ],
   "kyoto": [
     ["bW1", "w1", "kinkaku", "w2", "gateW"],
@@ -31,7 +31,7 @@
     ["gE", "pagoda", "gateE"],
     ["gS", "bE2", "gateS"],
     ["bE2", "castle", "gateSE"],
-    ["bW2", "mid", "zen", "sw", "w2"]
+    ["bW2", "mid", "zen", "airport", "sw", "w2"]
   ],
   "gastein": [
     ["gateN", "bE1", "falls", "n1", "stollen", "hirt", "se", "bE3", "bW3", "mid", "therme", "steg", "ski", "w1", "bW2"]
