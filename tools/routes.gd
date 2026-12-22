@@ -3,7 +3,8 @@
 # tools/ is hidden from Godot, so copy this file to models/_r.gd first, then:
 # godot --headless --path . --script res://models/_r.gd -- <city> [city ...]
 # then: python tools/queues.py join <city> [city ...]
-# which adds to data/<city>.json: "ways" ("from>to" -> two or three lines of x, z, x, z, ...) and "errands" (the same, a list).
+# which adds to data/<city>.json: "ways" ("from>to" -> two or three lines of x, z, x, z, ...) and "errands" (the same, a list);
+# the walks of the famous guest in "vip" are led round the waiting lines.
 # Names: g:<gate> t:<sight>, where people join its line, x:<sight>, its way out, s:<stop>
 extends SceneTree
 
@@ -125,8 +126,32 @@ func _city(city: String) -> void:
 			if a.distance_to(b) < 25: continue
 			var w := way(a, b)
 			if not w.is_empty(): errands.append(w)
+	# the famous guest's walks were made before the waiting lines: lead them round where a line is in the way now
+	lay(0)
+	for walk in D.vip.walks: for i in walk.size(): walk[i] = _around(walk[i], D.sites)
 	var f := FileAccess.open(ProjectSettings.globalize_path("res://tools/raw/%s/ways.json" % city), FileAccess.WRITE)
-	f.store_string(JSON.stringify({"ways": ways, "errands": errands, "starts": D.starts}, "", false))
+	f.store_string(JSON.stringify({"ways": ways, "errands": errands, "starts": D.starts, "vip": D.vip}, "", false))
 	print(city, " ways ", ways.size(), " errands ", errands.size(), " missing ", none)
+
+## The same walk (a list of [x, y, z]), with a way round wherever it would cut across a waiting line.
+func _around(walk: Array, sites: Dictionary) -> Array:
+	var out := [walk[0]]
+	var i := 1
+	while i < walk.size():
+		var a := Vector2(out[-1][0], out[-1][2])
+		if _cuts(a, Vector2(walk[i][0], walk[i][2]), sites):
+			i = mini(i + 1, walk.size() - 1)   # not back to a point behind the line, on to the one after it
+			var w := way(a, Vector2(walk[i][0], walk[i][2]))
+			for k in range(2, w.size() - 2, 2): out.append([w[k], walk[i][1], w[k + 1]])
+		out.append(walk[i])
+		i += 1
+	return out
+
+func _cuts(a: Vector2, b: Vector2, sites: Dictionary) -> bool:
+	for id in sites:
+		var s: Array = sites[id].slots
+		for i in range(1, s.size()):
+			if Geometry2D.segment_intersects_segment(a, b, v(s[i - 1]), v(s[i])) != null: return true
+	return false
 
 func v(a: Array) -> Vector2: return Vector2(a[0], a[1])

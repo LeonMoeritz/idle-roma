@@ -934,7 +934,9 @@ func _take_shot() -> void:
 ## Runs the city without drawing it and counts everything that should not happen.
 func _simulate(steps: int, until := Callable()) -> void:
 	var step := float(shot.get("step", "0.05"))   # seconds; step=0.0166 runs like a fast device
-	var r := {"trips": 0, "car hits car": 0, "car hits person": 0, "waiting > 20 s": 0, "in": 0, "left": 0, "on road": 0, "train hits": 0}
+	var r := {"trips": 0, "car hits car": 0, "car hits person": 0, "waiting > 20 s": 0, "in": 0, "left": 0, "on road": 0, "train hits": 0, "through a line": 0}
+	var was_at := {}
+	var cut := {}
 	var before := {}
 	var stuck := {}
 	var jam := {"cars": 0.0, "standing": 0.0, "longest": 0.0, "over 60 s": {}, "n": 0}
@@ -950,6 +952,15 @@ func _simulate(steps: int, until := Callable()) -> void:
 		var t0 := Time.get_ticks_usec()
 		people.update(clock, step)
 		var t1 := Time.get_ticks_usec()
+		for q in people.list:
+			var now := Vector2(q.pos.x, q.pos.z)
+			var bad := "" if q.hidden else _through_line(q, was_at.get(q, now), now)
+			was_at[q] = now
+			if bad == "": cut.erase(q)
+			elif not cut.has(q):
+				cut[q] = true
+				r["through a line"] += 1
+				if shot.has("where"): print("through the line of ", bad, " ", q.state, " ", q.kind, " ", q.pos.snappedf(0.1), " slot ", q.slot)
 		signals.update(step)
 		buses.update(step)
 		traffic.update(clock, step, night.night)
@@ -1013,6 +1024,24 @@ func _simulate(steps: int, until := Callable()) -> void:
 	if not parking.d.is_empty(): print("parking: ", parking.came, " came back, ", parking.guests.map(func(g): return g.state))
 	print("traffic: %d arrived, %d gave up, %.0f cars at a time, %.0f %% standing, longest wait %.0f s, %d cars waited over 60 s" % [traffic.arrived, traffic.gave_up, jam.cars / jam.n, 100 * jam.standing / maxf(1, jam.cars), jam.longest, jam["over 60 s"].size()])
 	print("simulated ", roundi(steps * step), " s: ", r, " script per frame ", busy / maxi(1, steps), " us (people, traffic, rest: ", part.map(func(v): return v / maxi(1, steps)), "), total ", (Time.get_ticks_usec() - start) / 1000, " ms")
+## The sight whose waiting line somebody cut across with this step, or "". Those in line have to stay in their lane.
+func _through_line(q: People.Person, a: Vector2, b: Vector2) -> String:
+	for id in people.places:
+		var s: Array[Vector2] = people.places[id].slots
+		if s.is_empty() or s[0].distance_to(b) > 20: continue
+		var off := INF
+		for i in s.size():
+			var c := s[i]
+			var d := s[i + 1] if i + 1 < s.size() else Vector2(Game.site(id).tail[0], Game.site(id).tail[1])
+			off = minf(off, Geometry2D.get_closest_point_to_segment(b, c, d).distance_to(b))
+			if i + 1 == s.size(): continue   # anybody may pass the open end
+			if absf((b - a).normalized().cross((d - c).normalized())) < 0.3: continue
+			var x = Geometry2D.segment_intersects_segment(a, b, c, d)
+			# a step round a corner of the lane begins and ends on it, that is no crossing
+			if x != null and minf(x.distance_to(c), x.distance_to(d)) > 0.05 and minf(x.distance_to(a), x.distance_to(b)) > 0.01: return id
+		if q.state == "queue" and q.place == people.places[id] and off > 0.2: return id
+	return ""
+
 ## How far a point is from the nearest place where people may walk.
 func _off_by(p: Vector3) -> float:
 	for r in range(1, 12):
