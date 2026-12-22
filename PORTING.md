@@ -118,8 +118,16 @@ They follow the German road traffic regulations (StVO); please add no rules of o
 - The ground around the city is cut into squares of 64 m with the rest (`tools/tile_models.gd`). Squares of 16 m instead of 32 m for the
   town were tried: a third fewer triangles, but more draw calls and no gain that could be measured. The uncut `static*.res`, `plots.res`
   and `around_ground.res` are only the source for the squares and are left out of the export.
-- `scripts/quality.gd` gives up detail on slow devices: smooth edges, then light per pixel (`LITE` in lowpoly.gdshaderinc), then
-  sharpness. Without a graphics card it goes straight to LITE at full sharpness: there the shader costs most (branches that are not taken
-  cost as well), a smaller picture hardly helps. Such a browser can be had with Chromium's `--use-angle=swiftshader`.
+- `scripts/quality.gd` gives up detail on slow devices: smooth edges, then the soft edges of the shadows (`g_lite`), then sharpness.
+  Without a graphics card (`lame`) the shaders are built anew with `LITE`: there a branch that is not taken costs as well, so that
+  way through `fragment()` has none. Such a browser can be had with Chromium's `--use-angle=swiftshader`. Measure both ways.
+- `tools/weld_models.gd` runs in the deployment only: corners are shared, and each face keeps its direction in its last corner. So the
+  shader works out the light once per face (`READY` in lowpoly.gdshaderinc). In the editor the models are as they are in the repository.
+- A shader is built when it is first drawn, and that stops the game. `Quality.warm_up()` has all of them drawn behind the loading
+  screen; a new `.gdshader` belongs in `PAINT` or `LATER` there.
+- The shadow picture of the still city (scripts/sunlight.gd) is taken in quarters, one per frame, before the camera gets to its edge.
+- Settings > Developer > Speed test (scripts/perf_test.gd) shows on the very device what costs how much. In the browser it waits for
+  the graphics card (`readPixels`, see `head_include` in export_presets.cfg). Judge changes by that: software rendering says little
+  about a phone.
 - Measure with `godot --path . -- shot=out.png ...`: the line it prints has the real frame time and, below `drawn:`, triangles and draw calls for picture and shadows. Software rendering (no GPU) is limited by pixels, so judge culling by triangles and draw calls, not by its frame time.
 - `check=<file>` writes every placed thing of the scene as triangles; `python3 tools/scene_check.py <file>` lists things that stand inside houses, float or sink.

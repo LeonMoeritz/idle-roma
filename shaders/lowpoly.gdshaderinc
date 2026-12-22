@@ -46,6 +46,10 @@ varying vec2 soft;                   // haze and clouds per corner, for slow dev
 varying vec3 l_paint;                // the colour of the model, ready for the screen
 varying flat vec3 l_dim;             // the same two sums as in "ready", but for the clouds at this corner and in plain numbers
 varying flat vec3 l_sun;
+varying flat float l_plain;          // 1 = l_dim and l_sun have the colour in them already
+varying flat float l_pane;           // glass that mirrors the sky
+varying flat vec3 l_off;             // off the wall a little, or it would throw a shadow on itself
+varying vec3 l_map;                  // where to look for shadows, in pixels, and how deep it lies there, less 2
 #endif
 varying flat uint side;              // which way the face looks. The two highest bits: 1 = ready has its colours, 2 = the light that falls on it (the colour differs from place to place), 0 = nothing
 #endif
@@ -53,6 +57,8 @@ varying flat uint side;              // which way the face looks. The two highes
 
 #if defined(LITE) && defined(READY)   // where the processor draws, every "if" costs both ways: scripts/quality.gd builds the shaders without what a slow device does not need
 #define ONLY_READY
+#endif
+#ifdef LITE
 #define SIMPLE true
 #else
 #define SIMPLE (g_lite > 0.5)
@@ -342,6 +348,10 @@ void vertex() {
 			l_sun = a + t * (b - a) + 0.5 * t * (t - 1.0) * (a - 2.0 * b + d);
 			if (!plain) l_sun = to_screen(l_sun);
 			l_paint = encode(paint);
+			l_plain = plain ? 1.0 : 0.0;
+			l_pane = UV.y < 0.0 && UV.y > -1.0005 ? (1.0 - g_night) * (1.0 - lamp_on) : 0.0;
+			l_map = (g_sun_map * vec4(at, 1.0)).xyz * vec3(g_shadow.x, g_shadow.x, 1.0) - vec3(0.0, 0.0, g_shadow.z + 2.0);
+			l_off = mat3(g_sun_map) * wn * (1.0 - max(0.0, facing)) * g_shadow.y * vec3(g_shadow.x, g_shadow.x, 1.0);
 #endif
 		}
 	}
@@ -433,9 +443,13 @@ void fragment() {
 				open *= mix(free, 1.0, smoothstep(g_shadow.w * 0.8, g_shadow.w, far));
 			}
 		}
+#ifdef LITE
+		sun *= open;
+#else
 		// less sun does not simply mean less of the same: the same sums as below, for a part of it
 		vec3 part = (pow(1.0 + open * power, vec3(0.4545)) - 1.0) / (pow(1.0 + power, vec3(0.4545)) - 1.0);
 		sun = max(pow(part, vec3(0.416666667)) * (sun + 0.055) - 0.055, vec3(0.0)) * step(0.001, sun);
+#endif
 	}
 	ALBEDO = min(dim + sun, vec3(1.0));
 }
@@ -447,18 +461,28 @@ void fragment() {
 #else
 void fragment() {
 #ifdef ONLY_READY
-	// where the processor draws: nothing but simple sums
-	bool plain = side >> 30u == 1u;
-	vec3 wn = unpack(side) * 2.0 - 1.0, c = plain ? vec3(1.0) : l_paint, seen = c * l_dim;
-	if (!plain && g_season.x > 0.0) { vec3 q = encode(in_season(paint, COLOR.rgb, wn)); seen = q * l_dim; c = q; }
+	// where the processor draws: nothing but simple sums, and no "if"
+	vec3 c = mix(l_paint, vec3(1.0), l_plain), seen = c * l_dim;
+#if defined(SEASON) || defined(NIGHT)
+	vec3 wn = unpack(side) * 2.0 - 1.0;
+#endif
+#ifdef SEASON
+	if (l_plain < 0.5) { c = encode(in_season(paint, COLOR.rgb, wn)); seen = c * l_dim; }
+#endif
 #ifdef NIGHT
 	vec3 lamp = texture(g_lamps, (at.xz - g_box.xy) * g_box.zw).rgb * (1.0 - smoothstep(2.6, 8.5, at.y)) * (0.8 + 0.2 * wn.y);
 	vec3 wash = flood.rgb * (0.22 + 0.9 * exp(-max(0.0, at.y) / flood.w)) * (0.8 + 0.28 * dot(wn, vec3(-0.6, 0.0, 0.8)) - 0.4 * max(0.0, wn.y));
 	vec3 all = l_dim * l_dim * (0.62 + l_dim * (0.55 - 0.17 * l_dim)) + (lamp + max(vec3(0.0), wash)) * g_night, root = sqrt(all);   // roots are much faster than pow(), and never more than a shade off
 	seen = c * (0.9339 * root + 0.1057 * sqrt(root) - 0.0392 * all);
+	if (lamp_on > 0.5 && glow < 0.0 && glow > -1.0005) seen += encode(room());
 #endif
-	if (glow < 0.0 && glow > -1.0005) seen = lamp_on > 0.5 ? seen + encode(room()) : mix(seen, vec3(0.69, 0.81, 0.92) * (seen * 0.6 + 0.4), (1.0 - g_night) * (0.14 + 0.18 * step(0.62, fract((at.x + at.z) * 0.55 + at.y * 0.8))));
-	if (l_sun.r + l_sun.g + l_sun.b > 0.0) seen += c * l_sun * sun_shadow(wn, -VERTEX.z);
+	seen = mix(seen, vec3(0.69, 0.81, 0.92) * (seen * 0.6 + 0.4), l_pane * (0.14 + 0.18 * step(0.62, fract((at.x + at.z) * 0.55 + at.y * 0.8))));
+	// the same as depth_in(), without a condition: nothing there (alpha 0) counts as 2
+	vec3 q = l_map + l_off;
+	ivec2 i = ivec2(q.xy);
+	float deep = min(dot(texelFetch(g_still, i, 0), vec4(1.0, 1.0 / 255.0, 0.0, -2.0)), dot(texelFetch(g_moving, i, 0), vec4(1.0, 1.0 / 255.0, 0.0, -2.0)));
+	vec2 inside = step(abs(q.xy - 0.5 * g_shadow.x), vec2(0.5 * g_shadow.x - 1.0));
+	seen += c * l_sun * (1.0 - shade * inside.x * inside.y * (1.0 - step(q.z, deep)));
 	ALBEDO = mix(min(seen, vec3(1.0)), haze, soft.x);
 #elif defined(READY)
 	if (side >> 30u != 0u) {

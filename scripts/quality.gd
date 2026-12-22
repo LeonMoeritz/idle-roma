@@ -24,7 +24,10 @@ const AGAIN := 300.0     # ... for so many seconds
 const DAY := 86400.0
 const CRAWL := 12.0      # ... and so few that there is no point in waiting
 static var step := 0     # outlives the change of city
-const PAINT := [preload("res://shaders/lowpoly.gdshader"), preload("res://shaders/tinted.gdshader"), preload("res://shaders/car.gdshader"), preload("res://shaders/tree.gdshader")]
+const PAINT := [preload("res://shaders/lowpoly.gdshader"), preload("res://shaders/tinted.gdshader"), preload("res://shaders/car.gdshader"), preload("res://shaders/tree.gdshader"), preload("res://shaders/backdrop.gdshader"),
+	preload("res://shaders/plate.gdshader"), preload("res://shaders/plate_tinted.gdshader")]
+const LATER := [preload("res://shaders/fx.gdshader"), preload("res://shaders/person.gdshader"), preload("res://shaders/ticket.gdshader"), preload("res://shaders/halo.gdshader"), preload("res://shaders/beam.gdshader"),
+	preload("res://shaders/mist.gdshader"), preload("res://shaders/snow.gdshader"), preload("res://shaders/depth.gdshader"), preload("res://shaders/depth_car.gdshader"), preload("res://shaders/depth_person.gdshader")]
 static var defined := "" # what these are built with now
 static var full := []    # their code as it is in the files
 var night := false
@@ -110,11 +113,42 @@ func _again(wait: float) -> void:
 ## Where the processor does the drawing, the shaders leave out what is not needed right now. Nowhere else: building them takes a phone
 ## so long that the game would stop for a moment, and a graphics card skips what does not apply anyway.
 func _build() -> void:
-	var want := "#define LITE\n" + ("#define NIGHT\n" if night else "") if lame and Sunlight.used and STEPS[step][2] else ""
+	var want := "#define LITE\n" + ("#define NIGHT\n" if night else "") + ("#define SEASON\n" if Game.has_seasons() else "") if lame and Sunlight.used and STEPS[step][2] else ""
 	if want == defined: return
 	if full.is_empty(): for s: Shader in PAINT: full.append(s.code)
 	defined = want
 	for i in PAINT.size(): PAINT[i].code = full[i].replace("#include", want + "#include")
+
+## A shader is built when it is drawn for the first time, and that stops the game: when the camera came to rest, at dusk, with the
+## first confetti. So the loading screen has everything drawn once behind it, each as a speck. Remove what this returns afterwards.
+static func warm_up(town: Node) -> Node3D:
+	var box := Node3D.new()
+	var all := []
+	for s: Shader in PAINT + LATER:
+		var m := ShaderMaterial.new()
+		m.shader = s
+		all.append(m)
+	for n: GeometryInstance3D in town.find_children("*", "GeometryInstance3D", true, false):
+		if n.material_override is BaseMaterial3D and not all.has(n.material_override): all.append(n.material_override)
+	var speck := QuadMesh.new()
+	speck.size = Vector2.ONE * 0.001
+	var many := MultiMesh.new()          # drawn in great numbers they are built once more
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true
+	many.use_custom_data = true
+	many.mesh = speck
+	many.instance_count = 1
+	for m: Material in all:
+		for k in 2:
+			var q: GeometryInstance3D = MultiMeshInstance3D.new() if k else MeshInstance3D.new()
+			if k: q.multimesh = many
+			else: q.mesh = speck
+			q.material_override = m
+			q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			q.custom_aabb = AABB(Vector3.ONE * -2000, Vector3.ONE * 4000)   # never out of sight
+			box.add_child(q)
+	town.add_child(box)
+	return box
 
 func set_night(on: bool) -> void:
 	if on == night: return

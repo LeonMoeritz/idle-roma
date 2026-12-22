@@ -169,7 +169,9 @@ func _open() -> void:
 	elif Game.away > 0: ui.show_panel("away")
 	if loading:
 		await _built(0.96)
+		var specks := Quality.warm_up(self)
 		for i in 3: await get_tree().process_frame
+		specks.queue_free()
 		if Game.started: ui.sound("stage")   # a browser allows no sound before the first tap
 		loading.finish()
 	set_process_unhandled_input(true)
