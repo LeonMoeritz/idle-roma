@@ -719,7 +719,7 @@ func _globe_input(e: InputEvent) -> void:
 			if touches.is_empty(): moved = 0
 			touches[e.index] = e.position
 		else:
-			if touches.size() == 1 and touches.has(e.index) and moved < _slop() and not e.canceled: ui.tap_globe(e.position)
+			if touches.size() == 1 and touches.has(e.index) and moved < _slop() and not e.canceled: ui.world.tap(e.position)
 			touches.erase(e.index)
 	elif e is InputEventScreenDrag:
 		last_touch = Time.get_ticks_msec()
@@ -737,13 +737,13 @@ func _globe_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_LEFT:
 			if e.pressed: moved = 0
-			elif moved < 7: ui.tap_globe(e.position)
+			elif moved < 7: ui.world.tap(e.position)
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: globe.closer(1.12)
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: globe.closer(1 / 1.12)
 	elif e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		moved += e.relative.length()
 		if moved >= 7: globe.drag(e.relative)
-	elif e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE: ui.close_world()
+	elif e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE: ui.world.close()
 
 func _tap(p: Vector2) -> void:
 	if ui.tutor:
@@ -979,14 +979,14 @@ func _take_shot() -> void:
 		if shot.has("page"): ui.page = shot.page
 		if shot.has("panel"): ui.show_panel(shot.panel)
 		if shot.has("world"):
-			ui.open_world()
-			if shot.has("pick"): ui.pick(shot.pick)
+			ui.world.open()
+			if shot.has("pick"): ui.world.pick(shot.pick)
 			if shot.has("cities"):
-				ui.city_list = true
-				ui._refresh_world()
+				ui.world.city_list = true
+				ui.world.refresh()
 		if shot.has("go") and Game.city != shot.go:
 			Game.w.openAll = true
-			ui.open_world()
+			ui.world.open()
 			travel(shot.go)
 		for k in cam: cam[k] = aim[k]
 	if flying: return
