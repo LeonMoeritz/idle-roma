@@ -8,7 +8,7 @@ const GROUP = [0, 6, 9, 12, 16, 20];         // visitors per tour, by stage
 const STAR_BONUS = 0.02;                     // every star in another city adds this much income here
 
 const FESTA = { gems: 10, seconds: 300, max: 1800, mult: 2 };
-const OFFLINE = { rate: 0.5, hours: 8, min: 60 };
+const OFFLINE = { rate: 0.1, hours: 8, min: 60 };
 const QUEUE_LINES = ['Are we close?', 'Worth it.', 'Long queue!', 'I can see it!'];
 
 /* The city on screen. useCity() swaps all of these at once. */

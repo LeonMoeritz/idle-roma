@@ -60,7 +60,7 @@ func focus(id: String) -> void:
 	limit()
 
 func focus_transit(id: String) -> void:
-	var d: Dictionary = Game.transit_info(id)
+	var d: Dictionary = Economy.transit_info(id)
 	look(d.cx, d.cz, 95.0 if tall() else 75.0)
 
 ## Never past the edge of the map, never too close or too far.

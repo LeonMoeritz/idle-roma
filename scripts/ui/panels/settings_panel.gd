@@ -56,7 +56,7 @@ func _settings_dev() -> Control:
 			ui.sound("tap")
 			ui.render()))
 	var streets := []
-	if Game.testing(): streets.append(switch(Game.t("Traffic lights"), Game.has_project("signals"), func(): main.switch_lights(); ui.sound("tap"); ui.render()))
+	if Game.testing(): streets.append(switch(Game.t("Traffic lights"), Economy.has_project("signals"), func(): main.switch_lights(); ui.sound("tap"); ui.render()))
 	if Game.files() == "gastein": streets.append(link(Game.t("Send the racing cyclists"), func():
 		main.traffic.send_racers()
 		ui.sound("tap"), "+"))
@@ -77,7 +77,7 @@ func _settings_dev() -> Control:
 	if not streets.is_empty(): kids.append(group(Game.t("Streets"), streets))
 	kids.append(group(Game.t("Cheats"), [
 		link(Game.t("Add an hour of income"), func():
-			Game.earn(maxf(1000, Game.income_in(Game.city) * 3600))
+			Economy.earn(maxf(1000, Economy.income_in(Game.city) * 3600))
 			ui.sound("coin"), "+"),
 		link(Game.t("Add 50 gems"), func():
 			Game.w.gems += 50

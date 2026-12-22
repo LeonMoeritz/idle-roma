@@ -8,7 +8,7 @@ func build() -> Control:
 	var all := int(Game.data.traffic.zebras)
 	var before := int(Game.data.get("before", 0))
 	var kids := [
-		switch(Game.t("Traffic lights"), Game.has_project("signals"), func(): main.switch_lights(); ui.sound("tap"); ui.render()),
+		switch(Game.t("Traffic lights"), Economy.has_project("signals"), func(): main.switch_lights(); ui.sound("tap"); ui.render()),
 		paragraph(Game.t("Off: signs show who goes first."))]
 	if before: kids.append(_part("Streets like real ones", [Game.t("%d crossings instead of %d, planned like in a real city: at junctions, with room between them and to the next corner.") % [all, before],
 		Game.t("Without lights: zebra crossings with their sign. With lights: two broken lines instead."),

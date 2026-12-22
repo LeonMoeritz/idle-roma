@@ -447,14 +447,14 @@ func _make_hub(t: Dictionary) -> void:
 
 func _refresh_hub(id: String) -> void:
 	var h: Dictionary = hubs[id]
-	var l := Game.transit_level(id)
-	var can: bool = l < Game.TRANSIT_MAX and Game.coins >= Game.transit_cost(id)
+	var l := Economy.transit_level(id)
+	var can: bool = l < Economy.TRANSIT_MAX and Game.coins >= Economy.transit_cost(id)
 	var state := str(l) + str(can)
 	if h.state == state: return
 	h.state = state
 	h.lock.visible = l == 0
 	h.n.visible = l == 0
-	h.n.text = Game.fmt(Game.transit_cost(id))
+	h.n.text = Texts.fmt(Economy.transit_cost(id))
 	h.n.add_theme_color_override("font_color", Color("#6b2f05") if can else Color.WHITE)
 	h.up.visible = l > 0 and can
 	h.line.visible = l > 0
@@ -463,15 +463,15 @@ func _refresh_hub(id: String) -> void:
 
 func _refresh_tag(id: String) -> void:
 	var t: Dictionary = tags[id]
-	var lv := Game.lv(id)
+	var lv := Economy.lv(id)
 	var s: Dictionary = Game.site(id)
-	var can: bool = Game.coins >= (Game.cost(id) if lv else float(s.unlock))
-	var coins := Game.is_fountain(id) and lv > 0 and not Game.guides.has(id)   # the counter shows the coins in the water
+	var can: bool = Game.coins >= (Economy.cost(id) if lv else float(s.unlock))
+	var coins := Economy.is_fountain(id) and lv > 0 and not Game.guides.has(id)   # the counter shows the coins in the water
 	var state := ("can" if can else "locked") if not lv else "closed" if not Game.is_open(id) else "coins" if coins else "open"
-	t.pie.visible = lv > 0 and not Game.is_fountain(id)
+	t.pie.visible = lv > 0 and not Economy.is_fountain(id)
 	t.up.visible = lv > 0 and can
-	t.n.text = Game.fmt(s.unlock) if not lv else Game.clock_text(s.hours[0]) if state == "closed" else Game.fmt(Game.pot(id)) if coins else "%d/%d" % [main.people.shown(id), Game.tourism.cap_of(id)]
-	var st := Game.site_stars(id)
+	t.n.text = Texts.fmt(s.unlock) if not lv else Texts.clock_text(s.hours[0]) if state == "closed" else Texts.fmt(Economy.pot(id)) if coins else "%d/%d" % [main.people.shown(id), Game.tourism.cap_of(id)]
+	var st := Economy.site_stars(id)
 	t.line.visible = lv > 0
 	state += str(st)
 	if t.state == state: return
@@ -493,12 +493,12 @@ func float_text(at: Vector3, t: String, kind := "") -> void:
 ## A sight was tapped: its panel opens. Once a fountain's panel is open, another tap scoops the coins out of the water.
 func tap_site(id: String) -> void:
 	if land != id: open(id)
-	elif Game.is_fountain(id) and Game.lv(id) and not Game.guides.has(id): Game.collect(id)
+	elif Economy.is_fountain(id) and Economy.lv(id) and not Game.guides.has(id): Economy.collect(id)
 
 ## The main station or the airport was tapped: its place in the building list, with the camera on it.
 func open_transit(id: String) -> void:
 	sound("tap")
-	tab = "projects" if Game.transit_info(id).kind == "falls" else "transit"
+	tab = "projects" if Economy.transit_info(id).kind == "falls" else "transit"
 	main.camera.focus_transit(id)
 	show_panel("projects")
 
@@ -577,7 +577,7 @@ func _talk(dt: float) -> void:
 			if who.is_empty(): continue
 			b.p = who.pick_random()
 			b.next = 3.2
-			var lines: Array = Game.bubble_lines("roses" if b.p.state == "guide" and Game.sells(b.p.place.id) else "guides" if b.p.state == "guide" else "queue" if b.p.state == "queue" else "tourists")
+			var lines: Array = Texts.bubble_lines("roses" if b.p.state == "guide" and Economy.sells(b.p.place.id) else "guides" if b.p.state == "guide" else "queue" if b.p.state == "queue" else "tourists")
 			b.label.text = lines.pick_random()
 		if b.p: _put(b.node, b.p.pos + Vector3.UP * 1.75 * b.p.size, Vector2(0.5, 1.3))
 
@@ -586,7 +586,7 @@ func ask(p: People.Person) -> void:
 	var text := Game.t("I live here.")
 	if p.trip:
 		var t: Tourism.Tourist = p.trip
-		var next := Game.t("Now I am going home.") if t.state == "leave" else Game.t("I am waiting for %s.") % Game.site_name(t.goal) if t.state == "queue" else Game.t("I am visiting %s.") % Game.site_name(t.goal) if t.state in ["visit", "out"] else Game.t("My next stop: %s.") % Game.site_name(t.goal)
+		var next := Game.t("Now I am going home.") if t.state == "leave" else Game.t("I am waiting for %s.") % Texts.site_name(t.goal) if t.state == "queue" else Game.t("I am visiting %s.") % Texts.site_name(t.goal) if t.state in ["visit", "out"] else Game.t("My next stop: %s.") % Texts.site_name(t.goal)
 		text = Game.t("Tourist") + ": " + next + ("\n" + (Game.t("1 sight so far") if t.done.size() == 1 else Game.t("%d sights so far") % t.done.size()) if t.done else "")
 	for b in bubbles:
 		b.p = null
@@ -630,8 +630,8 @@ func show_panel(m: String) -> void:
 
 func _key() -> String:
 	var s := Game.s
-	var k: String = mode + tab + str([s.levels.size(), s.projects.size(), s.quests.size(), s.transit.values(), roundi(Game.interest())])
-	return k + (land + str(Game.stage(land)) + str(Game.guides.has(land)) + str(Game.tourism.line_level(land)) if land else "")
+	var k: String = mode + tab + str([s.levels.size(), s.projects.size(), s.quests.size(), s.transit.values(), roundi(Economy.interest())])
+	return k + (land + str(Economy.stage(land)) + str(Game.guides.has(land)) + str(Game.tourism.line_level(land)) if land else "")
 
 func render() -> void:
 	key = _key()
@@ -694,8 +694,8 @@ func render() -> void:
 var rounds := -1
 ## Five times a second. all = also what hardly ever changes, or is slow to count
 func refresh(all := true) -> void:
-	w.coins.text = Game.fmt(Game.coins)
-	w.rate.text = Game.fmt(Game.income_now()) + "/s"
+	w.coins.text = Texts.fmt(Game.coins)
+	w.rate.text = Texts.fmt(Economy.income_now()) + "/s"
 	w.gems.text = str(Game.gems)
 	w.fps.visible = show_fps and not title
 	var h := Game.hour()
@@ -713,13 +713,13 @@ func refresh(all := true) -> void:
 	if w.get("season_passed", -1) != passed:
 		w.season_passed = passed
 		w.season_bar.queue_redraw()
-	w.interest_l.text = "%d%%" % roundi(Game.interest())
+	w.interest_l.text = "%d%%" % roundi(Economy.interest())
 	w.tourists_l.text = "%d/%d" % [Game.tourism.in_city(), Game.tourism.city_cap()]
 	if w.facts.visible == main.globe.on or w.top.get_combined_minimum_size().x > w.top.custom_minimum_size.x + 1: layout()
 	for id in tags: _refresh_tag(id)
 	for id in hubs: _refresh_hub(id)
 	w.party.visible = Game.w.festa > 0 and not main.globe.on
-	w.party_t.text = "2x " + Game.fmt_time(Game.w.festa)
+	w.party_t.text = "2x " + Texts.fmt_time(Game.w.festa)
 	for m in dock:
 		var on: bool = main.globe.on if m == "world" else mode == m and not main.globe.on
 		if dock[m].get("on") == on: continue
@@ -737,10 +737,10 @@ func refresh(all := true) -> void:
 
 func _refresh_badges() -> void:
 	var badges := {
-		"list": Game.sites.filter(func(id): return not Game.lv(id) and Game.coins >= Game.site(id).unlock).size(),
-		"projects": Game.data.city.projects.filter(func(p): return not Game.has_project(p.id) and Game.coins >= p.cost).size() + Game.transit_list().filter(func(t): return Game.transit_level(t.id) < Game.TRANSIT_MAX and Game.coins >= Game.transit_cost(t.id)).size(),
-		"world": Game.cities.keys().filter(func(c): return c != Game.TEST and not Game.w.cities.has(c) and Game.is_open_city(c)).size(),
-		"goals": Game.open_goals().filter(func(o): return o.done).size()}
+		"list": Game.sites.filter(func(id): return not Economy.lv(id) and Game.coins >= Game.site(id).unlock).size(),
+		"projects": Game.data.city.projects.filter(func(p): return not Economy.has_project(p.id) and Game.coins >= p.cost).size() + Economy.transit_list().filter(func(t): return Economy.transit_level(t.id) < Economy.TRANSIT_MAX and Game.coins >= Economy.transit_cost(t.id)).size(),
+		"world": Game.cities.keys().filter(func(c): return c != Game.TEST and not Game.w.cities.has(c) and Economy.is_open_city(c)).size(),
+		"goals": Goals.open().filter(func(o): return o.done).size()}
 	for m in badges:
 		dock[m].badge.visible = badges[m] > 0
 		dock[m].n.text = str(badges[m])

@@ -67,11 +67,11 @@ func _build(c: String) -> void:
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	note = _label("", 17, Color.WHITE, head)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var under := _label(Game.city_tagline(c) if c else Game.t("Restore the famous sights of the world"), 18, CREAM)
+	var under := _label(Texts.city_tagline(c) if c else Game.t("Restore the famous sights of the world"), 18, CREAM)
 	under.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 4)
-	for n in [pic, _label(Game.city_name(c) if c else "Idle World", 54, Color.WHITE, head), under, note]: column.add_child(n)
+	for n in [pic, _label(Texts.city_name(c) if c else "Idle World", 54, Color.WHITE, head), under, note]: column.add_child(n)
 	veil.add_child(column)
 	bar.custom_minimum_size.y = 18
 	bar.draw.connect(_draw_bar)

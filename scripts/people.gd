@@ -147,7 +147,7 @@ func setup() -> void:
 		h.id = id
 		h.s = Game.site(id)
 		h.dir = Vector2(h.s.dir[0], h.s.dir[1])
-		h.fountain = Game.is_fountain(id)
+		h.fountain = Economy.is_fountain(id)
 		for p in h.s.slots: h.slots.append(Vector2(p[0], p[1]))
 		places[id] = h
 		rounds.append(h)
@@ -743,14 +743,14 @@ func _run_place(h: Place, dt: float) -> void:
 			g.looks = Color(0, 2 + 6 * (randi() % 7), 4, 2 if h.fountain else 2 + 8)   # red shirt, straw hat; a flag for guides, not for the fountain keeper
 			put_at(g, Vector3(h.s.post[0], 0.15, h.s.post[1]))
 			g.want = atan2(h.dir.x, h.dir.y)
-			if Game.sells(h.id):   # Matteo: dressed in black, a bunch of roses in his hand
+			if Economy.sells(h.id):   # Matteo: dressed in black, a bunch of roses in his hand
 				dress(g, 1, 7, 14, 10)
 				g.robe = _carry(_roses(7, true))
 			h.guide = g
 	if h.guide and (not open or not Game.guides.has(h.id)):
 		h.guide.state = "gone"
 		h.guide = null
-	if h.guide and Game.sells(h.id): _sell(h, dt)
+	if h.guide and Economy.sells(h.id): _sell(h, dt)
 
 ## Every now and then a visitor who walks past the rose seller stops and buys one.
 signal rose_bought(seller: Person, buyer: Person)
