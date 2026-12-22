@@ -13,16 +13,12 @@ const EXTRA_SHIRT := ["#d8372f", "#2f62c9", "#ffffff", "#ff8f2e", "#2a2a33", "#f
 	"#6f6c78", "#857a6e", "#4c586b", "#9a9288", "#5d6a5f", "#735a56"]                         # 16 to 21 the locals
 const EXTRA_PANTS := ["#3a3f4a", "#26324a", "#e0343c", "#2f6f4f", "#2a2a33", "#f7cfa8"]     # 10 Matteo, 11 VIP
 
-var in_view := func(_p: Vector3) -> bool: return true   # is it in the picture, or close enough to throw a shadow into it?
-
 class Person:
-	var at := Transform3D()
 	var i := 0
 	var pos := Vector3.ZERO
 	var h := 0.12            # drawn height, follows pos.y softly
 	var ry := 0.0
 	var want := INF          # direction to turn to
-	var ph := 0.0            # phase of the steps
 	var speed := 2.4
 	var size := 1.0
 	var grow := 0.0
@@ -34,6 +30,7 @@ class Person:
 	var moving := false
 	var wob := 0.1
 	var path := PackedVector4Array()   # w = 1: step inside here
+	var sway := STRAIGHT     # the next point of it that has to be moved a little to the right, see _sway
 	var leg := 0
 	var from := Vector3.INF
 	var skip := 0.0
@@ -46,11 +43,17 @@ class Person:
 	var held := 0.0
 	var asks := 0
 	var on := 0              # the crossing this person is on
-	var late := 0.0          # seconds since the last update
-	var seen := true         # in the picture?
-	var calm := false        # stands still, facing `aim`: only breathes
-	var aim := INF
-	var faced := 0.0
+	var last := -1.0         # when it had its last turn
+	var near := false        # on a crossing, or about to use one
+	var msg := Transform3D() # what the graphics card knows: from where to where, see glide.gd
+	var told := false        # does it know anything yet?
+	var own := 0.0           # rhythm of the steps
+	var calm := false        # stands still ...
+	var idle := false        # stands still or is out of the picture: every second turn will do
+	var was := Vector3.INF   # ... here ...
+	var aim := INF           # ... and looks there: nothing new to tell
+	var eyed := -1           # which view it was last compared with
+	var whole := 0.0         # length of the part of the way it is on
 	var into := 0            # the crossing this person is about to step on
 	var cheer := 0.0
 	var hop := 0.0
@@ -68,6 +71,7 @@ class Place:
 	var dir := Vector2.ZERO
 	var open := true
 	var fountain := false    # coin-tossing fountain (no flag on keeper)
+	var last := 0.0          # when it was last looked after
 
 var list: Array[Person] = []
 var places := {}
@@ -100,6 +104,7 @@ func setup() -> void:
 	mm.instance_count = most
 	for i in most: mm.set_instance_color(i, Color.WHITE)
 	var node := MultiMeshInstance3D.new()
+	shapes = Glide.new(mm)
 	node.multimesh = mm
 	node.custom_aabb = AABB(Vector3(-200, -10, -200), Vector3(400, 60, 400))
 	var m := ShaderMaterial.new()
@@ -129,6 +134,7 @@ func setup() -> void:
 		h.fountain = Game.is_fountain(id)
 		for p in h.s.slots: h.slots.append(Vector2(p[0], p[1]))
 		places[id] = h
+		rounds.append(h)
 	_setup_tickets()
 
 ## Everybody tourism.gd knows of gets a body, wherever they are by now.
@@ -174,26 +180,24 @@ func points(a: Array) -> PackedVector4Array:
 	return out
 
 ## Everybody keeps a little to the right of the ideal line, each by their own amount, wherever there is room.
-func stroll(pts: PackedVector4Array, wob: float) -> PackedVector4Array:
-	if pts.is_empty(): return pts
-	var out := PackedVector4Array([pts[0]])
-	for i in range(1, pts.size()):
-		var p := pts[i]
-		if i == pts.size() - 1:
-			out.append(p)
-			break
-		var a := Vector2(out[-1].x, out[-1].z)
-		var n := Vector2(pts[i + 1].x, pts[i + 1].z)
-		var d := (n - a).normalized()
-		var q := p
-		for k in [1.0, 0.6, 0.3]:
-			var v := Vector2(p.x - d.y * wob * k, p.z + d.x * wob * k)
-			if clear(a, v) and clear(v, n):
-				q = Vector4(v.x, p.y, v.y, 0)
-				break
-		out.append(q)
-	return out
+## Worked out on the way, one point after the other, just before it is needed: a whole way at once took too long for one picture.
+func _sway(p: Person) -> void:
+	var i := p.sway
+	p.sway += 1
+	if i >= p.path.size() - 1:
+		p.sway = STRAIGHT
+		return
+	var at := p.path[i]
+	var a := Vector2(p.path[i - 1].x, p.path[i - 1].z)
+	var n := Vector2(p.path[i + 1].x, p.path[i + 1].z)
+	var d := (n - a).normalized() * p.wob
+	for k: float in [1.0, 0.6, 0.3]:
+		var v := Vector2(at.x - d.y * k, at.z + d.x * k)
+		if clear(a, v) and clear(v, n):
+			p.path[i] = Vector4(v.x, at.y, v.y, 0)
+			return
 
+const STRAIGHT := 1 << 30
 var transit_level := Callable()
 
 ## The way from one place to another, by their names in the list of ways; empty when there is none.
@@ -220,8 +224,8 @@ func make(state: String, kind := "") -> Person:
 	p.i = free_ids.pop_back()
 	p.state = state
 	p.kind = kind
-	p.ph = randf() * 9
-	p.speed = 2.1 + randf() * 0.9
+	p.own = randf() * 0.99
+	p.speed = 2.1 + p.own * 0.9
 	p.size = (0.94 + randf() * 0.2) * (0.72 if randf() < 0.14 else 1.0)
 	p.wob = 0.03 + randf() * 0.36
 	var hair := 1 if randf() < 0.45 else 0
@@ -234,19 +238,25 @@ func make(state: String, kind := "") -> Person:
 
 func drop(p: Person) -> void:
 	if p.robe: p.robe.queue_free()
+	dressed.erase(p)
 	if p == vip: vip = null
 	if p.trip and p.trip.body == p: p.trip.body = null
 	if p.stop: p.stop.waiting.erase(p)
 	list.erase(p)
+	shapes.take(p)
+	kerb.erase(p)
 	# smallest numbers are handed out first, so the people on the map stay at the front of the list
 	free_ids.insert(free_ids.bsearch_custom(p.i, func(a, b): return a > b), p.i)
 
-func go(p: Person, pts: PackedVector4Array) -> void:
+## loose: from which point on they may leave the ideal line; this one and the last one stay.
+func go(p: Person, pts: PackedVector4Array, loose := STRAIGHT) -> void:
 	p.path = pts; p.leg = 0; p.from = Vector3.INF; p.skip = 0; p.hidden = false
+	p.sway = loose + 1 if loose < pts.size() else STRAIGHT
 
 func put_at(p: Person, a: Vector3) -> void:
 	p.pos = a
 	p.h = a.y
+	p.told = false
 
 func xyz(v: Vector4) -> Vector3: return Vector3(v.x, v.y, v.z)
 func look(h: Place) -> int: return stage_of.call(h.id)
@@ -266,21 +276,24 @@ func face(p: Person, h: Place) -> void:
 
 ## Of a few good places, the one with the most room around it.
 func choose(h: Place) -> int:
+	var spots: Array = map(h).spots
+	var count := spots.size()
+	var full := PackedVector2Array()
+	for t in visitors(h.id):
+		var o: Person = t.body
+		if not o or o.place != h or o.spot < 0 or o.spot >= count: continue
+		var q: Array = spots[o.spot]
+		full.append(Vector2(q[0], q[2]))
 	var best := 0
 	var most := -1.0
-	var count: int = map(h).spots.size()
 	for k in 7:
-		var q := randi() % count
-		var a := spot_at(h, q)
-		var room := 9.0
-		for t in visitors(h.id):
-			var o: Person = t.body
-			if not o or o.place != h or o.spot < 0 or o.spot >= count: continue
-			var b := spot_at(h, o.spot)
-			room = minf(room, Vector2(b.x - a.x, b.z - a.z).length())
+		var n := randi() % count
+		var a := Vector2(spots[n][0], spots[n][2])
+		var room := 81.0
+		for b in full: room = minf(room, a.distance_squared_to(b))
 		if room > most:
 			most = room
-			best = q
+			best = n
 	return best
 
 ## A tourist sets off: to the line of the next sight, or home. Further ways are sometimes done by bus.
@@ -299,9 +312,10 @@ func send(t: Tourism.Tourist) -> void:
 	p.spot = -1
 	p.place = places.get(t.goal)
 	if not _by_bus(p, t, to, pts):
-		pts.append_array(stroll(way(t.here, to), p.wob))
+		var n := pts.size()
+		pts.append_array(way(t.here, to))
 		p.state = t.state
-		go(p, pts)
+		go(p, pts, n)
 	if fresh and not p.path.is_empty(): put_at(p, xyz(p.path[0]))
 
 func _join(p: Person, t: Tourism.Tourist) -> void:
@@ -319,9 +333,10 @@ func _by_bus(p: Person, t: Tourism.Tourist, to: String, pts: PackedVector4Array)
 	if spot == Vector4.INF: return false
 	p.next = b
 	w.append(spot)
-	pts.append_array(stroll(w, p.wob))
+	var n := pts.size()
+	pts.append_array(w)
 	p.state = "to_stop"
-	go(p, pts)
+	go(p, pts, n)
 	return true
 
 ## The bus has brought them to their stop, or they have waited long enough and walk after all.
@@ -333,11 +348,11 @@ func from_bus(p: Person, at: Vector2, wait: float) -> void:
 	if w.is_empty():         # no bus came: the stop only knows the way to its own sight, so back there and on from there
 		w = way("s:" + p.next.id, t.here)
 		w.append_array(way(t.here, to))
-	pts.append_array(stroll(w, p.wob))
+	pts.append_array(w)
 	p.next = null
 	p.state = t.state
 	put_at(p, Vector3(at.x, 0.12, at.y))
-	go(p, pts)
+	go(p, pts, 1)
 	p.hidden = true          # they appear at the door one after the other
 	p.show = 0
 	p.skip = 0.5 + wait
@@ -417,8 +432,12 @@ func _seat(p: Person, h: Place) -> void:
 func _skip_ahead(p: Person, part: float) -> void:
 	var n := int(p.path.size() * part)
 	if n < 1 or n >= p.path.size(): return
+	if p.sway < STRAIGHT:
+		p.sway = maxi(p.sway, n)
+		_sway(p)
+	var loose := p.sway < STRAIGHT
 	put_at(p, xyz(p.path[n]))
-	go(p, p.path.slice(n))
+	go(p, p.path.slice(n), 0 if loose else STRAIGHT)
 
 ## Everybody moves up; whoever is new comes in at the open end and walks all along the ropes to the last one waiting.
 func _run_line(h: Place) -> void:
@@ -453,7 +472,7 @@ func _send_local(part := 0.0) -> void:
 	var w := _line(errands.pick_random())
 	if randf() < 0.5: w = reversed(w)
 	put_at(p, xyz(w[0]))
-	go(p, stroll(w, p.wob))
+	go(p, w, 0)
 	_skip_ahead(p, part)
 
 ## Somebody at the water who can toss a coin now.
@@ -465,7 +484,8 @@ func tosser(id: String) -> Person:
 ## Is there a garage drive or a level crossing nearby that could be closed?
 var gates: Array[Rect2] = []
 func _gates(p: Vector3) -> bool:
-	for r in gates: if r.has_point(Vector2(p.x, p.z)): return true
+	var q := Vector2(p.x, p.z)
+	for r in gates: if r.has_point(q): return true
 	return false
 
 func step(p: Person, dt: float) -> bool:
@@ -481,19 +501,22 @@ func step(p: Person, dt: float) -> bool:
 	if p.leg >= p.path.size():
 		p.moving = false
 		return true
+	while p.sway <= p.leg + 1: _sway(p)
 	var tgt := p.path[p.leg]
-	if p.from == Vector3.INF: p.from = p.pos
+	if p.from == Vector3.INF:
+		p.from = p.pos
+		p.whole = maxf(0.001, Vector2(tgt.x - p.pos.x, tgt.z - p.pos.z).length())
 	var dx := tgt.x - p.pos.x
 	var dz := tgt.z - p.pos.z
 	var d := sqrt(dx * dx + dz * dz)
 	var mv := p.speed * dt
-	var total := maxf(0.001, Vector2(tgt.x - p.from.x, tgt.z - p.from.z).length())
 	# wait in front of a garage while its vehicle comes out or goes in
-	if p.kind != "vip" and p.pos.y < 0.2 and d > 0.01 and _gates(p.pos) and blocked.call(p.pos.x + dx / d * 0.6, p.pos.z + dz / d * 0.6) and not blocked.call(p.pos.x, p.pos.z):
+	var low := p.pos.y < 0.2
+	if low and _gates(p.pos) and d > 0.01 and p.kind != "vip" and blocked.call(p.pos.x + dx / d * 0.6, p.pos.z + dz / d * 0.6) and not blocked.call(p.pos.x, p.pos.z):
 		p.moving = false
 		return false
 	# At the kerb: wait while the crossing belongs to the cars. Whoever has waited for a moment asks to cross.
-	if p.pos.y < 0.2:
+	if low:
 		var i := 0
 		if d < 0.65 and p.leg + 1 < p.path.size():
 			var n := p.path[p.leg + 1]
@@ -520,59 +543,75 @@ func step(p: Person, dt: float) -> bool:
 			p.hidden = true
 			p.skip = 0.6 + Vector2(n.x - p.pos.x, n.z - p.pos.z).length() / p.speed * 0.6
 			return false
-		return p.leg >= p.path.size()
-	p.pos = Vector3(p.pos.x + dx / d * mv, p.from.y + (tgt.y - p.from.y) * minf(1, 1 - (d - mv) / total), p.pos.z + dz / d * mv)
+		var rest := dt - d / p.speed      # on along the next part with what is left of this turn
+		return step(p, rest) if rest > 0.005 and p.leg < p.path.size() else p.leg >= p.path.size()
+	p.pos = Vector3(p.pos.x + dx / d * mv, p.from.y + (tgt.y - p.from.y) * minf(1, 1 - (d - mv) / p.whole), p.pos.z + dz / d * mv)
 	p.want = atan2(dx, dz)
 	p.moving = true
-	p.ph += dt * p.speed * 4.2
 	return false
 
-const LATE := 0.051          # people out of sight and the sights themselves only need this pace, see traffic.gd
-var late := 0.0
-var kerb: Array[Person] = []  # those on a crossing or about to use one, for traffic.gd
+const TURN := 0.1            # seconds from one turn of a person to the next; the graphics card fills in the way between
+const PACE := 0.2            # and of a sight
+var rounds: Array[Place] = []
+var rota := 0.0
+var next := 0
+var shapes: Glide
+var turn := 0.0              # whose turn it is
+var clock := 0.0
+var kerb := {}               # those on a crossing or about to use one, for traffic.gd
 var local_in := 0.0
 func update(t: float, dt: float) -> void:
-	late += dt
-	if late + dt >= LATE:
-		for id in places:
-			if look(places[id]): _run_place(places[id], late)
-		late = 0
+	clock += dt
 	local_in -= dt
 	if local_in <= 0:
 		local_in = 0.4
 		var n := 0
 		for p in list: if p.kind == "local": n += 1
 		if n < locals_now(): _send_local()
-	kerb.clear()
-	for k in range(list.size() - 1, -1, -1):
-		var p := list[k]
-		p.late += dt
-		if not p.seen and p.late + dt < LATE:
-			if p.on or p.into or p.asks: kerb.append(p)
-			continue
-		var gone := p.late
-		p.late = 0
-		p.grow += gone * 3
-		_think(p, t, gone)
-		if p.state == "gone":
-			p.out -= gone * 3
-			p.grow = p.out
-			if p.out <= 0:
-				drop(p)
-				continue
-		if p.moving or p.on: p.on = zebra(p.pos.x, p.pos.z) if p.pos.y < 0.2 and not p.hidden else 0
-		if p.on or p.into or p.asks: kerb.append(p)
-		_draw_person(p, t, gone)
-	# only who is in the picture is sent to the graphics card (an empty place costs as much as a person)
-	var n := 0
-	for p in list:
-		p.seen = in_view.call(p.at.origin)
-		if not p.seen or p.show <= 0: continue
-		mm.set_instance_transform(n, p.at)
-		mm.set_instance_custom_data(n, p.looks)
-		n += 1
-	mm.visible_instance_count = n
-	_draw_tickets()
+	rota += rounds.size() * dt / PACE
+	while rota >= 1:
+		rota -= 1
+		next = (next + 1) % rounds.size()
+		var h := rounds[next]
+		if look(h): _run_place(h, clock - h.last)
+		h.last = clock
+	# a few at a time, one after the other
+	var pace := clampf(list.size() / 5000.0, TURN * Glide.calm, 0.2)   # less often in a big crowd
+	turn = minf(turn + list.size() * dt / pace, list.size())
+	while turn >= 1:
+		turn -= 1
+		at -= 1
+		if at < 0 or at >= list.size(): at = list.size() - 1
+		var p := list[at]
+		if p.idle: p.idle = false
+		else:
+			_turn(p, t)
+			p.idle = not p.near and (p.calm or pace < 0.11 and not shapes.place.has(p))   # never at a crossing, and nobody may take too long a step
+	for p in dressed: if is_instance_valid(p.robe): p.robe.transform = pose(p, t)
+	_draw_tickets(t)
+
+var at := 0
+var dressed: Array[Person] = []   # carry something that is a node of its own
+func _turn(p: Person, t: float) -> void:
+	var gone := minf(clock - p.last, 0.4) if p.last >= 0 else 0.0
+	p.last = clock
+	p.grow += gone * 3
+	_think(p, t, gone)
+	if p.state == "gone":
+		p.out -= gone * 3
+		p.grow = p.out
+		if p.out <= 0:
+			drop(p)
+			return
+	if p.moving or p.on: p.on = zebra(p.pos.x, p.pos.z) if p.pos.y < 0.2 and not p.hidden else 0
+	if p.on or p.into or p.asks:
+		p.near = true
+		kerb[p] = true
+		if p.on or p.into: traffic.wake((p.on if p.on else p.into) - 1).busy = true
+	elif p.near:
+		p.near = false
+		kerb.erase(p)
+	_show(p, t, gone)
 
 ## The pie chart over whoever is being served.
 var pies := MultiMesh.new()
@@ -598,14 +637,14 @@ func _setup_tickets() -> void:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 
-func _draw_tickets() -> void:
+func _draw_tickets(t: float) -> void:
 	var n := 0
 	for id in places:
 		var part: float = Game.tourism.selling(id)
 		if part < 0 or solid <= 0.01 or Game.tourism.spots[id].queue.is_empty(): continue
 		var p: Person = Game.tourism.spots[id].queue[0].body
-		if not p: continue
-		pies.set_instance_transform(n, Transform3D(facing, p.pos + Vector3(0, 2.15 * p.size + 0.25, 0)))
+		if not p or not shapes.place.has(p): continue
+		pies.set_instance_transform(n, Transform3D(facing, Glide.pose(p.msg, t).origin + Vector3(0, 2.15 * p.size + 0.25, 0)))
 		pies.set_instance_custom_data(n, Color(part, solid, 0, 0))
 		n += 1
 	pies.visible_instance_count = n
@@ -746,24 +785,46 @@ func _there(p: Person) -> void:
 			p.next.riders.append(p)
 		_: p.state = "gone"
 
-func _draw_person(p: Person, t: float, dt: float) -> void:
-	if p.calm and not p.moving and p.want == p.aim and p.ry == p.faced and p.grow >= 1 and not p.hidden and not p.robe:
-		p.at.origin = Vector3(p.pos.x, p.h + (0.42 + sin(t * 2 + p.i) * 0.012) * p.size * 1.12 + p.hop, p.pos.z)
+## Tell the graphics card where this person will be at the next turn.
+func _show(p: Person, t: float, dt: float) -> void:
+	if p.calm and not p.moving and p.told and p.hop == 0 and not p.hidden and p.grow >= 1 and p.pos == p.was and p.want == p.aim:
+		if p.eyed != Glide.looks_new:
+			p.eyed = Glide.looks_new
+			if not Glide.sees(p.pos): shapes.take(p)
+			elif not shapes.place.has(p): shapes.put(p, p.msg, p.looks)
 		return
 	if p.want != INF: p.ry += angle_difference(p.ry, p.want) * minf(1, dt * 8)
 	p.h = p.pos.y if absf(p.pos.y - p.h) > 1.2 else p.h + (p.pos.y - p.h) * minf(1, dt * 14)
 	p.show = clampf(p.show + (-dt if p.hidden else dt) * 5, 0, 1)
-	var w := sin(p.ph) if p.moving else 0.0
-	var bob := absf(cos(p.ph)) * 0.07 if p.moving else sin(t * 2 + p.i) * 0.012
-	var sc := p.size * clampf(p.grow, 0, 1) * p.show * 1.12
-	var b := Basis.from_euler(Vector3(0, p.ry, w * 0.05)).scaled(Vector3.ONE * sc)
-	var at := Transform3D(b, Vector3(p.pos.x, p.h + (0.42 + bob) * sc + p.hop, p.pos.z))
-	p.at = at
-	if p.robe: p.robe.transform = at
-	p.looks.r = w
-	p.calm = not p.moving and p.show >= 1 and p.grow >= 1 and absf(p.pos.y - p.h) < 0.001 and (p.want == INF or absf(angle_difference(p.ry, p.want)) < 0.005)
+	var size := p.size * clampf(p.grow, 0, 1) * p.show * 1.12
+	var to := Vector3(p.pos.x, p.h + p.hop, p.pos.z)
+	var x := p.msg
+	var news := not p.told or x.basis.y != to or x.origin.y != size or absf(angle_difference(x.basis.z.y, p.ry)) > 0.01
+	if news:
+		var sec := clampf(dt, TURN, 0.25) * 1.2      # a little longer than it takes, so nobody ever stops in between
+		if not p.told: p.msg = Glide.say(to, to, p.ry, p.ry, t, size, size, sec, p.own)
+		else:
+			var u := Glide.part(x, t)
+			var yaw := lerpf(x.basis.z.x, x.basis.z.y, u)
+			p.msg = Glide.say(x.basis.x.lerp(x.basis.y, u), to, yaw, yaw + angle_difference(yaw, p.ry), t, lerpf(x.origin.x, x.origin.y, u), size, sec, p.own)
+		p.told = true
+	p.calm = not news and p.show >= 1 and absf(p.pos.y - p.h) < 0.001 and (p.want == INF or absf(angle_difference(p.ry, p.want)) < 0.01)
+	p.was = p.pos
 	p.aim = p.want
-	p.faced = p.ry
+	p.eyed = Glide.looks_new
+	if (size > 0 or news) and Glide.sees(to):
+		if news or not shapes.place.has(p): shapes.put(p, p.msg, p.looks)
+	else: shapes.take(p)
+	if p.robe and p not in dressed: dressed.append(p)
+
+## Where this person can be seen right now, for things that are carried
+func pose(p: Person, t: float) -> Transform3D:
+	var x := Glide.pose(p.msg, t)
+	var moves := p.moving and p.msg.basis.x.distance_to(p.msg.basis.y) * 1000 / p.msg.origin.z > 0.3
+	var gait := t * (8.8 + 3.8 * p.own) + p.own * 40
+	var size := x.basis.get_scale().x
+	var up := absf(cos(gait)) * 0.07 if moves else sin(t * 2 + p.own * 40) * 0.012
+	return Transform3D(x.basis * Basis(Vector3.BACK, sin(gait) * 0.05 if moves else 0.0), x.origin + Vector3.UP * (0.42 + up) * size)
 
 ## After a new look the old viewpoints may be inside walls.
 func reseat(id: String) -> void:
@@ -802,7 +863,8 @@ func spawn_vip() -> void:
 	put_at(p, xyz(pts[0]))
 	pts = pts.slice(1)
 	pts.append_array(b.slice(1))
-	go(p, stroll(pts, 0.15))
+	p.wob = 0.15
+	go(p, pts, 0)
 	p.robe = MeshInstance3D.new()
 	p.robe.mesh = Game.res("toga")
 	p.robe.material_override = robe_mat

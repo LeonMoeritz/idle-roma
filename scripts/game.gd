@@ -68,9 +68,9 @@ var coins: float:
 var gems: int:
 	get: return int(w.gems)
 	set(v): w.gems = v
-var day: float:
-	get: return w.day
-	set(v): w.day = v
+var day: float:                     # the local time of the city on screen; w.day is that of Rome
+	get: return hour() * data.day.hour
+	set(v): w.day = fposmod(v - zone() * data.day.hour, data.day.seconds)
 var levels: Dictionary:
 	get: return s.levels
 	set(v): s.levels = v
@@ -259,8 +259,22 @@ func waiting_in(c: String) -> float:
 	return income_in(c) * efficiency(c) * minf(now() - float(w.cities[c].last), data.offline.hours * 3600) * data.offline.rate
 
 # ---- time of day ----
-func hour() -> float: return w.day / data.day.hour
-## Bad Gastein has seasons: each lasts one day of the game (12 minutes). year = 0 to 4: spring, summer, autumn, winter.
+## One clock for the whole world, in the time of Rome (w.day). Every city shows its own local time.
+const ZONES := {"kyoto": 8, "cairo": 1}   # hours ahead of Rome in winter; the other cities have the time of Rome
+var summer_time := is_summer_time(Time.get_datetime_dict_from_system(true))
+## Is it summer time in Europe? From the last Sunday in March to the last one in October, 1:00 UTC.
+static func is_summer_time(d: Dictionary) -> bool:
+	if d.month != 3 and d.month != 10: return d.month > 3 and d.month < 10
+	var sunday: int = d.day - d.weekday   # the latest one, today included
+	var over: bool = sunday + 7 > 31 and (d.weekday > 0 or d.hour >= 1)
+	return over == (d.month == 3)
+## Hours ahead of Rome. Japan has no summer time; Egypt has one much like Europe's.
+func zone(c := city) -> int:
+	var z := int(ZONES.get(files(c), 0))
+	return z - 1 if summer_time and files(c) == "kyoto" else z
+func hour() -> float: return fposmod(w.day / data.day.hour + zone(), 24.0)
+## The season is the same in every city and always in the header, but so far only Bad Gastein changes with it (has_seasons).
+## Each lasts one day of the game (12 minutes). year = 0 to 4: spring, summer, autumn, winter.
 const SEASONS := ["Spring", "Summer", "Autumn", "Winter"]
 var year: float:
 	get: return w.get("year", 0.0)
@@ -283,9 +297,9 @@ func day_share(x: Dictionary) -> float:
 
 # ---- levels and money ----
 func lv(id: String) -> int: return int(s.levels.get(id, 0))
-func stage_of(level: int) -> int: return world.stageLevels.filter(func(v): return level >= v).size()
+func stage_of(level: int) -> int: return world.stageLevels.bsearch(level, false)   # how many of them are reached
 func stage(id: String) -> int: return stage_of(lv(id))
-func stars_of(level: int) -> int: return STAR_LEVELS.filter(func(v): return level >= v).size()
+func stars_of(level: int) -> int: return STAR_LEVELS.bsearch(level, false)
 func site_stars(id: String) -> int: return stars_of(lv(id))
 func next_star(level: int) -> int:
 	for v in STAR_LEVELS:
@@ -310,7 +324,12 @@ func payout(id: String, level := -1) -> float:
 	return site(id).income * l * level_mult(l) * city_mult() * busy()
 func tour_time(id: String) -> float: return site(id).time / (2.0 if s.guides.has(id) and not is_fountain(id) and not sells(id) else 1.0)
 func rate(id: String) -> float: return payout(id) / tour_time(id) if lv(id) and is_open(id) else 0.0
-func per_sec() -> float: return sites.reduce(func(t, id): return t + rate(id), 0.0)
+func per_sec() -> float:      # the sum of all rates; what they have in common is worked out only once
+	var t := 0.0
+	for id in sites:
+		var l := lv(id)
+		if l and is_open(id): t += site(id).income * l * level_mult(l) / tour_time(id)
+	return t * city_mult() * busy()
 func cost(id: String, n := 1) -> float:
 	var g: float = site(id).growth
 	return site(id).cost * pow(g, lv(id) - 1) * (pow(g, n) - 1) / (g - 1)

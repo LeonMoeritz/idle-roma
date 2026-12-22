@@ -45,6 +45,10 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - Goals: `data.city.goals` first, then `MORE_GOALS` in game.gd, which are the same in every city and are saved under `EXTRA + i`.
 - The settings have two pages, Game and Developer. The developer page is there in Godot and on the web page, not in the app of a store (`_dev()` in ui.gd).
 
+## Speed on the web (OpenGL mode)
+- What moves says "from here to there in so many milliseconds" about ten times a second (scripts/glide.gd); the shader or `Glide.pose()` fills in the frames between. Anything new that rides or walks should do the same.
+- While the camera stands still, houses and streets are one picture with depth (scripts/plate.gd). Whatever stands still in a city needs `Plate.still(node)`, and `sunlight.stale = true` when it changes. Swaying or rippling triangles (UV.x not 0) are cut out for it by tools/live_parts.gd; the deployment runs that, and without it the game does it by itself, only slower.
+
 ## Ground, outer houses
 - Downtown is paved from wall to wall (`paved` in world.js) except in Bad Gastein; trees stand in small round lawns, the park has a lawn of its own. Loose grass between the streets looked like a mistake.
 - Paris is built from connected blocks as well (`PARIS_BLOCKS` in paris.js, the zinc roofs are in blocks.js).
