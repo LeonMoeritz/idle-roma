@@ -32,9 +32,10 @@ class Person:
 	var path := PackedVector4Array()   # w = 1: step inside here
 	var sway := STRAIGHT     # the next point of it that has to be moved a little to the right, see _sway
 	var leg := 0
+	var porch := 0           # so many points at the start of the way lead out of a building or a bus
 	var from := Vector3.INF
 	var skip := 0.0
-	var state := ""          # walk, queue, enter, look, out, leave, to_stop, wait, board, ride, guide, errand, gone
+	var state := ""          # walk, queue, enter, look, out, leave, go_home, to_stop, wait, board, ride, guide, errand, gone
 	var t := 0.0
 	var trip                 # the Tourism.Tourist this person is, or null
 	var place: Place
@@ -122,6 +123,7 @@ func setup() -> void:
 	Sunlight.moves(node)
 	add_child(node)
 	for d in Game.data.get("transit", []):
+		if d.kind != "falls": hubs[d.node] = d
 		if d.kind == "parking": gates.append(Rect2(d.x, d.z, 0, 0).grow(14))
 		if d.has("line"): gates.append(Rect2(d.line.x - 5, -400, 10, 800))
 	for i in range(most - 1, -1, -1):
@@ -250,7 +252,7 @@ func drop(p: Person) -> void:
 
 ## loose: from which point on they may leave the ideal line; this one and the last one stay.
 func go(p: Person, pts: PackedVector4Array, loose := STRAIGHT) -> void:
-	p.path = pts; p.leg = 0; p.from = Vector3.INF; p.skip = 0; p.hidden = false
+	p.path = pts; p.leg = 0; p.porch = 0; p.from = Vector3.INF; p.skip = 0; p.hidden = false
 	p.sway = loose + 1 if loose < pts.size() else STRAIGHT
 
 func put_at(p: Person, a: Vector3) -> void:
@@ -307,15 +309,20 @@ func send(t: Tourism.Tourist) -> void:
 	var to := "g:" + t.gate if t.state == "leave" else "t:" + t.goal
 	var pts := PackedVector4Array()
 	if p.state == "queue" and p.slot >= 0:           # out of the line, back past the others
-		for n in range(p.slot + 1, _last(p.place) + 1): pts.append(Vector4(p.place.slots[n].x, 0.12, p.place.slots[n].y, 0))
+		for n in range(_line_at(p), p.place.slots.size()): pts.append(Vector4(p.place.slots[n].x, 0.12, p.place.slots[n].y, 0))
 	p.slot = -1
 	p.spot = -1
 	p.place = places.get(t.goal)
+	var porch := 0
+	if fresh and t.here.begins_with("g:"):           # they come out of the door
+		pts = Doors.way_out(hubs.get(t.here.substr(2), {}), _hub_look(t.here.substr(2)))
+		porch = pts.size()
 	if not _by_bus(p, t, to, pts):
 		var n := pts.size()
 		pts.append_array(way(t.here, to))
 		p.state = t.state
 		go(p, pts, n)
+	p.porch = porch
 	if fresh and not p.path.is_empty(): put_at(p, xyz(p.path[0]))
 
 func _join(p: Person, t: Tourism.Tourist) -> void:
@@ -339,11 +346,25 @@ func _by_bus(p: Person, t: Tourism.Tourist, to: String, pts: PackedVector4Array)
 	go(p, pts, n)
 	return true
 
-## The bus has brought them to their stop, or they have waited long enough and walk after all.
-func from_bus(p: Person, at: Vector2, wait: float) -> void:
+## Station, airport and car park by the name of their gate.
+var hubs := {}
+func _hub_look(gate: String) -> int: return transit_level.call(hubs[gate].id) if hubs.has(gate) and transit_level.is_valid() else 0
+
+## Back where they came from: in through the door, if there is one. False when they are at the edge of town.
+func _walk_in(p: Person) -> bool:
+	var gate: String = p.trip.gate
+	if not hubs.has(gate): return false
+	var pts := Doors.way_in(hubs[gate], _hub_look(gate))
+	if pts.is_empty(): return false
+	p.state = "go_home"
+	go(p, pts)
+	return true
+
+## The bus has brought them to their stop, or they have waited long enough and walk after all (steps = the way out of the bus).
+func from_bus(p: Person, steps: PackedVector4Array, wait := 0.0) -> void:
 	var t: Tourism.Tourist = p.trip
 	var to := "g:" + t.gate if t.state == "leave" else "t:" + t.goal
-	var pts := PackedVector4Array([Vector4(at.x, 0.12, at.y, 0)])
+	var pts := steps.duplicate()
 	var w := way("s:" + p.next.id, to)
 	if w.is_empty():         # no bus came: the stop only knows the way to its own sight, so back there and on from there
 		w = way("s:" + p.next.id, t.here)
@@ -351,18 +372,27 @@ func from_bus(p: Person, at: Vector2, wait: float) -> void:
 	pts.append_array(w)
 	p.next = null
 	p.state = t.state
-	put_at(p, Vector3(at.x, 0.12, at.y))
-	go(p, pts, 1)
-	p.hidden = true          # they appear at the door one after the other
+	go(p, pts, steps.size())
+	if steps.is_empty(): return
+	p.porch = steps.size()
+	put_at(p, xyz(pts[0]))
+	p.hidden = true          # they get up inside the bus one after the other
 	p.show = 0
-	p.skip = 0.5 + wait
+	p.skip = 0.3 + wait
 
 func line_up(t: Tourism.Tourist) -> void:
 	if not t.body: return
 	t.body.state = "queue"
 	t.body.slot = -1
 
-func _last(h: Place) -> int: return mini(h.slots.size(), Game.tourism.max_queue(h.id)) - 1
+## The place in line somebody is at or has just walked past; one more than there are while they are still at its open end.
+func _line_at(p: Person) -> int: return p.place.slots.size() if p.slot < 0 else p.slot + p.path.size() - p.leg
+
+## The way along the line from there to place n, never across the ropes.
+func _up_line(p: Person, n: int) -> PackedVector4Array:
+	var pts := PackedVector4Array()
+	for k in range(_line_at(p) - 1, n - 1, -1): pts.append(Vector4(p.place.slots[k].x, 0.15, p.place.slots[k].y, 0))
+	return pts
 
 ## The ticket is sold, or there is none to buy: on to a good view.
 func go_in(t: Tourism.Tourist) -> void:
@@ -370,10 +400,12 @@ func go_in(t: Tourism.Tourist) -> void:
 	if not p: return
 	var h: Place = places[t.goal]
 	p.place = h
+	var pts := _up_line(p, 0) if p.state == "queue" and p.slot >= 0 else PackedVector4Array()
 	p.slot = -1
 	p.state = "enter"
 	p.spot = choose(h)
-	go(p, points(map(h).enter[p.spot]))
+	pts.append_array(points(map(h).enter[p.spot]))
+	go(p, pts)
 
 func go_out(t: Tourism.Tourist) -> void:
 	var p: Person = t.body
@@ -427,21 +459,21 @@ func _skip_ahead(p: Person, part: float) -> void:
 		p.sway = maxi(p.sway, n)
 		_sway(p)
 	var loose := p.sway < STRAIGHT
+	var porch := maxi(0, p.porch - n)
 	put_at(p, xyz(p.path[n]))
-	go(p, p.path.slice(n), 0 if loose else STRAIGHT)
+	go(p, p.path.slice(n), porch if loose else STRAIGHT)
+	p.porch = porch
 
-## Everybody moves up; whoever is new walks along the ropes to the end of the line.
+## Everybody moves up; whoever is new comes in at the open end and walks all along the ropes to the last one waiting.
 func _run_line(h: Place) -> void:
 	var line: Array = Game.tourism.spots[h.id].queue
 	for n in line.size():
 		var t: Tourism.Tourist = line[n]
 		var p: Person = t.body
 		if not p or p.slot == n: continue
-		var from := p.slot - 1 if p.slot >= 0 else _last(h)
+		var pts := _up_line(p, n)
 		p.slot = n
 		t.ready = false
-		var pts := PackedVector4Array()
-		for k in range(maxi(from, n), n - 1, -1): pts.append(Vector4(h.slots[mini(k, h.slots.size() - 1)].x, 0.15, h.slots[mini(k, h.slots.size() - 1)].y, 0))
 		go(p, pts)
 
 func _turn_in_line(p: Person) -> void:
@@ -740,22 +772,30 @@ func _think(p: Person, t: float, dt: float) -> void:
 			p.t -= dt
 			if p.t < 0:                       # no bus for so long: on foot, then
 				p.stop.waiting.erase(p)
-				var at := p.stop.stand
 				p.next = p.stop
 				p.stop = null
-				from_bus(p, at, 0)
+				from_bus(p, PackedVector4Array())
 		"ride":
 			p.t -= dt
 			if p.t < -50:                     # the bus is stuck somewhere: they get off and walk the rest
 				p.next.riders.erase(p)
-				from_bus(p, p.next.stand, 0)
+				from_bus(p, PackedVector4Array([Vector4(p.next.stand.x, 0.12, p.next.stand.y, 0)]))
+		"board":
+			p.t -= dt
+			if p.t > 0: p.moving = false      # after those in front, and after whoever gets off
+			elif step(p, dt): _there(p)
 		_:
 			if step(p, dt): _there(p)
 
 ## The end of the way.
 func _there(p: Person) -> void:
 	match p.state:
-		"walk", "leave": Game.tourism.arrived(p.trip)
+		"walk": Game.tourism.arrived(p.trip)
+		"leave": if not _walk_in(p): Game.tourism.arrived(p.trip)
+		"go_home":
+			p.show = 0                        # indoors: nothing is left to fade away
+			p.hidden = true
+			Game.tourism.arrived(p.trip)
 		"queue":
 			if p.slot >= 0 and not p.trip.ready:
 				_turn_in_line(p)
