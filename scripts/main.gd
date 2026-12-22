@@ -5,6 +5,7 @@ const SUN := Vector3(-0.46, 1, 0.62)
 const DUST := ["#fff3dc", "#e9cfa2", "#d9bf92"]
 const CONFETTI := ["#d92f36", "#ffc629", "#ffffff", "#7d2f86", "#35b89a", "#ff6fa3"]
 const TILT := 0.74
+const NEAREST := 34.0    # closer than this the camera would cut into roofs
 var tilt := TILT      # flatter from far away where there are mountains to see
 
 class Site:
@@ -48,6 +49,7 @@ var jets := []
 var flames := []
 var clock := 0.0
 var save_in := 5.0
+var slope := {"wild": [], "open": [], "first": [], "full": []}   # the mountainside of the ski slope: one shape, wooded, then with patches of snow, then white
 # camera: where it looks, how far away, turned how far; t... = where it is going
 var cam := {"x": 20.0, "z": -20.0, "dist": 96.0, "az": PI / 4, "lift": 0.0, "side": 0.0}
 var aim := {"x": 18.0, "z": -21.0, "dist": 68.0, "az": PI / 4, "lift": 0.0, "side": 0.0}
@@ -138,8 +140,9 @@ func mesh(model: String, parent: Node3D = self, cast := true, material: Material
 
 ## A MultiMesh per square of the map, so the squares out of sight are not drawn (Godot culls whole MultiMeshes).
 const TILE := 64.0
-func _tiled(m: Mesh, xforms: Array, extra: Array, material: Material, cast: bool) -> void:
+func _tiled(m: Mesh, xforms: Array, extra: Array, material: Material, cast: bool) -> Array:
 	var cells := {}
+	var made := []
 	for i in xforms.size():
 		var k := Vector2i(floori(xforms[i].origin.x / TILE), floori(xforms[i].origin.z / TILE))
 		if not cells.has(k): cells[k] = []
@@ -162,6 +165,8 @@ func _tiled(m: Mesh, xforms: Array, extra: Array, material: Material, cast: bool
 		node.material_override = material
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
+		made.append(node)
+	return made
 
 func _build_town() -> void:
 	# The still city in squares (tools/tile_models.gd): only what the camera or the sun can see is drawn.
@@ -176,6 +181,10 @@ func _build_town() -> void:
 	# Around the centre lies the rest of the city: simple houses that dissolve into the haze (see tools/outskirts.py).
 	RenderingServer.global_shader_parameter_set("g_edge", load("res://textures/%s_edge.png" % Game.city))
 	mesh("around_ground", self, false)
+	if Game.data.has("slope"):
+		slope.wild.append(mesh("slope_wild", self, false))
+		slope.first.append(mesh("slope_first", self, false))
+		slope.full.append(mesh("slope_open", self, false))
 	var tinted := ShaderMaterial.new()
 	tinted.shader = preload("res://shaders/tinted.gdshader")
 	var roofs: Array = Game.data.around.roofs.map(func(c): return Color(c).srgb_to_linear())
@@ -204,7 +213,8 @@ func _build_town() -> void:
 		for i in q.at.size() / 16:
 			var a: Array = q.at.slice(i * 16, i * 16 + 16)
 			xforms.append(Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10])), Vector3(a[12], a[13], a[14])))
-		_tiled(Game.res(q.name), xforms, [], leafy, true)
+		var made := _tiled(Game.res(q.name), xforms, [], mat if q.name.begins_with("around_low") else leafy, not q.name.begins_with("around_low"))   # grass and flowers throw no shadow
+		if q.has("when"): slope[q.when].append_array(made)
 	for i in Game.data.clouds.size(): clouds.append(mesh("cloud%d" % i, self, false))
 	for i in 9: birds.append(mesh("bird", self, false))
 	for id in Game.data.sites:
@@ -238,6 +248,11 @@ func refresh(id: String) -> bool:
 	v.look = s
 	v.body.mesh = Game.res("%s_%d" % [id, s])
 	extras.set_spin(id, v.node, v.s.stages[s], s)
+	if id == Game.data.get("slope", ""):   # a wild, wooded mountainside until the first run opens
+		for n: Node3D in slope.wild: n.visible = s == 0
+		for n: Node3D in slope.open: n.visible = s > 0
+		for n: Node3D in slope.first: n.visible = s == 1
+		for n: Node3D in slope.full: n.visible = s > 1
 	v.carpet.visible = s > 0 and Game.has_queue(id)   # no queue, no red carpet
 	_collect_jets()
 	return true
@@ -445,7 +460,7 @@ func limit() -> void:
 	for id in Game.data.sites: west = minf(west, Game.site(id).get("view", {}).get("x", west + 14) - 14)   # a sight up in the mountains
 	aim.x = clampf(aim.x, west, m.x + m.a - 8)
 	aim.z = clampf(aim.z, m.z - m.b + 6, m.z + m.b - 6)
-	aim.dist = clampf(aim.dist, 26, maxf(225, m.a * 2.3))
+	aim.dist = clampf(aim.dist, NEAREST, maxf(225, m.a * 2.3))
 
 func focus(id: String) -> void:
 	var v: Site = sites[id]
@@ -462,14 +477,31 @@ func focus(id: String) -> void:
 
 func fov() -> float: return deg_to_rad(34 if tall() else 28)
 
+## Would the camera, or the way from it to what it looks at, be inside a mountain or a roof?
+func _blocked(t: float) -> bool:
+	var r: Dictionary = Game.data.relief
+	var n := int(r.n)
+	for i in 7:
+		var s := 0.4 + i * 0.1
+		var far: float = (cos(t) * s + cam.lift) * cam.dist
+		var x := clampi(floori((cam.x + sin(cam.az) * far - r.at) / r.S), 0, n - 1)
+		var z := clampi(floori((cam.z + cos(cam.az) * far - r.at) / r.S), 0, n - 1)
+		var y: float = sin(t) * s * cam.dist
+		if y < r.land[z * n + x] + (3.0 + (1 - s) * cam.dist * 0.38 if s > 0.55 else 0.0): return true
+		if i == 6 and y < r.tops[z * n + x] + cam.dist * 0.15 + 1.5: return true
+	return false
+
 func _place_camera(dt: float) -> void:
 	for k in cam: cam[k] += (aim[k] - cam[k]) * (1 - exp(-dt * 7))
-	tilt = TILT - (0.13 * smoothstep(80, 200, cam.dist) if Game.data.get("valley", false) else 0.0)
+	var want := TILT - (0.13 * smoothstep(80, 200, cam.dist) if Game.data.get("valley", false) else 0.0)
+	if Game.data.has("relief") and not globe.on:   # look down more steeply where the camera would sink into the mountains
+		while want < 1.36 and _blocked(want): want += 0.04
+	tilt += (want - tilt) * (1 - exp(-dt * (9 if want > tilt else 3)))
 	var out := Vector3(sin(cam.az), 0, cos(cam.az))
 	var mid: Vector3 = Vector3(cam.x, 0, cam.z) + out * cam.lift * cam.dist
 	eye.look_at_from_position(mid + out * cos(tilt) * cam.dist + Vector3.UP * sin(tilt) * cam.dist, mid + Vector3.UP)
 	# Depth has limited precision: start it as far out as the zoom allows, or distant surfaces flicker into each other.
-	eye.near = maxf(5, cam.dist * 0.2)
+	eye.near = cam.dist * lerpf(0.14, 0.2, smoothstep(40, 90, cam.dist))
 	eye.size = 2 * eye.near * tan(fov() / 2)
 	# Slide the picture sideways so an open side panel never covers the attraction.
 	eye.frustum_offset = Vector2(cam.side / size().y * eye.size, 0)
@@ -725,6 +757,9 @@ func _read_args() -> void:
 	Game.day = float(shot.get("hour", "12")) * 30
 	preview = int(shot.get("look", "0"))
 	mood.force = float(shot.get("snow", "0"))
+	Game.year = float(shot.get("season", "1")) + 0.5
+	if shot.has("lang"): Game.w.lang = shot.lang
+	mood.tryst = shot.has("pair")
 	extras.refresh()
 	Game.coins = 1234567
 	if shot.has("transit"):

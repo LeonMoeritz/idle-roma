@@ -106,8 +106,8 @@ function buildWorld(scene) {
   /* ---- river: long strips along the current, with loose ripples instead of tiles ---- */
   const w = new Kit(9); w.ao = false; w.glow = 0.18; w.jitter = 0;
   const W = T.water || ['#2dabdc', '#33b6e6', C.water, C.waterLight, '#c8f1fc'], strip = [W[0], W[1], W[2], W[2], W[1], W[0]], zr = []; for (let z = -310; z <= 310; z += Math.abs(z) < 72 ? 1.5 : 4) zr.push(z);
-  for (let i = 0; i < zr.length - 1; i++) for (let j = 0; j < 6; j++) { const f = (q) => (q / 3 - 1) * RIVER_HALF, a = zr[i], b = zr[i + 1]; w.quad([riverX(a) + f(j), WATER_Y, a], [riverX(b) + f(j), WATER_Y, b], [riverX(b) + f(j + 1), WATER_Y, b], [riverX(a) + f(j + 1), WATER_Y, a], strip[j], () => -0.05); }
-  for (let i = 0; i < 260; i++) { const z = (R() - 0.5) * (i < 120 ? 128 : 340), o = (R() - 0.5) * RIVER_HALF * 1.65, l = 0.5 + R() * 0.9, h = 0.07 + R() * 0.09, P = (q, s) => [riverX(z + q) + o + s, WATER_Y + 0.12, z + q]; w.quad(P(-l, 0), P(0, h), P(l, 0), P(0, -h), i % 3 ? W[3] : W[4], () => -0.05); }
+  for (let i = 0; i < zr.length - 1; i++) for (let j = 0; j < 6; j++) { const f = (q) => (q / 3 - 1) * RIVER_HALF, a = zr[i], b = zr[i + 1]; w.quad([riverX(a) + f(j), WATER_Y, a], [riverX(b) + f(j), WATER_Y, b], [riverX(b) + f(j + 1), WATER_Y, b], [riverX(a) + f(j + 1), WATER_Y, a], STREAM && j > 3 && Math.abs((a + b) / 2 - STREAM.at(-1)[1]) < STREAM.at(-1)[2] + (j === 4 ? 1.6 : 0) ? W[2] : strip[j], () => -0.05); }
+  if (!T.rapids) for (let i = 0; i < 260; i++) { const z = (R() - 0.5) * (i < 120 ? 128 : 340), o = (R() - 0.5) * RIVER_HALF * 1.65, l = 0.5 + R() * 0.9, h = 0.07 + R() * 0.09, P = (q, s) => [riverX(z + q) + o + s, WATER_Y + 0.12, z + q]; w.quad(P(-l, 0), P(0, h), P(l, 0), P(0, -h), i % 3 ? W[3] : W[4], () => -0.05); }
   if (T.rapids) T.rapids(w, W);
   if (STREAM) buildStream(w, W, R);
   scene.add(w.mesh({ cast: false }));
@@ -137,7 +137,7 @@ function buildWorld(scene) {
     for (const a of [0.9, 2.2, 3.9]) k.bench(px + Math.cos(a) * 7.4, pz + Math.sin(a) * 5.4, Math.atan2(-Math.cos(a), -Math.sin(a)), 0);
   }
   if (STREAM) streamBanks(k, T);
-  if (T.dress) T.dress(k, { free, markDisc, markBox, R, veils });
+  const dressFrom = k.pos.length; if (T.dress) T.dress(k, { free, markDisc, markBox, R, veils });
 
   /* Keep room for food carts by the queues and cafe tables along the streets. */
   const carts = [], cafes = [], homes = [], extraKits = [], transit = []; let houses = 0;
@@ -165,9 +165,9 @@ function buildWorld(scene) {
   /* a cafe whose posts, lights or umbrella would stand in a house (a wall, an awning, the eaves) is left out; the houses stay as they are */
   const housePos = [[k.pos, housesFrom, k.pos.length], ...houseKits.map((q) => [q.pos, 0, q.pos.length])];
   /* sample each house triangle near the cafe and see whether a point lands inside the cafe's space (2.5 m square, from knee to umbrella height) */
-  const cafeHit = ([x, z]) => {
-    const r = 1.25, inCafe = (px, py, pz) => Math.abs(px - x) < r && Math.abs(pz - z) < r && py > 0.35 && py < 2.85;
-    for (const [P, from, to] of housePos) for (let i = from; i < to; i += 9) {
+  const cafeHit = ([x, z], r = 1.25, low = 0.35, high = 2.85, from0 = null) => {
+    const inCafe = (px, py, pz) => Math.abs(px - x) < r && Math.abs(pz - z) < r && py > low && py < high;
+    for (const [P, from, to] of from0 === null ? housePos : [[k.pos, from0, housesFrom], ...housePos]) for (let i = from; i < to; i += 9) {
       if (Math.max(P[i], P[i + 3], P[i + 6]) < x - r || Math.min(P[i], P[i + 3], P[i + 6]) > x + r || Math.max(P[i + 2], P[i + 5], P[i + 8]) < z - r || Math.min(P[i + 2], P[i + 5], P[i + 8]) > z + r) continue;
       for (let u = 0; u <= 8; u++) for (let v = 0; v <= 8 - u; v++) { const a = u / 8, b = v / 8, c = 1 - a - b; if (inCafe(P[i] * a + P[i + 3] * b + P[i + 6] * c, P[i + 1] * a + P[i + 4] * b + P[i + 7] * c, P[i + 2] * a + P[i + 5] * b + P[i + 8] * c)) return true; }
     }
@@ -180,6 +180,13 @@ function buildWorld(scene) {
 
   /* street lamps stand clear of the trees; they are there from the first day and light up at dusk */
   const lamps = []; for (const e of town) if (!e.bridge) for (let i = 5, s = 1; i < e.pts.length - 4; i += 9, s = -s) { const p = e.pts[i], x = p[0] + p[2] * 3.3 * s, z = p[1] + p[3] * 3.3 * s; if (!LANDMARKS.some((l) => { const [a, b] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); return Math.hypot(a - x, b - z) < 3.4; }) && !atDoor(x, z) && !inStream(x, z, 0.7) && Streets.nearest(x, z).d > 2.7 && !nearLight(x, z) && !stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.6) && !cafes.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.6)) lamps.push([x, z]); }
+
+  /* a lamp under the eaves of a house moves along the pavement, or a little towards the road; without room there is none */
+  for (let i = lamps.length - 1; i >= 0; i--) {
+    const hit = (q) => cafeHit(q, 0.42, 1, 3.7, dressFrom), p = lamps[i]; if (!hit(p)) continue; const n = Streets.nearest(p[0], p[1]), l = Math.hypot(n.x - p[0], n.z - p[1]) || 1, a = (n.x - p[0]) / l, b = (n.z - p[1]) / l;
+    const better = [[0, 0.45], [1.5, 0], [-1.5, 0], [2.6, 0.2], [-2.6, 0.2], [3.8, 0.3], [-3.8, 0.3]].map(([s, c]) => [p[0] + a * c - b * s, p[1] + b * c + a * s]).find((q) => { const d = Streets.nearest(q[0], q[1]).d; return d > 2.7 && d < 3.7 && !hit(q) && !atDoor(q[0], q[1]) && !inStream(q[0], q[1], 0.7) && !nearLight(q[0], q[1]) && !stops.some((c) => Math.hypot(c.x - q[0], c.z - q[1]) < 2.6); });
+    if (better) lamps[i] = better; else lamps.splice(i, 1);
+  }
 
   /* trees fill whatever is left, kept low where they would hide an attraction from the camera */
   for (let i = 0; i < 1500 * area; i++) { const x = MAP.x + (R() - 0.5) * 2 * MAP.a, z = (R() - 0.5) * 2 * MAP.b, q = R(), s = 0.75 + R() * 0.45; if (!free(x, z, 1.8, 1.8)) continue; if (veils(x, z, 6)) { if (q < 0.5) { k.bush(x, z, s * 1.1, 0.02, q < 0.12 ? C.pink : null); markDisc(x, z, 1.7); } continue; } T.tree(k, x, z, q, s); markDisc(x, z, 1.4); }
@@ -247,12 +254,16 @@ function streamPlan() {
   return { side, cells: side.slice(0, -1).map((p, i) => [p[0], p[1], side[i + 1][1], side[i + 1][0]]) };
 }
 function buildStream(w, W, R) {
-  const { side } = streamPlan(), mid = (a, b, t) => a + (b - a) * t;
-  for (let i = 0; i < STREAM.length - 1; i++) {
-    const n = Math.max(1, Math.round(Math.hypot(STREAM[i + 1][0] - STREAM[i][0], STREAM[i + 1][1] - STREAM[i][1]) / 0.8)), P = (u, v) => { const a = side[i], b = side[i + 1], x = [0, 1].map((k) => mid(mid(a[0][k], b[0][k], u), mid(a[1][k], b[1][k], u), v)); return [x[0], mid(STREAM[i][3], STREAM[i + 1][3], u), x[1]]; }, fast = (STREAM[i][3] - STREAM[i + 1][3]) > 0.09;
-    for (let j = 0; j < n; j++) for (let q = 0; q < 4; q++) w.quad(P(j / n, q / 4), P(j / n, (q + 1) / 4), P((j + 1) / n, (q + 1) / 4), P((j + 1) / n, q / 4), fast ? '#ffffff' : q === 0 || q === 3 ? W[2] : W[3], () => -0.05);
-    /* loose ripples along the current, no pattern */
-    for (let j = 0; j < n * 3; j++) { const u = R(), v = 0.12 + R() * 0.76, l = 0.3 + R() * 0.3, h = 0.03 + R() * 0.03, A = P(Math.max(0, u - l / n), v), B = P(Math.min(1, u + l / n), v), L = P(u, v - h), Q = P(u, v + h); for (const p of [A, B, L, Q]) p[1] += 0.05; w.quad(A, L, B, Q, j % 3 ? '#ffffff' : W[4], () => -0.05); }
+  const { side } = streamPlan(), mid = (a, b, t) => a + (b - a) * t, last = STREAM.length - 1, hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), blend = (a, b, t) => { const p = hex(a), q = hex(b); return '#' + p.map((v, i) => Math.round(mid(v, q[i], t)).toString(16).padStart(2, '0')).join(''); };
+  for (let i = 0; i < last; i++) {
+    const n = Math.max(1, Math.round(Math.hypot(STREAM[i + 1][0] - STREAM[i][0], STREAM[i + 1][1] - STREAM[i][1]) / 0.8)), P = (u, v) => { const a = side[i], b = side[i + 1], x = [0, 1].map((k) => mid(mid(a[0][k], b[0][k], u), mid(a[1][k], b[1][k], u), v)); return [x[0], mid(STREAM[i][3], STREAM[i + 1][3], u), x[1]]; };
+    /* light below the falls, the colour of the river where it runs into it; a little deeper in the middle */
+    for (let j = 0; j < n; j++) for (let q = 0; q < 4; q++) { const f = clamp01(((i + (j + 0.5) / n) / last - 0.15) / 0.7), c = blend(blend(W[2], W[3], 0.55), W[2], f * f * (3 - 2 * f)); w.quad(P(j / n, q / 4), P(j / n, (q + 1) / 4), P((j + 1) / n, (q + 1) / 4), P((j + 1) / n, q / 4), q === 0 || q === 3 ? c : blend(c, W[2], 0.35), () => -0.05); }
+    /* a few thin streaks along the current */
+    for (let j = 0; j < Math.max(1, Math.round(n * 0.9)); j++) {
+      const l = 0.35 + R() * 0.4, u0 = R() * Math.max(0.05, 1 - l / n), v0 = 0.2 + R() * 0.6, h = 0.012 + R() * 0.012, S = (e, o) => { const t = e / 4, p = P(Math.min(1, u0 + t * 2 * l / n), v0 + Math.sin(t * 4 + j) * 0.02 + o * h * Math.sin(Math.PI * Math.min(0.96, t + 0.04))); p[1] += 0.05; return p; };
+      for (let e = 0; e < 4; e++) w.quad(S(e, -1), S(e, 1), S(e + 1, 1), S(e + 1, -1), i < last / 2 ? '#d8f5f1' : W[3], () => -0.05);
+    }
   }
 }
 function streamBanks(k, T) {
@@ -260,5 +271,5 @@ function streamBanks(k, T) {
   for (let i = 0; i < side.length - 1; i++) for (const s of [0, 1]) { const P0 = side[i][s], Q0 = side[i + 1][s], n = 8; for (let j = 0; j < n; j++) { const [A, B] = [j / n, (j + 1) / n].map((t) => [0, 1].map((q) => P0[q] + (Q0[q] - P0[q]) * t)); if (Math.abs((A[0] + B[0]) / 2 - riverX((A[1] + B[1]) / 2)) < RIVER_HALF) continue; k.quad([A[0], 0.02, A[1]], [B[0], 0.02, B[1]], [B[0], -1.5, B[1]], [A[0], -1.5, A[1]], T.bank); k.quad([B[0], 0.02, B[1]], [A[0], 0.02, A[1]], [A[0], -1.5, A[1]], [B[0], -1.5, B[1]], T.bank); } }
   k.ao = ao;
   /* boulders along both sides, a few of them in the water */
-  for (let i = 0; i < side.length - 1; i++) for (const s of [0, 1]) { const A = side[i][s], B = side[i + 1][s], l = Math.hypot(B[0] - A[0], B[1] - A[1]); for (let d = 0.3; d < l; d += 0.85) { const x = A[0] + (B[0] - A[0]) * d / l, z = A[1] + (B[1] - A[1]) * d / l; if (Streets.nearest(x, z).d < 3.9 || Math.abs(x - riverX(z)) < RIVER_HALF + 0.5) continue; k.ball(x, 0.02, z, 0.34 + k.rand() * 0.24, T.rocks[Math.floor(k.rand() * T.rocks.length)], { detail: 0, sy: 0.75, ry: k.rand() * 6 }); } }
+  for (let i = 0; i < side.length - 1; i++) for (const s of [0, 1]) { const A = side[i][s], B = side[i + 1][s], l = Math.hypot(B[0] - A[0], B[1] - A[1]); for (let d = 0.2; d < l; d += 0.45 + k.rand() * 1.1) { const o = (k.rand() - 0.35) * 0.5 / l * (s ? -1 : 1), x = A[0] + (B[0] - A[0]) * d / l + (B[1] - A[1]) * o, z = A[1] + (B[1] - A[1]) * d / l - (B[0] - A[0]) * o; if (Streets.nearest(x, z).d < 3.9 || Math.abs(x - riverX(z)) < RIVER_HALF + 0.5) continue; k.ball(x, -0.05, z, 0.2 + k.rand() * k.rand() * 0.62, T.rocks[Math.floor(k.rand() * T.rocks.length)], { detail: 0, sy: 0.75, ry: k.rand() * 6 }); } }
 }
