@@ -47,6 +47,26 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - `scripts/buses.gd` knows the stops and passengers, `scripts/signals.gd` the phases; `traffic.gd` and `people.gd` ask them. Both are ordinary city projects (`bus`, `signals`) without levels.
 - Checks: `buy=signals,bus` pays for projects, `bus=1` looks at a bus, `off=bus,signals` leaves them out with `look=5`, `where=1` prints every touch between car and person.
 
+### Rules of the road (scripts/traffic.gd)
+They follow the German road traffic regulations (StVO); please add no rules of our own.
+- Keep right, keep your distance. Junctions without lights: right before left (§ 8). Turning left: oncoming traffic first (§ 9). `_find_right_of_way()` works out once which turn gives way to which, `_right_of_way()` finds the car to wait for.
+- Roundabout: whoever is in it goes first (§ 8.1a). It is never filled beyond `circles[].cars`, so its exits stay reachable.
+- Lights (§ 37): nobody passes a red one. Who had to wait for oncoming traffic clears the junction at yellow. Two junctions with a street shorter than a bus between them share one control (`Signals.couple`), or a bus would never get two greens.
+- Traffic jam (§ 11): a junction is entered only if there is a place behind it. If everybody waits for somebody else they come to an agreement: `_untie()` finds streets that wait for each other in a ring and lets all of them move up, and at a crawl one car is let in.
+- Two streets into a full one take turns like a zip (§ 7.4, `fed_by`).
+- Crossings (§ 26): people first; if the stream of people does not end they leave a gap after a while (`let_go`). Level crossing (§ 19): never stop on the rails.
+- `may_enter()` notes why a car has to wait (`why`) and for whom (`by`).
+- Way finding (`_cost`): full streets feel longer. A car in front of a full street looks for another way after `PATIENCE` seconds (`_detour`); one that finds no gap does so later.
+- Streets that wait for each other in a ring would never move again: `_untie()` finds such rings once a second and lets all of them go at once.
+- At most `FULL` of all lanes are covered with cars, the others wait outside the city. With more, fewer arrive (tried: 0.4, 0.32, 0.25).
+- Nobody vanishes from a jam any more; `LOST` (5 minutes without moving) is only a safety net and counted in `gave_up`.
+- Check in the test city, as a copy of every city in turn: `city=test of=paris run=400` prints how many arrived, gave up and waited how long. "gave up" has to be 0.
+
+### Test city
+- A pin on the globe, `Game.TEST`: Rome's models and data with everything built, always the busiest hour, `RUSH` times the cars and up to `RUSH_PEOPLE` people. Top left it shows cars, arrivals, stuck cars and people.
+- It is not in the save, and gems and parties earned there are taken back on leaving (`kept`). To take it out of the game, remove `_add_test_city()`.
+- `Game.files()` is the city whose files are used: `res://models/<files>/`, `data/<files>.json`. Pictures of it: `city=test run=60`. New rules for traffic and people are tried out here first.
+
 ## Drawing less (performance)
 - The still city is drawn from `models/<city>/town.scn`: one mesh per 32 m tile and shadow setting, so Godot leaves out what the camera and the sun cannot see. Trees and the houses around the centre are MultiMeshes per 64 m square for the same reason (main.gd `_tiled`).
 - The camera's far plane ends where the haze is complete (`cam.dist + 360`): past it everything has the haze's colour anyway.

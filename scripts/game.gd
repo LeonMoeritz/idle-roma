@@ -39,6 +39,11 @@ const EXTRA_TRANSIT := [
 const FOUNTAINS := ["trevi"]
 ## Attractions with no waiting line or red carpet (visitors walk straight in).
 const NO_QUEUE := ["trevi", "steps"]
+## A city for testing: Rome (or any other: "city=test of=paris") with everything built, always the busiest hour, RUSH times the cars and RUSH_PEOPLE people.
+## Nothing that happens there is saved or counts anywhere else.
+const TEST := "test"
+const RUSH := 5
+const RUSH_PEOPLE := 900
 const POT_SECONDS := 600.0
 const UNITS := ["", "K", "M", "B", "T", "aa", "ab", "ac", "ad", "ae", "af", "ag", "ah", "ai", "aj", "ak"]
 
@@ -79,14 +84,28 @@ func _ready() -> void:
 	world = _json("res://data/world.json")
 	cities = _json("res://data/cities.json")
 	if FileAccess.file_exists("res://data/de.json"): de = _json("res://data/de.json")
+	_add_test_city()
 	_load()
+
+func _add_test_city(of := "rome") -> void:
+	cities[TEST] = cities[of].duplicate(true)
+	cities[TEST].merge({"id": TEST, "of": of, "stars": 999, "lat": 17.0, "lon": 4.0, "pin": [17.0, 4.0], "name": "Test city", "tagline": "Everybody at once",
+		"text": "Rome at full load: five times the cars, crowds everywhere, everything built. Nothing here counts."}, true)
+	if de.get("cities", {}).has(of):
+		var q: Dictionary = de.cities[of].duplicate(true)
+		q.merge({"name": "Teststadt", "tagline": "Alle auf einmal", "text": "Rom unter Volllast: fünfmal so viele Autos, überall Gedränge, alles gebaut. Nichts davon zählt."}, true)
+		de.cities[TEST] = q
+
+func testing() -> bool: return city == TEST
+## The city whose models, pictures and data are used.
+func files(c := city) -> String: return cities[c].get("of", c)
 
 func _json(path: String) -> Dictionary: return JSON.parse_string(FileAccess.get_file_as_string(path))
 func now() -> float: return Time.get_unix_time_from_system()
 func site(id: String) -> Dictionary: return data.sites[id]
 ## A model of the city on screen.
-func res(name: String) -> Resource: return load("res://models/%s/%s.res" % [city, name])
-func has_res(name: String) -> bool: return ResourceLoader.exists("res://models/%s/%s.res" % [city, name])
+func res(name: String) -> Resource: return load("res://models/%s/%s.res" % [files(), name])
+func has_res(name: String) -> bool: return ResourceLoader.exists("res://models/%s/%s.res" % [files(), name])
 func meta(c := city) -> Dictionary: return cities[c]
 
 # ---- saving ----
@@ -100,14 +119,14 @@ func _load() -> void:
 		d = {"v": 2, "city": "rome", "gems": d.get("gems", 15), "day": d.get("day", w.day), "seen": true, "cities": {"rome": {"coins": d.get("coins", 20.0), "levels": d.get("levels", {}), "guides": d.get("guides", {}), "last": d.get("last", now())}}}
 	if d is Dictionary and d.get("v") == 2: w.merge(d, true)
 	if w.get("lang", "en") not in ["en", "de"]: w.lang = "en"
-	if not cities.has(w.city): w.city = "rome"
+	if not cities.has(w.city) or w.city == TEST: w.city = "rome"
 	enter(w.city)
 
 func save() -> void:
 	if not saving: return
 	s.last = now()
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify(w))
+	if f: f.store_string(JSON.stringify(w.merged(kept, true) if testing() else w))
 
 ## The waterfall is open from the start, without a star. It used to be a sight with tickets: its levels go to the
 ## first sight now, its stars stay.
@@ -121,6 +140,7 @@ func _free_falls() -> void:
 	if int(s.transit.get("falls", 0)) < 1: s.transit.falls = 1 + (stars_of(l) if l else 0)
 
 func reset() -> void:
+	kept = {}
 	w = fresh_world()
 	enter("rome")
 	save()
@@ -128,15 +148,21 @@ func reset() -> void:
 ## Make a city the one on screen. It is created on the first visit; after that it pays out for the time away.
 func enter(c: String, travelling := false) -> void:
 	if not s.is_empty(): s.last = now()
+	if testing(): w.merge(kept, true)   # gems and parties are as they were before
 	city = c
-	w.city = c
 	data = world.duplicate()
-	data.merge(_json("res://data/%s.json" % c), true)
+	data.merge(_json("res://data/%s.json" % files(c)), true)
 	sites.assign(meta(c).order)
 	var fresh := fresh_city(c)
-	fresh.merge(w.cities.get(c, {}), true)
+	if c == TEST:
+		kept = {"gems": w.gems, "festa": w.festa}
+		_fill(fresh)
+		for k in data.traffic.counts: if k != "vespa": data.traffic.counts[k] *= RUSH
+	else:
+		w.city = c
+		fresh.merge(w.cities.get(c, {}), true)
+		w.cities[c] = fresh
 	s = fresh
-	w.cities[c] = s
 	for k in ["levels", "guides", "transit"]:
 		for id in s[k]: s[k][id] = int(s[k][id])
 	if int(s.transit.get("parking", 0)) < 1: s.transit.parking = 1
@@ -147,6 +173,16 @@ func enter(c: String, travelling := false) -> void:
 	away = 0
 	_welcome_back(travelling)
 	entered.emit(c)
+
+## Everything built, for the test city.
+var kept := {}                     # what the test city must not change
+func _fill(q: Dictionary) -> void:
+	for id in sites:
+		q.levels[id] = 100
+		q.guides[id] = 1
+	for p in data.city.projects: q.projects[p.id] = 1
+	for t in data.get("transit", []): q.transit[t.id] = TRANSIT_MAX
+	for i in data.city.goals.size(): q.quests[str(i)] = 1
 
 func travel(c: String) -> void:
 	if c == city or not is_open_city(c): return
@@ -167,20 +203,22 @@ func _welcome_back(travelling: bool) -> void:
 		away_for = gap
 
 # ---- the world: each stage an attraction reaches is a star; stars open cities and raise income in the others ----
+func _saved(c: String) -> Dictionary: return s if c == city else w.cities.get(c, {})
 func stars_in(c: String) -> int:
-	if not w.cities.has(c): return 0
+	var q := _saved(c)
+	if q.is_empty(): return 0
 	var n := 0
-	for id in meta(c).order: n += stars_of(int(w.cities[c].levels.get(id, 0)))
+	for id in meta(c).order: n += stars_of(int(q.levels.get(id, 0)))
 	return n
 func stars() -> int:
 	var n := 0
-	for c in cities: n += stars_in(c)
+	for c in cities: if c != TEST: n += stars_in(c)
 	return n
-func is_open_city(c: String) -> bool: return w.openAll or w.cities.has(c) or stars() >= meta(c).stars
-func fame(c := city) -> float: return 1 + world.starBonus * (stars() - stars_in(c))
+func is_open_city(c: String) -> bool: return w.openAll or c == TEST or w.cities.has(c) or stars() >= meta(c).stars
+func fame(c := city) -> float: return 1 + world.starBonus * (stars() - (0 if c == TEST else stars_in(c)))
 func transport_interest(c := city) -> float:
-	if not w.cities.has(c): return 0.0
-	var q: Dictionary = w.cities[c]
+	var q := _saved(c)
+	if q.is_empty(): return 0.0
 	var tr: Dictionary = q.get("transit", {})
 	var n := 0
 	for id in tr:
@@ -197,10 +235,10 @@ func interest_parts(c := city) -> Dictionary:
 	return {"base": BASE_INTEREST, "stars_count": st, "stars": from_stars, "transport": from_transport, "total": total}
 func interest(c := city) -> float: return interest_parts(c).total
 ## Scales the overall number of tourists across sights and queues from public interest.
-func demand_scale(c := city) -> float: return clampf(interest(c) / 100.0, 0.35, 1.5)
+func demand_scale(c := city) -> float: return 1.5 if c == TEST else clampf(interest(c) / 100.0, 0.35, 1.5)
 func income_in(c: String) -> float:
-	if not w.cities.has(c): return 0
-	var q: Dictionary = w.cities[c]
+	var q := _saved(c)
+	if q.is_empty(): return 0
 	var m := fame(c) * transit_mult(c)
 	for p in meta(c).projects:
 		if q.get("projects", {}).has(p.id): m *= p.mult
@@ -211,8 +249,7 @@ func income_in(c: String) -> float:
 		if l: t += x.income * l * level_mult(l) * m * day_share(x) / (x.time / (2.0 if q.get("guides", {}).has(id) and not is_fountain(id) and not sells(id) else 1.0))
 	return t
 func efficiency(c := city) -> float:
-	if not w.cities.has(c): return 0.75
-	return float(w.cities[c].get("stats", {}).get("eff", 0.75))
+	return float(_saved(c).get("stats", {}).get("eff", 0.75))
 func income_now() -> float: return tourism.rate_now
 func waiting_in(c: String) -> float:
 	if not w.cities.has(c) or c == city: return 0
@@ -229,10 +266,11 @@ static func this_season() -> float:                      # the first one is that
 	return float([3, 3, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3][Time.get_datetime_dict_from_system().month - 1]) + 0.12
 func has_seasons() -> bool: return data.get("valley", false)
 func busy(h := hour()) -> float:
+	if testing(): return 1.5
 	var i := int(h); var a: float = data.busy[i % 24]; var b: float = data.busy[(i + 1) % 24]
 	return snappedf(a + (b - a) * (h - i), 0.05)
 func open_at(x: Dictionary, h: float) -> bool: return not x.has("hours") or (h >= x.hours[0] and h < x.hours[1])
-func is_open(id: String, h := hour()) -> bool: return open_at(site(id), h)
+func is_open(id: String, h := hour()) -> bool: return testing() or open_at(site(id), h)
 ## Income over a whole day, opening hours included, compared with an average hour.
 func day_share(x: Dictionary) -> float:
 	var t := 0.0

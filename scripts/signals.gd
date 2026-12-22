@@ -73,6 +73,15 @@ func state(node: String, phase: int) -> int:
 func open(node: String, from: String) -> bool:
 	return not on or not spots.has(node) or state(node, spots[node].from.get(from, 0)) == 2
 
+## Two junctions so close together that a bus does not fit in between get one control: half a phase apart, so that every
+## street of one has a moment of green together with the way on through the other.
+func couple(a: String, b: String) -> void:
+	if spots.has(a) and spots.has(b): spots[b].shift = spots[a].shift + TURN / 2
+
+## Yellow after green: whoever stands in the junction may clear it.
+func clearing(node: String, from: String) -> bool:
+	return on and spots.has(node) and state(node, spots[node].from.get(from, 0)) == 1
+
 ## Do people have to wait here because the cars of this street have green, or are about to?
 func cars_first(crossing: int) -> bool:
 	if not on or not arm_of.has(crossing): return false

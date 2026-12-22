@@ -60,6 +60,7 @@ var moved := 0.0
 var shot := {}
 
 func _ready() -> void:
+	for a in OS.get_cmdline_user_args(): if a.begins_with("of="): Game._add_test_city(a.substr(3))   # the test city as a copy of another one
 	for a in OS.get_cmdline_user_args():   # pictures for checking can be taken in any city
 		if a.begins_with("city=") and a.substr(5) != Game.city:
 			Game.saving = false
@@ -107,6 +108,7 @@ func _ready() -> void:
 	quality.setup(sun, sunlight, shot.is_empty())
 	people.setup()
 	signals.setup()
+	if shot.has("load"): for k in Game.data.traffic.counts: if k != "vespa": Game.data.traffic.counts[k] *= float(shot.load)   # load=5: five times the cars
 	traffic.setup()
 	buses.setup(people, traffic)
 	transit.main = self
@@ -176,7 +178,7 @@ func _tiled(m: Mesh, xforms: Array, extra: Array, material: Material, cast: bool
 
 func _build_town() -> void:
 	# The still city in squares (tools/tile_models.gd): only what the camera or the sun can see is drawn.
-	var town_at := "res://models/%s/town.scn" % Game.city
+	var town_at := "res://models/%s/town.scn" % Game.files()
 	if ResourceLoader.exists(town_at):
 		var town: Node3D = load(town_at).instantiate()
 		for t: MeshInstance3D in town.get_children(): t.material_override = mat   # each tile keeps its own shadow setting
@@ -185,7 +187,7 @@ func _build_town() -> void:
 		for q in Game.data.statics:
 			if Game.res(q.name).get_surface_count(): mesh(q.name, self, q.cast)
 	# Around the centre lies the rest of the city: simple houses that dissolve into the haze (see tools/outskirts.py).
-	RenderingServer.global_shader_parameter_set("g_edge", load("res://textures/%s_edge.png" % Game.city))
+	RenderingServer.global_shader_parameter_set("g_edge", load("res://textures/%s_edge.png" % Game.files()))
 	if not ResourceLoader.exists(town_at): mesh("around_ground", self, false)   # else it is among the squares
 	if Game.data.has("slope"):
 		slope.wild.append(mesh("slope_wild", self, false))
@@ -861,6 +863,8 @@ func _simulate(steps: int, until := Callable()) -> void:
 	var r := {"trips": 0, "car hits car": 0, "car hits person": 0, "waiting > 20 s": 0, "in": 0, "left": 0, "on road": 0, "train hits": 0}
 	var before := {}
 	var stuck := {}
+	var jam := {"cars": 0.0, "standing": 0.0, "longest": 0.0, "over 60 s": {}, "n": 0}
+	var still := {}   # car -> seconds since it last got anywhere
 	var start := Time.get_ticks_usec()
 	var busy := 0
 	var part := [0, 0, 0]
@@ -882,6 +886,17 @@ func _simulate(steps: int, until := Callable()) -> void:
 		busy += Time.get_ticks_usec() - t0
 		if i % 4: continue
 		var on := traffic.cars.filter(func(c): return c.pos != Vector2.INF and c.gone == 0)
+		jam.n += 1
+		for c in traffic.cars:
+			if c.segs.is_empty() or c.errand or not c.on:
+				still.erase(c)
+				continue
+			var was: Array = still.get(c, [c.done, 0.0])
+			still[c] = [c.done, 0.0] if absf(c.done - was[0]) > 1.0 else [was[0], was[1] + step * 4]
+			jam.cars += 1
+			if c.v < 0.3: jam.standing += 1
+			jam.longest = maxf(jam.longest, still[c][1])
+			if still[c][1] > 60: jam["over 60 s"][c] = true
 		for c in traffic.cars:
 			if before.get(c) == true and c.segs.is_empty(): r.trips += 1
 			before[c] = not c.segs.is_empty()
@@ -918,6 +933,7 @@ func _simulate(steps: int, until := Callable()) -> void:
 	for id in Game.sites: r[id] = [people.places[id].inside.size(), people.places[id].queue.size()]
 	if buses.on: print("bus: got on ", buses.rode, ", got off ", buses.came, ", waiting ", buses.stops.map(func(s): return "%s %d" % [s.id, s.waiting.size()]))
 	if not parking.d.is_empty(): print("parking: ", parking.came, " came back, ", parking.guests.map(func(g): return g.state))
+	print("traffic: %d arrived, %d gave up, %.0f cars at a time, %.0f %% standing, longest wait %.0f s, %d cars waited over 60 s" % [traffic.arrived, traffic.gave_up, jam.cars / jam.n, 100 * jam.standing / maxf(1, jam.cars), jam.longest, jam["over 60 s"].size()])
 	print("simulated ", roundi(steps * step), " s: ", r, " script per frame ", busy / maxi(1, steps), " us (people, traffic, rest: ", part.map(func(v): return v / maxi(1, steps)), "), total ", (Time.get_ticks_usec() - start) / 1000, " ms")
 ## How far a point is from the nearest place where people may walk.
 func _off_by(p: Vector3) -> float:

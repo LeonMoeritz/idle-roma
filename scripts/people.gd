@@ -91,15 +91,16 @@ var gz := 0.0
 func setup() -> void:
 	var g: Dictionary = Game.data.grid
 	gw = int(g.W); gh = int(g.H); gs = g.S; gx = g.X0; gz = g.Z0
-	var raw := FileAccess.get_file_as_bytes("res://data/%s_walk.bin" % Game.city)
+	var raw := FileAccess.get_file_as_bytes("res://data/%s_walk.bin" % Game.files())
 	ok = raw.slice(0, gw * gh)
 	zeb = raw.slice(gw * gh)
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
 	mm.mesh = load("res://models/person.res")
-	mm.instance_count = MAX
-	for i in MAX: mm.set_instance_color(i, Color.WHITE)
+	var most := Game.RUSH_PEOPLE if Game.testing() else MAX
+	mm.instance_count = most
+	for i in most: mm.set_instance_color(i, Color.WHITE)
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.custom_aabb = AABB(Vector3(-200, -10, -200), Vector3(400, 60, 400))
@@ -117,7 +118,7 @@ func setup() -> void:
 	node.material_override = m
 	Sunlight.moves(node)
 	add_child(node)
-	for i in range(MAX - 1, -1, -1):
+	for i in range(most - 1, -1, -1):
 		free_ids.append(i)
 	for id in Game.sites:
 		var h := Place.new()
@@ -418,6 +419,7 @@ func update(t: float, dt: float) -> void:
 	for id in places:
 		_follow(places[id], dt)
 		if look(places[id]): _run_place(places[id], dt)
+	if Game.testing() and free_ids.size() > 40: arrive(places.values().pick_random())   # streets full of people: whoever finds the queue full goes home
 	for k in range(list.size() - 1, -1, -1):
 		var p := list[k]
 		p.grow += dt * 3

@@ -50,10 +50,14 @@ func setup(mat: Material) -> void:
 	_mesh("globe", ball, mat)
 	_mesh("globe_hills", ball, mat)
 	for c in Game.cities:
-		var a: Array = g.pins[c].at
-		var m := _mesh("pin_" + c, ball, mat)
+		var on_globe: Dictionary = g.pins[Game.files(c)]
+		var a: Array = on_globe.at
+		var m := _mesh("pin_" + Game.files(c), ball, mat)
 		var base := Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10])).orthonormalized(), Vector3(a[12], a[13], a[14]))
-		pins[c] = {"node": m, "base": base, "h": float(g.pins[c].h), "s": 0.0}
+		if c == Game.TEST:
+			_stand(m, _pin(c)[0], _pin(c)[1], base.origin.length())
+			base = m.transform
+		pins[c] = {"node": m, "base": base, "h": float(on_globe.h), "s": 0.0}
 	for i in g.puffs.size(): puffs.append(_mesh("globe_puff%d" % (i % 3), ball, mat))
 	plane = _mesh("globe_plane", ball, mat)
 	plane.visible = false

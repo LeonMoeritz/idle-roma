@@ -755,7 +755,7 @@ func _p_list() -> Control:
 	for id in Game.sites:
 		var s: Dictionary = Game.site(id)
 		var lv := Game.lv(id)
-		var pic := picture("res://icons/%s_%s_%d.png" % [Game.city, id, maxi(1, Game.stage(id))], Vector2(64, 52))
+		var pic := picture("res://icons/%s_%s_%d.png" % [Game.files(), id, maxi(1, Game.stage(id))], Vector2(64, 52))
 		if not lv: pic.modulate.a = 0.55
 		var info := label("", 13, SOFT)
 		w["ll_" + id] = info
@@ -1046,7 +1046,7 @@ func refresh() -> void:
 	var badges := {
 		"list": Game.sites.filter(func(id): return not Game.lv(id) and Game.coins >= Game.site(id).unlock).size(),
 		"projects": Game.data.city.projects.filter(func(p): return not Game.has_project(p.id) and Game.coins >= p.cost).size() + Game.transit_list().filter(func(t): return Game.transit_level(t.id) < Game.TRANSIT_MAX and Game.coins >= Game.transit_cost(t.id)).size(),
-		"world": Game.cities.keys().filter(func(c): return not Game.w.cities.has(c) and Game.is_open_city(c)).size(),
+		"world": Game.cities.keys().filter(func(c): return c != Game.TEST and not Game.w.cities.has(c) and Game.is_open_city(c)).size(),
 		"goals": Game.open_goals().filter(func(o): return o.done).size()}
 	for m in badges:
 		dock[m].badge.visible = badges[m] > 0
@@ -1283,7 +1283,7 @@ func open_world() -> void:
 		back.pressed.connect(pick.bind(c))
 		var line := panel(SAND, 14, 8, 5, [])
 		line.add_child(back)
-		line.add_child(row(8, [picture("res://icons/%s_%s_5.png" % [c, Game.meta(c).hero], Vector2(54, 44)), wide(column(-1, [title_l, info])), go]))
+		line.add_child(row(8, [picture("res://icons/%s_%s_5.png" % [Game.files(c), Game.meta(c).hero], Vector2(54, 44)), wide(column(-1, [title_l, info])), go]))
 		lines.add_child(line)
 		cards[c] = {"node": line, "title": title_l, "info": info, "go": go, "go_l": go_l}
 	w.lines_grid = lines
@@ -1335,6 +1335,7 @@ func tap_globe(p: Vector2) -> void:
 
 func _city_state(c: String) -> String:
 	if not Game.is_open_city(c): return Game.t("Opens at %d stars. You have %d.") % [Game.meta(c).stars, Game.stars()]
+	if c == Game.TEST: return Game.t("For testing only")
 	var t: String = Game.t("%d of %d stars") % [Game.stars_in(c), Game.meta(c).order.size() * 5]
 	if Game.w.cities.has(c): t += Game.t(",  %s per second") % Game.fmt(Game.income_in(c) * (1.0 if c == Game.city else Game.data.offline.rate))
 	return t
@@ -1357,12 +1358,12 @@ func _refresh_world() -> void:
 		q.go.disabled = c == Game.city or not Game.is_open_city(c)
 		var been: bool = Game.w.cities.has(c)
 		pin_tags[c].name.text = Game.city_name(c)
-		pin_tags[c].small.text = Game.t("You are here") if c == Game.city else (Game.t("+%s bank notes") % Game.fmt(Game.waiting_in(c)) if been else Game.t("New city")) if Game.is_open_city(c) else Game.t("Locked")
+		pin_tags[c].small.text = Game.t("You are here") if c == Game.city else (Game.t("+%s bank notes") % Game.fmt(Game.waiting_in(c)) if been else Game.t("Full load" if c == Game.TEST else "New city")) if Game.is_open_city(c) else Game.t("Locked")
 		_style_pin_tag(c)
 	var on: String = main.globe.sel
 	w.list.visible = city_list
 	card.node.visible = not city_list and on != Game.city
-	card.pic.texture = load("res://icons/%s_%s_5.png" % [on, Game.meta(on).hero])
+	card.pic.texture = load("res://icons/%s_%s_5.png" % [Game.files(on), Game.meta(on).hero])
 	card.title.text = Game.city_name(on)
 	card.desc.text = Game.city_text(on)
 	card.info.text = _city_state(on)
@@ -1502,6 +1503,7 @@ func _process(_dt: float) -> void:
 	if fps_t == 0.0: fps_t = now
 	if now - fps_t < 0.5: return
 	var ms := (now - fps_t) * 1000.0 / fps_n
-	w.fps_l.text = "%d FPS · %.1f ms" % [roundi(1000.0 / ms), ms] + ("\n" + Game.t("no graphics card in use") if no_card and OS.has_feature("web") else "")
+	w.fps_l.text = "%d FPS · %.1f ms" % [roundi(1000.0 / ms), ms] + ("\n" + Game.t("no graphics card in use") if no_card and OS.has_feature("web") else "") \
+		+ ("\n" + Game.t("%d cars, %d reached their goal, %d got stuck\n%d people") % [main.traffic.cars.filter(func(c): return not c.segs.is_empty()).size(), main.traffic.arrived, main.traffic.gave_up, main.people.list.size()] if Game.testing() else "")
 	fps_n = 0
 	fps_t = now
