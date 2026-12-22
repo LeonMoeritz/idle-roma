@@ -3,18 +3,28 @@ class_name Sunlight extends Node
 ## with shadows, in every frame. Instead two pictures are taken from the sun, and the shader looks up in them who stands in
 ## the light: one of everything that stands still, taken again only when the view or a building changes, and one of what
 ## moves (cars, people, trains), taken every frame.
+## The still one shows the whole city around the view, which is as much work as the picture on the screen. Taken in one go it made
+## the game stutter whenever the camera travelled. So it is taken in four quarters, one per frame, a little before it is
+## needed, and put together when all are there.
 
 const SIZE := 2048           # pixels along a side
 const STILL := 2             # layers: what each picture shows. The camera sees neither
 const MOVES := 4
 const EVERY := 20.0          # seconds after which the still picture is taken again in any case
+const AHEAD := 8.0           # start on the next still picture when the view will have left the old one in so many frames
 const REACH := 200.0         # nothing higher than this throws a shadow
 
+static var COPY := CanvasItemMaterial.new()
 static var used := false     # is this the mode that needs it?
 var sun: DirectionalLight3D
 var eye: Camera3D
 var still := SubViewport.new()
 var moving := SubViewport.new()
+var parts: Array[SubViewport] = []   # the four quarters of the next still picture
+var next := {}               # what the next one shows: rect, basis, at, depth; empty = none is under way
+var step := 0                # how many of its quarters have been taken
+var seen_was := Rect2()      # the view in the last frame, as the sun sees it
+var pace: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]   # and how far its two corners move per frame
 var on := true
 var top := 0.0               # how high and how low the city goes
 var low := -3.0
@@ -55,17 +65,37 @@ func setup(light: DirectionalLight3D, camera: Camera3D) -> void:
 		v.positional_shadow_atlas_size = 0
 		v.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		v.gui_disable_input = true
-		var c := Camera3D.new()
-		c.projection = Camera3D.PROJECTION_ORTHOGONAL
-		c.cull_mask = STILL if v == still else MOVES
-		c.near = 0.1
-		v.add_child(c)
 		add_child(v)
-		c.current = true
+	_camera(moving, MOVES)
+	still.disable_3d = true
+	for i in 4:
+		var v := SubViewport.new()
+		v.size = Vector2i(SIZE, SIZE) / 2
+		v.transparent_bg = true
+		v.positional_shadow_atlas_size = 0
+		v.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		v.gui_disable_input = true
+		still.add_child(v)         # so that it is taken before they are put together
+		_camera(v, STILL)
+		parts.append(v)
+		var t := TextureRect.new()
+		t.texture = v.get_texture()
+		t.position = Vector2(i % 2, i / 2) * SIZE / 2
+		t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		t.material = COPY
+		still.add_child(t)
 	RenderingServer.global_shader_parameter_set("g_still", still.get_texture())
 	RenderingServer.global_shader_parameter_set("g_moving", moving.get_texture())
 	for n in get_parent().find_children("*", "GeometryInstance3D", true, false): _sort(n)
 	get_tree().node_added.connect(_sort)
+
+func _camera(v: SubViewport, layer: int) -> void:
+	var c := Camera3D.new()
+	c.projection = Camera3D.PROJECTION_ORTHOGONAL
+	c.cull_mask = layer
+	c.near = 0.1
+	v.add_child(c)
+	c.current = true
 
 ## Whatever throws a shadow gets a double that only the sun sees, with a shader that does nothing but tell the depth.
 func _sort(n: Node) -> void:
@@ -104,18 +134,30 @@ func update(dt: float) -> void:
 		RenderingServer.global_shader_parameter_set("g_shadow", Vector4.ZERO)
 		stale = true
 		place = []
+		next = {}
+		held = Rect2()
 		return
 	age += dt
 	var here := [eye.global_transform, eye.size, eye.frustum_offset, eye.get_viewport().get_visible_rect().size, sun.directional_shadow_max_distance, top, low]
-	if here == place and not stale and age <= EVERY: return
+	if here == place: pace.fill(Vector2.ZERO)
+	if here == place and not stale and age <= EVERY and next.is_empty(): return
 	place = here
 	var far := sun.directional_shadow_max_distance
 	var want := _seen(far)
 	var side := maxf(want.size.x, want.size.y)
-	if stale or age > EVERY or not held.encloses(want) or held.size.x > side * 1.7: _take(want, side)
+	pace = [pace[0].lerp(want.position - seen_was.position, 0.5), pace[1].lerp(want.end - seen_was.end, 0.5)]
+	seen_was = want
+	if not held.encloses(want):                                     # too late to take it bit by bit
+		if next.is_empty() or not next.rect.encloses(want): _begin(want, side)
+		while step < 4: _quarter()
+		_finish()
+	elif not next.is_empty():
+		if step < 4: _quarter()
+		else: _finish()                                             # the last quarter was taken in the frame before
+	elif stale or age > EVERY or held.size.x > side * 1.7 or not held.encloses(_soon(want)): _begin(want, side)
 	RenderingServer.global_shader_parameter_set("g_shadow", Vector4(SIZE, held.size.x / SIZE * 1.2, 0.05 / (2 * _depth()), far))
 
-func _depth() -> float: return held.size.x * 1.5 + REACH
+func _depth(side := held.size.x) -> float: return side * 1.5 + REACH
 
 ## The part of the city in the picture, up to where shadows end, as the sun sees it.
 func _seen(far: float) -> Rect2:
@@ -137,28 +179,49 @@ func _seen(far: float) -> Rect2:
 			r = Rect2(u, Vector2.ZERO) if i == 0 and t == a else r.expand(u)
 	return r.grow(0.5)
 
-## A new picture of what stands still, a little larger than needed, so that small steps of the camera do not call for another.
-func _take(want: Rect2, side: float) -> void:
+## The next picture of what stands still, a little larger than needed, so that small steps of the camera do not call for another.
+func _begin(want: Rect2, side: float) -> void:
 	for n in twins: if n is MeshInstance3D and twins[n].mesh != n.mesh: twins[n].mesh = n.mesh   # a building has grown
-	if not held.encloses(want) or held.size.x > side * 1.7:
+	var r := held
+	if held.size.x > side * 1.7 or not held.encloses(_soon(want)):
 		side = pow(1.1, ceilf(log(side * 1.15) / log(1.1)))
-		var step := side / SIZE      # whole pixels: the edges of the shadows stay where they are
-		held = Rect2((want.get_center() / step).round() * step - Vector2.ONE * side / 2, Vector2.ONE * side)
+		var pixel := side / SIZE     # whole pixels: the edges of the shadows stay where they are
+		var room := (Vector2.ONE * side - want.size) * 0.45
+		var mid := want.get_center() + ((pace[0] + pace[1]) * 30).clamp(-room, room)   # more room where the camera is heading
+		r = Rect2((mid / pixel).round() * pixel - Vector2.ONE * side / 2, Vector2.ONE * side)
 	var b := sun.global_basis
-	var mid := held.get_center()
+	var mid := r.get_center()
 	var at := b.x * mid.x + b.y * mid.y
 	at -= b.z * at.y / b.z.y         # on the ground
-	var d := _depth()
-	var place := Transform3D(b, at + b.z * d)
-	for v: SubViewport in [still, moving]:
-		var c: Camera3D = v.get_child(0)
-		c.global_transform = place
-		c.size = held.size.x
-		c.far = 2 * d
-	var w := 1.0 / held.size.x
-	var m := Basis(b.x * w, -b.y * w, -b.z / (2 * d)).transposed()   # its rows are x, y and how deep
-	RenderingServer.global_shader_parameter_set("g_sun_map", Projection(Transform3D(m, Vector3(0.5, 0.5, 0.5) - m * at)))
-	still.render_target_update_mode = SubViewport.UPDATE_ONCE
-	moving.render_target_update_mode = SubViewport.UPDATE_ONCE
+	next = {"rect": r, "basis": b, "at": at, "news": stale}
+	step = 0
 	stale = false
 	age = 0.0
+
+func _soon(want: Rect2) -> Rect2: return want.expand(want.position + pace[0] * AHEAD).expand(want.end + pace[1] * AHEAD)
+
+func _aim(v: SubViewport, shift: Vector2, side: float, d: float) -> void:
+	var c: Camera3D = v.get_child(0)
+	var b: Basis = next.basis
+	c.global_transform = Transform3D(b, next.at + b.x * shift.x + b.y * shift.y + b.z * d)
+	c.size = side
+	c.far = 2 * d
+
+func _quarter() -> void:
+	var side: float = next.rect.size.x
+	_aim(parts[step], Vector2(step % 2 - 0.5, 0.5 - step / 2) * side / 2, side / 2, _depth(side))
+	parts[step].render_target_update_mode = SubViewport.UPDATE_ONCE
+	step += 1
+
+func _finish() -> void:
+	held = next.rect
+	var d := _depth()
+	_aim(moving, Vector2.ZERO, held.size.x, d)
+	var b: Basis = next.basis
+	var w := 1.0 / held.size.x
+	var m := Basis(b.x * w, -b.y * w, -b.z / (2 * d)).transposed()   # its rows are x, y and how deep
+	RenderingServer.global_shader_parameter_set("g_sun_map", Projection(Transform3D(m, Vector3(0.5, 0.5, 0.5) - m * next.at)))
+	still.render_target_update_mode = SubViewport.UPDATE_ONCE
+	moving.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if next.news: news += 1          # whoever keeps pictures of the city needs new ones, now with the right shadows
+	next = {}

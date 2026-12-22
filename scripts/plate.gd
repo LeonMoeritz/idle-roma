@@ -23,6 +23,8 @@ var sheet := MeshInstance3D.new()
 var paint := ShaderMaterial.new()
 var shown := false
 var calm := 0
+var steady: bool:            # shown for a while already: worth giving the picture its full sharpness, which takes new buffers
+	get: return shown and calm > WAIT + 40
 var place := []
 var light := []
 var age := 0.0

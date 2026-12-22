@@ -871,7 +871,10 @@ func _settings_dev() -> Control:
 	if Game.files() == "gastein": streets.append(_go(Game.t("Send the racing cyclists"), func():
 		main.traffic.send_racers()
 		sound("tap"), "+"))
-	var kids := [_group(Game.t("Speed"), [_switch(Game.t("Show frame rate"), show_fps, func(): show_fps = not show_fps; sound("tap"); render()), _chip()]),
+	var kids := [_group(Game.t("Speed"), [_switch(Game.t("Show frame rate"), show_fps, func(): show_fps = not show_fps; sound("tap"); render()), _chip(), _go(Game.t("Speed test (half a minute)"), func():
+		sound("tap")
+		close()
+		main.add_child(PerfTest.new(main)), ">")]),
 		_group(Game.t("Time and season" if Game.has_seasons() else "Time of day"), look),
 		_group(Game.t("Show all sights at a stage"), [_segments([["0", Game.t("Off")], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"]], str(main.preview), func(v):
 			main.set_preview(int(v))

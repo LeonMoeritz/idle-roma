@@ -782,7 +782,7 @@ func _process(real: float) -> void:
 	sunlight.update(dt)
 	plate.paint.set_shader_parameter("power", night.power)
 	plate.update(dt, flying, mood.season + night.now)
-	quality.rests = plate.shown
+	quality.rests = plate.steady
 	ui.update(dt)
 	save_in -= dt
 	if save_in < 0:

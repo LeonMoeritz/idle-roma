@@ -441,7 +441,7 @@ void fragment() {
 }
 #elif defined(DEPTH)
 void fragment() {
-	float deep = clamp((g_sun_map * vec4(at, 1.0)).z, 0.0, 0.9999) * 255.0;
+	float deep = clamp(-VERTEX.z / (2.0 / abs(PROJECTION_MATRIX[2][2]) + 0.1), 0.0, 0.9999) * 255.0;   // the same as g_sun_map tells, which may still be that of the picture before
 	ALBEDO = exactly(vec3(floor(deep) / 255.0, fract(deep), 0.0));
 }
 #else
