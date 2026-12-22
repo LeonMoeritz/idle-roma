@@ -83,13 +83,24 @@ func _couple(t: float, h: float) -> void:
 		var way := -Vector3(16, -4, -4).normalized()
 		star.basis = Basis(Quaternion(Vector3.UP, way)) * Basis.from_scale(Vector3(1, maxf(0.05, sin(u * PI)), 1))
 
-## Snow falls from December to February by the calendar of the phone, in showers with sunshine in between.
+## Snow falls in winter, in showers with sunshine in between; the season begins with one.
 func _snowing(t: float) -> float:
 	if force >= 0: return force
-	if Time.get_datetime_dict_from_system().month not in [12, 1, 2]: return 0.0
-	return smoothstep(0.1, 0.6, sin(t * 0.021 + 1.2))
+	var u := Game.year - 3
+	if u < 0 or u > 0.93: return 0.0
+	return maxf(1 - smoothstep(0.12, 0.17, u), smoothstep(0.1, 0.6, sin(t * 0.021 + 1.2)))
+
+## What the shader paints: snow on everything, autumn leaves, blossoms. Each season comes slowly and goes slowly.
+func _paint(on: bool) -> void:
+	var c := Vector3.ZERO
+	if on and Game.has_seasons():
+		var y := Game.year
+		var part := func(n: float) -> float: return smoothstep(0.0, 0.1, y - n) * (1 - smoothstep(1.0, 1.07, y - n)) if y >= n else 0.0
+		c = Vector3(part.call(3.0) + (1 - smoothstep(0.0, 0.07, y)), part.call(2.0), part.call(0.0))
+	RenderingServer.global_shader_parameter_set("g_season", c)
 
 func update(t: float, focus: Vector3, dist: float, eye: Vector3, night: float, on: bool) -> void:
+	_paint(on)
 	if mist == null: return
 	visible = on
 	if not on: return

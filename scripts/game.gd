@@ -19,7 +19,7 @@ signal collected(id: String, coins: float)
 signal lang_changed
 
 const SAVE := "user://save.json"   # the folder keeps the game's first name (project.godot), or old saves would be lost
-const SHARED := ["gems", "festa", "muted", "seen", "day", "lang"]   # the same in every city; coins stay local
+const SHARED := ["gems", "festa", "muted", "seen", "day", "year", "lang"]   # the same in every city; coins stay local
 ## A sight earns its stars at these levels: none when it opens, five at the top.
 const STAR_LEVELS := [10, 25, 50, 100, 200]
 ## Public interest (city demand) regulates how many tourists visit the city.
@@ -90,7 +90,7 @@ func has_res(name: String) -> bool: return ResourceLoader.exists("res://models/%
 func meta(c := city) -> Dictionary: return cities[c]
 
 # ---- saving ----
-func fresh_world() -> Dictionary: return {"v": 2, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "lang": "en", "cities": {}}
+func fresh_world() -> Dictionary: return {"v": 2, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "en", "cities": {}}
 func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "projects": {}, "transit": {"parking": 1}, "stats": {}, "quests": {}, "vips": 0, "pots": {}, "last": now()}
 
 func _load() -> void:
@@ -157,7 +157,7 @@ func travel(c: String) -> void:
 func _welcome_back(travelling: bool) -> void:
 	var gap := maxf(0, now() - float(s.last))
 	s.last = now()
-	if not travelling: w.day = fmod(w.day + gap, data.day.seconds)
+	if not travelling: w.day = fmod(w.day + gap, data.day.seconds); w.year = fmod(year + gap / data.day.seconds, 4.0)
 	if gap < (1.0 if travelling else float(data.offline.min)) or not w.seen: return
 	if not travelling: w.festa = maxf(0, w.festa - gap)   # the party clock already ran in the other city
 	var c: float = income_in(city) * efficiency() * minf(gap, data.offline.hours * 3600) * data.offline.rate
@@ -220,6 +220,14 @@ func waiting_in(c: String) -> float:
 
 # ---- time of day ----
 func hour() -> float: return w.day / data.day.hour
+## Bad Gastein has seasons: each lasts one day of the game (12 minutes). year = 0 to 4: spring, summer, autumn, winter.
+const SEASONS := ["Spring", "Summer", "Autumn", "Winter"]
+var year: float:
+	get: return w.get("year", 0.0)
+	set(v): w.year = v
+static func this_season() -> float:                      # the first one is that of the calendar
+	return float([3, 3, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3][Time.get_datetime_dict_from_system().month - 1]) + 0.12
+func has_seasons() -> bool: return data.get("valley", false)
 func busy(h := hour()) -> float:
 	var i := int(h); var a: float = data.busy[i % 24]; var b: float = data.busy[(i + 1) % 24]
 	return snappedf(a + (b - a) * (h - i), 0.05)
@@ -398,6 +406,7 @@ func claim(i: int) -> int:
 
 func tick(dt: float) -> void:
 	w.day = fmod(w.day + dt, data.day.seconds)
+	w.year = fmod(year + dt / data.day.seconds, 4.0)
 	w.seen = true
 	tourism.tick(dt)
 	if w.festa > 0:

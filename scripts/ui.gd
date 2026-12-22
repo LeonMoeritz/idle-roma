@@ -208,6 +208,22 @@ func _make_top() -> void:
 	w.split = _stripe(Vector2(1, 22))   # between the city and the gems, on one line only
 	w.sun = icon("sun", 24)
 	w.facts = row(0, [_fact("time", w.sun, "list"), _stripe(Vector2(1, 18)), _fact("interest_l", icon("star", 21), "interest"), _stripe(Vector2(1, 18)), _fact("tourists_l", icon("person", 21), "stats")])
+	w.season_i = icon("winter", 22)
+	w.season_l = label("", 15, Color.WHITE, head)
+	var line := Control.new()   # how much of the season has passed
+	line.custom_minimum_size.y = 3
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.draw.connect(func():
+		line.draw_rect(Rect2(Vector2.ZERO, line.size), Color(1, 1, 1, 0.22))
+		line.draw_rect(Rect2(Vector2.ZERO, line.size * Vector2(fmod(Game.year, 1.0), 1)), Color.WHITE))
+	w.season_bar = line
+	var both := row(5, [w.season_i, w.season_l])
+	both.alignment = BoxContainer.ALIGNMENT_CENTER
+	w.season = panel(Color("#4a86c5"), 11, 8, 2, [column(1, [both, line])])
+	w.season.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	w.season.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	w.facts.add_child(w.season)
+	w.facts.move_child(w.season, 1)
 	w.first = row(4, [wide(_part(money, 42, "stats")), w.split, _part(row(6, [icon("gem", 27), w.gems]), 42, "goals"), _stripe(Vector2(1, 22)), gear])
 	w.line = _stripe(Vector2(0, 1))
 	w.lines = column(2, [w.first, w.line, w.facts])
@@ -993,6 +1009,19 @@ func refresh() -> void:
 	var h := Game.hour()
 	w.time.text = "%d:%d0" % [int(h), int(fmod(h, 1) * 6)]
 	w.sun.texture = load("res://icons/%s.svg" % ("moon" if h < 6 or h >= 19.5 else "sun"))
+	if w.season.visible != Game.has_seasons():
+		w.season.visible = Game.has_seasons()
+		_layout()
+	if w.season.visible:
+		var i := int(Game.year) % 4
+		if w.get("season_now", -1) != i or w.season_l.text != Game.t(Game.SEASONS[i]):
+			w.season_now = i
+			w.season_i.texture = load("res://icons/%s.svg" % Game.SEASONS[i].to_lower())
+			w.season_l.text = Game.t(Game.SEASONS[i])
+			var box: StyleBoxFlat = w.season.get_theme_stylebox("panel").duplicate()
+			box.bg_color = Color(["#d9628f", "#3f9a4c", "#c8692a", "#3f7fc4"][i])
+			w.season.add_theme_stylebox_override("panel", box)
+		w.season_bar.queue_redraw()
 	w.interest_l.text = "%d%%" % roundi(Game.interest())
 	w.tourists_l.text = "%d/%d" % [Game.tourism.in_city(), Game.tourism.city_cap()]
 	if w.facts.visible == main.globe.on: _layout()
