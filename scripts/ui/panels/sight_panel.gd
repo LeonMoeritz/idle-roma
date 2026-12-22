@@ -76,7 +76,7 @@ func _guide(s: Dictionary, fountain: bool) -> Control:
 	var pic := icon("rose" if seller else "guide", 30)
 	if Game.guides.has(ui.land):
 		return row(9, [pic, paragraph(Game.t("%s collects the coins for you." if fountain else "%s sells roses in front of the steps. Each rose brings 1 gem." if seller else "%s leads the tours here. Twice the speed.") % s.guideName)])
-	w.hire = press(row(9, [pic, wide(column(-3, [line(label(Game.t("Hire %s") % s.guideName, 15)), line(label(Game.t("Collects the coins for you" if fountain else "Sells roses, 1 gem each" if seller else "Tours run twice as fast"), 12, SOFT))])), cash(w, "guide", 17)]), 46, Color("#f6dfb4"), Color("#f6dfb4"), func(): Game.hire(ui.land), 14, 11)
+	w.hire = press(row(9, [pic, wide(column(-3, [line(label(Game.t("Hire %s") % s.guideName, 15, BROWN)), line(label(Game.t("Collects the coins for you" if fountain else "Sells roses, 1 gem each" if seller else "Tours run twice as fast"), 12, BROWN))])), cash(w, "guide", 17, BROWN)]), 50, GOLD, GOLD2, func(): Game.hire(ui.land), 14, 11)
 	w.guide.text = Game.fmt(s.guide)
 	return w.hire
 
