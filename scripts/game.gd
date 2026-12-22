@@ -197,7 +197,7 @@ func reset() -> void:
 	kept = {}
 	started = false
 	var keep := {}
-	for k in ["lang", "muted", "quality"]: if w.has(k): keep[k] = w[k]   # how the device is set up is not progress
+	for k in ["lang", "muted", "quality", "uncapped"]: if w.has(k): keep[k] = w[k]   # how the device is set up is not progress
 	w = fresh_world().merged(keep, true)
 	enter("rome")
 	save()

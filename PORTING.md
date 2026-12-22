@@ -131,6 +131,8 @@ They follow the German road traffic regulations (StVO); please add no rules of o
 - Settings > Developer > Speed test (scripts/perf_test.gd) shows on the very device what costs how much. In the browser it waits for
   the graphics card (`readPixels`, see `head_include` in export_presets.cfg). Judge changes by that: software rendering says little
   about a phone.
+- 60 pictures a second at most, unless switched off in the settings (`Game.w.uncapped`, `Quality.limit()`): on the web the page counts
+  them (`head_include` in export_presets.cfg), elsewhere `Engine.max_fps`.
 - Never change `scaling_3d_scale` when the camera starts or stops: Godot then makes its buffers anew, and the first picture after that
   has a black city. It is only changed together with the step, and that one picture is drawn unseen (`_skip` in quality.gd).
 - Measure with `godot --path . -- shot=out.png ...`: the line it prints has the real frame time and, below `drawn:`, triangles and draw calls for picture and shadows. Software rendering (no GPU) is limited by pixels, so judge culling by triangles and draw calls, not by its frame time.

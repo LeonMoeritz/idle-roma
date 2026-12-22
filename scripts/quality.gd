@@ -55,6 +55,14 @@ func setup(s: DirectionalLight3D, l: Sunlight, allowed: bool) -> void:
 	lame = no_card(chip())
 	get_window().size_changed.connect(_sharpen)
 	choose(Game.w.get("quality", "auto"), false)
+	limit()
+
+## No more than 60 pictures a second, which saves battery and heat, unless the player wants as many as the screen can show.
+## The web page counts them itself, see head_include in export_presets.cfg.
+static func limit() -> void:
+	var free: bool = Game.w.get("uncapped", false)
+	if OS.has_feature("web"): JavaScriptBridge.eval("window.uncapped=%s" % free, true)
+	else: Engine.max_fps = 0 if free else 60
 
 func choose(q: String, restart := true) -> void:
 	Game.w.quality = q

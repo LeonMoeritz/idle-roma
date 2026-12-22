@@ -29,7 +29,14 @@ func _settings_game() -> Control:
 		group(Game.t("Graphics"), [choice([["auto", Game.t("Automatic")], ["high", Game.t("High")], ["medium", Game.t("Medium")], ["low", Game.t("Low")]], Game.w.get("quality", "auto"), func(v):
 			main.quality.choose(v)
 			ui.sound("tap")
-			ui.render()), paragraph(Game.t("Lower runs faster and saves battery."))]),
+			ui.render()), paragraph(Game.t("Lower runs faster and saves battery.")),
+			switch(Game.t("Limit to 60 FPS"), not Game.w.get("uncapped", false), func():
+				Game.w.uncapped = not Game.w.get("uncapped", false)
+				Quality.limit()
+				Game.save()
+				ui.sound("tap")
+				ui.render()),
+			paragraph(Game.t("Without the limit: as smooth as your screen allows, but the device gets warmer and the battery empties faster."))]),
 		group(Game.t("Your city"), [link(Game.t("Tourist statistics"), func(): ui.sound("tap"); ui.show_panel("stats"))]),
 		group(Game.t("Controls"), [paragraph(Game.t("Drag to move, pinch to zoom, twist two fingers to turn the map." if DisplayServer.is_touchscreen_available() else "Drag to move, scroll to zoom. Turn the map with a right-click drag, or Q and E."), 14)]),
 		group(Game.t("Progress"), [link(Game.t("Show the tutorial again"), func():
