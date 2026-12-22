@@ -715,7 +715,7 @@ function townHouse(k, R, w, d, fl, o) {
 /* boulders in the river, clear of the bridges, the mouth of the stream and the middle, where the rafts pass */
 const riverRocks = (() => { let L = null; return () => { if (L) return L; const R = rng(5); L = []; for (let i = 0; i < 230; i++) { const z = -70 + R() * 140, e = R() < 0.5 ? -1 : 1, edge = R() < 0.66, o = e * (edge ? RIVER_HALF - 0.4 - R() * 1.3 : 1.6 + R() * 0.8), r = edge ? 0.16 + R() * R() * 0.7 : 0.3 + R() * 0.4, q = R(); if (BRIDGES.some((b) => Math.abs(b.z - z) < 4.6) || inStream(riverX(z) + o, z, 1.6)) continue; L.push({ z, o, r, q }); } return L; }; })();
 const GASTEIN_THEME = {
-  calm: { course: '#bbb7a8', joint: '#c9c6b8', trim: '#f0ede4', square: '#c2b8a8' }, spots: GASTEIN_SPOTS,
+  calm: { trim: '#f0ede4', square: '#c2b8a8' }, spots: GASTEIN_SPOTS,
   rocks: [GA.rock, GA.rockL, GA.rockD, GA.stone], grass: '#86c257', blobs: ['#97cf66', '#74b34b'], pave: '#d6d3c6', stones: ['#e7e4d9', '#c0bdae', '#dcd9cc'], walk: '#e6e3d8', slabs: ['#d3d0c3', '#f3f1e8'], kerb: '#a5a396', tar: '#878b95', setts: ['#7d818c', '#949aa3'], bank: '#9aa0a6', wall: '#c9c7bd', flowers: [GA.ger, '#ffffff', C.pink, C.gold], water: ['#2f9c93', '#3aada2', '#4fbfb2', '#a6e6da', '#eefaf6'], verge: 4.7,
   dense: 0.95, floors: (R, town) => town ? (R() < 0.85 ? 3 : 2) : R() < 0.75 ? 2 : 1, houseMax: 98,
   house(k, R, w, d, fl) {

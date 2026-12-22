@@ -48,6 +48,8 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - Downtown is paved from wall to wall (`paved` in world.js) except in Bad Gastein; trees stand in small round lawns, the park has a lawn of its own. Loose grass between the streets looked like a mistake.
 - Paris is built from connected blocks as well (`PARIS_BLOCKS` in paris.js, the zinc roofs are in blocks.js).
 - Lamps keep 3 m from traffic lights and never stand in the river. The quays go on from the edge of town to the avenue (tools/outskirts.py), otherwise the rough banks of the open country show.
+- The edge of town (tools/outskirts.py): the ring avenue is a boulevard with lamps, trees on its outer walk and crossings where the streets out of town meet it. Streets up to it have the widths and colours of the town (`ROAD`, `tar`, `edge` in `STYLE`; keep them equal to tools/web/js). Houses close to it take the roof colours of the town (`near`). The haze starts 8 to 16 m behind the border, not at it, otherwise the colours jump from one side of the avenue to the other.
+- No lines in the paving: the user took them for shadows. Only the squares around the sights stay.
 
 ## Rome's layout
 - tools/web/js/rome.js romePlan(): the real map, much simplified. North is up. S-shaped Tiber, Vatican and Castel Sant'Angelo west, Piazza Venezia in the middle, Forum beside the Colosseum, Circus Maximus south, Termini east, airport south-west.
