@@ -20,6 +20,7 @@ func build() -> Control:
 		_part("Cars and people", [Game.t("Cars stop for people who are in their lane or about to be, not for those far away or already past."),
 			Game.t("Whoever turns waits right in front of the crossing, no longer at the stop line."),
 			Game.t("At a crossing without lights several cars may go in a gap, not only one."),
+			Game.t("Nobody stops on a crossing in a jam, and between two gaps for cars people have more time."),
 			Game.t("People wait a step back from the kerb.")]),
 		_part("Main roads", [Game.t("Priority road, give way and roundabout signs, waiting lines and edge lines."),
 			Game.t("Cars are faster on main roads and slower in side streets.")]),

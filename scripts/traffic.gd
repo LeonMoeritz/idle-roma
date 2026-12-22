@@ -865,7 +865,7 @@ func let_go(c: Car, zs: Array, dt: float) -> void:
 			z.turn = 4.5 if smart else 3.0      # long enough for more than one car
 			lively[z] = true
 			z.firm = long
-			z.rest = 6
+			z.rest = 9.5 if smart else 6.0      # counts from the start of the gap: after it the crossing is theirs for a while
 	c.blocked = 0
 
 ## Remembers why a car has to wait, and for whom.
@@ -1174,6 +1174,11 @@ func _drive(c: Car, t: float, dt: float) -> void:
 			if q.node != "" and not there and not (smart and _can_wait(c, q, k)): continue
 			var hold: bool = there or (z.ask and near > brake + 0.3)
 			var jam: bool = q.node == "" and c.lead != null and c.lead.v < 1.5 and gap < near + 2 + c.half * 2
+			if smart:
+				# whoever stands right in front of it lets people go as well (§ 26, 1), but not in the gap they leave to the cars
+				hold = there or z.ask and z.turn <= 0 and (near > brake + 0.3 or c.v < 0.4)
+				# nobody drives onto it who might have to stop on it in a jam (§ 26, 2)
+				if z.ask and q.node == "" and c.lead != null and c.lead.v < 3.5 and gap + c.lead.v * c.lead.v / 30 < near + 2 + c.half * 2: jam = true
 			if hold or jam:
 				if near + 0.62 < gap:
 					gap = near + 0.62
