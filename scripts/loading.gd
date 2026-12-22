@@ -152,6 +152,7 @@ func fetch(c: String) -> bool:
 ## The files did not come: say so for a moment.
 func sorry() -> void:
 	note.text = Game.t("The city could not be loaded. Please check your connection.")
+	if not Game.data.is_empty(): Game.save()     # the next line may open the page anew
 	JavaScriptBridge.eval("window.idleWorldCheck && window.idleWorldCheck()", true)   # or there is a new version, and the old files are gone
 	await get_tree().create_timer(3.0).timeout
 	note.text = ""

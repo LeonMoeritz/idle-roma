@@ -184,7 +184,6 @@ func _open() -> void:
 func start_over() -> void:
 	if flying: return
 	flying = true
-	Game.save()
 	var veil := Loading.open("", true)
 	await veil.covered()
 	if await veil.fetch("rome"): Game.reset()
@@ -497,7 +496,6 @@ func travel(c: String) -> void:
 	if flying or c == Game.city or not Game.is_open_city(c): return
 	flying = true
 	ui.sound("fly")
-	Game.save()
 	Game.ask_city(c)             # the flight is time to download
 	globe.fly(Game.city, c, 2.4)
 	await globe.landed
