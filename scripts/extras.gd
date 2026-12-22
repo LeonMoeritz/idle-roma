@@ -26,7 +26,10 @@ func setup(material: Material) -> void:
 		g.visible = false
 		add_child(g)
 		groups[id] = g
-	for q in [["gelato", "gelato"], ["cafes", "lights"], ["lights", "signals"], ["bus_stops", "bus"]]: Plate.still(_part(q[0], groups[q[1]]))
+	for q in [["gelato", "gelato"], ["cafes", "lights"], ["lights", "signals"], ["bus_stops", "bus"]]:
+		var part := _part(q[0], groups[q[1]])
+		if q[0] == "lights" and Game.data.has("crossings"): part.mesh = Signals.poles()     # in the test city they stand elsewhere
+		Plate.still(part)
 	for i in 2:
 		if Game.has_res("boat%d" % i): boats.append(_part("boat%d" % i, groups.boats))
 	for i in 3:

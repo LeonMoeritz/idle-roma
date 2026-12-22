@@ -284,6 +284,30 @@ void vertex() {
 		here += vec3(sin(g_time * 8.0 + i * 2.0) * 0.08, u * 0.9 * big, 0.0);
 	}
 #endif
+#if defined(TINTED) && !defined(DEPTH)
+	// Cars (tools/car_parts.gd marks their parts, scripts/traffic.gd says what they do). INSTANCE_CUSTOM.a = 0: only the paint.
+	// Else 1 + indicators (0 none, 1 left, 2 right, 3 all) * 2 * 15 * 15 + braking * 15 * 15 + how far the front wheels are turned at first * 15 + and in the end
+	if (UV2.y > 0.5) {
+		int does = int(INSTANCE_CUSTOM.a + 0.5) - 1;
+		if (does < 0) { if (UV2.y < 2.5) VERTEX = vec3(0.0); }
+		else if (UV2.y > 20.0) {
+			float to = float(does % 15 - 7), from = float((does / 15) % 15 - 7);
+#ifdef GLIDE
+			to = mix(from, to, way);
+#endif
+			float r = to * 0.09, c = cos(r), s = sin(r);
+			vec2 hub = vec2(-2.0 - UV2.x, UV2.y - 40.0), p = VERTEX.xz - hub;
+			VERTEX.xz = hub + vec2(p.x * c + p.y * s, p.y * c - p.x * s);
+		} else if (UV2.y > 2.5) { if ((does / 225) % 2 == 1) UV.y = 1.1; }
+		else {
+			float beat = g_time * 1.5;
+#ifdef GLIDE
+			beat += own;
+#endif
+			if (((does / 450) & (UV2.y < 1.5 ? 1 : 2)) != 0 && fract(beat) < 0.5) UV.y = 1.3;
+		}
+	}
+#endif
 #ifndef DEPTH   // shadows need none of this, and those of trees hold still
 	glow = UV.y;
 	wet = UV.x < 0.0 ? 1.0 : 0.0;

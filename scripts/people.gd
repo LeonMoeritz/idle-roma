@@ -97,11 +97,10 @@ func setup() -> void:
 	var raw := FileAccess.get_file_as_bytes("res://data/%s_walk.bin" % Game.files())
 	ok = raw.slice(0, gw * gh)
 	zeb = raw.slice(gw * gh)
-	var gone: Array = Game.data.get("cells", [])      # crossings the test city does without
-	for i in range(0, gone.size(), 2):
-		for k in int(gone[i + 1]):
-			ok[int(gone[i]) + k] = 0
-			zeb[int(gone[i]) + k] = 0
+	if Game.data.has("stripes"):      # the test city has crossings of its own (tools/crossings.py)
+		_mark(Game.data.cells, 0, 0)
+		_mark(Game.data.paved, 1, 0)
+		for i in Game.data.stripes.size(): _mark(Game.data.stripes[i], 3, i + 1)
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
@@ -143,6 +142,12 @@ func setup() -> void:
 		places[id] = h
 		rounds.append(h)
 	_setup_tickets()
+
+func _mark(runs: Array, kind: int, crossing: int) -> void:
+	for i in range(0, runs.size(), 2):
+		for k in int(runs[i + 1]):
+			ok[int(runs[i]) + k] = kind
+			zeb[int(runs[i]) + k] = crossing
 
 ## Everybody tourism.gd knows of gets a body, wherever they are by now.
 func populate() -> void:

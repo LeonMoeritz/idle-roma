@@ -106,7 +106,8 @@ func _below(g: Guest, rest: float) -> void:
 	g.t = rest
 	g.free = false
 	g.node.visible = false
-	g.node.multimesh.set_instance_custom_data(0, Color(Game.data.cars[g.c.kind].colors.pick_random()).srgb_to_linear())
+	g.c.tint = Color(Color(Game.data.cars[g.c.kind].colors.pick_random()).srgb_to_linear(), 0)
+	g.node.multimesh.set_instance_custom_data(0, g.c.tint)
 
 ## Is this spot on the drive across the pavement?
 func _on_drive(x: float, z: float, pad := 0.0) -> bool:

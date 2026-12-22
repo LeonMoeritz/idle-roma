@@ -28,6 +28,7 @@ class Way:
 	var signed: Array[Way] = []  # ... and where signs say who goes first
 	var pace := 1.0          # how fast it is compared with an ordinary street
 	var left := false        # turns left
+	var says := 0            # what cars indicate here: 1 left, 2 right
 	var fed_by: Way          # the lane the last car came from (zip merging)
 	var turns: Array[Way] = []
 	var tracks: Array = []   # where it crosses the railway: [from, to, middle]
@@ -76,6 +77,10 @@ class Car:
 	var msg := Transform3D()  # what the graphics card knows: from where to where, see glide.gd
 	var told := false         # does it know anything yet?
 	var own := randf() * 0.99
+	var side := 0             # indicators: 1 left, 2 right
+	var steer := 0            # how far the front wheels are turned, -7 to 7
+	var brakes := false
+	var lamp: Array[Node3D] = []     # the indicators of a vehicle with a model of its own
 	var room := 1.0           # how big it is drawn: cars grow and shrink where they come and go
 
 ## At any moment a crossing belongs to the people on it or to a car, never to both.
@@ -162,9 +167,6 @@ func _join(paths: Array) -> Array[PackedVector2Array]:
 				all[j][k] = bend[n + k]
 	return all
 
-## The test city does without some of the crossings (tools/routes.gd). Numbers from a file are never whole for Array.has().
-static func _is_gone(zebra: int) -> bool: return float(zebra) in Game.data.get("gone", [])
-
 func setup() -> void:
 	var D: Dictionary = Game.data.traffic
 	deg = D.deg
@@ -179,7 +181,7 @@ func setup() -> void:
 		for i in range(1, w.pts.size()): w.cum.append(w.cum[-1] + w.pts[i].distance_to(w.pts[i - 1]))
 		w.length = w.cum[-1]
 		_find_tracks(w)
-		w.zebras = q.zebras.filter(func(z): return not _is_gone(int(z[0])))
+		w.zebras = q.zebras.duplicate(true)
 		w.zebras.sort_custom(func(a, b): return a[1] < b[1])   # in driving order
 		if q.has("node"):
 			w.node = q.node
@@ -203,11 +205,12 @@ func setup() -> void:
 	for i in signals.arm_of: zebras[i].lit = true
 	roads.find(lanes, deg)
 	_find_right_of_way()
-	roads.build(lanes, deg, func(x: float, z: float) -> bool: return people.stands(x, z), mat)
+	roads.build(ways, lanes, deg, func(x: float, z: float) -> bool: return people.stands(x, z), mat)
 	add_child(roads)
 	smart = roads.on
 	if smart:
 		_measure_crossings()
+		rim = 1.05
 		people.kerb_gap = 1.0      # not where cars cut the corner
 	if roads.on: signals.add_walkers(func(x: float, z: float) -> bool: return people.stands(x, z), mat)
 	for w in ways: if roads.on and w.node == "" and not w.outer and not w.ring: w.pace = Roads.PACE if roads.main.has(w.a + ">" + w.b) else Roads.SLOW
@@ -283,9 +286,24 @@ func _own(kind: String, model: String, half: float, top: float) -> Car:
 	add_child(m)
 	m.visible = false
 	c.mesh = m
+	if smart: _add_indicators(c, 0.84 if kind == "bus" else 0.2, 0.75 if kind == "bus" else 0.62, half)
 	cars.append(c)
 	owns.append(c)
 	return c
+
+## Left and right ones for a vehicle that is not painted by TINTED. They are only there while they shine.
+func _add_indicators(c: Car, x: float, y: float, z: float) -> void:
+	for side: float in [1, -1]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for end: float in [1, -1]: Roads.box(st, Transform3D(Basis(), Vector3(side * x, y, end * z)), Vector3(0.08, 0.13, 0.08) if x < 0.5 else Vector3(0.16, 0.24, 0.16), Color("#f08a1d"), 1.3)
+		var n := MeshInstance3D.new()
+		n.mesh = st.commit()
+		n.material_override = mat
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.visible = false
+		c.mesh.add_child(n)
+		c.lamp.append(n)
 
 ## A car of the underground car park.
 func add_guest(kind: String, node: Node3D, half: float, top: float) -> Car:
@@ -451,7 +469,10 @@ func _find_right_of_way() -> void:
 		var to := t.to.pts
 		var a := (f[-1] - f[-2]).normalized()
 		var right := Vector2(-a.y, a.x)
-		t.left = (to[1] - to[0]).normalized().dot(right) < -0.75   # a street that only bends a little goes straight on
+		var side := (to[1] - to[0]).normalized().dot(right)
+		t.left = side < -0.75   # a street that only bends a little goes straight on
+		if not t.to.ring: t.says = 1 if t.left else 2 if side > 0.6 else 0
+	for t in ways: if t.node != "" and t.from.ring and not t.to.ring: t.says = 2     # leaves the roundabout
 	for t in ways:
 		if t.node == "" or t.from.ring: continue
 		var a := (t.from.pts[-1] - t.from.pts[-2]).normalized()
@@ -669,7 +690,7 @@ func start(c: Car, anywhere := false) -> void:
 		return
 	c.si = 0; c.d = 0.1; c.v = 0; c.still = 0; c.blocked = 0; c.gone = 0; c.ry = INF; c.shown = 0; c.done = 0.1; c.total = 0; c.detours = 0; c.why = FREE; c.push = false; c.rests = false
 	for s in c.segs: c.total += s.length
-	if not c.mesh: c.tint = Color(Game.data.cars[c.kind].colors.pick_random()).srgb_to_linear()
+	if not c.mesh: c.tint = Color(Color(Game.data.cars[c.kind].colors.pick_random()).srgb_to_linear(), 0)
 	if c.loop:   # spread over the whole round
 		c.served = null
 		c.dwell = 0
@@ -708,6 +729,7 @@ func start(c: Car, anywhere := false) -> void:
 
 # ---- the test city: who is really in the way ----
 var smart := false
+var rim := 0.75          # so far from the middle of a crossing cars stand; in the test city the crossings are wider
 
 ## Where on a crossing each lane runs: w.zebras gets a third number, metres from its middle.
 func _measure_crossings() -> void:
@@ -744,8 +766,8 @@ func _in_way(z: Zebra, k: Array, c: Car, near := 1.0) -> bool:
 ## Is there a place inside the junction to wait in front of this crossing, without standing on the one before it?
 func _can_wait(c: Car, t: Way, k: Array) -> bool:
 	var from := 0.0
-	for o in t.zebras: if o[1] < k[1] - 0.5: from = o[1] + 0.75
-	return k[1] - 0.8 - from >= c.half * 2
+	for o in t.zebras: if o[1] < k[1] - 0.5: from = o[1] + rim
+	return k[1] - rim - 0.05 - from >= c.half * 2
 
 ## Is anybody coming who could use a green light? Not who cannot go anyway because the street behind is full.
 func queue(node: String, phase: int) -> bool:
@@ -1003,6 +1025,7 @@ func update(t: float, dt: float, night: float) -> void:
 			c.racers.ride(t)
 			continue
 		c.mesh.transform = Glide.pose(c.msg, t)
+		for i in c.lamp.size(): c.lamp[i].visible = c.side == i + 1 and fmod(t * 1.5 + c.own, 1.0) < 0.5
 		if c.v > 0.5: c.mesh.position.y += absf(sin(t * 9 + c.own * 40)) * 0.018
 
 ## Only the crossings where something is going on need a look; the others stay as they are.
@@ -1032,8 +1055,8 @@ func _look_at_crossings(dt: float) -> void:
 			var s := c.segs[c.si]
 			var gone := c.d if s == w else w.length + c.d if s == w.to else -9.0
 			for k in w.zebras:
-				if smart and gone + c.half < k[1] - 1.6 and _can_wait(c, w, k): continue
-				if gone - c.half < k[1] + 0.75 and (c.still < 1.5 or gone + c.half > k[1] - 0.75): wake(int(k[0])).car = true
+				if smart and gone + c.half < k[1] - rim - 0.85 and _can_wait(c, w, k): continue
+				if gone - c.half < k[1] + rim and (c.still < 1.5 or gone + c.half > k[1] - rim): wake(int(k[0])).car = true
 	for p: People.Person in people.kerb:
 		var here := p.on if p.on else p.into
 		if here:
@@ -1072,6 +1095,8 @@ func _show(c: Car, t: float, dt: float) -> void:
 	var to := Vector3(c.pos.x, 0.125, c.pos.y)
 	var x := c.msg
 	var news := not c.told or x.basis.y != to or not is_equal_approx(x.origin.y, c.room)
+	var seen := Glide.sees(to)
+	if smart and seen: news = _signs(c, x, t) or news
 	if news:
 		var sec := clampf(dt, TURN, 0.35) * 1.2      # a little longer than it takes, so that no car ever stops in between
 		if not c.told: c.msg = Glide.say(to, to, c.ry, c.ry, t, c.room, c.room, sec, c.own)
@@ -1080,10 +1105,11 @@ func _show(c: Car, t: float, dt: float) -> void:
 			var yaw := lerpf(x.basis.z.x, x.basis.z.y, u)
 			c.msg = Glide.say(x.basis.x.lerp(x.basis.y, u), to, yaw, yaw + angle_difference(yaw, c.ry), t, lerpf(x.origin.x, x.origin.y, u), c.room, sec, c.own)
 		c.told = true
-	var seen := Glide.sees(to)
 	if c.racers:
 		if seen and (news or not c.racers.visible): c.racers.place(c, self, c.v * dt, t, clampf(dt, TURN, 0.35) * 1.2)
 		c.racers.visible = seen
+	elif c.mesh is MultiMeshInstance3D:       # a guest of the car park: a set of one
+		if news and smart: c.mesh.multimesh.set_instance_custom_data(0, c.tint)
 	elif not c.mesh:
 		var g: Glide = shapes[c.kind]
 		if not seen: g.take(c)
@@ -1096,6 +1122,35 @@ func _show(c: Car, t: float, dt: float) -> void:
 		m.origin.x = front - 0.1
 		m.origin.y = 0.55 if front < 0.8 or c.racers else 1.0
 		lamps.put(c, m)
+
+## Indicators, brake lights and the front wheels, all in the one number that the shader reads (TINTED in lowpoly.gdshaderinc).
+## Does it differ from what the graphics card knows?
+func _signs(c: Car, x: Transform3D, t: float) -> bool:
+	c.side = _indicates(c)
+	if c.lamp.size() or c.racers: return false
+	var wheel := c.steer
+	if c.v > 0.05:
+		var axle := maxf(1.0, c.half * 0.7)
+		var f := ahead(c, axle + 0.35) - ahead(c, axle)      # that way the lane goes under the front axle
+		if f.length_squared() > 1e-6: wheel = clampi(roundi(angle_difference(c.ry, atan2(f.x, f.y)) * 1.5 / 0.09), -7, 7)
+	var code := 1 + c.side * 450 + (225 if c.brakes else 0) + ((c.steer if c.told else wheel) + 7) * 15 + wheel + 7
+	c.steer = wheel
+	if code == int(c.tint.a): return false
+	c.tint.a = code
+	return true
+
+## Whoever turns says so in time (§ 9, 1), as does who leaves a roundabout, but not who drives into one (§ 8, 1a), and who pulls out (§ 10).
+func _indicates(c: Car) -> int:
+	if c.segs.is_empty(): return 0
+	var s := c.segs[c.si]
+	if c.loop and c.dwell > 0: return 1 if c.dwell < 1.5 else 2      # a bus at its stop
+	var turn_ := s
+	if s.node == "":
+		if s.length - c.d > 7 + c.v: return 0
+		turn_ = next(c)
+		if turn_ == null or turn_.node == "": return 0
+	elif c.d > s.length * 0.75: return 0
+	return turn_.says
 
 ## Would this car have to stop on the rails, because the street behind them is full or its junction is closed?
 func _no_room(c: Car, q: Way, k: Array, n: int) -> bool:
@@ -1162,9 +1217,9 @@ func _drive(c: Car, t: float, dt: float) -> void:
 		for k in q.zebras:
 			var z := zebras[int(k[0])]
 			var mid: float = from + k[1]
-			var near := mid - c.half - 0.75
+			var near := mid - c.half - rim
 			var brake := c.v * c.v / 30 + c.v * 0.15
-			if mid + c.half + 0.75 < 0: continue
+			if mid + c.half + rim < 0: continue
 			if near < 0:
 				_claim(z)
 				claims = true
@@ -1187,6 +1242,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 			elif near < brake + 0.4: _claim(z)
 		if n >= 0: base += q.length
 	var goal := minf(vmax, sqrt(maxf(0, gap - 0.7) * 11))
+	c.brakes = goal < c.v - 0.05 or c.v < 0.1
 	c.v += clampf(goal - c.v, -15 * dt, 4.2 * dt)
 	c.rests = c.v < 0.01 and gap < 0.75 and c.still > 0.3 and not reason and not claims and c.held.is_empty() and s.node == "" \
 		and not c.loop and not c.errand and c.gone == 0 and c.shown >= 1 and c.lead != null and c.lead.v < 0.01

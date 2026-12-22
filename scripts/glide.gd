@@ -64,6 +64,9 @@ func put(o: Object, x: Transform3D, look := Color.WHITE) -> void:
 		looks.append(look)
 		if mm.use_custom_data: mm.set_instance_custom_data(n, look)
 		mm.visible_instance_count = n + 1
+	elif looks[n] != look:
+		looks[n] = look
+		mm.set_instance_custom_data(n, look)
 	at[n] = x
 	mm.set_instance_transform(n, x)
 

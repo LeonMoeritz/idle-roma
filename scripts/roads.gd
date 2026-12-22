@@ -12,6 +12,9 @@ const WHITE := Color("#fffdf6")
 const RED := Color("#d8232f")
 const YELLOW := Color("#ffc21a")
 const BLUE := Color("#1f62c4")
+const INK := Color("#22252b")
+const STONE := Color("#dcd8d0")
+const RIB := Color("#f7f5f0")
 
 var on := false
 var arms := {}              # junction -> the two streets of the main road there, by the junction at their other end
@@ -19,7 +22,9 @@ var main := {}              # "a>b" -> is this lane part of a main road?
 var missing: Array[String] = []     # approaches with no room for a sign
 var bare := MeshInstance3D.new()    # signs on poles of their own
 var lit := MeshInstance3D.new()     # the same while there are lights: lower down on the pole of the light
-var paint := MeshInstance3D.new()
+var paint := MeshInstance3D.new()           # markings that are always there ...
+var bare_paint := MeshInstance3D.new()      # ... without lights ...
+var lit_paint := MeshInstance3D.new()       # ... and with lights
 
 ## Which streets have priority where. lanes: "a>b" -> Traffic.Way.
 func find(lanes: Dictionary, deg: Dictionary) -> void:
@@ -33,25 +38,29 @@ func find(lanes: Dictionary, deg: Dictionary) -> void:
 			main[chain[i] + ">" + chain[i - 1]] = true
 			if i + 1 < chain.size() and deg[chain[i]] > 2 and not arms.has(chain[i]): arms[chain[i]] = [chain[i - 1], chain[i + 1]]
 
-## Takes the stripes of crossings off the ground. at: x, z, x, z, ... of those that are gone.
-static func strip(town: Node3D, at: Array) -> void:
+## Takes the stripes of the old crossings off the ground (at: x, z, x, z, ...), and the dashes in the middle of the street where new ones are.
+static func strip(town: Node3D, at: Array, new: Array) -> void:
 	var spots := PackedVector2Array()
 	for i in range(0, at.size(), 2): spots.append(Vector2(at[i], at[i + 1]))
+	var olds := spots.size()
+	for q in new: spots.append(Vector2(q.x, q.z))
 	for t: MeshInstance3D in town.get_children():
 		var box: AABB = t.transform * t.get_aabb()
-		if box.position.y > 0.14 or box.end.y < 0.14: continue
+		if box.position.y > 0.155 or box.end.y < 0.1373: continue
 		var area := Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(2)
 		var mine := PackedVector2Array()
-		for p in spots: if area.has_point(p): mine.append(p)
-		if mine.is_empty(): continue
+		var fresh := PackedVector2Array()
+		for i in spots.size(): if area.has_point(spots[i]): (mine if i < olds else fresh).append(spots[i])
+		if mine.is_empty() and fresh.is_empty(): continue
 		var out := ArrayMesh.new()
 		var taken := 0
 		for s in t.mesh.get_surface_count():
 			var a: Array = t.mesh.surface_get_arrays(s)
 			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 			var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
-			var low := 0.139 - t.position.y
-			var high := 0.141 - t.position.y
+			var low := 0.1373 - t.position.y
+			var high := 0.155 - t.position.y
+			var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
 			var left := PackedInt32Array()
 			for i in range(0, ix.size() - 2, 3):
 				var p := v[ix[i]]
@@ -61,7 +70,8 @@ static func strip(town: Node3D, at: Array) -> void:
 					if absf(q.y - p.y) < 0.001 and absf(r.y - p.y) < 0.001:
 						var m := t.transform * ((p + q + r) / 3)
 						var hit := false
-						for c in mine: if c.distance_squared_to(Vector2(m.x, m.z)) < 4: hit = true
+						for o in fresh: if o.distance_squared_to(Vector2(m.x, m.z)) < 4: hit = true
+						if not hit and c[ix[i]].b > 0.9: for o in mine: if o.distance_squared_to(Vector2(m.x, m.z)) < 4: hit = true     # white: stripes
 						if hit: continue
 				left.append(ix[i])
 				left.append(ix[i + 1])
@@ -76,10 +86,10 @@ static func strip(town: Node3D, at: Array) -> void:
 func has_priority(node: String, from: String) -> bool: return arms.has(node) and from in arms[node]
 
 ## Signs and markings. ok: (x, z) -> may people walk there, so is it pavement?
-func build(lanes: Dictionary, deg: Dictionary, ok: Callable, mat: Material) -> void:
+func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: Material) -> void:
 	if not on: return
 	var st := []
-	for i in 3:
+	for i in 5:
 		st.append(SurfaceTool.new())
 		st[i].begin(Mesh.PRIMITIVE_TRIANGLES)
 	var posts := {}
@@ -87,33 +97,135 @@ func build(lanes: Dictionary, deg: Dictionary, ok: Callable, mat: Material) -> v
 		for a in j.arms: if a.post != null: posts[a.from + ">" + j.node] = a.post
 	var ring := {}
 	for k in lanes: if lanes[k].ring: ring[lanes[k].a] = true
+	var poles := []             # where signs stand: another one goes on the same pole
 	for k: String in lanes:
 		var w: Traffic.Way = lanes[k]
 		if w.ring or w.outer: continue
 		if main.has(k): _edge_line(st[2], w)
+		elif deg[w.a] > 2 and (arms.has(w.a) or ring.has(w.a)): _zone(st, w, ok)
 		if deg[w.b] < 3: continue
+		if lanes.has(w.b + ">" + w.a): _middle_line(st[2], w, lanes[w.b + ">" + w.a])
+		var light: bool = posts.has(k)
+		if light: _stop_line(st[4], w)
 		var round_: bool = ring.has(w.b)
 		if not round_ and not arms.has(w.b): continue
 		var first := not round_ and has_priority(w.b, w.a)
-		if not first: _waiting_line(st[2], w)
+		if not first: _waiting_line(st[3 if light else 2], w)
 		var at := _place(w, posts.get(k), ok)
 		if at == Transform3D():
 			missing.append(k)
 			continue
-		var light: bool = posts.has(k)
+		poles.append(at)
 		_sign(st[0], at, 2.55, first, round_, true)
 		_sign(st[1], at, 1.5 if light else 2.55, first, round_, not light)
-	for i in 3:
-		var m: MeshInstance3D = [bare, lit, paint][i]
+	if Game.data.has("crossings"): _crossings(st, ways, poles, ok)
+	for i in 5:
+		var m: MeshInstance3D = [bare, lit, paint, bare_paint, lit_paint][i]
 		m.mesh = st[i].commit()
 		m.material_override = mat
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if m == paint else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if i > 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		Plate.still(m)
 		add_child(m)
 
 func lights(are_on: bool) -> void:
 	bare.visible = on and not are_on
+	bare_paint.visible = on and not are_on
 	lit.visible = on and are_on
+	lit_paint.visible = on and are_on
+
+## Where people cross. Without a light: zebra stripes (sign 293) and the blue sign 350 for each direction of the traffic.
+## With one: two broken lines, because there the light says who goes. On both sides a strip of ribbed stones to feel with a stick.
+func _crossings(st: Array, ways: Array, poles: Array, ok: Callable) -> void:
+	var over := {}             # crossing -> which ways cars drive over it
+	for w: Traffic.Way in ways:
+		for z in w.zebras:
+			var i := clampi(w.cum.bsearch(z[1]), 1, w.pts.size() - 1)
+			over.get_or_add(int(z[0]), []).append((w.pts[i] - w.pts[i - 1]).normalized())
+	for i in Game.data.crossings.size():
+		var q: Dictionary = Game.data.crossings[i]
+		var c := Vector2(q.x, q.z)
+		var n := Vector2(q.dx, q.dz)
+		var f := n.orthogonal()
+		var bars := int((q.half * 2 - 0.1) / 0.84)
+		for k in bars:
+			var m := c + n * (k - (bars - 1) / 2.0) * 0.84
+			_stripe(st[3 if q.lit else 2], m - f * 0.95, m + f * 0.95, 0.44, 0.151)
+		if q.lit:
+			var dashes := int(q.half * 2 / 0.75)
+			for k in dashes:
+				var m := c + n * (k - (dashes - 1) / 2.0) * 0.75
+				for side in [-0.95, 0.95]: _stripe(st[4], m + f * side - n * 0.22, m + f * side + n * 0.22, 0.12, 0.151)
+		for side in [-1.0, 1.0]:
+			var e: Vector2 = c + n * side * (q.half + 0.22)
+			_stripe(st[2], e - f * 0.95, e + f * 0.95, 0.44, 0.117, STONE)
+			for k in 4: _stripe(st[2], e + n * (k - 1.5) * 0.11 - f * 0.93, e + n * (k - 1.5) * 0.11 + f * 0.93, 0.045, 0.121, RIB)
+			var way: Vector2 = f * side      # traffic that has this side to its right
+			if way.orthogonal().dot(n * side) > 0: way = -way
+			if not over.get(i, []).any(func(d): return d.dot(way) > 0.3): continue
+			var at := Transform3D()
+			var y := 2.5
+			for o: Transform3D in poles:
+				if Vector2(o.origin.x, o.origin.z).distance_to(e - way * 1.2) < 1.2 and Vector2(o.basis.z.x, o.basis.z.z).dot(way) < -0.7:
+					at = o
+					y = 1.62
+			if at == Transform3D():
+				for t in [Vector2(1.25, 0.15), Vector2(1.5, 0.15), Vector2(1.25, 0.45), Vector2(1.25, -0.1), Vector2(1.8, 0.2), Vector2(-1.3, 0.2)]:
+					var p: Vector2 = e - way * t.x + n * side * t.y
+					if ok.call(p.x, p.y):
+						at = Transform3D(Basis(Vector3.UP, atan2(-way.x, -way.y)), Vector3(p.x, 0, p.y))
+						break
+			if at == Transform3D():
+				missing.append("crossing %d" % i)
+				continue
+			for s in [0] if q.lit else [0, 1]:
+				if y > 2: pole(st[s], at, y + 0.4)
+				_crossing_sign(st[s], at, y)
+
+## The side streets are zones of 30 km/h, where right goes before left: a sign and a number on the road where one drives in.
+func _zone(st: Array, w: Traffic.Way, ok: Callable) -> void:
+	var f := (w.pts[1] - w.pts[0]).normalized()
+	var right := Vector2(-f.y, f.x)
+	for t in [Vector2(0.6, 1.9), Vector2(1.2, 1.9), Vector2(0.6, 1.6), Vector2(2.0, 1.9), Vector2(1.2, 2.2), Vector2(3.0, 1.8)]:
+		var p: Vector2 = _on(w, t.x) + right * t.y
+		if not ok.call(p.x, p.y): continue
+		var at := Transform3D(Basis(Vector3.UP, atan2(-f.x, -f.y)), Vector3(p.x, 0, p.y))
+		for s in 2:
+			pole(st[s], at, 2.8)
+			_plate(st[s], at, [Vector2(-0.42, -0.5), Vector2(0.42, -0.5), Vector2(0.42, 0.5), Vector2(-0.42, 0.5)], 2.45, 0.1, BACK, true)
+			_plate(st[s], at, [Vector2(-0.42, -0.5), Vector2(0.42, -0.5), Vector2(0.42, 0.5), Vector2(-0.42, 0.5)], 2.45, 0.13, WHITE)
+			_plate(st[s], at, _poly(14, 0.37, 0), 2.53, 0.16, RED)
+			_plate(st[s], at, _poly(14, 0.28, 0), 2.53, 0.19, WHITE)
+			_digits(func(a, b): _plate(st[s], at, [a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)], 2.53, 0.22, INK), 0.15, 0.3, 0.045)
+			_plate(st[s], at, [Vector2(-0.27, -0.42), Vector2(0.27, -0.42), Vector2(0.27, -0.34), Vector2(-0.27, -0.34)], 2.45, 0.16, INK)      # stands for the word "ZONE"
+		break
+	if w.length < 8 or w.zebras.any(func(z): return z[1] < 4.6): return
+	var c := _on(w, 2.6)
+	var g := (_on(w, 3.2) - _on(w, 2.0)).normalized()
+	var r := Vector2(-g.y, g.x)
+	_digits(func(a, b): _flat(st[2], c + r * a.x + g * a.y, c + r * b.x + g * a.y, c + r * b.x + g * b.y, c + r * a.x + g * b.y, 0.15, WHITE), 0.5, 1.5, 0.12)
+
+## "30" out of bars, put[a, b] draws one from corner to corner: each digit is wide and tall, the bars are thick.
+func _digits(put: Callable, wide: float, tall: float, thick: float) -> void:
+	var x := -wide - thick * 0.6
+	for y in [-tall / 2, -thick * 0.7, tall / 2 - thick * 1.4]: put.call(Vector2(x, y), Vector2(x + wide - thick, y + thick * 1.4))
+	put.call(Vector2(x + wide - thick, -tall / 2), Vector2(x + wide, tall / 2))
+	x = thick * 0.6
+	for y in [-tall / 2, tall / 2 - thick * 1.4]: put.call(Vector2(x + thick, y), Vector2(x + wide - thick, y + thick * 1.4))
+	for at in [x, x + wide - thick]: put.call(Vector2(at, -tall / 2), Vector2(at + thick, tall / 2))
+
+## Sign 350: a white triangle on blue with somebody who walks over stripes.
+func _crossing_sign(st: SurfaceTool, at: Transform3D, y: float) -> void:
+	_face(st, at, y, 4, PI / 4, [0.52, 0.47], [WHITE, BLUE])
+	_plate(st, at, [Vector2(-0.29, -0.23), Vector2(0.29, -0.23), Vector2(0, 0.29)], y, 0.22, WHITE)
+	_plate(st, at, _poly(6, 0.04, 0), y + 0.13, 0.25, INK)
+	for b in [[Vector2(0, 0.08), Vector2(0.0, -0.05), 0.07], [Vector2(0, -0.04), Vector2(0.08, -0.17), 0.04], [Vector2(0, -0.04), Vector2(-0.08, -0.17), 0.04], [Vector2(-0.08, 0.0), Vector2(0.08, 0.05), 0.03]]:
+		var s: Vector2 = (b[1] - b[0]).normalized().orthogonal() * b[2] / 2
+		var pts := [b[0] - s, b[1] - s, b[1] + s, b[0] + s]
+		_plate(st, at, pts, y, 0.25, INK)
+
+func _on(w: Traffic.Way, d: float) -> Vector2:
+	var i := clampi(w.cum.bsearch(d, false) - 1, 0, w.pts.size() - 2)
+	return w.pts[i].lerp(w.pts[i + 1], clampf((d - w.cum[i]) / maxf(1e-4, w.cum[i + 1] - w.cum[i]), 0, 1))
 
 func _dir(w: Traffic.Way) -> Vector2: return (w.pts[-1] - w.pts[-2]).normalized()
 
@@ -130,16 +242,16 @@ func _place(w: Traffic.Way, post, ok: Callable) -> Transform3D:
 	return Transform3D()
 
 # ---- shapes ----
-static func pole(st: SurfaceTool, at: Transform3D, top: float) -> void:
+static func pole(st: SurfaceTool, at: Transform3D, top: float, r := 0.06, color := POLE) -> void:
 	for i in 6:
-		var a := Vector2.from_angle(TAU * i / 6) * 0.06
-		var b := Vector2.from_angle(TAU * (i + 1) / 6) * 0.06
+		var a := Vector2.from_angle(TAU * i / 6) * r
+		var b := Vector2.from_angle(TAU * (i + 1) / 6) * r
 		var n := at.basis * Vector3(a.x + b.x, 0, a.y + b.y).normalized()
 		var q := [at * Vector3(a.x, 0.08, a.y), at * Vector3(b.x, 0.08, b.y), at * Vector3(b.x, top, b.y), at * Vector3(a.x, top, a.y)]
-		_tri(st, q[0], q[1], q[2], n, POLE)
-		_tri(st, q[0], q[2], q[3], n, POLE)
+		_tri(st, q[0], q[1], q[2], n, color)
+		_tri(st, q[0], q[2], q[3], n, color)
 
-static func box(st: SurfaceTool, at: Transform3D, size: Vector3, color: Color) -> void:
+static func box(st: SurfaceTool, at: Transform3D, size: Vector3, color: Color, glow := 0.0) -> void:
 	for axis in 3:
 		for side in [-1.0, 1.0]:
 			var n := Vector3.ZERO
@@ -148,13 +260,13 @@ static func box(st: SurfaceTool, at: Transform3D, size: Vector3, color: Color) -
 			u[(axis + 1) % 3] = 1
 			var v := n.cross(u)
 			var q := [n - u - v, n + u - v, n + u + v, n - u + v].map(func(p): return at * (p * size / 2))
-			_tri(st, q[0], q[1], q[2], at.basis * n, color)
-			_tri(st, q[0], q[2], q[3], at.basis * n, color)
+			_tri(st, q[0], q[1], q[2], at.basis * n, color, glow)
+			_tri(st, q[0], q[2], q[3], at.basis * n, color, glow)
 
-static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, color: Color) -> void:
+static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, color: Color, glow := 0.0) -> void:
 	for v in [a, b, c]:
 		st.set_color(color)
-		st.set_uv(Vector2.ZERO)
+		st.set_uv(Vector2(0, glow))
 		st.set_uv2(Vector2.ZERO)
 		st.set_normal(n)
 		st.add_vertex(v)
@@ -186,18 +298,47 @@ func _sign(st: SurfaceTool, at: Transform3D, y: float, first: bool, round_: bool
 		for i in 3: _plate(st, at, [p.call(0.17, i * 0.4), p.call(0.25, i * 0.4), p.call(0.25, i * 0.4 + 0.4), p.call(0.17, i * 0.4 + 0.4)], y, 0.22, WHITE)
 		_plate(st, at, [p.call(0.11, 1.15), p.call(0.31, 1.15), p.call(0.21, 1.7)], y, 0.22, WHITE)
 
-func _stripe(st: SurfaceTool, a: Vector2, b: Vector2, wide: float) -> void:
+func _stripe(st: SurfaceTool, a: Vector2, b: Vector2, wide: float, y := 0.15, color := WHITE) -> void:
 	var s := (b - a).normalized().orthogonal() * wide / 2
-	var q := [a - s, b - s, b + s, a + s].map(func(v): return Vector3(v.x, 0.137, v.y))
-	_tri(st, q[0], q[1], q[2], Vector3.UP, WHITE)
-	_tri(st, q[0], q[2], q[3], Vector3.UP, WHITE)
+	_flat(st, a - s, b - s, b + s, a + s, y, color)
 
-## A broken thick line across the lane, just before the crossing.
+func _flat(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, d: Vector2, y: float, color: Color) -> void:
+	var q := [a, b, c, d].map(func(v): return Vector3(v.x, y, v.y))
+	_tri(st, q[0], q[1], q[2], Vector3.UP, color)
+	_tri(st, q[0], q[2], q[3], Vector3.UP, color)
+
+## A broken thick line across the lane, just before the crossing (sign 341).
 func _waiting_line(st: SurfaceTool, w: Traffic.Way) -> void:
 	var f := _dir(w)
 	var right := Vector2(-f.y, f.x)
 	var c: Vector2 = w.pts[-1] + f * 0.2
 	for x in [-0.6, 0.0, 0.6]: _stripe(st, c + right * (x - 0.2), c + right * (x + 0.2), 0.3)
+
+## Where cars stop at a red light (sign 294).
+func _stop_line(st: SurfaceTool, w: Traffic.Way) -> void:
+	var f := _dir(w)
+	var right := Vector2(-f.y, f.x)
+	var c: Vector2 = w.pts[-1] + f * 0.2
+	_stripe(st, c - right * 0.85, c + right * 0.85, 0.3)
+
+## In front of a junction the line in the middle has no gaps (sign 295): nobody overtakes there.
+func _middle_line(st: SurfaceTool, w: Traffic.Way, o: Traffic.Way) -> void:
+	if w.length < 7: return
+	var old := Vector2.INF
+	for k in 9:
+		var d := w.length - 0.1 - k * 0.6
+		if w.zebras.any(func(z): return absf(z[1] - d) < 1.4): return
+		var p := _on(w, d)
+		var best := INF
+		var m := p
+		for i in range(1, o.pts.size()):
+			var q := Geometry2D.get_closest_point_to_segment(p, o.pts[i - 1], o.pts[i])
+			if q.distance_to(p) < best:
+				best = q.distance_to(p)
+				m = q
+		var mid := (p + m) / 2
+		if old != Vector2.INF: _stripe(st, old, mid, 0.11, 0.1505)
+		old = mid
 
 ## A main road has a line along its edge.
 func _edge_line(st: SurfaceTool, w: Traffic.Way) -> void:

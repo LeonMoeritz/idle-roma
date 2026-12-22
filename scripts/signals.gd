@@ -30,7 +30,7 @@ func setup() -> void:
 		spots[j.node] = q
 		for a in j.arms:
 			q.from[a.from] = int(a.phase)
-			if a.zebra >= 0 and not Traffic._is_gone(int(a.zebra)): arm_of[int(a.zebra)] = [j.node, int(a.phase)]
+			if a.zebra >= 0: arm_of[int(a.zebra)] = [j.node, int(a.phase)]
 			if a.post == null: continue
 			var b := Basis(Vector3.UP, a.post[2])
 			posts.append([j.node, int(a.phase), -1, y.map(func(h): return Vector3(a.post[0], h, a.post[1]) + b.z * 0.17), b])
@@ -51,6 +51,19 @@ func setup() -> void:
 		for k in 3: lens.set_instance_transform(i * 3 + k, Transform3D(posts[i][4], posts[i][3][k]))
 	visible = false
 
+## The poles of the lights for cars, as in the model "lights" (tools/web), but where Game.data.signals has them now.
+static func poles() -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in Game.data.signals:
+		for a in j.arms:
+			if a.post == null: continue
+			var at := Transform3D(Basis(Vector3.UP, a.post[2]), Vector3(a.post[0], 0, a.post[1]))
+			Roads.pole(st, at, 2.03, 0.1, Color("#3c4656"))
+			Roads.box(st, at * Transform3D(Basis(), Vector3(0, 2.66, 0)), Vector3(0.5, 1.36, 0.3), Color("#2b333f"))
+			Roads.box(st, at * Transform3D(Basis(), Vector3(0, 3.37, 0)), Vector3(0.6, 0.1, 0.42), Color("#3f4a5a"))
+	return st.commit()
+
 ## Lights for people, on both sides of each crossing: one below the light for the cars, one on a pole across the street.
 ## They show what people do anyway (see cars_first). ok: (x, z) -> is there room for a pole?
 func add_walkers(ok: Callable, mat: Material) -> void:
@@ -59,13 +72,13 @@ func add_walkers(ok: Callable, mat: Material) -> void:
 	var places := []
 	for j in Game.data.signals:
 		for a in j.arms:
-			if a.zebra < 0 or a.post == null or Traffic._is_gone(int(a.zebra)): continue
+			if a.zebra < 0 or a.post == null: continue
 			var b := Basis(Vector3.UP, a.post[2])
 			var here := Vector3(a.post[0], 0, a.post[1])
-			var there := here - b.x * WIDE
+			var there := Vector3(a.twin[0], 0, a.twin[1]) if a.has("twin") else here - b.x * WIDE
 			# each head looks across the street, at whoever is waiting on the other side
 			var heads := [Transform3D(Basis(Vector3.UP, a.post[2] - PI / 2), here)]
-			if ok.call(there.x, there.z): heads.append(Transform3D(Basis(Vector3.UP, a.post[2] + PI / 2), there))
+			if a.has("twin") or ok.call(there.x, there.z): heads.append(Transform3D(Basis(Vector3.UP, a.post[2] + PI / 2), there))
 			for i in heads.size():
 				if i == 1: Roads.pole(st, heads[i], 2.2)
 				Roads.box(st, heads[i] * Transform3D(Basis(), Vector3(0, 1.88, 0.14)), Vector3(0.36, 0.74, 0.2), Color("#2c3440"))
