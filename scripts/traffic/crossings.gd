@@ -34,7 +34,7 @@ func look(dt: float) -> void:
 			for k in w.zebras:
 				if traffic.smart and gone + c.half < k[1] - 1.6 and can_wait(c, w, k): continue
 				if gone - c.half < k[1] + 0.75 and (c.still < 1.5 or gone + c.half > k[1] - 0.75): wake(int(k[0])).car = true
-	for p: People.Person in traffic.people.kerb:
+	for p: Person in traffic.people.kerb:
 		var here := p.on if p.on else p.into
 		if here:
 			var z := wake(here - 1)
@@ -85,7 +85,7 @@ func in_way(z: Zebra, k: Array, c: Car, near := 1.0) -> bool:
 	if not z.busy: return false
 	if k.size() < 3: return true
 	var time := (maxf(near, 0) + 1.6 + c.half * 2) / maxf(c.v, 2.6) + 0.1      # until it is past
-	for p: People.Person in z.who:
+	for p: Person in z.who:
 		var to: float = k[2] - (Vector2(p.pos.x, p.pos.z) - z.mid).dot(z.across)
 		var v := Vector2(sin(p.want), cos(p.want)).dot(z.across)
 		if absf(v) < 0.5: return true      # turns round, or walks along it

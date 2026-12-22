@@ -138,7 +138,7 @@ func _tap(p: Vector2) -> void:
 			near = (hit as Vector3).distance_to(inv * from)
 			best = id
 	if best == "" or main.ui.mode == "":      # somebody walking there? They are small, so the nearest within a finger's width
-		var who: People.Person = null
+		var who: Person = null
 		var least := 30.0 * get_window().content_scale_factor * (1.0 if best == "" else 0.6)
 		if camera.now.dist < 60:
 			for q in main.people.list:

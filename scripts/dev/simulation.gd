@@ -82,9 +82,9 @@ func run(steps: int, until := Callable()) -> void:
 				var f := Vector2(sin(c.ry), cos(c.ry))
 				if absf(d.dot(f)) < c.half and absf(d.cross(f)) < 0.6:
 					r["car hits person"] += 1
-					if main.shot.has("where"): print("hit by ", c.kind, " from the car park" if c.errand else "", " v ", snappedf(c.v, 0.1), " still ", snappedf(c.still, 0.1), " at ", c.pos, " along ", snappedf(d.dot(f), 0.1), " person ", q.state, " ", q.kind, " ", q.pos.snappedf(0.1), " moving ", q.moving, " crossing ", main.people.zebra(q.pos.x, q.pos.z), " in turn ", c.segs[c.si].node if not c.segs.is_empty() else "")
-			var cell := main.people.cell(q.pos.x, q.pos.z)
-			if q.state in ["walk", "leave", "to_stop", "errand"] and cell >= 0 and main.people.ok[cell] == 0 and q.leg > q.porch:
+					if main.shot.has("where"): print("hit by ", c.kind, " from the car park" if c.errand else "", " v ", snappedf(c.v, 0.1), " still ", snappedf(c.still, 0.1), " at ", c.pos, " along ", snappedf(d.dot(f), 0.1), " person ", q.state, " ", q.kind, " ", q.pos.snappedf(0.1), " moving ", q.moving, " crossing ", main.people.ground.zebra(q.pos.x, q.pos.z), " in turn ", c.segs[c.si].node if not c.segs.is_empty() else "")
+			var cell := main.people.ground.cell(q.pos.x, q.pos.z)
+			if q.state in ["walk", "leave", "to_stop", "errand"] and cell >= 0 and main.people.ground.ok[cell] == 0 and q.leg > q.porch:
 				r["on road"] += 1
 				if main.shot.has("where"): print("off by ", _off_by(q.pos), " ", q.state, " ", q.pos.snappedf(0.1), " leg ", q.leg)
 			if q.state in ["walk", "leave", "to_stop", "errand"] and not q.moving:
@@ -124,7 +124,7 @@ func _count_greens(green: Dictionary, went: Array) -> void:
 				green.erase(w)
 
 ## The sight whose waiting line somebody cut across with this step, or "". Those in line have to stay in their lane.
-func _through_line(q: People.Person, a: Vector2, b: Vector2) -> String:
+func _through_line(q: Person, a: Vector2, b: Vector2) -> String:
 	for id in main.people.places:
 		var s: Array[Vector2] = main.people.places[id].slots
 		if s.is_empty() or s[0].distance_to(b) > 20: continue
@@ -146,6 +146,6 @@ func _off_by(p: Vector3) -> float:
 	for r in range(1, 12):
 		for k in 24:
 			var v := Vector2.from_angle(TAU * k / 24) * r * 0.1
-			var c := main.people.cell(p.x + v.x, p.z + v.y)
-			if c >= 0 and main.people.ok[c] > 0: return r * 0.1
+			var c := main.people.ground.cell(p.x + v.x, p.z + v.y)
+			if c >= 0 and main.people.ground.ok[c] > 0: return r * 0.1
 	return 9.0

@@ -30,6 +30,7 @@ godot --path .
 | --- | --- |
 | `scripts/` | Das ganze Spiel in GDScript (`main.gd` Szene und Ablauf, `camera_rig.gd` Kamera, `map_input.gd` Finger und Maus, `game.gd` Zustand des Spiels, `ui.gd` Leisten und Rahmen der Menüs, …) |
 | `scripts/ui/` | Inhalt der Menüs: ein Menü je Datei in `panels/`, Weltkarte (`world_menu.gd`), Bausteine wie Knöpfe und Zeilen (`ui_kit.gd`), Töne (`sounds.gd`) |
+| `scripts/people/` | Bausteine für `people.gd`: Person, begehbare Karte und Wege, Anzeige der Leute, Rosen |
 | `scripts/traffic/` | Bausteine für `traffic.gd`: Straßenkarte, Wegsuche, Kreuzungen, Zebrastreifen, Anzeige der Autos |
 | `scripts/game/` | Die Regeln: Preise und Einnahmen (`economy.gd`), Ziele (`goals.gd`), Namen und Zahlen (`texts.gd`), Spielstand auf dem Gerät (`save_file.gd`) |
 | `scripts/dev/` | Nur zum Prüfen: Bilder (`pictures.gd`) und Simulation (`simulation.gd`) |

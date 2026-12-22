@@ -66,13 +66,13 @@ func setup() -> void:
 
 ## Main roads and their signs, and lights for people: so far only in the test city.
 func _put_up_signs() -> void:
-	roads.build(map.lanes, map.deg, func(x: float, z: float) -> bool: return people.stands(x, z), mat)
+	roads.build(map.lanes, map.deg, func(x: float, z: float) -> bool: return people.ground.stands(x, z), mat)
 	add_child(roads)
 	smart = roads.on
 	if smart:
 		crossings.measure()
 		people.kerb_gap = 1.0      # not where cars cut the corner
-		signals.add_walkers(func(x: float, z: float) -> bool: return people.stands(x, z), mat)
+		signals.add_walkers(func(x: float, z: float) -> bool: return people.ground.stands(x, z), mat)
 	for w in map.ways:
 		if w.node != "": continue
 		if roads.on and not w.outer and not w.ring: w.pace = Roads.PACE if roads.main.has(w.a + ">" + w.b) else Roads.SLOW

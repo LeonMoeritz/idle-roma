@@ -164,7 +164,7 @@ func _turns(c: Car, t: Way, phase: int) -> bool:
 
 ## People at a red light of this phase's street: they need another phase.
 func people_wait(node: String, phase: int) -> bool:
-	for p: People.Person in traffic.people.kerb:
+	for p: Person in traffic.people.kerb:
 		if not p.asks: continue
 		var a = traffic.signals.arm_of.get(p.asks - 1)
 		if a and a[0] == node and a[1] == phase: return true

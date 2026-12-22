@@ -41,7 +41,7 @@ class Tourist:
 	var born := 0.0
 	var spent := 0.0
 	var ready := false              # stands in their place in the line
-	var body                        # the person in the streets, a People.Person; none in tests
+	var body                        # the person in the streets, a Person; none in tests
 
 class Spot:
 	var inside: Array[Tourist] = []  # everybody with a ticket who is not out again

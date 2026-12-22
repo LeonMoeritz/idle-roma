@@ -431,7 +431,7 @@ func greet_vip() -> void:
 func _on_tossed(id: String, _c: float) -> void:
 	var p := people.tosser(id)
 	if not p: return
-	var h: People.Place = people.places[id]
+	var h: SightPlace = people.places[id]
 	var to := Vector3(h.s.lookAt[0], 0.55, h.s.lookAt[1])
 	to += Vector3(randf() - 0.5, 0, randf() - 0.5) * 2.2
 	people.face(p, h)
@@ -441,7 +441,7 @@ func _on_tossed(id: String, _c: float) -> void:
 	get_tree().create_timer(sec).timeout.connect(func(): fx.burst(to, 7, ["#ffffff", "#bfe9ff", "#8fd3f5"], {"speed": 1.6, "up": 1.4, "spread": 0.5, "life": 0.55, "size": 0.12}))
 
 ## Matteo hands over a rose: it flies from his hand to the visitor, and a gem comes in.
-func _on_rose(seller: People.Person, buyer: People.Person) -> void:
+func _on_rose(seller: Person, buyer: Person) -> void:
 	await get_tree().create_timer(0.7).timeout
 	if not is_instance_valid(people) or seller.state == "gone" or buyer.state == "gone": return
 	fx.throw(seller.pos + Vector3(0, 1.15, 0), buyer.pos + Vector3(0, 0.95 * buyer.size, 0), "#e0213a", 0.45, 0.2)
@@ -578,8 +578,8 @@ func _process(real: float) -> void:
 		var p := maxf(0, v.pop)
 		var w := sin(p * PI * 3) * (1 - p) * 0.12
 		v.node.scale = Vector3(1 - w * 0.5, (1 + w) * (0.05 + (v.pop + 0.6) / 0.6 * 0.95 if v.pop < 0 else 1.0), 1 - w * 0.5)
-	people.facing = camera.eye.global_basis
-	people.solid = 0.0 if globe.on else 1 - smoothstep(ui.FADE.x, ui.FADE.y, camera.now.dist)
+	people.view.facing = camera.eye.global_basis
+	people.view.solid = 0.0 if globe.on else 1 - smoothstep(ui.FADE.x, ui.FADE.y, camera.now.dist)
 	people.update(clock, dt)
 	signals.update(dt)
 	buses.update(dt)

@@ -13,10 +13,10 @@ class Stop:
 	var stand := Vector2.ZERO
 	var door := Vector2.ZERO
 	var along := Vector2.ZERO
-	var waiting: Array[People.Person] = []
-	var riders: Array[People.Person] = []   # on a bus on their way here
+	var waiting: Array[Person] = []
+	var riders: Array[Person] = []   # on a bus on their way here
 	var last := -999.0       # when a bus was here
-	var doors: Array[People.Person] = []    # getting on or off right now
+	var doors: Array[Person] = []    # getting on or off right now
 
 var on := false
 var people: People
@@ -108,12 +108,12 @@ func ready(s: Stop) -> bool:
 	return not s.doors.any(func(p): return p.state == "board" or (p.state != "gone" and p.leg < p.porch))
 
 ## Somebody would like to take the bus: returns the spot to stand on, or INF when the stop is full.
-func join(s: Stop, p: People.Person) -> Vector4:
+func join(s: Stop, p: Person) -> Vector4:
 	if s.waiting.size() >= ROOM: return Vector4.INF
 	for o in SIDE:
 		var at: Vector2 = s.stand + s.along * o
-		var c := people.cell(at.x, at.y)
-		if c < 0 or people.ok[c] == 0 or people.ok[c] == 3 or not people.clear(s.stand, at): continue
+		var c := people.ground.cell(at.x, at.y)
+		if c < 0 or people.ground.ok[c] == 0 or people.ground.ok[c] == 3 or not people.ground.clear(s.stand, at): continue
 		if s.waiting.any(func(q): return Vector2(q.path[-1].x, q.path[-1].z).distance_to(at) < 0.5): continue
 		s.waiting.append(p)
 		p.stop = s

@@ -571,7 +571,7 @@ func _talk(dt: float) -> void:
 		if b.p: _put(b.node, b.p.pos + Vector3.UP * 1.75 * b.p.size, Vector2(0.5, 1.3))
 
 ## Somebody in the street was tapped: who are they?
-func ask(p: People.Person) -> void:
+func ask(p: Person) -> void:
 	var text := Game.t("I live here.")
 	if p.trip:
 		var t: Tourism.Tourist = p.trip

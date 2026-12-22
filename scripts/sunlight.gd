@@ -108,7 +108,7 @@ func _sort(n: Node) -> void:
 	t.custom_aabb = n.custom_aabb
 	t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var shader: Shader = n.material_override.shader if n.material_override is ShaderMaterial else null
-	t.material_override = flat_person if shader == People.SHADER else flat_car if shader == CarView.SHADER else flat
+	t.material_override = flat_person if shader == PeopleView.SHADER else flat_car if shader == CarView.SHADER else flat
 	t.layers = MOVES if n.has_meta("moves") else STILL
 	twins[n] = t
 	n.tree_exiting.connect(func(): twins.erase(n))

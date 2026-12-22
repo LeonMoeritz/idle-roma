@@ -121,12 +121,12 @@ They follow the German road traffic regulations (StVO); please add no rules of o
 - The still city is drawn from `models/<city>/town.scn`: one mesh per 32 m tile and shadow setting, so Godot leaves out what the camera and the sun cannot see. Trees and the houses around the centre are MultiMeshes per 64 m square for the same reason (main.gd `_tiled`).
 - The camera's far plane ends where the haze is complete (`cam.dist + 360`): past it everything has the haze's colour anyway.
 - Pools (people, confetti, water drops, flames) set `visible_instance_count` to the part in use. An empty place scaled to zero still costs as much as a full one: 330 people were drawn twice (picture and shadow) when 6 were walking.
-- Cars and people are only sent to the graphics card while they are in the picture (`in_view` in main.gd).
-- Cars out of the picture are moved 20 times a second at most (`LATE` in traffic.gd), those in it in every frame. Check with
-  `run=200 step=0.0166`, which counts accidents at the pace of a fast device (without `step` it runs at 20 frames per second).
-- People out of the picture are moved at the same pace (`LATE` in people.gd), and so are the sights (who comes, who goes in). Whoever
-  stands still only breathes (`calm`). Cars that stand and wait look around ten times a second (`WAITS`). `People.kerb` holds those
-  near a crossing, so traffic.gd need not ask everybody. Same FPS on "auto" and "low" means the scripts are the limit, not the picture.
+- Cars and people are only sent to the graphics card while they are in the picture (`Glide.sees`).
+- Cars and people get a turn every `TURN` seconds (traffic.gd, people.gd), less often when there are many, and the graphics card moves
+  them in between (glide.gd). Who stands still or is out of the picture is left out every second time (`idle`). Sights are looked after
+  every `PACE` seconds. Check with `run=200 step=0.0166`, which counts accidents at the pace of a fast device (without `step` it runs at
+  20 frames per second). `People.kerb` holds those near a crossing, so the traffic need not ask everybody. Same FPS on "auto" and "low"
+  means the scripts are the limit, not the picture.
 - The ground around the city is cut into squares of 64 m with the rest (`tools/tile_models.gd`). Squares of 16 m instead of 32 m for the
   town were tried: a third fewer triangles, but more draw calls and no gain that could be measured. The uncut `static*.res`, `plots.res`
   and `around_ground.res` are only the source for the squares and are left out of the export.
