@@ -723,6 +723,7 @@ func _p_settings() -> Control:
 			sound("tap")
 			render()),
 		_chip(),
+		_line(Game.t("Traffic lights: on" if Game.has_project("signals") else "Traffic lights: off"), func(): main.switch_lights(); sound("tap"); render()) if Game.testing() else Control.new(),
 		label(Game.t("Prototype tools"), 19, RED2, head), label(Game.t("Look at both attractions at a given stage"), 14, SOFT),
 		_segments([["0", Game.t("Off")], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"]], str(main.preview), func(v):
 			main.set_preview(int(v))

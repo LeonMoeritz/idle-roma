@@ -180,7 +180,7 @@ func _fill(q: Dictionary) -> void:
 	for id in sites:
 		q.levels[id] = 100
 		q.guides[id] = 1
-	for p in data.city.projects: q.projects[p.id] = 1
+	for p in data.city.projects: if p.id != "signals": q.projects[p.id] = 1   # signs rule until the lights are switched on in the settings
 	for t in data.get("transit", []): q.transit[t.id] = TRANSIT_MAX
 	for i in data.city.goals.size(): q.quests[str(i)] = 1
 

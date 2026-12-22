@@ -1,0 +1,39 @@
+{
+  "rome": [
+    ["rN", "rNc", "rNE", "rEn", "termini", "rE", "rSE", "rSc", "rS", "bE5", "bW5", "rSo", "rSW", "rWs", "rW", "rNW", "bW4", "bE4", "rN", "rNc"],
+    ["bE4", "ripetta", "bE1", "bE3", "bE2", "bE5"],
+    ["bW4", "castel", "bW1", "bW3", "bW2", "bW5"],
+    ["gateN", "rN", "corso", "vN"],
+    ["vE", "trevi", "esquilino", "rNE", "gateNE"],
+    ["aNE", "labicana", "rE", "gateE"],
+    ["bW1", "borgo", "peter", "rW", "gateW"],
+    ["aSW", "south", "bocca", "bE2"],
+    ["bW3", "trastevere", "rSW"]
+  ],
+  "paris": [
+    ["gateNr", "qN", "bW1", "bW2", "bE2"],
+    ["gateNr2", "eN2", "bE1", "bE2", "dame", "gateSE"],
+    ["eSE", "sud", "louvre", "bW2"],
+    ["cN", "moulin", "eiffel", "mars", "gateW"],
+    ["bE1", "lq", "gateE"]
+  ],
+  "cairo": [
+    ["gateNr", "cn", "co", "bW1", "bW2", "gateSr"],
+    ["gateNE", "bE1", "bE2", "gateSE"],
+    ["tW", "giza", "wst", "gateW"],
+    ["tS", "sou", "gateS"],
+    ["gateN", "nn", "tNW"],
+    ["sou", "simbel", "wst"]
+  ],
+  "kyoto": [
+    ["bW1", "w1", "kinkaku", "w2", "gateW"],
+    ["gateNW", "bW3", "bE3", "ne", "gateNE"],
+    ["gE", "pagoda", "gateE"],
+    ["gS", "bE2", "gateS"],
+    ["bE2", "castle", "gateSE"],
+    ["bW2", "mid", "zen", "sw", "w2"]
+  ],
+  "gastein": [
+    ["gateN", "bE1", "falls", "n1", "stollen", "hirt", "se", "bE3", "bW3", "mid", "therme", "steg", "ski", "w1", "bW2"]
+  ]
+}

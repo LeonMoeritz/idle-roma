@@ -24,7 +24,9 @@ class Way:
 	var bend := 0.0
 	var clash := {}
 	var circle := -1         # which roundabout it is part of
-	var first: Array[Way] = []   # turns that have right of way over this one
+	var first: Array[Way] = []   # turns that have right of way over this one ...
+	var signed: Array[Way] = []  # ... and where signs say who goes first
+	var pace := 1.0          # how fast it is compared with an ordinary street
 	var left := false        # turns left
 	var fed_by: Way          # the lane the last car came from (zip merging)
 	var turns: Array[Way] = []
@@ -75,6 +77,7 @@ class Car:
 
 ## At any moment a crossing belongs to the people on it or to a car, never to both.
 class Zebra:
+	var lit := false         # does it have a light?
 	var firm := false        # the gap for a car that has waited very long: people cannot cut it short
 	var busy := false
 	var ask := false
@@ -102,6 +105,7 @@ var zebras: Array[Zebra] = []
 var cars: Array[Car] = []
 var sets := {}
 var holds := {}                     # junction -> [[car, turn], ...]
+var roads := Roads.new()             # main roads and their signs
 var into := {}                      # junction -> lanes that end there
 var in_ring := {}                   # junction -> turns that come off a roundabout
 var gates: Array[String] = []
@@ -181,7 +185,13 @@ func setup() -> void:
 		turns["%d>%d" % [w.from.i, w.to.i]] = w
 		if w.from.ring: in_ring.get_or_add(w.node, []).append(w)
 	_find_circles()
+	for i in signals.arm_of: zebras[i].lit = true
+	roads.find(lanes, deg)
 	_find_right_of_way()
+	roads.build(lanes, deg, func(x: float, z: float) -> bool: return people.stands(x, z), mat)
+	add_child(roads)
+	if roads.on: signals.add_walkers(func(x: float, z: float) -> bool: return people.stands(x, z), mat)
+	for w in ways: if roads.on and w.node == "" and not w.outer and not w.ring: w.pace = Roads.PACE if roads.main.has(w.a + ">" + w.b) else Roads.SLOW
 	for w in ways: if w.node == "" and w.a < w.b and w.length < 5.7: signals.couple(w.a, w.b)
 	var all := 0.0
 	for w in ways: if w.node == "": all += w.length
@@ -322,7 +332,7 @@ func _cost(w: Way) -> float:
 	var used := 0.0
 	for o in w.cars: used += o.half * 2 + 0.9
 	var f := used / maxf(4.0, w.length)
-	return w.street + w.length * 2.0 * f + (40.0 if f > 0.75 else 0.0)
+	return w.street / w.pace + w.length * 2.0 * f + (40.0 if f > 0.75 else 0.0)
 
 ## Roundabouts, and how many cars each can take without grinding to a halt.
 func _find_circles() -> void:
@@ -346,7 +356,7 @@ func _find_circles() -> void:
 		q.cars = maxi(2, int(l / 7.0))
 		circles.append(q)
 
-## Who gives way to whom at a junction without signs, as in the German road traffic regulations (StVO): right before left
+## Who gives way to whom: whoever is on the main road goes first where there are signs (see roads.gd), otherwise as in the German road traffic regulations (StVO): right before left
 ## (§ 8), and whoever turns left lets oncoming traffic pass (§ 9). The roundabout has its own rule in may_enter().
 func _find_right_of_way() -> void:
 	for t in ways:
@@ -364,13 +374,18 @@ func _find_right_of_way() -> void:
 			var b := (w.pts[-1] - w.pts[-2]).normalized()
 			for u in w.turns:
 				if not t.clash.has(u.i): continue
+				var mine := roads.has_priority(t.node, t.from.a)
+				var theirs := roads.has_priority(t.node, w.a)
+				if theirs and not mine: t.signed.append(u)
 				if a.dot(b) < -0.7:
-					if t.left and not u.left: t.first.append(u)
-				elif b.dot(Vector2(-a.y, a.x)) < 0: t.first.append(u)
+					if not t.left or u.left: continue
+				elif b.dot(Vector2(-a.y, a.x)) >= 0: continue
+				t.first.append(u)
+				if mine == theirs: t.signed.append(u)   # both on the main road, or both off it: as without signs
 
 ## The car this one has to let pass, if any.
 func _right_of_way(c: Car, t: Way) -> Car:
-	for u in t.first:
+	for u in t.signed if roads.on and not (signals.on and signals.spots.has(t.node)) else t.first:
 		if not signals.open(t.node, u.from.a): continue
 		for o in u.from.cars:
 			if u.from.length - o.d - o.half > 1.5 + o.v * 1.3 or next(o) != u: continue
@@ -698,6 +713,8 @@ func let_go(c: Car, zs: Array, dt: float) -> void:
 	c.blocked += dt
 	if c.blocked <= 1.2: return
 	var long := c.why != FREE and now - c.asked > 30   # the crowd never ends: people leave a gap after all
+	# people who have a green light are not asked to wait for a car that turns (StVO § 9, 3)
+	if signals.on and not long and zs.any(func(z): return z.lit): return
 	for z: Zebra in zs:
 		if z.rest > 0 and z.turn <= 0 and not long: return
 	for z: Zebra in zs:
@@ -900,7 +917,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 		c.rests = false
 	var left := s.length - c.d
 	var nx := next(c)
-	var vmax := c.top * (1.6 if s.outer else 1.0)
+	var vmax := c.top * (1.6 if s.outer else s.pace)
 	var gap := gap_ahead(c)
 	var reason := false
 	if s.node != "": vmax = minf(vmax, 3.1 if s.bend > 0.5 else 4.6)

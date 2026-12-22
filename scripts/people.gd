@@ -140,6 +140,13 @@ func zebra(x: float, z: float) -> int:
 	var c := cell(x, z)
 	return 0 if c < 0 else zeb[c]
 
+## Pavement with some room around it?
+func stands(x: float, z: float) -> bool:
+	for v in [Vector2.ZERO, Vector2(gs, 0), Vector2(-gs, 0), Vector2(0, gs), Vector2(0, -gs)]:
+		var c := cell(x + v.x, z + v.y)
+		if c < 0 or ok[c] < 1 or ok[c] > 2: return false
+	return true
+
 func clear(a: Vector2, b: Vector2) -> bool:
 	var n := maxi(1, ceili(a.distance_to(b) / 0.1))
 	for i in n + 1:
