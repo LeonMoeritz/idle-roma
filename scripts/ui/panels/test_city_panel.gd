@@ -23,7 +23,7 @@ func build() -> Control:
 			Game.t("While they wait they look around, check the phone, tap a foot, rock on their toes or wave."),
 			Game.t("Couples walk side by side, and children next to a parent.")]),
 		_part("Lights as in a real city", [Game.t("All junctions share one cycle of %d seconds. On main roads it starts later from light to light, so that cars meet a green wave.") % int(Signals.CYCLE),
-			Game.t("Side streets get green when a car waits or somebody presses the yellow button. What they do not use goes back to the main road."),
+			Game.t("Side streets get green when a car comes or somebody presses the yellow button. When no more cars come, green ends early, so nobody waits at an empty junction."),
 			Game.t("Yellow, a moment of red for all, then red with yellow: whoever is still on the crossing gets across."),
 			Game.t("Cars red means people green, less than a second later and until the cars are about to go again. Whoever turns lets them cross first.")]),
 		_part("People at the lights", [Game.t("A red and a green man at every crossing with lights. Whoever is still on the road at red hurries up.")]),

@@ -144,9 +144,13 @@ func show_all(yes: bool) -> void:
 # ---- lights as in a real city (test city) ----
 # After the German guidelines (RiLSA): all junctions share one cycle, so that green waves can run along the main roads. In it
 # the main road has its green at a fixed time; the other streets get theirs only when a car or a button asks for it, and what
-# they do not use goes back to the main road. In between come yellow, red for all until the junction is clear, and red with
+# they do not use goes back to the main road. Nobody waits for nothing: when no more cars come, green ends as soon as somebody
+# else asks for it, whatever time it is in the cycle. In between come yellow, red for all until the junction is clear, and red with
 # yellow. Everything in this little world moves about twice as fast as in a real one, and so the times are half as long.
 const CYCLE := 36.0
+const COMING := 5.0         # green on the main road goes on while a car gets to the line in so many seconds, so that a platoon stays together,
+const GAP := 2.0            # and in the other streets in so many
+const ASK := 3.0            # a red light notices a car so many seconds before it gets there
 const AMBER := 2.0          # yellow
 const CLEAR := 0.8          # red for all: a moment later people have green; with yellow and READY long enough for whoever has just set foot on the crossing
 const READY := 1.0          # red with yellow. People have green already, so that who turns sees them on the road
@@ -155,7 +159,7 @@ const LEAST := 6.0          # seconds of green at least
 const WAVE := 5.0           # metres per second: the speed the green waves run at
 
 ## at: phase, step: 2 green, 1 yellow, 0 red for all, 3 red with yellow, t: seconds in this step, begin, end: the green of
-## each phase in the cycle, shift: when the cycle of this junction starts, had: the cycle in which a phase had its last turn
+## each phase in the cycle, shift: when the cycle of this junction starts
 func _decide(node: String, q: Dictionary, dt: float) -> void:
 	q.t += dt
 	if q.step != 2:
@@ -165,24 +169,25 @@ func _decide(node: String, q: Dictionary, dt: float) -> void:
 		if q.step != 3: return
 		q.at = q.next
 		return
-	var since: float = clock - q.shift
-	var round_ := floori(since / CYCLE)
-	var u := since - round_ * CYCLE
-	if round_ != q.round:
-		q.round = round_
 	if q.t < LEAST: return
-	if q.at != q.main:
-		if u < q.begin[q.at] - 1: u += CYCLE      # late
-		if u < q.end[q.at] and (q.has("pair") or traffic.queue(node, q.at) or traffic.people_wait(node, q.main)): return     # (or not all of them have set out yet)
-	elif u < q.end[q.main]: return
+	# who asks for another phase? A car is seen a moment before it gets to the line, so that it need not stop if nobody else comes.
+	var next := -1
+	var button := traffic.people_wait(node, q.at)
 	for i in range(1, q.phases):
-		var p: int = (q.main + i) % int(q.phases)
-		if p == q.at or q.had[p] == round_ or u + BETWEEN + LEAST > q.end[p] + 0.5: continue
-		if not q.has("pair") and not traffic.queue(node, p) and not traffic.people_wait(node, q.at): continue
-		q.had[p] = round_
-		_change(q, p)
+		var p: int = (q.at + i) % int(q.phases)
+		if button or traffic.queue(node, p, ASK):
+			next = p
+			break
+	var used := traffic.queue(node, q.at, COMING if q.at == q.main else GAP)
+	if next < 0:
+		if q.at != q.main and not used: _change(q, q.main)
 		return
-	if q.at != q.main: _change(q, q.main)
+	# green goes on while cars keep coming, in the time of this phase; when it is the turn of another one, or after a gap, it ends
+	var u := fposmod(clock - q.shift, CYCLE)
+	var mine: bool = u >= q.begin[q.at] and u < q.end[q.at]
+	if used and mine: return
+	if used and q.at != q.main and q.t < q.end[q.at] - q.begin[q.at] and not traffic.queue(node, q.main, ASK): return
+	_change(q, next)
 
 func _change(q: Dictionary, to: int) -> void:
 	q.next = to
@@ -210,10 +215,7 @@ func watch(t: Traffic) -> void:
 			at += most if i == 0 else (green - most) / (n - 1)
 			q.end[p] = at
 			at += BETWEEN
-		q.had = []
-		q.had.resize(n)
-		q.had.fill(-1)
-		q.merge({"at": q.main, "step": 2, "t": 0.0, "next": q.main, "round": -1})
+		q.merge({"at": q.main, "step": 2, "t": 0.0, "next": q.main})
 	_plan_waves()
 
 ## When the cycle of each junction starts: so that as many cars as possible find green on the next light of a main road, too.
@@ -292,7 +294,8 @@ func couple(a: String, b: String) -> void:
 
 ## Yellow after green: whoever stands in the junction may clear it.
 func clearing(node: String, from: String) -> bool:
-	return on and spots.has(node) and state(node, spots[node].from.get(from, 0)) == 1
+	if not on or not spots.has(node) or state(node, spots[node].from.get(from, 0)) != 1: return false
+	return not spots[node].has("at") or spots[node].t < AMBER - 1.0      # in time to be over the line before it is red
 
 ## Do people have to wait here because the cars of this street have green, or are about to?
 func cars_first(crossing: int) -> bool:

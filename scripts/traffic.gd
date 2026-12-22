@@ -853,11 +853,11 @@ func _room_before(t: Way, k: Array) -> float:
 	return k[1] - rim - 0.05 - from
 
 ## Is anybody coming who could use a green light? Not who cannot go anyway because the street behind is full.
-func queue(node: String, phase: int) -> bool:
+func queue(node: String, phase: int, ahead := 1.1) -> bool:
 	for w: Way in into.get(node, []):
 		if signals.spots[node].from.get(w.a, 0) != phase: continue
 		for c in w.cars:
-			if w.length - c.d - c.half > 1.5 + c.v * 1.1: continue
+			if w.length - c.d - c.half > 1.5 + c.v * ahead: continue
 			if c.why == ROOM and c.v < 0.3 and c.still > 2: continue
 			return true
 	return false
@@ -1384,7 +1384,10 @@ func _drive(c: Car, t: float, dt: float) -> void:
 		c.rests = false
 	var left := s.length - c.d
 	var nx := next(c)
-	if smart and (c.still > 0.5 or c.loop and c.dwell > 0) and c.wakes == 0 and s.node == "" and not c.held.is_empty(): _give_back(c)
+	if smart and s.node == "" and not c.held.is_empty():
+		# (yellow or red: whoever can still brake in front of the line does so, § 37)
+		var brakes := nx != null and nx.node in c.held and not signals.open(nx.node, s.a) and left - c.half > 0.25 + c.v * c.v / 6
+		if brakes or (c.still > 0.5 or c.loop and c.dwell > 0) and c.wakes == 0: _give_back(c)
 	var vmax := c.top * (1.6 if s.outer else s.pace)
 	var gap := gap_ahead(c)
 	var open_ := gap

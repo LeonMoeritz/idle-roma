@@ -36,6 +36,10 @@ var brief := 0               # stops of less than 1.5 seconds: stop and go
 var since := {}              # car -> when it stopped
 var stepped := [0, 0]        # people who set foot on a crossing without lights; those in front of a car that was still coming
 var foot := {}
+var line := {}               # car at the line in front of a junction -> [seconds it has stood there, reason -> seconds, street]
+var waits := []              # ... those that have gone on
+var button := {}             # person at a red light -> when they came
+var patience: Array[float] = []    # seconds until they could go
 
 func _init(m: Main) -> void:
 	main = m
@@ -73,7 +77,22 @@ func step(dt: float) -> void:
 		if since.has(c) and now - since[c] > 2: _look_under(c, dt)
 		_look_at_crossing(c, now, old[0])
 		_look_at_junction(c, dt)
+		_look_at_line(c, dt)
 		_look_at_right(c)
+
+## How long does the first one in line wait, whatever for?
+func _look_at_line(c: Traffic.Car, dt: float) -> void:
+	var s := c.segs[c.si]
+	var nx := t.next(c)
+	if s.node != "" or nx == null or nx.node == "" or c.dwell > 0 or s.length - c.d - c.half > 2.2:
+		if line.has(c): waits.append(line[c])
+		line.erase(c)
+		return
+	if c.v > 0.3: return
+	var a: Array = line.get_or_add(c, [0.0, {}, s.a + ">" + s.b])
+	var why: String = "red" if t.signals.on and not t.signals.open(nx.node, s.a) else ["free", "people", "clash", "room", "right of way"][c.why]
+	a[0] += dt
+	a[1][why] = snappedf(a[1].get(why, 0.0) + dt, 0.01)
 
 func _look_at_right(c: Traffic.Car) -> void:
 	var s := c.segs[c.si]
@@ -221,6 +240,11 @@ func _enters(c: Traffic.Car, s: Traffic.Way) -> void:
 
 func _look_at_people() -> void:
 	for p in t.people.kerb:
+		var red: bool = t.signals.on and p.asks and t.signals.arm_of.has(p.asks - 1) and not p.on
+		if red and not button.has(p): button[p] = main.clock
+		elif not red and button.has(p):
+			patience.append(main.clock - button[p])
+			button.erase(p)
 		if not p.on:
 			foot.erase(p)
 			continue
@@ -258,6 +282,14 @@ static func _mid(a: Array, part := 0.5) -> String:
 	return "%.2f" % b[mini(b.size() - 1, int(b.size() * part))]
 
 func report() -> void:
+	waits.append_array(line.values())
+	waits.sort_custom(func(a, b): return a[0] < b[0])
+	var secs: Array = waits.map(func(a): return a[0])
+	var sum := {}
+	for a in waits: for r in a[1]: sum[r] = snappedf(sum.get(r, 0.0) + a[1][r], 0.1)
+	print("flow: %d cars stood first in line, half of them for less than %s s, 90 %% %s, 97 %% %s, longest %s; seconds in all: %s" % [secs.size(), _mid(secs), _mid(secs, 0.9), _mid(secs, 0.97), _mid(secs, 1.0), sum])
+	if not patience.is_empty(): print("flow: %d people waited at a red light, half of them for less than %s s, 90 %% %s, longest %s" % [patience.size(), _mid(patience), _mid(patience, 0.9), _mid(patience, 1.0)])
+	if main.shot.has("where"): for a in waits.slice(-12): print("at the line for %.0f s: %s %s" % [a[0], a[2], a[1]])
 	for what in needless:
 		var a: Array = needless[what]
 		print("flow: %s: first in line stood %.0f s, %.0f s of it with nobody in the way, %d times for over a second  %s, else %s" % [what, a[0], a[1], a[2], reasons.get(what, {}), good.get(what, {})])

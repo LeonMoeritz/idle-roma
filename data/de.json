@@ -164,7 +164,7 @@
     "While they wait they look around, check the phone, tap a foot, rock on their toes or wave.": "Beim Warten sehen sie sich um, schauen aufs Handy, tippen mit dem Fuß, wippen oder winken.",
     "Lights as in a real city": "Ampeln wie in einer echten Stadt",
     "All junctions share one cycle of %d seconds. On main roads it starts later from light to light, so that cars meet a green wave.": "Alle Kreuzungen haben denselben Umlauf von %d Sekunden. Auf Hauptstraßen beginnt er von Ampel zu Ampel etwas später: So entsteht eine grüne Welle.",
-    "Side streets get green when a car waits or somebody presses the yellow button. What they do not use goes back to the main road.": "Nebenstraßen bekommen Grün, wenn dort ein Auto wartet oder jemand den gelben Knopf drückt. Was sie nicht brauchen, geht an die Hauptstraße zurück.",
+    "Side streets get green when a car comes or somebody presses the yellow button. When no more cars come, green ends early, so nobody waits at an empty junction.": "Nebenstraßen bekommen Grün, wenn dort ein Auto kommt oder jemand den gelben Knopf drückt. Kommt niemand mehr, endet Grün früher: So wartet keiner an einer leeren Kreuzung.",
     "Yellow, a moment of red for all, then red with yellow: whoever is still on the crossing gets across.": "Gelb, kurz Rot für alle, dann Rot-Gelb: Wer noch auf der Furt ist, kommt sicher hinüber.",
     "Cars red means people green, less than a second later and until the cars are about to go again. Whoever turns lets them cross first.": "Haben Autos Rot, bekommen Fußgänger Grün: keine Sekunde später und bis kurz bevor die Autos wieder fahren. Wer abbiegt, lässt sie zuerst gehen.",
     "People at the lights": "Menschen an der Ampel",
