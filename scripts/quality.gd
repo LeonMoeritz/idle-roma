@@ -1,12 +1,12 @@
 class_name Quality extends Node
 ## How fine the picture is. "auto" starts with the best one and gives up a step whenever the device is too slow for it:
-## first the smooth edges (by far the most expensive part), then the light of every single pixel, sharpness last.
+## first the smooth edges (by far the most expensive part), then the soft edges of the shadows, sharpness last.
 ## If that does not help, because it is not the graphics card that is slow, it takes the steps back
 ## and lets everybody in the city take fewer turns instead (Glide.calm). The shadows always stay.
 ## It measures twice: while the camera moves, and while it stands still, which is far less work (scripts/plate.gd). That is
 ## also why the picture gets its full sharpness back as soon as the camera rests.
 
-const STEPS := [   # smooth edges, sharpness, light per corner instead of per pixel (LITE in lowpoly.gdshaderinc, web builds only), shadows of what moves in every n-th frame
+const STEPS := [   # smooth edges, sharpness, shadows with simpler edges (web builds only), shadows of what moves in every n-th frame
 	[Viewport.MSAA_4X, 1.0, false, 1],
 	[Viewport.MSAA_DISABLED, 1.0, false, 1],
 	[Viewport.MSAA_DISABLED, 1.0, true, 2],
@@ -16,8 +16,6 @@ const PIXELS := 2.2e6    # a phone has twice as many, too small to tell apart: t
 const FIXED := {"high": 0, "medium": 2, "low": 4}
 const NO_CARD := 2       # when the processor has to draw: straight to this one, and no further (a smaller picture hardly saves it anything)
 const LAST := 3          # "auto" never gets coarser than this
-const PAINT := [preload("res://shaders/lowpoly.gdshader"), preload("res://shaders/tinted.gdshader"), preload("res://shaders/car.gdshader"), preload("res://shaders/fx.gdshader"), preload("res://shaders/tree.gdshader"), preload("res://shaders/person.gdshader"),
-	preload("res://shaders/plate.gdshader"), preload("res://shaders/plate_tinted.gdshader"), preload("res://shaders/backdrop.gdshader")]
 const SLOW := 52.0       # frames per second that are not enough
 const HELPS := 1.08      # a step down that makes it less than this much faster does not help
 const TRIES := 2         # steps to try before giving up ...
@@ -26,10 +24,10 @@ const AGAIN := 300.0     # ... for so many seconds
 const DAY := 86400.0
 const CRAWL := 12.0      # ... and so few that there is no point in waiting
 static var step := 0     # outlives the change of city
-static var defined := "" # what the shaders are built with now
+const PAINT := [preload("res://shaders/lowpoly.gdshader"), preload("res://shaders/tinted.gdshader"), preload("res://shaders/car.gdshader"), preload("res://shaders/tree.gdshader")]
+static var defined := "" # what these are built with now
 static var full := []    # their code as it is in the files
 var night := false
-var seasons := false     # does this city have any?
 var lame := false        # no graphics card at work
 var sun: DirectionalLight3D
 var sunlight: Sunlight
@@ -84,6 +82,7 @@ func apply() -> void:
 	_sharpen()
 	sunlight.pause = 2 if Glide.calm > 1 else STEPS[step][3]
 	sun.shadow_enabled = not covered
+	RenderingServer.global_shader_parameter_set("g_lite", 1.0 if STEPS[step][2] else 0.0)
 	_build()
 	sunlight.on = sun.shadow_enabled
 	_again(3.0)
@@ -106,10 +105,10 @@ func _again(wait: float) -> void:
 	bad = [0, 0]
 	since = Time.get_ticks_usec() / 1e6 + wait
 
-## The shaders for slow devices leave out what is not needed right now: street lights by day, snow and leaves where there are no seasons.
+## Where the processor does the drawing, the shaders leave out what is not needed right now. Nowhere else: building them takes a phone
+## so long that the game would stop for a moment, and a graphics card skips what does not apply anyway.
 func _build() -> void:
-	var want := ""
-	if Sunlight.used and STEPS[step][2]: want = "#define LITE\n" + ("#define NIGHT\n" if night else "") + ("#define SEASON\n" if seasons else "")
+	var want := "#define LITE\n" + ("#define NIGHT\n" if night else "") if lame and Sunlight.used and STEPS[step][2] else ""
 	if want == defined: return
 	if full.is_empty(): for s: Shader in PAINT: full.append(s.code)
 	defined = want
@@ -118,11 +117,6 @@ func _build() -> void:
 func set_night(on: bool) -> void:
 	if on == night: return
 	night = on
-	_build()
-
-func set_seasons(on: bool) -> void:
-	if on == seasons: return
-	seasons = on
 	_build()
 
 func cover(on: bool) -> void:

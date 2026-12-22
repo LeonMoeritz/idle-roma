@@ -747,7 +747,6 @@ func _process(real: float) -> void:
 		if globe.on: night.update(12)
 		else: night.update()
 		quality.set_night(night.night > 0)
-		quality.set_seasons(Game.has_seasons())
 	for id in Game.sites:
 		var v: Site = sites[id]
 		if v.pop >= 1: continue
