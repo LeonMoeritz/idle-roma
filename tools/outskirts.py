@@ -559,7 +559,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
             e = R.choice((-1, 1)); r = R.uniform(0.35, 0.95); o = e * (a[5] + R.uniform(-0.1, 1.3)); x, z = a[0] + a[3] * o, a[2] + a[4] * o; stone(x, ground(x, z) - 0.1, z, r, R.choice(rock))
     town = np.array([p[:2] for q in D['traffic']['paths'] if not q.get('outer') for p in q['pts']]); lanes = np.concatenate([town, ways[[dist(*p) < 60 for p in ways]]])
     doors += [q for q in rim if np.hypot(town[:, 0] - q[0], town[:, 1] - q[1]).min() > 6.5]
-    # ---- little walking paths: from every hut to the nearest path or street, winding where the hill is steep
+    # ---- little walking paths: from every hut to the nearest path or street, in long bends where the hill is steep
     cell = 2.0; ox, oz = -170, -160; nx_, nz_ = 170, 160; high = np.zeros((nx_, nz_)); wall = np.zeros((nx_, nz_), bool)
     H = np.array(homes)
     own_wall = lambda x, z: any(math.hypot(q['x'] - x, q['z'] - z) < max(q['w'], q['d']) * 0.56 for q in [*D['sites'].values(), *D['transit']])
@@ -602,7 +602,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
                     o = (q[0] + a, q[1] + b)
                     if not (0 <= o[0] < nx_ and 0 <= o[1] < nz_) or far[o] or (hard[o] or wall[o] and not goal[o]) and math.dist(o, s0) > 2.6: continue
                     if math.dist(o, s0) > 2.6 and any(blocked(*(node[q][h] * (1 - w) + node[o][h] * w for h in (0, 1))) for w in (0.25, 0.5, 0.75)): continue
-                    l = math.hypot(a, b) * cell; up = abs(high[o] - high[q]) / l; c1 = d0 + l * (1 + 14 * up * up + 40 * max(0, up - 0.3)) * (0.85 + 0.5 * noise(o[0] / 4.0, o[1] / 4.0))
+                    l = math.hypot(a, b) * cell; up = abs(high[o] - high[q]) / l; c1 = d0 + l * (1 + 14 * up * up + 40 * max(0, up - 0.3))
                     if c1 < best.get(o, 1e9): best[o] = c1; prev[o] = q; heapq.heappush(todo, (c1, o))
         if end is None: print("no path to the hut at", round(hx), round(hz)); continue
         line_ = [end]
@@ -623,11 +623,15 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         L = [0]
         for a, b in zip(P, P[1:]): L.append(L[-1] + math.dist(a, b))
         m_ = max(3, round(L[-1] / 0.8)); P = [tuple(float(np.interp(k / m_ * L[-1], L, [p[o] for p in P])) for o in (0, 1)) for k in range(m_ + 1)]
-        for _ in range(6): P = [P[0]] + [tuple((a[o] + 2 * b[o] + c[o]) / 4 for o in (0, 1)) for a, b, c in zip(P, P[1:], P[2:])] + [P[-1]]
+        # the search goes from square to square: what is left of that is drawn out into long bends, as far as nothing stands there
+        bad = lambda P: sum(blocked(*p) or wall[round((p[0] - ox) / cell), round((p[1] - oz) / cell)] and not goal[round((p[0] - ox) / cell), round((p[1] - oz) / cell)] for p in P[3:-3])
+        ease = lambda P, n: P if n == 0 else ease([P[0]] + [tuple((a[o] + 2 * b[o] + c[o]) / 4 for o in (0, 1)) for a, b, c in zip(P, P[1:], P[2:])] + [P[-1]], n - 1)
+        P = next((Q for Q in (ease(P, n) for n in (60, 40, 25, 14)) if bad(Q) <= bad(P)), None) or ease(P, 6)
         for x, z in P:
             for i in (int((x - ox) / cell), int((x - ox) / cell) + 1):
                 for j in (int((z - oz) / cell), int((z - oz) / cell) + 1): done[i, j] |= math.hypot(ox + i * cell - x, oz + j * cell - z) < 1.5
         net.append(P); ways_ += 1; joined.append(joins)
+    json.dump([[(round(x, 2), round(z, 2)) for x, z in P] for P in net], open(f'tools/raw/{city}/paths.json', 'w'))      # for tools/relief.py: the ground under them is even
     if os.environ.get('MAPS'): np.savez(os.environ['MAPS'], hard=hard, wall=wall, goal=goal, far=far, doors=np.array([q[:2] for q in doors]), net=np.array([(x, z, i, k == 0, k == len(P) - 1, joined[i], ground(x, z)) for i, P in enumerate(net) for k, (x, z) in enumerate(P)], float), taken=taken_, lanes=lanes)
     print(city, 'path points on something', sum(blocked(*p) and taken_[int((p[0] - ox) * 2), int((p[1] - oz) * 2)] for P in net for p in P[3:-3]), 'of', sum(map(len, net)))
     # the lawn of the town rises a little towards its border: the paths lie on top of it
@@ -643,10 +647,11 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         for k, (x, z) in enumerate(P):
             a, b = P[max(0, k - 1)], P[min(n_, k + 1)]; l = math.dist(a, b) or 1; ux, uz = -(b[1] - a[1]) / l, (b[0] - a[0]) / l
             lie = lambda o: max(-0.07, lawn(x + ux * o, z + uz * o), max(ground(x + ux * o + p * uz, z + uz * o - p * ux) for p in (-0.45, 0, 0.45))); rows.append([x, z, ux, uz, lie(0), lie(-0.62), lie(0.62)])
-        for o in (4, 5, 6):                     # an even tread: never below the ground, without little steps
-            top = [max(q[o] for q in rows[max(0, k - 1):k + 2]) for k in range(n_ + 1)]
-            for k in range(n_ + 1): q = top[max(0, k - 1):k + 2]; rows[k][o] = sum(q) / len(q)
-        for q in rows: q[4] = max(q[4], (q[5] + q[6]) / 2)
+        # an even tread: level from side to side, never below the ground, and without the bumps of the hill; its edges go down to the grass
+        top = np.array([max(q[4:7]) for q in rows]); w_ = np.exp(-(np.arange(-8, 9) / 4.0) ** 2); soft_ = lambda v: np.convolve(np.pad(v, 8, mode='edge'), w_ / w_.sum(), 'valid'); at_ = soft_(top)
+        for _ in range(4): low = np.pad(np.maximum(0, top - at_), 2, mode='edge'); at_ = at_ + soft_(np.array([low[k:k + 5].max() for k in range(n_ + 1)]))
+        if not joins: k = np.clip([1.6 - math.dist(q[:2], P[0]) / 5 for q in rows], 0, 1); at_ = top * k + at_ * (1 - k)      # flush with the pavement
+        for q, y in zip(rows, at_): q.extend(min(y, q[k]) for k in (5, 6)); q[4] = q[5] = q[6] = float(y)
         if joins:                               # begins under the edge of the path it leaves
             while len(rows) > 3 and math.dist(rows[1][:2], P[0]) < 0.4: del rows[0]
             for q in rows:
@@ -659,7 +664,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         pt = lambda q, o, y: (q[0] + q[2] * o, q[4 if o == 0 else 5 if o < 0 else 6] + y, q[1] + q[3] * o)
         for k, (a, b) in enumerate(zip(rows, rows[1:])):
             col = light[(k // 3 + me) % 3]
-            for o in (-1, 1): g.quad(pt(a, 0, 0.13), pt(b, 0, 0.13), pt(b, o * 0.62, 0.11), pt(a, o * 0.62, 0.11), col); g.quad(pt(a, o * 0.62, 0.11), pt(b, o * 0.62, 0.11), pt(b, o * 0.86, -0.25), pt(a, o * 0.86, -0.25), edge_)
+            for o in (-1, 1): g.quad(pt(a, 0, 0.13), pt(b, 0, 0.13), pt(b, o * 0.62, 0.11), pt(a, o * 0.62, 0.11), col); foot = lambda q: (q[0] + q[2] * o * 0.86, q[7 if o < 0 else 8] - 0.25, q[1] + q[3] * o * 0.86); g.quad(pt(a, o * 0.62, 0.11), pt(b, o * 0.62, 0.11), foot(b), foot(a), edge_)
         q = rows[-1]; fx, fz = q[3], -q[2]; rim_ = lambda r, y: [(q[0] + (q[2] * math.cos(t) + fx * math.sin(t)) * r, q[4] + y, q[1] + (q[3] * math.cos(t) + fz * math.sin(t)) * r) for t in (i * math.pi / 5 for i in range(6))]; A, B = rim_(0.62, 0.11), rim_(0.86, -0.25)      # a round end at the door
         for i in range(5): g.tri((q[0], q[4] + 0.13, q[1]), A[i], A[i + 1], light[me % 3]); g.quad(A[i], A[i + 1], B[i + 1], B[i], edge_)
         k = 5
