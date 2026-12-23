@@ -1123,6 +1123,10 @@ func _hide(p: Person) -> void:
 	shapes.take(p)
 	if tops: tops.take(p)
 
+## Where this person is drawn right now. pos is where the next few steps end: it jumps ahead a few times a second.
+func seen_at(p: Person, t: float) -> Vector3:
+	return p.msg.basis.x.lerp(p.msg.basis.y, Glide.part(p.msg, t)) if p.told else p.pos
+
 ## Where this person can be seen right now, for things that are carried
 func pose(p: Person, t: float) -> Transform3D:
 	var x := Glide.pose(p.msg, t)
