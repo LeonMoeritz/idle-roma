@@ -1,0 +1,181 @@
+"""Finds the places where people stop on their way through a city: chairs of the cafes, food carts, benches, spots for photos.
+
+    SOLID=/tmp/solid.bin python tools/life.py rome [map.png]      (needs numpy, scipy and Pillow; SOLID=file written by tools/solid.gd)
+
+Runs after tools/crossings.py and tools/routes.gd and writes "life" into data/<city>_test.json, for scripts/life.gd:
+  seats    [kind, group, x, y, z, direction, x, z, x, z, ...]   kind 0 cafe, 1 bench, 2 photo; then the way there from the pavement
+  carts    [[x, z, direction, [x, z, x, z, ...]], ...]          places in line, the first at the cart
+  benches  [[x, z, direction], ...]                             to be built
+Nothing stands in the way of anybody: benches lean on walls and spots for photos keep off the ways people walk.
+"""
+import json, sys, os, math
+import numpy as np
+from scipy.ndimage import distance_transform_edt
+from scipy.spatial import cKDTree
+from PIL import Image, ImageDraw
+
+BENCH_FROM_WAY = 1.15     # metres between the middle of a bench and the nearest line people walk along
+BENCHES = 26
+APART = 9.0               # between two benches
+# where the food carts of models/<city>/gelato.res stand, and which way they face (as the sight they stand at)
+CARTS = {'rome': [(39.07, -23.17, .73), (34.27, -47.57, .1), (-6.47, -8.18, .12), (41.74, 29.27, 1.35), (74.28, 42.67, .5), (-47.36, -39.81, .55), (42.37, 59.58, .08), (-67.8, -15.51, .45)]}
+city = sys.argv[1]
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
+D = json.load(open(f'{ROOT}/{city}.json')); T = json.load(open(f'{ROOT}/{city}_test.json'))
+g = D['grid']; W, H, S, X0, Z0 = g['W'], g['H'], g['S'], g['X0'], g['Z0']
+raw = np.frombuffer(open(f'{ROOT}/{city}_walk.bin', 'rb').read(), np.uint8)
+ok = raw[:W * H].copy()
+def mark(runs, kind):
+    for i in range(0, len(runs), 2): ok[int(runs[i]):int(runs[i]) + int(runs[i + 1])] = kind
+mark(T['cells'], 0); mark(T['paved'], 1)
+for s in T['stripes']: mark(s, 3)
+ok = ok.reshape(H, W)
+def cell(x, z): return int((x - X0) // S), int((z - Z0) // S)
+def walk(x, z):
+    i, j = cell(x, z)
+    return 0 <= i < W and 0 <= j < H and ok[j, i] in (1, 2)
+def clear(a, b):
+    n = max(1, int(np.hypot(b[0] - a[0], b[1] - a[1]) / .1))
+    return all(walk(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n + 1))
+def dense(p, step=.3):
+    out = []
+    for a, b in zip(p[:-1], p[1:]):
+        n = max(1, int(np.hypot(*(b - a)) / step)); out += [a + (b - a) * k / n for k in range(n)]
+    return out + [p[-1]]
+
+# ---- what has to stay free ----
+lines = []
+for w in list(T['ways'].values()): lines += [np.array(q, float).reshape(-1, 2) for q in w]
+lines += [np.array(q, float).reshape(-1, 2) for q in T['errands']]
+walked = np.array(sum((dense(p) for p in lines), []))
+walked = np.unique(np.round(walked, 1), axis=0); ways = cKDTree(walked)
+roads = cKDTree(np.array(sum((dense(np.array(q['pts'], float), .5) for q in D['traffic']['paths']), [])))
+keep = []                       # other things that people stand at
+for s in D['sites'].values():
+    keep += [s['tail'], s['post'], s['head']] + [q[:2] for q in s['slots']]
+    for st in s['stages']: keep += [st['exit']] if 'exit' in st else []
+keep += [d[:2] for d in D['doors']]
+for q in (T.get('bus') or D['bus'])['stops']: keep += [q['stand'], q['door']]
+keep += [[c['x'], c['z']] for c in T['crossings']]
+keep = cKDTree(np.array(keep, float))
+seats = []
+
+# ---- chairs: three at each table, as tools/web/js/world.js puts them ----
+def pavement(x, z, far=4.0):
+    """the nearest pavement"""
+    best = (1e9, None); i, j = cell(x, z); n = int(far / S)
+    for b in range(max(0, j - n), min(H, j + n + 1)):
+        for a in range(max(0, i - n), min(W, i + n + 1)):
+            if ok[b, a] != 2 and not (ok[b, a] == 1): continue
+            px, pz = X0 + (a + .5) * S, Z0 + (b + .5) * S
+            d = math.hypot(px - x, pz - z) + (.25 if ok[b, a] == 1 else 0)
+            if d < best[0]: best = (d, (px, pz))
+    return best[1] if best[0] < far else None
+cafes = 0
+for i, h in enumerate(D['cafes']['halos']):
+    x, z = h[0], h[2]; p = pavement(x, z)
+    if not p: print('no way to cafe', i); continue
+    cafes += 1
+    a0 = math.atan2(p[0] - x, p[1] - z)
+    for j in range(3):
+        a = i + j * 2.1
+        turn = (a - a0 + math.pi) % (2 * math.pi) - math.pi
+        way = []                 # round the table, then onto the chair from the side
+        end = turn - math.copysign(.62, turn); n = max(1, math.ceil(abs(end) / .6))
+        for k in range(n + 1):
+            b = a0 + end * k / n
+            way += [x + math.sin(b) * 1.36, z + math.cos(b) * 1.36]
+        way += [x + math.sin(a0 + end) * .95, z + math.cos(a0 + end) * .95]
+        seats.append([0, i, x + math.sin(a) * .88, .5, z + math.cos(a) * .88, (a + math.pi) % (2 * math.pi), *p, *way])
+
+# ---- benches: beside the pavement, in the gaps between the houses, facing the street ----
+R = .1; N = int(max(W, H) * S / R) + 40
+im = Image.new('1', (N, N)); d = ImageDraw.Draw(im)
+for q in (np.fromfile(os.environ['SOLID'], np.float32).reshape(-1, 3, 2) - [X0, Z0]) / R:
+    if q.min() > -50 and q.max() < N + 50: d.polygon([tuple(p) for p in q], fill=1, outline=1)
+free = distance_transform_edt(~np.array(im)) * R           # metres to the next thing between knee and head
+def room(x, z):
+    i, j = int((x - X0) / R), int((z - Z0) / R)
+    return free[j, i] if 0 <= i < N and 0 <= j < N else 0
+off = distance_transform_edt(ok == 0) * S                  # metres to the next pavement
+flat = distance_transform_edt(ok > 0) * S                  # and to where it ends
+cand = []
+for j in range(4, H - 4):
+    for i in range(4, W - 4):
+        if not .4 <= off[j, i] <= .7: continue
+        x, z = X0 + (i + .5) * S, Z0 + (j + .5) * S
+        gx = off[j, i - 2] - off[j, i + 2]; gz = off[j - 2, i] - off[j + 2, i]; n = math.hypot(gx, gz)
+        if n < .7: continue
+        gx /= n; gz /= n                                   # towards the pavement
+        if any(room(x + gz * t - gx * b, z - gx * t - gz * b) < .18 for t in (-.7, -.35, 0, .35, .7) for b in (-.2, 0, .25)): continue
+        if not all(walk(x + gz * t + gx * .95, z - gx * t + gz * .95) for t in (-.6, 0, .6)): continue
+        if roads.query((x, z))[0] < 3.6 or keep.query((x, z))[0] < 2.6: continue
+        if any(roads.query((x - gx * t, z - gz * t))[0] < 3.6 for t in (1, 2, 3)): continue      # no road behind it
+        r = ways.query((x, z))[0]
+        if r < BENCH_FROM_WAY: continue
+        cand.append((x, z, math.atan2(gx, gz)))
+rng = np.random.default_rng(3); rng.shuffle(cand)
+benches = []
+for x, z, a in cand:
+    if len(benches) >= BENCHES or any(math.hypot(x - b[0], z - b[1]) < APART for b in benches): continue
+    if any(math.hypot(x - c[2], z - c[4]) < 3.5 for c in seats): continue
+    benches.append([x, z, a])
+for i, (x, z, a) in enumerate(benches):
+    for side in (-.38, .38):
+        px, pz = x + math.cos(a) * side, z - math.sin(a) * side
+        seats.append([1, i, px, .52, pz, a, px + math.sin(a) * .95, pz + math.cos(a) * .95])
+
+# ---- photos: in front of a sight, off the ways ----
+for n, s in enumerate(D['sites'].values()):
+    c = np.array(s['lookAt'], float); found = []
+    for j in range(2, H - 2, 2):
+        for i in range(2, W - 2, 2):
+            if ok[j, i] != 2: continue
+            x, z = X0 + (i + .5) * S, Z0 + (j + .5) * S
+            far = math.hypot(x - s['x'], z - s['z']); half = max(s['w'], s['d']) / 2
+            if not half + 1 < far < half + 13: continue
+            v = np.array([x - s['x'], z - s['z']]) / far
+            if v @ np.array(s['dir']) < .25: continue            # from the front
+            if ways.query((x, z))[0] < .85 or ways.query((x, z))[0] > 3 or keep.query((x, z))[0] < 1.6: continue
+            if flat[j, i] < .4: continue
+            if any(math.hypot(x - c_['x'], z - c_['z']) < c_['half'] + 2 for c_ in T['crossings']): continue       # nobody stands in front of a crossing
+            found.append((x, z))
+    rng.shuffle(found); mine = []
+    for x, z in found:
+        if len(mine) >= 5 or any(math.hypot(x - a, z - b) < 1.6 for a, b in mine): continue
+        mine.append((x, z)); seats.append([2, n, x, .12, z, math.atan2(c[0] - x, c[1] - z), x, z])
+    print(list(D['sites'])[n], 'photos', len(mine))
+
+# ---- food carts: the line stands in front, along the counter if there is no other room ----
+carts = []
+for x, z, a in CARTS[city]:
+    f = np.array([math.sin(a), math.cos(a)]); r = np.array([math.cos(a), -math.sin(a)]); m = np.array([x, z]); best = []
+    for side in (1, -1):
+        for front in (f * side,):
+            first = m + front * 1.0
+            if not walk(*first): continue
+            for way in (front, r, -r, (front + r) / 1.414, (front - r) / 1.414):
+                line = [first]
+                while len(line) < 4 and walk(*(line[-1] + way * .72)) and ok[cell(*(line[-1] + way * .72))[::-1]] == 2: line.append(line[-1] + way * .72)
+                free = np.mean([min(1.2, ways.query(q)[0]) for q in line])
+                best.append((len(line) + free, line, side))
+    if not best: print('no room at the cart', x, z); continue
+    b = max(best, key=lambda q: q[0])
+    carts.append([x, z, a if b[2] > 0 else a + math.pi, [float(v) for q in b[1] for v in q]])
+short = lambda v: round(v, 3) if isinstance(v, float) else v
+deep = lambda q: [deep(v) if isinstance(v, (list, tuple)) else short(float(v)) if isinstance(v, (float, np.floating)) else int(v) for v in q]
+T['life'] = {'seats': deep(seats), 'carts': deep(carts), 'benches': deep(benches)}
+json.dump(T, open(f'{ROOT}/{city}_test.json', 'w'), separators=(',', ':'))
+print(city, ': chairs', cafes * 3, 'benches', len(benches), 'of', len(cand), 'places; photos', sum(q[0] == 2 for q in seats), 'carts', len(carts), [len(c[3]) // 2 for c in carts])
+
+if len(sys.argv) > 2:
+    K = 3; im = Image.fromarray(np.array([[60, 60, 70], [190, 180, 160], [225, 215, 190], [255, 255, 255]], np.uint8)[ok]).resize((W * K, H * K), 0); d = ImageDraw.Draw(im)
+    q = lambda x, z: ((x - X0) / S * K, (z - Z0) / S * K)
+    for p in walked: a, b = q(*p); d.point((a, b), (90, 120, 220))
+    for s in seats:
+        a, b = q(s[2], s[4]); c = [(220, 60, 60), (30, 140, 60), (200, 40, 200)][s[0]]; d.ellipse((a - 3, b - 3, a + 3, b + 3), c)
+        e, f = q(s[2] + math.sin(s[5]) * .8, s[4] + math.cos(s[5]) * .8); d.line((a, b, e, f), c)
+    for c in carts:
+        for k in range(0, len(c[3]), 2): a, b = q(c[3][k], c[3][k + 1]); d.ellipse((a - 3, b - 3, a + 3, b + 3), (240, 150, 0))
+        a, b = q(c[0], c[1]); d.rectangle((a - 5, b - 5, a + 5, b + 5), (240, 110, 0))
+    im.save(sys.argv[2])

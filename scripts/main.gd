@@ -129,6 +129,7 @@ func _ready() -> void:
 		Game.stress.people = int(shot.crowd)
 		Game.enter(Game.city)
 	people.setup()
+	if people.life: people.life.build(mat)
 	await _built(0.68)
 	signals.setup()
 	if shot.has("load"): for k in Game.data.traffic.counts: if k != "vespa": Game.data.traffic.counts[k] *= float(shot.load)   # load=5: five times the cars

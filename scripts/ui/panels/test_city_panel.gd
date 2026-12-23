@@ -23,6 +23,8 @@ func build() -> Control:
 			Game.t("They see a crowd from afar and go round all of it, without leaving the pavement. At bus stops people wait under the roof, so that the way in front stays free."),
 			Game.t("While they wait they look around, check the phone, tap a foot, rock on their toes or wave."),
 			Game.t("Couples walk side by side, and children next to a parent.")]),
+		_part("Life in the streets", [Game.t("Nobody only runs from sight to sight. On their way people sit down at a cafe or on a bench, and tourists take photos."),
+			Game.t("They stand in line at the ice cream carts and eat their ice cream while they walk on. Tourists pay for coffee and ice cream.")]),
 		_part("Lights as in a real city", [Game.t("All junctions share one cycle of %d seconds. On main roads it starts later from light to light, so that cars meet a green wave.") % int(Signals.CYCLE),
 			Game.t("Side streets get green when a car comes or somebody presses the yellow button. When no more cars come, green ends early, so nobody waits at an empty junction."),
 			Game.t("When a short street between two junctions is full, it gets green first, so that the junction before it does not get stuck."),

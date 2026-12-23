@@ -67,6 +67,14 @@ func frame() -> void:
 			simulation.run(4000, func(): return main.parking.guests.any(func(g): return g.state == shot.park and g.s > 5.5))
 		if shot.has("vip") and main.people.vip:
 			main.camera.aim.x = main.people.vip.pos.x; main.camera.aim.z = main.people.vip.pos.z; main.camera.aim.dist = 36
+		if shot.has("find"):   # find=cafe, bench, photo or ice: somebody who takes such a break, seen from the front
+			var what: int = ["cafe", "bench", "photo", "ice"].find(shot.find)
+			simulation.run(4000, func():
+				var all := main.people.list.filter(func(q): return (int(q.looks.a) & Life.ICE and q.moving if what == Life.CART else q.rest and q.rest.stage == 1 and q.rest.seat.kind == what))
+				if not all.is_empty():
+					shot.who = all[0]
+					if shot.who.rest: shot.who.t = 99.0      # until the picture is taken
+				return not all.is_empty())
 		if shot.has("bus"):   # look at a bus, best one that is at a stop
 			var all := main.traffic.cars.filter(func(c): return c.loop and c.pos != Vector2.INF)
 			all.sort_custom(func(a, b): return a.dwell > b.dwell)
@@ -100,6 +108,10 @@ func frame() -> void:
 			Game.w.openAll = true
 			main.ui.world.open()
 			main.travel(shot.go)
+		for k in main.camera.now: main.camera.now[k] = main.camera.aim[k]
+	if shot.has("who"):
+		for k in ["x", "z"]: main.camera.aim[k] = shot.who.pos[k]
+		main.camera.aim.az = shot.who.ry + float(shot.get("turn", "0.4"))
 		for k in main.camera.now: main.camera.now[k] = main.camera.aim[k]
 	if main.flying: return
 	if shot.n == 30: shot.t0 = Time.get_ticks_usec()   # real time: the frame delta stops at 8 physics steps

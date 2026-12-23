@@ -35,7 +35,7 @@ class Person:
 	var porch := 0           # so many points at the start of the way lead out of a building or a bus
 	var from := Vector3.INF
 	var skip := 0.0
-	var state := ""          # walk, queue, enter, look, out, leave, go_home, to_stop, wait, board, ride, guide, errand, gone
+	var state := ""          # walk, queue, enter, look, out, leave, go_home, to_stop, wait, board, ride, guide, errand, to_break, break, gone
 	var t := 0.0
 	var trip                 # the Tourism.Tourist this person is, or null
 	var place: Place
@@ -72,6 +72,10 @@ class Person:
 	var minds := false        # goes round others: only who can be seen, see Crowd.CARE
 	var jam := 0.0            # seconds they could not go on; < 0 while they squeeze past
 	var look_in := 0.0        # seconds until they look again whether a crowd stands in their way
+	# see life.gd
+	var fresh := 0.0          # seconds until they would like a break
+	var rest: Life.Rest       # the one they take
+	var restyle := false      # they look different now, tell the graphics card
 
 class Place:
 	var id := ""
@@ -112,6 +116,7 @@ func setup() -> void:
 		_mark(Game.data.paved, 1, 0)
 		for i in Game.data.stripes.size(): _mark(Game.data.stripes[i], 3, i + 1)
 		crowd = Crowd.new(self)
+		if Game.data.has("life"): life = Life.new(self)
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
@@ -250,6 +255,7 @@ func make(state: String, kind := "") -> Person:
 	p.own = randf() * 0.99
 	p.speed = 2.1 + p.own * 0.9
 	p.size = (0.94 + randf() * 0.2) * (0.72 if randf() < 0.14 else 1.0)
+	p.fresh = 5 + randf() * (120 if kind == "local" else 70)
 	p.wob = 0.42 + randf() * 0.3 if crowd else 0.03 + randf() * 0.36      # two streams on every pavement
 	var hair := 1 if randf() < 0.45 else 0
 	if kind == "local": p.looks = Color(0, randi() % 6 + 6 * (randi() % 7) + 60 * (16 + randi() % 6), [0, 1, 1, 3][randi() % 4], hair + (64 if randf() < 0.35 and p.size > 0.9 else 0))
@@ -261,6 +267,7 @@ func make(state: String, kind := "") -> Person:
 
 func drop(p: Person) -> void:
 	if p.robe: p.robe.queue_free()
+	if life: life.release(p)
 	dressed.erase(p)
 	if p == vip: vip = null
 	if p.trip and p.trip.body == p: p.trip.body = null
@@ -665,7 +672,8 @@ func _crossing_ahead(p: Person, tgt: Vector4, dx: float, dz: float, d: float, m:
 	return zebra(tgt.x + (n.x - tgt.x) * f, tgt.z + (n.z - tgt.z) * f)
 
 var crowd: Crowd                                                # only in the test city
-const OUTSIDE := ["walk", "leave", "to_stop", "errand"]       # on the way through the streets, not on the grounds of a sight
+var life: Life                                                  # and that
+const OUTSIDE := ["walk", "leave", "to_stop", "errand", "to_break"]       # on the way through the streets, not on the grounds of a sight
 
 const TURN := 0.1            # seconds from one turn of a person to the next; the graphics card fills in the way between
 const PACE := 0.2            # and of a sight
@@ -679,6 +687,7 @@ var kerb := {}               # those on a crossing or about to use one, for traf
 var local_in := 0.0
 func update(t: float, dt: float) -> void:
 	clock += dt
+	if life: life.update(dt)
 	local_in -= dt
 	if local_in <= 0:
 		local_in = 0.4
@@ -880,7 +889,9 @@ func _think(p: Person, t: float, dt: float) -> void:
 			p.t -= dt
 			if p.t > 0: p.moving = false      # after those in front, and after whoever gets off
 			elif step(p, dt): _there(p)
+		"break": life.turn(p, dt)
 		_:
+			if life and p.state in ["walk", "leave", "errand"] and life.tempt(p, dt): return
 			if step(p, dt): _there(p)
 
 ## The end of the way.
@@ -912,6 +923,7 @@ func _there(p: Person) -> void:
 			p.t = Game.tourism.far("t:" + p.stop.id if p.stop.hub == "" else "g:" + p.stop.hub, "t:" + p.next.id if p.next.hub == "" else "g:" + p.next.hub) / 7.0
 			p.stop = null
 			p.next.riders.append(p)
+		"to_break", "break": life.arrived(p)
 		_: p.state = "gone"
 
 ## Tell the graphics card where this person will be at the next turn.
@@ -919,9 +931,11 @@ func _show(p: Person, t: float, dt: float) -> void:
 	var looks_new := false
 	if crowd:        # those who wait look around, shift their weight, check the time ... (PERSON in lowpoly.gdshaderinc)
 		var idle_ := 1.0 if not p.moving and (p.end or p.asks or p.state == "wait" or p.state == "queue") else 0.0
-		if p.looks.r != idle_:
-			looks_new = true
-			p.looks.r = idle_
+		if p.rest and p.rest.stage == 1: idle_ = p.looks.r
+		elif p.rest and p.rest.cart and p.state == "break" and not p.moving: idle_ = 1.0
+		looks_new = p.restyle or p.looks.r != idle_
+		p.looks.r = idle_
+		p.restyle = false
 	if p.calm and not looks_new and not p.moving and p.told and p.hop == 0 and not p.hidden and p.grow >= 1 and p.pos == p.was and p.want == p.aim:
 		if p.eyed != Glide.looks_new:
 			p.eyed = Glide.looks_new

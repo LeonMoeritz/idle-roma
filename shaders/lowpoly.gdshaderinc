@@ -351,24 +351,49 @@ void vertex() {
 #endif
 #endif
 #ifdef PERSON
-	// custom = 1 while they wait, skin + 6 hair + 60 shirt, pants + 12 hat + 96 pack, what they wear (1 long hair, 2 hat, 4 pack, 8 flag, 16 no shirt: a VIP in robes, 32 camera, 64 shopping bag)
+	// custom = 1 while they wait, 2 sit, 3 take a photo; skin + 6 hair + 60 shirt, pants + 12 hat + 96 pack, what they wear (1 long hair, 2 hat, 4 pack, 8 flag, 16 no shirt: a VIP in robes, 32 camera, 64 shopping bag, 128 ice cream, 256 cup)
 	int part = int(UV2.x + 0.5), a = int(INSTANCE_CUSTOM.y + 0.5), b = int(INSTANCE_CUSTOM.z + 0.5), wear = int(INSTANCE_CUSTOM.w + 0.5);
 	bool show = true;
 	if (part < 2) {
 		float r = swing * (part == 0 ? 0.75 : -0.75), c = cos(r), s = sin(r);
 		VERTEX.yz = vec2(VERTEX.y * c - VERTEX.z * s, VERTEX.y * s + VERTEX.z * c);
+		if (INSTANCE_CUSTOM.x > 1.5 && INSTANCE_CUSTOM.x < 2.5 && pace < 0.3) VERTEX.yz = vec2(VERTEX.y * 0.85, VERTEX.z - VERTEX.y * 0.8);      // sits: the knees bent
 		tint = pants[b % 12];
 	} else if (part == 2) { tint = shirt[a / 60]; show = (wear & 16) == 0; }
 	else if (part == 3) tint = skin[a % 6];
 	else if (part < 6) { tint = hair[(a / 6) % 10]; show = ((wear & 1) == 1) == (part == 5); }
 	else if (part == 6) { tint = hats[(b / 12) % 8]; show = (wear & 2) > 0; }
 	else if (part == 7) { tint = packs[b / 96]; show = (wear & 4) > 0; }
-	else show = (wear & (part == 8 ? 8 : part == 9 ? 32 : 64)) > 0;
+	else show = (wear & (part == 8 ? 8 : part == 9 ? 32 : 64 + 128 + 256)) > 0;
+	bool sits = INSTANCE_CUSTOM.x > 1.5 && INSTANCE_CUSTOM.x < 2.5 && pace < 0.3, shoots = INSTANCE_CUSTOM.x > 2.5 && pace < 0.3;
+	if (part == 2 && abs(VERTEX.z) < 0.1 && (wear & 384) + (shoots ? 1 : 0) > 0) {      // arms that hold something, from the shoulder
+		float sip = sits ? smoothstep(0.75, 0.85, fract(g_time * 0.11 + own * 7.0)) * (1.0 - smoothstep(0.93, 1.0, fract(g_time * 0.11 + own * 7.0))) : 1.0;
+		float r = shoots ? -1.75 : VERTEX.x > 0.0 ? mix(-1.25, -1.9, sip) : 0.0, y = VERTEX.y - 0.4;
+		if (shoots) VERTEX.x *= 1.0 + y * 0.9;
+		VERTEX.yz = vec2(0.4 + y * cos(r) - VERTEX.z * sin(r), y * sin(r) + VERTEX.z * cos(r));
+	}
+	if (part == 9 && shoots) VERTEX = vec3(VERTEX.x, min(VERTEX.y, 0.35) + 0.45, VERTEX.z + 0.2);
+	if (part == 10 && (wear & 384) > 0) {        // an ice cream or a cup in the right hand, made of the shopping bag
+		vec3 v = VERTEX - vec3(0.4, -0.3, 0.02);
+		bool top = abs(v.x) < 0.03;              // its handles
+		float up_ = top ? step(0.25, v.y) : step(0.1, v.y), sip = sits ? smoothstep(0.75, 0.85, fract(g_time * 0.11 + own * 7.0)) * (1.0 - smoothstep(0.93, 1.0, fract(g_time * 0.11 + own * 7.0))) : 1.0;
+		vec2 c = vec2(sign(v.x), top ? sign(abs(v.z) - 0.07) : sign(v.z));
+		vec3 hand = mix(vec3(0.27, 0.28, 0.42), vec3(0.25, 0.52, 0.4), sip);
+		if ((wear & 128) > 0) {
+			VERTEX = hand + (top ? vec3(c.x * mix(0.105, 0.06, up_), mix(0.18, 0.36, up_), c.y * mix(0.105, 0.06, up_)) : vec3(c.x * mix(0.02, 0.085, up_), up_ * 0.19, c.y * mix(0.02, 0.085, up_)));
+			if (top) tint = own < 0.33 ? vec3(3.6, 1.2, 5.5) : own < 0.66 ? vec3(3.7, 6.4, 9.0) : vec3(1.0, 5.6, 7.5);
+		} else {
+			VERTEX = hand + vec3(c.x * 0.055, up_ * 0.12, c.y * 0.055);
+			tint = vec3(1.3, 1.9, 3.8);
+			if (top) VERTEX = vec3(0.0);
+		}
+	}
 	// Who waits does something else every few seconds: 0 looks around, 1 checks the phone, 2 taps a foot, 3 shifts their weight, 4 rocks on their toes, 5 waves
 	float sways = 0.0, rises = 0.0;
-	if (INSTANCE_CUSTOM.x > 0.5 && pace < 0.3) {
+	if (INSTANCE_CUSTOM.x > 0.5 && INSTANCE_CUSTOM.x < 2.5 && pace < 0.3) {
 		float slot = g_time * 0.2 + own * 17.0, f = fract(slot);
 		int act = int(fract(sin(floor(slot) * 12.9 + own * 78.2) * 437.585) * 6.0);
+		if (sits) act = act < 3 ? 0 : 6;         // looks round now and then
 		float much = smoothstep(0.0, 0.12, f) * (1.0 - smoothstep(0.85, 1.0, f));
 		if (part > 2 && part < 7) {
 			float yaw = act == 0 ? sin(f * 6.283) * 1.0 * much : act == 1 ? -0.25 * much : 0.0, nod = act == 1 ? 0.35 * much : 0.0;

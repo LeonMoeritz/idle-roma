@@ -480,6 +480,15 @@ func _pay(t: Tourist, id: String) -> void:
 	_earned += c
 	Economy.take(id, c)
 
+## Something small on the way: a coffee, an ice cream (scripts/life.gd). share = compared with a ticket for the next sight.
+func treat(t: Tourist, share: float) -> void:
+	var id := t.goal if t.goal != "" else t.done[-1] if t.done else ""
+	if id == "": return
+	var c := price(id) * t.budget * share
+	t.spent += c
+	_earned += c
+	Economy.earn(c)
+
 # ---- numbers for the statistics ----
 func avg_stay() -> float:
 	var st := stats()
