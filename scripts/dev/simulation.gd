@@ -78,7 +78,7 @@ func run(steps: int, until := Callable()) -> void:
 			if c.v < 0.3: jam.standing += 1
 			jam.longest = maxf(jam.longest, still[c][1])
 			if still[c][1] > 60:
-				if flow and not jam["over 60 s"].has(c): print("a minute at %.0f: %s" % [main.clock, flow._tell(c)])
+				if flow and not jam["over 60 s"].has(c): print("a minute at %.0f: %s\n   waits for the one %s" % [main.clock, flow._tell(c), flow.root(c)])
 				jam["over 60 s"][c] = true
 		for c in main.traffic.cars:
 			if before.get(c) == true and c.segs.is_empty(): r.trips += 1

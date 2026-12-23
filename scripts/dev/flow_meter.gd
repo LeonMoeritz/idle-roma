@@ -126,7 +126,7 @@ func step(dt: float) -> void:
 			if c.segs.is_empty() or c.segs[c.si].node != "": continue
 			var s := c.segs[c.si]
 			var x := t.next(c)
-			if x == null or not t.signals.spots.has(x.node) or s.length - c.d - c.half > -0.25: nose.erase(c)      # (whoever waits stands right at the line)
+			if x == null or not t.signals.spots.has(x.node) or minf(s.halt, s.length) - c.d - c.half > -0.25: nose.erase(c)      # (whoever waits stands right at the line)
 			# (in a street shorter than itself a car always stands with its front over the line: there it counts when it sets off)
 			elif not nose.has(c) or s.length < c.half * 2 and c.v < 0.05: nose[c] = t.signals.state(x.node, t.signals.spots[x.node].from.get(s.a, 0))
 	_look_at_people(dt)
@@ -188,7 +188,10 @@ func _look_at_line(c: Traffic.Car, dt: float) -> void:
 ## Somebody has been in the way for long: who, where, and why do they stand there?
 func _blocked_by(c: Traffic.Car, sec: float) -> void:
 	var text := "blocked for %.0f s at %.0f: %s" % [sec, main.clock, _tell(c)]
-	for q in t.holds.get(t.next(c).node, []): text += "\n   in the junction: %s, for %s>%s" % [_tell(q[0]), q[1].from.a, q[1].to.b]
+	for q in t.holds.get(t.next(c).node, []):
+		text += "\n   in the junction: %s, for %s>%s" % [_tell(q[0]), q[1].from.a, q[1].to.b]
+		var z := _crossing(q[0])
+		if not z.is_empty(): text += ", crossing %d in %.1f m: %s" % [z[3], z[1], "people in the way" if t._in_way(z[0], z[2], q[0], z[1]) else "people who wait" if t._asked(z[0]) else _why_there(q[0], z)]
 	var gap := c.lead
 	var g := t.gap_ahead(c)      # (sets the car in front anew)
 	c.lead = gap
@@ -196,6 +199,27 @@ func _blocked_by(c: Traffic.Car, sec: float) -> void:
 	var z := _crossing(c)
 	if not z.is_empty(): text += ", crossing %d %.1f m ahead: on it %s, asked %s, a gap for cars %.1f, in the way %s" % [z[3], z[1], z[0].busy, t._asked(z[0]), z[0].turn, t._in_way(z[0], z[2], c, z[1])]
 	print(text)
+
+## Everybody in a jam waits for the one in front: who is the first of them all, and why do they stand?
+func root(c: Traffic.Car) -> String:
+	var seen := {}
+	var o := c
+	while o and not seen.has(o):
+		seen[o] = true
+		var x := t._waits_for(o)
+		if x == null or x == o: break
+		o = x
+	if o == null: return ""
+	var text := "%d further on: %s" % [seen.size() - 1, _tell(o)]
+	if o != c and t._waits_for(o): text = "in a ring: " + text
+	var z := _crossing(o)
+	if not z.is_empty(): text += ", crossing %d in %.1f m: %s" % [z[3], z[1], "people in the way" if t._in_way(z[0], z[2], o, z[1]) else "people who wait" if t._asked(z[0]) else _why_there(o, z)]
+	var nx := t.next(o)
+	if nx and nx.node != "":
+		text += ", to %s" % nx.to.b
+		if t.signals.on and not t.signals.open(nx.node, nx.from.a): text += ", red"
+		if nx.to.cars.size(): text += ", there: %s" % ", ".join(nx.to.cars.map(func(k): return "%s at %.1f v %.1f" % [k.kind, k.d, k.v]))
+	return text
 
 func _tell(c: Traffic.Car) -> String:
 	if c.segs.is_empty(): return "%s nowhere" % c.kind
@@ -304,9 +328,16 @@ func _look_at_junction(c: Traffic.Car, dt: float) -> void:
 	var a: Array = needless.get_or_add(what, [0.0, 0.0, 0])
 	a[0] += dt
 	var by := ""
-	for w: Traffic.Way in [s, nx]:
+	var its_way: Array[Traffic.Way] = [s, nx]
+	var on := t.next(c, 3)      # behind a street too short to wait in, the junction after it has to be free as well
+	if on and on.node != "" and nx.to.length < c.half * 2 + 0.9 and not nx.to.ring: its_way.append_array([nx.to, on])
+	else: on = null
+	var base := -c.d - c.half - EDGE
+	for w in its_way:
+		if w == on and not t.signals.open(on.node, on.from.a): by = "red light behind it"
+		if w != s: base += its_way[its_way.find(w) - 1].length
 		for k in w.zebras:
-			var near: float = k[1] - c.d + (0.0 if w == s else s.length) - c.half - EDGE
+			var near: float = base + k[1]
 			if near < -0.3 or not _people_at(int(k[0])): continue
 			var z := t.zebras[int(k[0])]
 			by = "people in the way" if t._in_way(z, k, c, near) else "people who wait" if t._asked(z) else by if by != "" else "people elsewhere on it"
@@ -318,6 +349,8 @@ func _look_at_junction(c: Traffic.Car, dt: float) -> void:
 		# (§ 11.1: whoever does not fit in behind the junction waits, also while the last one in there still rolls)
 		if os == nx.to and o.d - o.half < c.half * 2 + 0.9: by = "street full" if o.v < 1.5 else "street full, but it moves"
 		elif its and its.node == nx.node and (its == nx or nx.clash.has(its.i) or its.from == s and os == its and o.d - o.half < 2.4) and (os == its or os.length - o.d - o.half < 4.0 and o.v > 0.3): by = "car" if o.v > 0.3 else "car that stands in the junction"
+		elif on and (os == on.to and o.d - o.half < c.half * 2 + 0.9 or os == on and (os == on or on.clash.has(os.i)) or its and its.node == on.node and on.clash.has(its.i) and c.by == o): by = "somebody in the junction behind it"
+		elif o.v > 0.3 and its_way.any(func(w): return w.node != "" and t.holds.get(w.node, []).any(func(q): return q[0] == o and w.clash.has(q[1].i))) and o.pos.distance_to(c.pos) < 12: by = "car"      # (it has been let in, and is about to come)
 		elif its and its.node == nx.node and nx.first.has(its) and t.signals.open(nx.node, os.a) and os.length - o.d - o.half < 2.0: by = "right of way of a car that stands"
 	if by != "":
 		var g: Dictionary = good.get_or_add(what, {})
@@ -330,7 +363,7 @@ func _look_at_junction(c: Traffic.Car, dt: float) -> void:
 	var why: String = ["free", "wait", "clash", "room", "yield"][c.why] + (" lead" if c.lead and _gap(c) < 1.5 else "")
 	var r: Dictionary = reasons.get_or_add(what, {})
 	r[why] = snappedf(r.get(why, 0.0) + dt, 0.01)
-	if main.shot.has("where") and stood[c] >= 1.0 and stood[c] - dt < 1.0: print("needless ", what, " ", why, " ", c.kind, " ", s.a, ">", s.b, " to ", nx.to.b, " of ", nx.to.length, " m, by ", ("%s v %.1f on %s>%s %s" % [c.by.kind, c.by.v, c.by.segs[c.by.si].a, c.by.segs[c.by.si].b, c.by.segs[c.by.si].node]) if c.by and not c.by.segs.is_empty() else "-")
+	if main.shot.has("where") and stood[c] >= 1.0 and stood[c] - dt < 1.0: print("needless ", what, " ", why, " ", c.kind, " ", s.a, ">", s.b, " to ", nx.to.b, " of ", nx.to.length, " m", " and on over %s to %s, crossings %s" % [on.node, on.to.b, on.zebras.map(func(k): return [int(k[0]), t.zebras[int(k[0])].busy, t._asked(t.zebras[int(k[0])])])] if on else "", ", by ", ("%s v %.1f on %s>%s %s" % [c.by.kind, c.by.v, c.by.segs[c.by.si].a, c.by.segs[c.by.si].b, c.by.segs[c.by.si].node]) if c.by and not c.by.segs.is_empty() else "-")
 
 func _look_at_lights(now: float) -> void:
 	for z: int in t.signals.arm_of:
@@ -352,7 +385,7 @@ func _look_at_lights(now: float) -> void:
 			elif st != 2: greens.erase(w)
 			if st == 1 and not ambers.has(w):
 				ambers[w] = now
-				for c in w.cars: fast[c] = [w.length - c.d - c.half, c.v]
+				for c in w.cars: fast[c] = [minf(w.halt, w.length) - c.d - c.half, c.v]
 			elif st != 1: ambers.erase(w)
 	for w in greens:
 		var line: Array = greens[w][1]
