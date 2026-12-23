@@ -7,6 +7,7 @@ const CAFE := 0
 const BENCH := 1
 const PHOTO := 2
 const CART := 3
+const POSE := 4               # in front of somebody with a camera
 const PROJECTS := {CAFE: "lights", CART: "gelato"}      # what has to be built before anybody can go there
 const REACH := 2.8            # metres from their way to the place
 const SHARE := {CAFE: 0.35, CART: 0.15}                 # what they spend, compared with a ticket for the next sight
@@ -14,12 +15,22 @@ const SELL := 4.0             # seconds for one ice cream
 const EAT := 26.0             # and to eat it
 const ICE := 128              # in what they wear, see people.gd
 const CUP := 256
-const SITS := 2.0             # in looks.r: how they hold themselves, see lowpoly.gdshaderinc
+# in looks.r: how they hold themselves, and the movements into it and out of it, see lowpoly.gdshaderinc
+const SITS := 2.0
 const SHOOTS := 3.0
+const POSES := 4.0
+const DOWN := 5.0
+const UP := 6.0
+const LIFT := 7.0
+const LOWER := 8.0
+const REACH_OUT := 9.0
+const TAKE := 10.0
+const PUT_BACK := 11.0
 const HIP := 0.42 * 1.12      # of somebody of size 1
 
 class Seat:
 	var kind := 0
+	var group := 0                     # the same for the chairs at one table
 	var pos := Vector3.ZERO
 	var ry := 0.0
 	var door := Vector2.ZERO           # where they leave the pavement
@@ -41,13 +52,16 @@ class Rest:
 	var path := PackedVector4Array()   # and what is left of it
 	var sway := 0
 	var stage := 0                     # 0 on the way there, 1 there, 2 on the way back
+	var time := 0.0                    # how long they stay
+	var acts: Array = []               # [seconds, looks.r, is that a movement?, what else], one after the other
+	var feet := Vector3.ZERO           # where they stand in front of their seat
 
 var people: People
 var seats: Array[Seat] = []
 var carts: Array[Cart] = []
 var near := {}                # square of three metres -> the places somebody there can go to
 var eating: Array = []        # [person, seconds left]
-var took := [0, 0, 0, 0]      # how many took a break of each kind (for scripts/dev/simulation.gd)
+var took := [0, 0, 0, 0, 0]      # how many took a break of each kind (for scripts/dev/simulation.gd)
 
 func _init(p: People) -> void:
 	people = p
@@ -59,6 +73,8 @@ func _init(p: People) -> void:
 		s.ry = q[5]
 		s.door = Vector2(q[6], q[7])
 		for i in range(8, q.size(), 2): s.way.append(Vector4(q[i], 0.12, q[i + 1], 0))
+		s.group = int(q[1])
+		if s.kind == BENCH: s.way.append(Vector4(s.pos.x + sin(s.ry) * 0.42, 0.12, s.pos.z + cos(s.ry) * 0.42, 0))
 		seats.append(s)
 		_note(s.door, s)
 	for q: Array in d.carts:
@@ -85,42 +101,106 @@ func tempt(p: People.Person, dt: float) -> bool:
 	p.fresh = 0.3
 	var all = near.get(Vector2i(floori(p.pos.x / 3), floori(p.pos.z / 3)))
 	if all == null: return false
+	if p.band and p.band.people.size() > 1: return _together(p, all)
 	var at := Vector2(p.pos.x, p.pos.z)
 	var best: RefCounted
 	var least := REACH
 	for q: RefCounted in all:
 		var s := q as Seat
 		var to := s.door if s else _end_of(q)
-		if to == Vector2.INF or s and (s.who or s.kind == PHOTO and not (p.trip and int(p.looks.a) & 32)): continue
-		if not s and (int(p.looks.a) & (64 + ICE)): continue           # no hand free
-		if not is_open(s.kind if s else CART): continue
+		if to == Vector2.INF or s and (s.who or s.kind == PHOTO and not _camera(p)): continue
+		if not s and _full_hands(p) or not is_open(s.kind if s else CART): continue
 		var d := at.distance_to(to)
-		if d < least and people.clear(at, to) and dry(at, to):
+		if d < least and people.clear(at, to) and people.dry(at, to):
 			least = d
 			best = q
 	if not best: return false
+	_set_off(p, best, how_long(best))
+	return true
+
+func _camera(p: People.Person) -> bool: return p.trip != null and int(p.looks.a) & 32 != 0
+func _full_hands(p: People.Person) -> bool: return int(p.looks.a) & (64 + ICE) != 0
+
+func how_long(q: RefCounted) -> float:
+	var s := q as Seat
+	return 0.0 if not s else 3.0 + randf() * 3 if s.kind == PHOTO else 20 + randf() * 25 + (10 if s.kind == CAFE else 0)
+
+func _set_off(p: People.Person, to_: RefCounted, time: float) -> void:
 	var r := Rest.new()
 	r.back = p.state
-	r.from = at
+	r.from = Vector2(p.pos.x, p.pos.z)
 	r.path = p.path.slice(p.leg)
 	r.sway = p.sway - p.leg if p.sway < People.STRAIGHT else People.STRAIGHT
-	r.seat = best as Seat
-	r.cart = best as Cart
+	r.seat = to_ as Seat
+	r.cart = to_ as Cart
+	r.time = time
 	p.rest = r
+	p.hold = false
 	p.state = "to_break"
 	var to := r.seat.door if r.seat else _end_of(r.cart)
 	if r.seat: r.seat.who = p
 	else: r.cart.who.append(p)
 	people.go(p, PackedVector4Array([Vector4(to.x, 0.12, to.y, 0)]))
-	return true
 
-## No crossing between the two
-func dry(a: Vector2, b: Vector2) -> bool:
-	var n := ceili(a.distance_to(b) / 0.2)
-	for i in n + 1:
-		var v := a.lerp(b, i / float(maxi(1, n)))
-		if people.zebra(v.x, v.y): return false
-	return true
+## Those who belong together only stop where there is room for all of them: at one table, on one bench, in one line, or
+## one of them takes a photo of the others.
+func _together(p: People.Person, all: Array) -> bool:
+	var b := p.band.people
+	if p != b[0]: return false
+	var at := Vector2(p.pos.x, p.pos.z)
+	for q in b:
+		if q.state != p.state or q.on or q.into or q.asks or q.end or q.hidden or q.leg <= q.porch or q.leg >= q.path.size() - 1 or q.pos.distance_to(p.pos) > 4: return false
+	var tried := {}
+	for q: RefCounted in all:
+		var to: Array = []
+		var s := q as Seat
+		if not s:
+			if not is_open(CART) or b.any(_full_hands) or q.who.size() + b.size() > q.line.size() or not _reach(p, _end_of(q)): continue
+			for k in b: _set_off(k, q, 0.0)
+			return true
+		if tried.has(s.kind * 1000 + s.group) or s.who or not is_open(s.kind): continue
+		if s.kind == PHOTO:
+			if b.size() < 2 or not _reach(p, s.door): continue
+			var shot := b.filter(_camera)
+			if shot.is_empty(): continue
+			to = _pose(s, b.size() - 1)
+			if to.is_empty(): continue
+			b = b.duplicate()
+			b.erase(shot[0])
+			b.push_front(shot[0])
+			to.push_front(s)
+		else:
+			tried[s.kind * 1000 + s.group] = true
+			to = seats.filter(func(o): return o.kind == s.kind and o.group == s.group and not o.who)
+			if to.size() < b.size(): continue
+		var fine := true
+		for i in b.size(): fine = fine and _reach(b[i], to[i].door)
+		if not fine: continue
+		var time := how_long(s)
+		for i in b.size(): _set_off(b[i], to[i], time + (1.5 if s.kind == PHOTO else 0.0))
+		return true
+	return false
+
+func _reach(p: People.Person, to: Vector2) -> bool:
+	var at := Vector2(p.pos.x, p.pos.z)
+	return to != Vector2.INF and at.distance_to(to) < 5 and people.clear(at, to) and people.dry(at, to)
+
+## So many places in rows in front of the camera, or none if there is no room.
+func _pose(s: Seat, n: int) -> Array:
+	var out := []
+	var f := Vector2(sin(s.ry), cos(s.ry))
+	for i in n:
+		var row := i / 3
+		var x := (i % 3 - (mini(n - row * 3, 3) - 1) / 2.0) * 0.74
+		var at := s.door + f * (2.0 + row * 0.75) + f.orthogonal() * x
+		if not people.stands(at.x, at.y) or not people.clear(s.door, at): return []
+		var q := Seat.new()
+		q.kind = POSE
+		q.pos = Vector3(at.x, 0.12, at.y)
+		q.ry = atan2(-f.x, -f.y)
+		q.door = at
+		out.append(q)
+	return out
 
 func _end_of(c: Cart) -> Vector2: return Vector2.INF if c.who.size() >= c.line.size() else c.line[c.who.size()]
 
@@ -133,8 +213,7 @@ func turn(p: People.Person, dt: float) -> void:
 	if r.stage == 1:
 		p.moving = false
 		p.t -= dt
-		if p.t > 0: return
-		_rise(p)
+		if p.t <= 0: _act(p)
 		return
 	if people.step(p, dt): arrived(p)
 
@@ -143,9 +222,7 @@ func arrived(p: People.Person) -> void:
 	if p.state == "to_break":            # off the pavement now, or in line
 		p.state = "break"
 		if r.cart: return
-		var pts := r.seat.way.duplicate()
-		pts.append(Vector4(r.seat.pos.x, 0.12, r.seat.pos.z, 0))
-		people.go(p, pts)
+		people.go(p, r.seat.way)
 		return
 	if r.stage == 2:
 		_go_on(p)
@@ -154,26 +231,41 @@ func arrived(p: People.Person) -> void:
 	took[r.seat.kind] += 1
 	p.want = r.seat.ry
 	p.moving = false
-	if r.seat.kind == PHOTO:
-		p.t = 3.5 + randf() * 4
-		p.looks.r = SHOOTS
-		p.restyle = true
-	else:
-		p.pos = r.seat.pos
-		p.pos.y -= HIP * p.size
-		p.looks.r = SITS
-		p.restyle = true
-		p.t = 20 + randf() * 25
-		if r.seat.kind == CAFE:
-			p.t += 15
+	p.t = 0.0
+	r.feet = p.pos
+	match r.seat.kind:
+		PHOTO: r.acts = [[0.5, 0, 0, ""], [0.5, LIFT, 1, ""], [r.time, SHOOTS, 0, ""], [0.5, LOWER, 1, ""]]
+		POSE: r.acts = [[0.5, 0, 0, ""], [r.time + 0.8, POSES, 0, ""]]
+		BENCH: r.acts = [[0.5, 0, 0, ""], [0.9, DOWN, 1, "down"], [r.time, SITS, 0, ""], [0.8, UP, 1, "up"]]
+		CAFE: r.acts = [[0.5, 0, 0, ""], [0.9, DOWN, 1, "down"], [2 + randf() * 2, SITS, 0, ""], [0.6, TAKE, 1, ""], [r.time, SITS, 0, "cup"],
+			[0.5, PUT_BACK, 1, "no cup"], [0.6, SITS, 0, ""], [0.8, UP, 1, "up"]]
+	_act(p)
+
+## What comes next: turn round, sit down, take the cup ... The graphics card does the movement, all of it is one message.
+func _act(p: People.Person) -> void:
+	var r := p.rest
+	if r.acts.is_empty():
+		_rise(p)
+		return
+	var a: Array = r.acts.pop_front()
+	p.t = a[0]
+	p.looks.r = a[1]
+	p.act = a[0] if a[2] else 0.0
+	p.restyle = true
+	match a[3]:
+		"down":
+			p.pos = r.seat.pos
+			p.pos.y -= HIP * p.size
+		"up": p.pos = r.feet
+		"cup":
 			p.looks.a = int(p.looks.a) | CUP
 			_pay(p, CAFE)
+		"no cup": p.looks.a = int(p.looks.a) & ~CUP
 
 func _rise(p: People.Person) -> void:
 	var r := p.rest
 	r.stage = 2
 	p.looks.r = 0
-	p.looks.a = int(p.looks.a) & ~CUP
 	p.pos.y = 0.12
 	var pts := people.reversed(r.seat.way)
 	pts.append(Vector4(r.seat.door.x, 0.12, r.seat.door.y, 0))
@@ -196,9 +288,14 @@ func _in_line(p: People.Person, dt: float) -> void:
 	var look := c.at if n == 0 else c.line[n - 1]
 	p.want = atan2(look.x - at.x, look.y - at.y)
 	if n: return
+	if c.sold < SELL and c.sold + dt >= SELL:
+		p.looks.r = REACH_OUT
+		p.act = 0.6
+		p.restyle = true
 	c.sold += dt
-	if c.sold < SELL: return
+	if c.sold < SELL + 0.6: return
 	c.sold = 0
+	p.looks.r = 0
 	c.who.pop_front()
 	took[CART] += 1
 	p.looks.a = int(p.looks.a) | ICE
@@ -211,12 +308,12 @@ func _in_line(p: People.Person, dt: float) -> void:
 func _go_on(p: People.Person) -> void:
 	var r := p.rest
 	release(p)
-	p.fresh = 50 + randf() * 90
+	p.fresh = 50 + randf() * 90 if not p.band or p.band.people[0] == p else INF
 	p.state = r.back
 	var at := Vector2(p.pos.x, p.pos.z)
 	var pts := PackedVector4Array()
 	var n := Vector2(r.path[0].x, r.path[0].z)
-	if not (people.clear(at, n) and dry(at, n)): pts.append(Vector4(r.from.x, 0.12, r.from.y, 0))
+	if not (people.clear(at, n) and people.dry(at, n)): pts.append(Vector4(r.from.x, 0.12, r.from.y, 0))
 	var more := pts.size()
 	pts.append_array(r.path)
 	people.go(p, pts)

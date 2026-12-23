@@ -587,7 +587,9 @@ func ask(p: People.Person) -> void:
 	if p.trip:
 		var t: Tourism.Tourist = p.trip
 		var next := Game.t("Now I am going home.") if t.state == "leave" else Game.t("I am waiting for %s.") % Texts.site_name(t.goal) if t.state == "queue" else Game.t("I am visiting %s.") % Texts.site_name(t.goal) if t.state in ["visit", "out"] else Game.t("My next stop: %s.") % Texts.site_name(t.goal)
-		if p.rest: next = Game.t(["A coffee in the shade!", "My feet need a rest.", "Smile!"][p.rest.seat.kind] if p.rest.seat else "Which flavour should I take?")
+		if t.state == "meet" or p.hold: next = Game.t("I am waiting for the others.")
+		elif t.group and t.group.kind == "tour" and t.group.members[0] == t: next = Game.t("Follow me, please!")
+		if p.rest: next = Game.t(["A coffee in the shade!", "My feet need a rest.", "Smile!", "", "Cheese!"][p.rest.seat.kind] if p.rest.seat else "Which flavour should I take?")
 		elif int(p.looks.a) & Life.ICE: next = Game.t("Best ice cream ever!")
 		text = Game.t("Tourist") + ": " + next + ("\n" + (Game.t("1 sight so far") if t.done.size() == 1 else Game.t("%d sights so far") % t.done.size()) if t.done else "")
 	for b in bubbles:

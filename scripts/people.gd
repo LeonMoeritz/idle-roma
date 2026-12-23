@@ -76,6 +76,12 @@ class Person:
 	var fresh := 0.0          # seconds until they would like a break
 	var rest: Life.Rest       # the one they take
 	var restyle := false      # they look different now, tell the graphics card
+	var act := 0.0            # seconds the movement takes that begins now: sitting down, lifting a camera
+	# see bands.gd
+	var band: Bands.Band      # those they walk with
+	var left := PackedFloat32Array()     # metres from every corner of the way to its end
+	var hold := false         # stands still until the others are here
+	var meets: Bands.Spot     # where they wait for them
 
 class Place:
 	var id := ""
@@ -116,7 +122,9 @@ func setup() -> void:
 		_mark(Game.data.paved, 1, 0)
 		for i in Game.data.stripes.size(): _mark(Game.data.stripes[i], 3, i + 1)
 		crowd = Crowd.new(self)
-		if Game.data.has("life"): life = Life.new(self)
+		if Game.data.has("life"):
+			life = Life.new(self)
+			bands = Bands.new(self)
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
@@ -255,6 +263,7 @@ func make(state: String, kind := "") -> Person:
 	p.own = randf() * 0.99
 	p.speed = 2.1 + p.own * 0.9
 	p.size = (0.94 + randf() * 0.2) * (0.72 if randf() < 0.14 else 1.0)
+	if crowd: p.size = 0.94 + randf() * 0.2     # children do not walk through town alone, see bands.gd
 	p.fresh = 5 + randf() * (120 if kind == "local" else 70)
 	p.wob = 0.42 + randf() * 0.3 if crowd else 0.03 + randf() * 0.36      # two streams on every pavement
 	var hair := 1 if randf() < 0.45 else 0
@@ -267,7 +276,9 @@ func make(state: String, kind := "") -> Person:
 
 func drop(p: Person) -> void:
 	if p.robe: p.robe.queue_free()
-	if life: life.release(p)
+	if life:
+		life.release(p)
+		bands.leave(p)
 	dressed.erase(p)
 	if p == vip: vip = null
 	if p.trip and p.trip.body == p: p.trip.body = null
@@ -283,6 +294,7 @@ func drop(p: Person) -> void:
 func go(p: Person, pts: PackedVector4Array, loose := STRAIGHT) -> void:
 	if p.end: crowd.leave(p)
 	p.path = pts; p.leg = 0; p.porch = 0; p.from = Vector3.INF; p.skip = 0; p.hidden = false
+	p.left.clear()
 	p.sway = loose + 1 if loose < pts.size() else STRAIGHT
 
 func put_at(p: Person, a: Vector3) -> void:
@@ -336,6 +348,7 @@ func send(t: Tourism.Tourist) -> void:
 		if not p: return          # the streets are full: this one gets there unseen
 		_join(p, t)
 	var fresh := p.state == "new"
+	if p.meets: bands.go_on(p)
 	var to := "g:" + t.gate if t.state == "leave" else "t:" + t.goal
 	var pts := PackedVector4Array()
 	if p.state == "queue" and p.slot >= 0:           # out of the line, back past the others
@@ -347,24 +360,46 @@ func send(t: Tourism.Tourist) -> void:
 	if fresh and t.here.begins_with("g:"):           # they come out of the door
 		pts = Doors.way_out(hubs.get(t.here.substr(2), {}), _hub_look(t.here.substr(2)))
 		porch = pts.size()
-	if not _by_bus(p, t, to, pts):
+	if t.group and t.group.kind == "tour" or not _by_bus(p, t, to, pts):
 		var n := pts.size()
-		pts.append_array(way(t.here, to))
+		pts.append_array(bands.way(t, to) if t.group else way(t.here, to))
+		if p.state == "meet": pts = shortcut(p, pts)
 		p.state = t.state
 		go(p, pts, n)
 	p.porch = porch
 	if fresh and not p.path.is_empty(): put_at(p, xyz(p.path[0]))
+	if fresh and bands and t.step == 1: bands.file_out(p, t.here)
 
 func _join(p: Person, t: Tourism.Tourist) -> void:
 	p.trip = t
 	t.body = p
+	if t.group: bands.join(p, t.group)
+
+## They stand near the beginning of this way: straight on to its next corner if they can.
+func shortcut(p: Person, pts: PackedVector4Array) -> PackedVector4Array:
+	if pts.size() < 2: return pts
+	var a := Vector2(p.pos.x, p.pos.z)
+	var b := Vector2(pts[1].x, pts[1].z)
+	return pts.slice(1) if clear(a, b) and dry(a, b) else pts
+
+## No crossing between the two
+func dry(a: Vector2, b: Vector2) -> bool:
+	var n := ceili(a.distance_to(b) / 0.2)
+	for i in n + 1:
+		var v := a.lerp(b, i / float(maxi(1, n)))
+		if zebra(v.x, v.y): return false
+	return true
+
+## Out of the sight before the others: wait for them here. False if there is no room for that.
+func meet(t: Tourism.Tourist) -> bool:
+	return t.body != null and bands.meet(t.body, t.here.substr(2))
 
 func _by_bus(p: Person, t: Tourism.Tourist, to: String, pts: PackedVector4Array) -> bool:
-	if not buses.on or randf() < 0.45 or Game.tourism.far(t.here, to) < Tourism.BUS_FROM: return false
+	if not buses.on or (t.group.dice(t.step) if t.group else randf()) < 0.45 or Game.tourism.far(t.here, to) < Tourism.BUS_FROM: return false
 	var a := buses.near(t.here)
 	var b := buses.near(to)
 	if not a or not b or a == b or not buses._used(a) or not buses._used(b): return false
-	var w := way(t.here, "s:" + a.id)
+	var w := bands.way(t, "s:" + a.id) if t.group else way(t.here, "s:" + a.id)
 	if w.is_empty() or way("s:" + b.id, to).is_empty(): return false
 	var spot := buses.join(a, p)
 	if spot == Vector4.INF: return false
@@ -473,7 +508,7 @@ func _embody(t: Tourism.Tourist) -> void:
 		_:
 			p.state = "new"
 			send(t)
-			if p.state == t.state: _skip_ahead(p, randf() * 0.9)
+			if p.state == t.state: _skip_ahead(p, t.group.part if t.group else randf() * 0.9)
 
 func _seat(p: Person, h: Place) -> void:
 	p.state = "look"
@@ -533,15 +568,19 @@ func _send_local(part := 0.0) -> void:
 	put_at(p, xyz(w[0]))
 	go(p, w, 0)
 	_skip_ahead(p, part)
-	if not crowd or randf() > 0.3: return
-	var q := make("errand", "local")       # two who belong together walk side by side: a couple, or a child with a parent
-	if not q: return
-	q.speed = p.speed
-	q.wob = p.wob - 0.68
-	q.size = 0.7 if randf() < 0.4 else 0.94 + randf() * 0.2
-	put_at(q, xyz(w[0]))
-	go(q, w, 0)
-	_skip_ahead(q, part)
+	if bands and part == 0: bands.file_out(p, str(w[0]))
+	if not bands or randf() > 0.22: return
+	var b := Bands.Band.new()              # those who belong together: a couple, or parents and children
+	b.kind = "couple" if randf() < 0.55 else "family"
+	bands.add(p, b)
+	for i in (1 if b.kind == "couple" else 1 + randi() % 2):
+		var q := make("errand", "local")
+		if not q: return
+		put_at(q, xyz(w[0]))
+		go(q, w, 0)
+		_skip_ahead(q, part)
+		bands.add(q, b)
+		if part == 0: bands.file_out(q, str(w[0]))
 
 ## Somebody at the water who can toss a coin now.
 func tosser(id: String) -> Person:
@@ -673,7 +712,8 @@ func _crossing_ahead(p: Person, tgt: Vector4, dx: float, dz: float, d: float, m:
 
 var crowd: Crowd                                                # only in the test city
 var life: Life                                                  # and that
-const OUTSIDE := ["walk", "leave", "to_stop", "errand", "to_break"]       # on the way through the streets, not on the grounds of a sight
+var bands: Bands
+const OUTSIDE := ["walk", "leave", "to_stop", "errand", "to_break", "meet"]       # on the way through the streets, not on the grounds of a sight
 
 const TURN := 0.1            # seconds from one turn of a person to the next; the graphics card fills in the way between
 const PACE := 0.2            # and of a sight
@@ -687,13 +727,18 @@ var kerb := {}               # those on a crossing or about to use one, for traf
 var local_in := 0.0
 func update(t: float, dt: float) -> void:
 	clock += dt
-	if life: life.update(dt)
+	if life:
+		life.update(dt)
+		bands.update(dt)
 	local_in -= dt
 	if local_in <= 0:
 		local_in = 0.4
 		var n := 0
 		for p in list: if p.kind == "local": n += 1
-		if n < locals_now(): _send_local()
+		if n < locals_now():
+			n = list.size()
+			_send_local()
+			local_in *= maxi(1, list.size() - n)       # those who come together count one by one
 	rota += rounds.size() * dt / PACE
 	while rota >= 1:
 		rota -= 1
@@ -891,6 +936,9 @@ func _think(p: Person, t: float, dt: float) -> void:
 			elif step(p, dt): _there(p)
 		"break": life.turn(p, dt)
 		_:
+			if p.hold and not p.on and not p.into and not p.end:      # the others are not here yet
+				p.moving = false
+				return
 			if life and p.state in ["walk", "leave", "errand"] and life.tempt(p, dt): return
 			if step(p, dt): _there(p)
 
@@ -924,15 +972,17 @@ func _there(p: Person) -> void:
 			p.stop = null
 			p.next.riders.append(p)
 		"to_break", "break": life.arrived(p)
+		"meet":
+			if not p.trip.ready: bands.wait(p)
 		_: p.state = "gone"
 
 ## Tell the graphics card where this person will be at the next turn.
 func _show(p: Person, t: float, dt: float) -> void:
 	var looks_new := false
 	if crowd:        # those who wait look around, shift their weight, check the time ... (PERSON in lowpoly.gdshaderinc)
-		var idle_ := 1.0 if not p.moving and (p.end or p.asks or p.state == "wait" or p.state == "queue") else 0.0
+		var idle_ := 1.0 if not p.moving and (p.end or p.asks or p.state == "wait" or p.state == "queue" or p.state == "meet" or p.hold) else 0.0
 		if p.rest and p.rest.stage == 1: idle_ = p.looks.r
-		elif p.rest and p.rest.cart and p.state == "break" and not p.moving: idle_ = 1.0
+		elif p.rest and p.rest.cart and p.state == "break" and not p.moving: idle_ = Life.REACH_OUT if p.rest.cart.sold >= Life.SELL and p.rest.cart.who[0] == p else 1.0
 		looks_new = p.restyle or p.looks.r != idle_
 		p.looks.r = idle_
 		p.restyle = false
@@ -944,15 +994,17 @@ func _show(p: Person, t: float, dt: float) -> void:
 			if not there: shapes.take(p)
 			elif not shapes.place.has(p): shapes.put(p, p.msg, p.looks)
 		return
+	if p.act > 0 and p.want != INF: p.ry = p.want
 	if p.want != INF: p.ry += angle_difference(p.ry, p.want) * minf(1, dt * 8)
-	p.h = p.pos.y if absf(p.pos.y - p.h) > 1.2 else p.h + (p.pos.y - p.h) * minf(1, dt * 14)
+	p.h = p.pos.y if absf(p.pos.y - p.h) > 1.2 or p.act > 0 else p.h + (p.pos.y - p.h) * minf(1, dt * 14)
 	p.show = clampf(p.show + (-dt if p.hidden else dt) * 5, 0, 1)
 	var size := p.size * clampf(p.grow, 0, 1) * p.show * 1.12
 	var to := Vector3(p.pos.x, p.h + p.hop, p.pos.z)
 	var x := p.msg
-	var news := not p.told or x.basis.y != to or x.origin.y != size or absf(angle_difference(x.basis.z.y, p.ry)) > 0.01
+	var news := not p.told or p.act > 0 or x.basis.y != to or absf(x.origin.y - size) > 0.0001 or absf(angle_difference(x.basis.z.y, p.ry)) > 0.01
 	if news:
-		var sec := clampf(dt, TURN, 0.25) * 1.2      # a little longer than it takes, so nobody ever stops in between
+		var sec := p.act if p.act > 0 else clampf(dt, TURN, 0.25) * 1.2      # a little longer than it takes, so nobody ever stops in between
+		p.act = 0
 		if not p.told: p.msg = Glide.say(to, to, p.ry, p.ry, t, size, size, sec, p.own)
 		else:
 			var u := Glide.part(x, t)

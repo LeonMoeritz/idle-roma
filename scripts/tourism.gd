@@ -29,7 +29,7 @@ class Tourist:
 	var mode := "car"
 	var gate := "parking"           # where they came in, and leave again
 	var here := ""                  # the last place they were at, by its name in the list of ways (tools/routes.gd)
-	var state := "walk"             # walk, queue, visit, out, leave
+	var state := "walk"             # walk, queue, visit, out, meet, leave
 	var t := 0.0                    # time left in this state
 	var waited := 0.0               # time in this line
 	var goal := ""
@@ -42,12 +42,28 @@ class Tourist:
 	var spent := 0.0
 	var ready := false              # stands in their place in the line
 	var body                        # the person in the streets, a People.Person; none in tests
+	var group: Group                # those they came with, or null
+	var step := 0                   # how many times they have picked where to go next
+
+## A couple, a family or a guided tour (test city): they go everywhere together. The first one is in charge.
+class Group:
+	var kind := ""                  # couple, family, tour
+	var members: Array[Tourist] = []
+	var picks: Array[String] = []   # where they went, step by step
+	var fits := {}                  # step -> was there room for all of them?
+	var ways := {}                  # step and goal -> the way they take
+	var luck := {}
+	func dice(at: int) -> float: return luck.get_or_add(at, randf())       # the same for all of them
+	var hat := randi() % 4          # a tour wears the same ones
+	var part := randf() * 0.9       # how far they are already when the day begins
+	var band                        # the People.Band they walk in
 
 class Spot:
 	var inside: Array[Tourist] = []  # everybody with a ticket who is not out again
 	var queue: Array[Tourist] = []   # first in line first
 	var sold := 0.0                  # how far the ticket of the first in line is, 0 to 1
 	var selling := false
+	var booked := 0                  # places for the rest of a group whose first ones are here
 	var rate := 0.0
 	var earned := 0.0
 
@@ -102,8 +118,16 @@ func begin() -> void:
 		var t := _spawn(m, false)
 		if not t: break
 		t.born = -10.0 - randf() * 60.0
+		if all.size() >= want: break
 		if t.goal == "" or i % 5 == 0: continue
 		var sp: Spot = spots[t.goal]
+		if t.group:
+			if sp.inside.size() + t.group.members.size() > roundi(cap_of(t.goal) * 0.8): continue
+			var stay := randf()
+			for o in t.group.members:
+				_enter(o, t.goal)
+				o.t *= stay
+			continue
 		if sp.inside.size() < roundi(cap_of(t.goal) * 0.8):
 			_enter(t, t.goal)
 			t.t = randf() * t.t
@@ -215,6 +239,10 @@ func _step(dt: float) -> void:
 	for id in spots: _run(id, dt)
 	for i in range(all.size() - 1, -1, -1):
 		var t := all[i]
+		if t.state == "meet":
+			t.t -= dt
+			if t.t <= 0: _next(t)        # the others are lost
+			continue
 		if t.body or t.state not in ["walk", "leave"]: continue
 		t.t -= dt
 		if t.t <= 0: arrived(t)
@@ -307,8 +335,33 @@ func _spawn(mode: String, count_arrival := true) -> Tourist:
 	if mode == "car": parked += 1
 	all.append(t)
 	if count_arrival: stats().arrived[mode] = int(stats().arrived[mode]) + 1
+	if Game.data.has("life"): _join_in(t)
 	_next(t)
+	if t.group: for m in t.group.members: if m != t: _next(m)
 	return t
+
+## Few people travel alone. The others come with the first one, in the same car.
+const KINDS := {"couple": 0.3, "family": 0.14, "tour": 0.04}
+func _join_in(t: Tourist) -> void:
+	var x := randf()
+	var kind := ""
+	for k: String in KINDS:
+		if kind == "" and x < KINDS[k]: kind = k
+		x -= KINDS[k]
+	if kind == "tour" and t.mode == "car": kind = "family"
+	var more: int = {"": 0, "couple": 1, "family": 2 + randi() % 2, "tour": 6}[kind]
+	if more == 0 or all.size() + more > city_cap(): return
+	var g := Group.new()
+	g.kind = kind
+	t.group = g
+	g.members.append(t)
+	for i in more:
+		var m := Tourist.new()
+		for k in ["mode", "gate", "here", "wants", "patience", "budget", "born"]: m.set(k, t.get(k))
+		if t.mode == "car": m.mode = "ride"
+		m.group = g
+		g.members.append(m)
+		all.append(m)
 
 ## The door of the car park, the station or the airport; some leave the car at the edge of town and walk in.
 func _gate_of(mode: String) -> String:
@@ -328,8 +381,22 @@ func _travel(a: String, b: String) -> float:
 	var d := far(a, b)
 	return d / WALK * (0.7 if Economy.has_project("bus") and d > BUS_FROM else 1.0)
 
-## Pick the next sight weighted by attraction, distance and queue wait, or head home.
 func _next(t: Tourist) -> void:
+	var best := ""
+	if t.group:                      # the first who has to know decides for all
+		if t.group.picks.size() <= t.step: t.group.picks.append(_pick(t))
+		best = t.group.picks[t.step]
+	else: best = _pick(t)
+	t.step += 1
+	t.ready = false
+	t.goal = best
+	t.state = "leave" if best == "" else "walk"
+	t.t = _travel(t.here, "g:" + t.gate if best == "" else "t:" + best)
+	if people: people.send(t)
+
+## The next sight, weighted by attraction, distance and queue wait, or "" to head home.
+func _pick(t: Tourist) -> String:
+	var many := t.group.members.size() if t.group else 1
 	var st := stats()
 	var best := ""
 	if t.done.size() < t.wants:
@@ -339,13 +406,13 @@ func _next(t: Tourist) -> void:
 			if id in t.done or t.turned.has(id): continue
 			var sp: Spot = spots[id]
 			if not Economy.has_queue(id):
-				if sp.inside.size() >= cap_of(id):
+				if sp.inside.size() + sp.booked + many > maxi(cap_of(id), many):
 					t.turned[id] = true
 					st.skipped[id] = int(st.skipped.get(id, 0)) + 1
 					continue
 			else:
 				var wait := wait_of(id)
-				if sp.queue.size() >= max_queue(id) or wait > t.patience:
+				if sp.queue.size() + sp.booked + many > max_queue(id) or wait > t.patience:
 					t.turned[id] = true
 					st.skipped[id] = int(st.skipped.get(id, 0)) + 1
 					continue
@@ -362,11 +429,7 @@ func _next(t: Tourist) -> void:
 				if r <= 0 or i == picks.size() - 1:
 					best = picks[i]
 					break
-	t.ready = false
-	t.goal = best
-	t.state = "leave" if best == "" else "walk"
-	t.t = _travel(t.here, "g:" + t.gate if best == "" else "t:" + best)
-	if people: people.send(t)
+	return best
 
 ## At the end of the line of the sight they picked, or back where they came from.
 func arrived(t: Tourist) -> void:
@@ -376,7 +439,17 @@ func arrived(t: Tourist) -> void:
 	var id := t.goal
 	t.here = "t:" + id
 	var s: Spot = spots[id]
-	var full := s.queue.size() >= max_queue(id) if Economy.has_queue(id) else s.inside.size() >= cap_of(id)
+	var g := t.group
+	var full := false
+	if not g or not g.fits.has(t.step):           # the first of a group looks whether there is room for all
+		var many := g.members.size() if g else 1
+		full = s.queue.size() + s.booked + many > max_queue(id) if Economy.has_queue(id) else s.inside.size() + s.booked + many > maxi(cap_of(id), many)
+		if g:
+			g.fits[t.step] = not full
+			if not full: s.booked += many - 1
+	else:                                         # the others do what the first one does
+		full = not g.fits[t.step]
+		if not full: s.booked -= 1
 	if full or not Game.is_open(id):
 		var st := stats()
 		if full: st.skipped[id] = int(st.skipped.get(id, 0)) + 1
@@ -396,7 +469,7 @@ func in_line(t: Tourist) -> void: t.ready = true
 func _enter(t: Tourist, id: String) -> void:
 	t.state = "visit"
 	t.ready = false
-	t.t = visit_time(id) * (0.85 + randf() * 0.3) + (0.0 if people else YARD)
+	t.t = visit_time(id) * (1.0 if t.group else 0.85 + randf() * 0.3) + (0.0 if people else YARD)
 	spots[id].inside.append(t)
 	if people: people.go_in(t)
 
@@ -405,11 +478,31 @@ func outside(t: Tourist, id: String) -> void:
 	spots[id].inside.erase(t)
 	t.done.append(id)
 	t.here = "x:" + id
-	_next(t)
+	if not t.group:
+		_next(t)
+		return
+	t.state = "meet"                 # they wait for each other in front
+	t.ready = not t.body
+	t.t = 90.0
+	if t.body and not people.meet(t): _next(t)     # no room to wait: slowly on, then
+	else: _all_here(t.group)
+
+## Somebody waits for the others now.
+func met(t: Tourist) -> void:
+	t.ready = true
+	if t.group: _all_here(t.group)
+
+## All out again? Then on together.
+func _all_here(g: Group) -> void:
+	var step := 1 << 30
+	for m in g.members: if m.state == "meet": step = mini(step, m.step)
+	for m in g.members: if m.step == step and not (m.state == "meet" and m.ready): return
+	for m in g.members.duplicate(): if m.state == "meet" and m.step == step: _next(m)
 
 func _gone(t: Tourist) -> void:
 	var st := stats()
 	all.erase(t)
+	if t.group: t.group.members.erase(t)
 	if t.mode == "car": parked = maxi(0, parked - 1)
 	var stay := maxf(1.0, clock - t.born)
 	st.left = int(st.left) + 1
@@ -452,7 +545,7 @@ func _run(id: String, dt: float) -> void:
 		if not t.body and not t.ready:
 			t.t -= dt
 			t.ready = t.t <= 0
-		if i > 0 and t.waited > t.patience * 1.7:
+		if i > 0 and t.waited > t.patience * 1.7 and not t.group:
 			s.queue.remove_at(i)
 			t.turned[id] = true
 			var st := stats()

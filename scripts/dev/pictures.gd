@@ -67,13 +67,15 @@ func frame() -> void:
 			simulation.run(4000, func(): return main.parking.guests.any(func(g): return g.state == shot.park and g.s > 5.5))
 		if shot.has("vip") and main.people.vip:
 			main.camera.aim.x = main.people.vip.pos.x; main.camera.aim.z = main.people.vip.pos.z; main.camera.aim.dist = 36
-		if shot.has("find"):   # find=cafe, bench, photo or ice: somebody who takes such a break, seen from the front
-			var what: int = ["cafe", "bench", "photo", "ice"].find(shot.find)
+		if shot.has("find"):   # find=couple, family or tour: such a group on its way; find=cafe, bench, photo or ice: somebody who takes such a break, seen from the front; act=5: about to sit down, see life.gd
+			var what: int = ["cafe", "bench", "photo", "ice", "pose"].find(shot.find)
 			simulation.run(4000, func():
-				var all := main.people.list.filter(func(q): return (int(q.looks.a) & Life.ICE and q.moving if what == Life.CART else q.rest and q.rest.stage == 1 and q.rest.seat.kind == what))
+				var all := main.people.bands.all.filter(func(b): return b.kind == shot.find and b.people.size() > (4 if b.kind == "tour" else 1) and b.people.all(func(q):
+					return q.moving and q.leg > 2 and q.state == b.people[0].state and q.pos.distance_to(b.people[0].pos) < 5)).map(func(b): return b.people[-1 if b.kind == "tour" else 0]) if what < 0 else  main.people.list.filter(func(q): return (int(q.looks.a) & Life.ICE and q.moving if what == Life.CART else q.rest and q.rest.stage == 1 and q.rest.seat.kind == what and (not shot.has("act") or q.rest.acts and int(q.rest.acts[0][1]) == int(shot.act) and q.t < 0.35)))
 				if not all.is_empty():
 					shot.who = all[0]
-					if shot.who.rest: shot.who.t = 99.0      # until the picture is taken
+					if shot.has("film"): Engine.time_scale = 0         # it goes on between the pictures only
+					elif shot.who.rest: shot.who.t = 99.0      # until the picture is taken
 				return not all.is_empty())
 		if shot.has("bus"):   # look at a bus, best one that is at a stop
 			var all := main.traffic.cars.filter(func(c): return c.loop and c.pos != Vector2.INF)
@@ -120,6 +122,14 @@ func frame() -> void:
 	var vp := main.get_viewport()
 	print("drawn: picture %d triangles / %d calls, shadows %d triangles / %d calls" % [vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME), vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
 		vp.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME), vp.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)])
+	if shot.has("film"):   # film=8 gap=0.15: so many pictures, so many seconds apart: <name>_0.png ...
+		var k: int = shot.get("taken", 0)
+		main.get_viewport().get_texture().get_image().save_png(shot.shot.replace(".png", "_%d.png" % k))
+		shot.taken = k + 1
+		shot.n = 70
+		if shot.taken < int(shot.film):
+			simulation.run(roundi(float(shot.get("gap", "0.15")) / float(shot.get("step", "0.05"))))
+			return
 	main.get_viewport().get_texture().get_image().save_png(shot.shot)
 	print("frame %.2f ms, script %.2f ms, people %d, cars %d, draw calls %d, triangles %d" % [shot.ms / 60, Performance.get_monitor(Performance.TIME_PROCESS) * 1000, main.people.list.size(),
 		main.traffic.cars.filter(func(c): return not c.segs.is_empty()).size(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])

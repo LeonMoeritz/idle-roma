@@ -6,6 +6,7 @@ Runs after tools/crossings.py and tools/routes.gd and writes "life" into data/<c
   seats    [kind, group, x, y, z, direction, x, z, x, z, ...]   kind 0 cafe, 1 bench, 2 photo; then the way there from the pavement
   carts    [[x, z, direction, [x, z, x, z, ...]], ...]          places in line, the first at the cart
   benches  [[x, z, direction], ...]                             to be built
+  meet     {sight: [x, z, x, z, ...]}                           where groups wait for each other at the way out
 Nothing stands in the way of anybody: benches lean on walls and spots for photos keep off the ways people walk.
 """
 import json, sys, os, math
@@ -162,9 +163,30 @@ for x, z, a in CARTS[city]:
     if not best: print('no room at the cart', x, z); continue
     b = max(best, key=lambda q: q[0])
     carts.append([x, z, a if b[2] > 0 else a + math.pi, [float(v) for q in b[1] for v in q]])
+# ---- where those who belong together wait for each other, at the way out of every sight ----
+lines_ = [(c[3][k], c[3][k + 1]) for c in carts for k in range(0, len(c[3]), 2)]
+meet = {}
+for id, s in D['sites'].items():
+    e = np.array(next(st['exit'] for st in s['stages'] if st.get('exit')), float); mine = []
+    for off_way, far in ((.6, 9), (.4, 9), (.4, 14), (.2, 14)):        # off the ways of the others, if there is room
+        found = []
+        for j in range(H):
+            z = Z0 + (j + .5) * S
+            if abs(z - e[1]) > far: continue
+            for i in range(W):
+                x = X0 + (i + .5) * S; d = math.hypot(x - e[0], z - e[1])
+                if ok[j, i] != 2 or d > far or ways.query((x, z))[0] < off_way or keep.query((x, z))[0] < 1.0 or flat[j, i] < .3 or not clear(e, (x, z)): continue
+                if any(math.hypot(x - c[2], z - c[4]) < 1.0 for c in seats) or any(math.hypot(x - a, z - b) < .9 for a, b in lines_): continue
+                if any(math.hypot(x - c_['x'], z - c_['z']) < c_['half'] + 1.5 for c_ in T['crossings']): continue
+                found.append((d, x, z))
+        for _, x, z in sorted(found):
+            if len(mine) < 14 and all(math.hypot(x - a, z - b) >= .74 for a, b in mine): mine.append((x, z))
+        if len(mine) >= 10: break
+    meet[id] = [v for q in mine for v in q]
+    print(id, 'places to meet', len(mine))
 short = lambda v: round(v, 3) if isinstance(v, float) else v
 deep = lambda q: [deep(v) if isinstance(v, (list, tuple)) else short(float(v)) if isinstance(v, (float, np.floating)) else int(v) for v in q]
-T['life'] = {'seats': deep(seats), 'carts': deep(carts), 'benches': deep(benches)}
+T['life'] = {'seats': deep(seats), 'carts': deep(carts), 'benches': deep(benches), 'meet': {k: deep(v) for k, v in meet.items()}}
 json.dump(T, open(f'{ROOT}/{city}_test.json', 'w'), separators=(',', ':'))
 print(city, ': chairs', cafes * 3, 'benches', len(benches), 'of', len(cand), 'places; photos', sum(q[0] == 2 for q in seats), 'carts', len(carts), [len(c[3]) // 2 for c in carts])
 

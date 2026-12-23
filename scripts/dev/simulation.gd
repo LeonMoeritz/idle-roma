@@ -94,7 +94,7 @@ func run(steps: int, until := Callable()) -> void:
 			if q.state in ["walk", "leave", "to_stop", "errand"] and cell >= 0 and main.people.ok[cell] == 0 and q.leg > q.porch and not (q.stop and q.leg == q.path.size() - 1):     # (under the roof of the bus stop)
 				r["on road"] += 1
 				if main.shot.has("where"): print("off by ", _off_by(q.pos), " ", q.state, " ", q.pos.snappedf(0.1), " leg ", q.leg)
-			if q.state in ["walk", "leave", "to_stop", "errand"] and not q.moving:
+			if q.state in ["walk", "leave", "to_stop", "errand"] and not q.moving and not q.hold:
 				stuck[q] = stuck.get(q, 0) + 1
 				if not q.end and not q.asks and not q.into and q.skip <= 0:
 					r.held_up += 1
@@ -120,7 +120,7 @@ func run(steps: int, until := Callable()) -> void:
 		print("full kerbs: ", worst.slice(0, 8).map(func(k): return "%d at (%d, %d): %d times, room for %d and %d" % [k, Game.data.crossings[k - 1].x, Game.data.crossings[k - 1].z, full[k], main.people.crowd.ends[k * 2 - 2].places.size(), main.people.crowd.ends[k * 2 - 1].places.size()]))
 	if flow: flow.report()
 	print("people inside each other: %.2f pairs at a time where both stand, %.2f where one walks, %.2f of them at bus stops" % [touch[0] / float(jam.n), touch[1] / float(jam.n), touch[2] / float(jam.n)])
-	if main.people.life: print("breaks: %d at a cafe, %d on a bench, %d photos, %d ice creams" % main.people.life.took, "; now ", main.people.list.filter(func(q): return q.rest != null).size())
+	if main.people.life: print("breaks: %d at a cafe, %d on a bench, %d photos, %d ice creams" % main.people.life.took.slice(0, 4), "; now ", main.people.list.filter(func(q): return q.rest != null).size())
 	if main.people.crowd: print("crowds: ", main.people.crowd.rounds, " went round one, ", main.people.crowd.no_way, " times there was no room; ", r.held_up, " looks at somebody held up in the street")
 	print("simulated ", roundi(steps * step), " s: ", r, " script per frame ", busy / maxi(1, steps), " us (people, traffic, rest: ", part.map(func(v): return v / maxi(1, steps)), "), total ", (Time.get_ticks_usec() - start) / 1000, " ms")
 	for kind in ["train hits", "through a line"]:
