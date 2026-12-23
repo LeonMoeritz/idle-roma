@@ -18,7 +18,7 @@ var lens := MultiMesh.new()
 var glow := MultiMesh.new()
 var check := 0.0
 var walkers := []           # [crossing, are people shown green?], two heads each: one on either side of the street
-var smart := false          # lights that look at the traffic: in the test city, see _decide()
+var smart := false          # lights that look at the traffic, see _decide()
 var look := 0.0
 var traffic: Traffic
 var men := [MultiMesh.new(), MultiMesh.new()]   # the red man who stands, the green man who walks
@@ -141,7 +141,7 @@ func show_all(yes: bool) -> void:
 	on = yes
 	visible = yes
 
-# ---- lights as in a real city (test city) ----
+# ---- lights as in a real city ----
 # After the German guidelines (RiLSA): all junctions share one cycle, so that green waves can run along the main roads. In it
 # the main road has its green at a fixed time; the other streets get theirs only when a car or a button asks for it, and what
 # they do not use goes back to the main road. Nobody waits for nothing: when no more cars come, green ends as soon as somebody

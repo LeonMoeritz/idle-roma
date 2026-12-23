@@ -17,12 +17,12 @@ static func stars_in(c: String) -> int:
 
 static func stars() -> int:
 	var n := 0
-	for c in Game.cities: if c != Game.TEST: n += stars_in(c)
+	for c in Game.cities: n += stars_in(c)
 	return n
 
-static func is_open_city(c: String) -> bool: return Game.w.openAll or c == Game.TEST or Game.w.cities.has(c) or stars() >= Game.meta(c).stars
+static func is_open_city(c: String) -> bool: return Game.w.openAll or Game.w.cities.has(c) or stars() >= Game.meta(c).stars
 
-static func fame(c := Game.city) -> float: return 1 + Game.world.starBonus * (stars() - (0 if c == Game.TEST else stars_in(c)))
+static func fame(c := Game.city) -> float: return 1 + Game.world.starBonus * (stars() - stars_in(c))
 
 # ---- public interest ----
 ## Public interest (city demand) regulates how many tourists visit the city.
@@ -55,7 +55,7 @@ static func interest_parts(c := Game.city) -> Dictionary:
 static func interest(c := Game.city) -> float: return interest_parts(c).total
 
 ## Scales the overall number of tourists across sights and queues from public interest.
-static func demand_scale(c := Game.city) -> float: return 1.5 if c == Game.TEST else clampf(interest(c) / 100.0, 0.35, 1.5)
+static func demand_scale(c := Game.city) -> float: return clampf(interest(c) / 100.0, 0.35, 1.5)
 
 # ---- levels of a sight ----
 static func lv(id: String) -> int: return int(Game.s.levels.get(id, 0))

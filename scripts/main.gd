@@ -67,7 +67,10 @@ func _ready() -> void:
 	LivePart.forget()
 	var checking := false
 	for a in OS.get_cmdline_user_args(): if a.begins_with("shot="): checking = true
-	for a in OS.get_cmdline_user_args(): if a.begins_with("of="): Game.add_test_city(a.substr(3))   # the test city as a copy of another one
+	if "full=1" in OS.get_cmdline_user_args():      # every city can be checked at full load
+		Game.full = true
+		Game.saving = false
+		Game.enter(Game.city)
 	for a in OS.get_cmdline_user_args():   # pictures for checking can be taken in any city
 		if a.begins_with("city=") and a.substr(5) != Game.city:
 			Game.saving = false
@@ -123,6 +126,7 @@ func _ready() -> void:
 	people.robe_mat = gold
 	people.rose_mat = mat
 	people.rose_bought.connect(_on_rose)
+	people.before_rails = transit.before_rails
 	people.blocked = func(x: float, z: float) -> bool: return parking.blocked(x, z) or transit.shut(x, z)
 	pictures.read_args()
 	quality.setup(sun, sunlight, shot.is_empty())
@@ -249,7 +253,7 @@ func _tiled(m: Mesh, xforms: Array, extra: Array, material: Material, cast: bool
 
 func _build_town() -> void:
 	# The still city in squares (tools/tile_models.gd): only what the camera or the sun can see is drawn.
-	var town_at := "res://models/%s/town.scn" % Game.files()
+	var town_at := "res://models/%s/town.scn" % Game.city
 	if ResourceLoader.exists(town_at):
 		var town: Node3D = load(town_at).instantiate()
 		for t: MeshInstance3D in town.get_children():   # each tile keeps its own shadow setting
@@ -263,7 +267,7 @@ func _build_town() -> void:
 	River.build(self)
 	await _built(0.2)
 	# Around the centre lies the rest of the city: simple houses that dissolve into the haze (see tools/outskirts.py).
-	RenderingServer.global_shader_parameter_set("g_edge", load("res://textures/%s_edge.png" % Game.files()))
+	RenderingServer.global_shader_parameter_set("g_edge", load("res://textures/%s_edge.png" % Game.city))
 	if not ResourceLoader.exists(town_at): Plate.still(mesh("around_ground", self, false))   # else it is among the squares
 	if Game.data.has("slope"):
 		slope.wild.append(mesh("slope_wild", self, false))
@@ -400,12 +404,6 @@ func _projects() -> void:
 	buses.on = _has("bus")
 	signals.show_all(_has("signals"))
 	traffic.roads.lights(_has("signals"))
-
-## Only in the test city: compare lights with signs.
-func switch_lights() -> void:
-	if Game.s.projects.has("signals"): Game.s.projects.erase("signals")
-	else: Game.s.projects.signals = 1
-	_projects()
 
 func _has(id: String) -> bool: return Economy.has_project(id) or preview == 5 and id not in shot.get("off", "").split(",")
 

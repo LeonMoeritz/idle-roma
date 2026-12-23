@@ -4,7 +4,8 @@ class_name People extends Node3D
 ## from sight to sight and stand in line. Locals wear plain clothes, carry a shopping bag at most, come out of the house
 ## doors, run their errands and never stop at a sight. All ways come from tools/routes.gd.
 
-const MAX := 330
+const MAX := 380
+const LOCALS := 60           # by day; fewer live in the valley
 const SHADER := preload("res://shaders/person.gdshader")
 const HATS := ["#f7dfa6", "#ffffff", "#f3b35c", "#e8483f"]
 const PACKS := ["#e8483f", "#3d8bea", "#36b08f", "#ffb52e", "#7a5238"]
@@ -50,7 +51,7 @@ class Person:
 	var told := false        # does it know anything yet?
 	var own := 0.0           # rhythm of the steps
 	var calm := false        # stands still ...
-	var idle := false        # stands still or is out of the picture: every second turn will do
+	var idle := 0            # stands still or is out of the picture: so many turns they do not need
 	var was := Vector3.INF   # ... here ...
 	var aim := INF           # ... and looks there: nothing new to tell
 	var eyed := -1           # which view it was last compared with
@@ -111,6 +112,7 @@ var places := {}
 var traffic: Traffic
 var buses: Buses
 var stage_of: Callable       # id -> look on screen
+var before_rails: Callable   # (where, dx) -> between a barrier that is down and the rails, on the way to them?
 var blocked: Callable        # (x, z) -> is this the driveway of a garage in use?
 var mm := MultiMesh.new()
 var free_ids: Array[int] = []
@@ -126,24 +128,22 @@ var gz := 0.0
 func setup() -> void:
 	var g: Dictionary = Game.data.grid
 	gw = int(g.W); gh = int(g.H); gs = g.S; gx = g.X0; gz = g.Z0
-	var raw := FileAccess.get_file_as_bytes("res://data/%s_walk.bin" % Game.files())
+	var raw := FileAccess.get_file_as_bytes("res://data/%s_walk.bin" % Game.city)
 	ok = raw.slice(0, gw * gh)
 	zeb = raw.slice(gw * gh)
-	if Game.data.has("stripes"):      # the test city has crossings of its own (tools/crossings.py)
-		_mark(Game.data.cells, 0, 0)
-		_mark(Game.data.paved, 1, 0)
-		for i in Game.data.stripes.size(): _mark(Game.data.stripes[i], 3, i + 1)
-		crowd = Crowd.new(self)
-		if Game.data.has("life"):
-			life = Life.new(self)
-			bands = Bands.new(self)
-			scenes = Scenes.new(self, life)
-			tops = scenes.many(Scenes.umbrella(), 600)
+	_mark(Game.data.cells, 0, 0)      # the crossings are those of tools/crossings.py
+	_mark(Game.data.paved, 1, 0)
+	for i in Game.data.stripes.size(): _mark(Game.data.stripes[i], 3, i + 1)
+	crowd = Crowd.new(self)
+	life = Life.new(self)
+	bands = Bands.new(self)
+	scenes = Scenes.new(self, life)
+	tops = scenes.many(Scenes.umbrella(), 600)
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
 	mm.mesh = load("res://models/person.res")
-	var most := maxi(Game.RUSH_PEOPLE if Game.testing() else MAX, Game.stress.people + (Game.RUSH_PEOPLE - 470 if Game.testing() else 80))
+	var most := maxi(Game.RUSH_PEOPLE if Game.full else MAX, Game.stress.people + LOCALS + 40)
 	mm.instance_count = most
 	for i in most: mm.set_instance_color(i, Color.WHITE)
 	var node := MultiMeshInstance3D.new()
@@ -574,8 +574,7 @@ func _turn_in_line(p: Person) -> void:
 
 # ---- the locals ----
 func locals_now() -> int:
-	if Game.testing(): return roundi((Game.RUSH_PEOPLE - 470) * Daily.share(Daily.LOCALS))
-	return roundi((14 + 22 * minf(1.5, Game.busy())) * (0.6 if Game.has_seasons() else 1.0))
+	return roundi((Game.RUSH_PEOPLE - 470 if Game.full else LOCALS) * (0.6 if Game.has_seasons() else 1.0) * Daily.share(Daily.LOCALS))
 
 ## Out of one door and in at another, or out of town; part = how far they are already.
 func _send_local(part := 0.0) -> void:
@@ -667,7 +666,9 @@ func step(p: Person, dt: float) -> bool:
 	if crowd and p.on and traffic.signals.cars_first(p.on - 1): mv *= 1.3      # their light has changed: off the road
 	# wait in front of a garage while its vehicle comes out or goes in
 	var low := p.pos.y < 0.2
-	if low and _gates(p.pos) and d > 0.01 and p.kind != "vip" and blocked.call(p.pos.x + dx / d * 0.6, p.pos.z + dz / d * 0.6) and not blocked.call(p.pos.x, p.pos.z):
+	var ahead := maxf(0.6, mv)
+	if low and _gates(p.pos) and d > 0.01 and p.kind != "vip" and (blocked.call(p.pos.x + dx / d * ahead, p.pos.z + dz / d * ahead) and not blocked.call(p.pos.x, p.pos.z) \
+			or before_rails.call(p.pos, dx)):
 		p.moving = false
 		return false
 	# At the kerb: wait while the crossing belongs to the cars. Whoever has waited for a moment asks to cross.
@@ -758,8 +759,8 @@ func _crossing_ahead(p: Person, tgt: Vector4, dx: float, dz: float, d: float, m:
 	var f := minf(1, (m - d) / maxf(0.001, Vector2(n.x - tgt.x, n.z - tgt.z).length()))
 	return zebra(tgt.x + (n.x - tgt.x) * f, tgt.z + (n.z - tgt.z) * f)
 
-var crowd: Crowd                                                # only in the test city
-var life: Life                                                  # and that
+var crowd: Crowd
+var life: Life
 var bands: Bands
 var scenes: Scenes
 const OUTSIDE := ["walk", "leave", "to_stop", "errand", "to_break", "meet"]       # on the way through the streets, not on the grounds of a sight
@@ -797,21 +798,28 @@ func update(t: float, dt: float) -> void:
 		if look(h): _run_place(h, clock - h.last)
 		h.last = clock
 	# a few at a time, one after the other
-	var pace := 0.2 if Glide.dist > Glide.OFF else clampf(list.size() / 5000.0, TURN * Glide.calm, 0.2)   # less often in a big crowd
+	var pace := 0.2 if Glide.dist > Glide.OFF else clampf(list.size() / 1700.0, TURN * Glide.calm, 0.2)   # less often in a big crowd
+	if still_view and views != Glide.looks_new: for p in list: p.idle = mini(p.idle, 1)      # the camera sets off
+	still_view = views == Glide.looks_new
+	views = Glide.looks_new
 	turn = minf(turn + list.size() * dt / pace, list.size())
 	while turn >= 1:
 		turn -= 1
 		at -= 1
 		if at < 0 or at >= list.size(): at = list.size() - 1
 		var p := list[at]
-		if p.idle: p.idle = false
+		if p.idle > 0: p.idle -= 1
 		else:
 			_turn(p, t)
-			p.idle = not p.near and (p.calm or pace < 0.16 and not shapes.place.has(p))   # never at a crossing, and nobody may take too long a step
+			# (never at a crossing, and nobody may take too long a step; whoever is out of a picture that does not move can take their time)
+			var out := not shapes.place.has(p)
+			p.idle = 0 if p.near or not (p.calm or pace < 0.16 and out) else 2 if out and pace < 0.12 and still_view and not crowd.by_crossing(p) else 1
 	for p in dressed: if is_instance_valid(p.robe): p.robe.transform = pose(p, t)
 	_draw_tickets(t)
 
 var at := 0
+var views := 0                    # which view it was last time, see Glide.look
+var still_view := false
 var dressed: Array[Person] = []   # carry something that is a node of its own
 func _turn(p: Person, t: float) -> void:
 	var gone := minf(clock - p.last, 0.4) if p.last >= 0 else 0.0
@@ -1045,6 +1053,18 @@ func _show(p: Person, t: float, dt: float) -> void:
 			if not there: _hide(p)
 			elif not shapes.place.has(p): _put(p)
 		return
+	if not p.robe and p.act <= 0 and p.grow >= 1 and not shapes.place.has(p) and not Glide.sees(p.pos):      # out of the picture: nothing to tell until they come into it
+		p.told = false
+		if p.want != INF: p.ry = p.want
+		p.h = p.pos.y
+		p.show = 0.0 if p.hidden else 1.0
+		p.opened_was = p.opened
+		p.minds = crowd.always
+		p.calm = not p.moving
+		p.was = p.pos
+		p.aim = p.want
+		p.eyed = Glide.looks_new
+		return
 	if p.act > 0 and p.want != INF: p.ry = p.want
 	if p.want != INF: p.ry += angle_difference(p.ry, p.want) * minf(1, dt * 8)
 	p.h = p.pos.y if absf(p.pos.y - p.h) > 1.2 or p.act > 0 else p.h + (p.pos.y - p.h) * minf(1, dt * 14)
@@ -1056,7 +1076,9 @@ func _show(p: Person, t: float, dt: float) -> void:
 	if news:
 		var sec := p.act if p.act > 0 else clampf(dt, TURN, 0.25) * 1.2      # a little longer than it takes, so nobody ever stops in between
 		p.act = 0
-		if not p.told: p.msg = Glide.say(to, to, p.ry, p.ry, t, size, size, sec, p.own)
+		if not p.told:
+			var out := p.was if p.moving and p.was.distance_squared_to(p.pos) < 1.5 else p.pos       # they come into the picture walking
+			p.msg = Glide.say(Vector3(out.x, to.y, out.z), to, p.ry, p.ry, t, size, size, sec, p.own)
 		else:
 			var u := Glide.part(x, t)
 			var yaw := lerpf(x.basis.z.x, x.basis.z.y, u)
@@ -1100,11 +1122,13 @@ func _hide(p: Person) -> void:
 ## Where this person can be seen right now, for things that are carried
 func pose(p: Person, t: float) -> Transform3D:
 	var x := Glide.pose(p.msg, t)
-	var moves := p.moving and p.msg.basis.x.distance_to(p.msg.basis.y) * 1000 / p.msg.origin.z > 0.3
+	var far := p.msg.basis.y - p.msg.basis.x
+	var pace := Vector2(far.x, far.z).length() * 1000 / maxf(1, p.msg.origin.z)
+	var walks := smoothstep(0.2, 1.1, pace * (1 - smoothstep(0.05, 0.35, t - p.msg.basis.z.z - floorf(p.msg.origin.z) * 0.001)))      # as in the shader
 	var gait := t * (8.8 + 3.8 * p.own) + p.own * 40
 	var size := x.basis.get_scale().x
-	var up := absf(cos(gait)) * 0.07 if moves else sin(t * 2 + p.own * 40) * 0.012
-	return Transform3D(x.basis * Basis(Vector3.BACK, sin(gait) * 0.05 if moves else 0.0), x.origin + Vector3.UP * (0.42 + up) * size)
+	var up := lerpf(sin(t * 2 + p.own * 40) * 0.012, absf(cos(gait)) * 0.07, walks)
+	return Transform3D(x.basis * Basis(Vector3.BACK, sin(gait) * 0.05 * walks), x.origin + Vector3.UP * (0.42 + up) * size)
 
 ## After a new look the old viewpoints may be inside walls.
 func reseat(id: String) -> void:

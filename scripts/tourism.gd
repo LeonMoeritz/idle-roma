@@ -45,7 +45,7 @@ class Tourist:
 	var group: Group                # those they came with, or null
 	var step := 0                   # how many times they have picked where to go next
 
-## A couple, a family or a guided tour (test city): they go everywhere together. The first one is in charge.
+## A couple, a family or a guided tour (scripts/bands.gd): they go everywhere together. The first one is in charge.
 class Group:
 	var kind := ""                  # couple, family, tour
 	var members: Array[Tourist] = []
@@ -126,9 +126,8 @@ func begin() -> void:
 		tide[m] = [1.0, 1.0, 0.0]
 	for id in Game.sites: spots[id] = Spot.new()
 	var want := clampi(roundi((rate("car") + rate("train") + rate("plane")) * 110.0), 4, maxi(4, roundi(city_cap() * 0.6)))
-	if int(stats().total_visits) == 0 and not Game.testing(): want = mini(want, 4)     # a new city: the first few, the others come one by one
+	if int(stats().total_visits) == 0 and not Game.full: want = mini(want, 4)     # a new city: the first few, the others come one by one
 	if Game.stress.people: want = city_cap()
-	if Game.testing(): want = roundi(want * Daily.share(Daily.TOURISTS))
 	var modes: Array[String] = ["car"]
 	if Economy.transit_level("termini") > 0: modes.append("train")
 	if Economy.transit_level("airport") > 0: modes.append("plane")
@@ -171,8 +170,9 @@ func city_cap() -> int:
 		if Economy.lv(id): n += 1
 	var tr := Economy.transit_level("termini") + Economy.transit_level("airport") + maxi(0, parking_level() - 1) + maxi(0, Economy.transit_level("falls") - 1)
 	if Game.stress.people: return Game.stress.people
-	if Game.testing(): return 420
-	return mini(250, 6 + 6 * n + 3 * Economy.stars_in(Game.city) + 6 * tr + (14 if Economy.has_project("bus") else 0))
+	if Game.full: return 420
+	# (a fifth more than places at the sights call for: at any time some of them sit at a cafe, wait for their family or listen to music)
+	return mini(300, roundi(1.2 * (6 + 6 * n + 3 * Economy.stars_in(Game.city) + 6 * tr + (14 if Economy.has_project("bus") else 0))))
 
 func garage_slots(level := -1) -> int:
 	var l := parking_level() if level < 0 else level
@@ -314,7 +314,7 @@ func _arrivals(dt: float) -> void:
 		if float(owed[m]) >= float(gap[m]):
 			owed[m] = 0.0
 			gap[m] = _chance()
-			if all.size() >= city_cap() * Daily.stay() or (m == "car" and parked >= garage_slots()):
+			if all.size() >= city_cap() or (m == "car" and parked >= garage_slots()):
 				st.turned[m] = int(st.turned[m]) + 1
 				continue
 			_spawn(m, true)
@@ -356,7 +356,7 @@ func _spawn(mode: String, count_arrival := true) -> Tourist:
 	if mode == "car": parked += 1
 	all.append(t)
 	if count_arrival: stats().arrived[mode] = int(stats().arrived[mode]) + 1
-	if Game.data.has("life"): _join_in(t)
+	_join_in(t)
 	_next(t)
 	if t.group: for m in t.group.members: if m != t: _next(m)
 	return t
@@ -420,7 +420,10 @@ func _pick(t: Tourist) -> String:
 	var many := t.group.members.size() if t.group else 1
 	var st := stats()
 	var best := ""
-	if t.done.size() < t.wants and not (Game.testing() and not t.done.is_empty() and all.size() > city_cap() * Daily.stay() * 1.1 + 4):       # late in the evening they go home
+	if t.done.size() < t.wants:
+		# (whoever is on the way there already will be in line too: without them everybody runs to the same sight)
+		var coming := {}
+		for o in all: if o.state == "walk": coming[o.goal] = int(coming.get(o.goal, 0)) + 1
 		var picks: Array = []
 		var weights: Array = []
 		for id in opened():
@@ -438,7 +441,7 @@ func _pick(t: Tourist) -> String:
 					st.skipped[id] = int(st.skipped.get(id, 0)) + 1
 					continue
 			var way := _travel(t.here, "t:" + id)
-			var wait_pen := wait_of(id) if Economy.has_queue(id) else 0.0
+			var wait_pen := wait_of(id) + int(coming.get(id, 0)) * ticket_time(id) if Economy.has_queue(id) else 0.0
 			picks.append(id)
 			weights.append(attraction(id) / (1.0 + way / 25.0) / (1.0 + wait_pen / 20.0))
 		if not picks.is_empty():

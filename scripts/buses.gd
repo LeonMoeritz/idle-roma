@@ -4,7 +4,7 @@ class_name Buses extends RefCounted
 
 const ROOM := 5                                  # people at a stop
 const SIDE := [0.0, 0.75, -0.75, 1.4, -1.4]      # where they stand, along the kerb
-const INSIDE := 1.03                             # in the test city under the roof of the shelter, so far behind that: the pavement in front stays free
+const INSIDE := 1.03                             # under the roof of the shelter, so far behind that: the pavement in front stays free
 const SEATS := [0.0, 0.66, -0.66, 1.3, -1.3]
 
 class Stop:

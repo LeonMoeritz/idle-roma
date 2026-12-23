@@ -77,7 +77,7 @@ func open() -> void:
 		back.pressed.connect(pick.bind(c))
 		var line := panel(SAND, 14, 8, 5, [])
 		line.add_child(back)
-		line.add_child(row(8, [picture("res://icons/%s_%s_5.png" % [Game.files(c), Game.meta(c).hero], Vector2(54, 44)), wide(column(-1, [title_l, info])), go]))
+		line.add_child(row(8, [picture("res://icons/%s_%s_5.png" % [c, Game.meta(c).hero], Vector2(54, 44)), wide(column(-1, [title_l, info])), go]))
 		lines.add_child(line)
 		cards[c] = {"node": line, "title": title_l, "info": info, "go": go, "go_l": go_l}
 	w.lines_grid = lines
@@ -129,7 +129,6 @@ func tap(p: Vector2) -> void:
 
 func _city_state(c: String) -> String:
 	if not Economy.is_open_city(c): return Game.t("Opens at %d stars. You have %d.") % [Game.meta(c).stars, Economy.stars()]
-	if c == Game.TEST: return Game.t("For testing only")
 	var t: String = Game.t("%d of %d stars") % [Economy.stars_in(c), Game.meta(c).order.size() * 5]
 	if Game.w.cities.has(c): t += Game.t(",  %s per second") % Texts.fmt(Economy.income_in(c) * (1.0 if c == Game.city else Game.data.offline.rate))
 	return t
@@ -152,12 +151,12 @@ func refresh() -> void:
 		q.go.disabled = c == Game.city or not Economy.is_open_city(c)
 		var been: bool = Game.w.cities.has(c)
 		pin_tags[c].name.text = Texts.city_name(c)
-		pin_tags[c].small.text = Game.t("You are here") if c == Game.city else (Game.t("+%s bank notes") % Texts.fmt(Economy.waiting_in(c)) if been else Game.t("Full load" if c == Game.TEST else "New city")) if Economy.is_open_city(c) else Game.t("Locked")
+		pin_tags[c].small.text = Game.t("You are here") if c == Game.city else (Game.t("+%s bank notes") % Texts.fmt(Economy.waiting_in(c)) if been else Game.t("New city")) if Economy.is_open_city(c) else Game.t("Locked")
 		_style_pin_tag(c)
 	var on: String = main.globe.sel
 	w.list.visible = city_list
 	card.node.visible = not city_list and on != Game.city
-	card.pic.texture = load("res://icons/%s_%s_5.png" % [Game.files(on), Game.meta(on).hero])
+	card.pic.texture = load("res://icons/%s_%s_5.png" % [on, Game.meta(on).hero])
 	card.title.text = Texts.city_name(on)
 	card.desc.text = Texts.city_text(on)
 	card.info.text = _city_state(on)

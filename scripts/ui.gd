@@ -13,7 +13,6 @@ const PANELS := {
 	"stats": preload("res://scripts/ui/panels/stats_panel.gd"),
 	"settings": preload("res://scripts/ui/panels/settings_panel.gd"),
 	"away": preload("res://scripts/ui/panels/away_panel.gd"),
-	"test_city": preload("res://scripts/ui/panels/test_city_panel.gd"),
 }
 
 var main: Main
@@ -214,16 +213,7 @@ func _make_top() -> void:
 	w.fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	w.party_t = UiKit.label("", 17, UiKit.BROWN, UiKit.HEAD)
 	w.party = UiKit.panel(UiKit.GOLD, 18, 9, 4, [UiKit.row(5, [UiKit.icon("festa", 26), w.party_t])])
-	var sign_i := UiKit.label("i", 25, Color.WHITE, UiKit.HEAD)      # the test city: what is different here?
-	sign_i.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sign_i.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	w.info = _part(sign_i, 46, "test_city")
-	w.info.custom_minimum_size.x = 46
-	var blue := UiKit.style(Color("#2f6fd0"), 23, 0, 0)
-	blue.border_color = Color.WHITE
-	blue.set_border_width_all(3)
-	w.info.add_theme_stylebox_override("panel", blue)
-	for n in ["top", "party", "fps", "info"]: board.add_child(w[n])
+	for n in ["top", "party", "fps"]: board.add_child(w[n])
 	_make_dock()
 
 # ---- bottom bar ----
@@ -305,7 +295,7 @@ func _make_board() -> void:
 	board_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	board_pic.draw.connect(func():
 		var to := get_window().get_final_transform()
-		for part in [["top", "party", "fps"], ["info"], ["dock"]]:
+		for part in [["top", "party", "fps"], ["dock"]]:
 			var r := Rect2()
 			for n in part:
 				if w[n].visible: r = r.merge(w[n].get_rect()) if r.has_area() else w[n].get_rect()
@@ -389,9 +379,6 @@ func layout() -> void:
 	# frame rate top left; under the bar where a phone leaves no room beside it
 	w.fps.position = Vector2(a.position.x + 10, top if w.top.position.x > a.position.x + 120 else under)
 	if w.party.visible and w.fps.position.y == under: w.fps.position.y = under + w.party.size.y + 6
-	w.info.visible = Game.testing() and bars > 0.01 and not main.globe.on
-	w.info.reset_size()
-	w.info.position = Vector2(a.end.x - side - w.info.size.x - 10, under)
 	var narrow := s.x < 900
 	var low := maxf(8, s.y - a.end.y)   # room the home bar needs
 	# bottom bar: buttons share a phone's width, and on a wide screen it stays clear of the side panel
@@ -783,7 +770,7 @@ func _refresh_badges() -> void:
 	var badges := {
 		"list": Game.sites.filter(func(id): return not Economy.lv(id) and Game.coins >= Game.site(id).unlock).size(),
 		"projects": Game.data.city.projects.filter(func(p): return not Economy.has_project(p.id) and Game.coins >= p.cost).size() + Economy.transit_list().filter(func(t): return Economy.transit_level(t.id) < Economy.TRANSIT_MAX and Game.coins >= Economy.transit_cost(t.id)).size(),
-		"world": Game.cities.keys().filter(func(c): return c != Game.TEST and not Game.w.cities.has(c) and Economy.is_open_city(c)).size(),
+		"world": Game.cities.keys().filter(func(c): return not Game.w.cities.has(c) and Economy.is_open_city(c)).size(),
 		"goals": Goals.open().filter(func(o): return o.done).size()}
 	for m in badges:
 		dock[m].badge.visible = badges[m] > 0
@@ -877,10 +864,9 @@ func _fade_bars(dt: float) -> void:
 	if bars == to and w.dock.visible == (bars > 0.01 and not main.globe.on): return
 	bars = move_toward(bars, to, dt * (6 if Game.started else 2))
 	board_new = 2
-	for n in ["top", "party", "dock", "info"]: w[n].modulate.a = bars
+	for n in ["top", "party", "dock"]: w[n].modulate.a = bars
 	w.top.visible = bars > 0.01
 	w.dock.visible = bars > 0.01 and not main.globe.on
-	w.info.visible = w.dock.visible and Game.testing()
 
 func _input(e: InputEvent) -> void:
 	if sheet and not world.box: _sheet_input(e)
@@ -894,6 +880,6 @@ func _process(_dt: float) -> void:
 	if now - fps_t < 0.5: return
 	var ms := (now - fps_t) * 1000.0 / fps_n
 	w.fps_l.text = "%d FPS · %.1f ms" % [roundi(1000.0 / ms), ms] + ("\n" + Game.t("no graphics card in use") if no_card and OS.has_feature("web") else "") \
-		+ ("\n" + Game.t("%d cars, %d reached their goal, %d got stuck\n%d people") % [main.traffic.cars.filter(func(c): return not c.segs.is_empty()).size(), main.traffic.arrived, main.traffic.gave_up, main.people.list.size()] if Game.testing() or Game.stress.people or Game.stress.cars > 1 else "")
+		+ ("\n" + Game.t("%d cars, %d reached their goal, %d got stuck\n%d people") % [main.traffic.cars.filter(func(c): return not c.segs.is_empty()).size(), main.traffic.arrived, main.traffic.gave_up, main.people.list.size()] if Game.stress.people or Game.stress.cars > 1 else "")
 	fps_n = 0
 	fps_t = now

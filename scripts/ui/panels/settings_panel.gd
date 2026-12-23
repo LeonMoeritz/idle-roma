@@ -67,8 +67,7 @@ func _settings_dev() -> Control:
 			ui.sound("tap")
 			ui.render()))
 	var streets := []
-	if Game.testing(): streets.append(switch(Game.t("Traffic lights"), Economy.has_project("signals"), func(): main.switch_lights(); ui.sound("tap"); ui.render()))
-	if Game.files() == "gastein": streets.append(link(Game.t("Send the racing cyclists"), func():
+	if Game.city == "gastein": streets.append(link(Game.t("Send the racing cyclists"), func():
 		main.traffic.send_racers()
 		ui.sound("tap"), "+"))
 	var kids := [group(Game.t("Speed"), [switch(Game.t("Show frame rate"), ui.show_fps, func(): ui.show_fps = not ui.show_fps; ui.sound("tap"); ui.render()), _chip(), link(Game.t("Speed test (half a minute)"), func():
@@ -84,7 +83,10 @@ func _settings_dev() -> Control:
 		choice([["0", Game.t("Normal")], ["500", "500"], ["1000", "1000"], ["2000", "2000"], ["4000", "4000"]], str(Game.stress.people), func(v): _stress("people", int(v))),
 		paragraph(Game.t("Cars")),
 		choice([["1", Game.t("Normal")], ["2", "× 2"], ["5", "× 5"], ["10", "× 10"]], str(Game.stress.cars), func(v): _stress("cars", int(v))),
-		paragraph(Game.t("The city is built anew. Lasts until the game is closed."))]))
+		paragraph(Game.t("The city is built anew.")),
+		switch(Game.t("Always rush hour"), Game.stress.rush, func(): Game.stress.rush = not Game.stress.rush; ui.sound("tap"); ui.render()),
+		switch(Game.t("Always rain"), Game.stress.rain, func(): main.weather.keep(not Game.stress.rain); ui.sound("tap"); ui.render()),
+		paragraph(Game.t("Lasts until the game is closed."))]))
 	if not streets.is_empty(): kids.append(group(Game.t("Streets"), streets))
 	kids.append(group(Game.t("Cheats"), [
 		link(Game.t("Add an hour of income"), func():

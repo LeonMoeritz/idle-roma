@@ -1,5 +1,5 @@
 class_name Bands extends RefCounted
-## People who belong together (test city): couples, families, guided tours. They walk side by side or in rows of two, the
+## People who belong together: couples, families, guided tours. They walk side by side or in rows of two, the
 ## first one leads. Whoever falls behind hurries, the first one slows down for the others and stops if they were held up,
 ## for example by a red light. tourism.gd lets such a group make all its decisions together (Tourism.Group); at the way
 ## out of a sight they wait for each other.
@@ -163,7 +163,7 @@ func _keep(b: Band) -> void:
 
 ## Not where others have to get past them
 func _may_wait(p: People.Person) -> bool:
-	return p.leg > p.porch and not p.on and not p.into and not people.crowd.by_crossing(p)
+	return p.leg > p.porch and not p.on and not p.into and not people.crowd.by_crossing(p) and not people.crowd.is_swept(p.pos)
 
 ## Metres left of their way
 func _to_go(p: People.Person) -> float:

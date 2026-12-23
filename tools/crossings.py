@@ -1,8 +1,8 @@
-"""Plans the crossings of a city as they are laid out in real streets, for the test city.
+"""Plans the crossings of a city as they are laid out in real streets.
 
     python tools/crossings.py rome [map.png]      (needs numpy, scipy and, for the map, Pillow)
 
-and after that tools/routes.gd with test:rome, which works out every way people walk anew. Writes data/<city>_test.json.
+and after that tools/routes.gd with streets:rome, which works out every way people walk anew. Writes data/<city>_streets.json.
 The rules, after the German guidelines for crossings (R-FGUe 2001) and town streets (RASt 06):
   - from pavement to pavement, at right angles to the street, behind the rounding of the corner, never on the narrow kerb of a bridge
   - one car's length off the junction or the roundabout where the street is long enough: who turns into the street waits there for
@@ -10,6 +10,8 @@ The rules, after the German guidelines for crossings (R-FGUe 2001) and town stre
   - not two behind each other in the same street (APART), but across opposite arms of a junction, none on a stretch too short for a car to wait on
   - at a junction across every arm where people would otherwise walk round more than ROUND, but only two where three streets
     meet; with fewer (47 instead of 61) all ways became twice as long, and everybody crowded at the few that were left
+  - then wherever it shortens the ways between the sights, gates and stations by more than WORTH on average: people want to cross there.
+    Without these few the ways in Paris were 240 instead of 135 metres long, and only half as many people got to see a sight
 """
 import json, sys, os
 import numpy as np
@@ -20,6 +22,7 @@ from scipy.sparse.csgraph import dijkstra, connected_components
 
 APART = 16.0     # metres between two crossings of the same street
 ROUND = 20.0     # metres people may have to walk round
+WORTH = 1.4      # metres a crossing has to save on an average way of the tourists
 HALF = 1.0       # half the width of a crossing
 STOP = 1.7       # from the stop line to the middle of the crossing
 SHORT = 8.6      # no crossing on shorter streets
@@ -83,6 +86,9 @@ mids = np.array([p for q in paths for i in range(1, len(q['pts'])) for a, b in [
                  for k in [max(1, round(np.hypot(*(b - a)) / .2))] for p in [a + (b - a) * j / k for j in range(k)]])
 cars = cKDTree(mids)
 paved = np.zeros_like(walk)
+# where people stand in line for a sight: nobody walks through there
+queues = cKDTree(np.array([a + (b - a) * k / 6 for q in D['sites'].values() for w in [np.array([q['head']] + [v[:2] for v in q['slots']] + [q['tail']], float)]
+                           for a, b in zip(w[:-1], w[1:]) for k in range(7)]))
 part_, n_ = label(walk, np.ones((3, 3)))
 trees = {}
 for i in range(1, n_ + 1):
@@ -100,7 +106,7 @@ for i in trees:
             cx, cz = cell(*v)
             for y in range(cz - 1, cz + 2):
                 for x in range(cx - 1, cx + 2):
-                    if not walk[y, x] and cars.query((X0 + (x + .5) * S, Z0 + (y + .5) * S))[0] >= .95: paved[y, x] = True
+                    if not walk[y, x] and cars.query((X0 + (x + .5) * S, Z0 + (y + .5) * S))[0] >= .95 and queues.query((X0 + (x + .5) * S, Z0 + (y + .5) * S))[0] > .4: paved[y, x] = True
 ok[paved] = 1; walk |= paved
 def pave(v):
     x, z = cell(*v)
@@ -141,6 +147,8 @@ def place(q, o, s):
     k = kerbs(c, t)
     if not k: return None
     n = np.array([-t[1], t[0]])
+    if min(queues.query(c + n * side * (d + e) + t * o)[0] for side, d in ((1, k[0]), (-1, k[1])) for e in (0, .5, 1) for o in (-1.2, -.6, 0, .6, 1.2)) < .8: return None
+    if any(abs(c[0] + n[0] * side * (d + .5) - r['line']['x']) < 3.6 and min(abs(c[1] - z) for z in r['line']['cross']) < 9 for r in D['transit'] if 'line' in r for side, d in ((1, k[0]), (-1, k[1]))): return None      # people would wait on the rails
     return {'at': c + n * (k[0] - k[1]) / 2, 'dir': n, 'along': t, 'half': (k[0] + k[1]) / 2 + .12}
 
 used = {}
@@ -157,16 +165,17 @@ cands = []
 for (a, b), q in lanes.items():
     if q['ring'] or q['outer'] or deg.get(b, 0) < 3: continue
     o = lanes.get((b, a)); l = length(q)
-    if l < SHORT: continue
     ring = b in rings
     olds = {int(z[0]) for t in paths if 'node' in t and t['node'] == b and paths[t['from']] is q for z in t['zebras'][:1]}
     want = sum(used.get(z, 0) for z in olds)
     tries = [(s, True) for s in np.arange(3.7, min(6.2, l - 7.2), .1)] if ring else \
         [(s, True) for s in np.arange(BACK, min(BACK + 1.2, l - 5.0), .1)] + [(s, False) for s in np.arange(1.0, min(3.6, l - 7.2), .1)]
-    for s, back in tries:
+    if l < SHORT: tries = []
+    tries = [(*t, False) for t in tries] + ([] if ring else [(s, s >= BACK - .6, True) for s in np.arange(1.0, l - 1.2, .1)])      # the last ones only where a pavement cannot be reached otherwise
+    for s, back, last in tries:
         c = place(q, o, float(s))
         if not c: continue
-        c.update(node=b, arm=a, ring=ring, back=back, want=want, link=tuple(sorted((a, b))), long=l)
+        c.update(node=b, arm=a, ring=ring, back=bool(back), last=last, want=want, link=tuple(sorted((a, b))), long=l)
         cands.append(c)
         break
 # in front of a sight in the middle of a street, where its people come out
@@ -179,7 +188,7 @@ for (a, b), q in lanes.items():
         c = place(q, None if q['ring'] else lanes.get((b, a)), float(s))
         if c: best = c; break
     if best:
-        best.update(node='', arm=a + '>' + b, ring=False, back=False, want=sum(used.get(z, 0) for z in olds) * (3 if q['ring'] else 1), link=(a, b), long=99)
+        best.update(node='', arm=a + '>' + b, ring=False, back=False, last=False, want=sum(used.get(z, 0) for z in olds) * (3 if q['ring'] else 1), link=(a, b), long=99)
         cands.append(best)
 
 # ---- which of them are needed ----
@@ -188,6 +197,8 @@ rows, cols, cost = [], [], []
 for dy, dx in ((0, 1), (1, 0), (1, 1), (1, -1)):
     A = ids[:H - dy, max(0, -dx):W - max(0, dx)]; B = ids[dy:, max(0, dx):W + min(0, dx)]
     m = (A >= 0) & (B >= 0)
+    if dx and dy:      # not round a corner without touching it, as in tools/routes.gd
+        m &= (ids[dy:, max(0, -dx):W - max(0, dx)] >= 0) & (ids[:H - dy, max(0, dx):W + min(0, dx)] >= 0)
     rows.append(A[m]); cols.append(B[m]); cost.append(np.full(m.sum(), S * np.hypot(dx, dy)))
 rows, cols, cost = map(np.concatenate, (rows, cols, cost)); N = int(walk.sum())
 blocks = connected_components(coo_matrix((cost, (rows, cols)), (N, N)), False)[1]
@@ -214,14 +225,33 @@ joined = {int(b): int(b) for b in np.unique(blocks)}
 def root(b):
     while joined[b] != b: b = joined[b]
     return b
-for apart in (APART, 9.0, 5.2):            # first of all every block has to be reached
+for apart, last in ((APART, False), (9.0, False), (5.2, False), (5.2, True)):            # first of all every block has to be reached
     for c in cands:
+        if c['last'] != last: continue
         a, b = (root(int(blocks[e])) for e in c['ends'])
         if a != b and not any(c is x for x in chosen) and fits(c, apart): chosen.append(c); joined[a] = b
 need = len(chosen)
 for c in cands:                            # then short ways
-    if any(c is x for x in chosen) or not fits(c): continue
+    if c['last'] or any(c is x for x in chosen) or not fits(c): continue
     if dijkstra(graph(), False, c['ends'][0], limit=ROUND)[c['ends'][1]] > ROUND: chosen.append(c)
+# and at last where people want to go: the ways of the tourists, those from sight to sight count three times
+zz, xx = np.nonzero(walk); spots = cKDTree(np.c_[X0 + (xx + .5) * S, Z0 + (zz + .5) * S])
+def spot(x, z): k = spots.query((x, z))[1]; return int(ids[zz[k], xx[k]])
+trips = [(spot(*w[0][:2]), spot(*w[0][-2:]), 3.0 if k[0] == 'x' and '>t:' in k else 1.0) for k, w in D['ways'].items()]
+starts = sorted({t[0] for t in trips} | {t[1] for t in trips}); row = {a: i for i, a in enumerate(starts)}
+ta, tb, tw = np.array([row[t[0]] for t in trips]), np.array([row[t[1]] for t in trips]), np.array([t[2] for t in trips])
+tw /= tw.sum()
+def apart_enough(c): return not any((d := np.hypot(*(c['at'] - o['at']))) < 5.2 or d < 9 and abs(c['along'] @ o['along']) > .7 for o in chosen)
+while True:
+    far = dijkstra(graph(), False, starts); now = far[ta, [starts[k] for k in tb]]; best = (WORTH, None)
+    for c in cands:
+        if any(c is x for x in chosen) or not apart_enough(c): continue
+        e, f = c['ends']; then = np.minimum(far[ta, e] + far[tb, f], far[ta, f] + far[tb, e]) + c['half'] * 2
+        less = float(np.nansum(np.where(np.isfinite(now), np.maximum(0, now - then), 0) * tw))
+        if less > best[0]: best = (less, c)
+    if best[1] is None: break
+    chosen.append(best[1]); print('  shorter ways:', best[1]['arm'], best[1]['node'], best[1]['at'].round(1), round(best[0], 1), 'm')
+print(city, 'an average way:', round(float((now * tw)[np.isfinite(now)].sum())), 'm')
 print(city, ':', D['traffic']['zebras'], 'crossings before,', len(chosen), 'now,', need, 'of them join the blocks,', len(cands), 'places looked at')
 big = {root(int(b)) for b in np.unique(blocks) if size[b] * S * S > 25}
 main = max(big, key=lambda r: sum(size[b] for b in np.unique(blocks) if root(int(b)) == r))
@@ -314,7 +344,7 @@ out = {'before': D['traffic']['zebras'], 'cells': runs(((off > 0) & ~walk) | (ze
        'crossings': [{'x': round(float(c['at'][0]), 3), 'z': round(float(c['at'][1]), 3), 'dx': round(float(c['dir'][0]), 4), 'dz': round(float(c['dir'][1]), 4), 'half': round(float(c['half']), 2),
                       'node': c['node'], 'arm': c['arm'], 'lit': c['node'] in lights} for c in chosen],
        'traffic': {'paths': fresh, 'deg': deg, 'zebras': len(chosen), 'counts': D['traffic']['counts']}, 'signals': signals, 'bus': stops, 'transit': transit}
-json.dump(out, open(f'{ROOT}/{city}_test.json', 'w'), separators=(',', ':'))
+json.dump(out, open(f'{ROOT}/{city}_streets.json', 'w'), separators=(',', ':'))
 
 if len(sys.argv) > 2:
     from PIL import Image, ImageDraw
