@@ -41,7 +41,7 @@ func level() -> int: return clampi(main.preview - 1, 1, 3) if main.preview else 
 func setup(mat: Material) -> void:
 	if not CityService.exists(): return
 	d = Game.data.service
-	tr = Transform3D(Basis(Vector3.UP, d.ry), Vector3(d.x, 0, d.z))
+	tr = Transform3D(Basis(Vector3.UP, d.ry), Relief.up(Vector3(d.x, 0, d.z)))
 	inv = tr.affine_inverse()
 	body.transform = tr
 	body.material_override = mat
@@ -174,7 +174,7 @@ func update(dt: float) -> void:
 				t = WORK
 				_step_out()
 		"work":
-			crew.position.y = 0.12 + absf(sin(t * 5.0)) * 0.1
+			crew.position.y = Relief.rise(crew.position.x, crew.position.z) + 0.12 + absf(sin(t * 5.0)) * 0.1
 			if t > 0: return
 			crew.visible = false
 			CityService.solve()
@@ -221,7 +221,7 @@ func _slide(dt: float, inward: bool) -> void:
 	c.told = false                        # placed from here, not by traffic.gd
 	c.pos = Vector2(p.x, p.z)
 	c.ry = atan2(f.x, f.z)
-	node.transform = Transform3D(Basis(Vector3.UP, c.ry), p)
+	node.transform = Relief.lift(Transform3D(Basis(Vector3.UP, c.ry), p))
 	if inward and out.cum[-1] - at > 4.0 and not c.segs.is_empty(): main.traffic.let_out(c)
 
 ## The crew gets off on the side of the pavement and looks at the sight.
@@ -229,7 +229,7 @@ func _step_out() -> void:
 	var h: Dictionary = Game.site(CityService.job.site)
 	var side := Vector2(-cos(c.ry), sin(c.ry))        # the right-hand side of the vehicle
 	var p := c.pos + side * 1.9
-	crew.position = Vector3(p.x, 0.12, p.y)
+	crew.position = Relief.up(Vector3(p.x, 0.12, p.y))
 	crew.rotation.y = atan2(h.x - p.x, h.z - p.y)
 	crew.visible = true
 
@@ -242,7 +242,7 @@ func _trouble(dt: float) -> void:
 	var k := Game.city
 	var at := Vector3(h.x, 1.2, h.z)
 	if state == "work":
-		at = crew.position + Vector3(0, 1.2, 0)
+		at = Vector3(crew.position.x, 1.3, crew.position.z)
 		var to := (Vector3(h.x, 1.6, h.z) - at).limit_length(5.0)
 		for i in 5: main.fx.throw(at, at + to + Vector3(randf() - 0.5, randf() - 0.2, randf() - 0.5) * 1.2, HELP[k][i % HELP[k].size()], 0.7, 0.17)
 	else: main.fx.burst(at, 5, SMOKE[k], {"w": 1.6, "speed": 1.2, "up": 1.6, "spread": 0.3, "life": 2.2, "size": 0.5 if k == "kyoto" else 0.24, "g": -0.5, "puff": k in ["kyoto", "rome"]})

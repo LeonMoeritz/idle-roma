@@ -11,6 +11,7 @@ var eye := Camera3D.new()
 var now := {"x": 20.0, "z": -20.0, "dist": 96.0, "az": PI / 4, "lift": 0.0, "side": 0.0}   # where it is
 var aim := {"x": 18.0, "z": -21.0, "dist": 68.0, "az": PI / 4, "lift": 0.0, "side": 0.0}   # where it is going
 var tilt := TILT      # flatter from far away where there are mountains to see
+var base := 0.0          # how high the city is around the spot it looks at
 var moved := true        # has the camera moved since the labels were last put in their places? A finger moves it before the frame begins (snap)
 var placed := {}
 var placed_how := []
@@ -84,7 +85,7 @@ func ground(p: Vector2) -> Vector3:
 	var o := eye.project_ray_origin(p)
 	var d := eye.project_ray_normal(p)
 	d.y = minf(d.y, -0.05)
-	return Ground.hit(o, d)
+	return Ground.hit(o, d, base if Relief.on else 0.0)
 
 ## The spot under a comes to lie under b.
 func pan_from(a: Vector2, b: Vector2) -> void:
@@ -108,7 +109,7 @@ func _blocked(t: float) -> bool:
 		var far: float = (cos(t) * s + now.lift) * now.dist
 		var x := clampi(floori((now.x + sin(now.az) * far - r.at) / r.S), 0, n - 1)
 		var z := clampi(floori((now.z + cos(now.az) * far - r.at) / r.S), 0, n - 1)
-		var y: float = sin(t) * s * now.dist
+		var y: float = base + sin(t) * s * now.dist
 		if y < r.land[z * n + x] + (3.0 + (1 - s) * now.dist * 0.38 if s > 0.55 else 0.0): return true
 		if i == 6 and y < r.tops[z * n + x] + now.dist * 0.15 + 1.5: return true
 	return false
@@ -122,12 +123,13 @@ func place(dt: float) -> void:
 	moved = true
 	placed = now.duplicate()
 	placed_how = how
+	base = 0.0 if main.globe.on else Relief.around(now.x, now.z) + Ground.at(now.x, now.z)
 	var want := TILT - (0.13 * smoothstep(80, 200, now.dist) if Game.data.get("valley", false) else 0.0)
 	if Game.data.has("relief") and not main.globe.on:   # look down more steeply where the camera would sink into the mountains
 		while want < 1.36 and _blocked(want): want += 0.04
 	tilt = want if absf(want - tilt) < 0.0002 else tilt + (want - tilt) * (1 - exp(-dt * (9 if want > tilt else 3)))
 	var out := Vector3(sin(now.az), 0, cos(now.az))
-	var mid: Vector3 = Vector3(now.x, Ground.at(now.x, now.z) if not main.globe.on else 0.0, now.z) + out * now.lift * now.dist
+	var mid: Vector3 = Vector3(now.x, base, now.z) + out * now.lift * now.dist
 	eye.look_at_from_position(mid + out * cos(tilt) * now.dist + Vector3.UP * sin(tilt) * now.dist, mid + Vector3.UP)
 	# Depth has limited precision: start it as far out as the zoom allows, or distant surfaces flicker into each other.
 	eye.near = now.dist * lerpf(0.14, 0.2, smoothstep(40, 90, now.dist))
@@ -139,4 +141,4 @@ func place(dt: float) -> void:
 	# Past the end of the haze everything has the haze's colour anyway: nothing there needs drawing.
 	eye.far = now.dist + 360 if not main.flying else 700.0
 	Glide.dist = now.dist
-	Glide.look(eye, size())
+	Glide.look(eye, size(), base)

@@ -22,6 +22,7 @@ uniform vec4 flood = vec4(0.0, 0.0, 0.0, 1.0);   // floodlight colour, and how h
 uniform float shade = 1.0;                        // 0 = shadows of others do not fall on it
 uniform float shine = 0.0;                        // a band of gold runs over it: the famous guest
 #include "res://shaders/ground.gdshaderinc"
+#include "res://shaders/rise.gdshaderinc"
 varying vec3 at;
 varying float over_ground;                             // how high over the ground
 varying float glow;
@@ -500,8 +501,10 @@ void vertex() {
 	if (flies) here.y += (1.6 + 0.3 * length(MODEL_MATRIX[1].xz - MODEL_MATRIX[0].xz)) * 4.0 * way * (1.0 - way);
 #endif
 #ifdef FX
+	here.y += rise(here.xz);
 	at = here + turned * (VERTEX * size);
 #elif defined(GLIDE)
+	here.y += rise(here.xz);
 #ifdef PERSON
 	float lean = swing * 0.05 + sways, up = 0.42 + rises + mix(sin(g_time * 2.0 + own * 40.0) * 0.012, abs(cos(gait)) * 0.07, walks);
 	mat3 turned = turn * mat3(vec3(cos(lean), sin(lean), 0.0), vec3(-sin(lean), cos(lean), 0.0), vec3(0.0, 0.0, 1.0));
@@ -514,21 +517,21 @@ void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 #endif
 	// up the hills with it: people stand straight, cars lean with the road
-	over_ground = at.y;
+	over_ground = at.y - rise(at.xz);
 #if defined(GLIDE) || defined(FX)
-	vec3 rise = ground_at(here.xz);
+	vec3 hill = ground_at(here.xz);
 #ifdef TINTED
-	rise.r += dot(rise.gb, at.xz - here.xz);
+	hill.r += dot(hill.gb, at.xz - here.xz);
 #endif
-	at.y += rise.r;
+	at.y += hill.r;
 #elif !defined(WATER)
 #ifdef TINTED
-	vec3 rise = ground_at(over_ground < 0.35 ? at.xz : MODEL_MATRIX[3].xz);      // houses stand upright, only their feet follow the ground
+	vec3 hill = ground_at(over_ground < 0.35 ? at.xz : MODEL_MATRIX[3].xz);      // houses stand upright, only their feet follow the ground
 #else
-	vec3 rise = ground_at(at.xz);
+	vec3 hill = ground_at(at.xz);
 #endif
-	at.y += rise.r;
-	VERTEX.y += rise.r / max(MODEL_MATRIX[1].y, 0.01);
+	at.y += hill.r;
+	VERTEX.y += hill.r / max(MODEL_MATRIX[1].y, 0.01);
 #endif
 #ifndef DEPTH
 	paint = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb)) * tint;
@@ -557,7 +560,7 @@ void vertex() {
 #endif
 		if (dot(wn, CAMERA_POSITION_WORLD - at) < 0.0) wn = -wn;
 #if !defined(GLIDE) && !defined(FX) && !defined(WATER)
-		if (over_ground < 0.35 && wn.y > 0.95) wn = normalize(vec3(-1.8 * rise.g, 1.0, -1.8 * rise.b));      // a little steeper than it is, so that the hills can be seen
+		if (over_ground < 0.35 && wn.y > 0.95) wn = normalize(vec3(-1.8 * hill.g, 1.0, -1.8 * hill.b));      // a little steeper than it is, so that the hills can be seen
 #endif
 		bool green = COLOR.g > COLOR.r * 1.15 && COLOR.g > COLOR.b, plain = COLOR.a < 0.25 && !(wn.y > 0.85 && green);
 #ifdef TREE

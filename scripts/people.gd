@@ -817,7 +817,7 @@ func update(t: float, dt: float) -> void:
 			# (never at a crossing, and nobody may take too long a step; whoever is out of a picture that does not move can take their time)
 			var out := not shapes.place.has(p)
 			p.idle = 0 if p.near or not (p.calm or pace < 0.16 and out) else 2 if out and pace < 0.12 and still_view and not crowd.by_crossing(p) else 1
-	for p in dressed: if is_instance_valid(p.robe): p.robe.transform = pose(p, t)
+	for p in dressed: if is_instance_valid(p.robe): p.robe.transform = Relief.lift(pose(p, t))
 	_draw_tickets(t)
 
 var at := 0

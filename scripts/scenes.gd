@@ -463,12 +463,12 @@ func build(mat: Material) -> void:
 		s.case = MeshInstance3D.new()
 		s.case.mesh = mesh
 		s.case.material_override = mat
-		s.case.transform = Transform3D(Basis(Vector3.UP, s.ry).scaled(Vector3.ONE * Glide.SCALE), Vector3(s.at.x + sin(s.ry) * 0.5, 0.1, s.at.y + cos(s.ry) * 0.5))
+		s.case.transform = Transform3D(Basis(Vector3.UP, s.ry).scaled(Vector3.ONE * Glide.SCALE), Relief.up(Vector3(s.at.x + sin(s.ry) * 0.5, 0.1, s.at.y + cos(s.ry) * 0.5)))
 		Plate.still(s.case)
 		people.add_child(s.case)
 	for tool: SurfaceTool in [st, wares]:
 		var m := MeshInstance3D.new()
-		m.mesh = tool.commit()
+		m.mesh = Relief.lay(tool.commit())
 		m.material_override = mat
 		Plate.still(m)
 		people.add_child(m)

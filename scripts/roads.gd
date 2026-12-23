@@ -121,7 +121,7 @@ func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: M
 	_crossings(st, ways, poles, ok)
 	for i in 5:
 		var m: MeshInstance3D = [bare, lit, paint, bare_paint, lit_paint][i]
-		m.mesh = st[i].commit()
+		m.mesh = Relief.lay(st[i].commit(), i > 1)
 		m.material_override = mat
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if i > 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		Ground.tell(m)

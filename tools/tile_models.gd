@@ -21,7 +21,9 @@ func _tile(city: String) -> void:
 	var before := 0
 	for q in data.statics + [{"name": "around_ground", "cast": false}]:
 		var cell := AROUND if q.name == "around_ground" else CELL
-		var m: Mesh = load("res://models/%s/%s.res" % [city, q.name])
+		var up := "res://models/%s/up_%s.res" % [city, q.name]      # laid onto a mountain (tools/relief.sh)
+		var m: Mesh = load(up if ResourceLoader.exists(up) else "res://models/%s/%s.res" % [city, q.name])
+		if ResourceLoader.exists(up): DirAccess.remove_absolute(ProjectSettings.globalize_path(up))
 		for s in m.get_surface_count():
 			var a := m.surface_get_arrays(s)
 			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]

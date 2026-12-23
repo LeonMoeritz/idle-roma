@@ -48,6 +48,22 @@ func _init() -> void:
 	if towns:
 		quit()
 		return
+	if only.has("sights"):   # just what exportSights() in tools/export.js makes: the looks of the attractions and their light
+		for city: String in world.cities:
+			if not only.has(city): continue
+			var sites: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % city)).sites
+			var made: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(raw + city + "/sights.json"))
+			for id: String in made:
+				for s in sites[id].stages.size():
+					var name := "%s_%d" % [id, s]
+					for f in DirAccess.get_files_at(raw + city + "/"):
+						if f == name + ".bin" or (f.begins_with(name + "_") and f.ends_with(".bin")): _model(raw + city + "/" + f, "res://models/%s/%s.res" % [city, f.get_basename()])
+					if s == 0: continue
+					var p: Array = sites[id].stages[s].patch
+					_lamps(raw + city + "/lamps_%s.f32" % name, "res://models/%s/lamps_%s.res" % [city, name], int(p[2]), int(p[3]))
+			print(city, " sights built")
+		quit()
+		return
 	for city: String in world.cities:
 		if not only.is_empty() and not only.has(city): continue
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % city))

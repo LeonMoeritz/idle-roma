@@ -269,7 +269,7 @@ function buildStream(w, W, R) {
   for (let i = 0; i < last; i++) {
     const n = Math.max(1, Math.round(Math.hypot(STREAM[i + 1][0] - STREAM[i][0], STREAM[i + 1][1] - STREAM[i][1]) / 0.8)), P = (u, v) => { const a = side[i], b = side[i + 1], x = [0, 1].map((k) => mid(mid(a[0][k], b[0][k], u), mid(a[1][k], b[1][k], u), v)); return [x[0], mid(STREAM[i][3], STREAM[i + 1][3], u), x[1]]; };
     /* light below the falls, the colour of the river where it runs into it; a little deeper in the middle */
-    for (let j = 0; j < n; j++) for (let q = 0; q < 4; q++) { const f = clamp01(((i + (j + 0.5) / n) / last - 0.15) / 0.7), c = blend(blend(W[2], W[3], 0.55), W[2], f * f * (3 - 2 * f)); w.quad(P(j / n, q / 4), P(j / n, (q + 1) / 4), P((j + 1) / n, (q + 1) / 4), P((j + 1) / n, q / 4), blend(q === 0 || q === 3 ? c : blend(c, W[2], 0.35), W[1], f * 0.45), () => -0.05); }
+    for (let j = 0; j < n; j++) for (let q = 0; q < 4; q++) { const f = clamp01(((i + (j + 0.5) / n) / last - 0.15) / 0.7), c = blend(blend(W[2], W[3], 0.55), W[2], f * f * (3 - 2 * f)); w.quad(P(j / n, q / 4), P(j / n, (q + 1) / 4), P((j + 1) / n, (q + 1) / 4), P((j + 1) / n, q / 4), STREAM[i][3] - STREAM[i + 1][3] > 0.2 ? (q + j) % 2 ? '#ffffff' : '#d8f1f5' : blend(q === 0 || q === 3 ? c : blend(c, W[2], 0.35), W[1], f * 0.45), () => -0.05); }      // white where it drops
     /* a few thin streaks along the current */
     for (let j = 0; j < Math.max(1, Math.round(n * 0.9)); j++) {
       const l = 0.35 + R() * 0.4, u0 = R() * Math.max(0.05, 1 - l / n), v0 = 0.2 + R() * 0.6, h = 0.012 + R() * 0.012, S = (e, o) => { const t = e / 4, p = P(Math.min(1, u0 + t * 2 * l / n), v0 + Math.sin(t * 4 + j) * 0.02 + o * h * Math.sin(Math.PI * Math.min(0.96, t + 0.04))); p[1] += 0.05; return p; };

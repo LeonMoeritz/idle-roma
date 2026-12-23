@@ -248,7 +248,7 @@ def railway(D, raw, centre):
         for k in (-1, 1): L['gates'].append([X + k * 3.3, round(centre(c, X + k * 3.3) + k * 4.1, 2), 0 if k < 0 else 1])
     z = n + 7
     while z < s - 5:
-        if not near(z, 7.5) and not -3 < z - 0 < 25:
+        if not near(z, 7.5) and abs(z - L['stop']) > 13:
             add((X - 2.9, 0, z - 0.1), (X - 2.68, 5.6, z + 0.1), rgb('#7c8a86')); add((X - 2.8, 5.2, z - 0.06), (X + 0.5, 5.34, z + 0.06), rgb('#7c8a86'))
             for t in L['tracks']: add((X + t - 0.05, 4.75, z - 0.05), (X + t + 0.05, 5.2, z + 0.05), sl)
         z += 19
@@ -302,7 +302,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
     step = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(min(1, max(0, (x - a) / (b - a))))
     ways = np.array([p for q in roads for p in q]); bed = np.array(river); solid = np.array(solid); solid = np.concatenate([solid, [(x, z, 5.6) for x, z in homes]])
     def portal(x, z):                           # the hillside over the mouths of the tunnel: metres into the mountain, metres beside the track
-        return (north - z if z < 0 else z - south), abs(x - X)
+        return max(north - z, z - south), abs(x - X)
     # the hillside behind the healing tunnel, and the two peaks that carry the suspension bridge (numbers as in gastein.js: SPAN)
     bore, steg = slope_frame(D['sites']['stollen'], 5), slope_frame(D['sites']['steg'], 6); SPAN = D['sites']['steg']['span']
     spa = slope_frame(D['sites']['therme'], 8.6); on_spa = lambda a, t, r=0: -15 - r < a < 9 + r and -2 - r < t < 34
@@ -326,7 +326,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         return float(0.2 * f + 0.34 * max(0, f - 6) + 5 * (noise(x / 15 + 5, z / 15 + 17) - 0.5) * step(4, 14, f)) * (1 - step(-6, 4, x))
     def natural(x, z):
         y = plain(x, z); a, t = steg(x, z)
-        if abs(a) < 50 and t > 0.2: w = (1 - step(30, 50, abs(a))) * (1 - step(42, 66, t)) * step(0.2, 3, t) * step(0, 7, -30.5 - ski(x, z)[0]); y += (gorge(a, t) - y) * w
+        if abs(a) < 50 and t > 0.2: w = (1 - step(30, 50, abs(a))) * (1 - step(42, 66, t)) * step(0.2, 3, t) * step(0, 7, -30.5 - ski(x, z)[0]) * max(step(7.5, 16, abs(x - X)), step(south + 1, south + 9, z)); y += (gorge(a, t) - y) * w
         a, t = bore(x, z)
         if abs(a) < 18 and -4 < t < 40: y = max(y, (8.1 + 0.36 * max(0, t - 5) + 2 * (noise(x / 7, z / 7) - 0.5)) * (1 - step(5.5, 17, abs(a))) * step(1.6, 5.2, t) * (1 - step(16, 40, t)) - 0.45)
         a, t = spa(x, z)                        # the foot of the mountain comes down to the back wall of the rock spa, whatever stands there
@@ -339,7 +339,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         off = abs(x - X); a, t = ski(x, z); hill = flat; up_ = lift(x, z)
         if t > 0:                               # the mountain below the ski slope; the railway disappears into its flank
             hill = min(rise(min(t, 80)) - 2 + 0.75 * max(0, t - 84), 62) - 0.9 * max(0, t - 118)
-            hill *= 1 - step(27, 46, -a) if a < 0 else 1 - step(9, 14.5, a) if z > north - 8.5 else 1 - step(X + 5, X + 10.5, x)
+            hill *= 1 - step(27, 46, -a) if a < 0 else 1 - step(9, 14.5, a)
         q, _ = portal(x, z)
         if off < 6.7 and q < 1.0: return flat
         if -16 < q < 44 and off < 30:
@@ -739,7 +739,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         else: kept += f
     for _ in range(1400):                       # both versions: the edge of the wood
         a = rs.choice((rs.uniform(19.5, 34), rs.uniform(-42, -30))); t = rs.uniform(8, 100); x, z = place(a, t); y = ground(x, z)
-        if y < 1.5 or a > 23.5 and not free(x, z, 1.5) or np.hypot(ways[:, 0] - x, ways[:, 1] - z).min() < 7 or np.hypot(bed[:, 0] - x, bed[:, 1] - z).min() < 12 or abs(x - X) < 9 and z > north - 12 or (lambda q: abs(q[0]) < 40 and -9 < q[1] < 40 or cabled(*q) < 5)(steg(x, z)) or min(math.dist((x, z), q) for q in seen_) < 2.4 or y > SNOW(x, z) + 1: continue
+        if y < 1.5 or a > 23.5 and not free(x, z, 1.5) or np.hypot(ways[:, 0] - x, ways[:, 1] - z).min() < 7 or np.hypot(bed[:, 0] - x, bed[:, 1] - z).min() < 12 or abs(x - X) < 9 and north - 12 < z < south + 12 or (lambda q: abs(q[0]) < 40 and -9 < q[1] < 40 or cabled(*q) < 5)(steg(x, z)) or min(math.dist((x, z), q) for q in seen_) < 2.4 or y > SNOW(x, z) + 1: continue
         around = [ground(x + p, z + q) for p, q in ((.7, 0), (-.7, 0), (0, .7), (0, -.7))]
         if max(around) - min(around) > 2.4: continue
         f = turned(x, max(-0.1, min(around) - 0.4), z, rs.uniform(0.8, 1.5)); seen_.append((x, z)); wild_firs += f; (open_firs.extend if snowy(x, y, z) > 0.3 else kept.extend)(f)
@@ -755,7 +755,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
     n_firs = felled = 0
     for _ in range(7000):
         a, t = rs.uniform(-31, 21), rs.uniform(9, 108); x, z = place(a, t); y = lay(x, z); wood = noise(x / 17 + 3, z / 17 + 50)
-        if n_firs >= 330 or y < 1.4 or wood < 0.3 and rs.random() < 0.93 or t < 16 and rs.random() < 0.6 or abs(x - X) < 9 and z > north - 12 or min(math.dist((x, z), q) for q in seen_) < 2.3 or any(math.dist((x, z), q) < 3.6 for q in rocks): continue
+        if n_firs >= 330 or y < 1.4 or wood < 0.3 and rs.random() < 0.93 or t < 16 and rs.random() < 0.6 or abs(x - X) < 9 and north - 12 < z < south + 12 or min(math.dist((x, z), q) for q in seen_) < 2.3 or any(math.dist((x, z), q) < 3.6 for q in rocks): continue
         around = [lay(x + p, z + q) for p, q in ((.7, 0), (-.7, 0), (0, .7), (0, -.7))]
         if max(around) - min(around) > 2.5 or y > SNOW(x, z) + 2: continue
         seen_.append((x, z)); n_firs += 1; f = turned(x, min(around) - 0.5, z, rs.uniform(0.8, 1.55))
@@ -923,7 +923,7 @@ def build(city):
             for a, b in np.fromfile(p, np.float32)[1:].reshape(-1, 9)[:, [0, 2]]: ink.ellipse([*px(a - 2, b - 2), *px(a + 2, b + 2)], fill=255)
     if wild:                                                        # the ski slope and the railway
         q = next(q for q in D['sites'].values() if q.get('mount')); l = D['transit'][0]['line']; a, b = q['x'] - 48 * math.sin(q['ry']), q['z'] - 48 * math.cos(q['ry'])
-        block(a - 5 * math.cos(q['ry']), b + 5 * math.sin(q['ry']), q['ry'], 68, 88); block(l['x'], 7, 0, 10, 170)
+        block(a - 5 * math.cos(q['ry']), b + 5 * math.sin(q['ry']), q['ry'], 68, 88); block(l['x'], sum(l['portals']) / 2, 0, 10, l['portals'][1] - l['portals'][0] + 20)
         brook = Brook(next(q for q in D['transit'] if q['id'] == 'falls')); f = brook.f
         for x, z, t in zip(brook.x[::4], brook.z[::4], brook.t[::4]): w = 14 + min(12, t * 0.6); ink.ellipse([*px(x - w, z - w), *px(x + w, z + w)], fill=255)      # the flank with the stream
     if wild:

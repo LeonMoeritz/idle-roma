@@ -64,8 +64,8 @@ func setup(material: Material) -> void:
 		p.id = d.id
 		p.d = d
 		p.tr = Transform3D(Basis(Vector3.UP, d.ry), Vector3(d.x, 0, d.z))
-		p.node.position = Vector3(d.cx, 0, d.cz)
-		p.body.position = -p.node.position
+		p.node.position = Vector3(d.cx, Relief.rise(d.x, d.z), d.cz)
+		p.body.position = -Vector3(d.cx, 0, d.cz)
 		p.body.material_override = mat
 		Plate.still(p.body)
 		p.node.add_child(p.body)
@@ -73,7 +73,7 @@ func setup(material: Material) -> void:
 		places[p.id] = p
 		if d.has("flow"):
 			p.flow = Node3D.new()
-			p.flow.transform = p.tr
+			p.flow.transform = Relief.lift(p.tr)
 			add_child(p.flow)
 		if d.has("line"): _lay_line(d)
 		elif d.kind == "train":
@@ -123,7 +123,7 @@ func height(id: String) -> float: return places[id].d.tall[places[id].look]
 func place_at(from: Vector3, dir: Vector3) -> String:
 	for id in places:
 		var p: Place = places[id]
-		var inv := Transform3D(Basis(Vector3.UP, p.d.ry), Ground.on(p.node.position)).affine_inverse()
+		var inv := Transform3D(Basis(Vector3.UP, p.d.ry), p.node.position + Vector3.UP * Ground.at(p.node.position.x, p.node.position.z)).affine_inverse()
 		if AABB(Vector3(-p.d.w / 2, 0, -p.d.d / 2), Vector3(p.d.w, 5, p.d.d)).intersects_ray(inv * from, inv.basis * dir) != null: return id
 	return ""
 
@@ -189,7 +189,7 @@ func _run_line(p: Place, dt: float) -> void:
 			q.dir = -q.dir
 			s = _front(q, q.t)
 		q.node.visible = q.t >= 0
-		if q.node.visible: q.node.transform = Transform3D(Basis(Vector3.UP, 0.0 if q.dir > 0 else PI), Vector3(q.x, 0.24, line.stop + s * q.dir))
+		if q.node.visible: q.node.transform = Transform3D(Basis(Vector3.UP, 0.0 if q.dir > 0 else PI), Vector3(q.x, 0.24 + Relief.rise(line.x, line.stop), line.stop + s * q.dir))
 		if q.t < -8: continue
 		for c in closed:                              # the barriers go down in time for everybody to get off the track
 			var at: float = (c - line.stop) * q.dir

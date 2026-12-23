@@ -211,9 +211,9 @@ const hubPair = (x, z, ax, az, ry, station, airport) => [
 TRANSIT.paris = hubPair(77, 33, 38, 70, 0.2, ['Gare du Nord', 'Fast trains bring guests from London, Brussels and all over France.'], ['Charles de Gaulle Airport', 'Planes bring guests from all over the world.']);
 TRANSIT.cairo = hubPair(73, 17, -52, 42.6, -0.2, ['Ramses Station', 'Trains bring guests along the Nile, from Alexandria to Aswan.'], ['Cairo International Airport', 'Planes bring guests from all over the world.']);
 TRANSIT.kyoto = hubPair(69.5, 20, -47, 41, -0.15, ['Kyoto Station', 'The bullet train brings guests from Tokyo and Osaka.'], ['Kansai Airport', 'Planes bring guests from all over the world.']);
-/* Bad Gastein: a line through the whole town (line: where it lies, its single track, where the tunnels begin, where trains stop) */
-TRANSIT.gastein = [{ id: 'termini', name: 'Bad Gastein Station', kind: 'train', x: -24, z: 13.5, ry: Math.PI / 2, box: [0, 7.2, 25, 7.8], tall: [3, 6, 6.6, 8, 8.4, 11, 11.6], node: 'termini', glow: '#ffd9a0', costs: [6e3, 8e4, 2e6, 8e7, 4e9, 2e11], text: 'Trains come through the tunnels from all over the Alps.', build: buildBahnhof,
-  line: { x: -22.2, tracks: [0], half: 2.2, portals: [-70, 80], stop: 13.5, cross: [] } },
+/* Bad Gastein: a line along the edge of the mountain, high above the town, out of one tunnel and into the next (line: where it lies, its single track, where the tunnels begin, where trains stop) */
+TRANSIT.gastein = [{ id: 'termini', name: 'Bad Gastein Station', kind: 'train', x: -72, z: -10, ry: Math.PI / 2, box: [0, 7.2, 25, 7.8], tall: [3, 6, 6.6, 8, 8.4, 11, 11.6], node: 'termini', glow: '#ffd9a0', costs: [6e3, 8e4, 2e6, 8e7, 4e9, 2e11], text: 'Trains come through the tunnels from all over the Alps.', build: buildBahnhof,
+  line: { x: -70.2, tracks: [0], half: 2.2, portals: [-30, 10], stop: -10, cross: [] } },
   /* no transport at all, but it works the same way: no income, every star makes the town more attractive */
   { id: 'falls', name: 'Gastein Waterfall', kind: 'falls', x: FALLS.x, z: FALLS.z, ry: FALLS.ry, box: [0, 1.5, 14, 17], back: BACK, tall: [11, 11, 11, 11, 11, 11, 11], node: 'falls', glow: '#8fd8ff', costs: [0, 1500, 4e4, 1.2e6, 5e7, 2.5e9], text: 'It thunders from the mountain right through the middle of town.', build: buildFalls,
     walls: (b) => b.at(0, 0, FALLS.road, FALLS_STREET, () => { for (const e of [-1, 1]) b.box(0, 0.1, e * 3.3, 8.2, 1.2, 0.34, C.white); }) }];

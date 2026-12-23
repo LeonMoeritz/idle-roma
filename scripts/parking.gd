@@ -227,6 +227,6 @@ func _move(g: Guest, w: Track, dt: float, out: bool, stop := INF) -> void:
 	if not out and g.s < 0.8: b = p - Vector3(sin(g.c.ry), 0, cos(g.c.ry)) * 0.8
 	var f := (a - b).normalized()
 	g.c.told = false      # placed from here, not by traffic.gd
-	g.node.transform = Transform3D(Basis.looking_at(-f), p)
+	g.node.transform = Relief.lift(Transform3D(Basis.looking_at(-f), p))
 	g.c.pos = Vector2(p.x, p.z)
 	if out or g.s >= 0.8: g.c.ry = atan2(f.x, f.z)

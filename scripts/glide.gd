@@ -22,8 +22,8 @@ static var dist := 0.0               # of the camera from what it looks at
 const OFF := 150.0                    # from so far away nobody sees whether somebody takes a turn every tenth of a second or every fifth: the way in between stays as smooth
 static var looks_new := 0             # counts how often the camera has moved
 
-static func look(c: Camera3D, s: Vector2) -> void:
-	eye = c.global_transform.affine_inverse()
+static func look(c: Camera3D, s: Vector2, high := 0.0) -> void:    # high = the ground there: a message knows only the flat city
+	eye = c.global_transform.translated(Vector3.DOWN * high).affine_inverse()
 	open = Vector2(s.x / s.y, 1) * c.size / 2 / c.near
 	aside = c.frustum_offset.x / c.near
 	var edge := EDGE + Ground.top      # up a hill

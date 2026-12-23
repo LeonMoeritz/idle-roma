@@ -40,7 +40,7 @@ static func at(x: float, z: float) -> float:
 	return lerpf(lerpf(high[i], high[i + 1], u - int(u)), lerpf(high[i + wide], high[i + wide + 1], u - int(u)), v - int(v))
 
 ## The same spot, on the hills
-static func on(p: Vector3) -> Vector3: return Vector3(p.x, p.y + at(p.x, p.z), p.z)
+static func on(p: Vector3) -> Vector3: return Vector3(p.x, p.y + at(p.x, p.z) + Relief.rise(p.x, p.z), p.z)
 
 ## Godot leaves out what is not in the picture, and knows nothing of the hills: how far up something may be.
 static func room(b: AABB) -> AABB:
@@ -53,8 +53,9 @@ static func tell(n: GeometryInstance3D) -> void:
 	if top > 0 and n.custom_aabb.size == Vector3.ZERO: n.custom_aabb = room(n.get_aabb())
 
 ## Where a line of sight meets the ground
-static func hit(from: Vector3, dir: Vector3) -> Vector3:
-	var y := 1.0
+## (base = how high the mountain of scripts/relief.gd is there)
+static func hit(from: Vector3, dir: Vector3, base := 0.0) -> Vector3:
+	var y := 1.0 + base
 	var p := from + dir * ((y - from.y) / dir.y)
 	if top > 0:
 		for i in 6:
