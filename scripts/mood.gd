@@ -3,7 +3,7 @@ class_name Mood extends Node3D
 ## and snow showers while it is winter outside. Every other city has none of this.
 
 const MIST := [[-1, -52], [-6, -30], [3, -8], [11, 14], [10, 38], [-38, 44], [-66, 8], [-28, -34], [40, 50], [74, 10], [70, -30], [-52, 34]]   # over the river and at the foot of the mountains
-const FLAKES := 650
+const FLAKES := 1200           # about half of them are in the picture, see cell_of in snow.gdshader
 var mist: MultiMeshInstance3D
 var snow: MultiMeshInstance3D
 var gliders: Array[MeshInstance3D] = []
@@ -59,6 +59,7 @@ func setup(mat: Material) -> void:
 	snow = _field("res://shaders/snow.gdshader", FLAKES)
 	for i in FLAKES:
 		snow.multimesh.set_instance_color(i, Color.WHITE)
+		snow.multimesh.set_instance_custom_data(i, Color(rng.randf(), 0, 0, 0))
 		snow.multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3(rng.randf(), rng.randf(), rng.randf())))
 	for i in 3:
 		var g := MeshInstance3D.new()

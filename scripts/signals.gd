@@ -11,7 +11,7 @@ var clock := 0.0
 var spots := {}             # junction -> {phases, from: {street end: phase}, box: the control it belongs to}
 var boxes: Array[Box] = []  # one for each junction, or for two that are too close together for a car to wait in between
 var arm_of := {}            # crossing -> [junction, phase]
-var posts := []             # [junction, phase, state on show, lens positions]
+var posts := []             # [junction, phase, state on show, lens positions, where it stands, the street it is for]
 var lens := MultiMesh.new()
 var glow := MultiMesh.new()
 var check := 0.0
@@ -30,7 +30,7 @@ func setup() -> void:
 			if a.zebra >= 0: arm_of[int(a.zebra)] = [j.node, int(a.phase)]
 			if a.post == null: continue
 			var b := Basis(Vector3.UP, a.post[2])
-			posts.append([j.node, int(a.phase), -1, y.map(func(h): return Relief.up(Vector3(a.post[0], h, a.post[1])) + b.z * 0.17), b])
+			posts.append([j.node, int(a.phase), -1, y.map(func(h): return Relief.up(Vector3(a.post[0], h, a.post[1])) + b.z * 0.17), b, a.from])
 	var ball := SphereMesh.new()
 	ball.radius = 0.16
 	ball.height = 0.32
@@ -155,10 +155,11 @@ const BETWEEN := AMBER + CLEAR + READY
 const LEAST := 5.0          # seconds of green at least
 const WAVE := 5.0           # metres per second: the speed the green waves run at
 
-## stages: what has green together, one after the other, each {junction: phase}. Two junctions with no room to wait in between are
-## one with a single control, as in a real city: in each of their stages the bit of street in between has green on the way through.
+## stages: what has green together, one after the other: [junction, phase], ... Two junctions with no room to wait in between are
+## one with a single control, as in a real city: in each of their stages the bit of street in between has green on the way through,
+## and whoever would drive towards it has red as long as the second light is red.
 class Box:
-	var stages: Array[Dictionary] = []
+	var stages: Array[Array] = []
 	var at := 0              # the stage now, the one before and the one to come
 	var was := 0
 	var next := 0
@@ -168,9 +169,9 @@ class Box:
 	var begin: Array[float] = []       # the green of each stage in the cycle
 	var end: Array[float] = []
 	var shift := 0.0         # when the cycle starts here
-	func has(i: int, node: String, phase: int) -> bool: return stages[i].get(node, -1) == phase
+	func has(i: int, node: String, phase: int) -> bool: return [node, phase] in stages[i]
 	## What gets green with this stage that does not have it now?
-	func news(i: int) -> Array: return stages[i].keys().filter(func(n): return stages[at][n] != stages[i][n])
+	func news(i: int) -> Array: return stages[i].filter(func(e): return not e in stages[at])
 	## When does this phase have its green in the cycle? (the main road always in the first stage)
 	func green(node: String, phase: int) -> Array:
 		for i in stages.size(): if has(i, node, phase): return [begin[i], end[i]]
@@ -189,15 +190,14 @@ func _decide(q: Box, dt: float) -> void:
 	if q.t < LEAST: return
 	# who asks for another stage? A car is seen a moment before it gets to the line, so that it need not stop if nobody else comes.
 	var next := -1
-	var button: Dictionary = q.stages[q.at]
-	button = button.keys().filter(func(n): return traffic.people_wait(n, button[n])).reduce(func(all, n): all[n] = true; return all, {})
+	var button := q.stages[q.at].filter(func(e): return traffic.people_wait(e[0], e[1]))      # what people wait for to turn red
 	for i in range(1, q.stages.size()):      # whoever has had red for longest comes first
 		var p: int = (q.at + i) % q.stages.size()
 		if next >= 0 and q.since[p] >= q.since[next]: continue
-		if q.news(p).any(func(n): return button.has(n) or traffic.queue(n, q.stages[p][n], ASK)): next = p
+		if button.any(func(e): return not e in q.stages[p]) or q.news(p).any(func(e): return traffic.queue(e[0], e[1], ASK)): next = p
 	# a short street that is full comes before them, or the junction before it gets stuck, but nobody misses a whole round for it
 	for p in q.stages.size():
-		if p != q.at and (next < 0 or p == next or clock - q.since[next] < CYCLE * 0.5) and q.news(p).any(func(n): return traffic.spills(n, q.stages[p][n])) and not _any(q, q.at, traffic.spills):
+		if p != q.at and (next < 0 or p == next or clock - q.since[next] < CYCLE * 0.5) and q.news(p).any(func(e): return traffic.spills(e[0], e[1])) and not _any(q, q.at, traffic.spills):
 			_change(q, p)
 			return
 	var used := _any(q, q.at, traffic.queue.bind(COMING if q.at == 0 else GAP))
@@ -211,7 +211,7 @@ func _decide(q: Box, dt: float) -> void:
 	_change(q, next)
 
 func _any(q: Box, stage: int, asks: Callable) -> bool:
-	for n: String in q.stages[stage]: if asks.call(n, q.stages[stage][n]): return true
+	for e in q.stages[stage]: if asks.call(e[0], e[1]): return true
 	return false
 
 func _change(q: Box, to: int) -> void:
@@ -233,11 +233,13 @@ func watch(t: Traffic) -> void:
 			arms = arms if arms else t.roads.arms.get(s.pair)
 			var here: int = s.from[s.pair]      # the way through
 			var there: int = o.from[node]
-			q.stages.append({node: here, s.pair: there})
-			for p in int(o.phases): if p != there: q.stages.append({node: here, s.pair: p})
-			for p in int(s.phases): if p != here: q.stages.append({node: p, s.pair: there})
+			var to_there := _towards(node, s.pair)
+			var to_here := _towards(s.pair, node)
+			q.stages.append([[node, here], [s.pair, there]] + to_there + to_here)
+			for p in int(o.phases): if p != there: q.stages.append([[node, here], [s.pair, p]])
+			for p in int(s.phases): if p != here: q.stages.append([[node, p], [s.pair, there]])
 			o.box = q
-		else: for i in int(s.phases): q.stages.append({node: (main + i) % int(s.phases)})
+		else: for i in int(s.phases): q.stages.append([[node, (main + i) % int(s.phases)]])
 		s.box = q
 		boxes.append(q)
 		var n := q.stages.size()
@@ -251,6 +253,17 @@ func watch(t: Traffic) -> void:
 			at += BETWEEN
 			q.since.append(clock)
 	_plan_waves()
+
+## Streets that lead to one junction of a pair from outside and have green together with the bit of street in between get a phase of
+## their own: they may only go when the other junction lets them through as well. (People at them still go by the old one, or they
+## would step in front of cars that come through from the other side.)
+func _towards(node: String, pair: String) -> Array:
+	var s: Dictionary = spots[node]
+	var outer: Array = s.from.keys().filter(func(a): return a != pair and s.from[a] == s.from[pair])
+	if outer.is_empty(): return []
+	for a in outer: s.from[a] = int(s.phases)
+	for p in posts: if p[0] == node and p[5] in outer: p[1] = int(s.phases)
+	return [[node, int(s.phases)]]
 
 ## When the cycle of each junction starts: so that as many cars as possible find green on the next light of a main road, too.
 func _plan_waves() -> void:
@@ -269,7 +282,7 @@ func _plan_waves() -> void:
 				if not spots.has(node): continue
 				var q: Box = spots[node].box
 				if not q in order: order.append(q)
-				var main: int = q.stages[0][node]
+				var main: int = q.stages[0].filter(func(e): return e[0] == node)[0][1]
 				var green := q.green(node, spots[node].from.get(way[i - 1], main) if i else main)
 				if last and last != q:
 					var time := far / WAVE

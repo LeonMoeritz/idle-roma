@@ -91,13 +91,13 @@ func _ready() -> void:
 		var pic := UiKit.icon("cash", 28)
 		var r := UiKit.row(4, [pic, l])
 		r.visible = false
-		labels.add_child(r)
+		_afloat(r)
 		floats.append({"node": r, "label": l, "pic": pic, "t": 9.0, "at": Vector3.ZERO})
 	for i in 2:
 		var l := UiKit.label("", 14)
 		var b := UiKit.panel(Color.WHITE, 12, 11, 5, [l])
 		b.visible = false
-		labels.add_child(b)
+		_afloat(b)
 		bubbles.append({"node": b, "label": l, "next": 5.0 + i * 12, "p": null})
 	for id in Game.sites: _make_tag(id)
 	for t in Game.data.get("transit", []): _make_hub(t)
@@ -458,7 +458,7 @@ func _make_tag(id: String) -> void:
 	b.pressed.connect(func(): tap_site(id))
 	var p := UiKit.panel(UiKit.NIGHT, 17, 8, 4, [UiKit.column(0, [r, line])])
 	p.add_child(b)
-	labels.add_child(p)
+	_afloat(p)
 	tags[id] = {"node": p, "pie": pie, "who": who, "n": n, "up": up, "stars": stars, "line": line, "state": ""}
 
 ## The labels of the station and the airport: what it is, then its price or its stars.
@@ -479,7 +479,7 @@ func _make_hub(t: Dictionary) -> void:
 	b.pressed.connect(func(): open_transit(t.id))
 	var p := UiKit.panel(UiKit.NIGHT, 17, 8, 4, [UiKit.column(0, [top, line])])
 	p.add_child(b)
-	labels.add_child(p)
+	_afloat(p)
 	hubs[t.id] = {"node": p, "lock": lock, "n": n, "up": up, "stars": stars, "line": line, "state": "", "d": t}
 
 func _refresh_hub(id: String) -> void:
@@ -539,7 +539,7 @@ func _tap_label(p: PanelContainer, action: Callable) -> PanelContainer:
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(action)
 	p.add_child(b)
-	labels.add_child(p)
+	_afloat(p)
 	p.visible = false
 	return p
 
@@ -599,7 +599,15 @@ func open_transit(id: String) -> void:
 	main.camera.focus_transit(id)
 	show_panel("projects")
 
-func _put(node: Control, at: Vector3, anchor: Vector2) -> bool:
+## Hangs a label over the city. Godot puts controls on whole pixels of the layout, and one of those is up to three on a phone:
+## what follows somebody who walks would jerk along. So each has a holder that takes the rest.
+func _afloat(node: Control) -> void:
+	var holder := Node2D.new()
+	holder.add_child(node)
+	labels.add_child(holder)
+
+## smooth: for what moves by itself; everything else stays on the pixels of the screen, so that its letters are sharp.
+func _put(node: Control, at: Vector3, anchor: Vector2, smooth := false) -> bool:
 	at = Relief.up(at)
 	var ok: bool = not main.camera.eye.is_position_behind(at)
 	var p: Vector2 = main.camera.eye.unproject_position(at)
@@ -607,7 +615,10 @@ func _put(node: Control, at: Vector3, anchor: Vector2) -> bool:
 	ok = ok and p.x > -80 and p.x < s.x + 80 and p.y > -40 and p.y < s.y + 60
 	node.visible = ok
 	node.reset_size()
-	node.position = (p - node.size * anchor).round()
+	p -= node.size * anchor
+	if not smooth: p = (p * dots).round() / dots
+	node.position = p.round()
+	node.get_parent().position = p - p.round()
 	return ok
 
 ## No label half hidden behind the top bar.
@@ -629,6 +640,7 @@ func update(dt: float) -> void:
 		rounds += 1
 		refresh(rounds % 5 == 0)
 		tidy = true
+	dots = get_window().content_scale_factor
 	if main.camera.moved or tidy: _place_labels()
 	tidy = false
 	for f in floats:
@@ -636,7 +648,7 @@ func update(dt: float) -> void:
 		if f.t > 1.3:
 			f.node.visible = false
 			continue
-		_put(f.node, f.at + Vector3.UP * f.t * 2.2, Vector2(0.5, 0.5))
+		_put(f.node, f.at + Vector3.UP * f.t * 2.2, Vector2(0.5, 0.5), true)
 		f.node.visible = f.node.visible and labels.modulate.a > 0
 		f.node.modulate.a = (1.3 - f.t) / 0.4 if f.t > 0.9 else 1.0
 	_talk(dt)
@@ -644,6 +656,7 @@ func update(dt: float) -> void:
 	_teach(dt)
 	_draw_board()
 
+var dots := 1.0      # pixels of the screen for one of the layout
 var tidy := true     # do the labels have to be put in their places again?
 func _place_labels() -> void:
 	for id in tags:
@@ -687,7 +700,7 @@ func _talk(dt: float) -> void:
 			b.next = 3.2
 			var lines: Array = Texts.bubble_lines("roses" if b.p.state == "guide" and Economy.sells(b.p.place.id) else "guides" if b.p.state == "guide" else "queue" if b.p.state == "queue" else "tourists")
 			b.label.text = lines.pick_random()
-		if b.p: _put(b.node, b.p.pos + Vector3.UP * 1.75 * b.p.size, Vector2(0.5, 1.3))
+		if b.p: _put(b.node, main.people.seen_at(b.p, main.clock) + Vector3.UP * 1.75 * b.p.size, Vector2(0.5, 1.3), true)
 
 ## Somebody in the street was tapped: who are they?
 func ask(p: People.Person) -> void:
