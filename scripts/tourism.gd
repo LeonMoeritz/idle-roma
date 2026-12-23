@@ -65,6 +65,20 @@ class Spot:
 	var selling := false
 	var booked := 0                  # places for the rest of a group whose first ones are here
 	var income := Meter.new()
+	var visits := Counter.new()
+
+## Visitors per minute, counted over the last SPAN seconds. Until so much time has passed it is worked out from what there is.
+class Counter:
+	const SPAN := 60
+	const LEAST := 10                # so the very first visitor does not count as a crowd
+	var now := 0                     # in the second that is running
+	var _last: Array[int] = []       # in each of the last seconds
+	func second() -> void:
+		_last.append(now)
+		if _last.size() > SPAN: _last.pop_front()
+		now = 0
+	func per_minute() -> int:
+		return roundi(_last.reduce(func(a, b): return a + b, 0) * 60.0 / maxi(LEAST, _last.size()))
 
 ## Income per second as the labels show it. Tickets are few and dear, so even the average of the last SPAN seconds jumps
 ## with every one that is sold or drops out. It is averaged over SPAN seconds once more, and changes once a second.
@@ -221,6 +235,7 @@ func in_city() -> int: return all.size()
 func inside(id: String) -> int: return spots[id].inside.size() if spots.has(id) else 0
 func queue_len(id: String) -> int: return spots[id].queue.size() if spots.has(id) else 0
 func site_rate(id: String) -> float: return spots[id].income.shown if spots.has(id) else 0.0
+func visitors_per_minute(id: String) -> int: return spots[id].visits.per_minute() if spots.has(id) else 0
 
 func wait_of(id: String) -> float:
 	if not spots.has(id) or not Economy.has_queue(id): return 0.0
@@ -271,7 +286,9 @@ func _step(dt: float) -> void:
 	if _second >= 1.0:
 		_second -= 1.0
 		income.second()
-		for id in spots: spots[id].income.second()
+		for id in spots:
+			spots[id].income.second()
+			spots[id].visits.second()
 	var st := stats()
 	st.peak = maxi(int(st.peak), all.size())
 	_bucket += dt
@@ -594,6 +611,7 @@ func _pay(t: Tourist, id: String) -> void:
 	st.income[id] = float(st.income.get(id, 0.0)) + c
 	st.total_visits = int(st.total_visits) + 1
 	spots[id].income.earned += c
+	spots[id].visits.now += 1
 	_earned += c
 	Economy.take(id, c)
 
