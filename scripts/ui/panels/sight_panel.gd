@@ -34,7 +34,7 @@ func _upgrade() -> Control:
 
 func _collect() -> Control:
 	w.potn = label("", 13, SOFT)
-	w.collect = press(row(8, [icon("cash", 30), wide(column(-3, [label(Game.t("Collect the coins"), 17, BROWN, HEAD), w.potn])), cash(w, "pot", 20, BROWN)]), 52, GOLD, GOLD2, func(): Economy.collect(ui.land))
+	w.collect = press(row(8, [icon("coin", 30), wide(column(-3, [label(Game.t("Collect the coins"), 17, BROWN, HEAD), w.potn])), cash(w, "pot", 20, BROWN)]), 52, GOLD, GOLD2, func(): Economy.collect(ui.land))
 	return w.collect
 
 ## The way to the next star, and those it has.
