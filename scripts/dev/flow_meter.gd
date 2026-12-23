@@ -218,7 +218,8 @@ func _look_at_junction(c: Traffic.Car, dt: float) -> void:
 		if by != "" or o == c or o.segs.is_empty() or o.pos == Vector2.INF: continue
 		var os := o.segs[o.si]
 		var its: Traffic.Way = os if os.node == nx.node else t.next(o) if os.node == "" else null
-		if os == nx.to and o.d - o.half < c.half * 2 + 0.9 and o.v < 1.5: by = "street full"
+		# (§ 11.1: whoever does not fit in behind the junction waits, also while the last one in there still rolls)
+		if os == nx.to and o.d - o.half < c.half * 2 + 0.9: by = "street full" if o.v < 1.5 else "street full, but it moves"
 		elif its and its.node == nx.node and (its == nx or nx.clash.has(its.i) or its.from == s and os == its and o.d - o.half < 2.4) and (os == its or os.length - o.d - o.half < 4.0 and o.v > 0.3): by = "car" if o.v > 0.3 else "car that stands in the junction"
 		elif its and its.node == nx.node and nx.first.has(its) and t.signals.open(nx.node, os.a) and os.length - o.d - o.half < 2.0: by = "right of way of a car that stands"
 	if by != "":

@@ -1077,6 +1077,7 @@ func may_enter(c: Car, t: Way) -> bool:
 func _is_past(o: Car, w: Way, d: float) -> bool:
 	if d == INF: return false
 	var s := o.segs[o.si]
+	if smart and s != w and s != w.to and next(o, -2) == w: return w.length + w.to.length + o.d - o.half > d + 0.2      # in the next junction already
 	return (o.d if s == w else w.length + o.d if s == w.to else -9.0) - o.half > d + 0.2
 
 ## Is this car, at the end of a street or on its way there, sure to leave it, because the next junction is already its own?
@@ -1544,8 +1545,10 @@ func _drive(c: Car, t: float, dt: float) -> void:
 		c.si = (c.si + 1) % c.segs.size() if c.loop else c.si + 1
 		cur = c.segs[c.si]
 		cur.cars.append(c)
-	if not c.held.is_empty() and cur.node == "" and c.d > c.half + 0.2:
-		var keep := [next(c), next(c, 3)]
+	# (a street may be shorter than the car: it has left the junction before it even if its front is in the next one)
+	var before := next(c, -1) if smart and cur.node != "" and c.held.size() > 1 else null
+	if not c.held.is_empty() and (cur.node == "" and c.d > c.half + 0.2 or before != null and before.length + c.d > c.half + 0.2):
+		var keep := [next(c), next(c, 3)] if cur.node == "" else [cur, next(c, 2), next(c, 4)]
 		for j in range(c.held.size() - 1, -1, -1):
 			var h: Array = holds[c.held[j]]
 			var mine := false
