@@ -17,6 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NET = 3.0             # metres from knot to knot; the ground is cut along this net (tools/town_ground.py)
 STEEP = 0.12          # how much a street goes up, to the east and to the south; at an angle it is a little more
 WILD = 0.24           # and the ground between the streets
+HUMP, BROAD = 1.0, 7.7  # how much a bridge goes up, and how far to each side of its middle
 ROUND = 66.0          # metres around the town that belong to it
 areas = lambda g: [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > 1e-4]
 soft = lambda t: (t := np.clip(t, 0, 1)) * t * (3 - 2 * t)
@@ -51,6 +52,10 @@ class Hills:
             h[fixed] = 0.0
             if np.abs(h - was).max() < 0.0005: break
         k = np.pad(h, 1, 'edge'); smooth = h * 0.5 + 0.5 * (k[:-2, 1:-1] + k[2:, 1:-1] + k[1:-1, :-2] + k[1:-1, 2:]) / 4; still = fixed | np.logical_or.reduce(inside); h = np.where(still, h, smooth); h[np.abs(h) < 0.004] = 0
+        for e in T['edges']:       # a bridge goes up to its middle, so there is air between its arches and the water
+            if not e['bridge'] or rv.get('y', -0.85) > -1: continue
+            a, b = np.array(e['pts'][0][:2]), np.array(e['pts'][-1][:2]); c = (a + b) / 2; u = (b - a) / np.linalg.norm(b - a); s, v = (X - c[0]) * u[0] + (Z - c[1]) * u[1], (Z - c[1]) * u[0] - (X - c[0]) * u[1]; long = rv['half'] + 4.2
+            h = np.where((np.abs(s) < long) & (np.abs(v) < BROAD), h + HUMP * np.cos(np.clip(s / long, -1, 1) * math.pi / 2) ** 2, h)
         self.h = h; self.worst = max(float((np.abs(np.diff(self.at(e[:, 0], e[:, 1]))) / np.maximum(np.hypot(*np.diff(e, axis=0).T), 1e-6)).max(initial=0)) for e in ways if len(e) > 1); self.dx, self.dz = np.gradient(h, NET, axis=1), np.gradient(h, NET, axis=0)
     def at(self, x, z):
         """How high the ground is there, as the graphics card works it out: straight between the knots"""

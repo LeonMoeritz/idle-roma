@@ -238,8 +238,17 @@ for j in range(4, H - 4, 2):
 busy = lambda x, z: len(ways.query_ball_point((x, z), 7))
 open_.sort(key=lambda q: -busy(q[1], q[2]))
 # musicians, and those who stop to listen in two half circles in front of them
+# what stands at the stations and the car park is taller and wider than what the map of the pavement knows
+big = []
+for q in D['transit']:
+    f = f'{ROOT}/../tools/raw/{city}/{q["id"]}_5.bin'
+    if os.path.exists(f):
+        v = np.fromfile(f, np.float32)[1:].reshape(-1, 3, 9)[:, :, :3]; v = v[(v[:, :, 1].min(1) < 2) & (v[:, :, 1].max(1) > .25)]; big += [v[:, a, [0, 2]] * (1 - t) + v[:, (a + 1) % 3][:, [0, 2]] * t for a in range(3) for t in (0, .25, .5, .75)]
+big = cKDTree(np.concatenate(big)) if big else None
+beside = lambda x, z, r: big is not None and big.query((x, z))[0] < r
 stages = []
 for w, x, z, a in open_:
+    if beside(x, z, 1.8): continue
     if len(stages) >= 4 or any(math.hypot(x - q[0], z - q[1]) < 30 for q in stages) or not 1.6 < w < 5: continue
     if keep.query((x, z))[0] < 2.2 or taken(x, z, 1.6) or crossed(x, z, 2.5): continue
     best = []
@@ -262,7 +271,7 @@ for j in range(4, H - 4):
     for i in range(4, W - 4):
         x, z = X0 + (i + .5) * S, Z0 + (j + .5) * S; w, q = ways.query((x, z))
         if not 1.7 < w < 5 or room(x, z) < .5 or keep.query((x, z))[0] < 2.6 or crossed(x, z, 2.5) or roads.query((x, z))[0] < 3.6: continue
-        if any(math.hypot(x - q_[1], z - q_[2]) < 26 for q_ in stalls) or any(math.hypot(x - q_[0], z - q_[1]) < 5 for q_ in stages) or taken(x, z, 2.2): continue
+        if beside(x, z, 1.8) or any(math.hypot(x - q_[1], z - q_[2]) < 26 for q_ in stalls) or any(math.hypot(x - q_[0], z - q_[1]) < 5 for q_ in stages) or taken(x, z, 2.2): continue
         a = math.atan2(walked[q][0] - x, walked[q][1] - z); fx, fz = math.sin(a), math.cos(a)
         at = lambda r, f: (x + fz * r + fx * f, z - fx * r + fz * f)                  # so far to the right, so far to the front
         if any(room(*at(r, f)) < .2 for r in (-1, -.5, 0, .5, 1) for f in (-.85, -.4, 0, .5)): continue

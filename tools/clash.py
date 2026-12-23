@@ -41,3 +41,44 @@ for i, (x, z, v) in enumerate(homes):
 print(city, len(homes), 'houses;', len(bad), 'things in houses,', sum(n > 40 for n in pair.values()), 'pairs of houses in each other')
 for k, v in sorted(bad.items(), key=lambda q: -q[1][0])[:25]: print('  ', k, 'cells', v[0], 'house', v[1:])
 for (a, b), n in sorted(pair.items(), key=lambda q: -q[1])[:8]: print('   houses', [round(float(q)) for q in homes[a][:2]], [round(float(q)) for q in homes[b][:2]], 'cells', n)
+# ---- the attractions, stations and the waterside: nothing else may stand in them (what only touches shares a few cells at most) ----
+tall = np.where(~flat & (T[:, :, 1].max(1) > 0.4))[0]; label = np.array(names, dtype=object)
+own = lambda n: n.split('_')[0]; proud = sorted({own(n) for n in names if n.endswith('_5')}); found = []
+for p in proud:
+    mine = np.array([n == p + '_5' for n in names])[who]; m = np.where(mine & (T[:, :, 1].max(1) > 0.4))[0]
+    if not len(m): continue
+    a, b = T[m].reshape(-1, 3).min(0), T[m].reshape(-1, 3).max(0); mc = {c for c in map(tuple, cells(T[m])) if c[1] >= 2}
+    s = tall[(~mine[tall]) & (lo[tall] < b).all(1) & (hi[tall] > a).all(1)]
+    s = s[np.array([own(names[w]) != p for w in who[s]], bool)] if len(s) else s
+    for w in np.unique(who[s]):
+        hit = np.array([c for c in map(tuple, cells(T[s[who[s] == w]])) if c in mc])
+        while len(hit) > 3:                                    # one model may hold many things: heap by heap
+            near = np.abs(hit - hit[0]).max(1) < 25; q = hit[near]; hit = hit[~near]
+            if len(q) > 3: found.append((len(q), p, names[w], *(round(float(v) * C, 1) for v in q.mean(0))))
+print(city, 'attractions:', len(found), 'places where something stands in them')
+for q in sorted(found, reverse=True)[:30]: print('  ', q[1], 'and', q[2], 'at', q[3:], 'cells', q[0])
+# ---- seen from above: the outlines of what stands about, thing by thing; roofs, parasols and the room inside a waiting line count too ----
+import json, os
+import shapely
+from shapely.geometry import MultiPoint, Point
+from shapely.ops import unary_union
+def outlines(t, wide):
+    """what hangs together is one thing; wide = what is between its parts belongs to it"""
+    p = shapely.make_valid(shapely.linestrings(np.concatenate([t[:, :, (0, 2)], t[:, :1, (0, 2)]], 1))); g = unary_union(shapely.buffer(p, 0.04 + wide, quad_segs=2)); return [q.buffer(-0.04 - wide) for q in getattr(g, 'geoms', [g])]
+heads = [n for n in sorted(set(names)) if not n.startswith(('static', 'tree', 'plots')) and n != 'signals']; things = []
+for n in heads:
+    for w in np.where(label == n)[0]:
+        t = T[(who == w) & ~flat & (T[:, :, 1].max(1) > 0.3)]
+        if len(t): things += [(n, q) for q in outlines(t, 0.62 if '_line' in n or '_fast' in n else 0.0) if q.area > 0.01]
+data = os.path.join(raw, '../../../data', city + '_streets.json'); L = (json.load(open(data)) if os.path.exists(data) else {}).get('life') or {}
+for k, r in (('stages', 0.6), ('stalls', 1.0)): things += [(k, Point(q[0], q[1]).buffer(r)) for q in L.get(k, []) if isinstance(q, list)]
+for q in L.get('seats', []): things += [('bench', Point(q['at'][0], q['at'][1]).buffer(0.5))] if isinstance(q, dict) and 'at' in q else []
+tree = shapely.STRtree([q for _, q in things]); seen = []; NEAR = 0.25
+small = lambda n: n in ('lights', 'lamps', 'alley', 'signals')
+for i, (n, q) in enumerate(things):
+    for j in tree.query(q.buffer(NEAR), 'intersects'):
+        m, o = things[j]
+        if j <= i or own(n) == own(m) and n != 'alley' and n != 'lights' or small(n) and small(m) and q.distance(o) > 0: continue
+        a = q.intersection(o); c = (a if a.area else o).centroid; seen.append((round(a.area, 2), round(q.distance(o), 2), n, m, round(c.x, 1), round(c.y, 1)))
+print(city, len(things), 'things,', len(seen), f'overlap or stand closer than {NEAR} m, seen from above (area, gap)')
+for s in sorted(seen, reverse=True)[:70]: print('  ', *s)

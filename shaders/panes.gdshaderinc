@@ -136,35 +136,10 @@ vec3 painted(vec3 c, vec3 wn, vec3 eye, float px, float id, out float glass, out
 		float n = max(1.0, floor(h.x * 2.0 / 0.9 + 0.5)), w = h.x * 2.0 / n, x = every(p.x + h.x, w), k = abs(fract((p.x + h.x) / w) - 0.5) * w * 2.0;
 		return mix(vec3(0.82, 0.77, 0.66), c, max(max(rule(x, 0.055, px), rule(q.y - h.y + 0.05, 0.055, px)), rule((k / w - (p.y + h.y) / (2.0 * h.y)) * 0.6 * w, 0.04, px)));
 	}
-	// ---- the ground (tools/town_ground.py): small differences of shade, never lines, which look like shadows from far away ----
-	if (kind == 15) {       // setts laid in fans
-		vec2 g = at.xz, cell = vec2(1.3, 0.65);
-		float row = floor(g.y / cell.y), r_ = 9.0, n = 0.0;
-		vec2 q0 = vec2(every(g.x + 0.65 * mod(row, 2.0), cell.x), g.y - row * cell.y);
-		// the fan this place belongs to: the one of its own row, or the one before, which reaches over it
-		if (length(q0) > 0.65) { row += 1.0; q0 = vec2(every(g.x + 0.65 * mod(row, 2.0), cell.x), g.y - row * cell.y); }
-		r_ = length(q0);
-		float ring = floor(r_ / 0.13), turn = floor(atan(q0.x, abs(q0.y) + 0.001) * (ring + 0.5) + 0.5);
-		n = hash1(vec2(ring * 7.0 + row, turn + floor(g.x / cell.x) * 3.0));
-		float fine = seen_by(0.13, px), wide_ = seen_by(1.3, px);
-		return c * (1.0 + (n - 0.5) * 0.17 * fine + (r_ / 0.65 - 0.5) * 0.07 * wide_ - 0.13 * fine * smoothstep(0.32, 0.5, abs(fract(r_ / 0.13) - 0.5)));
+	// ---- the ground (tools/town_ground.py): facets like those of the water, and what years of wheels, feet and rain have left on them ----
+	if (kind == 21 && g_floor_box.z > 0.0) {
+		vec2 worn = texture(g_floor, (at.xz - g_floor_box.xy) * g_floor_box.zw).rg;
+		c = mix(c, vec3(0.13, 0.19, 0.055), 0.55 * worn.g) * worn.r * 1.25;
 	}
-	if (kind == 16) {       // slabs of the pavement, laid along the kerb
-		float row = step(0.0, p.y), x = p.x / 0.6 + 0.5 * row, n = hash1(vec2(floor(x) + floor(at.x * 0.31) * 5.0, row + floor(at.z * 0.31))), see = seen_by(0.45, px);
-		float joint = max(rule((fract(x + 0.5) - 0.5) * 0.6, 0.014, px), rule(p.y, 0.014, px));
-		return c * (1.0 + (n - 0.5) * 0.17 * see + (hash1(floor(at.xz / 2.7)) - 0.5) * 0.05) * (1.0 - 0.17 * joint * see);
-	}
-	if (kind == 17) {       // large square slabs, light and dark by chance
-		vec2 k = at.xz / 0.8, f = abs(fract(k) - 0.5);
-		float n = hash1(floor(k)), see = seen_by(0.8, px);
-		return c * (1.0 + (n - 0.5) * 0.17 * see + (hash1(floor(at.xz / 2.4)) - 0.5) * 0.06) * (1.0 - 0.13 * see * smoothstep(0.5 - 0.02 - px, 0.5, max(f.x, f.y)));
-	}
-	if (kind == 18) return c * (1.0 + (hash1(floor(at.xz / 0.09)) - 0.5) * 0.2 * seen_by(0.09, px) + 0.05 * sin(at.x * 0.7 + 1.7 * sin(at.z * 0.45)) * sin(at.z * 0.8 + 1.3 * sin(at.x * 0.5)));       // gravel
-	if (kind == 19) {       // a lawn: mown in lanes, with tufts
-		vec2 g = at.xz;
-		float lane_ = smoothstep(-0.25, 0.25, sin((g.x + 0.35 * g.y) * 2.1)), n = hash1(floor(g / 0.16 + 0.5 * sin(g.yx * 3.0)));
-		return c * (0.95 + 0.09 * lane_ + (n - 0.5) * 0.18 * seen_by(0.16, px));
-	}
-	if (kind == 20) return c * (1.0 + (hash1(floor(at.xz / 0.11)) - 0.5) * 0.09 * seen_by(0.11, px));        // asphalt
 	return c;
 }

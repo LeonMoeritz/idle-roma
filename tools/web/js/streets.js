@@ -3,7 +3,7 @@
 
 /* Half widths: edge of the pavement, kerb, edge of the carriageway; off = middle of a lane. */
 const ROAD = { walk: 3, kerb: 2.1, lane: 1.92, off: 0.95 };
-const WATER_Y = -0.85;
+let WATER_Y = -0.85;      // `level` of a river in the plan of its city
 
 /* The plan in use. The town is a rounded blob (superellipse) cut by a winding river. */
 let MAP, RIVER, RIVER_HALF, BRIDGES, NODES, STREETS, ENTRANCES, BUS_ROUTE, RINGS, PIAZZA, TAILS, Streets;
@@ -26,7 +26,7 @@ function riverPoints(r, zs) {
 
 /* p: { map?, river, bridges, piazza, rings, nodes, streets, entrances, bus } */
 function usePlan(p) {
-  MAP = p.map || { x: 2, z: 0, a: 78, b: 66, p: 2.8 }; RIVER = p.river; RIVER_HALF = p.river.half; BRIDGES = p.bridges; PIAZZA = p.piazza; RINGS = p.rings || []; NODES = Object.assign({}, p.nodes); STREETS = p.streets.slice(); ENTRANCES = p.entrances; BUS_ROUTE = p.bus; TAILS = []; STREAM = p.stream || null; MOUTH = p.mouth || null;
+  MAP = p.map || { x: 2, z: 0, a: 78, b: 66, p: 2.8 }; RIVER = p.river; RIVER_HALF = p.river.half; WATER_Y = p.river.level ?? -0.85; BRIDGES = p.bridges; PIAZZA = p.piazza; RINGS = p.rings || []; NODES = Object.assign({}, p.nodes); STREETS = p.streets.slice(); ENTRANCES = p.entrances; BUS_ROUTE = p.bus; TAILS = []; STREAM = p.stream || null; MOUTH = p.mouth || null;
   /* country roads */
   for (const id of Object.keys(p.nodes)) if (id.startsWith('gate')) {
     const s = p.streets.find((q) => q.pts[0] === id || q.pts.at(-1) === id), n = s.pts[0] === id ? s.pts[1] : s.pts.at(-2), from = typeof n === 'string' ? NODES[n] : n, g = NODES[id];

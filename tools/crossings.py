@@ -338,11 +338,32 @@ stripes = []
 for c in chosen:
     u = (xs - c['at'][0]) * c['dir'][0] + (zs - c['at'][1]) * c['dir'][1]; v = (xs - c['at'][0]) * c['along'][0] + (zs - c['at'][1]) * c['along'][1]
     stripes.append(runs((np.abs(u) < c['half'] + .05) & (np.abs(v) < HALF) & ~walk))
+def bars(c):
+    """The white stripes, cut off where the carriageway ends: [how far across, from, to] along the street; and where the kerb is on both sides"""
+    f = os.path.join(ROOT, '..', 'tools', 'raw', city, 'shapes.json')
+    if not os.path.exists(f): return {}
+    import shapely
+    from shapely.geometry import LineString
+    global tar_
+    if 'tar_' not in globals(): tar_ = shapely.from_wkt(json.load(open(f))['tar'])
+    p = lambda u, v: tuple(c['at'] + c['dir'] * u + c['along'] * v)
+    def span(a, b, g): q = LineString([a, b]).intersection(g); return max((r for r in getattr(q, 'geoms', [q]) if r.length), key=lambda r: r.length, default=None)
+    q = span(p(-9, 0), p(9, 0), tar_)
+    if q is None: return {}
+    e = sorted(float((np.array(w) - c['at']) @ c['dir']) for w in q.coords); inner = tar_.buffer(-0.1); n = max(2, int((e[1] - e[0] - 0.1) / 0.84)); out = []
+    for k in range(n):
+        u = (e[0] + e[1]) / 2 + (k - (n - 1) / 2) * 0.84; ends = []
+        for o in (-0.22, 0.0, 0.22):
+            w = span(p(u + o, -0.95), p(u + o, 0.95), inner)
+            if w is None: break
+            ends.append(sorted(float((np.array(x) - c['at']) @ c['along']) for x in w.coords))
+        if len(ends) == 3 and (b := min(x[1] for x in ends)) - (a := max(x[0] for x in ends)) > 0.7: out.append([round(u, 2), round(a, 2), round(b, 2)])
+    return {'bars': out, 'kerb': [round(e[0], 2), round(e[1], 2)]}
 off = raw[:W * H].reshape(H, W).copy()
 bare = [round(float(x), 2) for i in range(1, int(zeb.max()) + 1) if (zeb == i).any() for x in (X0 + (np.nonzero(zeb == i)[1].mean() + .5) * S, Z0 + (np.nonzero(zeb == i)[0].mean() + .5) * S)]
 out = {'before': D['traffic']['zebras'], 'cells': runs(((off > 0) & ~walk) | (zeb > 0)), 'stripes': stripes, 'bare': bare, 'paved': runs(paved),
        'crossings': [{'x': round(float(c['at'][0]), 3), 'z': round(float(c['at'][1]), 3), 'dx': round(float(c['dir'][0]), 4), 'dz': round(float(c['dir'][1]), 4), 'half': round(float(c['half']), 2),
-                      'node': c['node'], 'arm': c['arm'], 'lit': c['node'] in lights} for c in chosen],
+                      'node': c['node'], 'arm': c['arm'], 'lit': c['node'] in lights, **bars(c)} for c in chosen],
        'traffic': {'paths': fresh, 'deg': deg, 'zebras': len(chosen), 'counts': D['traffic']['counts']}, 'signals': signals, 'bus': stops, 'transit': transit}
 json.dump(out, open(f'{ROOT}/{city}_streets.json', 'w'), separators=(',', ':'))
 

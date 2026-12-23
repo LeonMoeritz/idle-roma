@@ -127,6 +127,8 @@ const float CLOUD = 0.65;            // no cloud takes more of the sun, see clou
 float glow_now(float g, float night) { return g > 0.0 ? g * mix(1.0, g < 0.195 ? 0.3 : g < 0.3 ? 3.0 : 1.5, night) : g < -1.0005 ? (-g - 1.0) * night : 0.0; }
 uint pack(vec3 v) { uvec3 q = uvec3(clamp(v, vec3(0.0), vec3(1.0)) * 1023.0 + 0.5); return q.r | (q.g << 10u) | (q.b << 20u); }
 vec3 unpack(uint q) { return vec3(float(q & 1023u), float((q >> 10u) & 1023u), float((q >> 20u) & 1023u)) / 1023.0; }
+// A wall is darker where it stands on the ground: the two belong together. tools/floor.py does the same to the ground
+float foot(vec3 wn) { return wn.y < 0.5 ? mix(0.72, 1.0, smoothstep(0.0, 0.8, abs(over_ground - 0.05))) : 1.0; }
 #endif
 
 // Meadows are never one green: on flat grass, broad patches a little lighter or darker, a little yellower or lusher.
@@ -204,6 +206,8 @@ float river_x(float z) { return g_river.x + g_river.y * sin((z + g_river.w) * g_
 #ifdef WATER
 uniform vec2 grid;      // faces from wall to wall, and how long one is
 uniform float level;    // how high the water stands
+const int SPANS = 8;
+uniform vec4 spans[SPANS];   // the bridges: the middle of each, and the way across the river (a unit vector)
 const float FOAM = 0.32;   // metres of it along the walls
 const float SPEED = 0.6;   // of the current, metres per second
 uniform vec4 mouth;     // of a stream in the east: from z to z, how far it reaches past the bank, how many more columns of faces fill it (0 = none)
@@ -220,7 +224,7 @@ vec3 river_corner(float i, float j) {
 	else {
 		bool rim = i < 1.5 || i > grid.x - 1.5;
 		side_ = mix(FOAM - half_, half_ - FOAM, (i - 1.0) / inner);
-		side_ += rim ? -sign(side_) * 0.32 * h.x * h.x : (h.x - 0.5) * 0.62 * (2.0 * (half_ - FOAM) / inner);
+		side_ += rim ? -sign(side_) * 0.1 * h.x : (h.x - 0.5) * 0.62 * (2.0 * (half_ - FOAM) / inner);
 	}
 	float z = (j + fract(way) + (h.y - 0.5) * (i < 0.5 || i > grid.x - 0.5 ? 0.0 : 0.6)) * grid.y;
 	if (mouth.w > 0.5 && i > grid.x - 0.5) {
@@ -253,13 +257,15 @@ void vertex() {
 	NORMAL = normalize(cross(B - A, C - A));
 	if (NORMAL.y < 0.0) NORMAL = -NORMAL;
 	vec3 mid = (A + B + C) / 3.0;
-	float tip = dot(NORMAL.xz, vec2(-0.55, 0.83)) * 3.4 * (1.0 - 0.45 * smoothstep(45.0, 150.0, distance(CAMERA_POSITION_WORLD, mid))), bank = g_river_half - abs(mid.x - river_x(mid.z));
+	float tip = dot(NORMAL.xz, vec2(-0.55, 0.83)) * 2.7 * (1.0 - 0.45 * smoothstep(45.0, 150.0, distance(CAMERA_POSITION_WORLD, mid))), bank = g_river_half - abs(mid.x - river_x(mid.z));
 	vec3 tone = mix(g_river_deep, g_river_light, 0.4 + 0.3 * sin(mid.z * 0.13 + mid.x * 0.35 - g_time * 0.12) + 0.4 * smoothstep(2.2, 0.4, bank));
 	tone = tip > 0.0 ? mix(tone, vec3(0.55, 0.84, 0.95), min(tip, 1.4) * 0.34) : tone * (1.0 + 0.32 * max(tip, -1.3));   // turned to the sky, or away from it
 	tone = mix(tone, vec3(0.86, 0.97, 1.0), smoothstep(1.15, 1.45, tip) * 0.6);                                     // the brightest ones glint
 	float wall = i < 0.5 || i > grid.x - 1.5 ? 1.0 : 0.0;
 	if (mouth.w > 0.5 && i > grid.x - 1.5) wall *= 1.0 - min(1.0, bay(mid.z));                                       // none across the mouth
 	tone = mix(tone, vec3(0.80, 0.94, 0.95), wall * (0.5 + 0.25 * sin(mid.z * 1.3 - g_time * 1.4)));               // foam along the walls
+	if (g_floor_box.z > 0.0) tone *= textureLod(g_floor, (mid.xz - g_floor_box.xy) * g_floor_box.zw, 0.0).r * 1.25;      // the shade of the walls
+	for (int k = 0; k < SPANS && spans[k].z + spans[k].w != 0.0; k++) tone *= 1.0 - 0.6 * smoothstep(4.6, 2.9, abs(dot(mid.xz - spans[k].xy, vec2(-spans[k].w, spans[k].z))));      // the dark under the bridges
 	NORMAL = normalize(NORMAL * vec3(1.6, 1.0, 1.6));
 	UV = vec2(-0.0001, 0.18);
 	COLOR = vec4(0.2, 0.6, 0.65, 0.0);
@@ -723,7 +729,7 @@ void fragment() {
 void fragment() {
 #ifdef ONLY_READY
 	// where the processor draws: nothing but simple sums, and no "if"
-	vec3 c = mix(l_paint, vec3(1.0), l_plain), dim = l_dim;
+	vec3 c = mix(l_paint, vec3(1.0), l_plain), dim = l_dim * foot(unpack(side) * 2.0 - 1.0);
 #ifdef HOLLOW
 	float shady = hollow(unpack(side) * 2.0 - 1.0);
 	dim *= shady;
@@ -769,6 +775,7 @@ void fragment() {
 	if (side >> 30u != 0u) {
 		bool plain = side >> 30u == 1u;
 		vec3 wn = unpack(side) * 2.0 - 1.0, c = paint, seen = unpack(ready.x), a = unpack(ready.y), d = unpack(ready.w);
+		seen *= foot(wn);
 		float mist = SIMPLE ? soft.x : haze_at(-VERTEX.z);
 		if (!plain) {
 #ifdef PANES

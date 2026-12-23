@@ -115,9 +115,11 @@ function buildWorld(scene) {
   /* ---- city ---- */
   const k = new Kit(21), len = RIVER_HALF * 2 + 2.8, open = RIVER_HALF * 2 + 0.5;   // railings leave the corners open for the quay pavements
   const nearBridge = (x, z) => BRIDGES.some((b) => { const dx = x - b.x, dz = z - b.z; return Math.abs(Math.sin(b.ry) * dx + Math.cos(b.ry) * dz) < 3.6 && Math.hypot(dx, dz) < RIVER_HALF + 4.4; });
-  if (!T.gravel) for (const [bank, d] of [[bankE, 0.06], [bankW, -0.06]]) for (let i = 0; i < bank.length - 1; i++) for (let q = 0; q < 2; q++) { const za = bank[i][1] + (bank[i + 1][1] - bank[i][1]) * q / 2, zb = bank[i][1] + (bank[i + 1][1] - bank[i][1]) * (q + 1) / 2, t = (z) => bank[i][0] + (bank[i + 1][0] - bank[i][0]) * (z - bank[i][1]) / (bank[i + 1][1] - bank[i][1]) + d; if (nearBridge(t(za), za) || nearBridge(t(zb), zb) || inStream(t(za), za, 0.4) || inStream(t(zb), zb, 0.4)) continue; rim(k, [[t(za), za], [t(zb), zb]], 0, 0.5, 0.45, T.wall); }
+  /* where the river has a level of its own, its walls and bridges are made by tools/waterside.py */
+  const flat = CITY.plan().river.level != null;
+  if (!T.gravel && !flat) for (const [bank, d] of [[bankE, 0.06], [bankW, -0.06]]) for (let i = 0; i < bank.length - 1; i++) for (let q = 0; q < 2; q++) { const za = bank[i][1] + (bank[i + 1][1] - bank[i][1]) * q / 2, zb = bank[i][1] + (bank[i + 1][1] - bank[i][1]) * (q + 1) / 2, t = (z) => bank[i][0] + (bank[i + 1][0] - bank[i][0]) * (z - bank[i][1]) / (bank[i + 1][1] - bank[i][1]) + d; if (nearBridge(t(za), za) || nearBridge(t(zb), zb) || inStream(t(za), za, 0.4) || inStream(t(zb), zb, 0.4)) continue; rim(k, [[t(za), za], [t(zb), zb]], 0, 0.5, 0.45, T.wall); }
   BRIDGES.forEach((b, n) => k.at(b.x, 0, b.z, b.ry, () => {
-    k.box(0, -0.42, 0, len, 0.48, 6.8, T.wall); const spans = len > 14 ? 4 : 3, sp = len / spans;
+    if (flat) return T.bridge(k, n, open); k.box(0, -0.42, 0, len, 0.48, 6.8, T.wall); const spans = len > 14 ? 4 : 3, sp = len / spans;
     for (const d of [-1, 1]) { for (let i = 0; i < spans; i++) k.arch((i - (spans - 1) / 2) * sp, -2.3, d * 3.2, sp, 2, 0.5, sp * 0.68, 1.75, T.bank); if (T.rail) T.rail(k, d, open); else k.rail(-open / 2, d * 3.2, open / 2, d * 3.2, 0.06, 0.5, C.marble, { gap: 0.6 }); } T.bridge(k, n, open);
   }));
   /* city gates where visitors and traffic arrive, each turned to face its street */

@@ -12,6 +12,8 @@ static func open(city: String) -> void:
 	top = 0.0
 	high = PackedFloat32Array()
 	RenderingServer.global_shader_parameter_set("g_ground_box", Vector4.ZERO)
+	RenderingServer.global_shader_parameter_set("g_floor_box", Vector4.ZERO)
+	_floor("res://data/%s_floor.bin" % city)
 	var at := "res://data/%s_hills.bin" % city
 	if not FileAccess.file_exists(at): return
 	var raw := FileAccess.get_file_as_bytes(at)
@@ -27,6 +29,18 @@ static func open(city: String) -> void:
 		top = maxf(top, high[i])
 	RenderingServer.global_shader_parameter_set("g_ground", ImageTexture.create_from_image(img))
 	lift(true)
+
+## The picture of what lies on the ground (tools/floor.py)
+static func _floor(path: String) -> void:
+	if not FileAccess.file_exists(path): return
+	var raw := FileAccess.get_file_as_bytes(path)
+	var head := raw.slice(0, 16).to_float32_array()
+	var img := Image.new()
+	if img.load_webp_from_buffer(raw.slice(16)) != OK: return
+	img.convert(Image.FORMAT_RG8)
+	img.generate_mipmaps()
+	RenderingServer.global_shader_parameter_set("g_floor", ImageTexture.create_from_image(img))
+	RenderingServer.global_shader_parameter_set("g_floor_box", Vector4(head[0], head[1], 1.0 / head[2], 1.0 / head[3]))
 
 ## Off for the globe
 static func lift(on: bool) -> void:

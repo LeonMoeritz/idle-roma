@@ -5,23 +5,27 @@
 
    reads   tools/raw/<city>/town.json (the plan), walk.map (where people can go), static*.bin
    writes  tools/raw/<city>/static<n>.bin (the ground), walk.map (nobody stands on a rounded corner of the road)
-   What is painted on it (setts, slabs, grass) is a kind of its own in shaders/panes.gdshaderinc: no triangles, no textures. Needs numpy and shapely."""
+   It is made of triangles in slightly different shades, like the water. Over them lies the picture of tools/floor.py. Needs numpy, scipy and shapely."""
 import json, math, os, sys
 import numpy as np
 import shapely
+from scipy.spatial import Delaunay
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import unary_union
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from heights import Hills
+from waterside import Waterside
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LANE, KERB, WALK = 1.92, 0.18, 3.0               # half widths as in world.js: the carriageway; the kerb stone; everything
 GUTTER = 0.3                                     # the darker strip along the kerb
 ROUND, SOFT = 2.8, 1.2                           # corners where streets meet; corners of the pavement
-TAR_Y, KERB_Y, WALK_Y, SQUARE_Y, BASE_Y = 0.124, 0.13, 0.1, 0.05, 0.03
-PLAIN, SETTS, SLABS, SQUARE, GRAVEL, LAWN, ASPHALT = 0, 15, 16, 17, 18, 19, 20
+TAR_Y, KERB_Y, WALK_Y, SQUARE_Y, BASE_Y = 0.124, 0.13, 0.1, 0.1, 0.055
+PLAIN, FACETS = 0, 21
 STYLE = {
-    'paris': dict(tar='#848a98', gutter='#747a88', kerb='#f4ecdb', walk='#ddd0b6', base='#dfc596', square='#cdb893', trim='#f6eedd', lawn='#86bd4c', path='#efdcb0', road=SETTS),
+    # tar: the main streets; setts: all others; pave: the pavement; foot: the band round the houses; base: courtyards; square: around the sights
+    'paris': dict(tar='#7b7d84', setts='#8d8781', gutter='#6c6d73', under='#958d82', kerb='#e3dccc', pave='#c8bda9', base='#cfb68c', square='#d2c2a2', trim='#e9dfca', lawn='#7fb548', path='#e2cda0',
+                  river=dict(stone='#cdbd9f', cap='#eadfc8', moss='#75785a'), foot='#b3a78f'),
 }
 rgb = lambda h: tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
 def areas(g): return [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > 1e-3]
@@ -30,7 +34,7 @@ def opened(g, r): return g.buffer(-r, quad_segs=6).buffer(r, quad_segs=6)
 
 class Ground:
     def __init__(self, hills):
-        c = hills.cells(); self.v = []; self.fields = np.array([box(*q) for q in c]); self.net = shapely.STRtree(self.fields) if c else None
+        c = hills.cells() if hills else []; self.v = []; self.fields = np.array([box(*q) for q in c]); self.net = shapely.STRtree(self.fields) if c else None; self.later = []; self.R = np.random.default_rng(3)
     @staticmethod
     def tag(kind, a=0.0, b=0.0):
         """Where on a painted face, see Kit.shape in tools/web/js/kit.js and _uv2 in tools/build_models.gd"""
@@ -44,6 +48,31 @@ class Ground:
         for p in areas(g):
             for q in self.cut(p.simplify(0.01)):
                 for t in shapely.constrained_delaunay_triangles(q).geoms: self.tri(list(t.exterior.coords)[:3], y, col, kind)
+    def facets(self, g, y, col, size=1.25, vary=0.07, tint=(0, 0, 0)):
+        """The same as the water: triangles that differ a little in shade. Their edges follow the outline, so the ground belongs to the walls and kerbs that stand on it"""
+        R = self.R
+        for p in areas(shapely.set_precision(g.simplify(0.025), 0.004)):
+            x0, z0, x1, z1 = p.bounds
+            if p.area < 0.05: continue
+            nx, nz = max(1, int((x1 - x0) / size)), max(1, int((z1 - z0) / size / 0.9)); X, Z = np.meshgrid(x0 + (np.arange(nx) + 0.5) * size, z0 + (np.arange(nz) + 0.5) * size * 0.9); X[1::2] += size / 2; Q = np.stack([X.ravel(), Z.ravel()], 1) + R.uniform(-0.34, 0.34, (X.size, 2)) * size
+            inner = p.buffer(-0.38 * size); Q = Q[shapely.contains_xy(inner, Q[:, 0], Q[:, 1])] if not inner.is_empty else Q[:0]; edge = np.unique(np.concatenate([np.array(q.coords)[:-1] for ring in (p.exterior, *p.interiors) for q in [ring.segmentize(size * 1.1)]]), axis=0)
+            V = np.concatenate([edge, Q]); T = Delaunay(V).simplices; t = shapely.polygons(V[T]); shapely.prepare(p); full = shapely.covers(p, t); part = ~full & shapely.intersects(p, t); m = V[T].mean(1)
+            soft_ = np.sin(m[:, 0] * 0.21 + 1.3 * np.sin(m[:, 1] * 0.13)) * np.sin(m[:, 1] * 0.19 + 1.1 * np.sin(m[:, 0] * 0.11)); a = vary * (R.uniform(-1, 1, len(T)) * 0.8 + 0.35 * soft_); b = R.uniform(0, 1, len(T)) ** 2
+            shade = lambda i: tuple(min(1, v * (1 + a[i]) + b[i] * w) for v, w in zip(col, tint))
+            for i in np.nonzero(full)[0]: self.later.append((V[T[i]], y, shade(i)))
+            for i in np.nonzero(part)[0]:
+                for q in areas(shapely.intersection(p, t[i])):
+                    for w in shapely.constrained_delaunay_triangles(q).geoms:
+                        if w.area > 2e-4: self.later.append((np.array(w.exterior.coords)[:3], y, shade(i)))
+    def lay(self):
+        """The facets, cut along the net of the hills where one bends; the pieces keep their shade"""
+        for P, y, col in self.later:
+            t = Polygon(P); near = self.net.query(t, 'intersects') if self.net is not None else []
+            if not len(near) or len(near) == 1 and self.fields[near[0]].covers(t): self.tri([tuple(q) for q in P], y, col, FACETS); continue
+            for q in self.cut(t):
+                for w in shapely.constrained_delaunay_triangles(q).geoms:
+                    if w.area > 1e-5: self.tri(list(w.exterior.coords)[:3], y, col, FACETS)
+        self.later = []
     def cut(self, p):
         """Along the net of the hills (tools/heights.py), where the ground is bent"""
         near = self.net.query(p, 'intersects') if self.net is not None else []
@@ -79,7 +108,7 @@ def edge_lines(area, ends, step=1.5):
 
 def main(city):
     raw = f'{ROOT}/tools/raw/{city}/'; T = json.load(open(raw + 'town.json')); S = STYLE[city]; hills = Hills(city); hills.save(); g = Ground(hills); C = {k: rgb(v) for k, v in S.items() if isinstance(v, str)}
-    m, rv = T['map'], T['river']; p = m.get('p', 2.8); river_x = lambda z: rv['x'] + rv['amp'] * math.sin(rv['freq'] * (z + rv['phase']))
+    m, rv = T['map'], T['river']; channel = rv.get('y', -0.85) < -1; p = m.get('p', 2.8); river_x = lambda z: rv['x'] + rv['amp'] * math.sin(rv['freq'] * (z + rv['phase']))
     town = Polygon([(m['x'] + m['a'] * math.copysign(abs(math.cos(t)) ** (2 / p), math.cos(t)), m['z'] + m['b'] * math.copysign(abs(math.sin(t)) ** (2 / p), math.sin(t))) for t in np.linspace(0, math.tau, 181)[:-1]])
     zs = np.arange(-m['b'] - 4, m['b'] + 4.1, 1.0) + m['z']; river = Polygon([(river_x(z) - rv['half'], z) for z in zs] + [(river_x(z) + rv['half'], z) for z in zs[::-1]])
     land = town.difference(river); lines = [(e, LineString([q[:2] for q in e['pts']])) for e in T['edges']]
@@ -94,7 +123,13 @@ def main(city):
     tar = unary_union([Polygon(q.exterior, [h for h in q.interiors if Polygon(h).area > 14]) for q in areas(tar)]); tar = opened(tar, 1.0).union(first).simplify(0.01)
     walk = tar.buffer(WALK - LANE, quad_segs=8); behind = [Point(x - t[0] * 4, z - t[1] * 4).buffer(4, cap_style='square') for x, z, t in ends]
     walk = walk.difference(unary_union([Polygon([(x - t[1] * s - t[0] * d, z + t[0] * s - t[1] * d) for s, d in ((-6, 0), (6, 0), (6, 6), (-6, 6))]) for x, z, t in ends])).intersection(dry)
-    g.fill(tar.buffer(-GUTTER, quad_segs=6), TAR_Y, C['tar'], S['road'])
+    # the main streets are of asphalt, the others of setts
+    beyond = [Polygon([(x - t[1] * s - t[0] * d, z + t[0] * s - t[1] * d) for s, d in ((-LANE, 0), (LANE, 0), (LANE, 4), (-LANE, 4))]) for x, z, t in ends]      # a road that leaves town goes on, so its end is not rounded
+    core = unary_union([tar, *(q.buffer(0.01) for q in beyond)]).buffer(-GUTTER, quad_segs=6); rings_ = [Point(r['x'], r['z']).buffer(max(r.get('r', 0), r.get('a', 0), r.get('b', 0)) + 4) for r in [*T['rings'], *([T['piazza']] if T['piazza'] else [])]]
+    main_ = closed(unary_union([l.buffer(LANE, quad_segs=8, cap_style='flat') for e, l in lines if e.get('rank', 1) == 1 or e['ring']] + [q for q, (x, z, _) in zip(beyond, ends) if any(e.get('rank', 1) == 1 and min(math.dist(l.coords[i], (x, z)) for i in (0, -1)) < 0.1 for e, l in lines)] + [Point(n).buffer(LANE) for k, n in T['nodes'].items() if any(k in (e['a'], e['b']) and e.get('rank', 1) == 1 for e in T['edges'])] + rings_), 1.6).intersection(core)
+    main_ = unary_union([q for q in areas(opened(main_, 0.7)) if q.area > 12]); side = core.difference(main_); side = unary_union([q for q in areas(side) if q.area > 6]); main_ = core.difference(side); main_, side = (q.intersection(tar.buffer(0.001)) for q in (main_, side))
+    g.facets(main_, TAR_Y, C['tar'], 1.7, 0.05); g.facets(side, TAR_Y, C['setts'], 1.15, 0.08)
+    g.fill(land.buffer(0.3), 0.0, C['under'])      # where facets meet there can be a pinhole: nobody shall see the sky through it
     def strip(line, round_, a, b, y, col, kind, inside=None):
         """A ribbon beside the kerb line, a to b metres away from the carriageway; the pattern runs along it"""
         P = np.array(line); n = len(P); nxt = np.roll(P, -1, 0) - P; prv = P - np.roll(P, 1, 0)
@@ -118,7 +153,7 @@ def main(city):
             if s > 7.2: s -= 7.2                 # the numbers of a corner reach ten metres; the pattern repeats every 1.2
     kerbs = edge_lines(tar, ends)
     for line, round_ in kerbs:
-        strip(line, round_, -GUTTER - 0.02, 0.0, TAR_Y, C['gutter'], PLAIN); strip(line, round_, 0.0, KERB, KERB_Y, C['kerb'], PLAIN, dry); strip(line, round_, KERB, WALK - LANE, WALK_Y, C['walk'], SLABS, dry)
+        strip(line, round_, -GUTTER - 0.02, 0.0, TAR_Y, C['gutter'], PLAIN); strip(line, round_, 0.0, KERB, KERB_Y, C['kerb'], PLAIN, dry)
     # the line in the middle, as long strokes that stop well before a junction
     deg = {}
     for e in T['edges']:
@@ -133,7 +168,7 @@ def main(city):
     free = land.difference(walk); hole = unary_union([Polygon(h).buffer(0) for h in T['hole']]) if T['hole'] else Polygon(); free = free.difference(hole)
     plots = [Polygon(q['out']) for q in T['plots'] if not q['inRing']]; islands = [q for q in areas(free) if any(q.contains(Point(r['x'], r['z'])) for r in [*T['rings'], *([T['piazza']] if T['piazza'] else [])])]
     square = unary_union([q.buffer(2.7, quad_segs=6) for q in plots]).intersection(free).union(unary_union(islands).buffer(-0.45))
-    trim = unary_union([q.buffer(3.15, quad_segs=6) for q in plots]).intersection(free).union(unary_union(islands)).difference(square)
+    trim = unary_union(islands).difference(square)
     # ---- lawns: where nobody walks ----
     city_ = json.load(open(f'{ROOT}/data/{city}.json')); D = city_['grid']; W, H = D['W'], D['H']; both = np.fromfile(raw + 'walk.map', np.uint8); ok, zebra = both[:W * H].reshape(H, W).copy(), both[W * H:].reshape(H, W).copy()
     X, Z = np.meshgrid(D['X0'] + (np.arange(W) + 0.5) * D['S'], D['Z0'] + (np.arange(H) + 0.5) * D['S'])
@@ -142,30 +177,40 @@ def main(city):
     before = int((ok > 0).sum()); on = shapely.contains_xy(tar.buffer(0.12).difference(decks.buffer(1.5)), X, Z) & (zebra == 0) & (ok > 0) & ~wide
     post = np.array(T.get('lamps') or np.zeros((0, 2))); on |= (ok > 0) & (shapely.distance(shapely.multipoints(post), shapely.points(X, Z)) < 0.3) if len(post) else False; ok[on] = 0; np.concatenate([ok.ravel(), zebra.ravel()]).tofile(raw + 'walk.map')
     # what stands there: walls near the ground
-    own = f"static{T['ground']}.bin"; walls = []; low = []
+    own = f"static{T['ground']}.bin"; walls = []; low = []; tall = []
     for f in sorted(os.listdir(raw)):
         if not (f.startswith('static') and f.endswith('.bin') and f != own): continue
-        t = triangles(raw + f); y = t[:, :, 1]; low.append(t[(y.min(1) < 1.6) & (y.max(1) > 0.24)][:, :, (0, 2)]); t = t[(y.min(1) < 1.2) & (y.max(1) > 1.3) & (np.ptp(t[:, :, 0], 1) < 14) & (np.ptp(t[:, :, 2], 1) < 14)]; walls.append(t[:, :, (0, 2)])
+        t = triangles(raw + f); y = t[:, :, 1]; tall.append(t[(y.min(1) < 0.35) & (y.max(1) > 2.1)][:, :, (0, 2)]); low.append(t[(y.min(1) < 1.6) & (y.max(1) > 0.24)][:, :, (0, 2)]); t = t[(y.min(1) < 1.2) & (y.max(1) > 1.3) & (np.ptp(t[:, :, 0], 1) < 14) & (np.ptp(t[:, :, 2], 1) < 14)]; walls.append(t[:, :, (0, 2)])
     walls = np.concatenate(walls); walls = shapely.linestrings(walls[:, (0, 1, 2)].reshape(-1, 3, 2)); walls = walls[shapely.intersects(walls, town.buffer(5))]
     built = closed(unary_union(shapely.buffer(walls, 0.12, quad_segs=1)), 0.25); built = unary_union([Polygon(q.exterior) for q in areas(built) if Polygon(q.exterior).area > 5])
+    tall = np.concatenate(tall); tall = shapely.linestrings(tall[:, (0, 1, 2)].reshape(-1, 3, 2)); houses = closed(unary_union(shapely.buffer(tall[shapely.intersects(tall, town.buffer(5))], 0.06, quad_segs=1)), 0.2); houses = unary_union([Polygon(q.exterior) for q in areas(houses) if Polygon(q.exterior).area > 5])
     # people can walk wherever there is pavement and nothing stands on it
     low = np.concatenate(low); low = shapely.linestrings(low[:, (0, 1, 2)].reshape(-1, 3, 2)); low = low[shapely.intersects(low, town.buffer(1))]
-    things = [Point(q[0], q[1]).buffer(r) for L, r in ((T['stops'], 2.3), (T.get('carts') or [], 1.2), (T.get('lamps') or [], 0.3), ([(h[0], h[2]) for h in city_['cafes']['halos']], 1.3), (city_['doors'], 0)) for q in L if r]
+    things = [Point(q[0], q[1]).buffer(r) for L, r in ((T['stops'], 2.3), (T.get('lamps') or [], 0.3), ([(h[0], h[2]) for h in city_['cafes']['halos']], 1.3), (city_['doors'], 0)) for q in L if r]
     things += [Point(a['post'][0], a['post'][1]).buffer(0.35) for j in city_['signals'] for a in j['arms'] if a.get('post')] + [Polygon(q['out']).buffer(0.3) for q in T['plots']]
     paved = walk.difference(unary_union([tar.buffer(0.3), built.buffer(0.3), hole.buffer(0.6), river.buffer(0.5), unary_union(shapely.buffer(low, 0.25, quad_segs=1)), *things]))
     more = shapely.contains_xy(paved, X, Z) & (ok == 0) & (zebra == 0); ok[more] = 1; np.concatenate([ok.ravel(), zebra.ravel()]).tofile(raw + 'walk.map'); print(int(more.sum()), 'more cells of pavement to walk on')
     feet = unary_union([box(x - 0.26, z - 0.26, x + 0.26, z + 0.26) for x, z in zip(X[ok > 0], Z[ok > 0])]); used = unary_union([walk.buffer(1.6), closed(feet, 0.8).buffer(0.5), square.union(trim).buffer(0.8), built.buffer(0.55), river.buffer(1.4), hole.buffer(1.5)])
     lawn = MultiPolygon([q for q in areas(opened(free.difference(used), 0.8).simplify(0.03)) if q.area > 7]); border = lawn.buffer(-0.16, quad_segs=4)
     big = MultiPolygon([q for q in areas(border) if q.buffer(-2.6).area > 25]); way = big.buffer(-1.5, quad_segs=5).difference(big.buffer(-2.5, quad_segs=5))      # a round walk through the larger gardens
-    g.fill(lawn.difference(border), 0.06, C['trim']); g.fill(border.difference(way), 0.055, C['lawn'], LAWN); g.fill(way, 0.052, C['path'], GRAVEL)
-    g.fill(square, SQUARE_Y, C['square'], SQUARE); g.fill(trim, SQUARE_Y + 0.004, C['trim'])
+    g.fill(lawn.difference(border), 0.06, C['trim']); g.facets(border.difference(way), 0.055, C['lawn'], 1.3, 0.1, (0.05, 0.03, 0)); g.facets(way, 0.052, C['path'], 0.9, 0.07)
+    g.facets(square, SQUARE_Y, C['square'], 1.35, 0.075); g.fill(trim, SQUARE_Y + 0.004, C['trim'])
     under = lambda q: q.buffer(-0.25, quad_segs=2)      # what is lower goes a little way under what is higher: no gaps between them
-    g.fill(land.difference(unary_union([under(walk), under(lawn), under(square.union(trim)), hole])), BASE_Y, C['base'], S.get('court', GRAVEL))
+    # behind the pavement the same stones go on up to the houses; what the houses close in is a courtyard
+    rest = land.difference(unary_union([under(walk), under(lawn), under(square.union(trim)), hole])); block = closed(built, 3.2); block = unary_union([Polygon(q.exterior) for q in areas(block)])
+    court = opened(block.difference(built).difference(walk.buffer(1.2)), 0.5); court = unary_union([q for q in areas(court) if q.area > 9])
+    court = court.intersection(rest); inside = lambda q: q.buffer(-0.02)      # from the kerb to the walls it is one pavement
+    g.facets(unary_union([rest.difference(court), walk.difference(tar.buffer(KERB - 0.04, quad_segs=8)).intersection(dry)]).difference(inside(lawn)).difference(inside(square.union(trim))), WALK_Y, C['pave'], 1.25, 0.07); g.facets(court, BASE_Y, C['base'], 1.0, 0.1)
+    foot = houses.buffer(0.34, join_style='mitre').difference(houses.buffer(-0.1)).difference(tar.buffer(KERB)).intersection(land)      # every house stands in a band of stone
+    g.fill(foot, WALK_Y + 0.016, C['foot'], FACETS); g.lay()
     way_ = shapely.multilinestrings([l for _, l in lines]); n = sum(hills.settle(raw + f[:-4], way_) for f in sorted(os.listdir(raw)) if f.startswith('static') and f.endswith('.bin')); print(n, 'houses stand on slopes')
     # the banks of the river are kept
     old = triangles(raw + own) if not os.path.exists(raw + 'ground.old') else triangles(raw + 'ground.old')
     if not os.path.exists(raw + 'ground.old'): os.rename(raw + own, raw + 'ground.old')
-    bank = old[old[:, :, 1].min(1) < -0.05]; g.v += [tuple(q) for q in bank.reshape(-1, 9).tolist()]; g.save(raw + own); print(len(old), 'triangles before,', len(g.v) // 3, 'now; lawns', round(lawn.area), 'square metres, houses', round(built.area))
+    if channel: shore = town.buffer(1.2); Waterside(g, T, S['river'], lambda x, z: shore.contains(Point(x, z))).build(m['z'] - m['b'] - 1, m['z'] + m['b'] + 1)
+    else: bank = old[old[:, :, 1].min(1) < -0.05]; g.v += [tuple(q) for q in bank.reshape(-1, 9).tolist()]
+    json.dump({k: shapely.to_wkt(v, rounding_precision=3) for k, v in dict(tar=tar, main=main_, walk=walk, built=houses, lawn=lawn, river=river, decks=decks, square=square, town=town, court=court).items()}, open(raw + 'shapes.json', 'w'))
+    g.save(raw + own); print(len(old), 'triangles before,', len(g.v) // 3, 'now; lawns', round(lawn.area), 'square metres, houses', round(built.area))
     return locals()
 
 if __name__ == '__main__':
