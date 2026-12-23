@@ -139,6 +139,7 @@ func _ready() -> void:
 		Game.enter(Game.city)
 	people.setup()
 	weather.setup(people)
+	weather.lightning.thunder.connect(func(): ui.sound("thunder"))
 	if people.life:
 		people.life.build(mat)
 		people.scenes.build(mat)

@@ -28,6 +28,9 @@ func read_args() -> void:
 	main.weather.force = float(shot.get("rain", "0"))     # rain=1: a shower; begins=20: only after so many seconds
 	if shot.has("begins"): main.weather.starts = float(shot.begins)
 	elif shot.has("rain"): main.weather.begin()
+	if shot.has("storm"):
+		main.weather.force = 1
+		main.weather.begin(true)         # storm=1: a thunderstorm, with a bolt in the picture; nobolt=1: without
 	main.extras.refresh()
 	Game.coins = 1234567
 	if shot.has("tutorial"):   # tutorial=6: this step of the tutorial (scripts/tutorial.gd)
@@ -169,6 +172,9 @@ func frame() -> void:
 		for k in main.camera.now: main.camera.now[k] = main.camera.aim[k]
 	if main.flying: return
 	if shot.n == 30: shot.t0 = Time.get_ticks_usec()   # real time: the frame delta stops at 8 physics steps
+	if shot.has("storm") and shot.n == 60 and not shot.has("nobolt"):
+		main.weather.lightning.held = true
+		main.weather.strike()
 	if shot.n < 90: return
 	shot.ms = (Time.get_ticks_usec() - shot.t0) / 1000.0
 	var vp := main.get_viewport()

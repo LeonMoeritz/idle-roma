@@ -84,6 +84,7 @@ func update(h := Game.hour()) -> void:
 		var g := Weather.gloom
 		var bright := up.dot(Vector3(0.3, 0.5, 0.2))
 		sun.light_energy *= 1 - 0.86 * g
+		bright *= 1 - 0.3 * Weather.storm      # and darker still in a thunderstorm
 		up = up.lerp(Vector3(0.93, 1.0, 1.13) * bright * 1.12, 0.75 * g)
 		down = down.lerp(Vector3(0.95, 1.0, 1.06) * bright * 0.62, 0.75 * g)
 		haze = haze.lerp(Color(0.52, 0.59, 0.66) * haze.get_luminance(), 0.8 * g)
