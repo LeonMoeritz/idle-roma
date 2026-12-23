@@ -7,8 +7,8 @@ const DRY := [200.0, 400.0]          # seconds between two showers
 const SHOWER := [75.0, 120.0]        # and how long one lasts
 const FIRST := 100.0                 # until the first one
 const WET := 0.15                    # from here on people mind it
-const DROPS := 1300
-const RINGS := 420
+const DROPS := 2400                  # (about half of them are in the picture, see cell_of in rain.gdshader)
+const RINGS := 640
 const PUDDLES := 170
 static var rain := 0.0               # how hard it rains, 0 to 1
 static var gloom := 0.0              # how thick the clouds are
@@ -35,7 +35,7 @@ func setup(people: People) -> void:
 	rng.seed = 11
 	for i in DROPS + RINGS:
 		drops.multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3(rng.randf(), rng.randf(), rng.randf())))
-		drops.multimesh.set_instance_custom_data(i, Color(1.0 if i >= DROPS else 0.0, rng.randf(), 0, 0))
+		drops.multimesh.set_instance_custom_data(i, Color(1.0 if i >= DROPS else 0.0, rng.randf(), rng.randf(), 0))
 	_lay_puddles(people, rng)
 
 func _field(shader: String, n: int, mesh: Mesh) -> MultiMeshInstance3D:
