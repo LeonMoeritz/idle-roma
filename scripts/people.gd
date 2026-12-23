@@ -524,6 +524,7 @@ func _seat(p: Person, h: Place) -> void:
 ## Somewhere along the way already.
 func _skip_ahead(p: Person, part: float) -> void:
 	var n := int(p.path.size() * part)
+	while crowd and n > 0 and _by_road(p.path, n): n -= 1       # nobody begins on a crossing, where a car may be
 	if n < 1 or n >= p.path.size(): return
 	if p.sway < STRAIGHT:
 		p.sway = maxi(p.sway, n)
@@ -533,6 +534,9 @@ func _skip_ahead(p: Person, part: float) -> void:
 	put_at(p, xyz(p.path[n]))
 	go(p, p.path.slice(n), porch if loose else STRAIGHT)
 	p.porch = porch
+
+func _by_road(pts: PackedVector4Array, n: int) -> bool:
+	return zebra(pts[n].x, pts[n].z) or n + 1 < pts.size() and not dry(Vector2(pts[n].x, pts[n].z), Vector2(pts[n + 1].x, pts[n + 1].z))
 
 ## Everybody moves up; whoever is new comes in at the open end and walks all along the ropes to the last one waiting.
 func _run_line(h: Place) -> void:
