@@ -12,6 +12,8 @@ class Site:
 	var node := Node3D.new()
 	var body := MeshInstance3D.new()
 	var mat := ShaderMaterial.new()
+	var desk: MeshInstance3D     # the second ticket desk, and the sign of the fast lane
+	var fast: MeshInstance3D
 	var line: MeshInstance3D     # ropes and ticket desk of the waiting line, one model per level (tools/queues.py)
 	var closed: MeshInstance3D
 	var look := -1
@@ -332,7 +334,9 @@ func _build_town() -> void:
 			continue
 		if Economy.has_queue(id): v.line = mesh(id + "_line0")
 		if v.s.has("hours"): v.closed = mesh(id + "_closed", v.node)
-		for n in [v.line, v.closed]: if n: Plate.still(n)
+		if Game.has_res(id + "_desk"): v.desk = mesh(id + "_desk")
+		if Game.has_res(id + "_fast"): v.fast = mesh(id + "_fast")
+		for n in [v.line, v.closed, v.desk, v.fast]: if n: Plate.still(n)
 	frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	frame.material_override = mat
 	frame.visible = false
@@ -364,6 +368,8 @@ func show_line(id: String) -> void:
 	var v: Site = sites[id]
 	if not v.line: return
 	v.line.mesh = Game.res("%s_line%d" % [id, Tourism.LINE_MAX if preview == 5 else Game.tourism.line_level(id)])
+	if v.desk: v.desk.visible = v.look > 0 and (Economy.has_desk(id) or preview == 5)
+	if v.fast: v.fast.visible = v.look > 0 and (Economy.has_fast(id) or preview == 5)
 	sunlight.stale = true
 
 func _collect_jets() -> void:

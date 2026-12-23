@@ -15,7 +15,10 @@ func build() -> Control:
 	var kids := [_head(), _upgrade()]
 	if fountain and not Game.guides.has(ui.land): kids.append(_collect())
 	kids += [_goal(), _numbers(fountain)]
-	if Economy.has_queue(ui.land): kids.append(_line())
+	if Economy.has_queue(ui.land):
+		kids.append(_line())
+		kids.append(_desk())
+		if Economy.can_fast(ui.land): kids.append(_fast())
 	kids.append(_guide(s, fountain))
 	return column(7, kids)
 
@@ -71,6 +74,25 @@ func _line() -> Control:
 	for i in Tourism.LINE_MAX: pips.append(panel(GOLD2 if i < l else Color("#dcc193"), 3, 5, 3, []))
 	return panel(SAND, 14, 11, 6, [row(9, [icon("ticket", 28), middle(column(2, [label(Game.t("Waiting line"), 16, INK, HEAD), row(3, pips), w.line_l])), middle(right, false)])])
 
+## The second desk, once the line is long enough for it.
+func _desk() -> Control:
+	var has := Economy.has_desk(ui.land)
+	var ready := Game.tourism.line_level(ui.land) >= Economy.DESK_FROM
+	var right: Control = label(Game.t("Open"), 16, Color("#35a05a"), HEAD) if has else price_button("desk_c", Economy.desk_cost(ui.land), func(): Economy.second_desk(ui.land)) if ready else icon("lock", 26)
+	return _extra("ticket", "Second ticket desk", Game.t("Serves two at a time.") if has or ready else Game.t("From level %d of the waiting line on.") % Economy.DESK_FROM, right)
+
+## The fast lane, paid with hearts.
+func _fast() -> Control:
+	var right: Control = label(Game.t("Open"), 16, Color("#35a05a"), HEAD)
+	if not Economy.has_fast(ui.land):
+		right = press(row(5, [icon("heart", 24), label(str(Economy.fast_cost()), 16, BROWN, HEAD)]), 42, GOLD, GOLD2, func(): Economy.fast_lane(ui.land), 13, 10)
+		right.custom_minimum_size.x = 104
+		w.fast = right
+	return _extra("heart", "Fast lane", Game.t("Some guests pay half as much again and walk past the line."), right)
+
+func _extra(pic: String, name: String, text: String, right: Control) -> Control:
+	return panel(SAND, 14, 11, 6, [row(9, [icon(pic, 28), middle(column(0, [label(Game.t(name), 16, INK, HEAD), paragraph(text)])), middle(right, false)])])
+
 func _guide(s: Dictionary, fountain: bool) -> Control:
 	var seller := Economy.sells(ui.land)
 	var pic := icon("rose" if seller else "guide", 30)
@@ -98,7 +120,7 @@ func refresh() -> void:
 	# upgrade
 	var n := Economy.amount(ui.land, ui.buy)
 	var c := Economy.cost(ui.land, n)
-	var dp := T.price(ui.land, lv + n) - T.price(ui.land)
+	var dp := (T.price(ui.land, lv + n) - T.price(ui.land)) * T.spend(ui.land)
 	var dc := T.cap_of(ui.land, lv + n) - T.cap_of(ui.land)
 	w.next.text = Game.t("Upgrade +%d") % n
 	w.gain.text = Game.t("+%s per tourist") % Texts.fmt(dp) + (Game.t(", +%d capacity") % dc if dc > 0 else "")
@@ -110,7 +132,7 @@ func refresh() -> void:
 		w.potn.text = Game.t("The water is full") if full else Game.t("Holds up to %s") % Texts.fmt(Economy.pot_cap(ui.land))
 		w.collect.disabled = Economy.pot(ui.land) < 1
 	# how it is doing
-	w.per.text = Texts.fmt(T.price(ui.land))
+	w.per.text = Texts.fmt(T.price(ui.land) * T.spend(ui.land))
 	w.tour.text = "%ss" % str(Economy.tour_time(ui.land)).trim_suffix(".0")
 	w.ps.text = Texts.fmt(T.site_rate(ui.land))
 	var inside: int = main.people.shown(ui.land)
@@ -123,4 +145,5 @@ func refresh() -> void:
 		var l := T.line_level(ui.land)
 		var now := "%.1f" % T.ticket_time(ui.land)
 		w.line_l.text = Game.t("Ticket %s s, room for %d") % [now, T.max_queue(ui.land)] if l >= Tourism.LINE_MAX else Game.t("Ticket %s → %s s\nRoom %d → %d") % [now, "%.1f" % T.ticket_time(ui.land, l + 1), T.max_queue(ui.land), T.max_queue(ui.land, l + 1)]
+	if w.has("fast"): w.fast.disabled = Happiness.hearts() < Economy.fast_cost()
 	if w.has("hire"): w.hire.disabled = Game.coins < s.guide

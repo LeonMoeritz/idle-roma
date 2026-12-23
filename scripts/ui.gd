@@ -29,7 +29,7 @@ var sheet: PanelContainer          # the open panel with its frame, or null
 var current: UiPanel               # what is inside it
 var mode := ""                     # which one is open, a key of PANELS
 var land := ""                     # the sight it is about
-var tab := "projects"              # which page of Build is open: projects or transit
+var tab := "projects"              # which page of Build is open: projects, transit or policies
 var page := "game"                 # which page of the settings is open: game or dev
 var key := ""
 var buy := "1"
@@ -187,7 +187,7 @@ func _make_top() -> void:
 	var gear := _part(cog, 42, "settings")
 	w.split = _stripe(Vector2(1, 22))   # between the city and the gems, on one line only
 	w.sun = UiKit.icon("sun", 24)
-	w.facts = UiKit.row(0, [_fact("time", w.sun, "list"), _stripe(Vector2(1, 18)), _fact("interest_l", UiKit.icon("star", 21), "interest"), _stripe(Vector2(1, 18)), _fact("tourists_l", UiKit.icon("person", 21), "stats")])
+	w.facts = UiKit.row(0, [_fact("time", w.sun, "list"), _stripe(Vector2(1, 18)), _fact("interest_l", UiKit.icon("heart", 21), "interest"), _stripe(Vector2(1, 18)), _fact("tourists_l", UiKit.icon("person", 21), "stats")])
 	w.season_i = UiKit.icon("winter", 22)
 	w.season_l = UiKit.label("", 15, Color.WHITE, UiKit.HEAD)
 	var line := Control.new()   # how much of the season has passed
@@ -674,8 +674,8 @@ func show_panel(m: String) -> void:
 
 func _key() -> String:
 	var s := Game.s
-	var k: String = mode + tab + str([s.levels.size(), s.projects.size(), s.quests.size(), s.transit.values(), roundi(Economy.interest())])
-	return k + (land + str(Economy.stage(land)) + str(Game.guides.has(land)) + str(Game.tourism.line_level(land)) if land else "")
+	var k: String = mode + tab + str([s.levels.size(), s.projects.size(), s.quests.size(), s.transit.values(), s.policies.values(), s.active, Policies.slots()])
+	return k + (land + str(Economy.stage(land)) + str(Game.guides.has(land)) + str(Game.tourism.line_level(land)) + str([s.desks.size(), s.fast.size()]) if land else "")
 
 func render() -> void:
 	key = _key()
@@ -757,7 +757,7 @@ func refresh(all := true) -> void:
 	if w.get("season_passed", -1) != passed:
 		w.season_passed = passed
 		w.season_bar.queue_redraw()
-	w.interest_l.text = "%d%%" % roundi(Economy.interest())
+	w.interest_l.text = "%d%%" % roundi(Happiness.mood() * 100)
 	w.tourists_l.text = "%d/%d" % [Game.tourism.in_city(), Game.tourism.city_cap()]
 	if w.facts.visible == main.globe.on or w.top.get_combined_minimum_size().x > w.top.custom_minimum_size.x + 1: layout()
 	for id in tags: _refresh_tag(id)
@@ -782,7 +782,7 @@ func refresh(all := true) -> void:
 func _refresh_badges() -> void:
 	var badges := {
 		"list": Game.sites.filter(func(id): return not Economy.lv(id) and Game.coins >= Game.site(id).unlock).size(),
-		"projects": Game.data.city.projects.filter(func(p): return not Economy.has_project(p.id) and Game.coins >= p.cost).size() + Economy.transit_list().filter(func(t): return Economy.transit_level(t.id) < Economy.TRANSIT_MAX and Game.coins >= Economy.transit_cost(t.id)).size(),
+		"projects": Game.data.city.projects.filter(func(p): return not Economy.has_project(p.id) and Game.coins >= p.cost).size() + Economy.transit_list().filter(func(t): return Economy.transit_level(t.id) < Economy.TRANSIT_MAX and Game.coins >= Economy.transit_cost(t.id)).size() + (1 if Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Happiness.hearts() >= Policies.cost(id)) else 0),
 		"world": Game.cities.keys().filter(func(c): return c != Game.TEST and not Game.w.cities.has(c) and Economy.is_open_city(c)).size(),
 		"goals": Goals.open().filter(func(o): return o.done).size()}
 	for m in badges:

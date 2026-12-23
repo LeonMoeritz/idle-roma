@@ -28,6 +28,12 @@ func _init() -> void:
 	if only.is_empty() or only.has("shared"):
 		for f in DirAccess.get_files_at(raw):
 			if f.ends_with(".bin"): _model(raw + f, "res://models/" + f.get_basename() + ".res")
+	if only.has("lines"):   # just what tools/queues.py makes; needs nothing from the web exporter
+		for city: String in world.cities:
+			for f in DirAccess.get_files_at(raw + city + "/"):
+				if f.ends_with(".bin") and (f.contains("_line") or f.ends_with("_desk.bin") or f.ends_with("_fast.bin")): _model(raw + city + "/" + f, "res://models/%s/%s.res" % [city, f.get_basename()])
+		quit()
+		return
 	for city: String in world.cities:
 		if not only.is_empty() and not only.has(city): continue
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % city))

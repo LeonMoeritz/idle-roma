@@ -489,7 +489,10 @@ func go_in(t: Tourism.Tourist) -> void:
 	p.slot = -1
 	p.state = "enter"
 	p.spot = choose(h)
-	pts.append_array(points(map(h).enter[p.spot]))
+	if t.fast:       # past the line to the way out, and in through there
+		pts = _line(h.s.fast)
+		pts.append_array(reversed(points(map(h).leave[p.spot])))
+	else: pts.append_array(points(map(h).enter[p.spot]))
 	go(p, pts)
 
 func go_out(t: Tourism.Tourist) -> void:
@@ -849,8 +852,8 @@ func _setup_tickets() -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2(0.95, 0.95)
 	pies.mesh = q
-	pies.instance_count = places.size()
-	for i in places.size(): pies.set_instance_color(i, Color.WHITE)
+	pies.instance_count = places.size() * 2      # two desks
+	for i in pies.instance_count: pies.set_instance_color(i, Color.WHITE)
 	pies.visible_instance_count = 0
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = pies
@@ -865,13 +868,14 @@ func _setup_tickets() -> void:
 func _draw_tickets(t: float) -> void:
 	var n := 0
 	for id in places:
-		var part: float = Game.tourism.selling(id)
-		if part < 0 or solid <= 0.01 or Game.tourism.spots[id].queue.is_empty(): continue
-		var p: Person = Game.tourism.spots[id].queue[0].body
-		if not p or not shapes.place.has(p): continue
-		pies.set_instance_transform(n, Transform3D(facing, Glide.pose(p.msg, t).origin + Vector3(0, 2.15 * p.size + 0.25, 0)))
-		pies.set_instance_custom_data(n, Color(part, solid, 0, 0))
-		n += 1
+		for i in Game.tourism.desks(id):
+			var part: float = Game.tourism.selling(id, i)
+			if part < 0 or solid <= 0.01: break
+			var p: Person = Game.tourism.spots[id].queue[i].body
+			if not p or not shapes.place.has(p): continue
+			pies.set_instance_transform(n, Transform3D(facing, Glide.pose(p.msg, t).origin + Vector3(0, 2.15 * p.size + 0.25, 0)))
+			pies.set_instance_custom_data(n, Color(part, solid, 0, 0))
+			n += 1
 	pies.visible_instance_count = n
 
 func _run_place(h: Place, dt: float) -> void:

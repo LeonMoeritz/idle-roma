@@ -19,6 +19,8 @@ signal entered(city: String)
 signal tossed(id: String, coins: float)   # a visitor threw a coin into a fountain
 signal rose_sold
 signal collected(id: String, coins: float)
+signal hearts_left(n: int)          # somebody went home happy
+signal policy_changed(id: String)
 signal lang_changed
 
 const SHARED := ["gems", "festa", "muted", "seen", "day", "year", "lang"]   # the same in every city; coins stay local
@@ -119,7 +121,7 @@ func city_part(c: String) -> float: return float(page.state(files(c))) if page e
 
 # ---- saving ----
 func fresh_world() -> Dictionary: return {"v": 2, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "de" if OS.get_locale_language() == "de" else "en", "tutorial": 0, "cities": {}}
-func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "stats": {}, "quests": {}, "vips": 0, "pots": {}, "last": now()}
+func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "stats": {}, "mood": Happiness.START, "hearts": 0, "policies": {}, "active": [], "desks": {}, "fast": {}, "quests": {}, "vips": 0, "pots": {}, "last": now()}
 
 func _load() -> void:
 	w = fresh_world()
@@ -180,7 +182,7 @@ func enter(c: String, travelling := false) -> void:
 		w.cities[c] = fresh
 	if stress.cars > 1: for k in data.traffic.counts: if k != "vespa": data.traffic.counts[k] *= stress.cars
 	s = fresh
-	for k in ["levels", "guides", "lines", "transit"]:
+	for k in ["levels", "guides", "lines", "transit", "policies"]:
 		for id in s[k]: s[k][id] = int(s[k][id])
 	if int(s.transit.get("parking", 0)) < 1: s.transit.parking = 1
 	if data.get("transit", []).any(func(t): return t.id == "falls"):
@@ -200,7 +202,10 @@ func _fill(q: Dictionary) -> void:
 	for id in sites:
 		q.levels[id] = 100
 		q.guides[id] = 1
-		if Economy.has_queue(id): q.lines[id] = Tourism.LINE_MAX
+		if Economy.has_queue(id):
+			q.lines[id] = Tourism.LINE_MAX
+			q.desks[id] = 1
+			if Economy.can_fast(id): q.fast[id] = 1
 	for p in data.city.projects: if p.id != "signals": q.projects[p.id] = 1   # signs rule until the lights are switched on in the settings
 	for t in data.get("transit", []): q.transit[t.id] = Economy.TRANSIT_MAX
 	for i in data.city.goals.size(): q.quests[str(i)] = 1

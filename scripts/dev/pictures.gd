@@ -40,6 +40,17 @@ func read_args() -> void:
 		for i in Game.sites.size(): Game.levels[Game.sites[i]] = [30, 26, 12, 10, 8, 5, 3, 1][i]
 	if shot.has("lines"):
 		for id in Game.sites: if Economy.has_queue(id): Game.s.lines[id] = int(shot.lines)
+	if shot.has("desks"):    # desks=1: second desks and fast lanes everywhere
+		for id in Game.sites:
+			if not Economy.has_queue(id): continue
+			Game.s.desks[id] = 1
+			if Economy.can_fast(id): Game.s.fast[id] = 1
+			main.show_line(id)
+	if shot.has("hearts"):   # hearts=300: so many, and two policies in force
+		Game.s.hearts = int(shot.hearts)
+		Game.s.policies = {"water": 2, "luxury": 1, "night": 1}
+		Game.s.active = ["water", "luxury"]
+	if shot.has("tab"): main.ui.tab = shot.tab      # which page of Build: projects, transit or policies
 	for k in main.camera.now:
 		if shot.has(k): main.camera.aim[k] = float(shot[k])
 		main.camera.now[k] = main.camera.aim[k]
