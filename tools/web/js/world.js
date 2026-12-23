@@ -37,7 +37,7 @@ function buildWorld(scene) {
   const paved = T.calm && !T.verge; if (paved) {
     const wide = (z, s) => { const m = 0.93 + 0.012 * Math.sin(z * 0.31 + s) + 0.008 * Math.sin(z * 0.83 + s * 2), q = 1 - (Math.abs(z) / (MAP.b * m)) ** MAP.p; return q > 0 ? MAP.x + s * MAP.a * m * q ** (1 / MAP.p) : null; };
     for (const s of [1, -1]) for (let z = -MAP.b; z < MAP.b; z += 1) { const A = wide(z, s), B = wide(z + 1, s), a = riverX(z) + s * RIVER_HALF, b = riverX(z + 1) + s * RIVER_HALF; if (A !== null && B !== null && (A - a) * s > 0 && (B - b) * s > 0) g.quad([a, 0.012, z], [A, 0.012, z], [B, 0.012, z + 1], [b, 0.012, z + 1], T.pave); }
-    if (plan.park) { const [px, pz] = plan.park, p = []; for (let i = 0; i < 22; i++) { const a = i / 22 * PI2, q = 1 + 0.07 * Math.sin(i * 2.3); let x = px + Math.cos(a) * 11.5 * q; const z = pz + Math.sin(a) * 9.2 * q; while (inRiver(x, z, 0.8)) x += px > riverX(z) ? 0.2 : -0.2; p.push([x, z]); } g.slab(p, 0.022, 0, T.grass); }
+    if (plan.park && !T.park) { const [px, pz] = plan.park, p = []; for (let i = 0; i < 22; i++) { const a = i / 22 * PI2, q = 1 + 0.07 * Math.sin(i * 2.3); let x = px + Math.cos(a) * 11.5 * q; const z = pz + Math.sin(a) * 9.2 * q; while (inRiver(x, z, 0.8)) x += px > riverX(z) ? 0.2 : -0.2; p.push([x, z]); } g.slab(p, 0.022, 0, T.grass); }
   }
   if (T.gravel) T.gravel(g, bankE, bankW); else { g.jitter = 0.03; for (const bank of [bankE, bankW]) for (let i = 0; i < bank.length - 1; i++) { const n = STREAM ? 12 : 1, at = (q) => [0, 1].map((j) => bank[i][j] + (bank[i + 1][j] - bank[i][j]) * q / n); for (let q = 0; q < n; q++) { const A = at(q), B = at(q + 1); if (inStream((A[0] + B[0]) / 2, (A[1] + B[1]) / 2)) continue; g.quad([A[0], 0, A[1]], [B[0], 0, B[1]], [B[0], -2.4, B[1]], [A[0], -2.4, A[1]], T.bank); } } }
   g.jitter = 0;
@@ -129,8 +129,9 @@ function buildWorld(scene) {
     k.cyl(0, 0, 0, 3.75, 3.85, 0.3, 20, T.wall); k.cyl(0, 0.05, 0, 3.5, 3.5, 0.32, 20, C.grass); k.cyl(0, 0.3, 0, 2, 2.1, 0.5, 14, T.bank); pool(k, 0, 0, 1.8, 1.8, 0, PI2, 0.83, 14, 2); rim(k, arcPts(0, 0, 1.95, 1.95, 0, PI2, 14), 0.5, 0.45, 0.26, C.marble);
     T.centre(k); k.wave(0.02, () => ringDo(22, 2.8, 2.8, (x, z, r, i) => k.ball(x, 0.55, z, 0.3, (T.flowers || [C.pink, C.white, C.gold, '#ff4f88'])[i % 4], { detail: 0 })));
   });
-  /* a park with a pond and a pavilion */
-  if (plan.park) {
+  /* a park with a pond and a pavilion; a city can have one of its own (`park` of the theme, js/park.js). It throws the dice as often as the common one, so everything after it keeps its place. */
+  if (plan.park && T.park) { const dice = k.rand; markDisc(...plan.park, 9.5); for (let i = 0; i < 11; i++) R(); k.rand = rng(66); T.park(k, ...plan.park); k.rand = dice; }
+  else if (plan.park) {
     const [px, pz] = plan.park; markDisc(px, pz, 9.5); pool(k, px, pz, 6, 4, 0, PI2, 0.22, 18, 5); rim(k, arcPts(px, pz, 6.2, 4.2, 0, PI2, 18), 0, 0.34, 0.6, T.wall);
     k.at(px, 0, pz, 0, () => { k.cyl(0, 0, 0, 1.6, 1.8, 0.45, 8, C.grassDark); T.pavilion(k); });
     for (let i = 0; i < 11; i++) { const a = i / 11 * PI2 + 0.2, q = i % 2 ? 1 : 1.12; T.parkTree(k, px + Math.cos(a) * 9 * q, pz + Math.sin(a) * 6.8 * q, i, 0.85 + R() * 0.3); }

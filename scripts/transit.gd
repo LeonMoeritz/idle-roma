@@ -32,6 +32,7 @@ class Barrier:
 	var z := 0.0                    # the crossing it belongs to
 	var side := 1.0
 	var up := 1.0
+	var turn := 0.0                 # which way the arm points: 0 = towards +z
 
 class Train:
 	var node: MeshInstance3D
@@ -50,6 +51,7 @@ var clock := 0.0
 var rest := 4.0
 var line := {}                     # the line through the town, empty in cities with a terminus
 var runs: Array[Through] = []
+var crossing := {}                 # where the tracks of a terminus cross the ring avenue: "from" and "to" metres behind the station, "gates"
 var barriers: Array[Barrier] = []
 var closed := {}                   # crossing -> a train is near
 
@@ -83,6 +85,8 @@ func setup(material: Material) -> void:
 				q.x = TRACKS[i]
 				q.t = 1.0 + i * 5.0
 				trains.append(q)
+			crossing = Game.data.around.get("rails", {})
+			_lay_crossing()
 		elif d.kind == "plane":
 			for i in 3: planes.append(_part("plane%d" % i))
 	refresh()
@@ -153,13 +157,29 @@ func _lay_line(d: Dictionary) -> void:
 		var b := Barrier.new()
 		b.side = 1.0 if g[2] == 0 else -1.0
 		b.z = line.cross.reduce(func(m, c): return c if absf(c - g[1]) < absf(m - g[1]) else m)
-		var post := _part("barrier_post")
-		post.position = Vector3(g[0], 0.05, g[1])
-		post.visible = true
-		b.arm = _part("barrier_arm")
-		b.arm.visible = true
-		b.arm.position = Vector3(g[0], 1.15, g[1])
-		barriers.append(b)
+		b.turn = 0.0 if b.side > 0 else PI
+		_put_barrier(b, Vector2(g[0], g[1]), 0.0)
+
+## The tracks of a terminus go over the ring avenue, on which nobody drives: only the barriers know about it (level_crossing() in tools/outskirts.py).
+func _lay_crossing() -> void:
+	for g in crossing.get("gates", []):
+		var b := Barrier.new()
+		b.turn = g[2]
+		_put_barrier(b, Vector2(g[0], g[1]), b.turn)
+
+func _put_barrier(b: Barrier, at: Vector2, turn: float) -> void:
+	var post := _part("barrier_post")
+	post.position = Vector3(at.x, 0.05, at.y)
+	post.rotation.y = turn
+	post.visible = true
+	b.arm = _part("barrier_arm")
+	b.arm.visible = true
+	b.arm.position = Vector3(at.x, 1.15, at.y)
+	barriers.append(b)
+
+func _move_barrier(b: Barrier, shut_: bool, dt: float) -> void:
+	b.up = move_toward(b.up, 0.0 if shut_ else 1.0, dt * (0.45 if shut_ else 0.7))
+	b.arm.basis = Basis(Vector3.UP, b.turn) * Basis(Vector3.RIGHT, -1.35 * smoothstep(0, 1, b.up))
 
 ## Where the front of a train is, measured along its way from the middle of the platform, t seconds after it set off.
 func _front(q: Through, t: float) -> float:
@@ -196,9 +216,7 @@ func _run_line(p: Place, dt: float) -> void:
 			for k in 17:
 				var f := _front(q, q.t + k * 0.5)
 				if q.t + k * 0.5 >= 0 and f > at - 5 and f - LONG < at + 5: closed[c] = true
-	for b in barriers:
-		b.up = move_toward(b.up, 0.0 if closed[b.z] else 1.0, dt * (0.45 if closed[b.z] else 0.7))
-		b.arm.basis = Basis(Vector3.UP, 0.0 if b.side > 0 else PI) * Basis(Vector3.RIGHT, -1.35 * smoothstep(0, 1, b.up))
+	for b in barriers: _move_barrier(b, closed[b.z], dt)
 
 ## Is this on the track while the barriers are down?
 func shut(x: float, z: float) -> bool:
@@ -239,12 +257,32 @@ func _run_trains(p: Place, dt: float) -> void:
 				"out":
 					q.state = "gone"
 					q.t = 3.0 + randf() * 5 + (6 - p.look) * 3
-		var u := q.t / 9.0          # 1 far away, 0 at the platform; the other way round when leaving
-		var z := STOP
-		if q.state == "in": z = lerpf(STOP, FAR, u * u)
-		elif q.state == "out": z = lerpf(STOP, FAR, (1 - u) * (1 - u))
 		q.node.visible = q.state != "gone"
-		if q.node.visible: q.node.transform = p.tr * Transform3D(Basis(), Vector3(q.x, 0.06, z))
+		if q.node.visible: q.node.transform = p.tr * Transform3D(Basis(), Vector3(q.x, 0.06, _along(q, 0)))
+	if crossing.is_empty(): return
+	var near := trains.any(_nears)
+	for b in barriers: _move_barrier(b, near, dt)
+
+## Where the front of a train will be in so many seconds, along the track (the city is at +z).
+func _along(q: Train, soon: float) -> float:
+	var t := q.t - soon
+	var state := q.state
+	if t < 0:                       # it will have gone on to what comes next
+		if state == "in": return STOP
+		if state != "wait": return FAR
+		state = "out"
+		t += 9.0
+	var u := t / 9.0                # 1 far away, 0 at the platform; the other way round when leaving
+	if state == "in": return lerpf(STOP, FAR, u * u)
+	if state == "out": return lerpf(STOP, FAR, (1 - u) * (1 - u))
+	return STOP if state == "wait" else FAR
+
+## Is it on the crossing, or will it be before the barriers are down?
+func _nears(q: Train) -> bool:
+	for k in 6:
+		var front := _along(q, k * 0.5)
+		if front > -crossing.to - 1 and front - LONG < -crossing.from + 1: return true
+	return false
 
 # The plane's round: lands, rolls to its stand, waits, turns, rolls back and takes off.
 # [seconds, from, to, nose from, nose to, ease]; nose = angle in the airport's frame, 0 looks along +z

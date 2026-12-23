@@ -14,6 +14,10 @@ tools/export.js runs in that page and sends exact meshes, streets, walking maps 
 
 Only the looks of the sights changed, and nothing on the ground moved? Then steps 2 to 5 are not needed: `await exportSights()` in the page (or `exportSights(['forum'])`), `python tools/sights.py <city>`, `_b.gd -- sights <city>`. Streets, waiting lines and walking ways stay as they are.
 
+Only the park of Rome (tools/web/js/park.js)? `THREE=<three>/build/three.cjs node tools/park.js` (three.js 0.160 from npm, no browser needed), then `res://models/_p.gd` (a copy of tools/park_swap.gd), then the tiles (step 5) for rome.
+
+Only the town around the centre (tools/outskirts.py)? `res://models/_a.gd -- rome` (a copy of tools/raw_again.gd) writes the still models back to tools/raw, `python3 tools/outskirts.py again rome`, `_b.gd -- around rome` (with `_c.gd` beside it), `_q.gd` (Rome only), then the tiles. The centre and the ways of people and cars stay as they are.
+
 Files per city: data/<city>.json, data/<city>_walk.bin, models/<city>/*.res, icons/<city>_<site>_<stage>.png.
 Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, cars, trucks, globe).
 
@@ -78,8 +82,10 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - Downtown is paved from wall to wall (`paved` in world.js) except in Bad Gastein; trees stand in small round lawns, the park has a lawn of its own. Loose grass between the streets looked like a mistake.
 - Paris is built from connected blocks as well (`PARIS_BLOCKS` in paris.js, the zinc roofs are in blocks.js).
 - Lamps keep 3 m from traffic lights and never stand in the river. The quays go on from the edge of town to the avenue (tools/outskirts.py), otherwise the rough banks of the open country show.
-- The edge of town (tools/outskirts.py): the ring avenue is a boulevard with lamps, trees on its outer walk and crossings where the streets out of town meet it. Streets up to it have the widths and colours of the town (`ROAD`, `tar`, `edge` in `STYLE`; keep them equal to tools/web/js). Houses close to it take the roof colours of the town (`near`). The haze starts 8 to 16 m behind the border, not at it, otherwise the colours jump from one side of the avenue to the other.
+- The edge of town (tools/outskirts.py): the ring avenue has lamps, the same narrow pavement on both sides, houses right behind it, and crossings where the streets out of town meet it. (It used to have a wide walk with trees on its outside: that looked like a second road round the town. So far only Rome has been built anew; the other cities follow with their next export.) Streets up to it have the widths and colours of the town (`ROAD`, `tar`, `edge` in `STYLE`; keep them equal to tools/web/js). Houses close to it take the roof colours of the town (`near`). The haze starts 8 to 16 m behind the border, not at it, otherwise the colours jump from one side of the avenue to the other.
 - Streets outside the town are one network (tools/street_net.py, needs shapely): roads are lines with a class (`ROAD` as in town, `AVENUE`, `LANE`), and pavement, kerb and carriageway are the outlines of all of them together. Never lay a road as a strip of its own over another one: that gave steps, kerbs across junctions and loose slabs. Every road ends at another road (dead ends go back to the last junction). Crossings and lane markings are measured from the junctions and have the sizes of world.js. Trees, lamps and houses ask `net.tar` whether they stand on a road.
+- No bare ground around the centre: `infill()` in tools/outskirts.py puts houses into every gap along the streets, some into the yards behind, and gardens on what is left. It keeps off everything people walk, sit or wait on, and off the strip where planes come in low (`under_planes`).
+- The tracks of a terminus cross the ring avenue on a level crossing (`level_crossing()` in tools/outskirts.py, `"rails"` in `"around"`): rails, planks and barriers, which close while a train is near (`_nears` in scripts/transit.gd). Nobody drives on the avenue there, so the traffic does not know about it. It is not kept in `"transit"`, because data/<city>_streets.json lays its own copy over that.
 - The country road of the web version is taken out from the gate on (`what` in tools/outskirts.py), not just behind the border: its rest showed as a second, wider road under the new one.
 - Rome's river (`Quays` in tools/outskirts.py): from the last bridges of the town on, walls, walks and the roads along the water follow the banks themselves and end exactly where the avenue begins. Never lay them in steps of whole metres: that left gaps and loose blocks. Streets of Rome's outer quarters end at another street or run into the avenue, never in the open or in the water.
 - No lines in the paving: the user took them for shadows. Only the squares around the sights stay.
@@ -212,7 +218,7 @@ They follow the German road traffic regulations (StVO); please add no rules of o
   them (`head_include` in export_presets.cfg), elsewhere `Engine.max_fps`.
 - The river is `scripts/river.gd`: a net of triangles whose corners the graphics card moves (WATER in lowpoly.gdshaderinc), with one
   colour and one light per triangle. It takes `extras.river` from data/<city>.json: `ends` (where it stops), `water` (its two
-  colours) and `wide` (only if it is wider than `half`). The flat river in the models is left out by the shader. Ponds and fountains only look like that (`water_face()`).
+  colours) and `wide` (only if it is wider than `half`). The flat river in the models is left out by the shader. Ponds and fountains only look like that (`water_face()`). Water with a sway between 0 and -0.025 is a calm pond (the park of Rome): faint ripples, no glint, and without `glow` it stays dark at night.
 - Stress test on the developer page: `Game.stress`, not saved. In test pictures: `crowd=2000 load=5`.
 - Never change `scaling_3d_scale` when the camera starts or stops: Godot then makes its buffers anew, and the first picture after that
   has a black city. It is only changed together with the step, and that one picture is drawn unseen (`_skip` in quality.gd).
