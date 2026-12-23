@@ -57,7 +57,7 @@ func refresh(looks: Dictionary, mats: Dictionary, cafes := false, transit := {})
 	tex.update(img)
 	var mm := halos.multimesh; mm.instance_count = list.size()
 	for i in list.size():
-		var h: Array = list[i]; mm.set_instance_transform(i, Transform3D(Basis(), Vector3(h[0], h[1], h[2]))); mm.set_instance_custom_data(i, Color(h[3], h[4], h[5], h[6])); mm.set_instance_color(i, Color.WHITE)
+		var h: Array = list[i]; mm.set_instance_transform(i, Transform3D(Basis(), Relief.up(Vector3(h[0], h[1], h[2])))); mm.set_instance_custom_data(i, Color(h[3], h[4], h[5], h[6])); mm.set_instance_color(i, Color.WHITE)
 
 ## Put the light patch `name` (empty = none) at `at` for `id`; the rectangles whose light changes go into `rects`.
 func _swap(id: String, at: Array, name: String, rects: Array[Rect2i]) -> void:

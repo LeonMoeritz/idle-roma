@@ -74,7 +74,7 @@ func ride(t: float) -> void:
 	if not visible: return
 	var gone := lerpf(before, way, Glide.part(steps[0], t))
 	for i in 3:
-		var at := Glide.pose(steps[i], t)
+		var at := Relief.lift(Glide.pose(steps[i], t))
 		bodies[i].transform = at
 		for k in 2:
 			wheels.set_instance_transform(i * 2 + k, at * Transform3D(Basis(Vector3.RIGHT, gone / WHEEL), Vector3(0, WHEEL, FRONT if k else REAR)))

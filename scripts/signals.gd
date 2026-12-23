@@ -30,7 +30,7 @@ func setup() -> void:
 			if a.zebra >= 0: arm_of[int(a.zebra)] = [j.node, int(a.phase)]
 			if a.post == null: continue
 			var b := Basis(Vector3.UP, a.post[2])
-			posts.append([j.node, int(a.phase), -1, y.map(func(h): return Vector3(a.post[0], h, a.post[1]) + b.z * 0.17), b, a.from])
+			posts.append([j.node, int(a.phase), -1, y.map(func(h): return Relief.up(Vector3(a.post[0], h, a.post[1])) + b.z * 0.17), b, a.from])
 	var ball := SphereMesh.new()
 	ball.radius = 0.16
 	ball.height = 0.32
@@ -84,7 +84,7 @@ func add_walkers(ok: Callable, mat: Material) -> void:
 				places.append(heads[i])
 				walkers.append([int(a.zebra), -1])
 	var node := MeshInstance3D.new()
-	node.mesh = st.commit()
+	node.mesh = Relief.lay(st.commit())
 	node.material_override = mat
 	Plate.still(node)
 	add_child(node)
@@ -94,7 +94,7 @@ func add_walkers(ok: Callable, mat: Material) -> void:
 	m.vertex_color_is_srgb = true
 	for k in 2:
 		_layer(men[k], _man(k == 1), places.size(), m)
-		for i in places.size(): men[k].set_instance_transform(i, places[i] * Transform3D(Basis(), Vector3(0, 1.72 if k else 2.04, 0.26)))
+		for i in places.size(): men[k].set_instance_transform(i, Relief.lift(places[i]) * Transform3D(Basis(), Vector3(0, 1.72 if k else 2.04, 0.26)))
 
 ## The half of a ball that looks out of its housing: there are hundreds of lights, and the back of each is hidden.
 func _front(ball: SphereMesh) -> Mesh:

@@ -608,6 +608,7 @@ func _afloat(node: Control) -> void:
 
 ## smooth: for what moves by itself; everything else stays on the pixels of the screen, so that its letters are sharp.
 func _put(node: Control, at: Vector3, anchor: Vector2, smooth := false) -> bool:
+	at = Relief.up(at)
 	var ok: bool = not main.camera.eye.is_position_behind(at)
 	var p: Vector2 = main.camera.eye.unproject_position(at)
 	var s: Vector2 = main.camera.size()
@@ -665,7 +666,7 @@ func _place_labels() -> void:
 		if _put(hubs[id].node, Vector3(hubs[id].d.cx, main.transit.height(id) + 0.6, hubs[id].d.cz), Vector2(0.5, 1.1)): _below_bar(hubs[id].node)
 	if service.is_empty(): return
 	service.node.visible = CityService.level() > 0 or Game.coins >= CityService.COST * 0.25      # not before it is within reach
-	if service.node.visible and _put(service.node, main.services.tr.origin + Vector3.UP * (main.services.height() + 0.4), Vector2(0.5, 1.1)): _below_bar(service.node)
+	if service.node.visible and _put(service.node, Vector3(main.services.tr.origin.x, 0, main.services.tr.origin.z) + Vector3.UP * (main.services.height() + 0.4), Vector2(0.5, 1.1)): _below_bar(service.node)
 	service.mark.visible = not CityService.job.is_empty()
 	if service.mark.visible:
 		var s: Dictionary = Game.site(CityService.job.site)
@@ -692,7 +693,7 @@ func _talk(dt: float) -> void:
 			for o in bubbles: if o.p: taken.append(o.node.get_rect().grow_individual(110, 60, 110, 60))
 			var who: Array = main.people.list.filter(func(q):
 				if q.kind != "" or q.state not in ["look", "queue", "guide"]: return false
-				var at: Vector2 = main.camera.eye.unproject_position(q.pos + Vector3.UP * 1.75 * q.size)
+				var at: Vector2 = main.camera.eye.unproject_position(Relief.up(q.pos) + Vector3.UP * 1.75 * q.size)
 				return at.x > s.x * 0.15 and at.x < s.x * 0.8 and at.y > s.y * 0.2 and at.y < s.y * 0.7 and not taken.any(func(r): return r.has_point(at)))
 			if who.is_empty(): continue
 			b.p = who.pick_random()

@@ -38,7 +38,7 @@ func setup(mat: Material) -> void:
 		pair = MeshInstance3D.new()
 		pair.mesh = Game.res("pair")
 		pair.material_override = mat
-		pair.position = Vector3(at[0], at[1], at[2])
+		pair.position = Vector3(at[0], at[1] + Game.data.extras.get("pair_up", 0.0), at[2])
 		pair.basis = Basis(Vector3.UP, at[3]) * Basis.from_scale(Vector3.ONE * 1.2)
 		pair.visible = false
 		add_child(pair)
@@ -114,7 +114,7 @@ func update(t: float, focus: Vector3, dist: float, eye: Vector3, night: float, o
 	if mist.visible:
 		mist.material_override.set_shader_parameter("strength", fog)
 		for i in MIST.size():
-			mist.multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3(MIST[i][0] + sin(t * 0.05 + i * 2) * 5, 2.6 + sin(t * 0.09 + i) * 0.5, MIST[i][1] + cos(t * 0.04 + i) * 4)))
+			mist.multimesh.set_instance_transform(i, Transform3D(Basis(), Relief.up(Vector3(MIST[i][0] + sin(t * 0.05 + i * 2) * 5, 2.6 + sin(t * 0.09 + i) * 0.5, MIST[i][1] + cos(t * 0.04 + i) * 4))))
 	var fall := _snowing(t)
 	snow.visible = fall > 0.02
 	if snow.visible:
@@ -126,7 +126,7 @@ func update(t: float, focus: Vector3, dist: float, eye: Vector3, night: float, o
 		var a := t * (0.075 + i * 0.012) * (-1 if i == 1 else 1) + i * 2.3
 		var c: Vector3 = [Vector3(-58, 34, -20), Vector3(46, 30, -34), Vector3(-34, 40, 30)][i]
 		var r := 17.0 + i * 3
-		g.position = c + Vector3(cos(a) * r, sin(t * 0.13 + i) * 3, sin(a) * r * 0.8)
+		g.position = c + Vector3.UP * Relief.rise(c.x, c.z) + Vector3(cos(a) * r, sin(t * 0.13 + i) * 3, sin(a) * r * 0.8)
 		var ahead := Vector3(-sin(a), 0, cos(a) * 0.8) * (-1 if i == 1 else 1)
 		var size := (1 - smoothstep(0.35, 0.6, night)) * smoothstep(0.33, 0.56, g.position.distance_to(eye) / dist)
 		g.visible = size > 0.02

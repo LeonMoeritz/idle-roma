@@ -89,6 +89,14 @@ g_haze={
 "type": "vec3",
 "value": Vector3(1, 1, 1)
 }
+g_relief={
+"type": "sampler2D",
+"value": ""
+}
+g_rise={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 g_edge={
 "type": "sampler2D",
 "value": ""
