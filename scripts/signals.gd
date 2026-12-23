@@ -30,7 +30,7 @@ func setup() -> void:
 			if a.zebra >= 0: arm_of[int(a.zebra)] = [j.node, int(a.phase)]
 			if a.post == null: continue
 			var b := Basis(Vector3.UP, a.post[2])
-			posts.append([j.node, int(a.phase), -1, y.map(func(h): return Relief.up(Vector3(a.post[0], h, a.post[1])) + b.z * 0.17), b, a.from])
+			posts.append([j.node, int(a.phase), -1, y.map(func(h): return Relief.up(Vector3(a.post[0], h * Roads.SIZE, a.post[1])) + b.z * 0.17 * Roads.SIZE), b.scaled(Vector3.ONE * Roads.SIZE), a.from])
 	var ball := SphereMesh.new()
 	ball.radius = 0.16
 	ball.height = 0.32
@@ -55,7 +55,7 @@ static func poles() -> Mesh:
 	for j in Game.data.signals:
 		for a in j.arms:
 			if a.post == null: continue
-			var at := Transform3D(Basis(Vector3.UP, a.post[2]), Vector3(a.post[0], 0, a.post[1]))
+			var at := Roads.stand(a.post[2], Vector3(a.post[0], 0, a.post[1]))
 			Roads.pole(st, at, 2.03, 0.1, Color("#3c4656"))
 			Roads.box(st, at * Transform3D(Basis(), Vector3(0, 2.66, 0)), Vector3(0.5, 1.36, 0.3), Color("#2b333f"))
 			Roads.box(st, at * Transform3D(Basis(), Vector3(0, 3.37, 0)), Vector3(0.6, 0.1, 0.42), Color("#3f4a5a"))
@@ -74,8 +74,8 @@ func add_walkers(ok: Callable, mat: Material) -> void:
 			var here := Vector3(a.post[0], 0, a.post[1])
 			var there := Vector3(a.twin[0], 0, a.twin[1]) if a.has("twin") else here - b.x * WIDE
 			# each head looks across the street, at whoever is waiting on the other side
-			var heads := [Transform3D(Basis(Vector3.UP, a.post[2] - PI / 2), here)]
-			if a.has("twin") or ok.call(there.x, there.z): heads.append(Transform3D(Basis(Vector3.UP, a.post[2] + PI / 2), there))
+			var heads := [Roads.stand(a.post[2] - PI / 2, here)]
+			if a.has("twin") or ok.call(there.x, there.z): heads.append(Roads.stand(a.post[2] + PI / 2, there))
 			for i in heads.size():
 				if i == 1: Roads.pole(st, heads[i], 2.2)
 				Roads.box(st, heads[i] * Transform3D(Basis(), Vector3(0, 1.88, 0.14)), Vector3(0.36, 0.74, 0.2), Color("#2c3440"))
@@ -367,7 +367,7 @@ func update(dt: float) -> void:
 		for k in 3: lens.set_instance_color(i * 3 + k, Color(LIT[k] if k == s or s == 3 and k < 2 else DARK[k]))
 		s %= 3
 		var c := Color(LIT[s]).srgb_to_linear()
-		glow.set_instance_transform(i, Transform3D(Basis(), p[3][s]))
+		glow.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * Roads.SIZE), p[3][s]))
 		glow.set_instance_custom_data(i, Color(c.r, c.g, c.b, 1.9))
 
 ## How good the waves are: share of the green of one light that arrives in green at the next (for scripts/dev/simulation.gd).

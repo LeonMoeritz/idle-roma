@@ -979,7 +979,7 @@ def build(city):
     if made:                                    # the same facets as in town, and the farther out the larger
         import town_ground
         F = town_ground.Ground(None); town_ = shapely.from_wkt(json.load(open(shapes))['town']); all_ = unary_union(far_).buffer(0.01).buffer(-0.01); mid_ = town_.buffer(45)
-        belt = unary_union(near_).difference(all_).difference(town_); F.facets(belt, 0.0, ground, 1.7, 0.07); F.facets(all_.intersection(mid_), -0.12, ground, 2.6, 0.07); F.facets(all_.difference(mid_), -0.12, ground, 5.0, 0.08)
+        belt = unary_union(near_).difference(all_).difference(town_); F.facets(belt, 0.0, ground, 2.4, 0.07); F.facets(all_.intersection(mid_), -0.12, ground, 3.6, 0.07); F.facets(all_.difference(mid_), -0.12, ground, 7.0, 0.08)
         for P_, y, c in F.later: g.tri(*[(p[0], y, p[1]) for p in P_], c, 0.0, street_net.STONE)
         print('ground around the town:', len(F.later), 'facets')
     # ---- the ring avenue: a line that keeps its distance from the border
@@ -1108,7 +1108,7 @@ def build(city):
         net.build(L.buffer(w_ + (0.3 if quays else 3.2)), out)
         posts_, green_, near_tar = (net.tar.buffer(k) for k in (0.3, 1.0, 0.5)); [shapely.prepare(q) for q in (posts_, green_, near_tar)]
         for q, k in net.roads[net.big:]: along(list(q.coords), k[1] + 2.4, laned); along([p for p in q.coords if dist(*p) < 12], 3.2, crossing)
-        T = {**{k: rgb(S[k]) for k in ('kerb', 'edge', 'tar')}, 'white': rgb('#fffaf0'), 'cream': rgb('#fff3d6'), 'setts': [rgb(c) for c in S.get('setts', [])], 'slabs': [rgb(c) for c in S.get('slabs', [])]}; sides = Mesh(); net.draw(g, T, sides, [shapely.from_wkt(json.load(open(shapes))[k]) for k in ('tar', 'walk')] if made else None)
+        T = {**{k: rgb(S[k]) for k in ('kerb', 'edge', 'tar')}, 'white': rgb('#fffaf0'), 'cream': rgb('#fff3d6'), 'setts': [rgb(c) for c in S.get('setts', [])], 'slabs': [rgb(c) for c in S.get('slabs', [])]}; sides = Mesh(); net.draw(g, T, sides, [shapely.from_wkt(json.load(open(shapes))[k]) for k in ('tar', 'walk', 'town')] if made else None)
     # ---- houses: a front along the avenue, then the blocks
     homes = {}; trees = [[] for _ in D['trees']]; count = 0
     if wild:                                                        # houses of the town itself stand along its edge

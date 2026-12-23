@@ -4,6 +4,7 @@ class_name Roads extends Node3D
 ## waiting line for whoever comes out of a side street, "give way" above "roundabout" (215) in front of a roundabout.
 ## A junction no main road runs through has no signs: right before left. Lights overrule the signs (§ 37).
 
+const SIZE := 0.8       # signs, lights and their poles are modelled for people of the old size
 const PACE := 1.15          # on a main road; elsewhere SLOW
 const SLOW := 0.9
 const POLE := Color("#8b95a1")
@@ -168,14 +169,14 @@ func _crossings(st: Array, ways: Array, poles: Array, ok: Callable) -> void:
 			var at := Transform3D()
 			var y := 2.5
 			for o: Transform3D in poles:
-				if Vector2(o.origin.x, o.origin.z).distance_to(e - way * 1.2) < 1.2 and Vector2(o.basis.z.x, o.basis.z.z).dot(way) < -0.7:
+				if Vector2(o.origin.x, o.origin.z).distance_to(e - way * 1.2) < 1.2 and Vector2(o.basis.z.x, o.basis.z.z).dot(way) < -0.7 * SIZE:
 					at = o
 					y = 1.62
 			if at == Transform3D():
 				for t in [Vector2(1.25, 0.15), Vector2(1.5, 0.15), Vector2(1.25, 0.45), Vector2(1.25, -0.1), Vector2(1.8, 0.2), Vector2(-1.3, 0.2)]:
 					var p: Vector2 = e - way * t.x + n * side * t.y
 					if ok.call(p.x, p.y):
-						at = Transform3D(Basis(Vector3.UP, atan2(-way.x, -way.y)), Vector3(p.x, 0, p.y))
+						at = stand(atan2(-way.x, -way.y), Vector3(p.x, 0, p.y))
 						break
 			if at == Transform3D():
 				missing.append("crossing %d" % i)
@@ -191,7 +192,7 @@ func _zone(st: Array, w: Traffic.Way, ok: Callable) -> void:
 	for t in [Vector2(0.6, 1.9), Vector2(1.2, 1.9), Vector2(0.6, 1.6), Vector2(2.0, 1.9), Vector2(1.2, 2.2), Vector2(3.0, 1.8)]:
 		var p: Vector2 = _on(w, t.x) + right * t.y
 		if not ok.call(p.x, p.y): continue
-		var at := Transform3D(Basis(Vector3.UP, atan2(-f.x, -f.y)), Vector3(p.x, 0, p.y))
+		var at := stand(atan2(-f.x, -f.y), Vector3(p.x, 0, p.y))
 		for s in 2:
 			pole(st[s], at, 2.8)
 			_plate(st[s], at, [Vector2(-0.42, -0.5), Vector2(0.42, -0.5), Vector2(0.42, 0.5), Vector2(-0.42, 0.5)], 2.45, 0.1, BACK, true)
@@ -234,17 +235,20 @@ func _dir(w: Traffic.Way) -> Vector2: return (w.pts[-1] - w.pts[-2]).normalized(
 
 ## Where the light stands or would stand, otherwise the first free spot on the pavement to the right.
 func _place(w: Traffic.Way, post, ok: Callable) -> Transform3D:
-	if post != null: return Transform3D(Basis(Vector3.UP, post[2]), Vector3(post[0], 0, post[1]))
+	if post != null: return stand(post[2], Vector3(post[0], 0, post[1]))
 	var f := _dir(w)
 	var right := Vector2(-f.y, f.x)
 	for back in [0.0, 0.6, 1.2, 2.0, 3.0]:
 		if back > w.length - 0.5: break
 		for side in [2.2, 1.9, 1.6]:
 			var p: Vector2 = w.pts[-1] - f * back + right * side
-			if ok.call(p.x, p.y): return Transform3D(Basis(Vector3.UP, atan2(-f.x, -f.y)), Vector3(p.x, 0, p.y))
+			if ok.call(p.x, p.y): return stand(atan2(-f.x, -f.y), Vector3(p.x, 0, p.y))
 	return Transform3D()
 
 # ---- shapes ----
+## Signs and lights belong to the same world as the people below them: SIZE makes them fit Glide.SCALE.
+static func stand(ry: float, at: Vector3) -> Transform3D: return Transform3D(Basis(Vector3.UP, ry).scaled(Vector3.ONE * SIZE), at)
+
 static func pole(st: SurfaceTool, at: Transform3D, top: float, r := 0.06, color := POLE) -> void:
 	for i in 6:
 		var a := Vector2.from_angle(TAU * i / 6) * r
@@ -276,7 +280,7 @@ static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3
 
 ## A flat shape facing the cars, z metres in front of the pole.
 func _plate(st: SurfaceTool, at: Transform3D, pts: Array, y: float, z: float, color: Color, back := false) -> void:
-	var n := at.basis.z * (-1.0 if back else 1.0)
+	var n := at.basis.z.normalized() * (-1.0 if back else 1.0)
 	for i in range(1, pts.size() - 1):
 		_tri(st, at * Vector3(pts[0].x, y + pts[0].y, z), at * Vector3(pts[i].x, y + pts[i].y, z), at * Vector3(pts[i + 1].x, y + pts[i + 1].y, z), n, color)
 

@@ -60,7 +60,7 @@ function cutHoles(geo, outlines, below = 1e9) {
 function signP(k, x, y, z, r, gold) {
   k.box(x, y - r, z, r * 2, r * 2, 0.16, gold ? C.gold : '#ffffff'); k.lit(0.25, () => { k.box(x, y - r * 0.9, z, r * 1.8, r * 1.8, 0.22, '#2468d8'); const b = (dx, dy, w, h) => k.box(x + dx * r, y + dy * r, z, w * r, h * r, 0.28, '#ffffff'); b(-0.3, -0.65, 0.26, 1.3); b(0.05, 0.4, 0.6, 0.25); b(0.05, -0.12, 0.6, 0.25); b(0.32, -0.02, 0.24, 0.6); });
 }
-function parkedCar(k, x, z, ry, color) { k.at(x, 0.1, z, ry, () => { k.box(0, 0.28, 0, 1.3, 0.46, 2.6, color, { taper: 0.96 }); k.box(0, 0.74, -0.12, 1.16, 0.46, 1.5, color, { taper: 0.78 }); glass(k, 0.77, -0.12, 1.19, 0.3, 1.54, 0.85); wheels(k, 0.66, 0.85, 0.28); }); }
+function parkedCar(k, x, z, ry, color) { k.at(x, 0.1, z, ry, () => { k.box(0, 0.28, 0, 1.3, 0.46, 2.6, color, { taper: 0.96 }); k.box(0, 0.74, -0.12, 1.16, 0.46, 1.5, color, { taper: 0.78 }); glass(k, 0.77, -0.12, 1.19, 0.3, 1.54, 0.85); wheels(k, 0.66, 0.85, 0.28); }, 0.8); }   // 2.08 m long like the berlina on the road: 2.89 m times Glide.SCALE
 
 function buildParking(k, s, q) {
   const { w: W, d: D, ramp: X, half: H, top, foot, deep } = PARK, L = X - H, Rr = X + H, th = CITY.theme, gold = s >= 5, floor = ['#c9c2b8', '#d8cdb9', '#e4d5b8', '#ead9b8', '#efdfbf', '#f3e4c4'][Math.max(0, s)], ao = k.ao, up = (p, c) => k.quad(p[3], p[2], p[1], p[0], c);

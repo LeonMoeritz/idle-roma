@@ -41,13 +41,15 @@ const EXTRA = {
 
 /* Only what stands still in the town, after a change to houses, trees or street furniture that leaves the plan of the city as it is.
    plots and service: from data/<city>.json, for the houses that came later. Then res://models/_b.gd -- town:<city> and tile_models.gd. */
-async function exportPlots(plots, service) { const g = plotHouses(plots, service).geometry(); await X.mesh(`${CITY.id}/plots`, [[g, new THREE.Matrix4()]]); await X.send(`tools/raw/${CITY.id}/plots.homes`, new Float32Array(g.userData.homes)); return g.attributes.position.count / 3; }
+/* Switch to that city at once (no flight over the globe), even if the save has not opened it yet; the save of the page is never touched. */
+async function openCity(to) { Game.save = () => {}; if (!to || to === CITY.id) return; Game.travel(to); view.enterCity(); if (CITY.id !== to) throw new Error('could not open ' + to); await X.wait(1500); }
+async function exportPlots(to, plots, service) { await openCity(to); const g = plotHouses(plots, service).geometry(); await X.mesh(`${CITY.id}/plots`, [[g, new THREE.Matrix4()]]); await X.send(`tools/raw/${CITY.id}/plots.homes`, new Float32Array(g.userData.homes)); return g.attributes.position.count / 3; }
 async function exportTown(to, plots, service) {
-  Game.save = () => {}; if (to && to !== CITY.id) { Game.travel(to); view.enterCity(); await X.wait(1500); if (CITY.id !== to) throw new Error('could not open ' + to); }
+  await openCity(to);
   const probe = new THREE.Group(); buildWorld(probe); probe.updateMatrixWorld(true); const carpets = Object.values(view.world.carpets).map((m) => view.root.children.indexOf(m) - 1);
   const list = probe.children.filter((m, i) => m.isMesh && !m.isInstancedMesh && !carpets.includes(i) && m.material === MAT && !m.userData.transit); list.splice(-9); const out = [];
   for (let i = 0; i < list.length; i++) { if (!list[i].geometry.attributes.position.count) continue; await X.mesh(`${CITY.id}/static${i}`, [[list[i].geometry, list[i].matrixWorld]]); await X.send(`tools/raw/${CITY.id}/static${i}.homes`, new Float32Array(list[i].geometry.userData.homes || [])); out.push([i, list[i].geometry.attributes.position.count / 3]); }
-  if (plots) out.push(['plots', await exportPlots(plots, service)]);
+  if (plots) out.push(['plots', await exportPlots(CITY.id, plots, service)]);
   return out;
 }
 
@@ -97,12 +99,7 @@ async function exportSights(ids) {
 async function exportPicture(P, l, q) { UI.makeThumb(l, q); const b = await (await fetch(UI.thumbs[l.id + q])).blob(); await X.send(`icons/${P}_${l.id}_${q}.png`, b); }
 
 async function exportCity(to) {
-  Game.save = () => {};   // never touch the save of the page
-  if (to && to !== CITY.id) {   // switch to that city at once (no flight over the globe), even if the save has not opened it yet
-    Game.travel(to); view.enterCity();
-    if (CITY.id !== to) throw new Error('could not open ' + to);
-    await new Promise((f) => setTimeout(f, 1500));
-  }
+  await openCity(to);
   const P = CITY.id, M = (n) => `${P}/${n}`, { r3, mesh, send } = X, round = (a) => a.map((p) => p.map(r3));
   view.setPreview(0); view.root.updateMatrixWorld(true);
   const D = { id: P, sites: {}, statics: [], trees: [] }, planes = [], kids = view.root.children, probe = new THREE.Group(); buildWorld(probe); const n = probe.children.length, W = view.world, carpets = Object.values(W.carpets);

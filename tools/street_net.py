@@ -160,11 +160,11 @@ class Net:
                 if out < 45 and kind is not LANE: self.stones.append((p, heading(q, s), kind, out))
 
     def draw(self, g, S, ground, town=None):
-        """Into the mesh; town = the streets that are there already (tools/town_ground.py), which these go on from in the same materials. No layer lies on another one, apart from a hand's breadth: nothing flickers from afar."""
+        """Into the mesh; town = carriageways, pavements and the whole town that are there already (tools/town_ground.py), which these go on from in the same materials. No layer lies on another one, apart from a hand's breadth: nothing flickers from afar."""
         a = self.town.buffer(self.reach).bounds; C = 32
         if town:
-            there = unary_union(town).buffer(0.01); cut = lambda q: q.difference(there).buffer(-0.12, join_style='mitre').buffer(0.12, join_style='mitre')      # no splinters beside them
-            self.walk, self.edge, self.tar = cut(self.walk), cut(self.edge), cut(self.tar)
+            tar_, walk_, land = town; cut = lambda q, there=unary_union([tar_, walk_]).buffer(0.01): q.difference(there).buffer(-0.12, join_style='mitre').buffer(0.12, join_style='mitre')      # no splinters beside them
+            self.walk, self.edge, self.tar = cut(self.walk, unary_union(town).buffer(0.01)), cut(self.edge), cut(self.tar)
         R_ = random.Random(5); shade = lambda c: (lambda k: tuple(min(1, v * k) for v in c))(1 + R_.uniform(-0.045, 0.045))      # facets, as in town
         def fill(area, y, col, tag=0.0):
             area = shapely.simplify(shapely.set_precision(area, 0.001), 0.015)

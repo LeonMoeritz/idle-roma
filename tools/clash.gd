@@ -8,8 +8,9 @@ func _init() -> void:
 	var out := PackedFloat32Array()
 	var names := []
 	for q in d.statics: names.append([q.name, Transform3D()])
-	for n in ["cafes", "gelato", "lamps", "lights", "bus_stops", "signals"]: names.append([n, Transform3D()])
+	for n in ["cafes", "gelato", "lamps", "bus_stops"]: names.append([n, Transform3D()])
 	for s in d.sites: for k in ["_5", "_line5", "_desk", "_fast"]: names.append([s + k, Transform3D(Basis(Vector3.UP, d.sites[s].ry), Vector3(d.sites[s].x, 0, d.sites[s].z)) if k == "_5" else Transform3D()])
+	if d.has("service"): names.append(["service_3", Transform3D(Basis(Vector3.UP, d.service.ry), Vector3(d.service.x, 0, d.service.z))])
 	for q in d.transit: names.append([q.id + "_5", Transform3D()])
 	for t in d.trees:
 		if t.name.begins_with("around"): continue
@@ -31,6 +32,18 @@ func _init() -> void:
 					var p: Vector3 = at * v[idx[t + k]]
 					out.append(p.x); out.append(p.y); out.append(p.z)
 				out.append(n)
+	# the poles of the lights stand where data/<city>_streets.json has them, not where the old model does
+	var streets = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s_streets.json" % city))
+	for j in (streets.signals if streets else []): for arm in j.arms: for k in ["post", "twin"]:
+		if not arm.get(k): continue
+		var p := Vector3(arm[k][0], 0.1, arm[k][1])
+		for i in 4:
+			var a := p + Vector3(0.09, 0, 0).rotated(Vector3.UP, i * PI / 2)
+			var b := p + Vector3(0.09, 0, 0).rotated(Vector3.UP, i * PI / 2 + PI / 2)
+			for q in [a, b, b + Vector3(0, 2.5, 0), a, b + Vector3(0, 2.5, 0), a + Vector3(0, 2.5, 0)]:
+				out.append(q.x); out.append(q.y); out.append(q.z)
+				if (out.size() + 1) % 10 == 0: out.append(names.size())
+	names.append(["signals", null])
 	var f := FileAccess.open(OS.get_environment("OUT") + ".bin", FileAccess.WRITE)
 	f.store_buffer(out.to_byte_array())
 	f.close()

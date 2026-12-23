@@ -34,7 +34,7 @@ def opened(g, r): return g.buffer(-r, quad_segs=6).buffer(r, quad_segs=6)
 
 class Ground:
     def __init__(self, hills):
-        c = hills.cells() if hills else []; self.v = []; self.fields = np.array([box(*q) for q in c]); self.net = shapely.STRtree(self.fields) if c else None; self.later = []; self.R = np.random.default_rng(3)
+        c = hills.cells() if hills else []; self.v = []; self.fields = np.array([box(*q) for q in c]); self.net = shapely.STRtree(self.fields) if c else None; self.later = []; self.R = np.random.default_rng(3); self.hills = hills
     @staticmethod
     def tag(kind, a=0.0, b=0.0):
         """Where on a painted face, see Kit.shape in tools/web/js/kit.js and _uv2 in tools/build_models.gd"""
@@ -66,7 +66,11 @@ class Ground:
                         if w.area > 2e-4: self.later.append((np.array(w.exterior.coords)[:3], y, shade(i)))
     def lay(self):
         """The facets, cut along the net of the hills where one bends; the pieces keep their shade"""
-        for P, y, col in self.later:
+        if self.net is not None and self.later:      # one that hardly bends stays whole: 5 mm are not seen, and nothing lies closer to it than that
+            Q = np.array([q[0] for q in self.later], float)[:, :, :2]; h = lambda p: self.hills.at(p[:, 0], p[:, 1]); H = np.stack([h(Q[:, i]) for i in range(3)], 1); off = np.zeros(len(Q))
+            for w in ((.5, .5, 0), (0, .5, .5), (.5, 0, .5), (1 / 3, 1 / 3, 1 / 3), (.75, .25, 0), (.25, .75, 0), (0, .75, .25), (0, .25, .75), (.75, 0, .25), (.25, 0, .75)): off = np.maximum(off, np.abs(h(np.einsum('nij,i->nj', Q, np.array(w))) - H @ np.array(w)))
+        for n, (P, y, col) in enumerate(self.later):
+            if self.net is None or off[n] < 0.005: self.tri([tuple(q[:2]) for q in P], y, col, FACETS); continue
             t = Polygon(P); near = self.net.query(t, 'intersects') if self.net is not None else []
             if not len(near) or len(near) == 1 and self.fields[near[0]].covers(t): self.tri([tuple(q) for q in P], y, col, FACETS); continue
             for q in self.cut(t):
@@ -106,6 +110,24 @@ def edge_lines(area, ends, step=1.5):
         fine.append((D[:-1] if round_ else D, round_))
     return fine
 
+def clear(g, files):
+    """Beds, steps and drives that end just as high as the new ground would flicker in it: they are lifted a finger's breadth"""
+    v = np.array(g.v, float)[:, :3].reshape(-1, 3, 3); v = v[(np.ptp(v[:, :, 1], 1) < 1e-3) & (v[:, 0, 1] > 0)]; tree = shapely.STRtree(shapely.polygons(v[:, :, (0, 2)])); lifted = 0
+    for f in files:
+        q = np.fromfile(f, np.float32); t = q[1:].reshape(-1, 3, 9); y = t[:, :, 1]; flat = np.flatnonzero((np.ptp(y, 1) < 1e-3) & (y[:, 0] > 0.03) & (y[:, 0] < 0.2)); fresh = {}
+        if not len(flat): continue
+        for w in [(a / 8 + 1 / 24, b / 8 + 1 / 24, (7 - a - b) / 8 + 1 / 24) for a in range(8) for b in range(8 - a)]:
+            p = np.einsum('nij,i->nj', t[flat][:, :, (0, 2)].astype(float), np.array(w)); i, j = tree.query(shapely.points(p), 'within'); hit = np.abs(v[j, 0, 1] - y[flat[i], 0]) < 0.012
+            for a, b in zip(i[hit], j[hit]): fresh[flat[a]] = max(fresh.get(flat[a], 0), v[b, 0, 1] + 0.02)
+        if not fresh: continue
+        key = np.round(t[:, :, :3].reshape(-1, 3) * 200).astype(int); to = {}
+        for n, h in fresh.items():
+            for k in range(3): c = tuple(key[n * 3 + k]); to[c] = max(to.get(c, 0), h)
+        for n, c in enumerate(map(tuple, key)):          # the sides go up with the top
+            if c in to: t[n // 3, n % 3, 1] = to[c]
+        q.tofile(f); lifted += len(fresh)
+    return lifted
+
 def main(city):
     raw = f'{ROOT}/tools/raw/{city}/'; T = json.load(open(raw + 'town.json')); S = STYLE[city]; hills = Hills(city); hills.save(); g = Ground(hills); C = {k: rgb(v) for k, v in S.items() if isinstance(v, str)}
     m, rv = T['map'], T['river']; channel = rv.get('y', -0.85) < -1; p = m.get('p', 2.8); river_x = lambda z: rv['x'] + rv['amp'] * math.sin(rv['freq'] * (z + rv['phase']))
@@ -128,8 +150,8 @@ def main(city):
     core = unary_union([tar, *(q.buffer(0.01) for q in beyond)]).buffer(-GUTTER, quad_segs=6); rings_ = [Point(r['x'], r['z']).buffer(max(r.get('r', 0), r.get('a', 0), r.get('b', 0)) + 4) for r in [*T['rings'], *([T['piazza']] if T['piazza'] else [])]]
     main_ = closed(unary_union([l.buffer(LANE, quad_segs=8, cap_style='flat') for e, l in lines if e.get('rank', 1) == 1 or e['ring']] + [q for q, (x, z, _) in zip(beyond, ends) if any(e.get('rank', 1) == 1 and min(math.dist(l.coords[i], (x, z)) for i in (0, -1)) < 0.1 for e, l in lines)] + [Point(n).buffer(LANE) for k, n in T['nodes'].items() if any(k in (e['a'], e['b']) and e.get('rank', 1) == 1 for e in T['edges'])] + rings_), 1.6).intersection(core)
     main_ = unary_union([q for q in areas(opened(main_, 0.7)) if q.area > 12]); side = core.difference(main_); side = unary_union([q for q in areas(side) if q.area > 6]); main_ = core.difference(side); main_, side = (q.intersection(tar.buffer(0.001)) for q in (main_, side))
-    g.facets(main_, TAR_Y, C['tar'], 1.7, 0.05); g.facets(side, TAR_Y, C['setts'], 1.15, 0.08)
-    g.fill(land.buffer(0.3), 0.0, C['under'])      # where facets meet there can be a pinhole: nobody shall see the sky through it
+    g.facets(main_, TAR_Y, C['tar'], 2.2, 0.05); g.facets(side, TAR_Y, C['setts'], 1.6, 0.07)
+    g.fill(land.buffer(0.3), -0.04, C['under'])      # where facets meet there can be a pinhole: nobody shall see the sky through it
     def strip(line, round_, a, b, y, col, kind, inside=None):
         """A ribbon beside the kerb line, a to b metres away from the carriageway; the pattern runs along it"""
         P = np.array(line); n = len(P); nxt = np.roll(P, -1, 0) - P; prv = P - np.roll(P, 1, 0)
@@ -153,7 +175,7 @@ def main(city):
             if s > 7.2: s -= 7.2                 # the numbers of a corner reach ten metres; the pattern repeats every 1.2
     kerbs = edge_lines(tar, ends)
     for line, round_ in kerbs:
-        strip(line, round_, -GUTTER - 0.02, 0.0, TAR_Y, C['gutter'], PLAIN); strip(line, round_, 0.0, KERB, KERB_Y, C['kerb'], PLAIN, dry)
+        strip(line, round_, -GUTTER - 0.02, 0.0, TAR_Y + 0.006, C['gutter'], PLAIN); strip(line, round_, 0.0, KERB, KERB_Y, C['kerb'], PLAIN, dry)
     # the line in the middle, as long strokes that stop well before a junction
     deg = {}
     for e in T['edges']:
@@ -193,16 +215,17 @@ def main(city):
     feet = unary_union([box(x - 0.26, z - 0.26, x + 0.26, z + 0.26) for x, z in zip(X[ok > 0], Z[ok > 0])]); used = unary_union([walk.buffer(1.6), closed(feet, 0.8).buffer(0.5), square.union(trim).buffer(0.8), built.buffer(0.55), river.buffer(1.4), hole.buffer(1.5)])
     lawn = MultiPolygon([q for q in areas(opened(free.difference(used), 0.8).simplify(0.03)) if q.area > 7]); border = lawn.buffer(-0.16, quad_segs=4)
     big = MultiPolygon([q for q in areas(border) if q.buffer(-2.6).area > 25]); way = big.buffer(-1.5, quad_segs=5).difference(big.buffer(-2.5, quad_segs=5))      # a round walk through the larger gardens
-    g.fill(lawn.difference(border), 0.06, C['trim']); g.facets(border.difference(way), 0.055, C['lawn'], 1.3, 0.1, (0.05, 0.03, 0)); g.facets(way, 0.052, C['path'], 0.9, 0.07)
-    g.facets(square, SQUARE_Y, C['square'], 1.35, 0.075); g.fill(trim, SQUARE_Y + 0.004, C['trim'])
+    g.fill(lawn.difference(border), 0.066, C['trim']); g.facets(border.difference(way), 0.055, C['lawn'], 1.7, 0.1, (0.05, 0.03, 0)); g.facets(way, 0.052, C['path'], 1.2, 0.07)
+    g.facets(square, SQUARE_Y, C['square'], 1.7, 0.075); g.fill(trim, SQUARE_Y + 0.004, C['trim'])
     under = lambda q: q.buffer(-0.25, quad_segs=2)      # what is lower goes a little way under what is higher: no gaps between them
     # behind the pavement the same stones go on up to the houses; what the houses close in is a courtyard
     rest = land.difference(unary_union([under(walk), under(lawn), under(square.union(trim)), hole])); block = closed(built, 3.2); block = unary_union([Polygon(q.exterior) for q in areas(block)])
     court = opened(block.difference(built).difference(walk.buffer(1.2)), 0.5); court = unary_union([q for q in areas(court) if q.area > 9])
     court = court.intersection(rest); inside = lambda q: q.buffer(-0.02)      # from the kerb to the walls it is one pavement
-    g.facets(unary_union([rest.difference(court), walk.difference(tar.buffer(KERB - 0.04, quad_segs=8)).intersection(dry)]).difference(inside(lawn)).difference(inside(square.union(trim))), WALK_Y, C['pave'], 1.25, 0.07); g.facets(court, BASE_Y, C['base'], 1.0, 0.1)
+    g.facets(unary_union([rest.difference(court), walk.difference(tar.buffer(KERB - 0.04, quad_segs=8)).intersection(dry)]).difference(inside(lawn)).difference(inside(square.union(trim))), WALK_Y, C['pave'], 1.7, 0.07); g.facets(court, BASE_Y, C['base'], 1.5, 0.09)
     foot = houses.buffer(0.34, join_style='mitre').difference(houses.buffer(-0.1)).difference(tar.buffer(KERB)).intersection(land)      # every house stands in a band of stone
     g.fill(foot, WALK_Y + 0.016, C['foot'], FACETS); g.lay()
+    print(clear(g, [raw + f for f in sorted(os.listdir(raw)) if f.startswith('static') and f.endswith('.bin') and f != own]), 'level faces lifted off the ground')
     way_ = shapely.multilinestrings([l for _, l in lines]); n = sum(hills.settle(raw + f[:-4], way_) for f in sorted(os.listdir(raw)) if f.startswith('static') and f.endswith('.bin')); print(n, 'houses stand on slopes')
     # the banks of the river are kept
     old = triangles(raw + own) if not os.path.exists(raw + 'ground.old') else triangles(raw + 'ground.old')
