@@ -26,6 +26,7 @@ class Stage:
 	var who: People.Person
 	var plays := false
 	var t := 0.0
+	var case: MeshInstance3D           # the open guitar case in front of them
 	var tip: People.Person             # who is at the hat right now
 
 class Stall:
@@ -91,8 +92,8 @@ func _init(p: People, l: Life) -> void:
 		s.cart = l.add_cart(Life.STALL, Vector2(q[3][0], q[3][1]) - f, q[3])
 		stalls.append(s)
 	for q: Array in d.flocks: spots.append(Vector2(q[0], q[1]))
-	kennel = _many(_dog(), DOGS)
-	loft = _many(_pigeon(), FLOCKS * BIRDS)
+	kennel = many(_dog(), DOGS)
+	loft = many(_pigeon(), FLOCKS * BIRDS)
 	for i in mini(FLOCKS, spots.size()):
 		var f := Flock.new()
 		for k in BIRDS:
@@ -104,7 +105,7 @@ func _init(p: People, l: Life) -> void:
 			f.birds.append(b)
 		flocks.append(f)
 
-func _many(mesh: Mesh, n: int) -> Glide:
+func many(mesh: Mesh, n: int) -> Glide:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
@@ -144,7 +145,9 @@ func update(t: float, dt: float) -> void:
 	slow += dt
 	quick += dt
 	if slow > 0.25:
-		for s in stages: _play(s, slow)
+		for s in stages:
+			_play(s, slow)
+			if s.case and s.case.visible != (s.who != null): s.case.visible = s.who != null
 		var open := during(MARKET)
 		for s in stalls: _trade(s, open)
 		if goods and goods.visible != open: goods.visible = open
@@ -160,7 +163,7 @@ func update(t: float, dt: float) -> void:
 # ---- music ----
 ## One song after the other. In between the audience claps.
 func _play(s: Stage, dt: float) -> void:
-	if not during(MUSIC):
+	if not during(MUSIC) or Weather.wet():
 		if s.who: s.who.state = "gone"
 		s.who = null
 		s.plays = false
@@ -272,7 +275,7 @@ func _done(d: Dog) -> bool: return not d.told or Glide.part(d.msg, clock) >= 1
 # ---- pigeons ----
 ## They walk about and peck. Whoever comes too close, or a while without anything happening, and they fly to another place.
 func _peck(f: Flock) -> void:
-	var day := during(DAYLIGHT)
+	var day := during(DAYLIGHT) and not Weather.wet()
 	if f.spot < 0:
 		if clock < f.lands: return
 		for b in f.birds: loft.take(b)
@@ -391,6 +394,23 @@ static func _guitar() -> Mesh:
 	guitar = st.commit()
 	return guitar
 
+static func umbrella() -> Mesh:   # as high as it is held; white = its colour
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var top := Vector3(0, 1.56, 0)
+	for i in 8:
+		var a := Vector2.from_angle(TAU * i / 8 + 0.39)
+		var b := Vector2.from_angle(TAU * (i + 1) / 8 + 0.39)
+		var p := [Vector3(a.x * 0.34, 1.47, a.y * 0.34), Vector3(b.x * 0.34, 1.47, b.y * 0.34), Vector3(a.x * 0.6, 1.3, a.y * 0.6), Vector3(b.x * 0.6, 1.3, b.y * 0.6)]
+		var out := Vector3(a.x + b.x, 0, a.y + b.y).normalized()
+		var c := Color.WHITE if i % 2 else Color(0.9, 0.9, 0.9)
+		Roads._tri(st, top, p[0], p[1], (out * 0.25 + Vector3.UP).normalized(), c, 0.0, 7)
+		Roads._tri(st, p[0], p[2], p[3], (out * 0.6 + Vector3.UP).normalized(), c, 0.0, 7)
+		Roads._tri(st, p[0], p[3], p[1], (out * 0.6 + Vector3.UP).normalized(), c, 0.0, 7)
+	Roads.box(st, Transform3D(Basis(), Vector3(0, 0.92, 0)), Vector3(0.028, 1.4, 0.028), Color("#5a4a40"), 0.0, 8)
+	Roads.box(st, Transform3D(Basis(), Vector3(0, 0.24, 0)), Vector3(0.05, 0.12, 0.05), Color("#3a2a24"), 0.0, 8)
+	return st.commit()
+
 static func _pigeon() -> Mesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -432,12 +452,20 @@ func build(mat: Material) -> void:
 			var x := -0.81 + k * 0.54
 			put.call(st, x, 0.83, 0.1, Vector3(0.48, 0.12, 0.6), Color("#c89b62"), 0.16)
 			for n in 6: put.call(wares, x - 0.15 + (n % 3) * 0.15, 0.93 + (0.05 if n < 3 else -0.02), -0.05 + (n / 3) * 0.27, Vector3(0.13, 0.12, 0.22), Color(GOODS[i % 5][k]).lightened((n * 7 % 5) * 0.05))
-	for s in stages:      # an open guitar case, with a few coins in it
-		var at := Transform3D(Basis(Vector3.UP, s.ry), Vector3(s.at.x + sin(s.ry) * 0.62, 0.1, s.at.y + cos(s.ry) * 0.62))
-		Roads.box(st, at * Transform3D(Basis(), Vector3(0, 0.05, 0)), Vector3(0.95, 0.08, 0.3), Color("#3a2a24"))
-		Roads.box(st, at * Transform3D(Basis(), Vector3(0, 0.08, 0)), Vector3(0.85, 0.04, 0.22), Color("#a2303a"))
-		Roads.box(st, at * Transform3D(Basis(Vector3.RIGHT, -0.35), Vector3(0, 0.2, -0.2)), Vector3(0.95, 0.3, 0.04), Color("#3a2a24"))
-		for k in 5: Roads.box(st, at * Transform3D(Basis(), Vector3(-0.3 + k * 0.14, 0.11, 0.06 * sin(k * 2.0))), Vector3(0.05, 0.02, 0.05), Color("#f5c93b"))
+	var box := SurfaceTool.new()      # an open guitar case, with a few coins in it
+	box.begin(Mesh.PRIMITIVE_TRIANGLES)
+	Roads.box(box, Transform3D(Basis(), Vector3(0, 0.05, 0)), Vector3(0.95, 0.08, 0.3), Color("#3a2a24"))
+	Roads.box(box, Transform3D(Basis(), Vector3(0, 0.08, 0)), Vector3(0.85, 0.04, 0.22), Color("#a2303a"))
+	Roads.box(box, Transform3D(Basis(Vector3.RIGHT, -0.35), Vector3(0, 0.2, -0.2)), Vector3(0.95, 0.3, 0.04), Color("#3a2a24"))
+	for k in 5: Roads.box(box, Transform3D(Basis(), Vector3(-0.3 + k * 0.14, 0.11, 0.06 * sin(k * 2.0))), Vector3(0.05, 0.02, 0.05), Color("#f5c93b"))
+	var mesh := box.commit()
+	for s in stages:
+		s.case = MeshInstance3D.new()
+		s.case.mesh = mesh
+		s.case.material_override = mat
+		s.case.transform = Transform3D(Basis(Vector3.UP, s.ry), Vector3(s.at.x + sin(s.ry) * 0.62, 0.1, s.at.y + cos(s.ry) * 0.62))
+		Plate.still(s.case)
+		people.add_child(s.case)
 	for tool: SurfaceTool in [st, wares]:
 		var m := MeshInstance3D.new()
 		m.mesh = tool.commit()

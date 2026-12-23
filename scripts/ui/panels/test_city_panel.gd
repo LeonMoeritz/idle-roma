@@ -12,6 +12,9 @@ func build() -> Control:
 		paragraph(Game.t("Off: signs show who goes first.")),
 		switch(Game.t("Always rush hour"), Game.w.get("rush", false), func(): Game.w.rush = not Game.w.get("rush", false); ui.sound("tap"); ui.render()),
 		paragraph(Game.t("Off: the streets are full by day and quiet at night."))]
+	kids.append_array([
+		switch(Game.t("Always rain"), Game.w.get("rain", false), func(): main.weather.keep(not Game.w.get("rain", false)); ui.sound("tap"); ui.render()),
+		paragraph(Game.t("Off: a shower now and then."))])
 	if before: kids.append(_part("Streets like real ones", [Game.t("%d crossings instead of %d, planned like in a real city: at junctions, with room between them and to the next corner.") % [all, before],
 		Game.t("Crossings lie one car's length behind the junction where there is room. Whoever turns waits there without blocking the others, and whoever wants to get in looks for a gap while people walk behind them."),
 		Game.t("Without lights: zebra crossings with their sign. With lights: two broken lines instead."),
@@ -33,6 +36,10 @@ func build() -> Control:
 			Game.t("At the market stalls people buy fruit and flowers and carry them home in a bag. In the evening the stalls close."),
 			Game.t("Some take their dog for a walk. It runs beside them and sits down when they wait."),
 			Game.t("Pigeons look for crumbs. Whoever comes too close makes them fly over the roofs to another square.")]),
+		_part("Rain", [Game.t("Now and then clouds gather and it rains for a minute or two. The light turns grey, the ground gets wet and puddles stay behind for a while."),
+			Game.t("People open their umbrellas one after the other, and close them when it is over."),
+			Game.t("Whoever has no umbrella hurries, or waits under an awning or the eaves of a house until it stops."),
+			Game.t("Benches stay empty, the musicians pack up and the pigeons are gone. Under the sunshades of the cafes people stay dry.")]),
 		_part("Lights as in a real city", [Game.t("All junctions share one cycle of %d seconds. On main roads it starts later from light to light, so that cars meet a green wave.") % int(Signals.CYCLE),
 			Game.t("Side streets get green when a car comes or somebody presses the yellow button. When no more cars come, green ends early, so nobody waits at an empty junction."),
 			Game.t("When a short street between two junctions is full, it gets green first, so that the junction before it does not get stuck."),

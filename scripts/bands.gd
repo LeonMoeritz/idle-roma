@@ -80,7 +80,7 @@ func file_out(p: People.Person, door: String) -> void:
 	var now := people.clock
 	var at := maxf(now, doors.get(door, 0.0))
 	doors[door] = at + 0.42
-	if at <= now: return
+	if at <= now or p.path.is_empty(): return      # no way: all sights are full, and they turn round at the gate
 	p.hidden = true
 	p.show = 0
 	p.skip = at - now

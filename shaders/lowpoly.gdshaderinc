@@ -16,6 +16,7 @@ global uniform vec4 g_river;                      // its middle is at x = .x + .
 global uniform float g_river_half;                // half as wide as it is
 global uniform vec3 g_river_deep;                 // its two colours in linear light
 global uniform vec3 g_river_light;
+global uniform float g_wet;                       // the ground in the rain (scripts/weather.gd)
 global uniform vec3 g_season;                    // how much of winter (snow), autumn and spring there is
 uniform vec4 flood = vec4(0.0, 0.0, 0.0, 1.0);   // floodlight colour, and how high it reaches
 uniform float shade = 1.0;                        // 0 = shadows of others do not fall on it
@@ -139,6 +140,7 @@ vec3 in_season(vec3 c, vec3 s0, vec3 wn) {
 		float cover = smoothstep(0.2, 0.5, wn.y) * mix(0.93, 0.22 + 0.34 * drift, road) * smoothstep(drift * 0.7, drift * 0.7 + 0.3, g_season.x);
 		c = mix(c, vec3(0.80, 0.87, 0.97), max(cover, green * 0.35 * g_season.x));
 	}
+	if (g_wet > 0.0 && wn.y > 0.5 && wet < 0.5) c = mix(c, c * vec3(0.62, 0.66, 0.72), g_wet * (at.y < 0.4 ? 1.0 : 0.5));      // wet stone is darker
 	return c;
 }
 #endif
@@ -356,7 +358,7 @@ void vertex() {
 #endif
 #endif
 #ifdef PERSON
-	// custom = 1 while they wait, 2 sits, 3 takes a photo, 4 poses for one, 5 sits down, 6 gets up, 7 lifts the camera, 8 lowers it, 9 reaches out, 10 and 11 the same in a chair, and back, 12 plays the guitar, 13 claps, 14 listens, 15 bends down with a coin; skin + 6 hair + 60 shirt, pants + 12 hat + 96 pack, what they wear (1 long hair, 2 hat, 4 pack, 8 flag, 16 no shirt: a VIP in robes, 32 camera, 64 shopping bag, 128 ice cream, 256 cup)
+	// custom = 1 while they wait, 2 sits, 3 takes a photo, 4 poses for one, 5 sits down, 6 gets up, 7 lifts the camera, 8 lowers it, 9 reaches out, 10 and 11 the same in a chair, and back, 12 plays the guitar, 13 claps, 14 listens, 15 bends down with a coin; skin + 6 hair + 60 shirt, pants + 12 hat + 96 pack, what they wear (1 long hair, 2 hat, 4 pack, 8 flag, 16 no shirt: a VIP in robes, 32 camera, 64 shopping bag, 128 ice cream, 256 cup, 512 an umbrella in the other hand)
 	int part = int(UV2.x + 0.5), a = int(INSTANCE_CUSTOM.y + 0.5), b = int(INSTANCE_CUSTOM.z + 0.5), wear = int(INSTANCE_CUSTOM.w + 0.5);
 	bool show = true;
 	float sit = does_ == 2 || does_ == 10 || does_ == 11 ? 1.0 : does_ == 5 ? way : does_ == 6 ? 1.0 - way : 0.0, aim = does_ == 3 ? 1.0 : does_ == 7 ? way : does_ == 8 ? 1.0 - way : 0.0;
@@ -372,7 +374,7 @@ void vertex() {
 	else if (part == 7) { tint = packs[b / 96]; show = (wear & 4) > 0; }
 	else show = (wear & (part == 8 ? 8 : part == 9 ? 32 : 64 + 128 + 256)) > 0;
 	bool sits = does_ == 2;
-	if (part == 2 && abs(VERTEX.z) < 0.1 && ((wear & 384) > 0 || does_ > 2 && does_ != 4)) {      // arms that hold something, from the shoulder
+	if (part == 2 && abs(VERTEX.z) < 0.1 && ((wear & 896) > 0 || does_ > 2 && does_ != 4)) {      // arms that hold something, from the shoulder
 		float sip = sits ? smoothstep(0.75, 0.85, fract(g_time * 0.11 + own * 7.0)) * (1.0 - smoothstep(0.93, 1.0, fract(g_time * 0.11 + own * 7.0))) : 1.0;
 		float r = 0.0, y = VERTEX.y - 0.4;
 		if (does_ == 5 || does_ == 6) r = 0.6 * sin(way * 3.14159);         // they feel for the seat behind them
@@ -380,7 +382,8 @@ void vertex() {
 		else if (does_ == 15) r = VERTEX.x > 0.0 ? -0.9 * sin(way * 3.14159) : 0.0;
 		else if (does_ == 13) { r = -1.4; VERTEX.x *= 1.0 + y * (0.55 + 0.45 * sin(g_time * 15.0 + own * 40.0)); }
 		else if (aim > 0.0) { r = -1.75 * aim; VERTEX.x *= 1.0 + y * 0.9 * aim; }
-		else if (VERTEX.x > 0.0) r = does_ == 9 ? -1.9 * way : does_ == 10 ? -1.25 * way : does_ == 11 ? -1.25 * (1.0 - way) : (wear & 384) > 0 ? mix(-1.25, -1.9, sip) : 0.0;
+		else if (VERTEX.x < 0.0) r = (wear & 512) > 0 ? -1.45 : 0.0;
+		else r = does_ == 9 ? -1.9 * way : does_ == 10 ? -1.25 * way : does_ == 11 ? -1.25 * (1.0 - way) : (wear & 384) > 0 ? mix(-1.25, -1.9, sip) : 0.0;
 		VERTEX.yz = vec2(0.4 + y * cos(r) - VERTEX.z * sin(r), y * sin(r) + VERTEX.z * cos(r));
 	}
 	if (part == 9) VERTEX = vec3(VERTEX.x, mix(VERTEX.y, min(VERTEX.y, 0.35) + 0.45, aim), VERTEX.z + 0.2 * aim);
@@ -405,6 +408,7 @@ void vertex() {
 		float slot = g_time * 0.2 + own * 17.0, f = fract(slot);
 		int act = int(fract(sin(floor(slot) * 12.9 + own * 78.2) * 437.585) * 6.0);
 		if (sits) act = act < 3 ? 0 : 6;         // looks round now and then
+		if (act == 1 && (wear & 512) > 0) act = 0;
 		float much = smoothstep(0.0, 0.12, f) * (1.0 - smoothstep(0.85, 1.0, f));
 		if (does_ == 4) { act = own < 0.6 ? 5 : 6; much = 1.0; }
 		if (part > 2 && part < 7) {
@@ -432,11 +436,12 @@ void vertex() {
 	if (!show) VERTEX = vec3(0.0);
 #endif
 #ifdef PET
-	// Dogs and pigeons (scripts/scenes.gd). UV2.x = 0 the coat, 1 and 2 two pairs of legs, 3 tail, 4 the face with its own colours, 5 wings, 6 the head of a dog; custom = colour, and 1 for a bird, 2 a dog that sits, 3 sits down, 4 gets up
+	// Dogs and pigeons (scripts/scenes.gd). UV2.x = 0 the coat, 1 and 2 two pairs of legs, 3 tail, 4 the face with its own colours, 5 wings, 6 the head of a dog, 7 and 8 the cover of an umbrella and its stick; custom = colour, and 1 for a bird, 2 a dog that sits, 3 sits down, 4 gets up, from 8 on an umbrella: 8 + 16 * how far it is open at first + and in the end, in fifteenths
 	int part = int(UV2.x + 0.5);
 	int does_ = int(INSTANCE_CUSTOM.w + 0.5);
+	float opens = does_ < 8 ? 0.0 : mix(float((does_ - 8) / 16), float((does_ - 8) % 16), way) / 15.0;
 	bool bird = does_ == 1, flies = bird && pace > 2.0 && way > 0.0 && way < 1.0;
-	tint = part == 4 || bird && (part == 1 || part == 2) ? vec3(1.0) : INSTANCE_CUSTOM.rgb;
+	tint = part == 4 || part == 8 || bird && (part == 1 || part == 2) ? vec3(1.0) : INSTANCE_CUSTOM.rgb;
 	float runs = flies || way == 0.0 || way == 1.0 ? 0.0 : step(0.2, pace), top = bird ? 0.09 : 0.2;
 	if (part == 1 || part == 2) {
 		VERTEX.z += max(0.0, top - VERTEX.y) * sin(g_time * (bird ? 22.0 : 14.0) + own * 40.0 + (part == 2 ? 3.14159 : 0.0)) * 0.8 * runs;
@@ -455,6 +460,14 @@ void vertex() {
 		VERTEX.yz = head ? VERTEX.yz - vec2(0.42, 0.2) + v : v;
 	} else if (sit > 0.0 && VERTEX.z < 0.0) VERTEX.yz = vec2(VERTEX.y * (1.0 - 0.6 * sit), VERTEX.z + 0.12 * sit * (1.0 - VERTEX.y / 0.22));
 	else if (sit > 0.0) VERTEX.y *= 1.0 + 0.5 * sit;     // the front legs are straight, up to the chest
+	if (does_ > 7) {      // over the head of somebody, whose message it shares: it goes up and down with their steps
+		float wide = smoothstep(0.3, 1.0, opens), y = VERTEX.y;
+		if (part == 7) { VERTEX.xz *= mix(0.12, 1.0, wide); VERTEX.y = mix(1.56 - (1.56 - y) * 2.6, y, wide); }
+		VERTEX = (VERTEX - vec3(0.0, 0.3, 0.0)) * min(1.0, opens * 4.0) + vec3(0.0, 0.3, 0.0) + vec3(-0.2, -0.1 + 0.09 * own, 0.2);
+		VERTEX.xz += vec2(0.1, -0.13) * max(0.0, VERTEX.y - 0.3);      // held over the head, not beside it
+		here.y += (0.42 + abs(cos(g_time * (8.8 + 3.8 * own) + own * 40.0)) * 0.07 * step(0.3, pace)) * size;
+		pace = 0.0;
+	}
 	if (flies) here.y += (1.6 + 0.3 * length(MODEL_MATRIX[1].xz - MODEL_MATRIX[0].xz)) * 4.0 * way * (1.0 - way);
 #endif
 #ifdef FX

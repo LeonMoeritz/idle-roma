@@ -9,6 +9,8 @@ const PHOTO := 2
 const CART := 3
 const LISTEN := 5             # to a musician, see scenes.gd
 const STALL := 6              # of the market
+const SHELTER := 7            # under the eaves of a house, while it rains
+const RUN := 5.0             # metres to a shelter
 const POSE := 4               # in front of somebody with a camera
 const PROJECTS := {CAFE: "lights", CART: "gelato"}      # what has to be built before anybody can go there
 const REACH := 2.8            # metres from their way to the place
@@ -68,7 +70,7 @@ var seats: Array[Seat] = []
 var carts: Array[Cart] = []
 var near := {}                # square of three metres -> the places somebody there can go to
 var eating: Array = []        # [person, seconds left]
-var took := [0, 0, 0, 0, 0, 0, 0]      # how many took a break of each kind (for scripts/dev/simulation.gd)
+var took := [0, 0, 0, 0, 0, 0, 0, 0]      # how many took a break of each kind (for scripts/dev/simulation.gd)
 
 func _init(p: People) -> void:
 	people = p
@@ -99,6 +101,7 @@ func add_cart(kind: int, at: Vector2, line: Array) -> Cart:
 ## Can anybody go there now?
 func _serves(q: RefCounted) -> bool:
 	var s := q as Seat
+	if not s and q.kind == CART and Weather.wet() or s and (s.kind == SHELTER) != Weather.wet() and s.kind != CAFE: return false
 	if not s: return q.seller != null and q.seller.grow >= 1 if q.kind == STALL else is_open(CART)
 	return people.scenes.stages[s.group].plays if s.kind == LISTEN else is_open(s.kind)
 
@@ -124,11 +127,11 @@ func tempt(p: People.Person, dt: float) -> bool:
 	if p.band and p.band.people.size() > 1: return _together(p, all)
 	var at := Vector2(p.pos.x, p.pos.z)
 	var best: RefCounted
-	var least := REACH
+	var least := RUN if Weather.wet() else REACH
 	for q: RefCounted in all:
 		var s := q as Seat
 		var to := s.door if s else _end_of(q)
-		if to == Vector2.INF or s and (s.who or s.kind == PHOTO and not _camera(p)): continue
+		if to == Vector2.INF or s and (s.who or s.kind == PHOTO and not _camera(p) or s.kind == SHELTER and p.brolly >= 0): continue
 		if not s and _full_hands(p) or not _serves(q): continue
 		var d := at.distance_to(to)
 		if d < least and people.clear(at, to) and people.dry(at, to):
@@ -179,7 +182,7 @@ func _together(p: People.Person, all: Array) -> bool:
 			if not _serves(q) or b.any(_full_hands) or q.who.size() + b.size() > q.line.size() or not _reach(p, _end_of(q)): continue
 			for k in b: _set_off(k, q, 0.0)
 			return true
-		if tried.has(s.kind * 1000 + s.group) or s.who or not _serves(s): continue
+		if tried.has(s.kind * 1000 + s.group) or s.kind == SHELTER and b.all(func(o): return o.brolly >= 0) or s.who or not _serves(s): continue
 		if s.kind == PHOTO:
 			if b.size() < 2 or not _reach(p, s.door): continue
 			var shot := b.filter(_camera)
@@ -295,6 +298,7 @@ func arrived(p: People.Person) -> void:
 	match r.seat.kind:
 		PHOTO: r.acts = [[0.5, 0, 0, ""], [0.5, LIFT, 1, ""], [r.time, SHOOTS, 0, ""], [0.5, LOWER, 1, ""]]
 		POSE: r.acts = [[0.5, 0, 0, ""], [r.time + 0.8, POSES, 0, ""]]
+		SHELTER: r.acts = [[0.5, 0, 0, ""], [2.0 + randf(), 1, 0, "rain"]]
 		LISTEN: r.acts = [[0.5, 0, 0, ""], [r.time, Scenes.LISTENS, 0, ""], [0.1, 0, 0, "tip"]]
 		BENCH: r.acts = [[0.5, 0, 0, ""], [0.9, DOWN, 1, "down"], [r.time, SITS, 0, ""], [0.8, UP, 1, "up"]]
 		CAFE: r.acts = [[0.5, 0, 0, ""], [0.9, DOWN, 1, "down"], [2 + randf() * 2, SITS, 0, ""], [0.6, TAKE, 1, ""], [r.time, SITS, 0, "cup"],
@@ -320,6 +324,7 @@ func _act(p: People.Person) -> void:
 		"cup":
 			p.looks.a = int(p.looks.a) | CUP
 			_pay(p, CAFE)
+		"rain": if Weather.wet(): r.acts = [[0.7 + randf() * 2, 1, 0, "rain"]]       # they wait until it stops
 		"tip":
 			var s := people.scenes.stages[r.seat.group]
 			var at := s.at + Vector2(sin(s.ry), cos(s.ry)) * 1.15
@@ -409,8 +414,18 @@ func release(p: People.Person) -> void:
 func _pay(p: People.Person, kind: int) -> void:
 	if p.trip: Game.tourism.treat(p.trip, SHARE[kind])
 
+## It has begun to rain: those on a bench get up, and whoever has no umbrella looks for a dry place.
+func _get_wet() -> void:
+	for p in people.list:
+		if p.rest and p.rest.stage == 1 and p.rest.seat and p.rest.seat.kind == BENCH and p.looks.r == SITS: p.t = minf(p.t, randf() * 3)
+		if p.brolly < 0: p.fresh = minf(p.fresh, randf() * 5)
+
 var ask := 0.0
+var wet := false
 func update(dt: float) -> void:
+	if wet != Weather.wet():
+		wet = not wet
+		if wet: _get_wet()
 	ask += dt
 	if ask > 0.25:
 		ask = 0

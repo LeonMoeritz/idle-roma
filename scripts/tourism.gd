@@ -294,7 +294,7 @@ func _arrivals(dt: float) -> void:
 		if float(owed[m]) >= float(gap[m]):
 			owed[m] = 0.0
 			gap[m] = _chance()
-			if all.size() >= city_cap() * Daily.share(Daily.TOURISTS) or (m == "car" and parked >= garage_slots()):
+			if all.size() >= city_cap() * Daily.stay() or (m == "car" and parked >= garage_slots()):
 				st.turned[m] = int(st.turned[m]) + 1
 				continue
 			_spawn(m, true)
@@ -400,7 +400,7 @@ func _pick(t: Tourist) -> String:
 	var many := t.group.members.size() if t.group else 1
 	var st := stats()
 	var best := ""
-	if t.done.size() < t.wants and not (Game.testing() and all.size() > city_cap() * Daily.share(Daily.TOURISTS) * 1.1 + 4):       # late in the evening they go home
+	if t.done.size() < t.wants and not (Game.testing() and not t.done.is_empty() and all.size() > city_cap() * Daily.stay() * 1.1 + 4):       # late in the evening they go home
 		var picks: Array = []
 		var weights: Array = []
 		for id in opened():

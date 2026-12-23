@@ -36,6 +36,7 @@ var buses := Buses.new()
 var fx := Fx.new()
 var extras := Extras.new()
 var mood := Mood.new()
+var weather := Weather.new()
 var transit := Transit.new()
 var parking := Parking.new()
 var globe := Globe.new()
@@ -102,7 +103,7 @@ func _ready() -> void:
 	pictures.main = self
 	pictures.simulation.main = self
 	await _build_town()
-	for n in [night, people, traffic, signals, fx, extras, mood, transit, parking, globe, quality, sunlight, plate]: add_child(n)
+	for n in [night, people, traffic, signals, fx, extras, mood, weather, transit, parking, globe, quality, sunlight, plate]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	mood.setup(mat)
@@ -129,6 +130,7 @@ func _ready() -> void:
 		Game.stress.people = int(shot.crowd)
 		Game.enter(Game.city)
 	people.setup()
+	weather.setup(people)
 	if people.life:
 		people.life.build(mat)
 		people.scenes.build(mat)
@@ -587,6 +589,7 @@ func _process(real: float) -> void:
 	signals.update(dt)
 	buses.update(dt)
 	traffic.update(clock, dt, night.night)
+	weather.tick(dt)
 	transit.update(dt)
 	parking.update(dt)
 	if not people.vip:
@@ -597,6 +600,7 @@ func _process(real: float) -> void:
 	fx.update(clock, jets, flames)
 	extras.update(clock, dt, camera.now.dist, camera.eye.position, stage)
 	mood.update(clock, Vector3(camera.now.x, 0, camera.now.z), camera.now.dist, camera.eye.position, night.night, not globe.on)
+	weather.update(Vector3(camera.now.x, 0, camera.now.z), camera.now.dist, not globe.on)
 	_gleam(dt)
 	if frame.visible: frame.position.y = 0.16 + sin(clock * 3) * 0.05
 	camera.place(dt)
@@ -607,7 +611,7 @@ func _process(real: float) -> void:
 		RenderingServer.global_shader_parameter_set("g_fog", Vector2(900, 1000))
 	sunlight.update(dt)
 	plate.paint.set_shader_parameter("power", night.power)
-	plate.update(dt, flying, mood.season + night.now)
+	plate.update(dt, flying, mood.season + [Weather.damp] + night.now)
 	quality.rests = plate.shown
 	ui.update(dt)
 	camera.moved = false

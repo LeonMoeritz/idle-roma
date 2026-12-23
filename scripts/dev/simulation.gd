@@ -29,6 +29,7 @@ func run(steps: int, until := Callable()) -> void:
 	for i in steps:
 		if until.is_valid() and until.call(): break
 		main.clock += step
+		main.weather.tick(step)
 		if main.shot.has("clock"):            # clock=1: the day goes on, one line an hour
 			Game.tick(step)
 			main.night.update()
@@ -131,7 +132,7 @@ func run(steps: int, until := Callable()) -> void:
 		print("full kerbs: ", worst.slice(0, 8).map(func(k): return "%d at (%d, %d): %d times, room for %d and %d" % [k, Game.data.crossings[k - 1].x, Game.data.crossings[k - 1].z, full[k], main.people.crowd.ends[k * 2 - 2].places.size(), main.people.crowd.ends[k * 2 - 1].places.size()]))
 	if flow: flow.report()
 	print("people inside each other: %.2f pairs at a time where both stand, %.2f where one walks, %.2f of them at bus stops" % [touch[0] / float(jam.n), touch[1] / float(jam.n), touch[2] / float(jam.n)])
-	if main.people.life: print("breaks: %d at a cafe, %d on a bench, %d photos, %d ice creams, %d listened to music, %d at the market" % [main.people.life.took[0], main.people.life.took[1], main.people.life.took[2], main.people.life.took[3], main.people.life.took[5], main.people.life.took[6]], "; %d dogs, pigeons flew %d times; now " % [main.people.scenes.dogs.size(), main.people.scenes.flights], main.people.list.filter(func(q): return q.rest != null).size())
+	if main.people.life: print("breaks: %d at a cafe, %d on a bench, %d photos, %d ice creams, %d listened to music, %d at the market, %d out of the rain" % [main.people.life.took[0], main.people.life.took[1], main.people.life.took[2], main.people.life.took[3], main.people.life.took[5], main.people.life.took[6], main.people.life.took[7]], "; %d dogs, pigeons flew %d times; now " % [main.people.scenes.dogs.size(), main.people.scenes.flights], main.people.list.filter(func(q): return q.rest != null).size())
 	if main.people.crowd: print("crowds: ", main.people.crowd.rounds, " went round one, ", main.people.crowd.no_way, " times there was no room; ", r.held_up, " looks at somebody held up in the street")
 	print("simulated ", roundi(steps * step), " s: ", r, " script per frame ", busy / maxi(1, steps), " us (people, traffic, rest: ", part.map(func(v): return v / maxi(1, steps)), "), total ", (Time.get_ticks_usec() - start) / 1000, " ms")
 	for kind in ["train hits", "through a line"]:

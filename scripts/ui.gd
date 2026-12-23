@@ -704,7 +704,7 @@ func refresh(all := true) -> void:
 	w.fps.visible = show_fps and not title
 	var h := Game.hour()
 	w.time.text = "%d:%d0" % [int(h), int(fmod(h, 1) * 6)]
-	w.sun.texture = load("res://icons/%s.svg" % ("moon" if h < 6 or h >= 19.5 else "sun"))
+	w.sun.texture = load("res://icons/%s.svg" % ("rain" if Weather.wet() else "moon" if h < 6 or h >= 19.5 else "sun"))
 	var part := int(Game.year) % 4
 	if w.get("season_now", -1) != part or w.season_l.text != Game.t(Game.SEASONS[part]):
 		w.season_now = part

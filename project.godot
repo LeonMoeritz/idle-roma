@@ -93,6 +93,10 @@ g_edge={
 "type": "sampler2D",
 "value": ""
 }
+g_wet={
+"type": "float",
+"value": 0.0
+}
 g_season={
 "type": "vec3",
 "value": Vector3(0, 0, 0)

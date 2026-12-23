@@ -77,6 +77,10 @@ class Person:
 	var rest: Life.Rest       # the one they take
 	var restyle := false      # they look different now, tell the graphics card
 	var act := 0.0            # seconds the movement takes that begins now: sitting down, lifting a camera
+	# see weather.gd
+	var brolly := -1          # the colour of their umbrella, or none
+	var opened := 0.0         # how far it is open
+	var opened_was := 0.0
 	# see bands.gd
 	var band: Bands.Band      # those they walk with
 	var left := PackedFloat32Array()     # metres from every corner of the way to its end
@@ -126,6 +130,7 @@ func setup() -> void:
 			life = Life.new(self)
 			bands = Bands.new(self)
 			scenes = Scenes.new(self, life)
+			tops = scenes.many(Scenes.umbrella(), 600)
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
@@ -273,6 +278,7 @@ func make(state: String, kind := "") -> Person:
 	else:   # nobody is taken for a tourist without at least two of these: sun hat, backpack, camera
 		var wear: int = [2 + 4, 2 + 32, 4 + 32, 2 + 4 + 32][randi() % 4]
 		p.looks = Color(0, randi() % 6 + 6 * (randi() % 7) + 60 * (randi() % 9), randi() % 6 + 12 * (randi() % 4) + 96 * (randi() % 5), hair + wear)
+	if crowd and (kind == "" or kind == "local") and randf() < 0.62: p.brolly = randi() % BROLLIES.size()
 	list.append(p)
 	return p
 
@@ -286,7 +292,7 @@ func drop(p: Person) -> void:
 	if p.trip and p.trip.body == p: p.trip.body = null
 	if p.stop: p.stop.waiting.erase(p)
 	list.erase(p)
-	shapes.take(p)
+	_hide(p)
 	if crowd: crowd.forget(p)
 	kerb.erase(p)
 	# smallest numbers are handed out first, so the people on the map stay at the front of the list
@@ -649,6 +655,7 @@ func step(p: Person, dt: float) -> bool:
 	var dz := tgt.z - p.pos.z
 	var d := sqrt(dx * dx + dz * dz)
 	var mv := p.speed * dt
+	if crowd and Weather.rain > 0.3 and p.brolly < 0 and not p.band and p.kind != "vip": mv *= 1.3        # those without an umbrella hurry
 	if crowd and p.on and traffic.signals.cars_first(p.on - 1): mv *= 1.3      # their light has changed: off the road
 	# wait in front of a garage while its vehicle comes out or goes in
 	var low := p.pos.y < 0.2
@@ -1016,6 +1023,7 @@ func _show(p: Person, t: float, dt: float) -> void:
 		if p.rest and p.rest.stage == 1 or p.state == "plays" or p.state == "sells": idle_ = p.looks.r
 		elif p.rest and p.rest.cart and p.state == "break" and not p.moving: idle_ = Life.REACH_OUT if p.rest.cart.sold >= Life.SELL and p.rest.cart.who[0] == p else 1.0
 		looks_new = p.restyle or p.looks.r != idle_
+		if (Weather.rain > 0 or p.opened > 0) and _brolly(p, dt): looks_new = true
 		p.looks.r = idle_
 		p.restyle = false
 	if p.calm and not looks_new and not p.moving and p.told and p.hop == 0 and not p.hidden and p.grow >= 1 and p.pos == p.was and p.want == p.aim:
@@ -1023,8 +1031,8 @@ func _show(p: Person, t: float, dt: float) -> void:
 			p.eyed = Glide.looks_new
 			var there := Glide.sees(p.pos)
 			if crowd: p.minds = crowd.always or there and (Glide.eye * p.pos).z > -Crowd.CARE
-			if not there: shapes.take(p)
-			elif not shapes.place.has(p): shapes.put(p, p.msg, p.looks)
+			if not there: _hide(p)
+			elif not shapes.place.has(p): _put(p)
 		return
 	if p.act > 0 and p.want != INF: p.ry = p.want
 	if p.want != INF: p.ry += angle_difference(p.ry, p.want) * minf(1, dt * 8)
@@ -1033,7 +1041,7 @@ func _show(p: Person, t: float, dt: float) -> void:
 	var size := p.size * clampf(p.grow, 0, 1) * p.show * 1.12
 	var to := Vector3(p.pos.x, p.h + p.hop, p.pos.z)
 	var x := p.msg
-	var news := not p.told or p.act > 0 or x.basis.y != to or absf(x.origin.y - size) > 0.0001 or absf(angle_difference(x.basis.z.y, p.ry)) > 0.01
+	var news := not p.told or p.act > 0 or p.opened != p.opened_was or x.basis.y != to or absf(x.origin.y - size) > 0.0001 or absf(angle_difference(x.basis.z.y, p.ry)) > 0.01
 	if news:
 		var sec := p.act if p.act > 0 else clampf(dt, TURN, 0.25) * 1.2      # a little longer than it takes, so nobody ever stops in between
 		p.act = 0
@@ -1050,9 +1058,33 @@ func _show(p: Person, t: float, dt: float) -> void:
 	var seen := Glide.sees(to)
 	if crowd: p.minds = crowd.always or seen and (Glide.eye * to).z > -Crowd.CARE
 	if (size > 0 or news) and seen:
-		if news or looks_new or not shapes.place.has(p): shapes.put(p, p.msg, p.looks)
-	else: shapes.take(p)
+		if news or looks_new or not shapes.place.has(p): _put(p)
+	else: _hide(p)
 	if p.robe and p not in dressed: dressed.append(p)
+
+const BROLLIES := ["#d8402f", "#2f6fb0", "#e6b32e", "#2f8f5b", "#34343c", "#34343c", "#8b4fa8", "#e8e2d6", "#e77f9f"]
+var tops: Glide              # the umbrellas
+## Opens or closes the umbrella. True if that changes how they look.
+func _brolly(p: Person, dt: float) -> bool:
+	var under := p.hidden or p.brolly < 0 or p.size < 0.85 or p.state in ["wait", "ride", "board", "plays", "sells", "guide", "gone"] or p.rest and p.rest.stage == 1 and p.rest.seat and p.rest.seat.kind in [Life.CAFE, Life.SHELTER]
+	var want := 1.0 if Weather.rain > 0.08 + 0.3 * p.own and not under else 0.0
+	if p.opened == want and p.opened_was == want: return false
+	p.opened_was = p.opened
+	p.opened = move_toward(p.opened, want, dt * 1.8)
+	p.looks.a = int(p.looks.a) | 512 if p.opened > 0 else int(p.looks.a) & ~512
+	return true
+
+func _put(p: Person) -> void:
+	shapes.put(p, p.msg, p.looks)
+	if p.opened > 0 or p.opened_was > 0:
+		var c := Color(BROLLIES[p.brolly]).srgb_to_linear()
+		c.a = 8 + 16 * roundi(p.opened_was * 15) + roundi(p.opened * 15)
+		tops.put(p, p.msg, c)
+	elif tops and tops.place.has(p): tops.take(p)
+
+func _hide(p: Person) -> void:
+	shapes.take(p)
+	if tops: tops.take(p)
 
 ## Where this person can be seen right now, for things that are carried
 func pose(p: Person, t: float) -> Transform3D:

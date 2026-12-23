@@ -1,9 +1,9 @@
 """Finds the places where people stop on their way through a city: chairs of the cafes, food carts, benches, spots for photos.
 
-    SOLID=/tmp/solid.bin python tools/life.py rome [map.png]      (needs numpy, scipy and Pillow; SOLID=file written by tools/solid.gd)
+    SOLID=/tmp/solid.bin ROOF=/tmp/roof.bin python tools/life.py rome [map.png]      (needs numpy, scipy and Pillow; both files written by tools/solid.gd)
 
 Runs after tools/crossings.py and tools/routes.gd and writes "life" into data/<city>_test.json, for scripts/life.gd:
-  seats    [kind, group, x, y, z, direction, x, z, x, z, ...]   kind 0 cafe, 1 bench, 2 photo; then the way there from the pavement
+  seats    [kind, group, x, y, z, direction, x, z, x, z, ...]   kind 0 cafe, 1 bench, 2 photo, 5 to listen, 7 out of the rain; then the way there from the pavement
   calls    [[group, x, z, x, z, ...], ...]                      from the ways of others near a cafe to its table, for guests at noon
   carts    [[x, z, direction, [x, z, x, z, ...]], ...]          places in line, the first at the cart
   benches  [[x, z, direction], ...]                             to be built
@@ -125,7 +125,7 @@ for i, p in {c[1]: (c[6], c[7]) for c in seats if c[0] == 0}.items():
 R = .1; N = int(max(W, H) * S / R) + 40
 im = Image.new('1', (N, N)); d = ImageDraw.Draw(im)
 for q in (np.fromfile(os.environ['SOLID'], np.float32).reshape(-1, 3, 2) - [X0, Z0]) / R:
-    if q.min() > -50 and q.max() < N + 50: d.polygon([tuple(p) for p in q], fill=1, outline=1)
+    if q.min() > -50 and q.max() < N + 50: d.polygon([tuple(p) for p in q], fill=1); d.line([tuple(p) for p in (*q, q[0])], fill=1)      # a wall is only a line from above
 free = distance_transform_edt(~np.array(im)) * R           # metres to the next thing between knee and head
 def room(x, z):
     i, j = int((x - X0) / R), int((z - Z0) / R)
@@ -272,6 +272,31 @@ for j in range(4, H - 4):
         if len(line) >= 3: stalls.append([busy(x, z), x, z, a, [float(v) for p in line for v in p]])
 stalls = [q[1:] for q in sorted(stalls, key=lambda q: -q[0])[:5]]
 print('market stalls', len(stalls))
+# where people take shelter from the rain: under eaves, awnings and arches, beside the ways of the others
+im = Image.new('1', (N, N)); d = ImageDraw.Draw(im)
+for q in (np.fromfile(os.environ['ROOF'], np.float32).reshape(-1, 3, 2) - [X0, Z0]) / R:
+    if q.min() > -50 and q.max() < N + 50: d.polygon([tuple(p) for p in q], fill=1); d.line([tuple(p) for p in (*q, q[0])], fill=1)      # a wall is only a line from above
+roof = distance_transform_edt(np.array(im)) * R            # metres to where the roof ends
+dry_ = []
+for j in range(4, H - 4):
+    for i in range(4, W - 4):
+        x, z = X0 + (i + .5) * S, Z0 + (j + .5) * S
+        a_, b_ = int((x - X0) / R), int((z - Z0) / R)
+        if not (0 <= a_ < N and 0 <= b_ < N) or roof[b_, a_] < .04 or off[j, i] > 1.5 or room(x, z) < .3: continue
+        w, k = ways.query((x, z))
+        if not .62 < w < 5 or keep.query((x, z))[0] < 1 or taken(x, z, .7) or crossed(x, z, 1.4) or roads.query((x, z))[0] < 2.4: continue
+        if any(math.hypot(x - q[0], z - q[1]) < 3 for q in stages + stalls): continue
+        dry_.append((w, x, z, walked[k]))
+porches = []; under = 0
+for w, x, z, q in sorted(dry_, key=lambda q: q[0]):
+    if any(s_[0] == 7 and math.hypot(x - s_[2], z - s_[4]) < .7 for s_ in seats): continue
+    c = pavement(x, z)
+    if not c or not free_line(c, (x, z), .15): continue
+    n = next((k for k, p in enumerate(porches) if math.hypot(x - p[0], z - p[1]) < 2.6 and p[2] < 6), None)
+    if n is None: n = len(porches); porches.append([x, z, 0])
+    porches[n][2] += 1; under += 1
+    seats.append([7, n, x, .12, z, math.atan2(q[0] - x, q[1] - z), *c, x, z])
+print('places out of the rain', under, 'at', len(porches), 'spots')
 # pigeons
 flocks = []
 for w, x, z, a in open_:
@@ -290,7 +315,7 @@ if len(sys.argv) > 2:
     q = lambda x, z: ((x - X0) / S * K, (z - Z0) / S * K)
     for p in walked: a, b = q(*p); d.point((a, b), (90, 120, 220))
     for s in seats:
-        a, b = q(s[2], s[4]); c = [(220, 60, 60), (30, 140, 60), (200, 40, 200), 0, 0, (0, 120, 220)][s[0]]; d.ellipse((a - 3, b - 3, a + 3, b + 3), c)
+        a, b = q(s[2], s[4]); c = [(220, 60, 60), (30, 140, 60), (200, 40, 200), 0, 0, (0, 120, 220), 0, (90, 60, 160)][s[0]]; d.ellipse((a - 3, b - 3, a + 3, b + 3), c)
         e, f = q(s[2] + math.sin(s[5]) * .8, s[4] + math.cos(s[5]) * .8); d.line((a, b, e, f), c)
     for c in carts:
         for k in range(0, len(c[3]), 2): a, b = q(c[3][k], c[3][k + 1]); d.ellipse((a - 3, b - 3, a + 3, b + 3), (240, 150, 0))

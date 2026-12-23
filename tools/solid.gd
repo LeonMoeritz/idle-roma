@@ -1,4 +1,5 @@
 # What stands in a city between knee and head, as triangles seen from above, for tools/life.py: x, z, x, z, x, z as floats.
+# ROOF=/tmp/roof.bin: also what is above their heads (2 to 6.5 metres), where people take shelter from the rain.
 # tools/ is hidden from Godot, so:
 # cp tools/solid.gd models/_t.gd && OUT=/tmp/solid.bin godot --headless --path . --script res://models/_t.gd -- rome ; rm models/_t.gd
 extends SceneTree
@@ -7,6 +8,7 @@ func _init() -> void:
 	var city: String = OS.get_cmdline_user_args()[0]
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % city))
 	var out := PackedFloat32Array()
+	var roof := PackedFloat32Array()
 	var names := []
 	for q in d.statics: names.append(q.name)
 	for n in ["cafes", "gelato", "lamps", "lights", "bus_stops", "plots", "signals"]: names.append(n)
@@ -29,6 +31,8 @@ func _init() -> void:
 				var p: Vector3 = at * v[idx[t]]
 				var q: Vector3 = at * v[idx[t + 1]]
 				var r: Vector3 = at * v[idx[t + 2]]
+				if minf(p.y, minf(q.y, r.y)) > 1.95 and maxf(p.y, maxf(q.y, r.y)) < 6.5:
+					for w in [p.x, p.z, q.x, q.z, r.x, r.z]: roof.append(w)
 				if minf(p.y, minf(q.y, r.y)) > 2.2 or maxf(p.y, maxf(q.y, r.y)) < 0.25: continue
 				for w in [p.x, p.z, q.x, q.z, r.x, r.z]: out.append(w)
 	for t in d.trees:
@@ -41,4 +45,9 @@ func _init() -> void:
 	f.store_buffer(out.to_byte_array())
 	f.close()
 	print(out.size() / 6)
+	if OS.has_environment("ROOF"):
+		f = FileAccess.open(OS.get_environment("ROOF"), FileAccess.WRITE)
+		f.store_buffer(roof.to_byte_array())
+		f.close()
+		print(roof.size() / 6)
 	quit()

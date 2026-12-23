@@ -26,6 +26,9 @@ func read_args() -> void:
 	Game.year = float(shot.get("season", "1")) + 0.5
 	if shot.has("lang"): Game.w.lang = shot.lang
 	main.mood.tryst = shot.has("pair")
+	main.weather.force = float(shot.get("rain", "0"))     # rain=1: a shower; begins=20: only after so many seconds
+	if shot.has("begins"): main.weather.starts = float(shot.begins)
+	elif shot.has("rain"): main.weather.begin()
 	main.extras.refresh()
 	Game.coins = 1234567
 	if shot.has("tutorial"):   # tutorial=6: this step of the tutorial (scripts/tutorial.gd)
@@ -68,7 +71,7 @@ func frame() -> void:
 			simulation.run(4000, func(): return main.parking.guests.any(func(g): return g.state == shot.park and g.s > 5.5))
 		if shot.has("vip") and main.people.vip:
 			main.camera.aim.x = main.people.vip.pos.x; main.camera.aim.z = main.people.vip.pos.z; main.camera.aim.dist = 36
-		if shot.has("scene"):   # scene=music, market, dog or pigeons: the nearest of the small scenes to look at (scripts/scenes.gd), n=2 the third of them; fly=1: when they take off
+		if shot.has("scene"):   # scene=music, tip, market, dog, pigeons, umbrella (it opens; with begins=) or wet (under the eaves): the nearest of the small scenes to look at (scripts/scenes.gd), n=2 the third of them; fly=1: when they take off
 			var sc := main.people.scenes
 			var n := int(shot.get("n", "0"))
 			simulation.run(4000, func():
@@ -77,6 +80,10 @@ func frame() -> void:
 					"tip": for q in sc.stages: if q.tip and q.tip.rest.stage == 1: shot.who = q.tip
 					"market": if sc.stalls[n].cart.sold > 1: shot.who = sc.stalls[n].cart.seller
 					"dog": for d in sc.dogs: if int(d.color.a) == int(shot.get("does", "0")) and (d.color.a or d.who.moving): shot.who = d
+					"umbrella": for q in main.people.list: if q.opened == 0 and Weather.rain > 0.02 + 0.3 * q.own and q.brolly >= 0 and q.state == "walk" and q.moving and not q.on: shot.who = q
+					"wet":       # somebody under the eaves: comes=1 on the way there
+						var there := main.people.list.filter(func(q): return q.rest and q.rest.seat and q.rest.seat.kind == Life.SHELTER and q.rest.stage == (0 if shot.has("comes") else 1))
+						if there.size() > n: shot.who = there[n]
 					"pigeons":
 						var f := sc.flocks[n]
 						var from: Vector3 = f.birds[0].msg.basis.x

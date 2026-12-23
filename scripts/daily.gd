@@ -23,6 +23,9 @@ static func at(curve: Array, h := Game.hour()) -> float:
 ## The share of them that is out and about now
 static func share(curve: Array) -> float: return at(curve) if on() else 1.0
 
+## The share of the tourists who still make plans. It takes them three hours or more to get out of town, so in the evening they think ahead.
+static func stay() -> float: return minf(at(TOURISTS), at(TOURISTS, fmod(Game.hour() + 3.0, 24))) if on() else 1.0
+
 ## May a car of this kind set off now? In the morning the streets belong to those who bring the goods.
 static func goes(kind: String) -> bool:
 	if not on(): return true
