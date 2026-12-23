@@ -12,7 +12,11 @@ func build() -> Control:
 	if ui.tab == "projects":
 		for t in Economy.transit_list():
 			if t.kind == "falls": rows.add_child(_hub_card(t))
+		var shown := not CityService.exists()      # the city service stands among them by its price
 		for p in Game.data.city.projects:
+			if not shown and p.cost > CityService.COST:
+				shown = true
+				rows.add_child(_service_card())
 			var done := Economy.has_project(p.id)
 			var right: Control = label(Game.t("Built"), 16, Color("#35a05a"), HEAD) if done else price_button("pc_" + p.id, p.cost, func(): Economy.build(p.id))
 			rows.add_child(item(p.icon, Texts.project_name(p), paragraph(Game.t("%s All income x%s.") % [Texts.project_text(p), str(p.mult)]), right))
@@ -29,6 +33,12 @@ func build() -> Control:
 	rows.add_child(paragraph(Game.t("Every policy has a price, so choose what suits this city. Changing them is free.") + (" " + Game.t("Another place opens at %d stars in this city.") % next[0] if next else "")))
 	for id in Policies.ALL: rows.add_child(_policy_card(id))
 	return rows
+
+func _service_card() -> Control:
+	var q := CityService.info()
+	var l := CityService.level()
+	var b: Control = price_button("service_c", CityService.COST, CityService.improve) if l == 0 else press(label(Game.t("Station"), 16, BROWN, HEAD), 42, GOLD, GOLD2, ui.open_service, 13, 10)
+	return item(q.icon, Game.t(q.name), paragraph(Game.t(q.text) if l == 0 else CityService.guard_text(l)), b)
 
 ## A policy: what it does, its levels, the button for the next one and the switch.
 func _policy_card(id: String) -> Control:

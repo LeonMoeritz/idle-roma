@@ -13,6 +13,7 @@ const PANELS := {
 	"stats": preload("res://scripts/ui/panels/stats_panel.gd"),
 	"settings": preload("res://scripts/ui/panels/settings_panel.gd"),
 	"away": preload("res://scripts/ui/panels/away_panel.gd"),
+	"service": preload("res://scripts/ui/panels/service_panel.gd"),
 	"test_city": preload("res://scripts/ui/panels/test_city_panel.gd"),
 }
 
@@ -101,6 +102,7 @@ func _ready() -> void:
 		bubbles.append({"node": b, "label": l, "next": 5.0 + i * 12, "p": null})
 	for id in Game.sites: _make_tag(id)
 	for t in Game.data.get("transit", []): _make_hub(t)
+	if CityService.exists(): _make_service()
 	_make_top()
 	add_child(sounds)
 	sounds.muted = Game.w.muted
@@ -223,7 +225,12 @@ func _make_top() -> void:
 	blue.border_color = Color.WHITE
 	blue.set_border_width_all(3)
 	w.info.add_theme_stylebox_override("panel", blue)
-	for n in ["top", "party", "fps", "info"]: board.add_child(w[n])
+	w.alarm_i = UiKit.icon("fire", 28)
+	w.alarm_l = UiKit.label("", 15, UiKit.BROWN, UiKit.HEAD)
+	w.alarm = _part(UiKit.row(6, [w.alarm_i, w.alarm_l]), 38, "service")      # the city service is needed
+	w.alarm.add_theme_stylebox_override("panel", UiKit.style(UiKit.GOLD, 18, 10, 3))
+	w.alarm.visible = false
+	for n in ["top", "party", "fps", "info", "alarm"]: board.add_child(w[n])
 	_make_dock()
 
 # ---- bottom bar ----
@@ -305,7 +312,7 @@ func _make_board() -> void:
 	board_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	board_pic.draw.connect(func():
 		var to := get_window().get_final_transform()
-		for part in [["top", "party", "fps"], ["info"], ["dock"]]:
+		for part in [["top", "party", "fps"], ["info"], ["alarm"], ["dock"]]:
 			var r := Rect2()
 			for n in part:
 				if w[n].visible: r = r.merge(w[n].get_rect()) if r.has_area() else w[n].get_rect()
@@ -392,6 +399,9 @@ func layout() -> void:
 	w.info.visible = Game.testing() and bars > 0.01 and not main.globe.on
 	w.info.reset_size()
 	w.info.position = Vector2(a.end.x - side - w.info.size.x - 10, under)
+	w.alarm.reset_size()
+	w.alarm.position = Vector2(a.position.x + (a.size.x - side - w.alarm.size.x) / 2, under)
+	if w.fps.visible and w.alarm.get_rect().intersects(w.fps.get_rect()): w.alarm.position.y = w.fps.position.y + w.fps.size.y + 6
 	var narrow := s.x < 900
 	var low := maxf(8, s.y - a.end.y)   # room the home bar needs
 	# bottom bar: buttons share a phone's width, and on a wide screen it stays clear of the side panel
@@ -522,13 +532,73 @@ func _refresh_tag(id: String) -> void:
 	t.n.add_theme_color_override("font_color", Color("#6b2f05") if state == "can" else Color.WHITE)
 	t.node.add_theme_stylebox_override("panel", UiKit.style(UiKit.GOLD if state == "can" else Color("#2b2a52e6") if state == "closed" else UiKit.NIGHT, 17, 8, 4))
 
-## A number rising from the map: bank notes, or gems when kind is "gem".
+## The label of the station, and the mark over the sight where the crew is needed.
+var service := {}
+func _make_service() -> void:
+	var n := UiKit.label("", 16, Color.WHITE, UiKit.HEAD)
+	var up := UiKit.icon("up", 22)
+	var pips: Array = []
+	for i in CityService.MAX: pips.append(UiKit.panel(UiKit.GOLD, 3, 7, 2, []))
+	var line := UiKit.row(3, pips)
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	var top := UiKit.row(5, [UiKit.icon(CityService.info().icon, 26), n, up])
+	top.alignment = BoxContainer.ALIGNMENT_CENTER
+	service = {"n": n, "up": up, "pips": pips, "line": line, "node": _tap_label(UiKit.panel(UiKit.NIGHT, 17, 8, 4, [UiKit.column(2, [top, line])]), open_service),
+		"mark": _tap_label(UiKit.panel(UiKit.GOLD, 24, 7, 7, [UiKit.icon(CityService.info().icon, 34)]), open_call), "state": ""}
+
+func _tap_label(p: PanelContainer, action: Callable) -> PanelContainer:
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(action)
+	p.add_child(b)
+	labels.add_child(p)
+	p.visible = false
+	return p
+
+func _refresh_service() -> void:
+	var c := CityService.job
+	var needed: bool = CityService.exists() and not c.is_empty() and c.state == "open" and mode != "service" and not main.globe.on and not title and not tutor and bars > 0.01
+	var text: String = Game.t("We are needed!") if needed else ""
+	if w.alarm.visible != needed or w.alarm_l.text != text:
+		w.alarm.visible = needed
+		w.alarm_l.text = text
+		if needed: w.alarm_i.texture = load("res://icons/%s.svg" % CityService.info().icon)
+		layout.call_deferred()
+	if service.is_empty(): return
+	var l := CityService.level()
+	var can := CityService.can_buy()
+	var state := str(l) + str(can)
+	if service.state == state: return
+	service.state = state
+	service.n.visible = l == 0
+	service.n.text = Texts.fmt(CityService.COST)
+	service.n.add_theme_color_override("font_color", Color("#6b2f05") if can else Color.WHITE)
+	service.up.visible = l > 0 and can
+	service.line.visible = l > 0
+	for i in CityService.MAX: service.pips[i].modulate = Color.WHITE if i < l else Color(1, 1, 1, 0.22)
+	service.node.add_theme_stylebox_override("panel", UiKit.style(UiKit.GOLD if l == 0 and can else UiKit.NIGHT, 17, 8, 4))
+
+## The station was tapped.
+func open_service() -> void:
+	sound("tap")
+	var at: Vector3 = main.services.tr.origin
+	main.camera.look(at.x, at.z, 60.0 if main.camera.tall() else 46.0)
+	show_panel("service")
+
+## The mark over a sight was tapped: look there, and choose.
+func open_call() -> void:
+	sound("tap")
+	show_panel("service")
+	if not CityService.job.is_empty(): main.camera.focus(CityService.job.site)
+
+## A number rising from the map: bank notes, hearts, or gems when kind is "gem".
 func float_text(at: Vector3, t: String, kind := "") -> void:
 	var f: Dictionary = floats.reduce(func(a, b): return b if b.t > a.t else a)
 	f.at = at
 	f.t = 0.0
 	f.label.text = t
-	if f.has("pic"): f.pic.texture = load("res://icons/%s.svg" % ("gem" if kind == "gem" else "cash"))
+	if f.has("pic"): f.pic.texture = load("res://icons/%s.svg" % (kind if kind in ["gem", "heart"] else "cash"))
 
 ## A sight was tapped: its panel opens. Once a fountain's panel is open, another tap scoops the coins out of the water.
 func tap_site(id: String) -> void:
@@ -593,6 +663,16 @@ func _place_labels() -> void:
 		if _put(tags[id].node, Vector3(s.x, main.height(id) + 0.6, s.z), Vector2(0.5, 1.1)) and _below_bar(tags[id].node): tags[id].pie.queue_redraw()
 	for id in hubs:
 		if _put(hubs[id].node, Vector3(hubs[id].d.cx, main.transit.height(id) + 0.6, hubs[id].d.cz), Vector2(0.5, 1.1)): _below_bar(hubs[id].node)
+	if service.is_empty(): return
+	service.node.visible = CityService.level() > 0 or Game.coins >= CityService.COST * 0.25      # not before it is within reach
+	if service.node.visible and _put(service.node, main.services.tr.origin + Vector3.UP * (main.services.height() + 0.4), Vector2(0.5, 1.1)): _below_bar(service.node)
+	service.mark.visible = not CityService.job.is_empty()
+	if service.mark.visible:
+		var s: Dictionary = Game.site(CityService.job.site)
+		var tag: Control = tags[CityService.job.site].node
+		if _put(service.mark, Vector3(s.x, main.height(CityService.job.site) + 0.6, s.z), Vector2(0.5, 1.1)):
+			service.mark.position.y -= tag.size.y + 4
+			_below_bar(service.mark)
 
 ## Speech bubbles: a few a minute, and only where nothing else is written.
 func _talk(dt: float) -> void:
@@ -674,7 +754,7 @@ func show_panel(m: String) -> void:
 
 func _key() -> String:
 	var s := Game.s
-	var k: String = mode + tab + str([s.levels.size(), s.projects.size(), s.quests.size(), s.transit.values(), s.policies.values(), s.active, Policies.slots()])
+	var k: String = mode + tab + str([s.levels.size(), s.projects.size(), s.quests.size(), s.transit.values(), s.policies.values(), s.active, Policies.slots(), s.service, CityService.job.get("state", ""), CityService.job.get("site", "")])
 	return k + (land + str(Economy.stage(land)) + str(Game.guides.has(land)) + str(Game.tourism.line_level(land)) + str([s.desks.size(), s.fast.size()]) if land else "")
 
 func render() -> void:
@@ -762,6 +842,7 @@ func refresh(all := true) -> void:
 	if w.facts.visible == main.globe.on or w.top.get_combined_minimum_size().x > w.top.custom_minimum_size.x + 1: layout()
 	for id in tags: _refresh_tag(id)
 	for id in hubs: _refresh_hub(id)
+	_refresh_service()
 	w.party.visible = Game.w.festa > 0 and not main.globe.on
 	w.party_t.text = "2x " + Texts.fmt_time(Game.w.festa)
 	for m in dock:

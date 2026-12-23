@@ -34,6 +34,12 @@ func _init() -> void:
 				if f.ends_with(".bin") and (f.contains("_line") or f.ends_with("_desk.bin") or f.ends_with("_fast.bin")): _model(raw + city + "/" + f, "res://models/%s/%s.res" % [city, f.get_basename()])
 		quit()
 		return
+	if only.has("service"):   # just what tools/stations.py makes
+		for city: String in world.cities:
+			for f in DirAccess.get_files_at(raw + city + "/"):
+				if f.begins_with("service_") and f.ends_with(".bin"): _model(raw + city + "/" + f, "res://models/%s/%s.res" % [city, f.get_basename()])
+		quit()
+		return
 	for city: String in world.cities:
 		if not only.is_empty() and not only.has(city): continue
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % city))

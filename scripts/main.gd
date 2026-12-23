@@ -41,6 +41,7 @@ var mood := Mood.new()
 var weather := Weather.new()
 var transit := Transit.new()
 var parking := Parking.new()
+var services := Services.new()   # the station of the city service, its vehicle and crew
 var globe := Globe.new()
 var flying := false
 var vip_in := 45.0              # seconds until the next famous guest
@@ -105,7 +106,7 @@ func _ready() -> void:
 	pictures.main = self
 	pictures.simulation.main = self
 	await _build_town()
-	for n in [night, people, traffic, signals, fx, extras, mood, weather, transit, parking, globe, quality, sunlight, plate]: add_child(n)
+	for n in [night, people, traffic, signals, fx, extras, mood, weather, transit, parking, services, globe, quality, sunlight, plate]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	mood.setup(mat)
@@ -125,7 +126,7 @@ func _ready() -> void:
 	people.robe_mat = gold
 	people.rose_mat = mat
 	people.rose_bought.connect(_on_rose)
-	people.blocked = func(x: float, z: float) -> bool: return parking.blocked(x, z) or transit.shut(x, z)
+	people.blocked = func(x: float, z: float) -> bool: return parking.blocked(x, z) or services.blocked(x, z) or transit.shut(x, z)
 	pictures.read_args()
 	quality.setup(sun, sunlight, shot.is_empty())
 	if shot.has("crowd") and Game.stress.people != int(shot.crowd):   # crowd=2000: so many tourists, as on the developer page
@@ -150,6 +151,8 @@ func _ready() -> void:
 	parking.people = people
 	parking.level = func(id: String) -> int: return 0 if "parking" in shot.get("off", "").split(",") else transit.level(id)
 	parking.setup()
+	services.main = self
+	services.setup(mat)
 	await _built(0.85)
 	fx.setup()
 	_projects()
@@ -170,6 +173,9 @@ func _ready() -> void:
 	Game.built.connect(_on_built)
 	Game.transit_built.connect(_on_transit)
 	Game.festa_started.connect(_on_festa)
+	Game.service_built.connect(_on_service)
+	Game.service_called.connect(func(): if not CityService.job.is_empty() and CityService.job.state == "open": ui.sound("vip"))
+	Game.service_done.connect(_on_helped)
 	Game.tossed.connect(_on_tossed)
 	Game.collected.connect(_on_collected)
 	_open()
@@ -394,6 +400,7 @@ func set_preview(s: int) -> void:
 	preview = s
 	_projects()
 	transit.refresh()
+	services.refresh()
 	for id in Game.sites:
 		if refresh(id): sites[id].pop = 0
 	people.clear_all()
@@ -426,6 +433,24 @@ func _on_transit(id: String) -> void:
 	var d: Dictionary = Economy.transit_info(id)
 	fx.burst(Vector3(d.cx, 0.3, d.cz), 110, DUST, {"w": 20.0, "d": 20.0, "speed": 2.8, "life": 1.0, "size": 0.5, "g": 0.4, "puff": true, "up": 0.6})
 	fx.burst(Vector3(d.cx, transit.height(id) * 0.6, d.cz), 150, CONFETTI, {"w": 16.0, "d": 16.0, "speed": 11.0, "spread": 0.45, "life": 3.0, "size": 0.32, "drag": 1.1, "g": 8.0})
+
+## The city service has opened or got better.
+func _on_service() -> void:
+	ui.sound("stage")
+	services.refresh()
+	var at := services.tr.origin
+	camera.look(at.x, at.z, 60.0 if camera.tall() else 46.0)
+	fx.burst(at + Vector3(0, 0.3, 0), 90, DUST, {"w": 9.0, "d": 7.0, "speed": 2.4, "life": 1.0, "size": 0.45, "g": 0.4, "puff": true, "up": 0.6})
+	fx.burst(at + Vector3(0, 3, 0), 90, CONFETTI, {"w": 7.0, "d": 5.0, "speed": 8.0, "spread": 0.45, "life": 2.6, "size": 0.28, "drag": 1.1, "g": 8.0})
+
+## The crew has helped: hearts, or a sight everybody wants to see now.
+func _on_helped(id: String, choice: String) -> void:
+	var s: Dictionary = Game.site(id)
+	var at := Vector3(s.x, height(id) * 0.75, s.z)
+	ui.float_text(at, "+%d" % CityService.reward() if choice != "rush" else "x2", "heart" if choice != "rush" else "")
+	ui.sound("stage")
+	fx.burst(at, 60, ["#ee4a5f", "#ff8fae", "#ffffff"] if choice != "rush" else ["#ffc629", "#ffe27a", "#ffffff"], {"w": s.w * 0.6, "d": s.d * 0.6, "speed": 7.0, "spread": 0.5, "life": 2.0, "size": 0.26, "drag": 1.0, "g": 6.0})
+	people.cheer(id, 4)
 
 ## The famous guest has been greeted: a big tip and three gems.
 func greet_vip() -> void:
@@ -598,6 +623,8 @@ func _process(real: float) -> void:
 	weather.tick(dt)
 	transit.update(dt)
 	parking.update(dt)
+	services.update(dt)
+	services.show_legs(clock)
 	if not people.vip:
 		vip_in -= dt
 		if vip_in <= 0:

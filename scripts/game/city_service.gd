@@ -1,0 +1,154 @@
+class_name CityService extends Object
+## The one city service of each city: Rome restores its old stones, Paris catches pickpockets, Cairo looks after people in the
+## heat, Kyoto watches over fire, Bad Gastein brings people down from the mountain.
+## The station helps all the time (guard). Now and then something happens at a sight, more often the harder the city is run,
+## and the player chooses between hearts and good business. Whoever does not look misses that reward, never more.
+## Nothing happens without a station, while away, or in the test city.
+## Saved per city: Game.s.service = level, Game.s.helped = how often the crew was out. What is going on right now is not saved.
+
+const MAX := 3
+const COST := 1500000.0                # bank notes for the station ...
+const HEARTS := [0, 300, 1500]         # ... and hearts for its next levels
+const REWARD := [12, 24, 40]           # hearts, by level
+const RUSH := [60.0, 90.0, 120.0]      # or so many seconds in which guests at that sight pay double
+const EVERY := [150.0, 260.0]          # seconds between two calls
+const PATIENCE := 90.0                 # seconds until it sorts itself out
+const ALONE := 25.0                    # at the highest level the crew sets off by itself after this
+const GUARD := [0.2, 0.35, 0.5]        # how much of a trouble the station takes away
+const CARE := [1.04, 1.07, 1.1]        # Rome: what well-kept sights bring
+
+const ALL := {
+	"rome": {"icon": "restore", "name": "Restorers' workshop", "text": "Old stones need care. The restorers come in an Ape, with brushes and plaster.",
+		"guard": "Well-kept sights: all guests spend %d%% more.",
+		"call": "A piece of marble has come loose at %s.", "hearts": "Mend it with care", "rush": "Let the guests watch"},
+	"paris": {"icon": "police", "name": "Police station", "text": "Pickpockets love long lines. The officers come by bicycle.",
+		"guard": "Guests feel safe: waiting in line annoys them %d%% less.",
+		"call": "A pickpocket is about at %s.", "hearts": "Bring the wallets back", "rush": "A chase as a show"},
+	"cairo": {"icon": "medic", "name": "Clinic", "text": "The heat gets to people who stand in line. The medics bring water and shade.",
+		"guard": "Help is near: the midday heat is %d%% less of a burden.",
+		"call": "Somebody feels faint in the heat at %s.", "hearts": "Look after everybody", "rush": "Cold drinks for all"},
+	"kyoto": {"icon": "fire", "name": "Fire brigade", "text": "Wooden temples and glowing incense: the more people, the more often it smokes.",
+		"guard": "A calm eye on the crowd: a full town spoils the mood %d%% less.",
+		"call": "Incense is smouldering at %s.", "hearts": "Put it out quietly", "rush": "Show the old fire drill"},
+	"gastein": {"icon": "rescue", "name": "Mountain rescue", "text": "Somebody always misses the way down. In winter the crew comes by snowmobile.",
+		"guard": "Everybody gets around safely: sights not seen spoil the day %d%% less.",
+		"call": "Somebody is stuck on the way to %s.", "hearts": "Bring them down safely", "rush": "Let the dog say hello"},
+}
+
+## What is going on: {site, t = seconds since the call, state = "open" or "sent", choice = "hearts" or "rush"}, or empty.
+static var job := {}
+static var next := 40.0
+static var rush := {}                  # {site, t = seconds left}
+
+static func info() -> Dictionary: return ALL.get(Game.files(), {})
+static func exists() -> bool: return Game.data.has("service") and not Game.testing()
+static func level() -> int: return int(Game.s.get("service", 0)) if exists() else 0
+
+static func begin() -> void:
+	job = {}
+	rush = {}
+	next = 40.0
+
+# ---- the station ----
+static func can_buy() -> bool:
+	if level() >= MAX: return false
+	return Happiness.hearts() >= HEARTS[level()] if level() else Game.coins >= COST
+
+static func improve() -> bool:
+	if not exists() or level() >= MAX: return false
+	if not (Happiness.pay(HEARTS[level()]) if level() else Economy.spend(COST)): return false
+	Game.s.service = level() + 1
+	if level() == 1: next = minf(next, 25.0)      # the first call soon, to see what it is about
+	Game.service_built.emit()
+	return true
+
+## How much smaller a trouble is thanks to the station, 1 = as big as ever. Every city has one of its own.
+static func guard(city: String) -> float: return 1.0 - GUARD[level() - 1] if level() and Game.files() == city else 1.0
+static func care() -> float: return CARE[level() - 1] if level() and Game.files() == "rome" else 1.0
+
+static func guard_text(l: int) -> String:
+	var part: float = CARE[l - 1] - 1.0 if Game.files() == "rome" else GUARD[l - 1]
+	return Game.t(info().guard) % roundi(part * 100)
+
+# ---- calls ----
+## How hard the city is run just now, 0 to 1: this is what makes calls more frequent.
+static func strain() -> float:
+	var T := Game.tourism
+	var full := clampf(float(T.in_city()) / maxi(1, T.city_cap()), 0, 1)
+	match Game.files():
+		"paris":
+			var open := T.opened()
+			var sum := 0.0
+			for id in open: sum += minf(1.0, float(T.queue_len(id)) / maxi(1, T.max_queue(id)))
+			return clampf(1.5 * sum / maxi(1, open.size()), 0, 1)
+		"cairo": return 1.0 if CityRule.hot() else 0.1
+		"gastein": return 1.0 if int(Game.year) % 4 == 3 else 0.5
+	return full
+
+## Where it happens: at the sight where it is worst.
+static func _where() -> String:
+	var T := Game.tourism
+	var best := ""
+	var most := 0.0
+	for id in T.opened():
+		if not Economy.has_queue(id): continue      # an open square needs no help
+		var x := 0.3 + randf() * 0.7
+		if Game.files() in ["paris", "cairo"]: x *= 1.0 + T.queue_len(id)
+		else: x *= 1.0 + T.inside(id)
+		if id in ["ski", "steg"]: x *= 2.0
+		if x > most:
+			most = x
+			best = id
+	return best
+
+static func tick(dt: float) -> void:
+	if not rush.is_empty():
+		rush.t -= dt
+		if rush.t <= 0: rush = {}
+	if not level(): return
+	if job.is_empty():
+		next -= dt * lerpf(0.6, 1.4, strain())
+		if next <= 0: happen()
+		return
+	job.t += dt
+	if job.state == "open":
+		if level() == MAX and job.t > ALONE: choose("hearts")
+		elif job.t > PATIENCE: _over()
+	elif job.t > 240.0: solve()       # the crew is stuck somewhere: they get there on foot
+
+static func happen(site := "") -> void:
+	var id := site if site else _where()
+	next = 10.0
+	if id == "": return
+	job = {"site": id, "t": 0.0, "state": "open", "choice": ""}
+	Game.service_called.emit()
+
+static func _over() -> void:
+	job = {}
+	next = randf_range(EVERY[0], EVERY[1])
+	Game.service_called.emit()
+
+static func choose(what: String) -> void:
+	if job.is_empty() or job.state != "open": return
+	job.choice = what
+	job.state = "sent"
+	job.t = 0.0
+	Game.service_called.emit()
+
+static func reward() -> int: return REWARD[maxi(1, level()) - 1]
+static func rush_time() -> float: return RUSH[maxi(1, level()) - 1]
+
+## The crew has done its work.
+static func solve() -> void:
+	if job.is_empty(): return
+	var done := job
+	if done.choice == "rush": rush = {"site": done.site, "t": rush_time()}
+	else:
+		Game.s.hearts = Happiness.hearts() + reward()
+		Game.s.hearts_ever = int(Game.s.get("hearts_ever", 0)) + reward()
+	Game.s.helped = int(Game.s.get("helped", 0)) + 1
+	_over()
+	Game.service_done.emit(done.site, done.choice)
+
+## What guests pay at a sight where the crew has just put on a show.
+static func boost(site: String) -> float: return 2.0 if rush.get("site", "") == site else 1.0

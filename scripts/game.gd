@@ -21,6 +21,9 @@ signal rose_sold
 signal collected(id: String, coins: float)
 signal hearts_left(n: int)          # somebody went home happy
 signal policy_changed(id: String)
+signal service_built               # the city service has opened or got better, see game/city_service.gd
+signal service_called              # something has happened, or it is over
+signal service_done(site: String, choice: String)
 signal lang_changed
 
 const SHARED := ["gems", "festa", "muted", "seen", "day", "year", "lang"]   # the same in every city; coins stay local
@@ -121,7 +124,7 @@ func city_part(c: String) -> float: return float(page.state(files(c))) if page e
 
 # ---- saving ----
 func fresh_world() -> Dictionary: return {"v": 2, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "de" if OS.get_locale_language() == "de" else "en", "tutorial": 0, "cities": {}}
-func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "stats": {}, "mood": Happiness.START, "hearts": 0, "policies": {}, "active": [], "desks": {}, "fast": {}, "quests": {}, "vips": 0, "pots": {}, "last": now()}
+func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "stats": {}, "mood": Happiness.START, "hearts": 0, "service": 0, "helped": 0, "policies": {}, "active": [], "desks": {}, "fast": {}, "quests": {}, "vips": 0, "pots": {}, "last": now()}
 
 func _load() -> void:
 	w = fresh_world()
@@ -192,6 +195,7 @@ func enter(c: String, travelling := false) -> void:
 	tours = {}
 	s.stats = Tourism.fresh_stats().merged(s.stats, true)
 	tourism.begin()
+	CityService.begin()
 	away = 0
 	_welcome_back(travelling)
 	entered.emit(c)
@@ -275,6 +279,7 @@ func tick(dt: float) -> void:
 	w.year = fmod(year + dt / data.day.seconds, 4.0)
 	w.seen = true
 	tourism.tick(dt)
+	CityService.tick(dt)
 	if w.festa > 0:
 		w.festa = maxf(0, w.festa - dt)
 		if w.festa == 0: festa_ended.emit()

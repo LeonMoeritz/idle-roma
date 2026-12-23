@@ -19,14 +19,14 @@ static func mood() -> float: return clampf(float(Game.s.get("mood", START)), 0.0
 
 static func wait_loss(t: Tourism.Tourist) -> float:
 	var each := t.waits / maxi(1, t.lines)
-	return minf(WAIT, WAIT * maxf(0.0, each - EASY) / HARD * Policies.effect("wait") * t.heat())
+	return minf(WAIT, WAIT * maxf(0.0, each - EASY) / HARD * Policies.effect("wait") * t.heat() * CityService.guard("paris"))
 
 static func skip_loss(t: Tourism.Tourist) -> float: return minf(SKIPS, SKIP * t.full)
 
 ## What they missed of all they had in mind. Nobody expects more sights than are open.
 static func unseen_loss(t: Tourism.Tourist) -> float:
 	var hoped := mini(t.wants, maxi(1, Game.tourism.opened().size()))
-	return UNSEEN * (1.0 - minf(1.0, float(t.done.size()) / hoped))
+	return UNSEEN * CityService.guard("gastein") * (1.0 - minf(1.0, float(t.done.size()) / hoped))
 
 ## How they feel so far: what they have not seen yet does not count.
 static func so_far(t: Tourism.Tourist) -> float: return clampf(1.0 - wait_loss(t) - skip_loss(t) + extra(t), 0.0, 1.0)

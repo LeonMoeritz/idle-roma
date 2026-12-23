@@ -44,7 +44,7 @@ class Tourist:
 	var full := 0                   # sights that had no room for them
 	var sold := 0.0                 # how far their ticket is, 0 to 1
 	var fast := false               # goes in by the fast lane
-	func heat() -> float: return 1.0 + (hot / waits if waits > 0 else 0.0)      # waits in the heat count twice
+	func heat() -> float: return 1.0 + (hot / waits * CityService.guard("cairo") if waits > 0 else 0.0)      # waits in the heat count twice
 	var goal := ""
 	var done: Array[String] = []
 	var turned := {}                # sights this one skipped
@@ -450,7 +450,7 @@ func _pick(t: Tourist) -> String:
 
 ## What a visitor pays here right now, on average: the price, and how much the mood, the hour and the policies make of it.
 func spend(id: String) -> float: return Happiness.spend() * _extras(id)
-func _extras(id: String) -> float: return CityRule.spend(id) * Policies.effect("spend") * Policies.hour_effect(Game.hour())
+func _extras(id: String) -> float: return CityService.care() * CityService.boost(id) * CityRule.spend(id) * Policies.effect("spend") * Policies.hour_effect(Game.hour())
 
 ## At the end of the line of the sight they picked, or back where they came from.
 func arrived(t: Tourist) -> void:

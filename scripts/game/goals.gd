@@ -14,7 +14,8 @@ const MORE_GOALS := [
 	{"text": "Welcome 25,000 visitors", "kind": "visits", "want": 25000, "gems": 40}, {"text": "Raise every attraction to level 100", "kind": "all", "level": 100, "want": 1, "gems": 50},
 	{"text": "Raise every attraction to level 150", "kind": "all", "level": 150, "want": 1, "gems": 80}, {"text": "Welcome 100,000 visitors", "kind": "visits", "want": 100000, "gems": 100},
 	{"text": "Collect 100 hearts", "kind": "hearts", "want": 100, "gems": 10}, {"text": "Open a second ticket desk", "kind": "desks", "want": 1, "gems": 12},
-	{"text": "Open 2 fast lanes", "kind": "fast", "want": 2, "gems": 20}, {"text": "Bring a policy to level 3", "kind": "policy", "want": 3, "gems": 30}]
+	{"text": "Open 2 fast lanes", "kind": "fast", "want": 2, "gems": 20}, {"text": "Bring a policy to level 3", "kind": "policy", "want": 3, "gems": 30},
+	{"text": "Open the station of the city service", "kind": "service", "want": 1, "gems": 10}, {"text": "Let the crew help 10 times", "kind": "helped", "want": 10, "gems": 20}]
 
 static func goal(i: int) -> Dictionary: return MORE_GOALS[i - EXTRA] if i >= EXTRA else Game.data.city.goals[i]
 
@@ -38,6 +39,8 @@ static func count(q: Dictionary) -> Array:
 		"lines": for id in Game.s.lines: have += int(Game.s.lines[id])
 		"line": for id in Game.s.lines: have = maxi(have, int(Game.s.lines[id]))
 		"hearts": have = int(Game.s.get("hearts_ever", 0))
+		"service": have = CityService.level()
+		"helped": have = int(Game.s.get("helped", 0))
 		"desks": have = Game.s.desks.size()
 		"fast": have = Game.s.fast.size()
 		"policy": for id in Game.s.policies: have = maxi(have, int(Game.s.policies[id]))
