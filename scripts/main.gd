@@ -17,6 +17,7 @@ class Site:
 	var line: MeshInstance3D     # ropes and ticket desk of the waiting line, one model per level (tools/queues.py)
 	var closed: MeshInstance3D
 	var look := -1
+	var dark := false            # closed for the night, all lights out ("dark" in the data)
 	var pop := 1.0
 	var paid_at := 0.0
 	var owed := 0.0
@@ -363,9 +364,10 @@ func refresh(id: String) -> bool:
 	var s := stage(id)
 	if v.look == s: return false
 	v.look = s
-	v.body.mesh = Game.res("%s_%d" % [id, s])
+	v.body.mesh = Game.res("%s_%d%s" % [id, s, "_dark" if v.dark and s else ""])
 	sunlight.stale = true
 	extras.set_spin(id, v.node, v.s.stages[s], s)
+	if v.dark: extras.rest(id, true)
 	if id == Game.data.get("slope", ""):   # a wild, wooded mountainside until the first run opens
 		for n: Node3D in slope.wild: n.visible = s == 0
 		for n: Node3D in slope.open: n.visible = s > 0
@@ -390,6 +392,7 @@ func _collect_jets() -> void:
 	flames = []
 	for k in Game.sites:
 		var st: Dictionary = Game.site(k).stages[maxi(0, sites[k].look)]
+		if sites[k].dark: continue
 		jets.append_array(st.jets)
 		flames.append_array(st.flames)
 
@@ -399,9 +402,22 @@ func _relight() -> void:
 	for id in Game.sites:
 		looks[id] = sites[id].look
 		mats[id] = sites[id].mat
+	var dark := {}
+	for id in Game.sites: dark[id] = sites[id].dark
 	var lit := {}
 	for id in transit.places: lit[id] = transit.places[id].look - 1
-	night.refresh(looks, mats, Economy.has_project("lights") or preview == 5, lit)
+	night.refresh(looks, mats, Economy.has_project("lights") or preview == 5, lit, dark)
+
+## Sights that are closed at night and really go dark then.
+func _lights_out() -> void:
+	for id in Game.sites:
+		var v: Site = sites[id]
+		var on: bool = v.s.get("dark", false) and not Game.is_open(id)
+		if on == v.dark: continue
+		v.dark = on
+		v.look = -1
+		refresh(id)
+		_relight()
 
 func set_preview(s: int) -> void:
 	preview = s
@@ -603,6 +619,7 @@ func _process(real: float) -> void:
 		slow_in = SLOWLY
 		was_globe = globe.on
 		RenderingServer.global_shader_parameter_set("g_border", 0.0 if globe.on else 1.0)
+		_lights_out()
 		for id in Game.sites: if sites[id].closed: sites[id].closed.visible = sites[id].look > 0 and not Game.is_open(id)
 		if globe.on: night.update(12)
 		else: night.update()

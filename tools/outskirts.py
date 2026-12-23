@@ -25,7 +25,7 @@ STYLE = {   # colours of the ground as in the centre; roofs are tints; high = he
     'paris': dict(setts=['#828796', '#979ca9'], slabs=['#e2d6bf', '#fcf6e9'], ground='#e6dac3', kerb='#f3ead8', tar='#8b909e', edge='#bdb29d', near=['#7587a4', '#6a7c9b', '#8090aa'], lane='#aeaba6', grass='#8fc256', roofs=['#8294ac', '#6f809b', '#93a1b4', '#8a90a8', '#a3adb8'], water='#4f9fb6', walls=['#efe5cf', '#e6d8bb', '#f3ecdc'], park=0.10, high=(4.2, 5.8), trees=[0, 0, 1]),
     'cairo': dict(setts=['#97887f', '#ab9c95'], slabs=['#ecd2a0', '#fdf2d8'], ground='#f0d7a6', kerb='#f8e6c2', tar='#a1928c', edge='#c79f68', lane='#c4ad8a', grass='#b7bf66', roofs=['#f6e6c2', '#ead2a4', '#e2bf98', '#f1dcb6', '#d8bd98'], water='#3a90bc', walls=['#e3c493', '#d3ab74', '#efdcb4'], park=0.05, high=(2.8, 5.2), trees=[0, 0, 0]),
     'kyoto': dict(setts=['#7d7f8b', '#94969f'], slabs=['#d2cec0', '#f3f1ea'], ground='#e6e3d8', kerb='#e0dccf', tar='#878994', edge='#a5a294', near=['#5d6b85', '#69788f', '#667470'], lane='#aeada6', grass='#86bb55', roofs=['#62718a', '#74829a', '#6a7c7c', '#83786e', '#566379'], water='#5ab5a5', walls=['#e6dcc6', '#a98767', '#8a6a50'], park=0.17, high=(2.4, 3.4), trees=[0, 0, 1]),
-    'gastein': dict(ground='#86c257', kerb='#e6e3d8', edge='#a5a396', tar='#878b95', lane='#c9c4b0', grass='#7ab84e', roofs=['#8a6a54', '#a07658', '#74675e', '#97604a', '#b0875f'], walls=['#f3ead6', '#a8754a', '#8a5a38'], park=0, high=(3.4, 5.2), trees=[0], shore='#a9adb0', water='#3aada2'),
+    'gastein': dict(ground='#86c257', kerb='#d6cfbd', edge='#a39c8e', tar='#918b82', lane='#c9c4b0', grass='#7ab84e', roofs=['#8a6a54', '#a07658', '#74675e', '#97604a', '#b0875f'], walls=['#f3ead6', '#a8754a', '#8a5a38'], park=0, high=(3.4, 5.2), trees=[0], shore='#a9adb0', water='#3aada2'),
 }
 ALPINE = {'gastein': 0.2}        # mountains instead of more city; how fast they fade compared with the city
 SHORE, WATER = '#d8cba6', '#38c0f0'
@@ -253,7 +253,7 @@ def railway(D, raw, centre):
         for a, b in ((-2.0, -0.8), (-0.6, 0.6), (0.8, 2.0)):
             for i in range(3):
                 x0, x1 = X + a + (b - a) * i / 3, X + a + (b - a) * (i + 1) / 3; z0, z1 = centre(c, x0), centre(c, x1)
-                for q0, q1, col in ((-3.8, -2.2, '#cfcabb'), (-2.2, 2.2, '#878b95'), (2.2, 3.8, '#cfcabb')): g.quad((x0, 0.26, z0 + q0 * w), (x0, 0.26, z0 + q1 * w), (x1, 0.26, z1 + q1 * w), (x1, 0.26, z1 + q0 * w), rgb(col))
+                for q0, q1, col in ((-3.8, -2.2, '#cfcabb'), (-2.2, 2.2, '#918b82'), (2.2, 3.8, '#cfcabb')): g.quad((x0, 0.26, z0 + q0 * w), (x0, 0.26, z0 + q1 * w), (x1, 0.26, z1 + q1 * w), (x1, 0.26, z1 + q0 * w), rgb(col))
         for k in (-1, 1): L['gates'].append([X + k * 3.3, round(centre(c, X + k * 3.3) + k * 4.1, 2), 0 if k < 0 else 1])
     z = n + 7
     while z < s - 5:
@@ -365,6 +365,8 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         if abs(a) < 18 and -4 < t < 40: y = max(y, (8.1 + 0.36 * max(0, t - 5) + 2 * (noise(x / 7, z / 7) - 0.5)) * (1 - step(5.5, 17, abs(a))) * step(1.6, 5.2, t) * (1 - step(16, 40, t)) - 0.45)
         a, t = spa(x, z)                        # the foot of the mountain comes down to the back wall of the rock spa, whatever stands there
         if -19 < a < 12 and -1 < t < 48: y = max(y, (6.6 + 0.36 * max(0, t - 2) + 3 * (noise(x / 8 + 4, z / 8) - 0.5) * step(1, 7, t)) * (1 - step(4, 9, a + 1.6 * (noise(x / 5, z / 5) - 0.5))) * (1 - step(8.5, 18, -a)) * step(-0.8, 1.2, t) * (1 - step(20, 46, t)) - 0.45)
+        q, off = portal(x, z)                   # whatever mountain it is: the mouths of the tunnel stay open, and the cutting that leads to them
+        if off < 16 and -14 < q < 14: y = min(y, max(-0.45, 2.2 * (off - 6.4)) if q < 1 else 8 + 1.1 * (q - 1) + 1.8 * max(0, off - 7.5))
         return y
     def plain(x, z):
         e = dist(x, z)
@@ -378,7 +380,8 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         if off < 6.7 and q < 1.0: return flat
         if -16 < q < 44 and off < 30:
             room = (np.hypot(solid[:, 0] - x, solid[:, 1] - z) - solid[:, 2]).min() if off > 7 else 99
-            mound = (8.35 + 0.22 * max(0, q - 2)) * (1 - step(7.2, 30, off)) * step(-16, 1.0, q) * (1 - step(24, 44, q)) + 3 * (noise(x / 8, z / 8 + 9) - 0.5) * step(8, 14, off)
+            # on the side of the town it ends early: the ski slope is there
+            mound = (8.35 + 0.22 * max(0, q - 2)) * (1 - step(7.2, 30 if x < X else 13.5, off)) * step(-16, 1.0, q) * (1 - step(24, 44, q)) + 3 * (noise(x / 8, z / 8 + 9) - 0.5) * step(8, 14, off) * (1 if x < X else 1 - step(13.5, 19, off))
             hill = max(hill, min(mound, 0.75 * room, 99 if q > 0 else 0.8 * (off - 6.5)))
         elif off < 8.5 and north < z < south: return flat
         fd, ft, fy = brook.near(x, z); lx, lz = brook.frame(x, z); gully = None
@@ -530,6 +533,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
                 if min(p[1] for p in t) < 7.4 and max(p[1] for p in t) > 0.5 and sum(p[1] for p in q) / 3 < 6.4 and min(p[0] for p in q) < 3 and max(p[0] for p in q) > -1.5: continue       # keeps the mouth of the tunnel open
                 col = paint(*t); mx, my, mz = ((t[0][k] + t[1][k] + t[2][k]) / 3 for k in range(3)); a, up_hill = ski(mx, mz)
                 if not (-50 < a < 44 and 2 < up_hill < 128): g.tri(*t, col); continue
+                if max(p[0] for p in t) > -28 and min(off_all(*ski(p[0], p[2])) for p in t) > 14: g.tri(*t, col); continue      # the green flank beside the town: the mountain is lifted in one piece (scripts/main.gd), but the ground goes down there
                 state = R.getstate(); hillside(t); R.setstate(state)
     # ---- the stream itself, white where it drops; its banks (the ground) cut into it unevenly
     rip = random.Random(5); foam, blue = [rgb(c) for c in ('#ffffff', '#d9f5ff')], [rgb(c) for c in ('#8fdcf7', '#a4e3f8')]
@@ -1155,9 +1159,8 @@ def build(city):
         for pts in roads:
             for k in (-1, 1): strip(pts, k * 2.98, k * 4.6, 0.08, rgb(S['ground']), 1, y1=-0.05); strip(pts, k * 4.6, k * 8.2, -0.05, rgb(S['ground']), 1, y1=-0.6)
     for pts in roads:
-        if wild: [strip([(2 * pts[0][0] - pts[1][0], 2 * pts[0][1] - pts[1][1])] + pts, -w, w, y, rgb(S[c]), -60) for w, y, c in ((ROAD[0], 0.09, 'kerb'), (ROAD[1], 0.1, 'edge'), (ROAD[2], 0.112, 'tar'))]      # the pavements of the town go on
+        if wild: [strip([(2 * pts[0][0] - pts[1][0], 2 * pts[0][1] - pts[1][1])] + pts, -w, w, y, rgb(S[c]), -60) for w, y, c in ((ROAD[0], 0.09, 'kerb'), (ROAD[1], 0.1, 'edge'), (ROAD[2], 0.118, 'tar'))]      # the pavements of the town go on
         along(pts, 6.6, keep); along(pts, 4.5, crossing)
-        for i in range(0, len(pts) - 1 if wild else 0, 3): strip(pts[i:i + 2], -0.07, 0.07, 0.14, rgb('#fff3d6'), 7.5)
     bend = lambda x, z: (x + 13 * math.sin(z * 0.021 + 1) + 7 * math.sin(z * 0.053 + x * 0.02), z + 14 * math.sin(x * 0.019 + 2) + 6 * math.sin(x * 0.047 - z * 0.017))
     # cut again and again, never in the middle, until the pieces are the size of a block: no two quarters look alike
     blocks, cuts = [], []

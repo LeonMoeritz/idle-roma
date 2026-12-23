@@ -147,17 +147,19 @@ func _crossings(st: Array, ways: Array, poles: Array, ok: Callable) -> void:
 		var c := Vector2(q.x, q.z)
 		var n := Vector2(q.dx, q.dz)
 		var f := n.orthogonal()
-		var bars := int((q.half * 2 - 0.1) / 0.84)
-		for k in bars:
-			var m := c + n * (k - (bars - 1) / 2.0) * 0.84
-			_stripe(st[3 if q.lit else 2], m - f * 0.95, m + f * 0.95, 0.44, 0.151)
+		var edge: Array = q.get("kerb", [-q.half, q.half])       # where the carriageway ends on both sides; the stripes stay inside
+		var bars: Array = q.get("bars", [])
+		if not q.has("bars"):
+			var many := int((q.half * 2 - 0.1) / 0.84)
+			for k in many: bars.append([(k - (many - 1) / 2.0) * 0.84, -0.95, 0.95])
+		for b in bars: _stripe(st[3 if q.lit else 2], c + n * b[0] + f * b[1], c + n * b[0] + f * b[2], 0.44, 0.151)
 		if q.lit:
-			var dashes := int(q.half * 2 / 0.75)
+			var dashes := int((edge[1] - edge[0] - 0.3) / 0.75)
 			for k in dashes:
-				var m := c + n * (k - (dashes - 1) / 2.0) * 0.75
+				var m: Vector2 = c + n * ((edge[0] + edge[1]) / 2 + (k - (dashes - 1) / 2.0) * 0.75)
 				for side in [-0.95, 0.95]: _stripe(st[4], m + f * side - n * 0.22, m + f * side + n * 0.22, 0.12, 0.151)
 		for side in [-1.0, 1.0]:
-			var e: Vector2 = c + n * side * (q.half + 0.22)
+			var e: Vector2 = c + n * (edge[1] + 0.45 if side > 0 else edge[0] - 0.45)
 			_stripe(st[2], e - f * 0.95, e + f * 0.95, 0.44, 0.117, STONE)
 			for k in 4: _stripe(st[2], e + n * (k - 1.5) * 0.11 - f * 0.93, e + n * (k - 1.5) * 0.11 + f * 0.93, 0.045, 0.121, RIB)
 			var way: Vector2 = f * side      # traffic that has this side to its right

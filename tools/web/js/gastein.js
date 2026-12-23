@@ -44,7 +44,10 @@ function lounger(k, x, z, ry, y = 0.1, c = '#ffffff') {
   k.at(x, y, z, ry, () => { k.box(0, 0.22, 0.1, 0.62, 0.1, 1.2, GA.woodL); k.box(0, 0.32, 0.1, 0.52, 0.07, 1.1, c); k.box(0, 0.28, -0.72, 0.56, 0.1, 0.7, c, { rx: 0.7 }); for (const d of [-0.24, 0.24]) k.box(d, 0, 0.5, 0.07, 0.24, 0.07, GA.woodD); });
 }
 /* A bather up to the shoulders in the water. */
+/* `dark: true` in the list of the sights: nobody is there outside its hours, and all lights are out. Then the model is made once more with this switched on */
+const SHUT = { on: false };
 function bather(k, x, y, z, i) {
+  if (SHUT.on) return;
   const skin = ['#f3c39b', '#d69a6d', '#f7d2b0'][i % 3];
   k.box(x, y - 0.12, z, 0.44, 0.22, 0.26, skin, { ry: i }); k.ball(x, y + 0.27, z, 0.19, skin, { detail: 0 }); k.dome(x, y + 0.27, z, 0.21, 0.2, 6, ['#5a3b28', '#e0b35a', '#2f2a33', C.red][i % 4]);
 }
@@ -242,7 +245,7 @@ function steam(k, out, x, y, z, i = 0) {
 function basin(k, x0, x1, z0, z1, s, n) {
   const y = 0.38, nx = Math.max(3, Math.round((x1 - x0) / 0.9)), nz = Math.max(2, Math.round((z1 - z0) / 0.9)), w = 0.34, c = s >= 3 ? '#efe9dc' : GA.stone, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, L = x1 - x0, D = z1 - z0;
   for (const [x, z, a, b] of [[mx, z0 - w / 2, L + 2 * w, w], [mx, z1 + w / 2, L + 2 * w, w], [x0 - w / 2, mz, w, D], [x1 + w / 2, mz, w, D]]) k.box(x, 0.05, z, a, 0.46, b, c);
-  const sw = k.sway, gl = k.glow, ao = k.ao, jt = k.jitter; k.sway = -0.05; k.glow = 0.2; k.ao = false; k.jitter = 0;
+  const sw = k.sway, gl = k.glow, ao = k.ao, jt = k.jitter; k.sway = -0.05; k.glow = SHUT.on ? 0 : 0.19; k.ao = false; k.jitter = 0;
   const P = (i, j) => [mix(x0, x1, i / nx), y, mix(z0, z1, j / nz)];
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) k.quad(P(i, j), P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), i === 0 || j === 0 || i === nx - 1 || j === nz - 1 ? '#6fdde2' : '#3fc3d2');
   for (let i = 0; i < L * D * 0.7; i++) { const x = mix(x0 + 0.6, x1 - 0.6, k.rand()), z = mix(z0 + 0.3, z1 - 0.3, k.rand()), l = 0.2 + k.rand() * 0.25; k.quad([x - l, y + 0.1, z], [x, y + 0.1, z + 0.06], [x + l, y + 0.1, z], [x, y + 0.1, z - 0.06], '#c9f6f7'); }
@@ -258,7 +261,7 @@ function cascade(k, out, x, foot, s) {
   /* the water lies on each step and then drops over its edge, a little wider every time */
   const g = 0.09, line = []; st.forEach(([t, z], i) => { const e = foot + z + 0.85 + g, h = y * t + g; line.push([h, e - (i ? 0.6 : 1.5)], [h, e - 0.12], [h - 0.16, e + 0.08]); }); line.push([0.36, foot + 0.34]);
   const N = 5, half = (j) => mix(0.55, 1.15, j / (line.length - 1)), cols = ['#a9e6f2', '#ffffff', '#d3f4fa', '#ffffff', '#b9ebf5'], P = (i, j) => [x + (i / N * 2 - 1) * half(j) + Math.sin(i * 2.7 + j * 1.3) * 0.07, line[j][0], line[j][1] + (i > 0 && i < N ? 0.05 : 0)];
-  const ao = k.ao, jt = k.jitter; k.ao = false; k.jitter = 0; k.glow = 0.16;
+  const ao = k.ao, jt = k.jitter; k.ao = false; k.jitter = 0; k.glow = SHUT.on ? 0 : 0.16;
   for (let j = 0; j < line.length - 1; j++) for (let i = 0; i < N; i++) k.quad(P(i, j), P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), cols[i]);
   for (let i = 0; i < 9; i++) k.ball(x + (i / 8 * 2 - 1) * 1.25, 0.38, foot + 0.42 + 0.2 * Math.sin(i * 2.4), 0.17 + 0.07 * Math.sin(i * 4), '#ffffff', { detail: 0, sy: 0.6 });
   k.glow = 0; k.ao = ao; k.jitter = jt;
@@ -283,6 +286,7 @@ function waterSlide(k, out, y0) {
 }
 /* After the real one from 1968: a long house of bare concrete, set into the rock, with terraces, flower boxes and outside stairs. */
 function buildTherme(k, s, out) {
+  if (SHUT.on) { k.mark = () => k; k.lit = (g, fn) => { const o = k.glow; k.glow = g < 0 && g > -1 ? -1 : 0; fn(k); k.glow = o; return k; }; }
   plaza(k, 'therme', s); const Ht = 6.5, foot = (x) => mix(-6.2, -4.5, smooth(3.4, 5, x)), H = (x, z) => (Ht * (0.88 + 0.12 * Math.sin(x * 0.55 + 1)) + bump(x, z) * 0.6) * (1 - smooth(foot(x) - 1.5, foot(x), z)) * (1 - smooth(7.2, 9.4, Math.abs(x) + bump(z, x) * 0.4)) - 0.02;   // the foot of the mountain, the same at every level; the slope goes on behind it (spa in tools/outskirts.py)
   field(k, -9.4, 9.4, 18, -9.6, -3.8, 9, H, (x, y, z, up) => up > 0.72 && y > 1 ? (k.rand() < 0.5 ? GA.moss : GA.mossD) : k.rand() < 0.35 ? GA.rockL : k.rand() < 0.5 ? GA.rock : GA.rockD);
   for (const [x, z, q] of [[-7, -8.4, 0.8], [-1.6, -8.6, 0.9], [3, -8.5, 0.75], [7, -7.6, 0.85]]) k.fir(x, z, q, H(x, z) - 0.15); out.h = Ht + 2.6;
@@ -615,7 +619,7 @@ function buildBahnhof(k, s) {
 }
 
 const GASTEIN_SITES = [
-  { id: 'therme', name: 'Rock Spa', the: 'the Rock Spa', build: buildTherme, unlock: 0, cost: 8, growth: 1.11, income: 3, time: 3, guide: 2000, x: -48.2, z: 19.4, ry: 1.2, gate: [0, 9], q: [0, 1], exit: 4.4, road: 'therme', glow: '#8fe6ff', guideName: 'Lukas', fact: 'The water is 46 degrees when it leaves the rock.',
+  { id: 'therme', name: 'Rock Spa', the: 'the Rock Spa', build: buildTherme, unlock: 0, cost: 8, growth: 1.11, income: 3, time: 3, guide: 2000, x: -48.2, z: 19.4, ry: 1.2, gate: [0, 9], q: [0, 1], exit: 4.4, road: 'therme', glow: '#8fe6ff', hours: [7, 23], dark: true, guideName: 'Lukas', fact: 'The water is 46 degrees when it leaves the rock.',
     spot: (s, r) => [(r() - 0.5) * 13, 0.14, 5.1 + r() * 1.9], look: [0, 0] },
   { id: 'hirt', name: 'Haus Hirt', the: 'Haus Hirt', build: buildHirt, unlock: 900, cost: 300, growth: 1.11, income: 55, time: 6, guide: 4.5e4, x: 52, z: -10, ry: 0.45, gate: [0, 7.5], q: [0, 1], exit: 4.4, road: 'hirt', glow: '#ffd9a0', guideName: 'Resi', fact: 'Every balcony looks straight at the mountains.',
     spot: (s, r) => [(r() - 0.5) * 10, 0.14, 4.3 + r() * 1.9], look: [0, 0] },
@@ -630,13 +634,13 @@ const GASTEIN_SITES = [
 function gasteinPlan() {
   const river = { x: 4, amp: 8, freq: 0.04, phase: 10, half: 3.6 }, { bridges, end } = riverPoints(river, [-48, -2, 38]), P = { x: 28, z: 8, r: 6.5 };
   return {
-/* the lower falls: right behind the bridge the water drops from -0.36 to -0.63. That is little, but tools/relief.py lifts what is higher than -0.32 onto
+/* the lower falls: right behind the bridge the water drops from -0.36 to the height of the river. That is little, but tools/relief.py lifts what is higher than -0.32 onto
        the hill and leaves what is lower than -0.62 where it is, down in the gorge: six metres.
-       middle, half width and height of the water. Up to `neck` it is a brook with water of its own; there it tumbles over a few stones into the mouth,
+       middle, half width and height of the water. Up to `neck` it is a brook with water of its own; there it runs into the mouth,
        which is filled by the river (scripts/river.gd). `mouth`: where along the river its two banks run into those of the river, `reach` metres wide */
-    stream: [[-1.6, 3.9, -0.33], [0.4, 3.7, -0.35], [2.6, 3.2, -0.36], [4.6, 2.6, -0.38], [6, 2.2, -0.36], [9.5, 2.05, -0.35], [10.1, 2.05, -0.34], [18, 2.1, -0.34]].map(([z, w, y]) => [FALLS.x + 0.1 + Math.sin(FALLS.ry) * z, FALLS.z + Math.cos(FALLS.ry) * z, w, y]).concat([[15.2, -17.95, 2.2, -0.36], [14.3, -17.2, 2.3, -0.63], [12.3, -15.8, 2.2, -0.63], [10.4, -14.3, 2.15, -0.62], [8.8, -13, 3.1, -0.85], [7.2, -11.8, 4.6, -0.85]]),
+    stream: [[-1.6, 3.9, -0.33], [0.4, 3.7, -0.35], [2.6, 3.2, -0.36], [4.6, 2.6, -0.38], [6, 2.2, -0.36], [9.5, 2.05, -0.35], [10.1, 2.05, -0.34], [18, 2.1, -0.34]].map(([z, w, y]) => [FALLS.x + 0.1 + Math.sin(FALLS.ry) * z, FALLS.z + Math.cos(FALLS.ry) * z, w, y]).concat([[15.2, -17.95, 2.2, -0.36], [14.3, -17.2, 2.3, -0.84], [12.3, -15.8, 2.2, -0.84], [10.4, -14.3, 2.15, -0.84], [8.8, -13, 3.1, -0.85], [7.2, -11.8, 4.6, -0.85]]),
     mouth: { neck: 11, z: [-17.4, -6.8], reach: 5.6 },
-    map: { x: 2, z: 0, a: 78, b: 62, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[18, 13, 0.09], [-25, 15, 0.08]], park: [-44.5, -8], balloons: [[62, 24, 18], [-60, 25, 14], [-8, 27, -46]],
+    map: { x: 2, z: 0, a: 78, b: 62, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[18, 13, 0.09], [-25, 15, 0.08]], park: [-44.5, -8], built: true, balloons: [[62, 24, 18], [-60, 25, 14], [-8, 27, -46]],
     nodes: {
       gateN: [5, -61],
       gE: ringAt(P, -5), gN: ringAt(P, -75), gW: ringAt(P, 195), gS: ringAt(P, 95),
@@ -653,7 +657,7 @@ function gasteinPlan() {
       { name: 'Bahnhofstrasse', pave: 8, pts: ['gS', [25, 26], 'bE3'] },
       { name: 'Badbergstrasse', pave: 8, pts: ['bE3', [24, 44], [33, 45.4], [47, 45], 'se'] },
       { name: 'Pyrkerstrasse', pave: 8, pts: ['bW2', [-5, -3.4], 'w1', [-19.5, -11.5], [-29, -17], [-36, -22.5], 'ski', [-51.6, -20.6], 'termini', [-53.4, 1], [-43, 4.6], [-35.4, 12], 'therme'] },
-      { name: 'Nassfelder Strasse', pave: 8, pts: ['w1', [-12.5, -20], [-13, -36], 'bW1'] },
+      { name: 'Nassfelder Strasse', pave: 8, pts: ['w1', [-12.5, -20], [-14.6, -34], [-15.6, -43.2], [-14.2, -46.9], 'bW1'] },
       { name: 'Thermenweg', pave: 9, pts: ['therme', [-36, 33], 'steg', [-38.6, 49.6], [-29, 50.4], [-18.6, 43], [-14, 32.6], 'mid', [-1, 33.4], 'bW3'] },
       { name: 'Grillparzerstrasse', pave: 8, pts: ['mid', 'inn', [-7.6, 3], 'w1'] },
       { name: 'Wasserfallbruecke', pave: 0, bridge: true, pts: ['bW2', 'bE2'] }, { name: 'Achenbruecke', pave: 0, bridge: true, pts: ['bW3', 'bE3'] }, { name: 'Nordbruecke', pave: 0, bridge: true, pts: ['bW1', 'bE1'] },
@@ -710,16 +714,6 @@ function terrace(k, r) {
   for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; if (a > 5.3 || a < 0.6) continue; const b = (i + 1) / n * Math.PI * 2; k.box(Math.cos(a) * r, 0.05, Math.sin(a) * r, 0.24, 0.85, 0.24, GA.stone, { ry: -a }); k.beam([Math.cos(a) * r, 0.78, Math.sin(a) * r], [Math.cos(b) * r, 0.78, Math.sin(b) * r], 0.12, '#2e3541'); k.beam([Math.cos(a) * r, 0.45, Math.sin(a) * r], [Math.cos(b) * r, 0.45, Math.sin(b) * r], 0.07, '#2e3541'); }
   for (const [x, z, c] of [[-1.4, -0.9, '#b8433a'], [-1.1, 1.3, '#f3e3bd'], [1, 1.5, '#b8433a']]) { parasol(k, x, z, c, 0.2); k.cyl(x, 0.2, z, 0.42, 0.42, 0.62, 8, GA.woodL); for (const a of [0.5, 2.6, 4.7]) k.box(x + Math.cos(a) * 0.75, 0.2, z + Math.sin(a) * 0.75, 0.32, 0.38, 0.32, GA.woodD); }
 }
-/* a small resting place where the street bends behind the northern bridge: a lime tree with a bench around it, a trough, flowers and the yellow signs of the hiking paths */
-function corner(k, { markBox, markDisc }) {
-  const [nx, nz] = NODES.bW1, x = nx - 4.7, z = nz - 6.1, stone = '#d6d3c6', ring = (r, n = 18) => Array.from({ length: n }, (_, i) => { const a = -i / n * Math.PI * 2; return [x + Math.cos(a) * r, z + Math.sin(a) * r]; });
-  markDisc(x, z, 4.6); k.ao = false; k.slab(ring(3.7), 0.045, 0.04, '#c4bfae'); k.slab(ring(3.4), 0.09, 0.03, stone); k.slab([[x - 0.2, z + 2], [x + 2, z + 0.6], [nx - 1.2, nz - 3], [nx - 3.2, nz - 1.8]].reverse(), 0.085, 0.03, stone); k.ao = true;
-  k.cyl(x, 0.08, z, 1.05, 1.15, 0.36, 10, GA.stone); k.cyl(x, 0.4, z, 0.9, 0.9, 0.1, 10, '#7a5a3c'); k.tree(x, z, 1.35, 0.4);
-  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, r = 1.55; k.at(x + Math.cos(a) * r, 0, z + Math.sin(a) * r, -a + Math.PI / 2, () => { k.box(0, 0.42, 0, 1.18, 0.1, 0.48, GA.woodL); if (i % 2) k.box(0, 0.08, 0, 0.14, 0.36, 0.4, GA.woodD); }); }
-  gardenBed(k, x - 2.7, z - 1.5, 1.2, 1.6, 7, [GA.ger, '#ffffff', C.gold]); gardenBed(k, x + 1.2, z - 2.9, 1.8, 0.9, 7, [C.pink, '#ffffff', GA.ger]);
-  k.at(x - 2.3, 0, z + 1.9, 0.9, () => { k.box(0, 0.08, 0, 1.7, 0.5, 0.75, GA.woodD); k.box(0, 0.52, 0, 1.46, 0.08, 0.52, '#6fd3ea'); k.box(-0.95, 0.08, 0, 0.22, 1.15, 0.22, GA.wood); k.box(-0.7, 0.9, 0, 0.4, 0.09, 0.09, '#8a8f99'); });
-  k.at(x + 2.6, 0, z - 0.7, 0.75, () => { k.cyl(0, 0.08, 0, 0.07, 0.07, 2.3, 6, '#8a8f99'); for (const [y, a, l] of [[2.05, 0, 1.05], [1.75, 0.5, 0.9], [1.45, -0.4, 0.95]]) k.at(0, y, 0, a, () => { k.box(l / 2 - 0.1, 0, 0, l, 0.22, 0.06, '#ffd23c'); k.box(l / 2 - 0.05, 0.08, 0.035, l * 0.6, 0.05, 0.02, '#2b3350'); }); });
-}
 /* the parish church of St. Primus and Felician: grey stone, red roofs, a tall thin spire with a clock, front to +z */
 function church(k) {
   const W = '#b9b5ab', R = '#b3473a'; k.box(0, 0, -0.6, 4.6, 0.4, 8, GA.stoneD); k.box(0, 0.3, -0.6, 4.2, 3.6, 7.6, W); k.at(0, 3.9, -0.6, 0, () => gableRoof(k, 0, 4.2, 7.6, 2.8, 0.4, R, { side: W, trim: '#dcd8cc' }));
@@ -736,22 +730,22 @@ const GASTEIN_LIGHT = (() => { const N = ['#93a8ff', 0.5, '#7688e0', '#332c5c', 
 /* What fills the open ground, see places.js */
 const HAY = '#e6c566', GASTEIN_SPOTS = [
   /* a beer garden: long tables under a chestnut */
-  { n: 7, w: 6, d: 4.4, gap: 28, tall: true, make(k) { k.box(0, 0.02, 0, 5.8, 0.06, 4.2, '#d3c4a2'); for (const x of [-1.6, 1.6]) for (const z of [-0.2, 1.4]) { k.box(x, 0.62, z, 2, 0.09, 0.6, GA.woodL); for (const e of [-0.8, 0.8]) k.box(x + e, 0.06, z, 0.12, 0.56, 0.5, GA.woodD); for (const e of [-0.5, 0.5]) k.box(x, 0.36, z + e, 2, 0.08, 0.24, GA.wood); k.cyl(x - 0.4, 0.71, z, 0.09, 0.08, 0.2, 6, '#f0b63c'); k.cyl(x + 0.4, 0.71, z + 0.1, 0.09, 0.08, 0.2, 6, '#f0b63c'); } k.tree(0, -1.4, 1.05, 0.06); } },
+  { n: 3, w: 6, d: 4.4, gap: 28, tall: true, make(k) { k.box(0, 0.02, 0, 5.8, 0.06, 4.2, '#d3c4a2'); for (const x of [-1.6, 1.6]) for (const z of [-0.2, 1.4]) { k.box(x, 0.62, z, 2, 0.09, 0.6, GA.woodL); for (const e of [-0.8, 0.8]) k.box(x + e, 0.06, z, 0.12, 0.56, 0.5, GA.woodD); for (const e of [-0.5, 0.5]) k.box(x, 0.36, z + e, 2, 0.08, 0.24, GA.wood); k.cyl(x - 0.4, 0.71, z, 0.09, 0.08, 0.2, 6, '#f0b63c'); k.cyl(x + 0.4, 0.71, z + 0.1, 0.09, 0.08, 0.2, 6, '#f0b63c'); } k.tree(0, -1.4, 1.05, 0.06); } },
   /* a cottage garden with a wooden fence */
-  { n: 14, w: 5, d: 4.2, gap: 15, make(k) { k.box(0, 0.02, 0, 4.7, 0.09, 3.9, '#8a6a4a'); for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) k.ball(-1.9 + j * 0.76, 0.24, -1.35 + i * 0.9, 0.24, ['#6fae3f', GA.ger, '#a4c95a', i % 2 ? '#f0c04a' : '#7db84c'][(i + (i === 1 ? j % 2 : 0)) % 4], { detail: 0, sy: 0.8 }); for (const [a, b, c, d] of [[-2.4, -2, 2.4, -2], [-2.4, 2, -0.6, 2], [0.6, 2, 2.4, 2], [-2.4, -2, -2.4, 2], [2.4, -2, 2.4, 2]]) k.rail(a, b, c, d, 0.02, 0.5, GA.woodL, { gap: 0.6, post: 0.1, cap: 0.08, capW: 0.1 }); } },
+  { n: 9, w: 5, d: 4.2, gap: 15, make(k) { k.box(0, 0.02, 0, 4.7, 0.09, 3.9, '#8a6a4a'); for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) k.ball(-1.9 + j * 0.76, 0.24, -1.35 + i * 0.9, 0.24, ['#6fae3f', GA.ger, '#a4c95a', i % 2 ? '#f0c04a' : '#7db84c'][(i + (i === 1 ? j % 2 : 0)) % 4], { detail: 0, sy: 0.8 }); for (const [a, b, c, d] of [[-2.4, -2, 2.4, -2], [-2.4, 2, -0.6, 2], [0.6, 2, 2.4, 2], [-2.4, -2, -2.4, 2], [2.4, -2, 2.4, 2]]) k.rail(a, b, c, d, 0.02, 0.5, GA.woodL, { gap: 0.6, post: 0.1, cap: 0.08, capW: 0.1 }); } },
   /* a wood pile under a little roof */
-  { n: 12, w: 3.6, d: 1.9, gap: 18, make(k) { for (let y = 0; y < 3; y++) for (let i = 0; i < 6; i++) k.cyl(-1.2 + i * 0.44 + (y % 2) * 0.2, 0.24 + y * 0.36, -0.5, 0.19, 0.19, 1, 6, i % 2 ? '#b98a5a' : '#a5764a', { rx: Math.PI / 2 }); for (const x of [-1.5, 1.6]) k.box(x, 0.02, 0, 0.12, 1.5, 0.12, GA.woodD); k.box(0.05, 1.5, 0, 3.6, 0.1, 1.5, '#8a6a54', { rx: 0.14 }); } },
+  { n: 6, w: 3.6, d: 1.9, gap: 18, make(k) { for (let y = 0; y < 3; y++) for (let i = 0; i < 6; i++) k.cyl(-1.2 + i * 0.44 + (y % 2) * 0.2, 0.24 + y * 0.36, -0.5, 0.19, 0.19, 1, 6, i % 2 ? '#b98a5a' : '#a5764a', { rx: Math.PI / 2 }); for (const x of [-1.5, 1.6]) k.box(x, 0.02, 0, 0.12, 1.5, 0.12, GA.woodD); k.box(0.05, 1.5, 0, 3.6, 0.1, 1.5, '#8a6a54', { rx: 0.14 }); } },
   /* a trough of spring water */
   { n: 8, w: 3.4, d: 2, gap: 26, make(k) { k.box(0, 0.02, 0, 3.2, 0.05, 1.8, GA.stone); k.box(0, 0.05, 0.1, 2.2, 0.55, 0.8, GA.woodD); k.lit(0.1, () => k.box(0, 0.56, 0.1, 1.95, 0.06, 0.56, '#7fd8ee')); k.box(0, 0.05, -0.5, 0.3, 1.35, 0.3, GA.wood); k.box(0, 1.05, -0.2, 0.1, 0.1, 0.5, GA.stoneD); k.ball(0, 1.5, -0.5, 0.26, GA.ger, { detail: 0 }); for (const x of [-1.35, 1.35]) k.pot(x, 0.05, 0, 0.75, GA.ger); } },
   /* a meadow in flower with a haystack */
-  { n: 18, w: 5, d: 4, gap: 13, make(k, r) { for (let i = 0; i < 22; i++) { const a = r() * 6.28, q = Math.sqrt(r()) * 1.9; k.cyl(Math.cos(a) * q * 1.15, 0.02, Math.sin(a) * q, 0.05, 0.1, 0.24, 4, '#6ea845'); k.ball(Math.cos(a) * q * 1.15, 0.32, Math.sin(a) * q, 0.12, ['#ffffff', '#f4d24e', '#7a8fe0', C.pink][i % 4], { detail: 0 }); } if (r() < 0.45) { k.cyl(0, 0.02, 0, 0.3, 0.62, 1.1, 8, HAY); k.cyl(0, 1.1, 0, 0, 0.42, 0.5, 8, '#d9b450'); } } },
+  { n: 7, w: 5, d: 4, gap: 13, make(k, r) { for (let i = 0; i < 22; i++) { const a = r() * 6.28, q = Math.sqrt(r()) * 1.9; k.cyl(Math.cos(a) * q * 1.15, 0.02, Math.sin(a) * q, 0.05, 0.1, 0.24, 4, '#6ea845'); k.ball(Math.cos(a) * q * 1.15, 0.32, Math.sin(a) * q, 0.12, ['#ffffff', '#f4d24e', '#7a8fe0', C.pink][i % 4], { detail: 0 }); } if (r() < 0.45) { k.cyl(0, 0.02, 0, 0.3, 0.62, 1.1, 8, HAY); k.cyl(0, 1.1, 0, 0, 0.42, 0.5, 8, '#d9b450'); } } },
   /* hives */
   { n: 6, w: 3.4, d: 1.8, gap: 30, make(k) { k.box(0, 0.02, 0, 3, 0.34, 0.8, GA.woodD); [['#e8b84a'], ['#5f93b8'], ['#c8574a']].forEach(([c], i) => { k.box(-1 + i, 0.36, 0, 0.72, 0.66, 0.66, c); k.box(-1 + i, 1.02, 0, 0.86, 0.1, 0.84, '#f3ead6'); k.box(-1 + i, 0.44, 0.34, 0.36, 0.08, 0.04, GA.woodD); }); } },
   /* boulders with alpine flowers */
   { n: 18, w: 3, d: 2.4, gap: 13, make(k) { k.ball(-0.4, 0.25, 0, 0.72, GA.rock, { detail: 0, sy: 0.8 }); k.ball(0.6, 0.15, 0.3, 0.46, GA.rockL, { detail: 0, sy: 0.8 }); for (let i = 0; i < 7; i++) k.ball(-1 + i * 0.33, 0.14, 0.75 - (i % 2) * 0.2, 0.15, ['#ffffff', C.pink, '#7a8fe0'][i % 3], { detail: 0 }); } },
   /* the mountain shows: ribs of rock with firs on them */
-  { n: 9, w: 6, d: 4.6, gap: 20, tall: true, make(k, r) { for (const [x, z, a, h] of [[-1.4, -0.7, 1.3, 2.5], [0.4, -1, 1.5, 3.3], [1.8, -0.3, 1, 1.7], [-0.4, 0.8, 0.9, 1.1], [1.1, 1.1, 0.6, 0.7]]) k.ball(x, h * 0.18, z, a, r() < 0.5 ? GA.rock : GA.rockL, { detail: 0, sy: h / a * 0.62, ry: r() * 6 }); k.ball(0.4, 2.1, -1, 0.75, GA.moss, { detail: 0, sy: 0.35 }); k.fir(-2.4, 0.6, 0.95); k.fir(2.5, 0.9, 0.75); k.fir(-0.5, -1.7, 1.15); for (let i = 0; i < 5; i++) k.ball(-1.9 + i * 0.9, 0.14, 1.7 - (i % 2) * 0.3, 0.15, ['#ffffff', C.pink, '#7a8fe0'][i % 3], { detail: 0 }); } },
-  { n: 48, w: 2.8, d: 2.8, gap: 6, tall: true, make(k, r) { r() < 0.8 ? k.fir(0, 0, 0.95 + r() * 0.2) : k.tree(0, 0, 1); k.bush(0.95, 0.6, 0.6, 0.02, r() < 0.3 ? C.pink : null); } },
+  { n: 4, w: 6, d: 4.6, gap: 20, tall: true, make(k, r) { for (const [x, z, a, h] of [[-1.4, -0.7, 1.3, 2.5], [0.4, -1, 1.5, 3.3], [1.8, -0.3, 1, 1.7], [-0.4, 0.8, 0.9, 1.1], [1.1, 1.1, 0.6, 0.7]]) k.ball(x, h * 0.18, z, a, r() < 0.5 ? GA.rock : GA.rockL, { detail: 0, sy: h / a * 0.62, ry: r() * 6 }); k.ball(0.4, 2.1, -1, 0.75, GA.moss, { detail: 0, sy: 0.35 }); k.fir(-2.4, 0.6, 0.95); k.fir(2.5, 0.9, 0.75); k.fir(-0.5, -1.7, 1.15); for (let i = 0; i < 5; i++) k.ball(-1.9 + i * 0.9, 0.14, 1.7 - (i % 2) * 0.3, 0.15, ['#ffffff', C.pink, '#7a8fe0'][i % 3], { detail: 0 }); } },
+  { n: 26, w: 2.8, d: 2.8, gap: 6, tall: true, make(k, r) { r() < 0.8 ? k.fir(0, 0, 0.95 + r() * 0.2) : k.tree(0, 0, 1); k.bush(0.95, 0.6, 0.6, 0.02, r() < 0.3 ? C.pink : null); } },
   SPOT.bed(16, 12, GA.woodL, [GA.ger, '#ffffff', C.gold], (k) => k.bench(0, 0, 0, 0.05))
 ];
 const GASTEIN_ROOFS = ['#8a6a54', '#a07658', '#74675e', '#97604a', '#b0875f', '#7f5c4c'];
@@ -768,8 +762,8 @@ const BANK_GRAVEL = ['#b8b5aa', '#aaa79c', '#c4c1b5', '#9d9b93'], bankLip = (z, 
 /* boulders in the river, clear of the bridges, the mouth of the stream and the middle, where the rafts pass */
 const riverRocks = (() => { let L = null; return () => { if (L) return L; const R = rng(5); L = []; for (let i = 0; i < 230; i++) { const z = -70 + R() * 140, e = R() < 0.5 ? -1 : 1, edge = R() < 0.66, o = e * (edge ? RIVER_HALF - 0.4 - R() * 1.3 : 1.6 + R() * 0.8), r = edge ? 0.16 + R() * R() * 0.7 : 0.3 + R() * 0.4, q = R(); if (BRIDGES.some((b) => Math.abs(b.z - z) < 4.6) || inStream(riverX(z) + o, z, 1.6)) continue; L.push({ z, o, r, q }); } return L; }; })();
 const GASTEIN_THEME = {
-  calm: { trim: '#f0ede4', square: '#c2b8a8' }, spots: GASTEIN_SPOTS,
-  rocks: [GA.rock, GA.rockL, GA.rockD, GA.stone], grass: '#86c257', blobs: ['#97cf66', '#74b34b'], pave: '#d6d3c6', stones: ['#e7e4d9', '#c0bdae', '#dcd9cc'], walk: '#e6e3d8', slabs: ['#d3d0c3', '#f3f1e8'], kerb: '#a5a396', tar: '#878b95', setts: ['#7d818c', '#949aa3'], bank: '#9aa0a6', wall: '#c9c7bd', flowers: [GA.ger, '#ffffff', C.pink, C.gold], water: ['#2f9c93', '#3aada2', '#4fbfb2', '#a6e6da', '#eefaf6'], verge: 4.7,
+  calm: { trim: '#f0ede4', square: '#c2b8a8' }, round: 1.9, /* the shader lays cobbles where it meets the colours of `tar` and `walk`: cobbles() in shaders/lowpoly.gdshaderinc */ spots: GASTEIN_SPOTS,
+  rocks: [GA.rock, GA.rockL, GA.rockD, GA.stone], grass: '#86c257', blobs: ['#97cf66', '#74b34b'], pave: '#d6d3c6', stones: ['#e7e4d9', '#c0bdae', '#dcd9cc'], walk: '#d6cfbd', slabs: ['#d6cfbd', '#d6cfbd'], kerb: '#a39c8e', tar: '#918b82', setts: ['#918b82', '#918b82'], bank: '#9aa0a6', wall: '#c9c7bd', flowers: [GA.ger, '#ffffff', C.pink, C.gold], water: ['#2f9c93', '#3aada2', '#4fbfb2', '#a6e6da', '#eefaf6'], verge: 4.7,
   dense: 0.95, floors: (R, town) => town ? (R() < 0.85 ? 3 : 2) : R() < 0.75 ? 2 : 1, houseMax: 98,
   house(k, R, w, d, fl) {
     const q = R();
@@ -791,10 +785,15 @@ const GASTEIN_THEME = {
     /* right of them: the Sponfeldner at the edge of the gorge, the hotel that closed long ago, the Europe, and more hotels up the slope */
     put(27.2, -33.4, 5, 4.4, -0.25, () => sponfeldner(k, 5, 4.4)); put(LOST.x, LOST.z, LOST.w, LOST.d, LOST.ry, () => lostHotel(k)); put(43, -33.8, 10.4, 5.4, 0.05, () => europe(k, 10.4, 5.4));
     put(31, -41.6, 4.8, 4.6, -0.1, G(4.8, 4.6, 8, '#f3dc9c', { roof: '#7a5548' })); put(38, -42.2, 5.2, 4.4, 0.05, G(5.2, 4.4, 7, '#f0cfb4')); put(31.8, -50, 5.4, 4.6, -0.05, G(5.4, 4.6, 7, '#fbf1dc', { roof: '#4f6b58', tower: true })); put(39.4, -50.2, 5.4, 4.6, 0.05, G(5.4, 4.6, 8, '#f6e3a6', { roof: '#7a5548' }));
+    /* on the tongue of land between the gorge and the lower falls: the Villa Solitude, which really hangs over the water like that */
+    put(8.5, -19.5, 4.4, 3.8, 2.6, () => { grandHotel(k, 4.4, 3.8, 3, { town: true, fh: 1.5, wall: '#f3d999', roof: '#7a4a40', awning: '#3f7d5c' }); });
+    /* where the park was: hotels in the bend of the street up to the station */
+    put(-44.8, -13.2, 5.4, 4.4, 0.1, G(5.4, 4.4, 5, '#f6e3a6', { roof: '#7a5548' })); put(-51, -8.6, 4.8, 4.4, 0.5, G(4.8, 4.4, 5, '#fbfaf5', { roof: '#4f6b58' })); put(-44, -5.6, 5.6, 4.6, 0.25, G(5.6, 4.6, 6, '#f0cfb4', { tower: true })); put(-37.6, -9.2, 4.6, 4.4, 0.35, G(4.6, 4.4, 4, '#dfe4d2')); put(-48.6, -0.6, 4.8, 4.2, 0.4, G(4.8, 4.2, 4, '#f3dfae', { roof: '#7a5548' }));
     /* below the bridge: the power house with its round terrace, the congress centre and the long white front of the Haus Austria */
     put(23, -14.6, 5.2, 4.2, 0.1, () => powerHouse(k)); k.at(18.8, 0, -9.6, 0, () => terrace(k, 3.3)); markDisc(18.8, -9.6, 4); markDisc(21, -11.6, 2.4);
     put(36.4, -13.8, 10, 7, 0, () => congress(k, 10, 7)); put(37, -4, 11, 4.4, 0, G(11, 4.4, 4, '#fbfaf5', { roof: '#4a4f5c' }));
-    corner(k, { markBox, markDisc });
+    /* in the bend behind the northern bridge */
+    put(-11.8, -55.2, 5.2, 4.4, 0.05, G(5.2, 4.4, 5, '#fbf1dc', { roof: '#4f6b58' })); put(-18.8, -54.4, 5.4, 4.6, 0.35, G(5.4, 4.6, 6, '#f0cfb4', { tower: true })); put(-25.4, -51.4, 4.8, 4.4, 0.6, G(4.8, 4.4, 5, '#dfe4d2')); put(-23, -44, 4.8, 4.4, 1.5, G(4.8, 4.4, 4, '#f6e3a6', { roof: '#7a5548' }));
     put(41, 19.5, 5.4, 9.6, 0.5, () => church(k));
     /* the village inn with its terrace */
     put(19.2, 22, 9.4, 5, Math.PI / 2, () => {
@@ -828,7 +827,7 @@ const GASTEIN_THEME = {
     for (const [bank, s] of [[E, 1], [W, -1]]) for (let i = 0; i < bank.length - 1; i++) for (let q = 0; q < 4; q++) {
       const at = (t) => [0, 1].map((n) => bank[i][n] + (bank[i + 1][n] - bank[i][n]) * t), A = at(q / 4), B = at((q + 1) / 4), lip = (z) => bankLip(z, s), inn = (z) => bankFoot(z, s), P = (p, o, y) => [p[0] - s * o, y, p[1]];
       if (s > 0 && Math.min(A[1], B[1]) > MOUTH.z[0] && Math.max(A[1], B[1]) < MOUTH.z[1]) continue;      // the mouth of the stream has banks of its own, see streamBanks()
-      g.quad(P(A, 0, 0), P(B, 0, 0), P(B, lip(B[1]), -0.34), P(A, lip(A[1]), -0.34), '#7fb250'); g.quad(P(A, lip(A[1]), -0.34), P(B, lip(B[1]), -0.34), P(B, inn(B[1]), -1.15), P(A, inn(A[1]), -1.15), col[(i * 3 + q) % 4]);
+      g.quad(P(A, 0, 0), P(B, 0, 0), P(B, lip(B[1]), -0.3), P(A, lip(A[1]), -0.3), '#7fb250'); g.quad(P(A, lip(A[1]), -0.3), P(B, lip(B[1]), -0.3), P(B, inn(B[1]), -1.15), P(A, inn(A[1]), -1.15), col[(i * 3 + q) % 4]);
     }
     for (const r of riverRocks()) g.ball(riverX(r.z) + r.o, WATER_Y + r.r * 0.15 + (Math.abs(r.o) > 2.6 ? 0.25 : 0), r.z, r.r, [GA.rock, GA.rockL, GA.rockD, '#a8a69c'][Math.floor(r.q * 4)], { detail: 0, sx: 1.15, sy: 0.75, ry: r.q * 6 });
     g.jitter = j0;
