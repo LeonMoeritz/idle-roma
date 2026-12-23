@@ -1,5 +1,5 @@
 // The look of the whole game. UV.x > 0 sways, < 0 ripples. UV.y > 0 glows, 0 to -1 is a window that lights up at
-// night (closer to 0 = more often), -1 is glass that never lights up, below -1 glows at night only. UV2.x = part of a model that gets its own colour.
+// night (closer to 0 = more often), -1 is glass that never lights up, below -1 glows at night only. UV2.x = part of a model that gets its own colour; for windows and the like see panes.gdshaderinc.
 global uniform float g_time;
 global uniform float g_night;
 global uniform float g_win;
@@ -37,6 +37,8 @@ varying vec3 paint;           // the colour of the model in linear light
 global uniform vec3 g_sun;           // where the sun is
 global uniform vec3 g_sun_color;
 global uniform mat4 g_sun_map;       // from the city to the picture: x, y, and z = how deep
+global uniform sampler2D g_hollow : filter_linear, repeat_disable;   // how much of the sky a spot sees, and how high it lies (scripts/hollows.gd)
+global uniform vec4 g_hollow_box;    // from where in the city, and 1 / its size; 0 = none yet
 global uniform vec4 g_shadow;        // pixels along one side (0 = no shadows), metres to step off a slanting wall, depth to spare, how far away shadows end
 #ifndef DEPTH                        // a picture cannot be looked up while it is being taken
 global uniform sampler2D g_still : filter_nearest, repeat_disable;    // depth of what stands still in red and green
@@ -67,6 +69,11 @@ varying flat uint side;              // which way the face looks. The two highes
 #define SIMPLE true
 #else
 #define SIMPLE (g_lite > 0.5)
+#endif
+
+#if !defined(DEPTH) && !defined(BACKDROP) && !defined(TINTED) && !defined(TREE) && !defined(GLIDE) && !defined(FX) && !defined(WATER)
+#define PANES
+#include "res://shaders/panes.gdshaderinc"
 #endif
 
 #ifdef PLATE
@@ -105,6 +112,11 @@ vec3 exactly(vec3 v) {
 }
 
 #endif
+
+// Light from the sky and back from the ground. The sky is never the same all around: without that, two walls of a house have the
+// very same colour as soon as the sun does not shine on them, and their edge is gone.
+const vec2 BRIGHT = vec2(-0.3, 0.95);
+vec3 sky_light(vec3 wn) { return mix(g_down, g_up, 0.5 * wn.y + 0.5) * (1.0 + 0.28 * dot(wn.xz, BRIGHT)) / PI; }
 
 #ifdef READY
 const float CLOUD = 0.65;            // no cloud takes more of the sun, see cloud_shade()
@@ -329,7 +341,7 @@ void vertex() {
 	glow = UV.y;
 	wet = UV.x < 0.0 ? 1.0 : 0.0;
 	leafy = UV.x > 0.0 && UV.x < 0.05 ? 1.0 : 0.0;   // grass sways more
-	// Few windows are lit. Each has its own number (UV.y); a third of them change their mind now and then.
+	// Up to two thirds of the shops are lit and a quarter to a half of the windows. Each has its own number (UV.y); a third of them change their mind now and then.
 	lamp_on = 0.0;
 	lamp_hue = 0.0;
 	if (UV.y < 0.0 && UV.y > -1.0) {
@@ -338,7 +350,7 @@ void vertex() {
 			+ float(INSTANCE_ID % 512) * 13.0   // the same house stands in many places
 #endif
 			, a = fract(id * 0.61803), b = fract(id * 0.75488), when = floor(g_time / (22.0 + 50.0 * b) + a * 9.0);
-		lamp_on = step(fract(a * 7.31 + b * 3.17 + (b < 0.34 ? fract(when * 0.38197) : 0.0)), g_win * 0.26);
+		lamp_on = step(fract(a * 7.31 + b * 3.17 + (b < 0.34 ? fract(when * 0.38197) : 0.0)), g_win * mix(0.68, 0.24, -UV.y));
 		lamp_hue = fract(a * 3.71 + b * 5.13);
 	}
 #ifndef WATER
@@ -352,6 +364,11 @@ void vertex() {
 #endif
 #ifdef TINTED
 	if (UV2.x > 0.5) tint = INSTANCE_CUSTOM.rgb;
+#endif
+#ifdef PANES
+	pane.z = floor(UV2.y / 32.0 + 0.5);
+	spot = vec2(UV2.x, UV2.y - 32.0 * pane.z);
+	pane.xy = abs(spot);
 #endif
 #ifdef FX
 	if (kind == 2) { float u = fract(g_time * 1.5 + v.x * 0.25 + abs(MODEL_MATRIX[0].x)); tint = u < 0.4 ? vec3(1.0000, 0.6445, 0.0452) : u < 0.7 ? vec3(1.0000, 0.2918, 0.0144) : vec3(0.8879, 0.0823, 0.0242); }
@@ -531,7 +548,7 @@ void vertex() {
 		plain = plain && (UV.y >= 0.0 || UV.y < -1.001);                                             // glass mirrors the sky
 #endif
 		plain = plain && !(g_season.x > 0.0 && wn.y > 0.2 && (g_season.x < 1.0 || at.y < 0.35));   // snow lies unevenly
-		vec3 f = mix(g_down, g_up, 0.5 * wn.y + 0.5) / PI + glow_now(UV.y, g_night), dim = encode(f), c = plain ? in_season(paint, COLOR.rgb, wn) : vec3(0.0);
+		vec3 f = sky_light(wn) + glow_now(UV.y, g_night), dim = encode(f), c = plain ? in_season(paint, COLOR.rgb, wn) : vec3(0.0);
 		vec3 a = vec3(0.0), b = a, d = a, seen = plain ? encode(c) * dim : 0.5 * dim;
 		float facing = dot(wn, g_sun);
 		if (facing > 0.0) {
@@ -614,6 +631,19 @@ float sun_shadow(vec3 wn, float far) {
 }
 #endif
 
+#if defined(OPENGL) && !defined(DEPTH) && !defined(GLIDE) && !defined(FX) && !defined(WATER) && !defined(BACKDROP)
+#define HOLLOW
+// Shade in corners: looked up a step in front of a wall, where the ground says how much sky gets there. It is gone some metres above that.
+float hollow(vec3 wn) {
+	vec2 q = (at.xz + wn.xz * 0.8 * step(abs(wn.y), 0.3) - g_hollow_box.xy) * g_hollow_box.zw;
+	vec4 t = texture(g_hollow, q);
+	float over = at.y - t.g * 64.0;
+	vec2 inside = step(abs(q - 0.5), vec2(0.5)) * step(0.00001, g_hollow_box.z);
+	float open_ = over > 0.0 ? mix(t.r, 1.0, smoothstep(0.3, 6.0, over)) : mix(t.r, min(t.r, 0.68), smoothstep(0.6, 1.8, -over));      // lower than that: something is above it
+	return mix(1.0, open_, inside.x * inside.y);
+}
+#endif
+
 #ifdef PLATE
 // One shader for three pictures: which one is taken, the layer of the camera says.
 vec3 plate(uint layers, float far, vec3 dim, vec3 sun) {
@@ -668,21 +698,36 @@ void fragment() {
 void fragment() {
 #ifdef ONLY_READY
 	// where the processor draws: nothing but simple sums, and no "if"
-	vec3 c = mix(l_paint, vec3(1.0), l_plain), seen = c * l_dim;
-#if defined(SEASON) || defined(NIGHT)
+	vec3 c = mix(l_paint, vec3(1.0), l_plain), dim = l_dim;
+#ifdef HOLLOW
+	float shady = hollow(unpack(side) * 2.0 - 1.0);
+	dim *= shady;
+#endif
+	float glass = 1.0, lit = 1.0;
+#ifdef PANES
+	if (pane.z > 0.5) {
+		vec2 px_ = fwidth(spot);
+		c = encode(painted(paint, unpack(side) * 2.0 - 1.0, CAMERA_POSITION_WORLD, max(max(px_.x, px_.y), 0.0001), glow * 4096.0, glass, lit));
+	}
+#endif
+	vec3 seen = c * dim;
+#if defined(SEASON) || defined(NIGHT) || defined(HOLLOW)
 	vec3 wn = unpack(side) * 2.0 - 1.0;
 #endif
 #ifdef SEASON
-	if (l_plain < 0.5) { c = encode(in_season(paint, COLOR.rgb, wn)); seen = c * l_dim; }
+	if (l_plain < 0.5) { c = encode(in_season(pow(c, vec3(2.2)), COLOR.rgb, wn)); seen = c * dim; }
 #endif
 #ifdef NIGHT
-	vec3 lamp = texture(g_lamps, (at.xz - g_box.xy) * g_box.zw).rgb * (1.0 - smoothstep(2.6, 8.5, at.y)) * (0.8 + 0.2 * wn.y);
-	vec3 wash = flood.rgb * (0.22 + 0.9 * exp(-max(0.0, at.y) / flood.w)) * (0.8 + 0.28 * dot(wn, vec3(-0.6, 0.0, 0.8)) - 0.4 * max(0.0, wn.y));
-	vec3 all = l_dim * l_dim * (0.62 + l_dim * (0.55 - 0.17 * l_dim)) + (lamp + max(vec3(0.0), wash)) * g_night, root = sqrt(all);   // roots are much faster than pow(), and never more than a shade off
-	seen = c * (0.9339 * root + 0.1057 * sqrt(root) - 0.0392 * all);
-	if (lamp_on > 0.5 && glow < 0.0 && glow > -1.0005) seen += encode(room());
+	vec3 lamp = texture(g_lamps, (at.xz - g_box.xy) * g_box.zw).rgb * (1.0 - smoothstep(2.6, 8.5, at.y)) * (0.8 + 0.2 * wn.y) * (1.0 + 0.2 * dot(wn.xz, BRIGHT));
+#ifdef HOLLOW
+	lamp *= shady;
 #endif
-	seen = mix(seen, vec3(0.69, 0.81, 0.92) * (seen * 0.6 + 0.4), l_pane * (0.14 + 0.18 * step(0.62, fract((at.x + at.z) * 0.55 + at.y * 0.8))));
+	vec3 wash = flood.rgb * (0.22 + 0.9 * exp(-max(0.0, at.y) / flood.w)) * (0.8 + 0.28 * dot(wn, vec3(-0.6, 0.0, 0.8)) - 0.4 * max(0.0, wn.y));
+	vec3 all = dim * dim * (0.62 + dim * (0.55 - 0.17 * dim)) + (lamp + max(vec3(0.0), wash)) * g_night, root = sqrt(all);   // roots are much faster than pow(), and never more than a shade off
+	seen = c * (0.9339 * root + 0.1057 * sqrt(root) - 0.0392 * all);
+	if (lamp_on > 0.5 && glow < 0.0 && glow > -1.0005) seen += encode(room() * lit);
+#endif
+	seen = mix(seen, vec3(0.69, 0.81, 0.92) * (seen * 0.6 + 0.4), l_pane * glass * (0.14 + 0.18 * step(0.62, fract((at.x + at.z) * 0.55 + at.y * 0.8))));
 	// the same as depth_in(), without a condition: nothing there (alpha 0) counts as 2
 	vec3 q = l_map + l_off;
 	ivec2 i = ivec2(q.xy);
@@ -691,16 +736,27 @@ void fragment() {
 	seen += c * l_sun * (1.0 - shade * inside.x * inside.y * (1.0 - step(q.z, deep)));
 	ALBEDO = mix(min(seen, vec3(1.0)), haze, soft.x);
 #elif defined(READY)
+	float glass = 1.0, lit = 1.0;
+#ifdef PANES
+	vec2 px_ = fwidth(spot);
+	float px = max(max(px_.x, px_.y), 0.0001);
+#endif
 	if (side >> 30u != 0u) {
 		bool plain = side >> 30u == 1u;
 		vec3 wn = unpack(side) * 2.0 - 1.0, c = paint, seen = unpack(ready.x), a = unpack(ready.y), d = unpack(ready.w);
 		float mist = SIMPLE ? soft.x : haze_at(-VERTEX.z);
 		if (!plain) {
+#ifdef PANES
+			if (pane.z > 0.5) c = painted(c, wn, CAMERA_POSITION_WORLD, px, glow * 4096.0, glass, lit);
+#endif
 			c = in_season(meadow(c, COLOR.rgb, wn), COLOR.rgb, wn);
-			if (glow < 0.0 && glow > -1.0005) c = sky_glass(c, 1.0 - lamp_on);
+			if (glow < 0.0 && glow > -1.0005) c = sky_glass(c, (1.0 - lamp_on) * glass);
 			seen *= 2.0 * encode(c);
-			if (lamp_on > 0.5) seen += encode(room());
 		}
+#ifdef HOLLOW
+		seen *= hollow(wn);
+#endif
+		if (!plain && lamp_on > 0.5) seen += encode(room() * lit);
 		if (mist > 0.0) seen = to_screen(mix(to_light(seen), haze, mist));
 		if (ready.w != 0u && mist < 1.0) {
 			float open = sun_shadow(wn, -VERTEX.z);
@@ -719,6 +775,13 @@ void fragment() {
 #ifndef ONLY_READY
 #ifdef READY
 	else {
+#endif
+#ifndef READY
+	float glass = 1.0, lit = 1.0;
+#ifdef PANES
+	vec2 px_ = fwidth(spot);
+	float px = max(max(px_.x, px_.y), 0.0001);
+#endif
 #endif
 	vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	if (dot(n, VIEW) < 0.0) n = -n;
@@ -744,17 +807,24 @@ void fragment() {
 		NORMAL = n;
 #endif
 	} else {
+#ifdef PANES
+		if (pane.z > 0.5) c = painted(c, wn, CAMERA_POSITION_WORLD, px, glow * 4096.0, glass, lit);
+#endif
 		c = in_season(meadow(c, COLOR.rgb, wn), COLOR.rgb, wn);
 	}
 #else
 	c = meadow(c, COLOR.rgb, wn);
 #endif
-	vec3 f = mix(g_down, g_up, 0.5 * wn.y + 0.5) / PI;
+	vec3 f = sky_light(wn);
+#ifdef HOLLOW
+	float shady = hollow(wn);
+	f *= pow(shady, 2.2);
+#endif
 	vec3 add = vec3(0.0);
 	if (glow > 0.0) f += glow * mix(1.0, glow < 0.195 ? 0.3 : glow < 0.3 ? 3.0 : 1.5, g_night);
 	else if (glow > -1.0) {
-		add = room() * lamp_on;
-		if (glow < 0.0) c = sky_glass(c, 1.0 - lamp_on);
+		add = room() * lamp_on * lit;
+		if (glow < 0.0) c = sky_glass(c, (1.0 - lamp_on) * glass);
 	}
 	else if (glow > -1.0005) c = sky_glass(c, 1.0);   // glass that never lights up: cars, buses
 	else f += (-glow - 1.0) * g_night;
@@ -766,7 +836,10 @@ void fragment() {
 	if (g_night > 0.0) {
 		vec3 lamp = texture(g_lamps, (at.xz - g_box.xy) * g_box.zw).rgb * (1.0 - smoothstep(2.6, 8.5, at.y));
 		vec3 wash = flood.rgb * (0.22 + 0.9 * exp(-max(0.0, at.y) / flood.w)) * (0.8 + 0.28 * dot(wn, vec3(-0.6, 0.0, 0.8)) - 0.4 * max(0.0, wn.y));
-		f += (lamp * (0.8 + 0.2 * wn.y) + max(vec3(0.0), wash)) * g_night;
+#ifdef HOLLOW
+		lamp *= shady;
+#endif
+		f += (lamp * (0.8 + 0.2 * wn.y) * (1.0 + 0.2 * dot(wn.xz, BRIGHT)) + max(vec3(0.0), wash)) * g_night;
 		if (wet > 0.5) add += lamp * (0.7 * gleam + glitter(at.xz + 31.0, g_time * 1.3) * 0.4) * g_night;   // street lights twinkle on the water
 	}
 	float mist = haze_at(-VERTEX.z);

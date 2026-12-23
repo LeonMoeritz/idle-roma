@@ -14,57 +14,8 @@ function buildBlocks(o) {
 
   /* A house on any four-sided plot. at(u, v) = ground plan: u runs along the ridge, v from the front to the back.
      s.front, back, start, end = which outer walls can be seen. */
-  function house(k, at, w, d, h, s) {
-    const c = at(0.5, 0.5), wall = s.wall, rc = s.roof, rh = Math.min(1.5, d * 0.22);
-    const face = (a, b) => {
-      const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1e-3, out = -dz * ((a[0] + b[0]) / 2 - c[0]) + dx * ((a[1] + b[1]) / 2 - c[1]) >= 0, A = out ? a : b, B = out ? b : a, ux = (B[0] - A[0]) / len, uz = (B[1] - A[1]) / len, nx = -uz, nz = ux;
-      return { len, nx, nz, put: (t, y0, y1, wd, off, col) => { const q = (e, y) => [A[0] + ux * (t + e) + nx * off, y, A[1] + uz * (t + e) + nz * off]; k.quad(q(-wd / 2, y0), q(wd / 2, y0), q(wd / 2, y1), q(-wd / 2, y1), col); }, pt: (t, off) => [A[0] + ux * t + nx * off, A[1] + uz * t + nz * off] };
-    };
-    const a = at(0, 0), b = at(1, 0), e = at(1, 1), f = at(0, 1), F = { front: face(a, b), back: face(f, e), start: face(a, f), end: face(b, e) };
-    for (const n in F) { const q = F[n]; q.put(q.len / 2, 0.02, h, q.len, 0, wall); if (!s[n]) continue; q.put(q.len / 2, 0.02, 0.95, q.len + 0.03, 0.05, s.base); if (h > 3) q.put(q.len / 2, FH + 0.32, FH + 0.44, q.len, 0.06, s.trim); }
-    /* windows, doors and shops */
-    const floors = Math.max(1, Math.floor((h - 0.2) / FH));
-    for (const n in F) {
-      if (!s[n]) continue; const q = F[n], main = n === 'front', bays = Math.max(1, Math.round(q.len / (main ? 1.3 : 1.7))), door = Math.floor(bays / 2);
-      for (let l = 0; l < floors; l++) for (let i = 0; i < bays; i++) {
-        const t = (i + 0.5) / bays * q.len, y = 0.62 + l * FH, wh = l === floors - 1 && floors > 2 ? 0.55 : 0.72;
-        if (main && !l && i === door) { q.put(t, 0.05, 1.42, 0.78, 0.08, s.trim); q.put(t, 0.05, 1.3, 0.56, 0.12, C.woodDark); continue; }
-        if (main && !l && s.shop) { k.lit(R() < 0.6 ? dusk(0.02, 0.45) : 0, () => q.put(t, 0.1, 1.42, 0.95, 0.09, '#6a4030')); continue; }
-        if (!main && R() < 0.25) continue; if (main) q.put(t, y - 0.04, y + wh + 0.04, 0.92, 0.07, s.shutter); k.lit(R() < 0.14 ? -0.02 : dusk(), () => q.put(t, y, y + wh, 0.42, 0.11, C.dark));
-      }
-      if (main && s.shop && q.len > 2.6) { const n0 = Math.max(3, Math.round(q.len * 0.8 / 0.55)), w0 = q.len * 0.8 / n0; for (let i = 0; i < n0; i++) { const t = q.len * 0.1 + (i + 0.5) * w0; k.quad(P(q.pt(t - w0 / 2, 0.08), 2.12), P(q.pt(t + w0 / 2, 0.08), 2.12), P(q.pt(t + w0 / 2, 0.8), 1.92), P(q.pt(t - w0 / 2, 0.8), 1.92), i % 2 ? '#fbf3e2' : s.cloth); } }
-      if (main && s.balcony && floors > 1) {
-        const y = FH + 0.42, wd = q.len * 0.62, [x, z] = q.pt(q.len / 2, 0.3), n0 = Math.round(wd / 0.5); k.box(x, y, z, wd, 0.1, 0.6, C.wood, { ry: Math.atan2(q.nx, q.nz) }); for (let i = 0; i <= n0; i++) q.put(q.len / 2 - wd / 2 + i * wd / n0, y, y + 0.55, 0.07, 0.58, C.woodDark); q.put(q.len / 2, y + 0.5, y + 0.6, wd, 0.6, C.wood);
-        if (R() < 0.6) for (const g of [-0.3, 0.3]) { const [u, v] = q.pt(q.len / 2 + g * wd, 0.45); k.ball(u, y + 0.6, v, 0.2, R() < 0.5 ? C.pink : C.leaf, { detail: 0, sx: 1.4 }); }
-      }
-    }
-    /* flat roof with a parapet and a vine over it */
-    if (s.flat) {
-      k.quad(P(a, h), P(b, h), P(e, h), P(f, h), '#e6c79a'); for (const n in F) { const q = F[n], [x, z] = q.pt(q.len / 2, -0.1); k.box(x, h - 0.02, z, q.len, 0.42, 0.2, wall, { ry: Math.atan2(q.nx, q.nz) }); }
-      const g = [[0.2, 0.25], [0.75, 0.25], [0.75, 0.75], [0.2, 0.75]].map(([u, v]) => at(u, v)); for (const [x, z] of g) k.cyl(x, h, z, 0.05, 0.05, 1.2, 4, C.woodDark); g.forEach((p, i) => k.beam(P(p, h + 1.2), P(g[(i + 1) % 4], h + 1.2), 0.08, C.wood));
-      k.wave(0.01, () => { for (const [u, v] of [[0.35, 0.4], [0.6, 0.6], [0.45, 0.7]]) { const [x, z] = at(u, v); k.ball(x, h + 1.25, z, 0.6, R() < 0.5 ? C.leaf : C.grassDark, { detail: 0, sy: 0.3 }); } }); return;
-    }
-    /* zinc roof: steep sides with dormers, almost level on top, upright towards the neighbours */
-    if (L.mansard) {
-      const up = 1.25, in0 = 0.62 / d, g0 = s.start ? 0.62 / w : 0, g1 = s.end ? 1 - 0.62 / w : 1, e0 = s.start ? -0.16 / w : 0, e1 = s.end ? 1 + 0.16 / w : 1, o0 = 0.16 / d, y0 = h - 0.02, y1 = h + up, y2 = h + up + 0.32;
-      const out = (A, B, C1, D1, col) => { const mx = (A[0] + B[0]) / 2 - c[0], mz = (A[2] + B[2]) / 2 - c[1], u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [D1[0] - A[0], D1[1] - A[1], D1[2] - A[2]], nx = u[1] * v[2] - u[2] * v[1], nz = u[0] * v[1] - u[1] * v[0]; k.raw(nx * mx + nz * mz > 0 ? [...A, ...B, ...C1, ...A, ...C1, ...D1] : [...A, ...C1, ...B, ...A, ...D1, ...C1], col); };
-      out(P(at(e0, -o0), y0), P(at(e1, -o0), y0), P(at(g1, in0), y1), P(at(g0, in0), y1), rc[0]); out(P(at(e0, 1 + o0), y0), P(at(e1, 1 + o0), y0), P(at(g1, 1 - in0), y1), P(at(g0, 1 - in0), y1), rc[1]);
-      out(P(at(e0, -o0), y0), P(at(e0, 1 + o0), y0), P(at(g0, 1 - in0), y1), P(at(g0, in0), y1), s.start ? rc[1] : wall); out(P(at(e1, -o0), y0), P(at(e1, 1 + o0), y0), P(at(g1, 1 - in0), y1), P(at(g1, in0), y1), s.end ? rc[1] : wall);
-      k.quad(P(at(g0, in0), y1), P(at(g1, in0), y1), P(at(g1, 0.5), y2), P(at(g0, 0.5), y2), L.ridge); k.quad(P(at(g0, 0.5), y2), P(at(g1, 0.5), y2), P(at(g1, 1 - in0), y1), P(at(g0, 1 - in0), y1), L.ridge);
-      for (const [q, on] of [[F.front, s.front], [F.back, s.back]]) { if (!on) continue; q.put(q.len / 2, h - 0.12, h + 0.04, q.len, 0.18, s.trim); const n = Math.max(1, Math.round(q.len / 1.8)), ry = Math.atan2(q.nx, q.nz); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n * q.len, [x, z] = q.pt(t, -0.36); k.box(x, h + 0.16, z, 0.6, 0.78, 0.6, s.trim, { ry }); k.lit(R() < 0.25 ? -0.02 : dusk(), () => q.put(t, h + 0.26, h + 0.8, 0.36, -0.045, C.dark)); } }
-      if (R() < 0.6) { const [x, z] = at(s.end ? 0.75 : 0.985, 0.5), ry = Math.atan2(F.end.nx, F.end.nz); k.box(x, h + up - 0.2, z, 0.36, 1.1, 1.5, wall, { ry }); for (const t of [-0.45, 0, 0.45]) k.cyl(x + Math.sin(ry + Math.PI / 2) * t, h + up + 0.9, z + Math.cos(ry + Math.PI / 2) * t, 0.08, 0.1, 0.3, 5, C.terra); }
-      return;
-    }
-    /* tiled roof: strips from the eaves to the ridge, hipped where the row ends */
-    const over = 0.32 / d, hip = Math.min(0.42, rh * 1.15 / w), i0 = s.start ? hip : 0, i1 = s.end ? hip : 0, u0 = s.start ? -0.28 / w : 0, u1 = s.end ? 1 + 0.28 / w : 1, n = Math.max(3, Math.round(w / 0.75)), yE = h - 0.06, yR = h + rh, cl = (t) => Math.max(i0, Math.min(1 - i1, t));
-    for (const [v0, sg] of [[-over, 0], [1 + over, 1]]) for (let i = 0; i < n; i++) { const p = u0 + (u1 - u0) * i / n, q = u0 + (u1 - u0) * (i + 1) / n; k.quad(P(at(p, v0), yE), P(at(q, v0), yE), P(at(cl(q), 0.5), yR), P(at(cl(p), 0.5), yR), rc[(i + sg) % 2]); }
-    const eave = (A, B) => { const q = face(A, B); q.put(q.len / 2, yE - 0.14, yE + 0.01, q.len, 0, L.ridge); }; eave(at(u0, -over), at(u1, -over)); eave(at(u0, 1 + over), at(u1, 1 + over));
-    for (const [on, u, r] of [[s.start, u0, i0], [s.end, u1, 1 - i1]]) {
-      if (on) { const A = at(u, -over), B = at(u, 1 + over), m = at(u, 0.5), M = at(r, 0.5); eave(A, B); for (const [p, q, col] of [[A, m, rc[0]], [m, B, rc[1]]]) { const up = (M[1] - p[1]) * (q[0] - p[0]) - (M[0] - p[0]) * (q[1] - p[1]); k.raw(up > 0 ? [...P(p, yE), ...P(M, yR), ...P(q, yE)] : [...P(p, yE), ...P(q, yE), ...P(M, yR)], col); } }
-      else { const A = at(u, 0), B = at(u, 1), M = at(u, 0.5), out = -(B[1] - A[1]) * (M[0] - c[0]) + (B[0] - A[0]) * (M[1] - c[1]) >= 0; k.raw(out ? [...P(A, h), ...P(B, h), ...P(M, yR - 0.03)] : [...P(B, h), ...P(A, h), ...P(M, yR - 0.03)], wall); }
-    }
-    k.beam(P(at(i0, 0.5), yR), P(at(1 - i1, 0.5), yR), 0.2, L.ridge); if (R() < 0.45) { const [x, z] = at(0.3 + R() * 0.4, 0.68); k.box(x, h + rh * 0.4, z, 0.38, rh * 0.6 + 0.45, 0.38, s.trim); k.box(x, h + rh + 0.42, z, 0.5, 0.1, 0.5, C.terraDark); }
-  }
+  const home = homesOf(R);
+  function house(k, at, w, d, h, s) { home(k, ...at(0.5, 0.5), () => (L.build || romeHouse)(k, at, w, d, h, s)); }
   const style = () => ({ wall: pick(L.walls), base: pick(L.base), roof: pick(L.roofs), shutter: pick(L.shutters), cloth: pick(L.cloth), trim: L.trim || '#fdf3df' });
 
   /* ---- a few temples and little squares first, each beside a street and well apart ---- */

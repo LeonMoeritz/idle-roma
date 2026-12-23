@@ -263,7 +263,7 @@ const PARIS_ROOFS = ['#8294ac', '#93a1b4', '#6f809b', '#8a90a8', '#a3adb8', '#7a
 /* Houses wall to wall as in Haussmann's streets: pale stone, one height, dormers in zinc roofs, iron balconies, red and blue awnings; see blocks.js */
 const PARIS_BLOCKS = {
   walls: ['#efe5cf', '#e6d8bb', '#f3ecdc', '#eadfc8', '#f6eedd'], base: ['#d5c29d', '#cbb892', '#d9c9a8', '#4f6478', '#7c3f40'], ridge: PA.zincD, trim: '#fdf8ea', shutters: ['#e4d8c0', '#dcd3c2', '#cfd3d6'], cloth: [PA.rouge, PA.bleu, '#2f6f5b', '#f7efe0'],
-  roofs: [['#8294ac', '#7787a0'], ['#6f809b', '#66768f'], ['#93a1b4', '#8896aa'], ['#8a90a8', '#7f859d']], mansard: true, floors: [3, 3, 4], court: '#e6dac3', flat: 0
+  roofs: [['#8294ac', '#7787a0'], ['#6f809b', '#66768f'], ['#93a1b4', '#8896aa'], ['#8a90a8', '#7f859d']], mansard: true, floors: [3, 3, 4], court: '#e6dac3', flat: 0, build: (...a) => parisHouse(...a)
 };
 const PARIS_THEME = {
   calm: { trim: '#faf3e4', square: '#c9bba8' }, spots: PARIS_SPOTS, water: ['#3f8fa8', '#4a9bb3', '#58a9bf', '#a2d3dc', '#e6f4f3'],

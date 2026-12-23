@@ -30,6 +30,7 @@ var mat := ShaderMaterial.new()
 var night := Night.new()
 var quality := Quality.new()
 var sunlight := Sunlight.new()
+var hollows := Hollows.new()
 var plate := Plate.new()
 var people := People.new()
 var traffic := Traffic.new()
@@ -109,7 +110,7 @@ func _ready() -> void:
 	pictures.main = self
 	pictures.simulation.main = self
 	await _build_town()
-	for n in [night, people, traffic, signals, fx, extras, mood, weather, transit, parking, services, globe, quality, sunlight, plate]: add_child(n)
+	for n in [night, people, traffic, signals, fx, extras, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, plate]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	mood.setup(mat)
@@ -167,6 +168,7 @@ func _ready() -> void:
 	await _built(0.92)
 	people.populate()
 	sunlight.setup(sun, camera.eye)
+	hollows.setup(sunlight)
 	plate.setup(camera.eye, sunlight)
 	Game.upgraded.connect(_on_upgrade)
 	Game.stage_reached.connect(_on_grow)
@@ -641,6 +643,7 @@ func _process(real: float) -> void:
 		env.background_color = Globe.SKY
 		RenderingServer.global_shader_parameter_set("g_fog", Vector2(900, 1000))
 	sunlight.update(dt)
+	hollows.update(dt)
 	plate.paint.set_shader_parameter("power", night.power)
 	plate.update(dt, flying, mood.season + [Weather.damp] + night.now)
 	quality.rests = plate.shown

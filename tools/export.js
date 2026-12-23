@@ -10,7 +10,7 @@ const X = {
   /* parts = [geometry, matrix or null, tag]; file: count, then x y z, r g b, fx fy, tag per vertex, as floats */
   async mesh(name, parts) {
     const n = parts.reduce((a, p) => a + p[0].attributes.position.count, 0), F = new Float32Array(1 + n * 9), v = new THREE.Vector3(); F[0] = n; let o = 1;
-    for (const [g, m, tag = 0] of parts) { const P = g.attributes.position, K = g.attributes.color, Q = g.attributes.aFx; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); if (m) v.applyMatrix4(m); F[o++] = v.x; F[o++] = v.y; F[o++] = v.z; F[o++] = X.enc(K.getX(i)); F[o++] = X.enc(K.getY(i)); F[o++] = X.enc(K.getZ(i)); F[o++] = Q ? Q.getX(i) : 0; F[o++] = Q ? Q.getY(i) : 0; F[o++] = tag; } }
+    for (const [g, m, tag = 0] of parts) { const P = g.attributes.position, K = g.attributes.color, Q = g.attributes.aFx, T = g.attributes.aTag; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); if (m) v.applyMatrix4(m); F[o++] = v.x; F[o++] = v.y; F[o++] = v.z; F[o++] = X.enc(K.getX(i)); F[o++] = X.enc(K.getY(i)); F[o++] = X.enc(K.getZ(i)); F[o++] = Q ? Q.getX(i) : 0; F[o++] = Q ? Q.getY(i) : 0; F[o++] = T && T.getX(i) || tag; } }
     await X.send(`tools/raw/${name}.bin`, F); X.log[name] = n / 3;
   },
   hex: (c) => [c.r, c.g, c.b].map((v) => Math.round(v * 1e5) / 1e5),
@@ -38,6 +38,17 @@ const EXTRA = {
   fighter(i) { const color = [C.red, C.blue][i], k = new Kit(90 + i); k.box(-0.1, 0, 0, 0.16, 0.42, 0.18, '#d69a6d'); k.box(0.1, 0, 0, 0.16, 0.42, 0.18, '#d69a6d'); k.box(0, 0.36, 0, 0.5, 0.2, 0.36, color); k.box(0, 0.52, 0, 0.44, 0.4, 0.28, C.goldDark); k.ball(0, 1.14, 0, 0.21, '#d69a6d'); k.dome(0, 1.16, 0, 0.25, 0.26, 8, C.gold); k.box(0, 1.36, -0.02, 0.07, 0.24, 0.4, color); k.cyl(-0.32, 0.55, 0.2, 0.3, 0.3, 0.07, 10, color, { rx: Math.PI / 2 }); k.box(0.32, 0.7, 0.34, 0.06, 0.06, 0.75, '#e8eef2'); return k.geometry(); },
   bag(i) { const k = new Kit(70 + i); k.ao = false; if (i < 4) { const c = ['#3f4752', '#4b5563', '#39414c', '#566070'][i]; k.ball(0, 0.26, 0, 0.36, c, { detail: 1, sy: 0.85 }); k.cyl(0, 0.5, 0, 0.05, 0.14, 0.2, 5, c); k.box(0, 0.5, 0, 0.16, 0.05, 0.16, '#ffc629'); } else if (i === 4) { k.box(0, 0, 0, 0.6, 0.42, 0.5, '#c79a62', { ry: 0.4 }); k.box(0, 0.42, 0.05, 0.6, 0.04, 0.3, '#b08550', { ry: 0.4, rx: 0.3 }); } else { k.cyl(0, 0.05, 0, 0.1, 0.1, 0.4, 6, '#57b47a', { rx: 1.5 }); k.box(0.3, 0.02, 0.1, 0.3, 0.1, 0.2, '#e8483f', { ry: 0.6 }); k.ball(-0.25, 0.08, 0.2, 0.1, '#f0a92e', { detail: 0 }); } return k.geometry(); }
 };
+
+/* Only what stands still in the town, after a change to houses, trees or street furniture that leaves the plan of the city as it is.
+   plots and service: from data/<city>.json, for the houses that came later. Then res://models/_b.gd -- town:<city> and tile_models.gd. */
+async function exportTown(to, plots, service) {
+  Game.save = () => {}; if (to && to !== CITY.id) { Game.travel(to); view.enterCity(); await X.wait(1500); if (CITY.id !== to) throw new Error('could not open ' + to); }
+  const probe = new THREE.Group(); buildWorld(probe); probe.updateMatrixWorld(true); const carpets = Object.values(view.world.carpets).map((m) => view.root.children.indexOf(m) - 1);
+  const list = probe.children.filter((m, i) => m.isMesh && !m.isInstancedMesh && !carpets.includes(i) && m.material === MAT && !m.userData.transit); list.splice(-9); const out = [];
+  for (let i = 0; i < list.length; i++) { if (!list[i].geometry.attributes.position.count) continue; await X.mesh(`${CITY.id}/static${i}`, [[list[i].geometry, list[i].matrixWorld]]); await X.send(`tools/raw/${CITY.id}/static${i}.homes`, new Float32Array(list[i].geometry.userData.homes || [])); out.push([i, list[i].geometry.attributes.position.count / 3]); }
+  if (plots) { const g = plotHouses(plots, service).geometry(); await X.mesh(`${CITY.id}/plots`, [[g, new THREE.Matrix4()]]); out.push(['plots', g.attributes.position.count / 3]); }
+  return out;
+}
 
 /* Sights without a fence, a queue or gates in the Godot version: people come and go as they like. */
 const OPEN_SITES = ['trevi', 'steps'];

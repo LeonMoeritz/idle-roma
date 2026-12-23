@@ -129,6 +129,14 @@ g_shadow={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+g_hollow={
+"type": "sampler2D",
+"value": ""
+}
+g_hollow_box={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 g_still={
 "type": "sampler2D",
 "value": ""

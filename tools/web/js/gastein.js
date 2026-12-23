@@ -729,17 +729,7 @@ const GASTEIN_THEME = {
   calm: { trim: '#f0ede4', square: '#c2b8a8' }, spots: GASTEIN_SPOTS,
   rocks: [GA.rock, GA.rockL, GA.rockD, GA.stone], grass: '#86c257', blobs: ['#97cf66', '#74b34b'], pave: '#d6d3c6', stones: ['#e7e4d9', '#c0bdae', '#dcd9cc'], walk: '#e6e3d8', slabs: ['#d3d0c3', '#f3f1e8'], kerb: '#a5a396', tar: '#878b95', setts: ['#7d818c', '#949aa3'], bank: '#9aa0a6', wall: '#c9c7bd', flowers: [GA.ger, '#ffffff', C.pink, C.gold], water: ['#2f9c93', '#3aada2', '#4fbfb2', '#a6e6da', '#eefaf6'], verge: 4.7,
   dense: 0.95, floors: (R, town) => town ? (R() < 0.85 ? 3 : 2) : R() < 0.75 ? 2 : 1, houseMax: 98,
-  house(k, R, w, d, fl) {
-    const q = R();
-    if (fl >= 3 && q < 0.72) { grandHotel(k, w, d, fl + (R() < 0.45 ? 1 : 0) + (R() < 0.25 ? 1 : 0), { R, town: true, wall: ['#f3dfae', '#f5e9cf', '#e9c9a0', '#dfe4d2', '#f0cfb4'][Math.floor(R() * 5)], roof: R() < 0.6 ? GA.slate : '#7a5548', awning: ['#b8433a', '#3f7d5c', '#d9a441'][Math.floor(R() * 3)], tower: R() < 0.2, fh: 1.5 }); return; }
-    const roof = shadeOf(k, GASTEIN_ROOFS), shutter = ['#3f7d5c', '#a8433a', '#5f7f9a', '#6d8f74'][Math.floor(R() * 4)], white = ['#fdf8ee', '#f6ecd6', '#fbf1dc', '#efe6d8'][Math.floor(R() * 4)], kind = R();
-    if (kind < 0.3) townHouse(k, R, w, d, fl, { wall: white, roof, shutter });                                            // plaster, a hipped roof
-    else if (kind < 0.55) chalet(k, w, d, fl, { R, town: true, walls: [white], gable: R() < 0.5 ? white : GA.woodL, roof, rh: w * 0.3, over: 0.75, shutter, balcony: fl > 1, rail: GA.wood, flowers: 0.35 });      // plaster up to the gable
-    else if (kind < 0.75 && w > 4) { /* a farmhouse with a barn built on */
-      const m = w * 0.64, e = R() < 0.5 ? -1 : 1; k.at(-e * (w - m) / 2, 0, 0, 0, () => chalet(k, m, d, Math.min(2, fl), { R, town: true, walls: [white, GA.woodL], roof, rh: m * 0.42, over: 0.5, shutter, flowers: 0.35 }));
-      k.at(e * m / 2, 0, -d * 0.08, 0, () => { const b = w - m, dd = d * 0.8, h = 2.1; k.box(0, 0, 0, b, h, dd, GA.wood); k.box(0, 0.1, dd / 2 + 0.03, b * 0.62, 1.5, 0.08, GA.woodD); for (const x of [-b * 0.16, b * 0.16]) k.box(x, 0.25, dd / 2 + 0.07, 0.07, 1.2, 0.05, GA.woodL); k.box(e * 0.1, h + 0.26, 0, b + 0.7, 0.18, dd + 0.8, roof, { rz: -e * 0.3 }); });
-    } else chalet(k, w, d, fl, { R, town: true, walls: [[white, GA.wood, GA.wood], ['#efe2c6', '#a8754a', '#8a5a38'], [GA.stone, GA.woodL, GA.wood]][Math.floor(R() * 3)], roof, rh: w * (0.3 + R() * 0.06), over: 0.7, shutter: R() < 0.8 ? shutter : null, flowers: 0.35 });
-  },
+  house: (...a) => alpineHouse(...a),
   /* what everybody knows of the place: the Grand Hotel de l'Europe, the Straubinger beside the falls, and the parish church */
   dress(k, { free, markBox, markDisc }) {
     const put = (x, z, w, d, ry, fn) => { k.at(x, 0, z, ry, () => { k.box(0, 0, d / 2 + 0.45, 1.7, 0.14, 0.9, GA.stone); fn(); }); markBox(x, z, w + 1.6, d + 2.4, ry); }, G = (w, d, fl, wall, o = {}) => () => grandHotel(k, w, d, fl, Object.assign({ town: true, fh: 1.45, wall, roof: GA.slate, awning: '#b8433a' }, o));

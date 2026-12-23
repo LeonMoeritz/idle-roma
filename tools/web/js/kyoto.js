@@ -196,15 +196,7 @@ const KYOTO_THEME = {
   calm: { trim: '#f4f1e8', square: '#b9b4a6' }, spots: KYOTO_SPOTS, water: ['#48a394', '#54afa0', '#63bcab', '#aadfd0', '#ecf9f3'],
   grass: '#8fc75c', blobs: ['#a0d46c', '#7db84f'], pave: '#d4d0c2', stones: ['#e6e3d8', '#bfbbac', '#dcd8cb'], walk: '#e6e3d8', slabs: ['#d2cec0', '#f3f1ea'], kerb: '#a5a294', tar: '#878994', setts: ['#7d7f8b', '#94969f'], bank: '#b5b2a4', wall: '#d9d6ca', flowers: [C.pink, '#ffd6e5', '#ffffff', KY.red],
   floors: (R, town) => R() < (town ? 0.7 : 0.4) ? 2 : 1, houseMax: 98,
-  house(k, R, w, d, fl) {
-    const wd = KYOTO_WOOD[Math.floor(R() * 4)], fh = 1.6, h = fl * fh + 0.2, nr = NOREN[Math.floor(R() * 4)], tl = shadeOf(k, KYOTO_ROOFS), tr = '#465166';
-    k.box(0, 0.03, 0, w + 0.9, 0.1, d + 0.9, '#bfbbac'); k.box(0, 0.1, 0, w, 0.3, d, KY.stone); k.box(0, 0.4, 0, w, h - 0.3, d, KY.plaster); k.box(0, 0.4, 0, w + 0.06, fh * 0.5, d + 0.06, wd);
-    for (const [ry, L, D, front] of [[0, w, d, 1], [Math.PI / 2, d, w], [Math.PI, w, d], [-Math.PI / 2, d, w]]) k.at(0, 0, 0, ry, () => {
-      for (const x of [-L / 2, L / 2]) k.box(x, 0.1, D / 2, 0.18, h, 0.18, wd); for (let f = 0; f < fl; f++) { k.box(0, (f + 1) * fh + 0.02, D / 2, L, 0.14, 0.14, wd); const n = Math.max(2, Math.round(L / 1.5)); for (let i = 0; i < n; i++) { const x = -L / 2 + (i + 0.5) * L / n, y = 0.62 + f * fh, g = R() < 0.28; if (front && !f && i === Math.floor(n / 2)) { k.box(x, 0.12, D / 2 + 0.03, 0.95, 1.35, 0.08, '#4a3226'); for (const e of [-0.3, 0, 0.3]) k.wave(0.015, () => k.box(x + e, 0.95, D / 2 + 0.12, 0.28, 0.55, 0.04, nr)); continue; } k.lit(g ? -0.02 : dusk(), () => k.box(x, y, D / 2 + 0.03, 0.95, 0.8, 0.06, '#fffdf4')); for (let j = 0; j < 4; j++) k.box(x - 0.36 + j * 0.24, y, D / 2 + 0.07, 0.06, 0.8, 0.04, wd); k.box(x, y + 0.38, D / 2 + 0.07, 0.95, 0.05, 0.04, wd); } }
-      if (front) { k.box(0, fh + 0.02, D / 2 + 0.5, L + 0.3, 0.1, 1.1, tl, { rx: 0.32 }); if (R() < 0.4) k.lantern(L / 2 - 0.35, 1.05, D / 2 + 0.5, 0.18); }
-    });
-    const along = w >= d; k.at(0, h + 0.12, 0, along ? Math.PI / 2 : 0, () => { const W = along ? d : w, L = along ? w : d, rh = 1.25, a = Math.atan2(rh, W / 2), sl = Math.hypot(rh, W / 2) + 0.55; k.gable(0, 0, 0, W, rh, L - 0.06, KY.plaster); for (const e of [-1, 1]) { k.box(e * (W / 4 + 0.14), rh / 2 - 0.1, 0, sl, 0.16, L + 0.9, tl, { rz: -e * a }); for (let i = 0; i < 5; i++) k.box(e * (W / 4 + 0.14), rh / 2 - 0.03, -L / 2 + i * L / 4, sl, 0.17, 0.1, tr, { rz: -e * a }); } k.box(0, rh - 0.02, 0, 0.34, 0.26, L + 1, tr); for (const e of [-1, 1]) k.box(0, rh + 0.12, e * (L / 2 + 0.42), 0.3, 0.34, 0.16, tr); });
-  },
+  house: (...a) => kyotoHouse(...a),
   gate: (k) => { k.torii(0, 0, 11.4, 7.4, KY.red, { plate: '#3a2f3a' }); },
   rail(k, d, len) { k.rail(-len / 2, d * 3.2, len / 2, d * 3.2, 0.06, 0.55, KY.red, { gap: 0.9, post: 0.14, cap: 0.13, capW: 0.2 }); for (const x of [-len / 2, -len / 6, len / 6, len / 2]) { k.cyl(x, 0.06, d * 3.2, 0.14, 0.14, 0.85, 6, KY.redD); k.ball(x, 1.05, d * 3.2, 0.17, C.gold, { detail: 0, sy: 1.2 }); } },
   bridge(k, n, len) { for (const d of [-1, 1]) for (const x of [-len / 2 + 0.6, len / 2 - 0.6]) stoneLantern(k, x, d * 3.3, 0.8, 0.06); },
