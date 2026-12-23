@@ -5,8 +5,8 @@
 and after that tools/routes.gd with test:rome, which works out every way people walk anew. Writes data/<city>_test.json.
 The rules, after the German guidelines for crossings (R-FGUe 2001) and town streets (RASt 06):
   - from pavement to pavement, at right angles to the street, behind the rounding of the corner, never on the narrow kerb of a bridge
-  - at a junction right behind the stop line of the cars; at a roundabout one car's length off the circle, so that a car
-    which leaves it can wait without blocking it
+  - one car's length off the junction or the roundabout where the street is long enough: who turns into the street waits there for
+    people without blocking the junction, and who comes out of it looks for a gap while people walk behind them; else right at the corner
   - not two behind each other in the same street (APART), but across opposite arms of a junction, none on a stretch too short for a car to wait on
   - at a junction across every arm where people would otherwise walk round more than ROUND, but only two where three streets
     meet; with fewer (47 instead of 61) all ways became twice as long, and everybody crowded at the few that were left
@@ -23,6 +23,7 @@ ROUND = 20.0     # metres people may have to walk round
 HALF = 1.0       # half the width of a crossing
 STOP = 1.7       # from the stop line to the middle of the crossing
 SHORT = 8.6      # no crossing on shorter streets
+BACK = 4.3       # from the corner to the middle of a crossing with room for a car between it and the junction
 TIP = 1.05       # metres between people and the middle of a car that turns
 
 city = sys.argv[1]
@@ -160,11 +161,12 @@ for (a, b), q in lanes.items():
     ring = b in rings
     olds = {int(z[0]) for t in paths if 'node' in t and t['node'] == b and paths[t['from']] is q for z in t['zebras'][:1]}
     want = sum(used.get(z, 0) for z in olds)
-    low, high = (3.7, 6.2) if ring else (1.0, 3.6)
-    for s in np.arange(low, min(high, l - 7.2), .1):
+    tries = [(s, True) for s in np.arange(3.7, min(6.2, l - 7.2), .1)] if ring else \
+        [(s, True) for s in np.arange(BACK, min(BACK + 1.2, l - 5.0), .1)] + [(s, False) for s in np.arange(1.0, min(3.6, l - 7.2), .1)]
+    for s, back in tries:
         c = place(q, o, float(s))
         if not c: continue
-        c.update(node=b, arm=a, ring=ring, want=want, link=tuple(sorted((a, b))), long=l)
+        c.update(node=b, arm=a, ring=ring, back=back, want=want, link=tuple(sorted((a, b))), long=l)
         cands.append(c)
         break
 # in front of a sight in the middle of a street, where its people come out
@@ -177,7 +179,7 @@ for (a, b), q in lanes.items():
         c = place(q, None if q['ring'] else lanes.get((b, a)), float(s))
         if c: best = c; break
     if best:
-        best.update(node='', arm=a + '>' + b, ring=False, want=sum(used.get(z, 0) for z in olds) * (3 if q['ring'] else 1), link=(a, b), long=99)
+        best.update(node='', arm=a + '>' + b, ring=False, back=False, want=sum(used.get(z, 0) for z in olds) * (3 if q['ring'] else 1), link=(a, b), long=99)
         cands.append(best)
 
 # ---- which of them are needed ----
@@ -230,7 +232,7 @@ for r in big - {main}:
 cut = {}         # (a, b), 'start' or 'end' -> metres taken off that lane; they become part of the turns
 for i, c in enumerate(chosen):
     c['id'] = i
-    if c['node'] and not c['ring']:
+    if c['node'] and not c['back']:
         k = (c['arm'], c['node']); q = lanes[k]
         cut[k, 'end'] = length(q) - nearest(P(q), c['at']) + STOP
         if k[::-1] in lanes: cut[k[::-1], 'start'] = nearest(P(lanes[k[::-1]]), c['at']) + STOP
@@ -246,14 +248,14 @@ for q in paths:
         if a: p = np.vstack([part(P(f), length(f) - a, length(f))[:-1], p])
         if b: p = np.vstack([p, part(P(t), 0, b)[1:]])
         for c in chosen:
-            if c['ring'] or c['node'] != q['node']: continue
+            if c['back'] or c['node'] != q['node']: continue
             if c['arm'] == f['a'] and a: n['zebras'].append([c['id'], round(STOP, 3)])
             if c['arm'] == t['b'] and b: n['zebras'].append([c['id'], round(float(cum(p)[-1] - STOP), 3)])
     else:
         k = (q['a'], q['b']); l = length(q)
         p = part(p, cut.get((k, 'start'), 0), l - cut.get((k, 'end'), 0))
         for c in chosen:
-            if c['node'] and not c['ring'] or set(c['link']) != set(k) or (q['ring'] and c['link'] != k): continue
+            if c['node'] and not c['back'] or set(c['link']) != set(k) or (q['ring'] and c['link'] != k): continue
             n['zebras'].append([c['id'], round(float(nearest(p, c['at'])), 3)])
     n['pts'] = [[round(float(x), 3), round(float(y), 3)] for x, y in p]
     fresh.append(n)
@@ -276,7 +278,7 @@ for j in signals:
         c = by_arm.get((j['node'], a['from'])); a['zebra'] = c['id'] if c else -1
         q = lanes.get((a['from'], j['node']))
         if not c or not q: continue
-        p = P(q); e = at(p, length(q) - cut[(a['from'], j['node']), 'end']); t = c['along'] if (c['along'] @ (p[-1] - p[-2])) > 0 else -c['along']
+        p = P(q); e = at(p, nearest(p, c['at']) - STOP); t = c['along'] if (c['along'] @ (p[-1] - p[-2])) > 0 else -c['along']
         right = np.array([-t[1], t[0]]); a['was'] = a['post']; a['post'] = None
         for back in (.1, .4, .8, 1.3, -.2):
             for side in np.arange(1.2, 3.4, .1):

@@ -29,6 +29,7 @@ class Way:
 	var beside := {}         # turns that pass it closely without getting in its way: only something as wide as a bus waits for them
 	var forks := {}          # turns from the same street -> how far along them the tail of a car is out of the way of this one
 	var circle := -1         # which roundabout it is part of
+	var halt := INF          # where cars stop at a red light, if the crossing for people with that light is not right at the corner
 	var first: Array[Way] = []   # turns that have right of way over this one ...
 	var signed: Array[Way] = []  # ... and where signs say who goes first
 	var pace := 1.0          # how fast it is compared with an ordinary street
@@ -218,11 +219,15 @@ func setup() -> void:
 		if w.from.ring: in_ring.get_or_add(w.node, []).append(w)
 	_find_circles()
 	for i in signals.arm_of: zebras[i].lit = true
+	for w in ways:
+		if w.node != "" or not signals.spots.has(w.b): continue
+		for k in w.zebras: if signals.arm_of.get(int(k[0])) == [w.b, signals.spots[w.b].from.get(w.a, -1)]: w.halt = k[1] - 1.7
 	roads.find(lanes, deg)
 	if roads.on:      # (test city)
+		var moved := _spread()
 		for w in ways:
 			for i in w.clash.keys():
-				if w.clash[i] > 0: continue
+				if w.clash[i] > 0 and not (moved.has(w) or moved.has(ways[i])): continue
 				# (the plan says so of all that keep 1.4 m apart, but cars are up to 1.7 m wide)
 				w.clash[i] = _past(ways[i], w)
 				if w.clash[i] == 0 and _past(w, ways[i]) == 0: w.beside[i] = true
@@ -746,6 +751,7 @@ func start(c: Car, anywhere := false) -> void:
 			var s := c.segs[i]
 			var d := randf() * s.length
 			if s.node != "" or s.ring or d < c.half + 0.5 or d > s.length - c.half - 0.3 or not room_at(s, d, c.half): continue
+			if s.zebras.any(func(k): return d - c.half < k[1] + rim and d + c.half > k[1] - rim - 3.5): continue      # (there may be people on it)
 			c.si = i
 			c.d = d
 			c.done = d
@@ -845,14 +851,22 @@ func _needed(z: Zebra) -> bool:
 func _fits_behind(c: Car, n: int, k: Array) -> bool:
 	var q := next(c, n)
 	var room: float = q.length - k[1] - rim
-	for o in q.cars: if o != c and o.d > k[1] and not _gone_soon(o, q): room -= o.half * 2 + 0.8
+	var behind := false      # somebody who has yet to wait at the junction
+	for o in q.cars:
+		if o == c or o.d <= k[1] or _gone_soon(o, q) and (o.lead == null or o.lead.v > 2.0): continue
+		room -= o.half * 2 + 0.8
+		behind = true
 	for i in range(n + 1, n + 4):
 		q = next(c, i)
 		if q == null: return true      # leaves the town
 		if q.node != "": break
 		room += q.length
-		for o in q.cars: if not _gone_soon(o, q): room -= o.half * 2 + 0.8
+		for o in q.cars:
+			if _gone_soon(o, q): continue
+			room -= o.half * 2 + 0.8
+			behind = true
 	if room > c.half * 2: return true
+	if smart and behind: return false      # (nobody gets into the junction before those in front)
 	if q.node == "" or room <= 0: return false
 	if smart and q.from.ring:      # there cars drive on until somebody stands in front of them, so there must be a place as well
 		for w: Way in q.from.turns:      # (up to somebody who does not get out of it)
@@ -877,7 +891,7 @@ func queue(node: String, phase: int, ahead := 1.1) -> bool:
 	for w: Way in into.get(node, []):
 		if signals.spots[node].from.get(w.a, 0) != phase: continue
 		for c in w.cars:
-			if w.length - c.d - c.half > 1.5 + c.v * ahead: continue
+			if minf(w.halt, w.length) - c.d - c.half > 1.5 + c.v * ahead: continue
 			if c.why == ROOM and c.v < 0.3 and c.still > 2: continue
 			return true
 	return false
@@ -1285,6 +1299,69 @@ func _fork(m: Way, q: Way) -> float:
 	return q.forks[m.i]
 
 ## How far along u a car has to be to be out of the way of t, 0: they pass each other with room to spare.
+## Turns that only pass each other side by side get as much room as two cars need: whoever turns left goes a little deeper
+## into the junction, whoever turns right keeps closer to the corner. Tells which turns are not where they were.
+func _spread() -> Dictionary:
+	var moved := {}
+	var pairs := []
+	for u in ways: for i in u.clash:
+		var v := ways[i]
+		if i > u.i and u.node == v.node and u.from != v.from and u.to != v.to: pairs.append([u, v, -1, -1])
+	var was := {}
+	for u in ways:
+		if u.node == "": continue
+		var line := PackedVector2Array()
+		var n := ceili(u.length / 0.25)
+		for i in n + 1: line.append(at(u, u.length * i / n))
+		u.dots = line
+		was[u] = line.duplicate()
+	pairs = pairs.filter(func(q):      # (a quick look first, there are hundreds)
+		var best := INF
+		for i in range(0, q[0].dots.size(), 3): for j in range(0, q[1].dots.size(), 3): best = minf(best, q[0].dots[i].distance_squared_to(q[1].dots[j]))
+		return best > 1.0 and best < 4.8)
+	for pass_ in 10:
+		for q in pairs:
+			var a: Way = q[0]
+			var b: Way = q[1]
+			var best := INF
+			var x := 0
+			var y := 0
+			var near: int = 99 if q[2] < 0 else 3      # (they do not move far from one pass to the next)
+			for i in range(maxi(0, q[2] - near), mini(a.dots.size(), q[2] + near + 1)): for j in range(maxi(0, q[3] - near), mini(b.dots.size(), q[3] + near + 1)):
+				var d := a.dots[i].distance_squared_to(b.dots[j])
+				if d < best: best = d; x = i; y = j
+			best = sqrt(best)
+			q[2] = x
+			q[3] = y
+			if best < 1.0 or best >= 1.68: continue      # one crosses the other, or there is room
+			var way := (a.dots[x] - b.dots[y]) / best * (1.7 - best)
+			_shift(a, x, way * 0.6, was[a])
+			_shift(b, y, -way * 0.6, was[b])
+			moved[a] = true
+			moved[b] = true
+	for u in ways:
+		if u.node == "": continue
+		if moved.has(u):
+			var spots := u.zebras.map(func(k): return at(u, k[1]))
+			u.pts = u.dots
+			u.cum = PackedFloat32Array([0])
+			for i in range(1, u.pts.size()): u.cum.append(u.cum[-1] + u.pts[i].distance_to(u.pts[i - 1]))
+			u.length = u.cum[-1]
+			for k in spots.size():
+				var at_ := 0
+				for i in u.pts.size(): if u.pts[i].distance_squared_to(spots[k]) < u.pts[at_].distance_squared_to(spots[k]): at_ = i
+				u.zebras[k][1] = u.cum[at_]
+		u.dots = PackedVector2Array()
+	return moved
+
+## Bends a turn so that its dot number i moves by this much. Both ends stay where they are, and to the kerb there is not much room.
+func _shift(u: Way, i: int, by: Vector2, was: PackedVector2Array) -> void:
+	var n := u.dots.size() - 1
+	var right := (was[1] - was[0]).cross(was[n] - was[n - 1]) > 0.1
+	for k in range(1, n):
+		var far := absf(k - i) * 0.25 / 3.0
+		if far < 1: u.dots[k] = was[k] + (u.dots[k] + by * pow(cos(far * PI / 2), 2) * smoothstep(0, 1.2, minf(k, n - k) * 0.25) - was[k]).limit_length(0.15 if right else 0.45)
+
 func _past(u: Way, t: Way) -> float:
 	for w: Way in [t, u]:
 		if w.dots.is_empty(): for i in ceili(w.length / 0.3) + 1: w.dots.append(at(w, minf(i * 0.3, w.length)))
@@ -1540,7 +1617,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 	if smart and s.node == "" and not c.held.is_empty():
 		# (yellow or red: whoever can still brake in front of the line does so, § 37)
 		var brakes := nx != null and nx.node in c.held and not signals.open(nx.node, s.a) and left - c.half > minf(0.25, c.v * 0.3) + c.v * c.v / 6 \
-			and not (c.v > 1 and _would_block(c, s))
+			and not (c.v > 1 and _would_block(c, s)) and c.d + c.half < s.halt + 1      # (past the line it clears the junction)
 		if brakes or (c.still > 0.5 or c.loop and c.dwell > 0) and c.wakes == 0: _give_back(c)
 	var vmax := c.top * (1.6 if s.outer else s.pace)
 	var gap := gap_ahead(c)
@@ -1602,6 +1679,8 @@ func _drive(c: Car, t: float, dt: float) -> void:
 			if smart:
 				# whoever stands right in front of it lets people go as well (§ 26, 1), but not in the gap they leave to the cars
 				hold = there or _asked(z) and (near > brake + 0.3 or c.v < 0.4)
+				# the light: people have green when it is red
+				if q.halt < q.length and k[1] > q.halt and k[1] < q.halt + 2 and near > brake and not signals.open(q.b, q.a): jam = true
 				# nobody drives onto it who might have to stop on it in a jam (§ 26, 2)
 				if q.node == "" and c.lead != null and c.lead.v < (3.5 if z.ask else 2.5) and gap + c.lead.v * c.lead.v / 10 < near + 2.7 + c.half * 2: jam = true
 				# (the same at the end of a turn, if there is room to wait in front of it)

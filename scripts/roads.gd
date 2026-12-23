@@ -118,7 +118,9 @@ func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: M
 			missing.append(k)
 			continue
 		poles.append(at)
-		_sign(st[0], at, 2.55, first, round_, true)
+		var own := _place(w, null, ok) if w.halt < w.length else at       # the light stands in front of the crossing, the sign at the corner
+		if own == Transform3D(): own = at
+		_sign(st[0], own, 2.55, first, round_, true)
 		_sign(st[1], at, 1.5 if light else 2.55, first, round_, not light)
 	if Game.data.has("crossings"): _crossings(st, ways, poles, ok)
 	for i in 5:
@@ -318,9 +320,9 @@ func _waiting_line(st: SurfaceTool, w: Traffic.Way) -> void:
 
 ## Where cars stop at a red light (sign 294).
 func _stop_line(st: SurfaceTool, w: Traffic.Way) -> void:
-	var f := _dir(w)
+	var f := _dir(w) if w.halt >= w.length else (_on(w, w.halt + 0.3) - _on(w, w.halt - 0.3)).normalized()
 	var right := Vector2(-f.y, f.x)
-	var c: Vector2 = w.pts[-1] + f * 0.2
+	var c: Vector2 = _on(w, minf(w.halt, w.length)) + f * 0.2
 	_stripe(st, c - right * 0.85, c + right * 0.85, 0.3)
 
 ## In front of a junction the line in the middle has no gaps (sign 295): nobody overtakes there.

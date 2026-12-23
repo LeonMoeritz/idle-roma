@@ -11,6 +11,7 @@ func build() -> Control:
 		switch(Game.t("Traffic lights"), Economy.has_project("signals"), func(): main.switch_lights(); ui.sound("tap"); ui.render()),
 		paragraph(Game.t("Off: signs show who goes first."))]
 	if before: kids.append(_part("Streets like real ones", [Game.t("%d crossings instead of %d, planned like in a real city: at junctions, with room between them and to the next corner.") % [all, before],
+		Game.t("Crossings lie one car's length behind the junction where there is room. Whoever turns waits there without blocking the others, and whoever wants to get in looks for a gap while people walk behind them."),
 		Game.t("Without lights: zebra crossings with their sign. With lights: two broken lines instead."),
 		Game.t("Stop lines, waiting lines, solid lines in front of junctions, raised strips for the blind at the kerb."),
 		Game.t("Zones of 30 in the side streets, with signs and the number on the road.")]))
@@ -32,6 +33,7 @@ func build() -> Control:
 		_part("Drivers with a character", [Game.t("At green one after the other sets off, some quicker, some more calmly. They brake gently and keep a second behind each other."),
 			Game.t("Nobody waits for a car that has already left the junction behind."),
 			Game.t("Oncoming cars turn at the same time where there is room for both. In the middle of the junction, drivers brake for whoever is still in their way instead of driving through them."),
+			Game.t("Whoever turns left goes a little deeper into the junction. So whoever turns right out of the same street need not wait for them."),
 			Game.t("They look ahead: whoever turns sets off when the others will be gone in time, and follows the car in front as long as it keeps moving."),
 			Game.t("They leave a roundabout and wait at the light behind it, not in the roundabout."),
 			Game.t("They drive out of a roundabout up to the crossing behind it, and into it as soon as nobody is passing."),

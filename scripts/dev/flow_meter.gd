@@ -30,6 +30,7 @@ var seconds := 0.0
 var gas := {}                # car -> [did it speed up last?, since when]
 var on_crossing := 0.0       # seconds that cars stood on a crossing, or in the middle of a junction behind somebody else
 var in_junction := 0.0
+var into_town := {}          # gate -> [cars that came in, seconds that cars stood in front of it]
 var under := {}              # "where and why" -> seconds on a crossing
 var told := {}
 var jolts := 0               # speeds up, and brakes again within half a second
@@ -133,6 +134,11 @@ func step(dt: float) -> void:
 		var s := c.segs[c.si]
 		var old: Array = was.get(c, [c.v, s])
 		if old[1] != s and s.node != "" and t.signals.on and t.signals.spots.has(s.node): _enters(c, s)
+		var way: Traffic.Way = old[1]
+		if way.a.begins_with("gate") and way.node == "":
+			var g: Array = into_town.get_or_add(way.a, [0, 0.0])
+			if s != way: g[0] += 1
+			elif c.v < 0.1: g[1] += dt
 		was[c] = [c.v, s]
 		metres += c.v * dt
 		seconds += dt
@@ -422,6 +428,7 @@ func report() -> void:
 		print("flow: people have green %s s after the cars have red (longest %s, %d times)" % [_mid(lag), _mid(lag, 1.0), lag.size()])
 		print("flow: drove into the junction at ", lit)
 	print("flow: %d turned right with a clear way, at their slowest %s m/s (10 %% %s)" % [slowest.size(), _mid(slowest), _mid(slowest, 0.1)])
+	print("flow: into the town: %d cars, stood at the gates for %.0f s: %s" % [into_town.values().reduce(func(n, g): return n + g[0], 0), into_town.values().reduce(func(n, g): return n + g[1], 0.0), into_town])
 	print("flow: stood on a crossing for %.0f s, in a junction behind somebody for %.0f s" % [on_crossing, in_junction])
 	print("flow: per 1000 m: %.1f times gas and brake within half a second, %.1f times braked hard" % [1000.0 * jolts / maxf(1, metres), 1000.0 * hard / maxf(1, metres)])
 	print("flow: %.2f m/s on average, %.1f stops per 100 m, %d of %d shorter than 1.5 s; %d people set foot on a crossing without lights, %d of them in front of a car that was still coming" % [metres / maxf(1, seconds), 100.0 * halts / maxf(1, metres), brief, halts, stepped[0], stepped[1]])
