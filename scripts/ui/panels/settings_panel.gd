@@ -37,12 +37,23 @@ func _settings_game() -> Control:
 				ui.sound("tap")
 				ui.render()),
 			paragraph(Game.t("Without the limit: as smooth as your screen allows, but the device gets warmer and the battery empties faster."))]),
+		_size(),
 		group(Game.t("Your city"), [link(Game.t("Tourist statistics"), func(): ui.sound("tap"); ui.show_panel("stats"))]),
-		group(Game.t("Controls"), [paragraph(Game.t("Drag to move, pinch to zoom, twist two fingers to turn the map." if DisplayServer.is_touchscreen_available() else "Drag to move, scroll to zoom. Turn the map with a right-click drag, or Q and E."), 14)]),
+		group(Game.t("Controls"), [paragraph(Game.t("Drag to move, pinch to zoom, twist two fingers to turn the map." if DisplayServer.is_touchscreen_available() else "Drag to move, scroll to zoom. Turn the map with a right-click drag, or Q and E. The keys 1 to 5 open the menus, Esc closes them."), 14)]),
 		group(Game.t("Progress"), [link(Game.t("Show the tutorial again"), func():
 			ui.sound("tap")
 			Game.w.tutorial = 0
 			ui.close()), last])])
+
+## How large text and buttons are: on a computer only, a phone knows the size of its screen.
+func _size() -> Control:
+	if GameUI.touch(): return Control.new()
+	return group(Game.t("Size of the menus"), [choice([["s", Game.t("Small")], ["m", Game.t("Normal")], ["l", Game.t("Large")], ["xl", Game.t("Very large")]], Game.w.get("ui_size", "m"), func(v):
+		Game.w.ui_size = v
+		Game.save()
+		ui.sound("tap")
+		GameUI.fit(ui.get_window())
+		ui.render())])
 
 func _settings_dev() -> Control:
 	var look := [choice([["6", Game.t("Dawn")], ["12", Game.t("Noon")], ["18.3", Game.t("Sunset")], ["21", Game.t("Evening")], ["1", Game.t("Night")]], "", func(v):
