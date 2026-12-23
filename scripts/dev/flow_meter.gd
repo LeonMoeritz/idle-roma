@@ -48,8 +48,74 @@ func _init(m: Main) -> void:
 	t = m.traffic
 	for i in 6: starts.append([] as Array[float])
 
+var touching := {}           # pairs of cars whose outlines overlap right now -> seconds
+var touched := {}            # what they were doing -> [how often, seconds]
+
+## Do the outlines of two cars overlap, whichever way they go? (what the simulation counts are only cars one behind the other)
+func _overlap(a: Traffic.Car, b: Traffic.Car) -> bool:
+	var d := b.pos - a.pos
+	if d.length() > a.half + b.half + 1: return false
+	var wide := func(c: Traffic.Car) -> float: return {"bus": 0.8, "vespa": 0.25, "ape": 0.6, "van": 0.75}.get(c.kind, 0.7)      # (without the mirrors)
+	var ax := [Vector2(sin(a.ry), cos(a.ry)), Vector2(sin(b.ry), cos(b.ry))]
+	for i in 4:
+		var n: Vector2 = ax[i / 2] if i % 2 == 0 else ax[i / 2].orthogonal()
+		var far: float = 0.0
+		for q in [[a, ax[0]], [b, ax[1]]]: far += (q[0].half - 0.08) * absf(n.dot(q[1])) + wide.call(q[0]) * absf(n.dot(q[1].orthogonal()))
+		if absf(n.dot(d)) >= far: return false
+	return true
+
+func _look_at_touching(dt: float) -> void:
+	var on := t.cars.filter(func(c): return not c.segs.is_empty() and c.gone == 0 and c.pos != Vector2.INF and c.on and not c.errand and not c.racers and c.shown >= 1 and c.ry != INF)
+	var still := {}
+	for i in on.size():
+		for j in range(i + 1, on.size()):
+			var a: Traffic.Car = on[i]
+			var b: Traffic.Car = on[j]
+			if a.pos.distance_squared_to(b.pos) > 36 or not _overlap(a, b): continue
+			var k := str(a.get_instance_id(), " ", b.get_instance_id())
+			var turn := cos(a.ry - b.ry)
+			var what := "one behind the other" if turn > 0.8 else "oncoming" if turn < -0.8 else "crossing"
+			var q: Array = touched.get_or_add(what, [0, 0.0])
+			if not touching.has(k):
+				q[0] += 1
+				if main.shot.has("where"): print("touching (%s) at %.1f: %s | %s" % [what, main.clock, _tell(a), _tell(b)])
+			q[1] = q[1] + dt
+			still[k] = true
+	touching = still
+
+var ring := {"into it": 0, "in front of somebody in it": 0, "of them standing": 0, "seconds in front of an exit with room to move up": 0.0}
+var ring_in := {}            # cars that have just been let into a roundabout
+
+## Roundabouts: does anybody drive in although a car in it wants to pass (§ 8, 1a), and does anybody who leaves it stand far back?
+func _look_at_rings(dt: float) -> void:
+	var still := {}
+	for node in t.in_ring:
+		for q in t.holds.get(node, []):
+			var c: Traffic.Car = q[0]
+			var w: Traffic.Way = q[1]
+			if w.from.ring or c.segs[c.si] != w.from: continue
+			still[c] = true
+			if ring_in.has(c): continue
+			ring["into it"] += 1
+			for u: Traffic.Way in t.in_ring[node]:
+				for o in u.from.cars:
+					if t.next(o) != u or node in o.held or u.from.length - o.d > 3.6 or o.d > u.from.length: continue
+					ring["in front of somebody in it"] += 1
+					if o.v < 0.3: ring["of them standing"] += 1
+					if main.shot.has("where"): print("cuts in at %.1f: %s | %s" % [main.clock, _tell(c), _tell(o)])
+					break
+		for u: Traffic.Way in t.in_ring[node]:
+			var o := t._head(u.from)
+			if o == null or o.v > 0.3: continue
+			var out := t.next(o)
+			if out == null or out.to.ring or t.gap_ahead(o) < 2.5 or out.zebras.any(func(k): return t.zebras[int(k[0])].busy or t.zebras[int(k[0])].ask): continue
+			ring["seconds in front of an exit with room to move up"] += dt
+	ring_in = still
+
 func step(dt: float) -> void:
 	var now := main.clock
+	_look_at_touching(dt)
+	_look_at_rings(dt)
 	if t.signals.on:
 		_look_at_lights(now)
 		for c in t.cars:
@@ -333,6 +399,8 @@ static func _mid(a: Array, part := 0.5) -> String:
 	return "%.2f" % b[mini(b.size() - 1, int(b.size() * part))]
 
 func report() -> void:
+	print("flow: outlines of cars overlap: ", touched)
+	print("flow: roundabouts: ", ring)
 	waits.append_array(line.values())
 	waits.sort_custom(func(a, b): return a[0] < b[0])
 	var secs: Array = waits.map(func(a): return a[0])

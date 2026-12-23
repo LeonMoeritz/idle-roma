@@ -26,6 +26,8 @@ class Way:
 	var near := {}           # turns in the way of this one -> how far one gets before coming close to them, see _until
 	var dots := PackedVector2Array()
 	var clash := {}          # turns in the way of this one -> where on them a car is past it, INF: only when it has left the junction
+	var beside := {}         # turns that pass it closely without getting in its way: only something as wide as a bus waits for them
+	var forks := {}          # turns from the same street -> how far along them the tail of a car is out of the way of this one
 	var circle := -1         # which roundabout it is part of
 	var first: Array[Way] = []   # turns that have right of way over this one ...
 	var signed: Array[Way] = []  # ... and where signs say who goes first
@@ -75,6 +77,7 @@ class Car:
 	var why := FREE           # why it may not enter the junction ahead
 	var by: Car               # ... and who is in the way
 	var asked := 0.0          # since when it has been waiting there
+	var again := 0.0          # when it looks again whether it may go: 20 times a second while it stands
 	var kept_out := INF      # since when it has found the street it wants to go into full
 	var push := false         # may enter although the street behind is full, because everybody in it is about to move up
 	var detours := 0
@@ -216,6 +219,14 @@ func setup() -> void:
 	_find_circles()
 	for i in signals.arm_of: zebras[i].lit = true
 	roads.find(lanes, deg)
+	if roads.on:      # (test city)
+		for w in ways:
+			for i in w.clash.keys():
+				if w.clash[i] > 0: continue
+				# (the plan says so of all that keep 1.4 m apart, but cars are up to 1.7 m wide)
+				w.clash[i] = _past(ways[i], w)
+				if w.clash[i] == 0 and _past(w, ways[i]) == 0: w.beside[i] = true
+		for w in ways: for i in w.beside: w.clash.erase(i)
 	_find_right_of_way()
 	roads.build(ways, lanes, deg, func(x: float, z: float) -> bool: return people.stands(x, z), mat)
 	add_child(roads)
@@ -841,7 +852,15 @@ func _fits_behind(c: Car, n: int, k: Array) -> bool:
 		if q.node != "": break
 		room += q.length
 		for o in q.cars: if not _gone_soon(o, q): room -= o.half * 2 + 0.8
-	return room > c.half * 2 or room > 0 and q.node != "" and may_enter(c, q)
+	if room > c.half * 2: return true
+	if q.node == "" or room <= 0: return false
+	if smart and q.from.ring:      # there cars drive on until somebody stands in front of them, so there must be a place as well
+		for w: Way in q.from.turns:      # (up to somebody who does not get out of it)
+			for o in w.cars: if w != q and o.d - o.half < _fork(w, q) and not _gone_soon(o, w.to) and room + maxf(0, o.d - o.half) < c.half * 2 + 0.8: return false
+		room += q.length + q.to.length
+		for w: Way in [q, q.to]: for o in w.cars: if not _gone_soon(o, w): room -= o.half * 2 + 0.8
+		if room < c.half * 2: return false
+	return may_enter(c, q)
 
 ## Is there a place inside the junction to wait in front of this crossing, without standing on the one before it?
 func _can_wait(c: Car, t: Way, k: Array) -> bool:
@@ -925,7 +944,7 @@ func gap_ahead(c: Car) -> float:
 			c.lead_v = o.v
 	for n in range(1, 5):
 		base += s.length
-		if base > 11: break
+		if base > 11 or best < 99: break      # (nobody is nearer than whoever it has found already)
 		var q := next(c, n)
 		if not q: break
 		for o in q.cars:
@@ -937,15 +956,25 @@ func gap_ahead(c: Car) -> float:
 				c.lead_v = o.v
 		if q.node != "":
 			for m in s.turns:
-				if m == q: continue
+				if m == q or m.cars.is_empty(): continue
+				var far := _fork(m, q)
 				for o in m.cars:
-					if o.d - o.half < 2.4 and o.d + base - o.half - c.half < best:
-						best = o.d + base - o.half - c.half
+					var g := o.d + base - o.half - c.half - (0.4 if smart and s.ring else 0.0)      # (out of a roundabout it bends: corners stick out)
+					if o.d - o.half < far and g < best:
+						best = g
 						c.lead_v = o.v if smart else 0.0
 		s = q
 	# inside a junction paths fan out, so look at what is physically in front as well
 	if c.segs[c.si].node != "" and c.pos != Vector2.INF:
 		var f := Vector2(sin(c.ry), cos(c.ry))
+		var its_way := c.segs[c.si]
+		if smart:
+			for m: Way in its_way.from.turns:      # whoever turns off in front of it, until their tail is out of the way
+				if m == its_way or m.cars.is_empty(): continue
+				for o in m.cars:
+					if o.d > c.d and o.d - o.half < _fork(m, its_way) and o.d - c.d - o.half - c.half < best:
+						best = o.d - c.d - o.half - c.half
+						c.lead_v = o.v
 		for h in holds.get(c.segs[c.si].node, []):   # everybody in the junction, and nobody else, has a place there
 			var o: Car = h[0]
 			if o == c or o.segs.is_empty() or o.pos == Vector2.INF: continue
@@ -998,6 +1027,11 @@ func _last(w: Way) -> Car:
 	for o in w.cars: if q == null or o.d < q.d: q = o
 	return q
 
+func _may_go(c: Car, t: Way) -> bool:
+	if smart and c.still > 0 and c.why != FREE and now < c.again: return false
+	c.again = now + 0.04
+	return may_enter(c, t)
+
 ## Room to turn in: nobody on a clashing path or on a crossing, space to leave the junction, and the roundabout goes first.
 func may_enter(c: Car, t: Way) -> bool:
 	if not holds.has(t.node): holds[t.node] = []
@@ -1017,7 +1051,9 @@ func may_enter(c: Car, t: Way) -> bool:
 		if q[1].to == t.to and o.segs[o.si] != t.to:
 			coming = o
 			need += o.half * 2 + 0.9
-	if t.to.ring:
+	if smart and t.from.ring:
+		pass      # who is in a roundabout moves up to whoever is in front, on the way round as well as out of it
+	elif t.to.ring:
 		if not c.push:
 			for o in t.to.cars:
 				if o.d - o.half < size and o.v < 2: return _no(c, ROOM, o)
@@ -1043,6 +1079,7 @@ func may_enter(c: Car, t: Way) -> bool:
 	# red is red (§ 37). Who had to let oncoming traffic pass while it was green clears the junction when the lights change.
 	if not signals.open(t.node, t.from.a) and not (t.left and c.why in [YIELD, CLASH] and signals.clearing(t.node, t.from.a)): return _no(c, WAIT)
 	for q in h:
+		if t.beside.has(q[1].i) and maxf(c.half, q[0].half) > 2 and not _is_past(q[0], q[1], 0): return _no(c, CLASH, q[0])
 		if t.clash.has(q[1].i) and not _is_past(q[0], q[1], t.clash[q[1].i]) and not (smart and _will_be_past(c, t, q[0], q[1])): return _no(c, CLASH, q[0])
 	for q in t.zebras:
 		var z := zebras[int(q[0])]
@@ -1054,7 +1091,10 @@ func may_enter(c: Car, t: Way) -> bool:
 		if z.busy or _asked(z):
 			if c.v < 0.4: let_go(c, t.zebras.map(func(k): return zebras[int(k[0])]), _step)
 			return _no(c, WAIT)
-	if not t.from.ring:
+	if smart and t.to.ring and not t.from.ring:
+		var o := _in_the_ring(c, t)
+		if o: return _no(c, YIELD, o)
+	elif not t.from.ring:
 		for u: Way in in_ring.get(t.node, []):
 			if not t.clash.has(u.i): continue
 			for o in u.from.cars:
@@ -1073,6 +1113,31 @@ func may_enter(c: Car, t: Way) -> bool:
 	for q in t.zebras: if not smart or not _can_wait(c, t, q): _claim(zebras[int(q[0])])
 	return true
 
+## Metres from the middle of a car to the end of the street in front of t, also while it is still a junction or two before that.
+func _to_line(c: Car, t: Way) -> float:
+	var far := -c.d
+	for n in 5:
+		var s := next(c, n)
+		if s == null: break
+		far += s.length
+		if s == t.from: return far
+	return t.from.length - c.d
+
+## Whoever is in the roundabout and comes past goes first, whether they drive or stand (§ 8, 1a). Is there somebody who would
+## be there before this car has driven in?
+func _in_the_ring(c: Car, t: Way) -> Car:
+	for u: Way in in_ring.get(t.node, []):
+		if not t.clash.has(u.i): continue
+		var in_ := _time(c, _to_line(c, t) - c.half + _until(t, u)) + 0.6
+		for o in u.from.cars:
+			if next(o) == u and (u.from.length - o.d - o.half) / maxf(o.v, 2.5) < in_: return o
+		for q in holds.get(u.from.a, []):      # those about to come into this part of it
+			var o: Car = q[0]
+			if q[1].to != u.from or o.segs[o.si] == u.from or next(o, 2 if o.segs[o.si] == q[1] else 3) != u: continue
+			var far: float = u.from.length - o.half + q[1].length + (-o.d if o.segs[o.si] == q[1] else q[1].from.length - o.d)
+			if far / maxf(o.v, 2.5) < in_: return o
+	return null
+
 ## Has this car, which turns along w, left the part of it that lies in the way of somebody else? d: where that part ends.
 func _is_past(o: Car, w: Way, d: float) -> bool:
 	if d == INF: return false
@@ -1086,7 +1151,12 @@ func _moves_on(o: Car, w: Way) -> bool:
 
 ## The same for whoever looks for a place behind a crossing: they must not trust somebody who has a jam ahead.
 func _gone_soon(o: Car, w: Way) -> bool:
-	return _moves_on(o, w) and (o.lead == null or o.lead.v > 1.0)
+	if not _moves_on(o, w): return false
+	if w.ring:      # (there everybody has the next junction, but may have to stop in it)
+		var t := next(o)
+		if t != null and t.from != w: t = next(o, 2)
+		if t == null or t.to.ring or t.to.cars.any(func(x): return x.v < 1.5 or t.to.length < 5): return false
+	return o.lead == null or o.lead.v > 1.0
 
 ## The street behind the junction is full for the moment, but it moves: will enough of those in it, and of those about to come
 ## in, be gone by the time one gets there? Only who drives counts, from the front on, who may go on, and finds room there
@@ -1128,8 +1198,9 @@ func _time(c: Car, far: float) -> float:
 	const TOP := 3.1
 	if far <= 0: return 0.0
 	var v := minf(c.v, TOP)
+	var wakes := 0.1 + c.calm * 0.25 if c.v < 0.05 else 0.0      # who stands needs a moment to set off
 	var until := (TOP * TOP - v * v) / (2 * PULL)
-	return (sqrt(v * v + 2 * PULL * far) - v) / PULL if far < until else (TOP - v) / PULL + (far - until) / TOP
+	return wakes + ((sqrt(v * v + 2 * PULL * far) - v) / PULL if far < until else (TOP - v) / PULL + (far - until) / TOP)
 
 ## How far along t one gets before coming close to u.
 func _until(t: Way, u: Way) -> float:
@@ -1159,7 +1230,14 @@ func _clears(o: Car, w: Way, t: Way) -> float:
 		if near < -0.3: continue      # it is on it already
 		var z := zebras[int(k[0])]
 		if _in_way(z, k, o, near) or _asked(z) and near > 1.0: return INF
-	return maxf(0, d + 0.2 + o.half - on) / (minf(o.v, 3.1) if o.brakes else maxf(o.v, (o.v + 3.1) / 2))
+	var far := maxf(0, d + 0.2 + o.half - on)
+	if o.brakes: return far / minf(o.v, 3.1)
+	# it speeds up gently, on a straight way through to more than in a bend, but no faster than whoever is right in front of it
+	var top := maxf(o.v, 3.1 if w.bend > 0.5 else 4.6)
+	if o.lead and o.lead_v < top and o.pos.distance_squared_to(o.lead.pos) < 36: top = maxf(o.v, o.lead_v)
+	const PULL := 1.2
+	var until := (top * top - o.v * o.v) / (2 * PULL)
+	return (sqrt(o.v * o.v + 2 * PULL * far) - o.v) / PULL if far < until else (top - o.v) / PULL + (far - until) / top
 
 ## Nobody waits until a junction is empty: they set off when the other car will be out of the way by the time they get there.
 ## Into the same street they line up behind each other while they turn (see gap_ahead).
@@ -1167,8 +1245,52 @@ func _will_be_past(c: Car, t: Way, o: Car, w: Way) -> bool:
 	if w.to == t.to and o.v > 1.5 and not o.brakes and not (o.lead and o.lead.v < 1.5):
 		var s := o.segs[o.si]
 		var its := w.length - o.d if s == w else -o.d if s == w.to else INF
-		if t.from.length - c.d + t.length - its > c.half + o.half + 1.2: return true
-	return _time(c, t.from.length - c.d - c.half + _until(t, w)) > _clears(o, w, t) + 0.3
+		if _to_line(c, t) + t.length - its > c.half + o.half + 1.2: return true
+	return _time(c, _to_line(c, t) - c.half + _until(t, w)) > _clears(o, w, t) + 0.3
+
+var _slow := false        # is the one that _watch found hardly moving?
+
+## Metres to the spot where somebody who drove into the junction earlier is still in the way: drivers do not only look at the
+## line, they also brake on their way through if the other car takes longer than it seemed (§ 1).
+func _watch(c: Car, s: Way, nx: Way) -> float:
+	_slow = false
+	var t := s if s.node != "" else nx
+	if t == null: return 99.0
+	var all: Array = holds.get(t.node, [])
+	if all.is_empty() or all[0][0] == c or not t.node in c.held: return 99.0      # nobody was there before it
+	var front := (c.d if s == t else c.d - s.length) + c.half
+	var gap := 99.0
+	for q in all:
+		if q[0] == c: return gap      # (those after it look out for this one)
+		var w: Way = q[1]
+		if w.to == t.to or not t.clash.has(w.i) or _is_past(q[0], w, t.clash[w.i]): continue
+		var room := _until(t, w) - front
+		if room > -0.4:
+			gap = minf(gap, maxf(0, room) + 0.6)
+			if q[0].v < 1.5: _slow = true
+	return gap
+
+## Two turns from the same street: how far along m the tail of a car has to be until somebody on q gets past it.
+func _fork(m: Way, q: Way) -> float:
+	if not smart or m.from.ring: return 2.4
+	if not q.forks.has(m.i):
+		_past(m, q)      # (makes the dots)
+		var far := 0.0
+		for i in m.dots.size():      # as far as they stay close from the start on
+			var close := false
+			for p in q.dots: if p.distance_squared_to(m.dots[i]) < 2.25: close = true
+			if not close: break
+			far = i * 0.3
+		q.forks[m.i] = maxf(2.4, far)
+	return q.forks[m.i]
+
+## How far along u a car has to be to be out of the way of t, 0: they pass each other with room to spare.
+func _past(u: Way, t: Way) -> float:
+	for w: Way in [t, u]:
+		if w.dots.is_empty(): for i in ceili(w.length / 0.3) + 1: w.dots.append(at(w, minf(i * 0.3, w.length)))
+	for i in range(u.dots.size() - 1, -1, -1):
+		for p in t.dots: if p.distance_squared_to(u.dots[i]) < 2.56: return i * 0.3 + 0.01
+	return 0.0
 
 ## Whoever has right of way, but has to wait for somebody else first: is there time to go before them?
 func _before(c: Car, t: Way, o: Car, u: Way) -> bool:
@@ -1429,7 +1551,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 	elif nx and nx.node != "":
 		if smart: vmax = minf(vmax, sqrt((9.6 if nx.bend > 0.5 else 21.0) + left * 7))      # slows down in time for the junction
 		elif nx.bend > 0.5 and left < 4: vmax = minf(vmax, 3 + left * 0.5)
-		if left < c.half + 1 + c.v * c.v / (6 if smart else 9) and not (smart and c.loop and c.dwell > 0) and not may_enter(c, nx):
+		if left < c.half + 1 + c.v * c.v / (6 if smart else 9) and not (smart and c.loop and c.dwell > 0) and not _may_go(c, nx):
 			gap = minf(gap, left - c.half + 0.7)
 			if smart and c.why == CLASH and c.v > 0.5:       # the same for a car that is about to leave the junction
 				for q in holds[nx.node]:
@@ -1437,12 +1559,15 @@ func _drive(c: Car, t: float, dt: float) -> void:
 					var sec := _clears(q[0], q[1], nx)
 					if sec < 3: roll = maxf(0.7, (left - c.half) / maxf(0.1, sec))
 	elif smart and nx and s.outer and not nx.outer: vmax = minf(vmax, sqrt(pow(c.top * nx.pace, 2) + left * 7))      # comes into the town
+	var stop := _watch(c, s, nx) if smart and not c.held.is_empty() else 99.0      # behind somebody who takes long to get out of the way
+	gap = minf(gap, stop)
 	var last := c.errand and c.si == c.segs.size() - 1
 	if last: vmax = minf(vmax, sqrt(maxf(0, c.stop - c.d) * 9) + 0.12)   # roll up to the spot
 	if c.loop: vmax = minf(vmax, _to_stop(c, dt))
 	# Crossings: stop in front of one when people are on it or have been waiting, and when there is no room behind it.
 	var base := -c.d
 	var claims := false
+	var brake := c.v * c.v / (14 if smart else 30) + c.v * 0.15
 	for n in range(-1, 3):
 		if base >= 10: break
 		var q := next(c, n)
@@ -1463,9 +1588,8 @@ func _drive(c: Car, t: float, dt: float) -> void:
 		for k in q.zebras:
 			var z := zebras[int(k[0])]
 			var mid: float = from + k[1]
-			var near := mid - c.half - rim
-			var brake := c.v * c.v / (14 if smart else 30) + c.v * 0.15
 			if mid + c.half + rim < 0: continue
+			var near := mid - c.half - rim
 			if near < 0:
 				_claim(z)
 				claims = true
@@ -1482,6 +1606,8 @@ func _drive(c: Car, t: float, dt: float) -> void:
 				if q.node == "" and c.lead != null and c.lead.v < (3.5 if z.ask else 2.5) and gap + c.lead.v * c.lead.v / 10 < near + 2.7 + c.half * 2: jam = true
 				# (the same at the end of a turn, if there is room to wait in front of it)
 				if q.node != "" and near > 0.1 and c.lead != null and c.lead.v < 1.0 and gap < near + 2.1 + c.half * 2 and _can_wait(c, q, k): jam = true
+				# (nor who would have to stop on it for a slow car in the junction)
+				if near > 0.1 and stop < near + 2.1 + c.half * 2 and _slow and (q.node == "" or _can_wait(c, q, k)): jam = true
 				# nor who does not fit in between it and the next junction, unless that one is free for them
 				if not jam and not hold and vmax > 0.3 and q.node == "" and near < 1 + c.v * c.v / 6: jam = not _fits_behind(c, n, k)
 			if hold or jam:
