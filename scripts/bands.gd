@@ -79,7 +79,7 @@ var doors := {}               # door -> when the next one can come out
 func file_out(p: People.Person, door: String) -> void:
 	var now := people.clock
 	var at := maxf(now, doors.get(door, 0.0))
-	doors[door] = at + 0.42
+	doors[door] = at + 0.5
 	if at <= now or p.path.is_empty(): return      # no way: all sights are full, and they turn round at the gate
 	p.hidden = true
 	p.show = 0
@@ -151,7 +151,8 @@ func _keep(b: Band) -> void:
 	var last := 0.0
 	for i in range(1, those.size()):
 		var p := those[i]
-		var ahead := to_go + b.row(b.people.find(p)) * ROW - _to_go(p)
+		p.file = maxf(0, p.file - PACE)
+		var ahead := to_go + (b.row(b.people.find(p)) + (1.0 if p.file > 0 else 0.0)) * ROW - _to_go(p)
 		p.speed = b.base * clampf(1 - ahead * 0.3, 0.55, 1.35)
 		if p.skip <= 0: last = maxf(last, -ahead)
 	first.speed = b.base * (1 - clampf((last - 1.5) * 0.2, 0, 0.45))

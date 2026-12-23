@@ -72,6 +72,14 @@ class Person:
 	var minds := false        # goes round others: only who can be seen, see Crowd.CARE
 	var jam := 0.0            # seconds they could not go on; < 0 while they squeeze past
 	var look_in := 0.0        # seconds until they look again whether a crowd stands in their way
+	var aware_in := 0.0       # ... and who will come close to them in a moment
+	var alone := false        # nobody can be near before that
+	var crowded := false      # somebody stands around ahead
+	var dodge := 0.0          # metres they still want to go to the right to let somebody pass; < 0: to the left
+	var slow := 1.0           # part of their pace: they let somebody go first, or walk behind them
+	var now := 2.4            # how fast they really get on just now
+	var veer := 0.0           # so far they turn while they step aside
+	var file := 0.0           # seconds they still walk behind the one they belong to: no room for two side by side
 	# see life.gd
 	var fresh := 0.0          # seconds until they would like a break
 	var rest: Life.Rest       # the one they take
@@ -704,11 +712,14 @@ func step(p: Person, dt: float) -> bool:
 	p.held = 0
 	p.asks = 0
 	if p.minds and low and d > 0.05 and p.state in OUTSIDE:
+		p.aware_in -= dt
+		if p.aware_in <= 0 and d > 0.4: crowd.look_ahead(p, dx / d, dz / d, d)
 		p.look_in -= dt
-		if p.look_in <= 0 and not p.on:
+		if p.crowded and p.look_in <= 0 and not p.on:
 			p.look_in = Crowd.LOOK
 			if crowd.go_round(p): return step(p, dt)
 		mv = crowd.step(p, dx / d, dz / d, mv, dt, Vector2(tgt.x, tgt.z))
+		p.now = mv / maxf(dt, 0.001)
 		if mv < 0.001:
 			p.moving = false
 			return false
@@ -735,7 +746,7 @@ func step(p: Person, dt: float) -> bool:
 		var rest := dt - d / p.speed      # on along the next part with what is left of this turn
 		return step(p, rest) if rest > 0.005 and p.leg < p.path.size() else p.leg >= p.path.size()
 	p.pos = Vector3(p.pos.x + dx / d * mv, p.from.y + (tgt.y - p.from.y) * minf(1, 1 - (d - mv) / p.whole), p.pos.z + dz / d * mv)
-	p.want = atan2(dx, dz)
+	p.want = atan2(dx, dz) + p.veer
 	p.moving = true
 	return false
 

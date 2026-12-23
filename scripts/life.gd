@@ -134,7 +134,7 @@ func tempt(p: People.Person, dt: float) -> bool:
 		if to == Vector2.INF or s and (s.who or s.kind == PHOTO and not _camera(p) or s.kind == SHELTER and p.brolly >= 0): continue
 		if not s and _full_hands(p) or not _serves(q): continue
 		var d := at.distance_to(to)
-		if d < least and people.clear(at, to) and people.dry(at, to):
+		if d < least and people.crowd.open(at, to) and people.dry(at, to):
 			least = d
 			best = q
 	if not best: return false
@@ -207,7 +207,7 @@ func _together(p: People.Person, all: Array) -> bool:
 
 func _reach(p: People.Person, to: Vector2) -> bool:
 	var at := Vector2(p.pos.x, p.pos.z)
-	return to != Vector2.INF and at.distance_to(to) < 5 and people.clear(at, to) and people.dry(at, to)
+	return to != Vector2.INF and at.distance_to(to) < 5 and people.crowd.open(at, to) and people.dry(at, to)
 
 ## At mealtimes the cafes fill up: a free table looks for guests on the ways of others nearby, not only right beside it.
 var tables := {}                    # number of the table -> its chairs
@@ -392,7 +392,7 @@ func _go_on(p: People.Person) -> void:
 	if r.road:
 		pts = people.reversed(r.road)
 		at = Vector2(pts[-1].x, pts[-1].z)
-	if not (people.clear(at, n) and people.dry(at, n)): pts.append(Vector4(r.from.x, 0.12, r.from.y, 0))
+	if not (people.crowd.open(at, n) and people.dry(at, n)): pts.append(Vector4(r.from.x, 0.12, r.from.y, 0))
 	var more := pts.size()
 	pts.append_array(r.path)
 	people.go(p, pts)

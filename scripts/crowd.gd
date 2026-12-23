@@ -4,10 +4,10 @@ class_name Crowd extends RefCounted
 ## It only looks at who is within a step or two: everybody is noted in a square of two metres.
 
 const NEAR := 0.62            # metres from middle to middle: closer than that, two people would touch
-const BEHIND := 0.9           # that much room to whoever walks in front
+const BEHIND := 0.9           # that much room to whoever walks in front ...
+const CLOSE := 0.55           # ... and when they hardly move
 const CARE := 150.0           # people further from the camera are too small for anybody to see whether they touch
-const SEE := 1.5              # so far ahead somebody looks
-const FAR := 7.0              # ... and so far when it comes to people who stand in the way: one way round all of them
+const FAR := 7.0              # so far ahead they look for people who stand in the way: one way round all of them
 const STEP := 0.15            # they look for room beside their way in such steps ...
 const WAYS := 16              # ... and so many of them to either side
 const LOOK := 0.5             # seconds between two such looks
@@ -30,6 +30,8 @@ var homeless := {}            # crossing -> how often nobody found a place there
 var always := false           # also those nobody sees, for scripts/dev/simulation.gd
 var close := PackedByteArray()        # cells within three metres of a crossing
 var swept := PackedByteArray()        # pavement that the cars pass so closely that nobody should stand there
+var lanes := PackedByteArray()        # where the waiting lines of the sights are: nobody steps aside into them
+var walk := PackedByteArray()         # pavement without those
 var ends: Array[End] = []     # two for each crossing
 var squares := []             # who is where, in squares of two metres
 const WIDE := 160
@@ -47,6 +49,19 @@ func _init(p: People) -> void:
 ## As soon as the ways of the cars are known: where people wait.
 func plan(ways: Array) -> void:
 	swept.resize(people.ok.size())
+	lanes.resize(people.ok.size())
+	for id: String in people.places:
+		var s: Array[Vector2] = people.places[id].slots
+		for i in s.size() - 1:
+			var n := ceili(s[i].distance_to(s[i + 1]) / 0.15)
+			for k in n + 1:
+				var at := s[i].lerp(s[i + 1], k / float(n))
+				for x in 3:
+					for z in 3:
+						var c := people.cell(at.x + (x - 1) * 0.25, at.y + (z - 1) * 0.25)
+						if c >= 0: lanes[c] = 1
+	walk.resize(people.ok.size())
+	for c in walk.size(): walk[c] = 1 if people.ok[c] > 0 and lanes[c] == 0 else 0
 	for w: Traffic.Way in ways:
 		var d := 0.0
 		while d < w.length:
@@ -86,7 +101,7 @@ func _find_places(e: End) -> void:
 
 func _free(at: Vector2) -> bool:
 	var c := people.cell(at.x, at.y)
-	return c >= 0 and people.ok[c] in [1, 2] and swept[c] == 0
+	return c >= 0 and people.ok[c] in [1, 2] and swept[c] == 0 and lanes[c] == 0
 
 func is_swept(at: Vector3) -> bool:
 	var c := people.cell(at.x, at.z)
@@ -119,6 +134,9 @@ func claim(p: People.Person, i: int) -> bool:
 	p.nr = best
 	p.go_in = 0.1 + e.worth[best] * 0.35 + p.own * 0.15      # those in front start first
 	p.into = 0
+	p.alone = false
+	p.dodge = 0
+	p.slow = 1
 	return true
 
 ## Nobody waits where turning cars pass: a step back from the crossing then. False if they stand well.
@@ -252,26 +270,178 @@ func forget(p: People.Person) -> void:
 	if p.square >= 0: squares[p.square].erase(p)
 	p.square = -1
 
+## They look ahead, a few metres and about two seconds, at everybody who walks or stands there: who will come too close if both
+## go on like this? They pick the smallest step aside that keeps them apart, rather to the right, and count on it that the others
+## do what they have decided already: whoever sees it first makes room, and the other one can stay on their line. Where there is
+## no room beside them they slow down and let the others pass.
+const VIEW := 0.55            # seconds between two looks
+const SOON := 2.2             # seconds they think ahead
+const ROOM := 0.78            # metres they want to keep to somebody they do not know
+const SIDES: Array[float] = [0.0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65, 0.95, -0.95, 1.25, -1.25]
+var from_ := PackedFloat32Array()      # what is taken beside them: from, to, how much it matters
+var to_ := PackedFloat32Array()
+var much := PackedFloat32Array()
+func look_ahead(p: People.Person, fx: float, fz: float, d: float) -> void:
+	p.aware_in = VIEW * (0.85 + 0.3 * p.own)
+	p.alone = true
+	p.crowded = false
+	p.slow = 1.0
+	from_.clear()
+	to_.clear()
+	much.clear()
+	var px := p.pos.x
+	var pz := p.pos.z
+	var mx := (px + fx * 2.3) * 0.5 + WIDE * 0.5
+	var mz := (pz + fz * 2.3) * 0.5 + WIDE * 0.5
+	var row := clampi(int(mz - 1.45), 0, WIDE - 1)
+	var end := clampi(int(mz + 1.45), 0, WIDE - 1) + 1
+	var pace := p.speed
+	var behind := 1.0
+	var mate := 9.0               # the one they walk side by side with: how far to the right, and how far ahead
+	var mate_a := 0.0
+	var against := 0              # how many come towards them: then everybody keeps to their side
+	for x in range(clampi(int(mx - 1.45), 0, WIDE - 1), clampi(int(mx + 1.45), 0, WIDE - 1) + 1):
+		for z in range(row, end):
+			var all = squares[x * WIDE + z]
+			if all == null: continue
+			for q: People.Person in all:
+				if q == p: continue
+				if not q.moving: p.crowded = true
+				var rx := q.pos.x - px
+				var rz := q.pos.z - pz
+				var a := rx * fx + rz * fz
+				if a < -1.2: continue
+				var b := rz * fx - rx * fz          # > 0: to the right
+				if b > 3.5 or b < -3.5: continue
+				var same := 0.0
+				var va := -pace                     # how they move, seen from here
+				var vb := 0.0
+				if q.moving:
+					same = q.fx * fx + q.fz * fz
+					va += q.now * same
+					vb = q.now * (q.fz * fx - q.fx * fz)
+				var v := va * va + vb * vb
+				var far := 1.3 + sqrt(v) * VIEW * 1.2
+				if a * a + b * b < far * far: p.alone = false
+				var t := clampf(-(a * va + b * vb) / v, 0, SOON) if v > 0.06 else 0.0
+				var a_ := a + va * t
+				var room := ROOM
+				if q.band and q.band == p.band:
+					room = NEAR
+					if same > 0.5 and a < 1.3 and absf(b) < absf(mate):
+						mate = b
+						mate_a = a
+						continue
+				if a_ > room or a_ < -room: continue
+				var b_ := b + vb * t + q.dodge * same
+				if b_ > 2 or b_ < -2: continue
+				var reach := sqrt(room * room - a_ * a_)
+				from_.append(b_ - reach)
+				to_.append(b_ + reach)
+				much.append((0.5 if same > 0.5 else 1.6) / (0.4 + t))      # behind somebody they can walk just as well
+				if same < -0.5: against += 1
+				if b_ < reach and b_ > -reach and a > 0.3:
+					if same > 0.5: behind = minf(behind, clampf(q.now * same / pace, 0.4, 1))
+					elif same > -0.5 and q.moving and vb < 0 and t < 1.4: behind = minf(behind, 0.6)     # comes from the right: go behind them
+	if from_.is_empty() and absf(mate) < NEAR and mate_a < NEAR and mate_a > -NEAR:
+		from_.append(mate - NEAR)
+		to_.append(mate + NEAR)
+		much.append(0.8)
+	var free := true
+	for i in from_.size():
+		if from_[i] < 0 and to_[i] > 0:
+			free = false
+			break
+	if free:                      # as they walk now they pass everybody
+		p.dodge = 0
+		return
+	var best := 0.0
+	var least := 1e9
+	var ours := p.dodge
+	var worst := 0.0
+	for o in SIDES:
+		var cost := absf(o) * 0.3 + absf(o - ours) * 0.25 + (-o * minf(against * 0.35, 1.2) + 0.12 if o < 0 else 0.0)
+		var hits := 0.0
+		for i in from_.size():
+			if o > from_[i] and o < to_[i]: hits += much[i] * minf(o - from_[i], to_[i] - o) * 2
+		cost += hits
+		if cost >= least: continue
+		if o != 0:
+			var edge := _beside(p, fx, fz, o, d)
+			if edge == 2: continue
+			cost += edge * 0.5
+			if cost >= least: continue
+		least = cost
+		best = o
+		worst = hits
+	p.dodge = best
+	if worst > 0.15: p.slow = behind
+	if best * mate > 0 and absf(best) > absf(mate) - NEAR + 0.1 and mate_a < NEAR:
+		# where their friend walks: one behind the other for a moment, first back, then over
+		if mate_a > -0.1:
+			p.slow = 0.5
+			if mate_a < 0.45:
+				p.dodge = 0
+				p.aware_in = 0.25
+		return
+	if best == 0 or p.on or d < 1.2 or p.leg + 1 >= p.path.size() or p.path[p.leg].w > 0.5 or p.leg <= p.porch: return
+	# and they stay in that lane: the next corner of their way moves as well
+	var at := p.path[p.leg]
+	var n := p.path[p.leg + 1]
+	var c := Vector2(at.x - fz * best, at.z + fx * best)
+	if absf(n.y - at.y) < 0.02 and _free(c) and people.zeb[people.cell(c.x, c.y)] == 0 and people.zeb[people.cell(at.x, at.z)] == 0 and open(Vector2(px, pz), c) and open(Vector2(px - fz * best, pz + fx * best), c) and open(c, Vector2(n.x, n.z)):
+		p.path[p.leg] = Vector4(c.x, at.y, c.y, 0)
+		p.from = Vector3.INF
+		p.left.clear()
+
+## A straight way over pavement that does not cut through a waiting line? The same as People.clear, with one look at each cell.
+func open(a: Vector2, b: Vector2) -> bool:
+	if walk.is_empty(): return people.clear(a, b)
+	if people.cell(a.x, a.y) < 0 or people.cell(b.x, b.y) < 0: return false
+	var n := maxi(1, ceili(a.distance_to(b) / 0.1))
+	var x := (a.x - people.gx) / people.gs
+	var z := (a.y - people.gz) / people.gs
+	var dx := (b.x - a.x) / people.gs / n
+	var dz := (b.y - a.y) / people.gs / n
+	var w := people.gw
+	for i in n + 1:
+		if walk[int(z + dz * i) * w + int(x + dx * i)] == 0: return false
+	return true
+
+## Can they walk o metres further to the right, now and for the next step or two? 0: yes, 1: only close to the cars, 2: no
+func _beside(p: People.Person, fx: float, fz: float, o: float, d: float) -> int:
+	var worst := 0
+	for far: float in [0.3, minf(d, 1.5)]:
+		var c := people.cell(p.pos.x + fx * far - fz * o, p.pos.z + fz * far + fx * o)
+		if c < 0 or people.ok[c] == 0 or lanes[c] or not p.on and people.zeb[c]: return 2
+		if swept[c] and not p.on: worst = 1
+	return worst
+
 ## Somebody wants to go mv metres towards (fx, fz); mv = 0: just stands there. Moves them aside if need be (then p.from
 ## is INF), but only where the way on to the next corner stays free, and says how far they get. Whoever is too close is pushed away a little, so that no knot of people can last.
 func step(p: People.Person, fx: float, fz: float, mv: float, dt: float, to := Vector2.INF) -> float:
 	p.fx = fx
 	p.fz = fz
+	p.veer = 0
+	if p.alone and p.dodge == 0 and p.aware_in > 0 and mv > 0:
+		p.jam = 0
+		return mv
 	var squeeze := p.jam < 0
 	if squeeze: p.jam = minf(0, p.jam + dt)
 	var stuck := false
 	var px := p.pos.x
 	var pz := p.pos.z
-	var mx := px + fx * 0.6
-	var mz := pz + fz * 0.6
-	var x0 := clampi(int((mx - 0.9) * 0.5 + WIDE / 2.0), 0, WIDE - 1)
-	var x1 := clampi(int((mx + 0.9) * 0.5 + WIDE / 2.0), 0, WIDE - 1)
-	var z0 := clampi(int((mz - 0.9) * 0.5 + WIDE / 2.0), 0, WIDE - 1)
-	var z1 := clampi(int((mz + 0.9) * 0.5 + WIDE / 2.0), 0, WIDE - 1)
+	var mx := (px + fx * 0.6 + WIDE) * 0.5
+	var mz := (pz + fz * 0.6 + WIDE) * 0.5
+	var x0 := maxi(int(mx - 0.45), 0)
+	var x1 := mini(int(mx + 0.45), WIDE - 1)
+	var z0 := maxi(int(mz - 0.45), 0)
+	var z1 := mini(int(mz + 0.45), WIDE - 1)
 	var sx := 0.0
 	var sz := 0.0
 	var side := 0.0
-	var pace := 1.0
+	var close_b := 9.0            # how far beside their line the nearest of those is
+	var pace := p.slow
 	for x in range(x0, x1 + 1):
 		for z in range(z0, z1 + 1):
 			var all = squares[x * WIDE + z]
@@ -281,7 +451,7 @@ func step(p: People.Person, fx: float, fz: float, mv: float, dt: float, to := Ve
 				var rx := q.pos.x - px
 				var rz := q.pos.z - pz
 				var r := rx * rx + rz * rz
-				if r > SEE * SEE: continue
+				if r > 2.0: continue
 				var a := rx * fx + rz * fz
 				var b := rz * fx - rx * fz          # > 0: to the right
 				if r < NEAR * NEAR:
@@ -294,24 +464,48 @@ func step(p: People.Person, fx: float, fz: float, mv: float, dt: float, to := Ve
 						var way := 1.0 if p.i < q.i else -1.0
 						sx -= fz * way * push
 						sz += fx * way * push
-				if squeeze or a < -0.1 or b > NEAR or b < -NEAR or mv == 0: continue
+				if squeeze or b > NEAR or b < -NEAR or mv == 0: continue
 				var same := q.fx * fx + q.fz * fz if q.moving else 0.0
+				if q.band and q.band == p.band and same > 0.5 and b < 0.5 and b > -0.5 and a < 0.8 and a > -0.8:
+					# too narrow for two side by side: one behind the other until there is room again
+					if q.file <= 0 and (p.file > 0 or p.band.people.find(p) > p.band.people.find(q)):
+						p.file = 5.0
+						pace = minf(pace, 0.6)
+				if a < -0.1: continue
 				if a < 0.1:
 					if same > 0.5 and p.i > q.i and r < NEAR: pace = minf(pace, 0.45)     # abreast and too close: one of them falls back
 					continue
 				if same > 0.5:       # behind them, a step away
-					if a < BEHIND + 0.3 and (a > absf(b) or p.i > q.i): pace = minf(pace, clampf(q.speed * same / p.speed + (a - BEHIND) * 1.5, 0.15, 1))
+					if a < BEHIND + 0.3 and (a > absf(b) or p.i > q.i):
+						if rx * q.fx + rz * q.fz < 0 and p.i < q.i: continue      # each in front of the other, where two ways meet: one of them goes first
+						pace = minf(pace, clampf(q.now * same / p.speed + a - CLOSE - q.now * 0.13, 0.15, 1))
+						if pace < 0.3 and a < 0.6: stuck = true
 					continue
 				# round them: to the right if they come from the front, else where it is shorter
 				var s := 1.0 if b <= 0 or same < -0.4 and b < 0.2 else -1.0
 				side += s * (1 - absf(b) / NEAR + 0.3)
+				if absf(b) < absf(close_b): close_b = b
 				if a < 0.45 and absf(b) < 0.3: stuck = true
 				pace = minf(pace, 0.85 if a > NEAR else 0.55 if absf(b) > 0.3 or a > 0.45 else 0.2)
+	var planned := 0.0
+	if p.dodge != 0:             # they have made up their mind already
+		side = 0
+		var o := clampf(p.dodge, -0.55 * p.speed * dt, 0.55 * p.speed * dt)
+		var c := people.cell(px - fz * o, pz + fx * o)
+		if c >= 0 and people.ok[c] and (p.on or not people.zeb[c]) and open(Vector2(px - fz * o, pz + fx * o), to):
+			sx -= fz * o
+			sz += fx * o
+			planned = o
+			p.dodge -= o
+			if absf(p.dodge) < 0.02: p.dodge = 0
+			if mv > 0: p.veer = atan2(o, mv) * -0.7
+		else: p.dodge = 0
 	if sx == 0 and sz == 0 and side == 0:
 		if not squeeze: p.jam = 0
 		return mv * pace
 	side = clampf(side, -1, 1) * p.speed * 0.8 * dt
-	if absf(side) > 0.01 and not _may(p, px - fz * side * 2, pz + fx * side * 2, Vector2.INF): side = -side      # no room there
+	if absf(side) > 0.01 and not _may(p, px - fz * side * 2, pz + fx * side * 2, Vector2.INF):      # no room there: to the other side, but not right into somebody they would have passed
+		side = -side if absf(close_b) < 0.15 or side * close_b < 0 and absf(close_b) < 0.3 and p.jam > 0.3 else 0.0
 	sx -= fz * side
 	sz += fx * side
 	var most := p.speed * 0.9 * dt
@@ -319,7 +513,12 @@ func step(p: People.Person, fx: float, fz: float, mv: float, dt: float, to := Ve
 	if l > most:
 		sx *= most / l
 		sz *= most / l
-	if not _may(p, px + sx, pz + sz, to):
+	if planned != 0:             # that step is on the pavement; is it still with the push of the others?
+		var c := people.cell(px + sx, pz + sz)
+		if c < 0 or not p.on and people.zeb[c] or not open(Vector2(px + sx, pz + sz), to):
+			sx = -fz * planned
+			sz = fx * planned
+	elif not _may(p, px + sx, pz + sz, to):
 		if _may(p, px + sx, pz, to): sz = 0
 		elif _may(p, px, pz + sz, to): sx = 0
 		else:
@@ -419,7 +618,7 @@ func go_round(p: People.Person) -> bool:
 				var n_ := WAYS + k * side
 				if bad[n_] == 2: break
 				var c := people.cell(line[i].x + r.x * k * side, line[i].y + r.y * k * side)
-				if c < 0 or people.ok[c] == 0 or people.zeb[c]:
+				if c < 0 or people.ok[c] == 0 or people.zeb[c] or lanes[c]:
 					for m in range(k, WAYS + 1): bad[WAYS + m * side] = 2
 					break
 				if swept[c]: bad[n_] = 1
@@ -440,7 +639,7 @@ func go_round(p: People.Person) -> bool:
 					var v := line[i] + (line[i + 1] - line[i - 1]).normalized().orthogonal() * -o
 					if i > i0 and v.distance_squared_to(Vector2(bend[-1].x, bend[-1].z)) < 0.04: continue
 					bend.append(Vector4(v.x, 0.12, v.y, 0))
-				if not people.clear(line[0], Vector2(bend[0].x, bend[0].z)) or not people.clear(Vector2(bend[-1].x, bend[-1].z), line[i1 + 1]): continue
+				if not open(line[0], Vector2(bend[0].x, bend[0].z)) or not open(Vector2(bend[-1].x, bend[-1].z), line[i1 + 1]): continue
 				var on := legs[i1 + 1]
 				bend.append(Vector4(line[i1 + 1].x, 0.12, line[i1 + 1].y, 0))
 				var many := bend.size()
@@ -462,11 +661,11 @@ var no_way := 0
 ## May they step aside to there? Not onto the road.
 func _may(p: People.Person, x: float, z: float, to: Vector2) -> bool:
 	var c := people.cell(x, z)
-	if c < 0 or people.ok[c] == 0 or not p.on and (people.zeb[c] or swept[c]): return false
-	return to == Vector2.INF or people.clear(Vector2(x, z), to)
+	if c < 0 or people.ok[c] == 0 or not p.on and (people.zeb[c] or swept[c] and not is_swept(p.pos)): return false
+	return walk[c] == 1 if to == Vector2.INF else open(Vector2(x, z), to)
 
 ## Near enough to a corner of the way to go for the next one? If all had to touch the same point, they would get in each other's way.
 func passes(p: People.Person, d: float) -> bool:
 	if d > 0.9 or p.leg + 1 >= p.path.size() or p.path[p.leg].w > 0.5: return false
 	var n := p.path[p.leg + 1]
-	return absf(n.y - p.pos.y) < 0.02 and people.clear(Vector2(p.pos.x, p.pos.z), Vector2(n.x, n.z))
+	return absf(n.y - p.pos.y) < 0.02 and open(Vector2(p.pos.x, p.pos.z), Vector2(n.x, n.z))
