@@ -159,7 +159,7 @@ const LEAST := 6.0          # seconds of green at least
 const WAVE := 5.0           # metres per second: the speed the green waves run at
 
 ## at: phase, step: 2 green, 1 yellow, 0 red for all, 3 red with yellow, t: seconds in this step, begin, end: the green of
-## each phase in the cycle, shift: when the cycle of this junction starts
+## each phase in the cycle, shift: when the cycle of this junction starts, since: when each phase had green last
 func _decide(node: String, q: Dictionary, dt: float) -> void:
 	q.t += dt
 	if q.step != 2:
@@ -173,14 +173,12 @@ func _decide(node: String, q: Dictionary, dt: float) -> void:
 	# who asks for another phase? A car is seen a moment before it gets to the line, so that it need not stop if nobody else comes.
 	var next := -1
 	var button := traffic.people_wait(node, q.at)
-	for i in range(1, q.phases):
+	for i in range(1, q.phases):      # whoever has had red for longest comes first
 		var p: int = (q.at + i) % int(q.phases)
-		if button or traffic.queue(node, p, ASK):
-			next = p
-			break
-	for i in range(1, q.phases):      # a short street that is full comes first, or the junction before it gets stuck
-		var p: int = (q.at + i) % int(q.phases)
-		if traffic.spills(node, p) and not traffic.spills(node, q.at):
+		if (button or traffic.queue(node, p, ASK)) and (next < 0 or q.since[p] < q.since[next]): next = p
+	# a short street that is full comes before them, or the junction before it gets stuck, but nobody misses a whole round for it
+	for p in int(q.phases):
+		if p != q.at and (next < 0 or p == next or clock - q.since[next] < CYCLE * 0.5) and traffic.spills(node, p) and not traffic.spills(node, q.at):
 			_change(q, p)
 			return
 	var used := traffic.queue(node, q.at, COMING if q.at == q.main else GAP)
@@ -195,6 +193,7 @@ func _decide(node: String, q: Dictionary, dt: float) -> void:
 	_change(q, next)
 
 func _change(q: Dictionary, to: int) -> void:
+	q.since[q.at] = clock
 	q.next = to
 	q.step = 1
 	q.t = 0.0
@@ -220,7 +219,7 @@ func watch(t: Traffic) -> void:
 			at += most if i == 0 else (green - most) / (n - 1)
 			q.end[p] = at
 			at += BETWEEN
-		q.merge({"at": q.main, "step": 2, "t": 0.0, "next": q.main})
+		q.merge({"at": q.main, "step": 2, "t": 0.0, "next": q.main, "since": range(n).map(func(_i): return clock)})
 	_plan_waves()
 
 ## When the cycle of each junction starts: so that as many cars as possible find green on the next light of a main road, too.

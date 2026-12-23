@@ -90,10 +90,29 @@ func _look_at_line(c: Traffic.Car, dt: float) -> void:
 		line.erase(c)
 		return
 	if c.v > 0.3: return
-	var a: Array = line.get_or_add(c, [0.0, {}, s.a + ">" + s.b])
+	var a: Array = line.get_or_add(c, [0.0, {}, s.a + ">" + s.b, 0.0])
 	var why: String = ("red, and the street behind full" if c.why == Traffic.ROOM else "red") if t.signals.on and not t.signals.open(nx.node, s.a) else ["free", "people", "clash", "room", "right of way"][c.why]
 	a[0] += dt
 	a[1][why] = snappedf(a[1].get(why, 0.0) + dt, 0.01)
+	if why != "clash": a[3] = 0.0
+	else:
+		a[3] += dt
+		if main.shot.has("where") and a[3] >= 12 and fmod(a[3], 12.0) < dt: _blocked_by(c, a[3])
+
+## Somebody has been in the way for long: who, where, and why do they stand there?
+func _blocked_by(c: Traffic.Car, sec: float) -> void:
+	var text := "blocked for %.0f s at %.0f: %s" % [sec, main.clock, _tell(c)]
+	for q in t.holds.get(t.next(c).node, []): text += "\n   in the junction: %s, for %s>%s" % [_tell(q[0]), q[1].from.a, q[1].to.b]
+	print(text)
+
+func _tell(c: Traffic.Car) -> String:
+	if c.segs.is_empty(): return "%s nowhere" % c.kind
+	var s := c.segs[c.si]
+	var ahead := ""
+	if c.lead and not c.lead.segs.is_empty():
+		var l := c.lead.segs[c.lead.si]
+		ahead = ", behind a %s v %.1f in %s>%s%s" % [c.lead.kind, c.lead.v, l.a if l.node == "" else l.from.a, l.b if l.node == "" else l.to.b, "" if l.node == "" else " over " + l.node]
+	return "%s in %s>%s%s at %.1f of %.1f v %.1f still %.0f %s held %s%s" % [c.kind, s.a if s.node == "" else s.from.a, s.b if s.node == "" else s.to.b, "" if s.node == "" else " over " + s.node, c.d, s.length, c.v, c.still, ["free", "people", "clash", "room", "yield"][c.why], c.held, ahead]
 
 func _look_at_right(c: Traffic.Car) -> void:
 	var s := c.segs[c.si]
