@@ -42,6 +42,49 @@ const EXTRA = {
 /* Sights without a fence, a queue or gates in the Godot version: people come and go as they like. */
 const OPEN_SITES = ['trevi', 'steps'];
 
+/* The map of the lamp light of a city: pour() adds a lamp, cut() sends what is not dark and tells where it lies. */
+function lampLight(P) {
+  const { send, r3 } = X;
+  const LS = 0.4, w = Math.ceil((MAP.a * 2 + 24) / LS), d = Math.ceil((MAP.b * 2 + 24) / LS), x0 = MAP.x - w * LS / 2, z0 = MAP.z - d * LS / 2, col = new THREE.Color();
+  const blank = () => new Float32Array(w * d * 3), put = (sum, i, j, p) => { const k = (j * w + i) * 3; sum[k] += col.r * p; sum[k + 1] += col.g * p; sum[k + 2] += col.b * p; };
+  const pour = (sum, x, z, size, color) => { col.set(color); const r = 3.6 + 3.1 * size, power = 0.95 * Math.min(1.25, size); for (let j = Math.max(1, Math.floor((z - r - z0) / LS)); j <= Math.min(d - 2, Math.ceil((z + r - z0) / LS)); j++) for (let i = Math.max(1, Math.floor((x - r - x0) / LS)); i <= Math.min(w - 2, Math.ceil((x + r - x0) / LS)); i++) { const a = x0 + (i + 0.5) * LS - x, b = z0 + (j + 0.5) * LS - z, q = 1 - (a * a + b * b) / (r * r); if (q > 0) put(sum, i, j, q * q * power); } };
+  const halo = ([x, y, z, c, size]) => { col.set(c); return [x, y, z, col.r, col.g, col.b, 3.4 * size].map(r3); };
+  const cut = async (sum, name) => { let i0 = w, i1 = 0, j0 = d, j1 = 0; for (let j = 0; j < d; j++) for (let k = 0; k < w; k++) if (sum[(j * w + k) * 3]) { i0 = Math.min(i0, k); i1 = Math.max(i1, k); j0 = Math.min(j0, j); j1 = Math.max(j1, j); } if (i1 < i0) { i0 = j0 = 0; i1 = j1 = 0; } const pw = i1 - i0 + 1, ph = j1 - j0 + 1, out = new Float32Array(pw * ph * 3); for (let j = 0; j < ph; j++) out.set(sum.subarray(((j + j0) * w + i0) * 3, ((j + j0) * w + i0 + pw) * 3), j * pw * 3); await send(`tools/raw/${P}/${name}.f32`, out); return [i0, j0, pw, ph]; };
+  return { LS, w, d, x0, z0, col, blank, put, pour, halo, cut };
+}
+
+/* The light of one attraction at one look: its floodlights, lamps and flames. */
+async function lightSight(P, l, q, st) {
+  const { LS, w, d, x0, z0, col, blank, put, pour, halo, cut } = lampLight(P), sum = blank(), R = Math.hypot(l.w, l.d) / 2 + 4, c = Math.cos(l.ry), s = Math.sin(l.ry), power = 0.12 + 0.035 * q, list = [...st.glows, ...st.flames.map(([x, y, z]) => [x, y + 0.4, z, '#ff9a3c', 1])]; col.set(l.glow);
+  for (let j = Math.floor((l.z - R - z0) / LS); j < (l.z + R - z0) / LS; j++) for (let k = Math.floor((l.x - R - x0) / LS); k < (l.x + R - x0) / LS; k++) { if (j < 0 || k < 0 || j >= d || k >= w) continue; const a = x0 + (k + 0.5) * LS - l.x, b = z0 + (j + 0.5) * LS - l.z, u = Math.max(0, Math.abs(c * a - s * b) - l.w / 2 + 3), v = Math.max(0, Math.abs(s * a + c * b) - l.d / 2 + 3), e = 1 - Math.hypot(u, v) / 7; if (e > 0) put(sum, k, j, e * e * (3 - 2 * e) * power); }
+  for (const e of list) pour(sum, e[0], e[2], e[4], e[3]); Object.assign(st, { patch: await cut(sum, `lamps_${l.id}_${q}`), halos: list.map(halo) });
+}
+
+/* One attraction at one look: its mesh, with the border unless it is open to all, and what the game has to know about it. */
+async function exportLook(P, l, q) {
+  const { r3, mesh } = X, M = (n) => `${P}/${n}`, round = (a) => a.map((p) => p.map(r3));
+  const m = view.model(l, q), b = q && !OPEN_SITES.includes(l.id) ? view.border(l, q) : null, w = (a) => { const [x, z] = toWorld(l, a[0], a[2]); return [x, a[1], z, ...a.slice(3)]; }; await mesh(M(`${l.id}_${q}`), [[m.geo, null], ...(b ? [[b.geo, null]] : [])]);
+  if (l.dark && q) { SHUT.on = true; const k = new Kit(100 + q), o = { jets: [], flames: [], spin: [], move: [], h: 5 }; k.inner = q > 1 ? -0.06 : 0; l.build(k, q, o); SHUT.on = false; await mesh(M(`${l.id}_${q}_dark`), [[k.geometry(), null], ...(b ? [[b.geo, null]] : [])]); }
+  const st = { h: m.out.h, jets: m.out.jets.map(w), flames: m.out.flames.map(w), spin: [], glows: [...m.glows, ...(b ? b.glows : [])].map(w) };
+  for (let i = 0; i < m.out.spin.length; i++) { const sp = m.out.spin[i], k = new Kit(3); sp.fn(k); await mesh(M(`${l.id}_${q}_spin${i}`), [[k.geometry(), null]]); st.spin.push({ x: sp.x, y: sp.y, z: sp.z, ry: sp.ry, speed: sp.speed }); }
+  if (m.out.move.length) st.move = [];
+  for (let i = 0; i < m.out.move.length; i++) { const v = m.out.move[i], k = new Kit(3); v.fn(k); await mesh(M(`${l.id}_${q}_move${i}`), [[k.geometry(), null]]); st.move.push({ mode: v.mode, n: v.n, sec: v.sec, off: v.off || 0, pts: round(v.pts) }); }
+  if (m.out.chariots) st.chariots = m.out.chariots; if (m.out.fighters) st.fighters = true;
+  return st;
+}
+
+/* Only the looks of the attractions, after a change to how they are built that leaves the ways of the people alone:
+   models, pictures and light. Then tools/sights.py puts the numbers into data/<city>.json and `_b.gd -- sights <city>` makes the models. */
+async function exportSights(ids) {
+  const P = CITY.id, D = {};
+  for (const l of LANDMARKS) {
+    if (ids && !ids.includes(l.id)) continue; D[l.id] = [];
+    for (let q = 0; q <= 5; q++) { const st = await exportLook(P, l, q); if (q) { await lightSight(P, l, q, st); await exportPicture(P, l, q); } delete st.glows; D[l.id].push(st); }
+  }
+  await X.send(`tools/raw/${P}/sights.json`, JSON.stringify(D)); return Object.keys(D);
+}
+async function exportPicture(P, l, q) { UI.makeThumb(l, q); const b = await (await fetch(UI.thumbs[l.id + q])).blob(); await X.send(`icons/${P}_${l.id}_${q}.png`, b); }
+
 async function exportCity(to) {
   Game.save = () => {};   // never touch the save of the page
   if (to && to !== CITY.id) {   // switch to that city at once (no flight over the globe), even if the save has not opened it yet
@@ -104,19 +147,13 @@ async function exportCity(to) {
   for (const l of LANDMARKS) {
     const s = D.sites[l.id] = {}; for (const k in l) if (typeof l[k] !== 'function') s[k] = l[k]; s.full = true; s.stages = []; s.lookAt = toWorld(l, ...l.look);
     for (let q = 0; q <= 5; q++) {
-      const m = view.model(l, q), b = q && !OPEN_SITES.includes(l.id) ? view.border(l, q) : null, w = (a) => { const [x, z] = toWorld(l, a[0], a[2]); return [x, a[1], z, ...a.slice(3)]; }; await mesh(M(`${l.id}_${q}`), [[m.geo, null], ...(b ? [[b.geo, null]] : [])]);
-      if (l.dark && q) { SHUT.on = true; const k = new Kit(100 + q), o = { jets: [], flames: [], spin: [], move: [], h: 5 }; k.inner = q > 1 ? -0.06 : 0; l.build(k, q, o); SHUT.on = false; await mesh(M(`${l.id}_${q}_dark`), [[k.geometry(), null], ...(b ? [[b.geo, null]] : [])]); }
-      const st = { h: m.out.h, jets: m.out.jets.map(w), flames: m.out.flames.map(w), spin: [], glows: [...m.glows, ...(b ? b.glows : [])].map(w) }; s.stages.push(st);
-      for (let i = 0; i < m.out.spin.length; i++) { const sp = m.out.spin[i], k = new Kit(3); sp.fn(k); await mesh(M(`${l.id}_${q}_spin${i}`), [[k.geometry(), null]]); st.spin.push({ x: sp.x, y: sp.y, z: sp.z, ry: sp.ry, speed: sp.speed }); }
-      if (m.out.move.length) st.move = [];
-      for (let i = 0; i < m.out.move.length; i++) { const v = m.out.move[i], k = new Kit(3); v.fn(k); await mesh(M(`${l.id}_${q}_move${i}`), [[k.geometry(), null]]); st.move.push({ mode: v.mode, n: v.n, sec: v.sec, off: v.off || 0, pts: round(v.pts) }); }
-      if (m.out.chariots) st.chariots = m.out.chariots; if (m.out.fighters) st.fighters = true; if (!q) continue;
+      const st = await exportLook(P, l, q); s.stages.push(st); if (!q) continue;
       const Q = paths.site(l, q); st.spots = Q.spots.map((o) => Q.place(o).map(r3)); st.enter = Q.spots.map((o) => round(Q.enter(o))); st.leave = Q.spots.map((o) => round(Q.leave(o, 0))); st.exit = [Q.exits[0].x, Q.exits[0].z];
     }
     if (view.sites[l.id].shut) await mesh(M(l.id + '_closed'), [[view.sites[l.id].shut.geometry, null]]);
     const h = PP.places[l.id]; Object.assign(s, { head: [h.gx, h.gz], dir: [h.dx, h.dz] });
     /* the queue and all the ways between the places are worked out by tools/queues.py and tools/routes.gd */
-    view.select(l); const rim = kids[0].children.at(-1); await mesh(M(l.id + '_frame'), [[rim.geometry, null]]); for (let q = 1; q <= 5; q++) { UI.makeThumb(l, q); const b = await (await fetch(UI.thumbs[l.id + q])).blob(); await send(`icons/${P}_${l.id}_${q}.png`, b); }
+    view.select(l); const rim = kids[0].children.at(-1); await mesh(M(l.id + '_frame'), [[rim.geometry, null]]); for (let q = 1; q <= 5; q++) { await exportPicture(P, l, q); }
   }
   view.select(null); D.entrances = ENTRANCES;
   /* where people come into town, one spot for each side of the street, and the doors of the houses the locals come out of */
@@ -130,18 +167,10 @@ async function exportCity(to) {
   for (const [a, b] of dirs) if (Streets.deg[b] > 2) for (const [c, d] of dirs) if (c === b && d !== a) { const t = T.turn(a, b, d); turns.push(t); add(t, { node: b, from: id.get(t.from), to: id.get(t.to), bend: r3(t.bend) }); }
   for (const t of turns) all[id.get(t)].clash = turns.filter((u) => u !== t && u.node === t.node && u.from !== t.from && t.pts.some((p) => u.pts.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.75))).map((u) => id.get(u)); D.traffic = { paths: all, deg: Streets.deg, zebras: W.zebras.length, counts: CITY.traffic };
   /* ---- light of the lamps: the town, the cafes and one patch per attraction and look, as in night.js ---- */
-  const LS = 0.4, w = Math.ceil((MAP.a * 2 + 24) / LS), d = Math.ceil((MAP.b * 2 + 24) / LS), x0 = MAP.x - w * LS / 2, z0 = MAP.z - d * LS / 2, col = new THREE.Color(); D.lamps = { w, h: d, x0, z0, S: LS };
-  const blank = () => new Float32Array(w * d * 3), put = (sum, i, j, p) => { const k = (j * w + i) * 3; sum[k] += col.r * p; sum[k + 1] += col.g * p; sum[k + 2] += col.b * p; };
-  const pour = (sum, x, z, size, color) => { col.set(color); const r = 3.6 + 3.1 * size, power = 0.95 * Math.min(1.25, size); for (let j = Math.max(1, Math.floor((z - r - z0) / LS)); j <= Math.min(d - 2, Math.ceil((z + r - z0) / LS)); j++) for (let i = Math.max(1, Math.floor((x - r - x0) / LS)); i <= Math.min(w - 2, Math.ceil((x + r - x0) / LS)); i++) { const a = x0 + (i + 0.5) * LS - x, b = z0 + (j + 0.5) * LS - z, q = 1 - (a * a + b * b) / (r * r); if (q > 0) put(sum, i, j, q * q * power); } };
-  const halo = ([x, y, z, c, size]) => { col.set(c); return [x, y, z, col.r, col.g, col.b, 3.4 * size].map(r3); };
-  const cut = async (sum, name) => { let i0 = w, i1 = 0, j0 = d, j1 = 0; for (let j = 0; j < d; j++) for (let k = 0; k < w; k++) if (sum[(j * w + k) * 3]) { i0 = Math.min(i0, k); i1 = Math.max(i1, k); j0 = Math.min(j0, j); j1 = Math.max(j1, j); } if (i1 < i0) { i0 = j0 = 0; i1 = j1 = 0; } const pw = i1 - i0 + 1, ph = j1 - j0 + 1, out = new Float32Array(pw * ph * 3); for (let j = 0; j < ph; j++) out.set(sum.subarray(((j + j0) * w + i0) * 3, ((j + j0) * w + i0 + pw) * 3), j * pw * 3); await send(`tools/raw/${P}/${name}.f32`, out); return [i0, j0, pw, ph]; };
+  const { LS, w, d, x0, z0, blank, pour, halo, cut } = lampLight(P); D.lamps = { w, h: d, x0, z0, S: LS };
   const town = [...W.glows, ...posts.map((p) => [p.q.x + p.n[0] * 3.6, 2.6, p.q.z + p.n[1] * 3.6, SERVICE_LOOK[p.id].glow, 1.15])], base = blank(); for (const q of town) pour(base, q[0], q[2], q[4], q[3]); await send(`tools/raw/${P}/lamps.f32`, base); D.halos = town.map(halo);
   const cafe = blank(); for (const q of W.cafeGlows) pour(cafe, q[0], q[2], q[4], q[3]); D.cafes = { patch: await cut(cafe, 'lamps_cafes'), halos: W.cafeGlows.map(halo) };
-  for (const l of LANDMARKS) for (let q = 1; q <= 5; q++) {
-    const st = D.sites[l.id].stages[q], sum = blank(), R = Math.hypot(l.w, l.d) / 2 + 4, c = Math.cos(l.ry), s = Math.sin(l.ry), power = 0.12 + 0.035 * q, list = [...st.glows, ...st.flames.map(([x, y, z]) => [x, y + 0.4, z, '#ff9a3c', 1])]; col.set(l.glow);
-    for (let j = Math.floor((l.z - R - z0) / LS); j < (l.z + R - z0) / LS; j++) for (let k = Math.floor((l.x - R - x0) / LS); k < (l.x + R - x0) / LS; k++) { if (j < 0 || k < 0 || j >= d || k >= w) continue; const a = x0 + (k + 0.5) * LS - l.x, b = z0 + (j + 0.5) * LS - l.z, u = Math.max(0, Math.abs(c * a - s * b) - l.w / 2 + 3), v = Math.max(0, Math.abs(s * a + c * b) - l.d / 2 + 3), e = 1 - Math.hypot(u, v) / 7; if (e > 0) put(sum, k, j, e * e * (3 - 2 * e) * power); }
-    for (const e of list) pour(sum, e[0], e[2], e[4], e[3]); Object.assign(st, { patch: await cut(sum, `lamps_${l.id}_${q}`), halos: list.map(halo) });
-  }
+  for (const l of LANDMARKS) for (let q = 1; q <= 5; q++) await lightSight(P, l, q, D.sites[l.id].stages[q]);
   for (const t of D.transit || []) for (let q = 0; q < t.looks.length; q++) { const g = t.looks[q], sum = blank(); for (const e of g) pour(sum, e[0], e[2], e[4], e[3]); t.looks[q] = { patch: await cut(sum, `lamps_${t.id}_${q}`), halos: g.map(halo) }; }
   for (const i in D.sites) for (const st of D.sites[i].stages) delete st.glows;
   /* ---- the city itself: names, words, projects and goals ---- */
