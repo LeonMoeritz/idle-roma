@@ -527,7 +527,7 @@ func _right_of_way(c: Car, t: Way) -> Car:
 ## A roundabout must never fill up, or nobody could leave it: where cars do not look for room behind the junctions, it only takes so many.
 func _is_full(q: Dictionary, n: int) -> bool:
 	if n < q.cars: return false
-	return not smart      # there (test city) whoever finds a gap and room for their car goes in, as § 8 says
+	return not smart or n >= q.cars + 3      # there (test city) whoever finds a gap goes in, as § 8 says, until there is hardly room to move
 
 func _in_circle(i: int) -> int:
 	var n := 0
@@ -1023,7 +1023,10 @@ func may_enter(c: Car, t: Way) -> bool:
 				if o.d - o.half < size and o.v < 2: return _no(c, ROOM, o)
 			if not t.from.ring and _is_full(circles[t.to.circle], _in_circle(t.to.circle)): return _no(c, WAIT)
 	elif short:
-		if (coming or t.to.cars.any(func(o): return not _moves_on(o, t.to))) and not _drains(t.to, h, 0.9): return _no(c, ROOM, coming if coming else _last(t.to))
+		# (§ 11.1: with room for one car only, the one in front must be sure to leave it, or both junctions block each other)
+		if smart:
+			if coming and not _gone_soon(coming, t.to) or t.to.cars.any(func(o): return not _gone_soon(o, t.to)): return _no(c, ROOM, coming if coming else _last(t.to))
+		elif coming or not t.to.cars.is_empty(): return _no(c, ROOM, coming if coming else _last(t.to))
 	elif not c.push:
 		for o in t.to.cars: if not _moves_on(o, t.to): need += o.half * 2 + 0.9
 		if need > t.to.length + 0.9 and not _drains(t.to, h, t.to.length + 0.9 - need): return _no(c, ROOM, coming if coming else _last(t.to))
@@ -1476,6 +1479,8 @@ func _drive(c: Car, t: float, dt: float) -> void:
 				hold = there or _asked(z) and (near > brake + 0.3 or c.v < 0.4)
 				# nobody drives onto it who might have to stop on it in a jam (§ 26, 2)
 				if q.node == "" and c.lead != null and c.lead.v < (3.5 if z.ask else 2.5) and gap + c.lead.v * c.lead.v / 10 < near + 2.7 + c.half * 2: jam = true
+				# (the same at the end of a turn, if there is room to wait in front of it)
+				if q.node != "" and near > 0.1 and c.lead != null and c.lead.v < 1.0 and gap < near + 2.1 + c.half * 2 and _can_wait(c, q, k): jam = true
 				# nor who does not fit in between it and the next junction, unless that one is free for them
 				if not jam and not hold and vmax > 0.3 and q.node == "" and near < 1 + c.v * c.v / 6: jam = not _fits_behind(c, n, k)
 			if hold or jam:

@@ -16,6 +16,7 @@ var freed := {}              # car -> when its lane became free
 var starts := []             # n-th car of a queue -> seconds after green
 var greens := {}             # lane -> [when it turned green, the queue]
 var lit := {"green": 0, "yellow": 0, "yellow, could have stopped": 0, "red": 0}
+var nose := {}               # car -> what its light showed when its front passed the line
 var was := {}                # car -> [v, way]
 var ambers := {}             # lane -> when it turned yellow
 var fast := {}               # car -> metres to the line and speed when its light turned yellow
@@ -49,7 +50,14 @@ func _init(m: Main) -> void:
 
 func step(dt: float) -> void:
 	var now := main.clock
-	if t.signals.on: _look_at_lights(now)
+	if t.signals.on:
+		_look_at_lights(now)
+		for c in t.cars:
+			if c.segs.is_empty() or c.segs[c.si].node != "": continue
+			var s := c.segs[c.si]
+			var x := t.next(c)
+			if x == null or not t.signals.spots.has(x.node) or s.length - c.d - c.half > -0.25: nose.erase(c)      # (whoever waits stands right at the line)
+			elif not nose.has(c): nose[c] = t.signals.state(x.node, t.signals.spots[x.node].from.get(s.a, 0))
 	_look_at_people(dt)
 	for c in t.cars:
 		if c.segs.is_empty() or c.gone > 0 or c.pos == Vector2.INF or c.errand or not c.on or c.racers:
@@ -89,20 +97,28 @@ func _look_at_line(c: Traffic.Car, dt: float) -> void:
 		if line.has(c): waits.append(line[c])
 		line.erase(c)
 		return
-	if c.v > 0.3: return
-	var a: Array = line.get_or_add(c, [0.0, {}, s.a + ">" + s.b, 0.0])
+	if c.v > 0.3 or s.cars.any(func(o): return o.d > c.d): return      # (behind a short vespa one is close to the line, too, but not the first)
+	var a: Array = line.get_or_add(c, [0.0, {}, s.a + ">" + s.b, 0.0, ""])
 	var why: String = ("red, and the street behind full" if c.why == Traffic.ROOM else "red") if t.signals.on and not t.signals.open(nx.node, s.a) else ["free", "people", "clash", "room", "right of way"][c.why]
 	a[0] += dt
 	a[1][why] = snappedf(a[1].get(why, 0.0) + dt, 0.01)
-	if why != "clash": a[3] = 0.0
-	else:
+	if why != a[4]:
+		a[3] = 0.0
+		a[4] = why
+	if why in ["clash", "free"]:
 		a[3] += dt
-		if main.shot.has("where") and a[3] >= 12 and fmod(a[3], 12.0) < dt: _blocked_by(c, a[3])
+		if main.shot.has("where") and (a[3] >= 12 and fmod(a[3], 12.0) < dt or why == "free" and a[3] >= 4 and a[3] - dt < 4): _blocked_by(c, a[3])
 
 ## Somebody has been in the way for long: who, where, and why do they stand there?
 func _blocked_by(c: Traffic.Car, sec: float) -> void:
 	var text := "blocked for %.0f s at %.0f: %s" % [sec, main.clock, _tell(c)]
 	for q in t.holds.get(t.next(c).node, []): text += "\n   in the junction: %s, for %s>%s" % [_tell(q[0]), q[1].from.a, q[1].to.b]
+	var gap := c.lead
+	var g := t.gap_ahead(c)      # (sets the car in front anew)
+	c.lead = gap
+	text += "\n   room ahead %.2f, moves off since %.2f" % [g, c.wakes]
+	var z := _crossing(c)
+	if not z.is_empty(): text += ", crossing %d %.1f m ahead: on it %s, asked %s, a gap for cars %.1f, in the way %s" % [z[3], z[1], z[0].busy, t._asked(z[0]), z[0].turn, t._in_way(z[0], z[2], c, z[1])]
 	print(text)
 
 func _tell(c: Traffic.Car) -> String:
@@ -254,8 +270,7 @@ func _look_at_lights(now: float) -> void:
 
 func _enters(c: Traffic.Car, s: Traffic.Way) -> void:
 	var st := t.signals.state(s.node, t.signals.spots[s.node].from.get(s.from.a, 0))
-	# (the middle of the car is on the line now: its front has been over it for a moment)
-	var ago: float = main.clock - ambers.get(s.from, main.clock)
+	if st != 2: st = nose.get(c, st)
 	if st == 2: lit.green += 1
 	elif st == 1:
 		lit.yellow += 1

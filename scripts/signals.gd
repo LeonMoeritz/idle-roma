@@ -147,7 +147,7 @@ func show_all(yes: bool) -> void:
 # they do not use goes back to the main road. Nobody waits for nothing: when no more cars come, green ends as soon as somebody
 # else asks for it, whatever time it is in the cycle. In between come yellow, red for all until the junction is clear, and red with
 # yellow. Everything in this little world moves about twice as fast as in a real one, and so the times are half as long.
-const CYCLE := 36.0
+const CYCLE := 28.0
 const COMING := 5.0         # green on the main road goes on while a car gets to the line in so many seconds, so that a platoon stays together,
 const GAP := 2.0            # and in the other streets in so many
 const ASK := 3.0            # a red light notices a car so many seconds before it gets there
@@ -155,7 +155,7 @@ const AMBER := 2.0          # yellow
 const CLEAR := 0.8          # red for all: a moment later people have green; with yellow and READY long enough for whoever has just set foot on the crossing
 const READY := 0.5          # red with yellow. People have green already, so that who turns sees them on the road
 const BETWEEN := AMBER + CLEAR + READY
-const LEAST := 6.0          # seconds of green at least
+const LEAST := 5.0          # seconds of green at least
 const WAVE := 5.0           # metres per second: the speed the green waves run at
 
 ## at: phase, step: 2 green, 1 yellow, 0 red for all, 3 red with yellow, t: seconds in this step, begin, end: the green of
@@ -299,7 +299,7 @@ func couple(a: String, b: String) -> void:
 ## Yellow after green: whoever stands in the junction may clear it.
 func clearing(node: String, from: String) -> bool:
 	if not on or not spots.has(node) or state(node, spots[node].from.get(from, 0)) != 1: return false
-	return not spots[node].has("at") or spots[node].t < AMBER - 1.0      # in time to be over the line before it is red
+	return not spots[node].has("at") or spots[node].t < AMBER - 0.4      # in time for its front to be over the line before it is red
 
 ## Do people have to wait here because the cars of this street have green, or are about to?
 func cars_first(crossing: int) -> bool:
