@@ -239,7 +239,7 @@ func _trouble(dt: float) -> void:
 	if puff > 0 or CityService.job.is_empty(): return
 	puff = 0.35
 	var h: Dictionary = Game.site(CityService.job.site)
-	var k := Game.files()
+	var k := Game.city
 	var at := Vector3(h.x, 1.2, h.z)
 	if state == "work":
 		at = crew.position + Vector3(0, 1.2, 0)

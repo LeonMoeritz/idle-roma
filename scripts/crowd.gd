@@ -1,12 +1,13 @@
 class_name Crowd extends RefCounted
-## People who mind each other (test city): whoever has to wait at a crossing takes a place of their own beside or behind the
+## People who mind each other: whoever has to wait at a crossing takes a place of their own beside or behind the
 ## others, whoever walks goes round those in the way or behind them, and those who come towards each other both keep right.
 ## It only looks at who is within a step or two: everybody is noted in a square of two metres.
 
 const NEAR := 0.62            # metres from middle to middle: closer than that, two people would touch
 const BEHIND := 0.9           # that much room to whoever walks in front ...
 const CLOSE := 0.55           # ... and when they hardly move
-const CARE := 150.0           # people further from the camera are too small for anybody to see whether they touch
+const RAILS := 2.6            # so far from the middle of a railway track the trains go past
+const CARE := 110.0           # people further from the camera are too small for anybody to see whether they touch
 const FAR := 7.0              # so far ahead they look for people who stand in the way: one way round all of them
 const STEP := 0.15            # they look for room beside their way in such steps ...
 const WAYS := 16              # ... and so many of them to either side
@@ -73,6 +74,12 @@ func plan(ways: Array) -> void:
 					var c := z * people.gw + x
 					var tight := Vector2(people.gx + (x + 0.5) * people.gs, people.gz + (z + 0.5) * people.gs).distance_squared_to(at) < 0.72
 					swept[c] = 2 if tight or swept[c] == 2 else 1
+	# nobody waits on the rails
+	for d: Dictionary in Game.data.transit:
+		if not d.has("line"): continue
+		for z0: float in d.line.cross:
+			for x in range(maxi(0, int((d.line.x - RAILS - people.gx) / people.gs)), mini(people.gw, int((d.line.x + RAILS - people.gx) / people.gs) + 1)):
+				for z in range(maxi(0, int((z0 - 9.0 - people.gz) / people.gs)), mini(people.gh, int((z0 + 9.0 - people.gz) / people.gs) + 1)): swept[z * people.gw + x] = maxi(1, swept[z * people.gw + x])
 	for i in Game.data.crossings.size():
 		var q: Dictionary = Game.data.crossings[i]
 		for side: float in [1, -1]:
@@ -222,7 +229,7 @@ func _cross(p: People.Person, e: End) -> void:
 	for part: float in [1.0, 0.5, 0.0]:
 		var a := e.mid + e.out * (e.half + 0.1) + e.along * x * part
 		var b := e.mid - e.out * (e.half + 0.3) + e.along * x * part
-		if not (people.clear(at, a) and people.clear(a, b) and people.clear(b, on)): continue
+		if not (people.clear(at, a) and people.clear(a, b) and open(b, on)): continue
 		var pts := PackedVector4Array([Vector4(a.x, 0.12, a.y, 0), Vector4(b.x, 0.12, b.y, 0)])
 		pts.append_array(p.path.slice(k))
 		if p.sway < People.STRAIGHT: p.sway = maxi(p.sway - k, 0) + 2
@@ -238,11 +245,11 @@ func _rejoin(p: People.Person, e: End) -> void:
 	if p.leg >= p.path.size(): return
 	var at := Vector2(p.pos.x, p.pos.z)
 	var on := Vector2(p.path[p.leg].x, p.path[p.leg].z)
-	if people.clear(at, on): return
+	if open(at, on): return
 	for out_: float in [0.1, 0.6]:
 		for x: float in [0.0, 0.5, -0.5]:
 			var a := e.mid + e.out * (e.half + out_) + e.along * x
-			if not people.clear(at, a) or not people.clear(a, on): continue
+			if not people.clear(at, a) or not open(a, on): continue
 			p.path = PackedVector4Array([Vector4(a.x, 0.12, a.y, 0)]) + p.path.slice(p.leg)
 			if p.sway < People.STRAIGHT: p.sway = maxi(p.sway - p.leg, 0) + 1
 			p.leg = 0
@@ -529,6 +536,13 @@ func step(p: People.Person, fx: float, fz: float, mv: float, dt: float, to := Ve
 		else:
 			sx = 0
 			sz = 0
+	if p.on:                     # nobody is pushed back onto a lane they have left: drivers have seen them go
+		var e := ends[p.on * 2 - 2]
+		var out := e.out if (Vector2(px, pz) - e.mid).dot(e.out) > 0 else -e.out
+		var back_ := out.x * sx + out.y * sz
+		if back_ < 0 and out.x * fx + out.y * fz > 0:
+			sx -= out.x * back_
+			sz -= out.y * back_
 	if absf(sx) + absf(sz) > 0.004:
 		p.pos.x += sx
 		p.pos.z += sz

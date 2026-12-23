@@ -5,7 +5,7 @@
 # then: python tools/queues.py join <city> [city ...]
 # which adds to data/<city>.json: "ways" ("from>to" -> two or three lines of x, z, x, z, ...) and "errands" (the same, a list);
 # the walks of the famous guest in "vip" are led round the waiting lines.
-# With test:<city> it finds the ways by the crossings of the test city and adds them to data/<city>_test.json, see tools/crossings.py.
+# With streets:<city> it finds the ways by the crossings of tools/crossings.py and adds them to data/<city>_streets.json, see tools/crossings.py.
 # Names: g:<gate> t:<sight>, where people join its line, x:<sight>, its way out, s:<stop>
 extends SceneTree
 
@@ -76,7 +76,7 @@ func lay(sd: int) -> void:
 
 func _init() -> void:
 	for city in OS.get_cmdline_user_args():
-		if city.begins_with("test:"): _test_city(city.substr(5))
+		if city.begins_with("streets:"): _streets(city.substr(8))
 		else: _city(city)
 	quit()
 
@@ -168,11 +168,11 @@ func _cuts(a: Vector2, b: Vector2, sites: Dictionary) -> bool:
 
 func v(a: Array) -> Vector2: return Vector2(a[0], a[1])
 
-# ---- the test city ----
-## Its crossings are planned by tools/crossings.py, which writes data/<city>_test.json. Here people learn their new ways.
-func _test_city(city: String) -> void:
+# ---- the ways by the new crossings ----
+## Its crossings are planned by tools/crossings.py, which writes data/<city>_streets.json. Here people learn their new ways.
+func _streets(city: String) -> void:
 	var D: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % city))
-	var file := "res://data/%s_test.json" % city
+	var file := "res://data/%s_streets.json" % city
 	var T: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
 	W = int(D.grid.W); H = int(D.grid.H); S = D.grid.S; X0 = D.grid.X0; Z0 = D.grid.Z0
 	ok = FileAccess.get_file_as_bytes("res://data/%s_walk.bin" % city).slice(0, W * H)

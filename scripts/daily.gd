@@ -1,10 +1,9 @@
 class_name Daily extends RefCounted
-## The course of a day in the test city: who is in the streets at what hour. By day it is as full as ever; at night it is quiet.
-## Whoever wants the full load round the clock switches it on in the panel of the test city (Game.w.rush).
+## The course of a day: who is in the streets at what hour. By day it is full; at night it is quiet. How many tourists come is
+## up to Game.busy(). Whoever wants it busy round the clock switches that on on the developer page (Game.stress.rush).
 ## Every curve has one value an hour, beginning at midnight; in between it goes straight from one to the next.
 
 const CARS := [0.16, 0.12, 0.1, 0.1, 0.14, 0.35, 0.75, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.8, 0.6, 0.42, 0.26]             # share of all cars
-const TOURISTS := [0.04, 0.03, 0.03, 0.04, 0.07, 0.12, 0.3, 0.6, 0.9, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.85, 0.65, 0.42, 0.22, 0.08]     # who is there takes two or three hours to leave
 const LOCALS := [0.1, 0.06, 0.05, 0.05, 0.08, 0.25, 0.7, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.95, 0.8, 0.5, 0.22]
 const MEALS := [0.12, 0, 0, 0, 0, 0, 0.1, 0.4, 0.5, 0.35, 0.3, 0.5, 0.95, 1, 0.75, 0.45, 0.4, 0.45, 0.6, 0.95, 1, 0.95, 0.7, 0.35]   # share of the cafe chairs that are taken
 const TO_WORK := [0, 0, 0, 0, 0, 0.6, 0.8, 0.8, 0.6, 0.25, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]      # share of the locals who come into town in the morning ...
@@ -14,7 +13,7 @@ const DELIVERY := [0, 0, 0, 0, 0.5, 0.9, 1, 1, 0.9, 0.6, 0.3, 0, 0, 0, 0, 0, 0, 
 const VANS := ["van", "ape"]
 const CARTS := [9.0, 22.5]                 # when they sell ice cream
 
-static func on() -> bool: return Game.testing() and not Game.w.get("rush", false)
+static func on() -> bool: return not Game.stress.rush
 
 static func at(curve: Array, h := Game.hour()) -> float:
 	var i := int(h)
@@ -22,9 +21,6 @@ static func at(curve: Array, h := Game.hour()) -> float:
 
 ## The share of them that is out and about now
 static func share(curve: Array) -> float: return at(curve) if on() else 1.0
-
-## The share of the tourists who still make plans. It takes them three hours or more to get out of town, so in the evening they think ahead.
-static func stay() -> float: return minf(at(TOURISTS), at(TOURISTS, fmod(Game.hour() + 3.0, 24))) if on() else 1.0
 
 ## May a car of this kind set off now? In the morning the streets belong to those who bring the goods.
 static func goes(kind: String) -> bool:

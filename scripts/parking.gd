@@ -35,6 +35,7 @@ var q := {}                            # measures of the ramp in the frame of th
 var inv: Transform3D
 var up := Track.new()
 var down := Track.new()
+var strip := {}                        # cells of the pavement a car sweeps over in the bend between the ramp and the street: 1, or 2 at its edge
 var guests: Array[Guest] = []
 var rounds: Array = []
 var came := 0
@@ -54,6 +55,8 @@ func setup() -> void:
 	for i in range(down.cum.size() - 1, -1, -1): back.append(total - down.cum[i])
 	down.cum = back
 	down.gate = total - down.gate
+	_sweep(up)
+	_sweep(down)
 	var kinds := ["berlina", "cinque", "van"].filter(func(k): return Game.data.cars.has(k))
 	for i in FLEET[-1]:
 		var g := Guest.new()
@@ -100,6 +103,20 @@ func _lay(w: Track, tr: Transform3D, side: float, along: float) -> void:
 		var p := a.bezier_interpolate(b, c, E, t)
 		w.add(Vector3(p.x, lerpf(0.12, 0.125, minf(1, t * 3)), p.y))
 
+func _sweep(w: Track) -> void:
+	var from := 0.0
+	while from < w.cum[-1]:
+		var p := w.at(from)
+		from += 0.25
+		if p.y < 0.1: continue
+		for x in range(-6, 7):
+			for z in range(-6, 7):
+				var off := Vector2(x, z) * 0.25
+				var c := people.cell(p.x + off.x, p.z + off.y)
+				if off.length() > 1.4 or c < 0 or people.ok[c] == 0 or people.zeb[c]: continue
+				strip[c] = 1 if off.length() < 1.15 else mini(2, strip.get(c, 2))
+				if people.crowd: people.crowd.swept[c] = maxi(1, people.crowd.swept[c])      # nobody waits there for anything
+
 func _below(g: Guest, rest: float) -> void:
 	traffic.let_out(g.c)
 	g.state = "below"
@@ -111,6 +128,8 @@ func _below(g: Guest, rest: float) -> void:
 
 ## Is this spot on the drive across the pavement?
 func _on_drive(x: float, z: float, pad := 0.0) -> bool:
+	var on: int = strip.get(people.cell(x, z), 0)
+	if on == 1 or on == 2 and pad > 0: return true
 	var p := inv * Vector3(x, 0, z)
 	return absf(p.x - q.ramp) < q.half + 1.2 + pad and p.z > q.d / 2 - 0.4 - pad and p.z < q.d / 2 + 2.3
 

@@ -20,7 +20,6 @@ func read_args() -> void:
 	seed(int(shot.get("seed", "7")))
 	Game.away = 0
 	Game.day = float(shot.get("hour", "12")) * 30
-	if Game.testing(): Game.tourism.begin()      # as many tourists as belong to this hour
 	main.preview = int(shot.get("look", "0"))
 	main.mood.force = float(shot.get("snow", "0"))
 	Game.year = float(shot.get("season", "1")) + 0.5
@@ -56,6 +55,7 @@ func read_args() -> void:
 		CityService.happen(shot.call)
 		if shot.has("send"): CityService.choose(shot.send)
 	if shot.has("tab"): main.ui.tab = shot.tab      # which page of Build: projects, transit or policies
+	Game.tourism.begin()      # as many tourists as belong to this hour and these sights
 	for k in main.camera.now:
 		if shot.has(k): main.camera.aim[k] = float(shot[k])
 		main.camera.now[k] = main.camera.aim[k]
@@ -106,6 +106,7 @@ func frame() -> void:
 					"market": if sc.stalls[n].cart.sold > 1: shot.who = sc.stalls[n].cart.seller
 					"dog": for d in sc.dogs: if int(d.color.a) == int(shot.get("does", "0")) and (d.color.a or d.who.moving): shot.who = d
 					"umbrella": for q in main.people.list: if q.opened == 0 and Weather.rain > 0.02 + 0.3 * q.own and q.brolly >= 0 and q.state == "walk" and q.moving and not q.on: shot.who = q
+					"waits": for q in main.people.list: if q.end and not q.moving and q.held > 1.5 and q.held < 4 and (q.opened == 1 or Weather.rain == 0): shot.who = q      # at a kerb
 					"wet":       # somebody under the eaves: comes=1 on the way there
 						var there := main.people.list.filter(func(q): return q.rest and q.rest.seat and q.rest.seat.kind == Life.SHELTER and q.rest.stage == (0 if shot.has("comes") else 1))
 						if there.size() > n: shot.who = there[n]
@@ -145,7 +146,7 @@ func frame() -> void:
 			Game.s.coins = float(shot.rich)
 			Game.w.gems = 1250
 			Game.w.festa = 754.0
-			Game.tourism.rate_now = float(shot.rich) / 7
+			Game.tourism.income.shown = float(shot.rich) / 7
 			main.ui.show_fps = true
 		if shot.has("open") and Game.sites.has(shot.open): main.ui.open(shot.open)   # open=1 only raises every sight
 		if shot.has("tab"): main.ui.tab = shot.tab

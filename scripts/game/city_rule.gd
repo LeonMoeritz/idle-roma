@@ -18,7 +18,7 @@ const QUIET := 0.1
 const NOISE := 0.3           # what a completely full town takes away
 const FAVOURITES := ["hirt", "steg", "therme", "ski"]     # spring, summer, autumn, winter
 
-static func id() -> String: return Game.files()
+static func id() -> String: return Game.city
 
 static func mood(t: Tourism.Tourist) -> float:
 	match id():

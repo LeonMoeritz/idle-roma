@@ -58,7 +58,7 @@ class Tourist:
 	var group: Group                # those they came with, or null
 	var step := 0                   # how many times they have picked where to go next
 
-## A couple, a family or a guided tour (test city): they go everywhere together. The first one is in charge.
+## A couple, a family or a guided tour (scripts/bands.gd): they go everywhere together. The first one is in charge.
 class Group:
 	var kind := ""                  # couple, family, tour
 	var members: Array[Tourist] = []
@@ -77,8 +77,37 @@ class Spot:
 	var selling := 0                 # how many of the first in line are being served
 	var fast_in := 0.0               # seconds until the fast lane takes the next one
 	var booked := 0                  # places for the rest of a group whose first ones are here
-	var rate := 0.0
-	var earned := 0.0
+	var income := Meter.new()
+	var visits := Counter.new()
+
+## Visitors per minute, counted over the last SPAN seconds. Until so much time has passed it is worked out from what there is.
+class Counter:
+	const SPAN := 60
+	const LEAST := 10                # so the very first visitor does not count as a crowd
+	var now := 0                     # in the second that is running
+	var _last: Array[int] = []       # in each of the last seconds
+	func second() -> void:
+		_last.append(now)
+		if _last.size() > SPAN: _last.pop_front()
+		now = 0
+	func per_minute() -> int:
+		return roundi(_last.reduce(func(a, b): return a + b, 0) * 60.0 / maxi(LEAST, _last.size()))
+
+## Income per second as the labels show it. Tickets are few and dear, so even the average of the last SPAN seconds jumps
+## with every one that is sold or drops out. It is averaged over SPAN seconds once more, and changes once a second.
+class Meter:
+	const SPAN := 10
+	var shown := 0.0
+	var earned := 0.0                # in the second that is running
+	var _coins: Array[float] = []    # of each of the last seconds
+	var _means: Array[float] = []    # the average as it was in each of them
+	func second() -> void:
+		shown = _mean(_means, _mean(_coins, earned))
+		earned = 0.0
+	func _mean(last: Array[float], next: float) -> float:
+		last.append(next)
+		if last.size() > SPAN: last.pop_front()
+		return last.reduce(func(a, b): return a + b, 0.0) / SPAN
 
 var spots := {}
 var all: Array[Tourist] = []
@@ -89,7 +118,9 @@ var owed := {"car": 0.0, "train": 0.0, "plane": 0.0}
 var gap := {}                 # by mode: how much must be owed until the next one comes, by chance
 var tide := {}                # by mode: [how busy just now, where that is heading, seconds until it turns]
 var parked := 0
-var rate_now := 0.0           # total tourist income per second, smoothed
+var rate_now := 0.0           # total tourist income per second, smoothed; the labels show income.shown
+var income := Meter.new()
+var _second := 0.0
 var _earned := 0.0
 var _bucket := 0.0
 var _sample := 0.0
@@ -110,6 +141,8 @@ func begin() -> void:
 	acc = 0.0
 	parked = 0
 	rate_now = 0.0
+	income = Meter.new()
+	_second = 0.0
 	_earned = 0.0
 	_bucket = 0.0
 	_sample = 0.0
@@ -120,9 +153,8 @@ func begin() -> void:
 		tide[m] = [1.0, 1.0, 0.0]
 	for id in Game.sites: spots[id] = Spot.new()
 	var want := clampi(roundi((rate("car") + rate("train") + rate("plane")) * 110.0), 4, maxi(4, roundi(city_cap() * 0.6)))
-	if int(stats().total_visits) == 0 and not Game.testing(): want = mini(want, 4)     # a new city: the first few, the others come one by one
+	if int(stats().total_visits) == 0 and not Game.full: want = mini(want, 4)     # a new city: the first few, the others come one by one
 	if Game.stress.people: want = city_cap()
-	if Game.testing(): want = roundi(want * Daily.share(Daily.TOURISTS))
 	var modes: Array[String] = ["car"]
 	if Economy.transit_level("termini") > 0: modes.append("train")
 	if Economy.transit_level("airport") > 0: modes.append("plane")
@@ -165,8 +197,9 @@ func city_cap() -> int:
 		if Economy.lv(id): n += 1
 	var tr := Economy.transit_level("termini") + Economy.transit_level("airport") + maxi(0, parking_level() - 1) + maxi(0, Economy.transit_level("falls") - 1)
 	if Game.stress.people: return Game.stress.people
-	if Game.testing(): return 420
-	return roundi(mini(250, 6 + 6 * n + 3 * Economy.stars_in(Game.city) + HUB_ROOM * tr + (14 if Economy.has_project("bus") else 0)) * Policies.effect("room"))
+	if Game.full: return 420
+	# (a fifth more than places at the sights call for: at any time some of them sit at a cafe, wait for their family or listen to music)
+	return roundi(minf(300, 1.2 * (6 + 6 * n + 3 * Economy.stars_in(Game.city) + HUB_ROOM * tr + (14 if Economy.has_project("bus") else 0))) * Policies.effect("room"))
 
 func garage_slots(level := -1) -> int:
 	var l := parking_level() if level < 0 else level
@@ -215,7 +248,8 @@ func rate(mode: String, demand := demand()) -> float:
 func in_city() -> int: return all.size()
 func inside(id: String) -> int: return spots[id].inside.size() if spots.has(id) else 0
 func queue_len(id: String) -> int: return spots[id].queue.size() if spots.has(id) else 0
-func site_rate(id: String) -> float: return spots[id].rate if spots.has(id) else 0.0
+func site_rate(id: String) -> float: return spots[id].income.shown if spots.has(id) else 0.0
+func visitors_per_minute(id: String) -> int: return spots[id].visits.per_minute() if spots.has(id) else 0
 
 func wait_of(id: String) -> float:
 	if not spots.has(id) or not Economy.has_queue(id): return 0.0
@@ -249,7 +283,6 @@ func _step(dt: float) -> void:
 	if spots.size() != Game.sites.size():
 		for id in Game.sites:
 			if not spots.has(id): spots[id] = Spot.new()
-	for id in spots: spots[id].earned = 0.0
 	_arrivals(dt)
 	for id in spots: _run(id, dt)
 	for i in range(all.size() - 1, -1, -1):
@@ -261,11 +294,15 @@ func _step(dt: float) -> void:
 		if t.body or t.state not in ["walk", "leave"]: continue
 		t.t -= dt
 		if t.t <= 0: arrived(t)
-	var alpha := minf(1.0, dt / 12.0)
-	rate_now += (_earned / dt - rate_now) * alpha
-	for id in spots:
-		var sp: Spot = spots[id]
-		sp.rate += (sp.earned / dt - sp.rate) * alpha
+	rate_now += (_earned / dt - rate_now) * minf(1.0, dt / 12.0)
+	income.earned += _earned
+	_second += dt
+	if _second >= 1.0:
+		_second -= 1.0
+		income.second()
+		for id in spots:
+			spots[id].income.second()
+			spots[id].visits.second()
 	var st := stats()
 	st.peak = maxi(int(st.peak), all.size())
 	_bucket += dt
@@ -308,7 +345,7 @@ func _arrivals(dt: float) -> void:
 		if float(owed[m]) >= float(gap[m]):
 			owed[m] = 0.0
 			gap[m] = _chance()
-			if all.size() >= city_cap() * Daily.stay() or (m == "car" and parked >= garage_slots()):
+			if all.size() >= city_cap() or (m == "car" and parked >= garage_slots()):
 				st.turned[m] = int(st.turned[m]) + 1
 				continue
 			_spawn(m, true)
@@ -350,7 +387,7 @@ func _spawn(mode: String, count_arrival := true) -> Tourist:
 	if mode == "car": parked += 1
 	all.append(t)
 	if count_arrival: stats().arrived[mode] = int(stats().arrived[mode]) + 1
-	if Game.data.has("life"): _join_in(t)
+	_join_in(t)
 	_next(t)
 	if t.group: for m in t.group.members: if m != t: _next(m)
 	return t
@@ -414,7 +451,10 @@ func _pick(t: Tourist) -> String:
 	var many := t.group.members.size() if t.group else 1
 	var st := stats()
 	var best := ""
-	if t.done.size() < t.wants and not (Game.testing() and not t.done.is_empty() and all.size() > city_cap() * Daily.stay() * 1.1 + 4):       # late in the evening they go home
+	if t.done.size() < t.wants:
+		# (whoever is on the way there already will be in line too: without them everybody runs to the same sight)
+		var coming := {}
+		for o in all: if o.state == "walk": coming[o.goal] = int(coming.get(o.goal, 0)) + 1
 		var picks: Array = []
 		var weights: Array = []
 		for id in opened():
@@ -434,7 +474,7 @@ func _pick(t: Tourist) -> String:
 					t.full += 1
 					continue
 			var way := _travel(t.here, "t:" + id)
-			var wait_pen := wait_of(id) if Economy.has_queue(id) else 0.0
+			var wait_pen := wait_of(id) + int(coming.get(id, 0)) * ticket_time(id) if Economy.has_queue(id) else 0.0
 			picks.append(id)
 			weights.append(attraction(id) / (1.0 + way / 25.0) / (1.0 + wait_pen / 20.0))
 		if not picks.is_empty():
@@ -611,7 +651,8 @@ func _pay(t: Tourist, id: String) -> void:
 	st.visits[id] = int(st.visits.get(id, 0)) + 1
 	st.income[id] = float(st.income.get(id, 0.0)) + c
 	st.total_visits = int(st.total_visits) + 1
-	spots[id].earned += c
+	spots[id].income.earned += c
+	spots[id].visits.now += 1
 	_earned += c
 	Economy.take(id, c)
 

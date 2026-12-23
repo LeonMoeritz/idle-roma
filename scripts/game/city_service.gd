@@ -3,7 +3,7 @@ class_name CityService extends Object
 ## heat, Kyoto watches over fire, Bad Gastein brings people down from the mountain.
 ## The station helps all the time (guard). Now and then something happens at a sight, more often the harder the city is run,
 ## and the player chooses between hearts and good business. Whoever does not look misses that reward, never more.
-## Nothing happens without a station, while away, or in the test city.
+## Nothing happens without a station or while away.
 ## Saved per city: Game.s.service = level, Game.s.helped = how often the crew was out. What is going on right now is not saved.
 
 const MAX := 3
@@ -40,8 +40,8 @@ static var job := {}
 static var next := 40.0
 static var rush := {}                  # {site, t = seconds left}
 
-static func info() -> Dictionary: return ALL.get(Game.files(), {})
-static func exists() -> bool: return Game.data.has("service") and not Game.testing()
+static func info() -> Dictionary: return ALL.get(Game.city, {})
+static func exists() -> bool: return Game.data.has("service")
 static func level() -> int: return int(Game.s.get("service", 0)) if exists() else 0
 
 static func begin() -> void:
@@ -63,11 +63,11 @@ static func improve() -> bool:
 	return true
 
 ## How much smaller a trouble is thanks to the station, 1 = as big as ever. Every city has one of its own.
-static func guard(city: String) -> float: return 1.0 - GUARD[level() - 1] if level() and Game.files() == city else 1.0
-static func care() -> float: return CARE[level() - 1] if level() and Game.files() == "rome" else 1.0
+static func guard(city: String) -> float: return 1.0 - GUARD[level() - 1] if level() and Game.city == city else 1.0
+static func care() -> float: return CARE[level() - 1] if level() and Game.city == "rome" else 1.0
 
 static func guard_text(l: int) -> String:
-	var part: float = CARE[l - 1] - 1.0 if Game.files() == "rome" else GUARD[l - 1]
+	var part: float = CARE[l - 1] - 1.0 if Game.city == "rome" else GUARD[l - 1]
 	return Game.t(info().guard) % roundi(part * 100)
 
 # ---- calls ----
@@ -75,7 +75,7 @@ static func guard_text(l: int) -> String:
 static func strain() -> float:
 	var T := Game.tourism
 	var full := clampf(float(T.in_city()) / maxi(1, T.city_cap()), 0, 1)
-	match Game.files():
+	match Game.city:
 		"paris":
 			var open := T.opened()
 			var sum := 0.0
@@ -93,7 +93,7 @@ static func _where() -> String:
 	for id in T.opened():
 		if not Economy.has_queue(id): continue      # an open square needs no help
 		var x := 0.3 + randf() * 0.7
-		if Game.files() in ["paris", "cairo"]: x *= 1.0 + T.queue_len(id)
+		if Game.city in ["paris", "cairo"]: x *= 1.0 + T.queue_len(id)
 		else: x *= 1.0 + T.inside(id)
 		if id in ["ski", "steg"]: x *= 2.0
 		if x > most:

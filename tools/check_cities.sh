@@ -28,9 +28,9 @@ for city in rome paris cairo kyoto gastein; do
 	check "$city" city="$city" open=1 look=5 lines=3 transit=4 desks=1 service=3 &
 	jobs+=($!)
 done
-check rush-hour city=test of=paris &   # the test city: five times the cars
+check rush-hour city=paris full=1 &   # five times the cars and everything built, with signs
 jobs+=($!)
-check test-city city=test look=5 &     # ... with fewer crossings and its own lights
+check rush-hour-lights city=rome full=1 look=5 &     # ... and with lights
 jobs+=($!)
 
 failed=0

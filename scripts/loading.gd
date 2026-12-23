@@ -61,7 +61,7 @@ func _build(c: String) -> void:
 	rays.draw.connect(_draw_rays)
 	veil.add_child(rays)
 	var show := c if c else Game.city
-	pic.texture = load("res://icons/%s_%s_5.png" % [Game.files(show), Game.meta(show).hero])
+	pic.texture = load("res://icons/%s_%s_5.png" % [show, Game.meta(show).hero])
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

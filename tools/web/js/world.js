@@ -241,27 +241,51 @@ function buildWorld(scene) {
 }
 
 /* ---- a stream through the town: a channel cut into the ground, which streets simply cross ---- */
+/* side: its two banks (0 = left, 1 = right, seen down the current), up to MOUTH.neck across the current, from there on in curves that run into
+   the banks of the river. cells: what is cut out of the ground. */
 function streamPlan() {
-  const side = STREAM.map((p, i) => { const a = STREAM[Math.max(0, i - 1)], b = STREAM[Math.min(STREAM.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; return [-1, 1].map((s) => [p[0] + nx * p[2] * s, p[1] + nz * p[2] * s]); });
-  return { side, cells: side.slice(0, -1).map((p, i) => [p[0], p[1], side[i + 1][1], side[i + 1][0]]) };
+  const side = STREAM.slice(0, MOUTH.neck + 1).map((p, i) => { const a = STREAM[Math.max(0, i - 1)], b = STREAM[Math.min(STREAM.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; return [-1, 1].map((s) => [p[0] + nx * p[2] * s, p[1] + nz * p[2] * s]); });
+  const [a, b] = STREAM.slice(MOUTH.neck - 1), l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l, edge = (z) => riverX(z) + RIVER_HALF, from = side.at(-1), n = 9;
+  const bend = from.map(([x, z], s) => { let t = 0; while (x + dx * t > edge(z + dz * t) && t < 20) t += 0.05; const c = [x + dx * t, z + dz * t], e = [edge(MOUTH.z[1 - s]), MOUTH.z[1 - s]]; return (q) => [0, 1].map((k) => (1 - q) * (1 - q) * [x, z][k] + 2 * q * (1 - q) * c[k] + q * q * e[k]); });
+  for (let i = 1; i <= n; i++) side.push(bend.map((f) => f(i / n)));
+  const cells = side.slice(0, -1).map((p, i) => [p[0], p[1], side[i + 1][1], side[i + 1][0]]), [p, q] = side.at(-1); cells.push([p, q, [q[0] - 0.6, q[1]], [p[0] - 0.6, p[1]]]);
+  return { side, cells };
 }
+const DICE_WATER = 156, DICE_BANKS = 779;      // as often as the first version of the stream threw the dice of the town
 function buildStream(w, W, R) {
-  const { side } = streamPlan(), mid = (a, b, t) => a + (b - a) * t, last = STREAM.length - 1, hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), blend = (a, b, t) => { const p = hex(a), q = hex(b); return '#' + p.map((v, i) => Math.round(mid(v, q[i], t)).toString(16).padStart(2, '0')).join(''); };
+  for (let i = 0; i < DICE_WATER; i++) R();      // everything that comes after it in the town keeps its place, however the stream is built
+  R = rng(33); const { side } = streamPlan(), mid = (a, b, t) => a + (b - a) * t, last = MOUTH.neck, hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), blend = (a, b, t) => { const p = hex(a), q = hex(b); return '#' + p.map((v, i) => Math.round(mid(v, q[i], t)).toString(16).padStart(2, '0')).join(''); };
   for (let i = 0; i < last; i++) {
     const n = Math.max(1, Math.round(Math.hypot(STREAM[i + 1][0] - STREAM[i][0], STREAM[i + 1][1] - STREAM[i][1]) / 0.8)), P = (u, v) => { const a = side[i], b = side[i + 1], x = [0, 1].map((k) => mid(mid(a[0][k], b[0][k], u), mid(a[1][k], b[1][k], u), v)); return [x[0], mid(STREAM[i][3], STREAM[i + 1][3], u), x[1]]; };
     /* light below the falls, the colour of the river where it runs into it; a little deeper in the middle */
-    for (let j = 0; j < n; j++) for (let q = 0; q < 4; q++) { const f = clamp01(((i + (j + 0.5) / n) / last - 0.15) / 0.7), c = blend(blend(W[2], W[3], 0.55), W[2], f * f * (3 - 2 * f)); w.quad(P(j / n, q / 4), P(j / n, (q + 1) / 4), P((j + 1) / n, (q + 1) / 4), P((j + 1) / n, q / 4), q === 0 || q === 3 ? c : blend(c, W[2], 0.35), () => -0.05); }
+    for (let j = 0; j < n; j++) for (let q = 0; q < 4; q++) { const f = clamp01(((i + (j + 0.5) / n) / last - 0.15) / 0.7), c = blend(blend(W[2], W[3], 0.55), W[2], f * f * (3 - 2 * f)); w.quad(P(j / n, q / 4), P(j / n, (q + 1) / 4), P((j + 1) / n, (q + 1) / 4), P((j + 1) / n, q / 4), blend(q === 0 || q === 3 ? c : blend(c, W[2], 0.35), W[1], f * 0.45), () => -0.05); }
     /* a few thin streaks along the current */
     for (let j = 0; j < Math.max(1, Math.round(n * 0.9)); j++) {
       const l = 0.35 + R() * 0.4, u0 = R() * Math.max(0.05, 1 - l / n), v0 = 0.2 + R() * 0.6, h = 0.012 + R() * 0.012, S = (e, o) => { const t = e / 4, p = P(Math.min(1, u0 + t * 2 * l / n), v0 + Math.sin(t * 4 + j) * 0.02 + o * h * Math.sin(Math.PI * Math.min(0.96, t + 0.04))); p[1] += 0.05; return p; };
       for (let e = 0; e < 4; e++) w.quad(S(e, -1), S(e, 1), S(e + 1, 1), S(e + 1, -1), i < last / 2 ? '#d8f5f1' : W[3], () => -0.05);
     }
   }
+  /* the last stones before the river: the water breaks into white strands and slips under that of the river */
+  const [a, b] = side[last], [c, d] = STREAM.slice(last - 1), l = Math.hypot(d[0] - c[0], d[1] - c[1]), dx = (d[0] - c[0]) / l, dz = (d[1] - c[1]) / l, N = 14, top = STREAM[last][3];
+  const lip = Array.from({ length: N + 1 }, (_, i) => (R() - 0.5) * 0.5 + 0.35 * Math.sin(i / N * Math.PI)), at = (i, o, y) => [mid(a[0], b[0], i / N) + dx * o, y, mid(a[1], b[1], i / N) + dz * o];
+  for (let i = 0; i < N; i++) for (const [o, y, p, q, tone] of [[-0.05, 0, 0.3, -0.03, i % 3 ? '#d8f5f1' : W[3]], [0.3, -0.03, 0.75, -0.26, i % 4 === 1 ? '#c9efe9' : '#ffffff'], [0.75, -0.26, 1.3, -0.62, i % 3 === 1 ? W[3] : '#eefaf6']]) w.quad(at(i, o + (o > 0 ? lip[i] : 0), top + y), at(i + 1, o + (o > 0 ? lip[i + 1] : 0), top + y), at(i + 1, p + lip[i + 1], top + q), at(i, p + lip[i], top + q), tone);
 }
+/* walls beside the pool and under the street; then grass and gravel that slope into the water, just as along the river (`gravel` of the theme) */
 function streamBanks(k, T) {
-  const { side } = streamPlan(), ao = k.ao; k.ao = false;
-  for (let i = 0; i < side.length - 1; i++) for (const s of [0, 1]) { const P0 = side[i][s], Q0 = side[i + 1][s], n = 8; for (let j = 0; j < n; j++) { const [A, B] = [j / n, (j + 1) / n].map((t) => [0, 1].map((q) => P0[q] + (Q0[q] - P0[q]) * t)); if (Math.abs((A[0] + B[0]) / 2 - riverX((A[1] + B[1]) / 2)) < RIVER_HALF) continue; k.quad([A[0], 0.02, A[1]], [B[0], 0.02, B[1]], [B[0], -1.5, B[1]], [A[0], -1.5, A[1]], T.bank); k.quad([B[0], 0.02, B[1]], [A[0], 0.02, A[1]], [A[0], -1.5, A[1]], [B[0], -1.5, B[1]], T.bank); } }
+  const { side } = streamPlan(), ao = k.ao, dice = k.rand; for (let i = 0; i < DICE_BANKS; i++) dice(); k.rand = rng(34); k.ao = false;      // see DICE_WATER in buildStream
+  const from = MOUTH.neck - 4, soft = (i) => clamp01((i - from) / (side.length - 1 - from)), sm = (t) => t * t * (3 - 2 * t);
+  for (let i = 0; i < side.length - 1; i++) for (const s of [0, 1]) {
+    const P0 = side[i][s], Q0 = side[i + 1][s];
+    if (i < from) { const n = 8; for (let j = 0; j < n; j++) { const [A, B] = [j / n, (j + 1) / n].map((t) => [0, 1].map((q) => P0[q] + (Q0[q] - P0[q]) * t)); k.quad([A[0], 0.02, A[1]], [B[0], 0.02, B[1]], [B[0], -1.5, B[1]], [A[0], -1.5, A[1]], T.bank); k.quad([B[0], 0.02, B[1]], [A[0], 0.02, A[1]], [A[0], -1.5, A[1]], [B[0], -1.5, B[1]], T.bank); } continue; }
+    /* o = metres in from the edge */
+    const P = (j, o, y) => { const p = side[j][s]; if (j === side.length - 1) return [p[0] - o, y, p[1]];      /* here the bank of the river goes on, measured like this */ const a = side[Math.max(0, j - 1)][s], b = side[j + 1][s], l = Math.hypot(b[0] - a[0], b[1] - a[1]), e = s ? 1 : -1; return [p[0] - e * -(b[1] - a[1]) / l * o, y, p[1] - e * (b[0] - a[0]) / l * o]; };
+    const lip = (j) => { const u = sm(soft(j)); return 0.12 + (bankLip(side[j][s][1], 1) - 0.12) * u; }, foot = (j) => { const u = sm(soft(j)); return 0.4 + (bankFoot(side[j][s][1], 1) - 0.4) * u; }, put = (a, b, c, d, col) => s ? k.quad(b, a, d, c, col) : k.quad(a, b, c, d, col);
+    put(P(i, 0, 0), P(i + 1, 0, 0), P(i + 1, lip(i + 1), -0.34), P(i, lip(i), -0.34), '#7fb250'); put(P(i, lip(i), -0.34), P(i + 1, lip(i + 1), -0.34), P(i + 1, foot(i + 1), -1.15), P(i, foot(i), -1.15), BANK_GRAVEL[(i * 3 + s) % 4]);
+  }
   k.ao = ao;
-  /* boulders along both sides, a few of them in the water */
-  for (let i = 0; i < side.length - 1; i++) for (const s of [0, 1]) { const A = side[i][s], B = side[i + 1][s], l = Math.hypot(B[0] - A[0], B[1] - A[1]); for (let d = 0.2; d < l; d += 0.45 + k.rand() * 1.1) { const o = (k.rand() - 0.35) * 0.5 / l * (s ? -1 : 1), x = A[0] + (B[0] - A[0]) * d / l + (B[1] - A[1]) * o, z = A[1] + (B[1] - A[1]) * d / l - (B[0] - A[0]) * o; if (Streets.nearest(x, z).d < 3.9 || Math.abs(x - riverX(z)) < RIVER_HALF + 0.5) continue; k.ball(x, -0.05, z, 0.2 + k.rand() * k.rand() * 0.62, T.rocks[Math.floor(k.rand() * T.rocks.length)], { detail: 0, sy: 0.75, ry: k.rand() * 6 }); } }
+  /* boulders along both sides, a few of them in the water; larger ones where the stream breaks up before the river */
+  const stone = (x, z, y, r) => k.ball(x, y, z, r, T.rocks[Math.floor(k.rand() * T.rocks.length)], { detail: 0, sx: 1.15, sy: 0.75, ry: k.rand() * 6 });
+  for (let i = 0; i < side.length - 1; i++) for (const s of [0, 1]) { const A = side[i][s], B = side[i + 1][s], l = Math.hypot(B[0] - A[0], B[1] - A[1]), low = i >= from; for (let d = 0.2; d < l; d += (low ? 0.7 : 0.45) + k.rand() * (low ? 1.7 : 1.1)) { const o = (low ? -0.25 - k.rand() * 0.6 : (k.rand() - 0.35) * 0.5) / l * (s ? -1 : 1), x = A[0] + (B[0] - A[0]) * d / l + (B[1] - A[1]) * o, z = A[1] + (B[1] - A[1]) * d / l - (B[0] - A[0]) * o; if (Streets.nearest(x, z).d < 3.9) continue; stone(x, z, low ? -0.45 : -0.05, 0.2 + k.rand() * k.rand() * 0.62); } }
+  const [a, b] = side[MOUTH.neck], [c, d] = STREAM.slice(MOUTH.neck - 1), l = Math.hypot(d[0] - c[0], d[1] - c[1]); for (const [t, o, r] of [[0.06, 0.3, 0.62], [0.2, 0.75, 0.42], [0.37, 0.35, 0.3], [0.58, 0.8, 0.46], [0.74, 0.25, 0.28], [0.95, 0.35, 0.68]]) stone(a[0] + (b[0] - a[0]) * t + (d[0] - c[0]) / l * o, a[1] + (b[1] - a[1]) * t + (d[1] - c[1]) / l * o, STREAM[MOUTH.neck][3] - 0.1, r);
+  k.rand = dice;
 }

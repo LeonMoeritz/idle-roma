@@ -191,6 +191,8 @@ uniform vec2 grid;      // faces from wall to wall, and how long one is
 uniform float level;    // how high the water stands
 const float FOAM = 0.32;   // metres of it along the walls
 const float SPEED = 0.6;   // of the current, metres per second
+uniform vec4 mouth;     // of a stream in the east: from z to z, how far it reaches past the bank, how many more columns of faces fill it (0 = none)
+float bay(float z) { return mouth.z * smoothstep(mouth.x - 2.0, mouth.x + 0.5, z) * (1.0 - smoothstep(mouth.y - 0.5, mouth.y + 2.0, z)); }   // the banks lie over what is too much of it
 
 // Where corner i (counted from wall to wall) of row j is right now. The rows move along with the current, and each corner
 // rises and sinks in its own time; on top of that, waves run down the river.
@@ -206,6 +208,11 @@ vec3 river_corner(float i, float j) {
 		side_ += rim ? -sign(side_) * 0.32 * h.x * h.x : (h.x - 0.5) * 0.62 * (2.0 * (half_ - FOAM) / inner);
 	}
 	float z = (j + fract(way) + (h.y - 0.5) * (i < 0.5 || i > grid.x - 0.5 ? 0.0 : 0.6)) * grid.y;
+	if (mouth.w > 0.5 && i > grid.x - 0.5) {
+		float out_ = bay(z), open_ = min(1.0, out_);
+		side_ = half_ + out_ * (i - grid.x + 1.0 + (h.x - 0.5) * 0.55) / (mouth.w + 1.0);
+		z += (h.y - 0.5) * 0.6 * open_ * grid.y;
+	}
 	float up = 0.075 * sin(h.x * 91.0 + g_time * (1.2 + h.y)) + 0.07 * sin(z * 1.15 - g_time * 2.3 + side_ * 0.45) + 0.03 * sin(side_ * 1.7 + z * 0.35 + g_time * 1.3);
 	return vec3(river_x(z) + side_, level + up, z);
 }
@@ -235,7 +242,9 @@ void vertex() {
 	vec3 tone = mix(g_river_deep, g_river_light, 0.4 + 0.3 * sin(mid.z * 0.13 + mid.x * 0.35 - g_time * 0.12) + 0.4 * smoothstep(2.2, 0.4, bank));
 	tone = tip > 0.0 ? mix(tone, vec3(0.55, 0.84, 0.95), min(tip, 1.4) * 0.34) : tone * (1.0 + 0.32 * max(tip, -1.3));   // turned to the sky, or away from it
 	tone = mix(tone, vec3(0.86, 0.97, 1.0), smoothstep(1.15, 1.45, tip) * 0.6);                                     // the brightest ones glint
-	if (i < 0.5 || i > grid.x - 1.5) tone = mix(tone, vec3(0.80, 0.94, 0.95), 0.5 + 0.25 * sin(mid.z * 1.3 - g_time * 1.4));   // foam along the walls
+	float wall = i < 0.5 || i > grid.x - 1.5 ? 1.0 : 0.0;
+	if (mouth.w > 0.5 && i > grid.x - 1.5) wall *= 1.0 - min(1.0, bay(mid.z));                                       // none across the mouth
+	tone = mix(tone, vec3(0.80, 0.94, 0.95), wall * (0.5 + 0.25 * sin(mid.z * 1.3 - g_time * 1.4)));               // foam along the walls
 	NORMAL = normalize(NORMAL * vec3(1.6, 1.0, 1.6));
 	UV = vec2(-0.0001, 0.18);
 	COLOR = vec4(0.2, 0.6, 0.65, 0.0);
@@ -249,6 +258,7 @@ void vertex() {
 	float own = fract(MODEL_MATRIX[3].z), sec = floor(MODEL_MATRIX[3].z) * 0.001, way = clamp((g_time - MODEL_MATRIX[2].z) / max(sec, 0.001), 0.0, 1.0);
 	float yaw = mix(MODEL_MATRIX[2].x, MODEL_MATRIX[2].y, way), size = mix(MODEL_MATRIX[3].x, MODEL_MATRIX[3].y, way);
 	float pace = length(MODEL_MATRIX[1].xz - MODEL_MATRIX[0].xz) / max(sec, 0.001);   // metres per second
+	pace *= 1.0 - smoothstep(0.05, 0.35, g_time - MODEL_MATRIX[2].z - sec);     // whoever has arrived and hears nothing new stands still
 #ifdef PERSON
 	int does_ = int(INSTANCE_CUSTOM.x + 0.5);        // see below: from 2 on a pose, from 5 on the movement into it or out of it
 	if (does_ > 1) pace = 0.0;
@@ -257,7 +267,7 @@ void vertex() {
 	vec3 here = mix(MODEL_MATRIX[0].xyz, MODEL_MATRIX[1].xyz, way);
 	mat3 turn = mat3(vec3(cos(yaw), 0.0, -sin(yaw)), vec3(0.0, 1.0, 0.0), vec3(sin(yaw), 0.0, cos(yaw)));
 #ifdef PERSON
-	float gait = g_time * (8.8 + 3.8 * own) + own * 40.0, swing = sin(gait) * step(0.3, pace);
+	float gait = g_time * (8.8 + 3.8 * own) + own * 40.0, walks = smoothstep(0.2, 1.1, pace), swing = sin(gait) * walks;     // small steps for who hardly moves
 #endif
 #endif
 #ifdef FX
@@ -465,7 +475,7 @@ void vertex() {
 		if (part == 7) { VERTEX.xz *= mix(0.12, 1.0, wide); VERTEX.y = mix(1.56 - (1.56 - y) * 2.6, y, wide); }
 		VERTEX = (VERTEX - vec3(0.0, 0.3, 0.0)) * min(1.0, opens * 4.0) + vec3(0.0, 0.3, 0.0) + vec3(-0.2, -0.1 + 0.09 * own, 0.2);
 		VERTEX.xz += vec2(0.1, -0.13) * max(0.0, VERTEX.y - 0.3);      // held over the head, not beside it
-		here.y += (0.42 + abs(cos(g_time * (8.8 + 3.8 * own) + own * 40.0)) * 0.07 * step(0.3, pace)) * size;
+		here.y += (0.42 + abs(cos(g_time * (8.8 + 3.8 * own) + own * 40.0)) * 0.07 * smoothstep(0.2, 1.1, pace)) * size;
 		pace = 0.0;
 	}
 	if (flies) here.y += (1.6 + 0.3 * length(MODEL_MATRIX[1].xz - MODEL_MATRIX[0].xz)) * 4.0 * way * (1.0 - way);
@@ -474,7 +484,7 @@ void vertex() {
 	at = here + turned * (VERTEX * size);
 #elif defined(GLIDE)
 #ifdef PERSON
-	float lean = swing * 0.05 + sways, up = 0.42 + rises + mix(sin(g_time * 2.0 + own * 40.0) * 0.012, abs(cos(gait)) * 0.07, step(0.3, pace));
+	float lean = swing * 0.05 + sways, up = 0.42 + rises + mix(sin(g_time * 2.0 + own * 40.0) * 0.012, abs(cos(gait)) * 0.07, walks);
 	mat3 turned = turn * mat3(vec3(cos(lean), sin(lean), 0.0), vec3(-sin(lean), cos(lean), 0.0), vec3(0.0, 0.0, 1.0));
 	at = here + vec3(0.0, up * size, 0.0) + turned * VERTEX * size;
 #else

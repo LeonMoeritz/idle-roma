@@ -132,7 +132,7 @@ func run(steps: int, until := Callable()) -> void:
 	if main.services.look > 0: print("service: %d trips, %d times helped, %s" % [main.services.trips, Game.s.helped, main.services.state])
 	print("traffic: %d arrived, %d gave up, %.0f cars at a time, %.0f %% standing, longest wait %.0f s, %d cars waited over 60 s" % [main.traffic.arrived, main.traffic.gave_up, jam.cars / jam.n, 100 * jam.standing / maxf(1, jam.cars), jam.longest, jam["over 60 s"].size()])
 	if went[0]: print("lights: %d queues of 3 or more, %.1f cars in each, %.1f of them got through with one green" % [went[0], went[1] / float(went[0]), went[2] / float(went[0])])
-	if main.signals.smart and main.signals.on: print("lights: ", main.signals.waves())
+	if main.signals.on: print("lights: ", main.signals.waves())
 	if main.people.crowd:
 		var full: Dictionary = main.people.crowd.homeless
 		var worst := full.keys()

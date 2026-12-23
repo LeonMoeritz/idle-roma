@@ -1,5 +1,5 @@
 class_name Life extends RefCounted
-## What people do between two sights (test city): sit down at a cafe or on a bench, get an ice cream from a cart, take a
+## What people do between two sights: sit down at a cafe or on a bench, get an ice cream from a cart, take a
 ## photo. The places come from tools/life.py. Whoever has walked for a while takes the next one on their way, and goes on
 ## from there. For tourism.gd they are on their way all the time.
 
@@ -57,6 +57,7 @@ class Rest:
 	var cart: Cart
 	var back := ""                     # the state they go on with
 	var from := Vector2.ZERO           # where they left their way
+	var door := Vector2.ZERO           # where they went first: the place on the pavement in front of a seat, the end of a line
 	var path := PackedVector4Array()   # and what is left of it
 	var sway := 0
 	var stage := 0                     # 0 on the way there, 1 there, 2 on the way back, 3 to the hat of a musician
@@ -164,6 +165,7 @@ func _set_off(p: People.Person, to_: RefCounted, time: float, road := PackedVect
 	if r.seat: r.seat.who = p
 	else: r.cart.who.append(p)
 	r.road = road
+	r.door = to
 	people.go(p, road.duplicate() if road else PackedVector4Array([Vector4(to.x, 0.12, to.y, 0)]))
 
 ## Those who belong together only stop where there is room for all of them: at one table, on one bench, in one line, or
@@ -179,7 +181,7 @@ func _together(p: People.Person, all: Array) -> bool:
 		var to: Array = []
 		var s := q as Seat
 		if not s:
-			if not _serves(q) or b.any(_full_hands) or q.who.size() + b.size() > q.line.size() or not _reach(p, _end_of(q)): continue
+			if not _serves(q) or b.any(_full_hands) or q.who.size() + b.size() > q.line.size() or not range(b.size()).all(func(i): return _reach(b[i], q.line[q.who.size() + i])): continue
 			for k in b: _set_off(k, q, 0.0)
 			return true
 		if tried.has(s.kind * 1000 + s.group) or s.kind == SHELTER and b.all(func(o): return o.brolly >= 0) or s.who or not _serves(s): continue
@@ -392,11 +394,22 @@ func _go_on(p: People.Person) -> void:
 	if r.road:
 		pts = people.reversed(r.road)
 		at = Vector2(pts[-1].x, pts[-1].z)
-	if not (people.crowd.open(at, n) and people.dry(at, n)): pts.append(Vector4(r.from.x, 0.12, r.from.y, 0))
+	if not _free(at, n):
+		# the line at a cart has taken them further, and now something is in between, like the waiting line of a sight: to a later corner of their way then
+		var k := 1
+		while k < mini(4, r.path.size() - 1) and not _free(at, Vector2(r.path[k].x, r.path[k].z)): k += 1
+		if k < mini(4, r.path.size() - 1):
+			r.path = r.path.slice(k)
+			if r.sway < People.STRAIGHT: r.sway = maxi(r.sway - k, 0)
+		else:
+			if not _free(at, r.from) and not r.road: pts.append(Vector4(r.door.x, 0.12, r.door.y, 0))
+			pts.append(Vector4(r.from.x, 0.12, r.from.y, 0))
 	var more := pts.size()
 	pts.append_array(r.path)
 	people.go(p, pts)
 	if r.sway < People.STRAIGHT: p.sway = maxi(r.sway, 1) + more
+
+func _free(a: Vector2, b: Vector2) -> bool: return people.crowd.open(a, b) and people.dry(a, b)
 
 ## Their place is free again.
 func release(p: People.Person) -> void:

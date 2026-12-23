@@ -1,5 +1,5 @@
 class_name Weather extends Node3D
-## Showers over the test city: clouds gather, it begins to rain, umbrellas open, those without one run for shelter; later it
+## Showers over the city: clouds gather, it begins to rain, umbrellas open, those without one run for shelter; later it
 ## clears up and the puddles dry. What people do about it is in people.gd, life.gd and scenes.gd: they only read `rain`.
 ## The clouds change the light in night.gd, the wet ground is in lowpoly.gdshaderinc (g_wet).
 
@@ -29,7 +29,7 @@ func setup(people: People) -> void:
 	gloom = 0
 	damp = 0
 	_tell()
-	if not Game.testing(): return
+	left = FIRST * _dry()
 	drops = _field("res://shaders/rain.gdshader", DROPS + RINGS, QuadMesh.new())
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
@@ -92,30 +92,32 @@ func _lay_puddles(people: People, rng: RandomNumberGenerator) -> void:
 		n += 1
 	puddles.multimesh.visible_instance_count = n
 
+## In Cairo it hardly ever rains.
+func _dry() -> float: return 4.0 if Game.city == "cairo" else 1.0
+
 ## It rains from now on, or stops
 func turn_to(on: bool) -> void:
 	falls = on
 	showers += 1 if on else 0
-	left = lerpf(SHOWER[0], SHOWER[1], randf()) if on else lerpf(DRY[0], DRY[1], randf())
+	left = lerpf(SHOWER[0], SHOWER[1], randf()) if on else lerpf(DRY[0], DRY[1], randf()) * _dry()
 
 func tick(dt: float) -> void:
-	if not Game.testing(): return
 	starts -= dt
 	if force >= 0:
 		if falls != (force > 0 and starts <= 0): turn_to(not falls)
-	elif Game.w.get("rain", false):
+	elif Game.stress.rain:
 		if not falls: turn_to(true)
 	else:
 		left -= dt
-		if left < 0: turn_to(not falls)
+		if left < 0: turn_to(not falls and not (Game.has_seasons() and Game.year >= 3))       # in winter it is snow, and that lies there already
 	gloom = move_toward(gloom, 1.0 if falls or rain > 0.2 else 0.0, dt / 8.0)
 	rain = move_toward(rain, 1.0 if falls and gloom > 0.7 else 0.0, dt / 7.0)
 	damp = clampf(damp + (dt / 14.0 * rain if rain > 0 else -dt / 50.0), 0, 1)
 	_tell()
 
-## From the switch in the test city: always rain, or showers again
+## From the switch on the developer page: always rain, or showers again
 func keep(on: bool) -> void:
-	Game.w.rain = on
+	Game.stress.rain = on
 	if falls != on: turn_to(on)
 
 ## At once as it is in the middle of a shower, for pictures

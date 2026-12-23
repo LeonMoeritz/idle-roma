@@ -2,7 +2,7 @@
 
     SOLID=/tmp/solid.bin ROOF=/tmp/roof.bin python tools/life.py rome [map.png]      (needs numpy, scipy and Pillow; both files written by tools/solid.gd)
 
-Runs after tools/crossings.py and tools/routes.gd and writes "life" into data/<city>_test.json, for scripts/life.gd:
+Runs after tools/crossings.py and tools/routes.gd and writes "life" into data/<city>_streets.json, for scripts/life.gd:
   seats    [kind, group, x, y, z, direction, x, z, x, z, ...]   kind 0 cafe, 1 bench, 2 photo, 5 to listen, 7 out of the rain; then the way there from the pavement
   calls    [[group, x, z, x, z, ...], ...]                      from the ways of others near a cafe to its table, for guests at noon
   carts    [[x, z, direction, [x, z, x, z, ...]], ...]          places in line, the first at the cart
@@ -23,10 +23,14 @@ BENCH_FROM_WAY = 1.15     # metres between the middle of a bench and the nearest
 BENCHES = 26
 APART = 9.0               # between two benches
 # where the food carts of models/<city>/gelato.res stand, and which way they face (as the sight they stand at)
-CARTS = {'rome': [(39.07, -23.17, .73), (34.27, -47.57, .1), (-6.47, -8.18, .12), (41.74, 29.27, 1.35), (74.28, 42.67, .5), (-47.36, -39.81, .55), (42.37, 59.58, .08), (-67.8, -15.51, .45)]}
+CARTS = {'rome': [(39.07, -23.17, .73), (34.27, -47.57, .1), (-6.47, -8.18, .12), (41.74, 29.27, 1.35), (74.28, 42.67, .5), (-47.36, -39.81, .55), (42.37, 59.58, .08), (-67.8, -15.51, .45)],
+         'paris': [(-2.05, -24.2, .5), (-34.17, 26.45, .35), (-2.2, 43.57, .3), (-35.69, -22.9, 0.6)],
+         'cairo': [(15.06, -16.2, .6), (53.54, -12.09, -.3), (-37.06, 36.22, .3), (12.03, 39.74, .35), (-27.3, -13.51, .45)],
+         'kyoto': [(31.34, -23.79, .6), (-30.67, 28.56, .4), (-32.85, -24.01, .5), (52.36, -2.39, .5), (51.61, 40.24, .45)],
+         'gastein': [(-40.11, 30.06, 1.2), (60.09, -2.91, .45), (61.6, -30.7, 0), (-40.68, -29.08, .1), (-63.8, -13.8, 1.57)]}
 city = sys.argv[1]
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
-D = json.load(open(f'{ROOT}/{city}.json')); T = json.load(open(f'{ROOT}/{city}_test.json'))
+D = json.load(open(f'{ROOT}/{city}.json')); T = json.load(open(f'{ROOT}/{city}_streets.json'))
 g = D['grid']; W, H, S, X0, Z0 = g['W'], g['H'], g['S'], g['X0'], g['Z0']
 raw = np.frombuffer(open(f'{ROOT}/{city}_walk.bin', 'rb').read(), np.uint8)
 ok = raw[:W * H].copy()
@@ -307,7 +311,7 @@ print('places for pigeons', len(flocks))
 short = lambda v: round(v, 3) if isinstance(v, float) else v
 deep = lambda q: [deep(v) if isinstance(v, (list, tuple)) else short(float(v)) if isinstance(v, (float, np.floating)) else int(v) for v in q]
 T['life'] = {'seats': deep(seats), 'carts': deep(carts), 'benches': deep(benches), 'calls': deep(calls), 'meet': {k: deep(v) for k, v in meet.items()}, 'stages': deep(stages), 'stalls': deep(stalls), 'flocks': deep(flocks)}
-json.dump(T, open(f'{ROOT}/{city}_test.json', 'w'), separators=(',', ':'))
+json.dump(T, open(f'{ROOT}/{city}_streets.json', 'w'), separators=(',', ':'))
 print(city, ': chairs', cafes * 3, 'benches', len(benches), 'of', len(cand), 'places; photos', sum(q[0] == 2 for q in seats), 'carts', len(carts), [len(c[3]) // 2 for c in carts])
 
 if len(sys.argv) > 2:

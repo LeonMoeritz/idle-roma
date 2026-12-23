@@ -16,7 +16,6 @@ const INK := Color("#22252b")
 const STONE := Color("#dcd8d0")
 const RIB := Color("#f7f5f0")
 
-var on := false
 var arms := {}              # junction -> the two streets of the main road there, by the junction at their other end
 var chains := []            # the main roads: junction after junction
 var main := {}              # "a>b" -> is this lane part of a main road?
@@ -29,9 +28,8 @@ var lit_paint := MeshInstance3D.new()       # ... and with lights
 
 ## Which streets have priority where. lanes: "a>b" -> Traffic.Way.
 func find(lanes: Dictionary, deg: Dictionary) -> void:
-	on = Game.testing()     # tried out in the test city first
 	var all: Dictionary = Game.read_json("res://data/roads.json")
-	chains = all.get(Game.files(), [])
+	chains = all.get(Game.city, [])
 	for chain in chains:
 		for i in range(1, chain.size()):
 			var k: String = chain[i - 1] + ">" + chain[i]
@@ -89,7 +87,6 @@ func has_priority(node: String, from: String) -> bool: return arms.has(node) and
 
 ## Signs and markings. ok: (x, z) -> may people walk there, so is it pavement?
 func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: Material) -> void:
-	if not on: return
 	var st := []
 	for i in 5:
 		st.append(SurfaceTool.new())
@@ -122,7 +119,7 @@ func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: M
 		if own == Transform3D(): own = at
 		_sign(st[0], own, 2.55, first, round_, true)
 		_sign(st[1], at, 1.5 if light else 2.55, first, round_, not light)
-	if Game.data.has("crossings"): _crossings(st, ways, poles, ok)
+	_crossings(st, ways, poles, ok)
 	for i in 5:
 		var m: MeshInstance3D = [bare, lit, paint, bare_paint, lit_paint][i]
 		m.mesh = st[i].commit()
@@ -132,10 +129,10 @@ func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: M
 		add_child(m)
 
 func lights(are_on: bool) -> void:
-	bare.visible = on and not are_on
-	bare_paint.visible = on and not are_on
-	lit.visible = on and are_on
-	lit_paint.visible = on and are_on
+	bare.visible = not are_on
+	bare_paint.visible = not are_on
+	lit.visible = are_on
+	lit_paint.visible = are_on
 
 ## Where people cross. Without a light: zebra stripes (sign 293) and the blue sign 350 for each direction of the traffic.
 ## With one: two broken lines, because there the light says who goes. On both sides a strip of ribbed stones to feel with a stick.

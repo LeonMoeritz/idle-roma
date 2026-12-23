@@ -17,12 +17,12 @@ static func stars_in(c: String) -> int:
 
 static func stars() -> int:
 	var n := 0
-	for c in Game.cities: if c != Game.TEST: n += stars_in(c)
+	for c in Game.cities: n += stars_in(c)
 	return n
 
-static func is_open_city(c: String) -> bool: return Game.w.openAll or c == Game.TEST or Game.w.cities.has(c) or stars() >= Game.meta(c).stars
+static func is_open_city(c: String) -> bool: return Game.w.openAll or Game.w.cities.has(c) or stars() >= Game.meta(c).stars
 
-static func fame(c := Game.city) -> float: return 1 + Game.world.starBonus * (stars() - (0 if c == Game.TEST else stars_in(c)))
+static func fame(c := Game.city) -> float: return 1 + Game.world.starBonus * (stars() - stars_in(c))
 
 # ---- who would like to come ----
 ## How many people want to visit the city; how many it has room for is Tourism.city_cap().
@@ -93,7 +93,7 @@ static func per_sec() -> float:      # the sum of all rates; what they have in c
 		if l and Game.is_open(id): t += Game.site(id).income * l * level_mult(l) / tour_time(id)
 	return t * city_mult() * Game.busy()
 
-static func income_now() -> float: return Game.tourism.rate_now
+static func income_now() -> float: return Game.tourism.income.shown
 
 static func income_in(c: String) -> float:
 	var q := Game.saved(c)

@@ -27,7 +27,7 @@ func _sight(id: String) -> Control:
 	w["act_" + id] = act
 	return press(row(7, [pic, middle(column(0, [line(label(Texts.site_name(id), 16, INK, HEAD)), under])), act]), 58, SAND, SAND, ui.open.bind(id), 14, 7)
 
-func _look(id: String) -> String: return "res://icons/%s_%s_%d.png" % [Game.files(), id, maxi(1, Economy.stage(id))]
+func _look(id: String) -> String: return "res://icons/%s_%s_%d.png" % [Game.city, id, maxi(1, Economy.stage(id))]
 
 func _buy(id: String) -> void:
 	if Economy.lv(id): Economy.upgrade(id, ui.buy)

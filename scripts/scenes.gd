@@ -1,5 +1,5 @@
 class_name Scenes extends RefCounted
-## Small scenes in the streets (test city): musicians and those who listen to them, market stalls, dogs with their owners,
+## Small scenes in the streets: musicians and those who listen to them, market stalls, dogs with their owners,
 ## pigeons that fly up when somebody comes too close. The places come from tools/life.py; those who listen or buy something
 ## take a break like any other, see life.gd. Dogs and pigeons are drawn as people are, see glide.gd and PET in lowpoly.gdshaderinc.
 

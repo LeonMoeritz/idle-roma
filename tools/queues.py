@@ -310,14 +310,14 @@ def extra(city):
     def at(p):
         j, i = cell(p); return ok[j, i] if 0 <= i < W and 0 <= j < H else 0
     # every way anybody takes, as points close to each other
-    L = [w for v in D['ways'].values() for w in v] + D['errands']; more = f'data/{city}_test.json'; T = {}
+    L = [w for v in D['ways'].values() for w in v] + D['errands']; more = f'data/{city}_streets.json'; T = {}
     if os.path.exists(more): T = json.load(open(more, encoding='utf-8')); L += [w for v in T.get('ways', {}).values() for w in v] + T.get('errands', [])
     L = [[(w[i], w[i + 1]) for i in range(0, len(w), 2)] for w in L] + [[(p[0], p[2]) for p in w] for q in D['sites'].values() for st in q['stages'][1:] for k in ('enter', 'leave') for w in st[k]]
     pts = [[a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] for w in {tuple(w) for w in L} for a, b in zip(w, w[1:]) for t in np.linspace(0, 1, max(2, int(math.dist(a, b) / 0.2)))]
-    # and where people rest or wait for each other in the test city
+    # and where people rest or wait for each other
     flat = lambda v: [v] if isinstance(v, list) and v and all(isinstance(q, (int, float)) for q in v) else [f for q in (v.values() if isinstance(v, dict) else v if isinstance(v, list) else []) for f in flat(q)]
     pts += [[v[i], v[i + 1]] for v in flat(T.get('life', {}).get('meet', {})) for i in range(0, len(v) - 1, 2)] + [[v[6], v[7]] for v in T.get('life', {}).get('seats', [])]
-    pts = np.array(pts); said = []
+    pts = np.array(pts); said = []; D['desks'] = []      # what is new here, for tools/clear_life.py
     for id, q in D['sites'].items():
         if id in OPEN: continue
         _, kind, cols, booth, col = STYLE[id]; h, u = q['head'], q['dir']; v = (-u[1], u[0]); E = q['stages'][1]['exit']; slots = q['slots']; near = pts[np.hypot(pts[:, 0] - h[0], pts[:, 1] - h[1]) < 25]
@@ -326,6 +326,7 @@ def extra(city):
             """Free ground all around, and nobody's way"""
             return all(at((p[0] + math.cos(t) * r * f, p[1] + math.sin(t) * r * f)) in (1, 2) for t in np.arange(0, math.tau, 0.4) for f in (0.5, 1)) and np.hypot(near[:, 0] - p[0], near[:, 1] - p[1]).min() > away and min(math.dist(p, s) for s in slots) > away and math.dist(p, q['post']) > 0.9 and math.dist(p, q['tail']) > away
         def take(p, r):
+            D['desks'].append({'x': round(p[0], 2), 'z': round(p[1], 2), 'r': r})
             for j in range(H):
                 z = g['Z0'] + (j + 0.5) * S
                 if abs(z - p[1]) < r:

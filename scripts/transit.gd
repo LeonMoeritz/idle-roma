@@ -206,6 +206,10 @@ func shut(x: float, z: float) -> bool:
 	for c in closed: if closed[c] and absf(z - c) < 9: return true
 	return false
 
+## Behind the barrier already when it came down, but not on the rails yet: whoever goes on towards them has to stay where they are.
+func before_rails(at: Vector3, dx: float) -> bool:
+	return shut(at.x, at.z) and absf(at.x - line.x) > 2.1 and (line.x - at.x) * dx > 0
+
 ## Is something of this size in the way of a train right now? (only for the test in dev/simulation.gd)
 func under_train(x: float, z: float, half: float) -> bool:
 	for q in runs:
