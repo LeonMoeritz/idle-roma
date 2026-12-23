@@ -12,6 +12,8 @@ tools/export.js runs in that page and sends exact meshes, streets, walking maps 
    Bad Gastein only: then `bash tools/relief.sh gastein` lays the finished flat city onto its mountain, after every other step (crossings, life, clear_life too) and before the tiles.
 5. `godot --headless --path . --script res://models/_t.gd` (a copy of tools/tile_models.gd) cuts each city's still meshes into 32 m tiles: models/<city>/town.scn. Without it the game falls back to the static*.res files, which are drawn whole.
 
+Only the looks of the sights changed, and nothing on the ground moved? Then steps 2 to 5 are not needed: `await exportSights()` in the page (or `exportSights(['forum'])`), `python tools/sights.py <city>`, `_b.gd -- sights <city>`. Streets, waiting lines and walking ways stay as they are.
+
 Files per city: data/<city>.json, data/<city>_walk.bin, models/<city>/*.res, icons/<city>_<site>_<stage>.png.
 Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, cars, trucks, globe).
 
@@ -30,6 +32,8 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
   the sun of what stands still, taken again only when the view or a building changes, and one per frame of what moves. New
   things that move and throw a shadow need `Sunlight.moves(node)` before they are added; new cameras must leave out its two layers.
 - Touch: everything measured on the ground plane (camera_rig.gd `ground()`), never in screen pixels.
+
+- The sights of Rome look like antiquity, each with materials and paving of its own (`RO` and `TONES` in landmarks.js, fences in border.js): Trevi pale stone and turquoise mosaic, Spanish Steps rose plaster and gardens, Pantheon brick, granite and bronze tiles, Forum painted marble on basalt, Colosseum honey travertine and linen sails, Castel Sant'Angelo becomes the tomb of Hadrian, Circus red earth and timber, St Peter's grey stone and lead. No flags, red carpets, street lamps, bright gold or red-and-white stripes there.
 
 ## Godot-only rules
 - Stars: a sight has 0 stars when it opens and earns one at levels 10, 25, 50, 100 and 200 (economy.gd STAR_LEVELS). Looks still change at the web's stage levels.

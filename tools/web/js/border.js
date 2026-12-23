@@ -34,16 +34,23 @@ function pastFence(l, r) {
 /* Looks by city, from stage 1 to 5. post: at the origin; panel: L long, lying along x. */
 const bars = (k, L, gap, fn) => { const n = Math.max(1, Math.round(L / gap)); for (let i = 0; i < n; i++) fn((i + 0.5) / n * L - L / 2, i); };
 const BORDERS = {
-  warm: {
-    post(k, s, i) {
-      if (s === 1) return k.box(0, 0, 0, 0.2, 0.95, 0.2, C.woodDark, { rz: (i % 3 - 1) * 0.05 }); const c = s >= 4 ? C.marble : s === 3 ? C.travLight : C.trav, h = s === 2 ? 0.68 : 0.84;
-      k.box(0, 0, 0, 0.42, h, 0.42, c); k.box(0, h, 0, 0.54, 0.11, 0.54, s >= 4 ? C.marbleShade : C.travDark); if (s === 4) k.ball(0, h + 0.25, 0, 0.18, C.marble, { detail: 0 });
-      if (s === 5) i % 3 === 1 ? k.pot(0, h + 0.1, 0, 0.78, i % 2 ? C.pink : C.red) : k.ball(0, h + 0.26, 0, 0.2, C.gold, { detail: 0 });
+  /* Rome: wood at first, then a low wall, then what suits the sight (`fence` in TONES) */
+  rome: {
+    post(k, s, i, T) {
+      if (s === 1) return k.box(0, 0, 0, 0.2, 0.95, 0.2, RO.timberDark, { rz: (i % 3 - 1) * 0.05 }); const h = s === 2 ? 0.68 : 0.84;
+      if (T.fence === 'wood') { k.box(0, 0, 0, 0.26, h + 0.12, 0.26, T.dark); return k.cyl(0, h + 0.12, 0, 0, 0.19, 0.16, 4, T.stone, { ry: Math.PI / 4 }); }
+      if (T.fence === 'cippi') { k.box(0, 0, 0, 0.44, h, 0.3, T.stone, { taper: 0.9 }); return k.cyl(0, h - 0.18, 0, 0.2, 0.2, 0.28, 8, T.stone, { rx: Math.PI / 2, sz: 1 }); }   // boundary stones, as they still stand there
+      k.box(0, 0, 0, 0.42, h, 0.42, T.stone); k.box(0, h, 0, 0.54, 0.11, 0.54, T.dark); if (s >= 4) k.cyl(0, h + 0.11, 0, 0.03, 0.16, 0.34, 6, s === 5 ? RO.bronze : T.stone);
     },
-    panel(k, L, s) {
-      if (s === 1) { for (const y of [0.32, 0.66]) k.box(0, y, 0, L, 0.13, 0.1, C.wood); return; }
-      if (s === 2) { k.box(0, 0, 0, L, 0.46, 0.28, C.travDark); k.box(0, 0.46, 0, L, 0.12, 0.38, C.travLight); return; }
-      const c = s >= 4 ? C.marble : C.travLight; k.box(0, 0, 0, L, 0.16, 0.36, s >= 4 ? C.marbleShade : C.trav); bars(k, L, 0.4, (x) => s >= 4 ? k.cyl(x, 0.16, 0, 0.07, 0.12, 0.46, 6, c) : k.box(x, 0.16, 0, 0.16, 0.46, 0.16, c)); k.box(0, 0.62, 0, L, 0.13, 0.32, c); if (s === 5) k.box(0, 0.75, 0, L, 0.05, 0.2, C.gold);
+    panel(k, L, s, T) {
+      if (s === 1) { for (const y of [0.32, 0.66]) k.box(0, y, 0, L, 0.13, 0.1, RO.timber); return; }
+      if (T.fence === 'wood') { k.box(0, 0.62, 0, L, 0.12, 0.14, T.stone); k.box(0, 0.12, 0, L, 0.12, 0.14, T.stone); const a = Math.atan2(0.44, L); if (s >= 3) for (const d of [-1, 1]) k.box(0, 0.37, 0.02 * d, L, 0.08, 0.07, RO.timber, { rz: a * d }); return; }
+      if (s === 2) { k.box(0, 0, 0, L, 0.46, 0.28, T.dark); k.box(0, 0.46, 0, L, 0.12, 0.38, T.stone); return; }
+      if (T.fence === 'cippi') { k.box(0, 0, 0, L, 0.14, 0.34, T.dark); for (const y of s >= 4 ? [0.34, 0.62] : [0.5]) { k.beam([-L / 2, y + 0.08, 0], [0, y - 0.06, 0], 0.07, RO.bronze); k.beam([0, y - 0.06, 0], [L / 2, y + 0.08, 0], 0.07, RO.bronze); } return; }
+      if (T.fence === 'hedge') { k.box(0, 0, 0, L, 0.2, 0.36, T.stone); k.wave(0.004, () => k.box(0, 0.2, 0, L * 1.02, 0.5, 0.32, RO.box)); return; }
+      k.box(0, 0, 0, L, 0.16, 0.36, s >= 4 ? T.dark : T.stone); k.box(0, 0.62, 0, L, 0.13, 0.32, T.stone);
+      if (T.fence === 'lattice') { const n = Math.max(1, Math.round(L / 0.62)), w = L / n, a = Math.atan2(0.46, w), l = Math.hypot(0.46, w); bars(k, L, 0.62, (x) => { for (const d of [-1, 1]) k.box(x, 0.36, 0, l, 0.07, 0.1, T.stone, { rz: a * d }); }); return; }
+      bars(k, L, 0.4, (x) => s >= 4 ? k.cyl(x, 0.16, 0, 0.07, 0.12, 0.46, 6, T.stone) : k.box(x, 0.16, 0, 0.16, 0.46, 0.16, T.stone));
     }
   },
   paris: {
@@ -98,12 +105,12 @@ function buildClosed(k, l) {
   });
 }
 function buildBorder(k, l, s) {
-  const f = fenceOf(l), B = BORDERS[PLOTS[l.id].tone || 'warm'], Y = 0.11; let n = 0;
+  const f = fenceOf(l), T = TONES[PLOTS[l.id].tone], B = BORDERS[T.fence ? 'rome' : PLOTS[l.id].tone], Y = 0.11; let n = 0;
   for (const q of f.runs) for (let i = 0; i < q.length - 1; i++) {
     if ((l.mount || l.hill) && q[i][1] < -3 && q[i + 1][1] < -3) continue;      // open towards the mountain
     const [ax, az] = q[i], [bx, bz] = q[i + 1], L = Math.hypot(bx - ax, bz - az), ry = -Math.atan2(bz - az, bx - ax);
-    k.at((ax + bx) / 2, Y, (az + bz) / 2, ry, () => B.panel(k, L, s)); if (i) k.at(ax, Y, az, ry, () => B.post(k, s, n++));
+    k.at((ax + bx) / 2, Y, (az + bz) / 2, ry, () => B.panel(k, L, s, T)); if (i) k.at(ax, Y, az, ry, () => B.post(k, s, n++, T));
   }
-  for (const g of [f.entry, f.exit]) k.at(g.x, Y, g.z, Math.atan2(g.nx, g.nz), () => { for (const d of [-1, 1]) k.at(d * g.half, 0, 0, 0, () => B.post(k, s, 0)); });   // two plain openings; the queues are made by tools/queues.py
+  for (const g of [f.entry, f.exit]) k.at(g.x, Y, g.z, Math.atan2(g.nx, g.nz), () => { for (const d of [-1, 1]) k.at(d * g.half, 0, 0, 0, () => B.post(k, s, 0, T)); });   // two plain openings; the queues are made by tools/queues.py
   return k;
 }
