@@ -529,6 +529,13 @@ func step(p: People.Person, fx: float, fz: float, mv: float, dt: float, to := Ve
 		else:
 			sx = 0
 			sz = 0
+	if p.on:                     # nobody is pushed back onto a lane they have left: drivers have seen them go
+		var e := ends[p.on * 2 - 2]
+		var out := e.out if (Vector2(px, pz) - e.mid).dot(e.out) > 0 else -e.out
+		var back_ := out.x * sx + out.y * sz
+		if back_ < 0 and out.x * fx + out.y * fz > 0:
+			sx -= out.x * back_
+			sz -= out.y * back_
 	if absf(sx) + absf(sz) > 0.004:
 		p.pos.x += sx
 		p.pos.z += sz

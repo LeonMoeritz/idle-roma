@@ -12,6 +12,9 @@ var good := {}               # ... -> what was in the way -> seconds
 var stood := {}              # car -> seconds it has been standing needlessly
 var stops: Array[float] = []       # metres between the car and the crossing it stopped at
 var onward: Array[float] = []      # seconds until a car moves on once its lane is free of people
+var empty := {}              # why a car stopped in front of a crossing with nobody on it or waiting -> how often
+var passing := {}
+var passed := [0, 0]         # cars that drove over a crossing; those without stopping, nobody being there
 var freed := {}              # car -> when its lane became free
 var starts := []             # n-th car of a queue -> seconds after green
 var greens := {}             # lane -> [when it turned green, the queue]
@@ -254,12 +257,33 @@ func _crossing(c: Traffic.Car) -> Array:
 func _people_at(i: int) -> bool:
 	return t.people.kerb.keys().any(func(p): return p.on == i + 1 or p.into == i + 1 or p.asks == i + 1)
 
+## Why a car stands in front of a crossing although nobody is on it or waits at it.
+func _why_there(c: Traffic.Car, z: Array) -> String:
+	if c.dwell > 0: return "bus stop"
+	if c.why != Traffic.FREE: return "the junction behind it: " + ["", "red light, people", "others", "no room", "right of way"][c.why]
+	var at := 0
+	while t.next(c, at) and not z[2] in t.next(c, at).zebras: at += 1
+	var q := t.next(c, at)
+	if q.halt < q.length and z[2][1] > q.halt and not t.signals.open(q.b, q.a): return "red light"
+	if _gap(c) < z[1] + 4 + c.half * 2: return "a queue behind it"
+	if q.node == "" and not t._fits_behind(c, at, z[2]): return "no room behind it"
+	return "nobody, nothing"
+
 func _look_at_crossing(c: Traffic.Car, now: float, v: float) -> void:
 	var z := _crossing(c)
 	if z.is_empty() or c.lead and _gap(c) < z[1] + 1.2:
 		freed.erase(c)
 		return
-	if c.v < 0.1 and v >= 0.1 and _people_at(z[3]) and z[1] < 2: stops.append(z[1])
+	if c.v < 0.1 and v >= 0.1 and z[1] < 2:
+		if _people_at(z[3]): stops.append(z[1])
+		else:
+			var why := _why_there(c, z)
+			empty[why] = empty.get(why, 0) + 1
+			if why == "nobody, nothing" and main.shot.has("where"): print("stopped for nobody: %s at %.1f, crossing %d in %.1f m, gap %.1f" % [c.kind, main.clock, z[3], z[1], _gap(c)])
+	if v >= 0.1 and z[1] < 0.6 and not passing.has([c, z[3]]):      # drives onto the stripes: were there people about, and did it slow down?
+		passing[[c, z[3]]] = true
+		passed[0] += 1
+		if not _people_at(z[3]) and c.v > 1.5: passed[1] += 1
 	if c.v > 0.3:
 		if freed.has(c) and freed[c] > 0: onward.append(now - freed[c])
 		freed.erase(c)
@@ -423,6 +447,7 @@ func report() -> void:
 		var a: Array = needless[what]
 		print("flow: %s: first in line stood %.0f s, %.0f s of it with nobody in the way, %d times for over a second  %s, else %s" % [what, a[0], a[1], a[2], reasons.get(what, {}), good.get(what, {})])
 	print("flow: stopped %s m in front of a crossing (10 %% %s, 90 %% %s, %d times); went on after %s s (90 %% %s, longest %s, %d times)" % [_mid(stops), _mid(stops, 0.1), _mid(stops, 0.9), stops.size(), _mid(onward), _mid(onward, 0.9), _mid(onward, 1.0), onward.size()])
+	print("flow: stopped in front of a crossing with nobody on it or waiting, and why: ", empty, "; drove over a crossing %d times, %d of them without slowing down, nobody being there" % passed)
 	if t.signals.on:
 		print("flow: seconds after green until the 1st, 2nd ... car moves: ", starts.map(func(a): return "%s (90 %% %s)" % [_mid(a), _mid(a, 0.9)]))
 		print("flow: people have green %s s after the cars have red (longest %s, %d times)" % [_mid(lag), _mid(lag, 1.0), lag.size()])
