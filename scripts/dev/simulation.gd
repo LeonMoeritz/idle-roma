@@ -41,7 +41,9 @@ func run(steps: int, until := Callable()) -> void:
 				print("%02d:00  cars %d %s, tourists %d, locals %d, in cafes %d, on benches %d, visits %d" % [hour_, kinds.values().reduce(func(a, b): return a + b, 0), kinds, Game.tourism.all.size(),
 					all.filter(func(q): return q.kind == "local").size(), all.filter(func(q): return q.rest and q.rest.seat and q.rest.seat.kind == Life.CAFE).size(),
 					all.filter(func(q): return q.rest and q.rest.seat and q.rest.seat.kind == Life.BENCH).size(), int(Game.s.stats.total_visits)])
-		else: Game.tourism.tick(step)
+		else:
+			Game.tourism.tick(step)
+			CityService.tick(step)
 		var t0 := Time.get_ticks_usec()
 		main.people.update(main.clock, step)
 		var t1 := Time.get_ticks_usec()
@@ -61,6 +63,7 @@ func run(steps: int, until := Callable()) -> void:
 		var t2 := Time.get_ticks_usec()
 		main.transit.update(step)
 		main.parking.update(step)
+		main.services.update(step)
 		_count_greens(green, went)
 		if flow: flow.step(step)
 		part[0] += t1 - t0; part[1] += t2 - t3; part[2] += Time.get_ticks_usec() - t2
@@ -126,6 +129,7 @@ func run(steps: int, until := Callable()) -> void:
 	print("people: ", by, " in town ", tour.in_city(), " of ", tour.city_cap(), ", visits ", tour.stats().visits, " skipped ", tour.stats().skipped, " gave up ", tour.stats().gave_up, " left ", tour.stats().left, ", sights each %.1f, stay %.0f s" % [tour.avg_sights(), tour.avg_stay()])
 	if main.buses.on: print("bus: got on ", main.buses.rode, ", got off ", main.buses.came, ", waiting ", main.buses.stops.map(func(s): return "%s %d" % [s.id, s.waiting.size()]))
 	if not main.parking.d.is_empty(): print("parking: ", main.parking.came, " came back, ", main.parking.guests.map(func(g): return g.state))
+	if main.services.look > 0: print("service: %d trips, %d times helped, %s" % [main.services.trips, Game.s.helped, main.services.state])
 	print("traffic: %d arrived, %d gave up, %.0f cars at a time, %.0f %% standing, longest wait %.0f s, %d cars waited over 60 s" % [main.traffic.arrived, main.traffic.gave_up, jam.cars / jam.n, 100 * jam.standing / maxf(1, jam.cars), jam.longest, jam["over 60 s"].size()])
 	if went[0]: print("lights: %d queues of 3 or more, %.1f cars in each, %.1f of them got through with one green" % [went[0], went[1] / float(went[0]), went[2] / float(went[0])])
 	if main.signals.on: print("lights: ", main.signals.waves())

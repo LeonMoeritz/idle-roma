@@ -4,7 +4,10 @@
      tools/raw/<city>/<sight>_line<0..5>.bin   ropes, posts and the ticket desk, for tools/build_models.gd
      data/<city>_walk.bin                      the walking map without the ground the lines need
      data/<city>.json                          per sight "slots" (first in line first), "tail" (where people join) and "post" (the guide)
-   Then run tools/routes.gd, which works out all the ways between these places, and: python tools/queues.py join [city ...]"""
+   Then run tools/routes.gd, which works out all the ways between these places, and: python tools/queues.py join [city ...]
+   Last: python tools/queues.py extra [city ...]     the second ticket desk and the sign of the fast lane, both in the style of
+     the line, where no way of anybody passes: tools/raw/<city>/<sight>_desk.bin and _fast.bin, and per sight "fast", the way
+     from the end of the line past it to the way out. Then tools/build_models.gd with the word "lines"."""
 import json, math, sys
 import numpy as np
 
@@ -288,6 +291,79 @@ def join(city):
     for q in D['sites'].values(): q.pop('routes', None)
     open(f'data/{city}.json', 'w', encoding='utf-8', newline='').write(json.dumps(D, ensure_ascii=False, separators=(',', ':')))
 
+def fast_sign(a, col, cols):
+    """The fast lane: a frame in the colours of the line, a board in those of the desk and a golden heart on it"""
+    c = rgb(col); f = rgb(cols[0]) if cols else WOOD; gold = rgb('#ffc629')
+    a.box(0, 0, 0.62, 0.34, G, G + 0.1, shade(f, 0.75))
+    for x in (-0.3, 0.3): a.post(x, 0, 0.045, G + 0.1, G + 1.95, f)
+    a.box(0, 0, 0.78, 0.1, G + 1.12, G + 1.88, c); a.box(0, 0, 0.86, 0.14, G + 1.88, G + 1.97, f); a.box(0, 0, 0.72, 0.12, G + 1.05, G + 1.12, f)
+    for z in (-0.06, 0.06):        # the heart, on both sides
+        P = [(0, 1.24), (0.21, 1.48), (0.2, 1.62), (0.11, 1.69), (0, 1.6), (-0.11, 1.69), (-0.2, 1.62), (-0.21, 1.48)]
+        A, B = ([(*a.p(x, z * k)[:1], G + y, a.p(x, z * k)[1]) for x, y in P] for k in (0.8, 1.35)); m = [(a.p(0, z * k)[0], G + 1.48, a.p(0, z * k)[1]) for k in (0.8, 1.35)]
+        for i in range(8): a.k.hull([[m[1], B[i], B[(i + 1) % 8]], [m[0], A[i], A[(i + 1) % 8]], [A[i], A[(i + 1) % 8], B[(i + 1) % 8], B[i]]], gold, 0.15)
+
+def extra(city):
+    import heapq, os
+    D = json.load(open(f'data/{city}.json', encoding='utf-8')); g = D['grid']; W, H, S = g['W'], g['H'], g['S']
+    raw = np.fromfile(f'data/{city}_walk.bin', np.uint8); ok = raw[:W * H].reshape(H, W).copy()
+    cell = lambda p: (int((p[1] - g['Z0']) // S), int((p[0] - g['X0']) // S))
+    def at(p):
+        j, i = cell(p); return ok[j, i] if 0 <= i < W and 0 <= j < H else 0
+    # every way anybody takes, as points close to each other
+    L = [w for v in D['ways'].values() for w in v] + D['errands']; more = f'data/{city}_streets.json'; T = {}
+    if os.path.exists(more): T = json.load(open(more, encoding='utf-8')); L += [w for v in T.get('ways', {}).values() for w in v] + T.get('errands', [])
+    L = [[(w[i], w[i + 1]) for i in range(0, len(w), 2)] for w in L] + [[(p[0], p[2]) for p in w] for q in D['sites'].values() for st in q['stages'][1:] for k in ('enter', 'leave') for w in st[k]]
+    pts = [[a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] for w in {tuple(w) for w in L} for a, b in zip(w, w[1:]) for t in np.linspace(0, 1, max(2, int(math.dist(a, b) / 0.2)))]
+    # and where people rest or wait for each other
+    flat = lambda v: [v] if isinstance(v, list) and v and all(isinstance(q, (int, float)) for q in v) else [f for q in (v.values() if isinstance(v, dict) else v if isinstance(v, list) else []) for f in flat(q)]
+    pts += [[v[i], v[i + 1]] for v in flat(T.get('life', {}).get('meet', {})) for i in range(0, len(v) - 1, 2)] + [[v[6], v[7]] for v in T.get('life', {}).get('seats', [])]
+    pts = np.array(pts); said = []; D['desks'] = []      # what is new here, for tools/clear_life.py
+    for id, q in D['sites'].items():
+        if id in OPEN: continue
+        _, kind, cols, booth, col = STYLE[id]; h, u = q['head'], q['dir']; v = (-u[1], u[0]); E = q['stages'][1]['exit']; slots = q['slots']; near = pts[np.hypot(pts[:, 0] - h[0], pts[:, 1] - h[1]) < 25]
+        P2 = lambda a, o: (h[0] + v[0] * a + u[0] * o, h[1] + v[1] * a + u[1] * o)
+        def fits(p, r, away):
+            """Free ground all around, and nobody's way"""
+            return all(at((p[0] + math.cos(t) * r * f, p[1] + math.sin(t) * r * f)) in (1, 2) for t in np.arange(0, math.tau, 0.4) for f in (0.5, 1)) and np.hypot(near[:, 0] - p[0], near[:, 1] - p[1]).min() > away and min(math.dist(p, s) for s in slots) > away and math.dist(p, q['post']) > 0.9 and math.dist(p, q['tail']) > away
+        def take(p, r):
+            D['desks'].append({'x': round(p[0], 2), 'z': round(p[1], 2), 'r': r})
+            for j in range(H):
+                z = g['Z0'] + (j + 0.5) * S
+                if abs(z - p[1]) < r:
+                    for i in range(max(0, cell((p[0] - r, z))[1]), min(W, cell((p[0] + r, z))[1] + 1)):
+                        if math.hypot(g['X0'] + (i + 0.5) * S - p[0], z - p[1]) < r: ok[j, i] = 0
+        two = ((slots[0][0] + slots[1][0]) / 2, (slots[0][1] + slots[1][1]) / 2); turn = lambda p, to: (lambda f, l: (f[0] / l, f[1] / l))(*(lambda f: (f, math.hypot(*f)))((to[0] - p[0], to[1] - p[1])))
+        near_by = lambda c, far, r, away: next((p for p in sorted(((c[0] + math.cos(t) * d, c[1] + math.sin(t) * d) for d in np.arange(0.9, far, 0.2) for t in np.arange(0, math.tau, 0.2)), key=lambda p: math.dist(p, c)) if fits(p, r, away)), None)
+        # the fast lane: from where people join, round the line, to the way out
+        a, b = cell(q['tail']), cell(E); best = {a: 0}; came = {}; todo = [(0, a)]
+        while todo:
+            d, c = heapq.heappop(todo)
+            if c == b: break
+            if d > best[c] or d > 45 / S: continue
+            for j in (-1, 0, 1):
+                for i in (-1, 0, 1):
+                    n = (c[0] + j, c[1] + i)
+                    if (i or j) and 0 <= n[0] < H and 0 <= n[1] < W and (ok[n] in (1, 2) or n == b) and (n not in best or best[n] > d + math.hypot(i, j)): best[n] = d + math.hypot(i, j); came[n] = c; heapq.heappush(todo, (best[n], n))
+        q.pop('fast', None); sign = None
+        if b in came:
+            way = [b]
+            while way[-1] != a: way.append(came[way[-1]])
+            way = [(g['X0'] + (i + 0.5) * S, g['Z0'] + (j + 0.5) * S) for j, i in way[::-1]]
+            clear = lambda p, r: all(at((p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t)) in (1, 2) for t in np.linspace(0, 1, max(2, int(math.dist(p, r) / 0.08))))
+            out, i = [way[0]], 0
+            while i < len(way) - 1: i = next((n for n in range(len(way) - 1, i, -1) if clear(way[i], way[n])), i + 1); out.append(way[i])
+            q['fast'] = [round(v, 2) for p in out for v in p]; near = np.array(list(map(tuple, near)) + [(p[0], p[1]) for p in way])
+        # the second desk: as near to the first two in line as there is room
+        spot = near_by(two, 6.5, 0.6, 0.95) or near_by(two, 7.5, 0.55, 0.75)
+        if spot: k = Kit(); desk(At(k, spot, turn(spot, two)), booth, col); k.save(f'tools/raw/{city}/{id}_desk.bin'); take(spot, 0.6)
+        if 'fast' in q:                # and its sign, where they go in or where they leave the line
+            sign = near_by(E, 5, 0.4, 0.75) or near_by(q['tail'], 5, 0.4, 0.75) or near_by(E, 6, 0.35, 0.55)
+            if sign: k = Kit(); fast_sign(At(k, sign, u), col, cols); k.save(f'tools/raw/{city}/{id}_fast.bin'); take(sign, 0.4)
+        said.append(f"{id}{'' if spot else ' NO DESK'}{'' if 'fast' in q else ' NO WAY'}{'' if sign else ' NO SIGN'}")
+    raw[:W * H] = ok.ravel(); raw.tofile(f'data/{city}_walk.bin')
+    open(f'data/{city}.json', 'w', encoding='utf-8', newline='').write(json.dumps(D, ensure_ascii=False, separators=(',', ':')))
+    print(city, 'extras:', ', '.join(said))
+
 if __name__ == '__main__':
-    args = [a for a in sys.argv[1:] if a != 'join']
-    for c in args or ['rome', 'paris', 'cairo', 'kyoto', 'gastein']: (join if 'join' in sys.argv else build)(c)
+    todo = extra if 'extra' in sys.argv else join if 'join' in sys.argv else build
+    for c in [a for a in sys.argv[1:] if a not in ('join', 'extra')] or ['rome', 'paris', 'cairo', 'kyoto', 'gastein']: todo(c)

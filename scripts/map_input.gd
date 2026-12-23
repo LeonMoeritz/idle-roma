@@ -122,6 +122,9 @@ func _tap(p: Vector2) -> void:
 	if gate != "":
 		main.ui.open_transit(gate)
 		return
+	if main.services.place_at(from, dir):
+		main.ui.open_service()
+		return
 	var best := ""
 	var near := INF
 	for id in Game.sites:
