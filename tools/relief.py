@@ -85,9 +85,10 @@ def field(city):
 def rise(h, x, z): k, w = corners(x, z); return (h[k] * w).sum(-1)
 
 def cut(T, h, spare, all_=None):
-    """Triangles [n, 3, 12 or more] cut along the net, where the ground bends under them by more than "spare" metres, and not far out in the mountains."""
+    """Triangles [n, 3, 12 or more] cut along the net, where the ground bends under them by more than "spare" metres, and not far out in the mountains. all_: which of them always, so that
+    thin layers (the banks of the river, the roads) keep lying on each other."""
     bary = np.array([(a, b, 6 - a - b) for a in range(7) for b in range(7 - a)]) / 6
-    def even(T): P = np.einsum('qk,nkc->nqc', bary, T[:, :, [0, 2]]); m = T[:, :, [0, 2]].mean(1); return (np.abs(rise(h, P[..., 0], P[..., 1]) - rise(h, T[:, :, 0], T[:, :, 2]) @ bary.T).max(1) < (spare if all_ is None else np.where(all_(T), 1e-4, spare))) & (np.ptp(T[:, :, [0, 2]], axis=1).max(1) < 9) | (np.abs(m[:, 0]) > 112) | (np.abs(m[:, 1]) > 92)
+    def even(T): P = np.einsum('qk,nkc->nqc', bary, T[:, :, [0, 2]]); m = T[:, :, [0, 2]].mean(1); return (np.abs(rise(h, P[..., 0], P[..., 1]) - rise(h, T[:, :, 0], T[:, :, 2]) @ bary.T).max(1) < (spare if all_ is None else np.where(all_(T), 1e-4, spare))) & (np.ptp(T[:, :, [0, 2]], axis=1).max(1) < 9) | ((np.abs(m[:, 0]) > 112) | (np.abs(m[:, 1]) > 92)) & (~all_(T) | (np.abs(m) > 190).any(1) if all_ else True)
     left = []
     for f in (lambda p: p[..., 0], lambda p: p[..., 2], lambda p: p[..., 0] + p[..., 2]):
         done = []
@@ -132,7 +133,7 @@ def raise_(city, folder):
     c = (B0 + B1) / 2; up[(np.ptp(np.stack([B0, B1]), axis=0).max(1) < 3) & (c[:, 1] < np.where(off(c) < r['half'], 0.1, -0.3))] = 0      # the boulders in the river
     low_ = np.full(m, 1e9); np.minimum.at(low_, of[stand], lo[stand, 1])
     q = lies[part]; A, a_ = T[q], whose[q]; C, c_, k_ = T[~q], whose[~q], of[part[~q]]
-    tag = np.concatenate([A, np.broadcast_to(a_[:, None, None], (len(A), 3, 1)), np.broadcast_to(part[q][:, None, None], (len(A), 3, 1))], 2); A = np.concatenate([cut(tag[a_ == i], h, 0.05 if n == 'around_ground' else 0.006, lambda T: (off(T) < r['wide'] + 2).any(1)) for i, n in enumerate(names) if (a_ == i).any()]); a_ = np.round(A[:, 0, 14]).astype(int); old = np.cross(A[:, 1, :3] - A[:, 0, :3], A[:, 2, :3] - A[:, 0, :3])
+    tag = np.concatenate([A, np.broadcast_to(a_[:, None, None], (len(A), 3, 1)), np.broadcast_to(part[q][:, None, None], (len(A), 3, 1))], 2); A = np.concatenate([cut(tag[a_ == i], h, 0.05 if n == 'around_ground' else 0.006, lambda T: (off(T) < r['wide'] + 2).any(1) | ((T[:, :, 1] > np.where(T[:, :, 2] < -84, -0.62, 0.05)) & (T[:, :, 1] < 0.3) & (np.abs(T[:, :, 0]) < np.where(T[:, :, 2] < -84, 45, 200))).all(1)) for i, n in enumerate(names) if (a_ == i).any()]); a_ = np.round(A[:, 0, 14]).astype(int); old = np.cross(A[:, 1, :3] - A[:, 0, :3], A[:, 2, :3] - A[:, 0, :3])
     y = A[:, :, 1]; full = rise(h, A[:, :, 0], A[:, :, 2]); deep = np.clip((y + 0.62) / 0.3, 0, 1); bank = off(A) < r['wide'] + 9          # what lies in the river stays there: its banks become the walls of a gorge
     bridge = (off(A) < r['half'] - 0.1).all(1) & (y > -0.32).all(1); A[:, :, 1] = y + full * np.where(bank & ~bridge[:, None], deep, 1)
     new = np.cross(A[:, 1, :3] - A[:, 0, :3], A[:, 2, :3] - A[:, 0, :3]); l = np.linalg.norm(new, axis=1, keepdims=True); new = new / np.maximum(l, 1e-9); s = np.sign((new * A[:, 0, 3:6]).sum(1)); s[s == 0] = 1; A[:, :, 3:6] = (new * s[:, None])[:, None]

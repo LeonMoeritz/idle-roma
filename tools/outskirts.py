@@ -1066,7 +1066,7 @@ def build(city):
         for pts in roads:
             for k in (-1, 1): strip(pts, k * 2.98, k * 4.6, 0.08, rgb(S['ground']), 1, y1=-0.05); strip(pts, k * 4.6, k * 8.2, -0.05, rgb(S['ground']), 1, y1=-0.6)
     for pts in roads:
-        if wild: [strip([(2 * pts[0][0] - pts[1][0], 2 * pts[0][1] - pts[1][1])] + pts, -w, w, y, rgb(S[c]), -60) for w, y, c in ((ROAD[0], 0.09, 'kerb'), (ROAD[1], 0.1, 'edge'), (ROAD[2], 0.112, 'tar'))]      # the pavements of the town go on
+        if wild: [strip([(2 * pts[0][0] - pts[1][0], 2 * pts[0][1] - pts[1][1])] + pts, -w, w, y, rgb(S[c]), -60) for w, y, c in ((ROAD[0], 0.09, 'kerb'), (ROAD[1], 0.1, 'edge'), (ROAD[2], 0.118, 'tar'))]      # the pavements of the town go on
         along(pts, 6.6, keep); along(pts, 4.5, crossing)
     bend = lambda x, z: (x + 13 * math.sin(z * 0.021 + 1) + 7 * math.sin(z * 0.053 + x * 0.02), z + 14 * math.sin(x * 0.019 + 2) + 6 * math.sin(x * 0.047 - z * 0.017))
     # cut again and again, never in the middle, until the pieces are the size of a block: no two quarters look alike

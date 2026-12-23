@@ -117,8 +117,9 @@ vec3 unpack(uint q) { return vec3(float(q & 1023u), float((q >> 10u) & 1023u), f
 #endif
 
 // The old streets of Bad Gastein: 1 = the carriageway, 2 = the pavement, known by their colours (GASTEIN_THEME in tools/web/js/gastein.js).
+// These are the values the finished models hold: each step of the export rounds down a little.
 float cobbled(vec3 s0) {
-	return max(step(distance(s0, vec3(0.5647, 0.5451, 0.5098)), 0.003), 2.0 * step(distance(s0, vec3(0.8392, 0.8118, 0.7412)), 0.003));
+	return max(step(distance(s0, vec3(0.5627, 0.5451, 0.5059)), 0.003), 2.0 * step(distance(s0, vec3(0.8353, 0.8118, 0.7412)), 0.003));
 }
 // Rows of rounded stones, each a little different, with dark joints; from afar only their tones are left.
 vec3 cobbles(vec3 c, float kind) {
