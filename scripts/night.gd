@@ -31,6 +31,8 @@ func refresh(looks: Dictionary, mats: Dictionary, cafes := false, transit := {},
 	if cafes:   # tables under fairy lights, once the cafe project is built
 		_swap("_cafes", Game.data.cafes.patch, "lamps_cafes", rects); list.append_array(Game.data.cafes.halos)
 	else: _swap("_cafes", [], "", rects)
+	if Game.data.has("park"): _swap("_park", Game.data.park.patch, "lamps_park", rects); list.append_array(Game.data.park.halos)
+	else: _swap("_park", [], "", rects)
 	for id in looks:
 		var s: int = looks[id]; var st: Dictionary = Game.site(id).stages[s]; var m: ShaderMaterial = mats[id]
 		if s == 0 or dark.get(id, false): m.set_shader_parameter("flood", Vector4(0, 0, 0, 1)); _swap(id, [], "", rects); continue

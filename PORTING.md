@@ -14,7 +14,7 @@ tools/export.js runs in that page and sends exact meshes, streets, walking maps 
 
 Only the looks of the sights changed, and nothing on the ground moved? Then steps 2 to 5 are not needed: `await exportSights()` in the page (or `exportSights(['forum'])`), `python tools/sights.py <city>`, `_b.gd -- sights <city>`. Streets, waiting lines and walking ways stay as they are.
 
-Only the park of Rome (tools/web/js/park.js)? `THREE=<three>/build/three.cjs node tools/park.js` (three.js 0.160 from npm, no browser needed), then `res://models/_p.gd` (a copy of tools/park_swap.gd), then the tiles (step 5) for rome.
+Only the park of Rome (tools/web/js/park.js)? `THREE=<three>/build/three.cjs node tools/park.js` (three.js 0.160 from npm, no browser needed), then `res://models/_p.gd` (a copy of tools/park_swap.gd), then the tiles (step 5) for rome. Its lamps (`parkLights()`) come along: their light is `lamps_park.res`, their halos are `park` in data/rome.json. A mark smaller than 0.2 is a firefly.
 
 Only the town around the centre (tools/outskirts.py)? `res://models/_a.gd -- rome` (a copy of tools/raw_again.gd) writes the still models back to tools/raw, `python3 tools/outskirts.py again rome`, `_b.gd -- around rome` (with `_c.gd` beside it), `_q.gd` (Rome only), then the tiles. The centre and the ways of people and cars stay as they are. In Paris, Cairo and Kyoto the tiles of the centre in town.scn have been corrected by hand where surfaces lay in each other (the static*.res have not): keep those tiles and take over only the ones of the ground around (`tg*`), then look with tools/flicker.gd and flicker.py.
 

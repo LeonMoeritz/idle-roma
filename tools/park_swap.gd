@@ -38,6 +38,10 @@ func _init() -> void:
 			if keep.size() < idx.size():
 				_save(a, keep, PackedFloat32Array([0]), PackedInt32Array(), path)
 				print("%s: %d triangles of the old lawn out" % [q.name, n - keep.size() / 3])
+	var at: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/rome.json")).park.patch      # the light of its lamps
+	var img := Image.create_from_data(int(at[2]), int(at[3]), false, Image.FORMAT_RGBF, FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://tools/raw/rome/lamps_park.f32")))
+	img.convert(Image.FORMAT_RGBH)
+	ResourceSaver.save(img, "res://models/rome/lamps_park.res", ResourceSaver.FLAG_COMPRESS)
 	quit()
 
 func _in(v: PackedVector3Array, idx: PackedInt32Array, t: int, r: Vector2) -> bool:
