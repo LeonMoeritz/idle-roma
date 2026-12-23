@@ -211,19 +211,25 @@ function buildFalls(k, look, out = {}) {
       if (s >= 1) for (let i = 0; i < 4; i++) { const x = (i - 1.5) * 1.7; k.box(x, 0.5, z + e * 0.34, 1.1, 0.26, 0.3, GA.woodD); k.ball(x - 0.25, 0.84, z + e * 0.34, 0.24, i % 2 ? C.pink : GA.ger, { detail: 0, sx: 1.3 }); k.ball(x + 0.28, 0.82, z + e * 0.34, 0.22, i % 2 ? GA.ger : '#ffffff', { detail: 0, sx: 1.3 }); }
     }
   });
-  /* benches, then a terrace by the pool, a lookout beside the falls, a footbridge in the spray */
-  if (s >= 1) { k.bench(-6.2, 8.6, 1.3); k.bench(4.9, 9.4, -2.4); }
+  /* benches, then a terrace by the pool, a footbridge in the spray, a lookout. All of it is one walk: from the pavement up to the terrace,
+     over the bridge and down the other bank to the pavement again, so nothing of it stands in the grass without a way to it. */
+  const rail = s >= 4 ? iron : GA.woodD, fine = { gap: 0.8, post: 0.1, cap: 0.1, capW: 0.14, capColor: s >= 5 ? '#e9e6dc' : undefined };
+  const way = (L) => { const ao = k.ao; k.ao = false; const n = L.map((_, i) => { const p = L[Math.max(0, i - 1)], q = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [-(q[1] - p[1]) / l * 0.75, (q[0] - p[0]) / l * 0.75]; }); for (let i = 1; i < L.length; i++) { const [a, b, m, o] = [L[i - 1], L[i], n[i - 1], n[i]]; k.quad([a[0] + m[0], 0.05, a[1] + m[1]], [b[0] + o[0], 0.05, b[1] + o[1]], [b[0] - o[0], 0.05, b[1] - o[1]], [a[0] - m[0], 0.05, a[1] - m[1]], '#e0d2ae'); } k.ao = ao; };
+  if (s >= 1) { k.bench(-4.3, 9.3, 2.8); k.bench(3.9, 9.1, -2.8); }
   if (s >= 2) {
-    const x = 5.8, z = 6; k.box(x, 0.02, z, 3.6, 0.34, 4.6, GA.stone); k.box(x, 0.36, z, 3.8, 0.1, 4.8, GA.woodL); k.rail(x - 1.8, z - 2.3, x - 1.8, z + 2.3, 0.46, 0.62, s >= 4 ? iron : GA.woodD, { gap: 0.8, post: 0.1, cap: 0.1, capW: 0.14, capColor: s >= 5 ? '#e9e6dc' : undefined }); k.rail(x - 1.8, z - 2.3, x + 1.8, z - 2.3, 0.46, 0.62, s >= 4 ? iron : GA.woodD, { gap: 0.8, post: 0.1, cap: 0.1, capW: 0.14 }); k.at(0, 0.36, 0, 0, () => k.bench(x + 1, z, -Math.PI / 2));
+    const x = 5.8, z = 6; k.box(x, 0.02, z, 3.6, 0.34, 4.6, GA.stone); k.box(x, 0.36, z, 3.8, 0.1, 4.8, GA.woodL); k.rail(x - 1.8, s >= 3 ? 5.5 : z - 2.3, x - 1.8, z + 2.3, 0.46, 0.62, rail, fine); k.rail(x - 1.8, z - 2.3, x + 1.8, z - 2.3, 0.46, 0.62, rail, fine); k.at(0, 0.36, 0, 0, () => k.bench(x + 1.1, z + 0.6, -Math.PI / 2));
+    k.box(x + 0.3, 0.02, z + 2.55, 1.7, 0.24, 0.42, GA.stone); way([[6.1, 8.6], [6.15, 9.6], [6.3, 10.5], [6.5, 11.25]]);
   }
   if (s >= 3) {
-    const bz = 3.6, L = 7.4, by = 0.95; for (const d of [-0.55, 0.55]) k.arch(0, -0.7, bz + d, L, by + 0.7, 0.24, 5.4, 1.35, d > 0 ? stone : GA.stoneD, { seg: 9 }); k.box(0, by, bz, L, 0.18, 1.5, '#d8d5ca'); for (const d of [-0.68, 0.68]) k.rail(-L / 2, bz + d, L / 2, bz + d, by + 0.18, 0.5, s >= 4 ? iron : GA.woodD, { gap: 0.7, post: 0.09, cap: 0.09, capW: 0.15, capColor: s >= 5 ? '#e9e6dc' : undefined }); for (let i = 0; i < 3; i++) for (const e of [-1, 1]) if (e < 0 || s < 2) k.box(e * (L / 2 + 0.3 + i * 0.36), 0, bz, 0.38, by - 0.05 - i * 0.3, 1.4, stone);
+    const bz = 4.6, L = 7.4, by = 0.95; for (const d of [-0.55, 0.55]) k.arch(0, -0.7, bz + d, L, by + 0.7, 0.24, 5.4, 1.35, d > 0 ? stone : GA.stoneD, { seg: 9 }); k.box(0, by, bz, L, 0.18, 1.5, '#d8d5ca'); for (const d of [-0.68, 0.68]) k.rail(-L / 2, bz + d, L / 2, bz + d, by + 0.18, 0.5, rail, { ...fine, gap: 0.7, post: 0.09, cap: 0.09, capW: 0.15 });
+    for (let i = 0; i < 3; i++) k.box(-L / 2 - 0.18 - i * 0.36, 0, bz, 0.38, by - 0.05 - i * 0.3, 1.4, stone); for (let i = 0; i < 2; i++) k.box(L / 2 + 0.18 + i * 0.36, 0.3, bz, 0.38, by - 0.35 - i * 0.24, 1.4, stone);      // down to the bank, and onto the terrace
+    way([[-4.6, 4.6], [-5.3, 4.65], [-6, 5], [-6.55, 5.7], [-6.8, 6.7], [-6.85, 7.8], [-6.7, 9.15]]);
   }
   if (s >= 4) {
-    const x = -4.7, z = 6.2, y = 1.15; for (const a of [-1, 1]) for (const b of [-1, 1]) k.box(x + a, 0, z + b, 0.22, y, 0.22, GA.woodD); k.box(x, y, z, 2.7, 0.18, 2.7, GA.woodL); for (const [a, b, c, d] of [[1.25, -1.25, 1.25, 1.25], [-1.25, -1.25, 1.25, -1.25], [-1.25, -1.25, -1.25, 1.25]]) k.rail(x + a, z + b, x + c, z + d, y + 0.16, 0.6, GA.woodD, { gap: 0.8, post: 0.1, cap: 0.1, capW: 0.14 }); for (let i = 0; i < 3; i++) k.box(x, 0, z + 1.55 + i * 0.36, 1.3, y - 0.1 - i * 0.36, 0.38, GA.wood);
+    const x = -4.2, z = 7.1, y = 1.15; for (const a of [-1, 1]) for (const b of [-1, 1]) k.box(x + a, 0, z + b, 0.22, y, 0.22, GA.woodD); k.box(x, y, z, 2.7, 0.18, 2.7, GA.woodL); for (const [a, b, c, d] of [[1.25, -1.25, 1.25, 1.25], [-1.25, -1.25, 1.25, -1.25], [-1.25, 1.25, 1.25, 1.25]]) k.rail(x + a, z + b, x + c, z + d, y + 0.16, 0.6, GA.woodD, { gap: 0.8, post: 0.1, cap: 0.1, capW: 0.14 }); for (let i = 0; i < 3; i++) k.box(x - 1.5 - i * 0.32, 0, z, 0.34, y - 0.1 - i * 0.36, 1.3, GA.wood);
     for (const q of [-2.4, 2.8]) k.mark(q, 1.4, 0.4, '#8fd8ff', 1.3); k.mark(0, 6, -4, '#8fd8ff', 1.1);
   }
-  if (s >= 5) { ['#ff8f8f', '#ffc97a', '#fff0a0', '#9fe3ae', '#93cdfb'].forEach((c, i) => { const r = 3.3 - i * 0.1, P = arcPts(0, 0, r, r, 0.35, Math.PI - 0.35, 14); k.glow = 0.12; for (let j = 0; j < 14; j++) k.beam([P[j][0] - 0.6, P[j][1] - 0.9, 0.1], [P[j + 1][0] - 0.6, P[j + 1][1] - 0.9, 0.1], 0.09, c, 0.04); k.glow = 0; }); for (const e of [-1, 1]) gardenBed(k, e * 4.9, 9.3, 2.2, 0.9, 7, [GA.ger, '#fff', C.pink]); }
+  if (s >= 5) { ['#ff8f8f', '#ffc97a', '#fff0a0', '#9fe3ae', '#93cdfb'].forEach((c, i) => { const r = 3.3 - i * 0.1, P = arcPts(0, 0, r, r, 0.35, Math.PI - 0.35, 14); k.glow = 0.12; for (let j = 0; j < 14; j++) k.beam([P[j][0] - 0.6, P[j][1] - 0.9, 0.1], [P[j + 1][0] - 0.6, P[j + 1][1] - 0.9, 0.1], 0.09, c, 0.04); k.glow = 0; }); gardenBed(k, -8.7, 6.7, 1.5, 0.9, 6, [GA.ger, '#fff', C.pink]); gardenBed(k, 8.4, 10, 2, 0.8, 7, [GA.ger, '#fff', C.pink]); }
 }
 
 /* ---------- 2 Rock spa, 20 x 18 ---------- */
@@ -622,7 +628,10 @@ const GASTEIN_SITES = [
 function gasteinPlan() {
   const river = { x: 4, amp: 8, freq: 0.04, phase: 10, half: 3.6 }, { bridges, end } = riverPoints(river, [-48, -2, 38]), P = { x: 28, z: 8, r: 6.5 };
   return {
-    stream: [[-1.6, 3.9, -0.33], [0.4, 3.7, -0.35], [2.6, 3.2, -0.36], [4.6, 2.5, -0.38], [6, 2.05, -0.5], [9.5, 1.95, -0.54], [10.1, 1.95, -0.66], [18, 1.9, -0.7]].map(([z, w, y]) => [FALLS.x + 0.1 + Math.sin(FALLS.ry) * z, FALLS.z + Math.cos(FALLS.ry) * z, w, y]).concat([[13, -15.9, 1.95, -0.73], [11, -14.4, 2.1, -0.76], [9.4, -13.4, 2.6, -0.79], [8, -12.7, 3.5, -0.82], [6.7, -12.2, 4.3, -0.85], [5.4, -11.9, 4.5, -0.89]]),
+/* middle, half width and height of the water. Up to `neck` it is a brook with water of its own; there it tumbles over a few stones into the mouth,
+       which is filled by the river (scripts/river.gd). `mouth`: where along the river its two banks run into those of the river, `reach` metres wide */
+    stream: [[-1.6, 3.9, -0.33], [0.4, 3.7, -0.35], [2.6, 3.2, -0.36], [4.6, 2.6, -0.38], [6, 2.2, -0.46], [9.5, 2.05, -0.49], [10.1, 2.05, -0.56], [18, 2.1, -0.58]].map(([z, w, y]) => [FALLS.x + 0.1 + Math.sin(FALLS.ry) * z, FALLS.z + Math.cos(FALLS.ry) * z, w, y]).concat([[14.2, -17.3, 2.1, -0.59], [12.9, -16.3, 2.1, -0.6], [11.6, -15.3, 2.1, -0.61], [10.4, -14.3, 2.15, -0.62], [8.8, -13, 3.1, -0.85], [7.2, -11.8, 4.6, -0.85]]),
+    mouth: { neck: 11, z: [-17.4, -6.8], reach: 5.6 },
     map: { x: 2, z: 0, a: 78, b: 62, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[18, 13, 0.09], [-25, 15, 0.08]], park: [-44.5, -8], balloons: [[62, 24, 18], [-60, 25, 14], [-8, 27, -46]],
     nodes: {
       gateN: [5, -61],
@@ -712,6 +721,8 @@ function townHouse(k, R, w, d, fl, o) {
   k.box(0, H - 0.04, 0, w + 0.5, 0.14, d + 0.5, t); const wide = w >= d, a = wide ? w : d, b = wide ? d : w; k.hip(0, H + 0.1, 0, a + 1, b * 0.4, b + 1, o.roof, { ry: wide ? 0 : Math.PI / 2 }); k.box(w * 0.2, H + 0.3, -d * 0.16, 0.5, b * 0.4 + 0.3, 0.5, '#efe6d8');
   k.at(0, H + 0.1, d / 2 - 0.45, 0, () => { k.box(0, 0, 0, 1.1, 1, 1, o.wall); k.gable(0, 1, 0.1, 1.5, 0.55, 1.4, o.roof); k.lit(dusk(), () => k.box(0, 0.2, 0.5, 0.5, 0.66, 0.06, '#51647c')); });
 }
+/* the gravel bank of the river: how far in from its edge the grass ends, and where the gravel reaches the bottom; s = 1 in the east */
+const BANK_GRAVEL = ['#b8b5aa', '#aaa79c', '#c4c1b5', '#9d9b93'], bankLip = (z, s) => 0.4 + 0.2 * Math.sin(z * 2.3 + s), bankFoot = (z, s) => bankLip(z, s) + 1 + 0.45 * Math.sin(z * 0.55 + s * 2) + 0.25 * Math.sin(z * 1.7 + s);
 /* boulders in the river, clear of the bridges, the mouth of the stream and the middle, where the rafts pass */
 const riverRocks = (() => { let L = null; return () => { if (L) return L; const R = rng(5); L = []; for (let i = 0; i < 230; i++) { const z = -70 + R() * 140, e = R() < 0.5 ? -1 : 1, edge = R() < 0.66, o = e * (edge ? RIVER_HALF - 0.4 - R() * 1.3 : 1.6 + R() * 0.8), r = edge ? 0.16 + R() * R() * 0.7 : 0.3 + R() * 0.4, q = R(); if (BRIDGES.some((b) => Math.abs(b.z - z) < 4.6) || inStream(riverX(z) + o, z, 1.6)) continue; L.push({ z, o, r, q }); } return L; }; })();
 const GASTEIN_THEME = {
@@ -774,10 +785,10 @@ const GASTEIN_THEME = {
   },
   /* a mountain river: gravel banks, boulders, white water */
   gravel(g, E, W) {
-    const col = ['#b8b5aa', '#aaa79c', '#c4c1b5', '#9d9b93'], j0 = g.jitter; g.jitter = 0.05;
+    const col = BANK_GRAVEL, j0 = g.jitter; g.jitter = 0.05;
     for (const [bank, s] of [[E, 1], [W, -1]]) for (let i = 0; i < bank.length - 1; i++) for (let q = 0; q < 4; q++) {
-      const at = (t) => [0, 1].map((n) => bank[i][n] + (bank[i + 1][n] - bank[i][n]) * t), A = at(q / 4), B = at((q + 1) / 4), lip = (z) => 0.4 + 0.2 * Math.sin(z * 2.3 + s), inn = (z) => lip(z) + 1 + 0.45 * Math.sin(z * 0.55 + s * 2) + 0.25 * Math.sin(z * 1.7 + s), P = (p, o, y) => [p[0] - s * o, y, p[1]];
-      if (s > 0 && inStream((A[0] + B[0]) / 2, (A[1] + B[1]) / 2)) continue;
+      const at = (t) => [0, 1].map((n) => bank[i][n] + (bank[i + 1][n] - bank[i][n]) * t), A = at(q / 4), B = at((q + 1) / 4), lip = (z) => bankLip(z, s), inn = (z) => bankFoot(z, s), P = (p, o, y) => [p[0] - s * o, y, p[1]];
+      if (s > 0 && Math.min(A[1], B[1]) > MOUTH.z[0] && Math.max(A[1], B[1]) < MOUTH.z[1]) continue;      // the mouth of the stream has banks of its own, see streamBanks()
       g.quad(P(A, 0, 0), P(B, 0, 0), P(B, lip(B[1]), -0.34), P(A, lip(A[1]), -0.34), '#7fb250'); g.quad(P(A, lip(A[1]), -0.34), P(B, lip(B[1]), -0.34), P(B, inn(B[1]), -1.15), P(A, inn(A[1]), -1.15), col[(i * 3 + q) % 4]);
     }
     for (const r of riverRocks()) g.ball(riverX(r.z) + r.o, WATER_Y + r.r * 0.15 + (Math.abs(r.o) > 2.6 ? 0.25 : 0), r.z, r.r, [GA.rock, GA.rockL, GA.rockD, '#a8a69c'][Math.floor(r.q * 4)], { detail: 0, sx: 1.15, sy: 0.75, ry: r.q * 6 });

@@ -61,6 +61,8 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - Rome's river (`Quays` in tools/outskirts.py): from the last bridges of the town on, walls, walks and the roads along the water follow the banks themselves and end exactly where the avenue begins. Never lay them in steps of whole metres: that left gaps and loose blocks. Streets of Rome's outer quarters end at another street or run into the avenue, never in the open or in the water.
 - No lines in the paving: the user took them for shadows. Only the squares around the sights stay.
 - Bad Gastein: `infill()` in tools/plots.py fills open meadow in the town with houses and cafes (`MORE`), streets and railway first; flower beds and bushes make room as a whole (`static*.gone`). Outside, the river and the pavements must match those in town (colours, glow, number of rocks).
+- Bad Gastein's stream: `stream` and `mouth` in `gasteinPlan()`. Its own water ends at `neck` in a few stones and foam; the mouth behind it is filled by the river itself (`extras.river.mouth`, `BAY` in scripts/river.gd, `bay()` in lowpoly.gdshaderinc). Never lay water of the stream over the river: the two looked like two sheets.
+- What the waterfall gets with its stars is one walk from pavement to pavement (`way()` in `buildFalls()`): terrace, footbridge, the other bank. Nothing new without a path to it.
 - Racing cyclists (scripts/racers.gd): one vehicle for the traffic, so they keep to every rule; three riders on the lane behind each other. By daylight only.
 - The globe shows cities as dots at their real place, drawn by ui/world_menu.gd; no models.
 

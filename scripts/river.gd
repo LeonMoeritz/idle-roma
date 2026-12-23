@@ -7,6 +7,10 @@ class_name River
 const FACE := 0.95       # metres, about
 const LENGTH := 0.85    # along the river
 const PART := 34        # rows in one piece, so that what is out of sight is not drawn
+const BAY := 6          # more columns in the east where a stream runs into the river (extras.river.mouth): its mouth is filled with the
+						# river's own water, so there is no seam between the two
+
+const MOUTH_ENDS := 2.0  # metres in which the mouth opens and closes, see bay() in lowpoly.gdshaderinc
 
 static func build(parent: Node3D) -> ShaderMaterial:
 	var r: Dictionary = Game.data.extras.river
@@ -21,12 +25,18 @@ static func build(parent: Node3D) -> ShaderMaterial:
 	var wide := roundi(2 * half / FACE) + 2   # with a narrow strip of foam on each side
 	m.set_shader_parameter("grid", Vector2(wide, LENGTH))
 	m.set_shader_parameter("level", r.y)
+	var mouth: Array = r.get("mouth", [])   # from z to z, how many metres past the bank
+	m.set_shader_parameter("mouth", Vector4(mouth[0], mouth[1], mouth[2], BAY) if mouth else Vector4.ZERO)
 	var first := floori(r.ends[0] / LENGTH)
 	var last := ceili(r.ends[1] / LENGTH)
 	for from in range(first, last, PART):
 		var to := mini(from + PART, last)
 		var v := PackedVector3Array()
-		for j in range(from, to): for i in wide: for c in 6: v.append(Vector3(i, c, j))
+		var bay := false
+		for j in range(from, to):
+			var here: bool = not mouth.is_empty() and (j + 2) * LENGTH > mouth[0] - MOUTH_ENDS and (j - 1) * LENGTH < mouth[1] + MOUTH_ENDS
+			bay = bay or here
+			for i in wide + (BAY if here else 0): for c in 6: v.append(Vector3(i, c, j))
 		var a := []
 		a.resize(Mesh.ARRAY_MAX)
 		a[Mesh.ARRAY_VERTEX] = v
@@ -36,7 +46,7 @@ static func build(parent: Node3D) -> ShaderMaterial:
 		for j in range(from, to + 3): box = box.expand(Vector3(r.x + r.amp * sin((j * LENGTH + r.phase) * r.freq), r.y, j * LENGTH))
 		var n := MeshInstance3D.new()
 		n.mesh = mesh
-		n.custom_aabb = box.grow(half + 0.5)
+		n.custom_aabb = box.grow(half + 0.5 + (mouth[2] if bay else 0.0))
 		n.material_override = m
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(n)
