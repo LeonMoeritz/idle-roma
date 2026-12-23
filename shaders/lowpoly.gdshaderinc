@@ -116,8 +116,28 @@ uint pack(vec3 v) { uvec3 q = uvec3(clamp(v, vec3(0.0), vec3(1.0)) * 1023.0 + 0.
 vec3 unpack(uint q) { return vec3(float(q & 1023u), float((q >> 10u) & 1023u), float((q >> 20u) & 1023u)) / 1023.0; }
 #endif
 
+// The old streets of Bad Gastein: 1 = the carriageway, 2 = the pavement, known by their colours (GASTEIN_THEME in tools/web/js/gastein.js).
+float cobbled(vec3 s0) {
+	return max(step(distance(s0, vec3(0.5647, 0.5451, 0.5098)), 0.003), 2.0 * step(distance(s0, vec3(0.8392, 0.8118, 0.7412)), 0.003));
+}
+// Rows of rounded stones, each a little different, with dark joints; from afar only their tones are left.
+vec3 cobbles(vec3 c, float kind) {
+	vec2 p = at.xz + 0.16 * sin(at.zx * 1.1 + 0.5 * at.xz), size = kind > 1.5 ? vec2(0.82, 0.6) : vec2(0.56, 0.42), q = p / size;
+	float px = length(vec2(length(dFdx(at.xz)), length(dFdy(at.xz)))) / size.y;   // how much of a stone one pixel covers
+	float row = floor(q.y);
+	q.x += 0.5 * mod(row, 2.0) + 0.3 * sin(row * 5.3);
+	vec2 cell = floor(q), f = abs(fract(q) - 0.5);
+	float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+	float gap = smoothstep(0.36 - 0.5 * px, 0.47 + 0.5 * px, max(f.x + 0.04, f.y) + 0.35 * max(0.0, f.x + f.y - 0.72)), near = 1.0 - smoothstep(0.35, 0.9, px);
+	float broad = 0.5 + 0.5 * sin(at.x * 0.31 + 1.7 * sin(at.z * 0.23)) * sin(at.z * 0.37 + at.x * 0.11);
+	vec3 stone = c * mix(vec3(0.90, 0.92, 0.96), vec3(1.10, 1.06, 0.98), broad) * (1.0 + (h - 0.5) * (kind > 1.5 ? 0.26 : 0.5) * (0.35 + 0.65 * near));
+	return stone * mix(0.9, 1.06 - (kind > 1.5 ? 0.34 : 0.5) * gap, near);
+}
+
 // Meadows are never one green: on flat grass, broad patches a little lighter or darker, a little yellower or lusher.
 vec3 meadow(vec3 c, vec3 s0, vec3 wn) {
+	float stones = cobbled(s0);
+	if (stones > 0.5 && wn.y > 0.7) return cobbles(c, stones);
 	if (wn.y > 0.85 && s0.g > s0.r * 1.15 && s0.g > s0.b) {
 		vec2 q = at.xz / 9.0;
 		float m = sin(q.x + 0.6 * sin(q.y * 0.7)) * sin(q.y * 0.83 + 0.5 * sin(q.x * 0.9 + 1.0));
@@ -138,7 +158,7 @@ vec3 in_season(vec3 c, vec3 s0, vec3 wn) {
 		c = mix(c, h < 0.42 ? vec3(0.90, 0.45, 0.58) : c * vec3(1.25, 1.25, 0.9), leaf * g_season.z);
 		c = mix(c, c * vec3(1.12, 1.14, 0.8), green * (1.0 - leafy) * g_season.z);
 		// snow lies on whatever faces the sky; the wheels keep the streets half clear
-		float road = step(over, 0.3) * step(s.r, s.b - 0.02) * step(s.r, 0.66), drift = 0.5 + 0.25 * sin(at.x * 0.9 + sin(at.z * 0.7) * 1.6) + 0.25 * sin(at.z * 1.1 + at.x * 0.35);
+		float road = step(over, 0.3) * max(step(s.r, s.b - 0.02) * step(s.r, 0.66), 1.0 - step(0.5, abs(cobbled(s) - 1.0))), drift = 0.5 + 0.25 * sin(at.x * 0.9 + sin(at.z * 0.7) * 1.6) + 0.25 * sin(at.z * 1.1 + at.x * 0.35);
 		float cover = smoothstep(0.2, 0.5, wn.y) * mix(0.93, 0.22 + 0.34 * drift, road) * smoothstep(drift * 0.7, drift * 0.7 + 0.3, g_season.x);
 		c = mix(c, vec3(0.80, 0.87, 0.97), max(cover, green * 0.35 * g_season.x));
 	}
@@ -525,7 +545,7 @@ void vertex() {
 		vec3 wn = normalize(mat3(cross(m[1], m[2]), cross(m[2], m[0]), cross(m[0], m[1])) * NORMAL);
 #endif
 		if (dot(wn, CAMERA_POSITION_WORLD - at) < 0.0) wn = -wn;
-		bool green = COLOR.g > COLOR.r * 1.15 && COLOR.g > COLOR.b, plain = COLOR.a < 0.25 && !(wn.y > 0.85 && green);
+		bool green = COLOR.g > COLOR.r * 1.15 && COLOR.g > COLOR.b, plain = COLOR.a < 0.25 && !(wn.y > 0.85 && green) && cobbled(COLOR.rgb) < 0.5;
 #ifdef TREE
 		plain = plain && !green;   // lighter towards the top
 #endif

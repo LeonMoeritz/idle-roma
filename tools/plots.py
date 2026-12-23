@@ -116,7 +116,6 @@ def infill(city, data, all_, tris):
     for q in data['transit']: block(q['cx'], q['cz'], q['ry'], q['w'] + 5, q['d'] + 6)
     x = data['transit'][0]['line']['x']; block(x, 0, 0, 6.0, 190); falls = next(q for q in data['transit'] if q['id'] == 'falls'); dot(falls['x'], falls['z'], 22)
     r = data['extras']['river']; z0, z1, reach = r['mouth']; z = (z0 + z1) / 2; dot(r['x'] + r['amp'] * math.sin((z + r['phase']) * r['freq']) + r['half'] + reach / 2, z, (z1 - z0) / 2 + reach / 2)      # the stream and its mouth stay in sight
-    ink.ellipse([*px(-60, -23), *px(-31, 4)], fill=255)      # the park
     for p in roads: dot(*p, 4.3)
     for w in data['ways'].values():
         for q in w:

@@ -105,6 +105,7 @@ async function exportCity(to) {
     const s = D.sites[l.id] = {}; for (const k in l) if (typeof l[k] !== 'function') s[k] = l[k]; s.full = true; s.stages = []; s.lookAt = toWorld(l, ...l.look);
     for (let q = 0; q <= 5; q++) {
       const m = view.model(l, q), b = q && !OPEN_SITES.includes(l.id) ? view.border(l, q) : null, w = (a) => { const [x, z] = toWorld(l, a[0], a[2]); return [x, a[1], z, ...a.slice(3)]; }; await mesh(M(`${l.id}_${q}`), [[m.geo, null], ...(b ? [[b.geo, null]] : [])]);
+      if (l.dark && q) { SHUT.on = true; const k = new Kit(100 + q), o = { jets: [], flames: [], spin: [], move: [], h: 5 }; k.inner = q > 1 ? -0.06 : 0; l.build(k, q, o); SHUT.on = false; await mesh(M(`${l.id}_${q}_dark`), [[k.geometry(), null], ...(b ? [[b.geo, null]] : [])]); }
       const st = { h: m.out.h, jets: m.out.jets.map(w), flames: m.out.flames.map(w), spin: [], glows: [...m.glows, ...(b ? b.glows : [])].map(w) }; s.stages.push(st);
       for (let i = 0; i < m.out.spin.length; i++) { const sp = m.out.spin[i], k = new Kit(3); sp.fn(k); await mesh(M(`${l.id}_${q}_spin${i}`), [[k.geometry(), null]]); st.spin.push({ x: sp.x, y: sp.y, z: sp.z, ry: sp.ry, speed: sp.speed }); }
       if (m.out.move.length) st.move = [];
