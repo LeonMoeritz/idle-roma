@@ -8,7 +8,7 @@ import glob, json, sys
 import numpy as np
 
 STEP, WIDE, HALF = 0.84, 0.44, 0.95          # from stripe to stripe, how wide one is, half as long
-TAR = (0.1235, 0.1245)                       # height of the carriageway, see tools/web/js/world.js
+TAR = (0.1235, 0.1305)                       # height of the carriageway and of the patches on it, see tools/web/js/world.js
 
 def main(city):
     path = f'data/{city}_streets.json'; D = json.load(open(path, encoding='utf-8')); T = []
