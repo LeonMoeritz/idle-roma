@@ -39,6 +39,22 @@ func read_args() -> void:
 		for i in Game.sites.size(): Game.levels[Game.sites[i]] = [30, 26, 12, 10, 8, 5, 3, 1][i]
 	if shot.has("lines"):
 		for id in Game.sites: if Economy.has_queue(id): Game.s.lines[id] = int(shot.lines)
+	if shot.has("desks"):    # desks=1: second desks and fast lanes everywhere
+		for id in Game.sites:
+			if not Economy.has_queue(id): continue
+			Game.s.desks[id] = 1
+			if Economy.can_fast(id): Game.s.fast[id] = 1
+			main.show_line(id)
+	if shot.has("hearts"):   # hearts=300: so many, and two policies in force
+		Game.s.hearts = int(shot.hearts)
+		Game.s.policies = {"water": 2, "luxury": 1, "night": 1}
+		Game.s.active = ["water", "luxury"]
+	if shot.has("service"):  # service=2: the station at this level; call=arc: something happens there; send=hearts or rush: the crew is on its way
+		Game.s.service = int(shot.service)
+	if shot.has("call"):
+		CityService.happen(shot.call)
+		if shot.has("send"): CityService.choose(shot.send)
+	if shot.has("tab"): main.ui.tab = shot.tab      # which page of Build: projects, transit or policies
 	Game.tourism.begin()      # as many tourists as belong to this hour and these sights
 	for k in main.camera.now:
 		if shot.has(k): main.camera.aim[k] = float(shot[k])
@@ -49,6 +65,9 @@ func read_args() -> void:
 ## Every frame: lets the city run at first, opens what was asked for, then takes the picture and quits.
 func frame() -> void:
 	shot.n += 1
+	if shot.get("crew", "") == "drive" and shot.n > 2:       # keep up with the vehicle
+		main.camera.aim.x = main.services.node.position.x; main.camera.aim.z = main.services.node.position.z
+		main.camera.now.x = main.camera.aim.x; main.camera.now.z = main.camera.aim.z
 	if shot.n == 2:
 		if shot.has("buy"):   # projects are paid for as in the game
 			Game.coins = 1e12
@@ -69,6 +88,12 @@ func frame() -> void:
 				if main.people.list.any(func(q): return q.buy > 0): break
 		if shot.has("park"):   # until a car is on the ramp: park=up or park=down
 			simulation.run(4000, func(): return main.parking.guests.any(func(g): return g.state == shot.park and g.s > 5.5))
+		if shot.has("crew"):   # with service, call and send: until the crew is at work, or with crew=out, crew=back ...: until it does that
+			var doing: String = "work" if shot.crew == "1" else shot.crew
+			simulation.run(6000, func(): return main.services.state == doing and (doing != "work" or main.services.t < 6))
+			var at: Vector3 = main.services.crew.position if doing == "work" else main.services.node.position
+			main.camera.aim.x = at.x; main.camera.aim.z = at.z
+			for k in main.camera.now: main.camera.now[k] = main.camera.aim[k]
 		if shot.has("vip") and main.people.vip:
 			main.camera.aim.x = main.people.vip.pos.x; main.camera.aim.z = main.people.vip.pos.z; main.camera.aim.dist = 36
 		if shot.has("scene"):   # scene=music, tip, market, dog, pigeons, umbrella (it opens; with begins=) or wet (under the eaves): the nearest of the small scenes to look at (scripts/scenes.gd), n=2 the third of them; fly=1: when they take off

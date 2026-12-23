@@ -24,10 +24,9 @@ static func is_open_city(c: String) -> bool: return Game.w.openAll or Game.w.cit
 
 static func fame(c := Game.city) -> float: return 1 + Game.world.starBonus * (stars() - stars_in(c))
 
-# ---- public interest ----
-## Public interest (city demand) regulates how many tourists visit the city.
-## Starts at BASE_INTEREST%; each star in the city adds STAR_INTEREST%. The station and the airport
-## add TRANSIT_INTEREST% each when they open and again with each of their stars, and as much to the income.
+# ---- who would like to come ----
+## How many people want to visit the city; how many it has room for is Tourism.city_cap().
+## The public interest the player sees is how happy the guests are, see happiness.gd.
 const BASE_INTEREST := 35.0
 const STAR_INTEREST := 3.0
 const TRANSIT_INTEREST := 4.0
@@ -45,17 +44,7 @@ static func transport_interest(c := Game.city) -> float:
 
 static func transit_mult(_c := Game.city) -> float: return 1.0   # transport brings real tourist streams now (tourism.gd)
 
-static func interest_parts(c := Game.city) -> Dictionary:
-	var st := stars_in(c)
-	var from_stars := st * STAR_INTEREST
-	var from_transport := transport_interest(c)
-	var total := BASE_INTEREST + from_stars + from_transport
-	return {"base": BASE_INTEREST, "stars_count": st, "stars": from_stars, "transport": from_transport, "total": total}
-
-static func interest(c := Game.city) -> float: return interest_parts(c).total
-
-## Scales the overall number of tourists across sights and queues from public interest.
-static func demand_scale(c := Game.city) -> float: return clampf(interest(c) / 100.0, 0.35, 1.5)
+static func pull(c := Game.city) -> float: return BASE_INTEREST + stars_in(c) * STAR_INTEREST + transport_interest(c)
 
 # ---- levels of a sight ----
 static func lv(id: String) -> int: return int(Game.s.levels.get(id, 0))
@@ -180,6 +169,29 @@ static func upgrade_line(id: String) -> bool:
 	var l := Game.tourism.line_level(id)
 	if not lv(id) or not has_queue(id) or l >= Tourism.LINE_MAX or not spend(line_cost(id)): return false
 	Game.s.lines[id] = l + 1
+	Game.lined.emit(id)
+	return true
+
+## A second ticket desk: twice as many tickets, once the line has got to level DESK_FROM.
+const DESK_FROM := 3
+const DESK_COST := 300000.0          # compared with the first upgrades of its sight, like LINE_COSTS
+static func has_desk(id: String) -> bool: return Game.s.get("desks", {}).has(id)
+static func desk_cost(id: String) -> float: return Game.site(id).cost * DESK_COST
+static func second_desk(id: String) -> bool:
+	if has_desk(id) or not has_queue(id) or Game.tourism.line_level(id) < DESK_FROM or not spend(desk_cost(id)): return false
+	Game.s.desks[id] = 1
+	Game.lined.emit(id)
+	return true
+
+## A fast lane, paid with hearts: some guests pay more and walk past the line. Every further one in the city costs more.
+const FAST_COST := 100
+## Only where there is a way past the line to the entrance (tools/queues.py).
+static func can_fast(id: String) -> bool: return Game.site(id).has("fast")
+static func has_fast(id: String) -> bool: return Game.s.get("fast", {}).has(id)
+static func fast_cost() -> int: return FAST_COST * (1 + Game.s.fast.size())
+static func fast_lane(id: String) -> bool:
+	if has_fast(id) or not lv(id) or not can_fast(id) or not Happiness.pay(fast_cost()): return false
+	Game.s.fast[id] = 1
 	Game.lined.emit(id)
 	return true
 
