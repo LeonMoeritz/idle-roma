@@ -281,7 +281,8 @@ func setup() -> void:
 			c.calm = randf()
 			cars.append(c)
 			_hide(c)
-			start(c, true)
+			if c.loop or randf() < Daily.share(Daily.CARS) and Daily.goes(id): start(c, true)
+			else: c.wait = randf() * 20
 	var counts: Dictionary = Game.data.traffic.counts
 	var colors := [["#55c7b0", "#d92f36"], ["#d92f36", "#ffffff"], ["#ffc629", "#2f62c9"], ["#7aa7ff", "#ffc629"], ["#ffffff", "#d92f36"], ["#f58ab0", "#ffffff"]]
 	for i in mini(int(counts.get("vespa", 0)), 6): _own("vespa", "res://models/vespa%d.res" % i, 0.65, 6.6 + randf())
@@ -1496,7 +1497,8 @@ func _turn(c: Car, t: float) -> void:
 		if c.racers and gloom > 0.2 and not c.racers.anytime:   # they only train by daylight
 			c.wait = 10
 			return
-		if not c.mesh and (driving >= fleet * (0.4 + 0.6 * minf(1, Game.busy() / 1.1)) or driving >= room_for): c.wait = 2 + randf() * 3   # fewer cars at night
+		var most := minf(fleet * (0.4 + 0.6 * minf(1, Game.busy() / 1.1)), room_for)      # fewer cars at night
+		if not c.mesh and not c.loop and (driving >= most * Daily.share(Daily.CARS) or not Daily.goes(c.kind)): c.wait = 2 + randf() * 3
 		else:
 			start(c)
 			if not c.mesh: driving += 1

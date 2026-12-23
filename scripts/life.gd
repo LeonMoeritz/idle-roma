@@ -52,6 +52,7 @@ class Rest:
 	var path := PackedVector4Array()   # and what is left of it
 	var sway := 0
 	var stage := 0                     # 0 on the way there, 1 there, 2 on the way back
+	var road := PackedVector4Array()   # the way there, if it is not just a few steps
 	var time := 0.0                    # how long they stay
 	var acts: Array = []               # [seconds, looks.r, is that a movement?, what else], one after the other
 	var feet := Vector3.ZERO           # where they stand in front of their seat
@@ -91,7 +92,9 @@ func _note(at: Vector2, what: RefCounted) -> void:
 			var all: Array = near.get_or_add(k + Vector2i(x, y), [])
 			if what not in all: all.append(what)
 
-static func is_open(kind: int) -> bool: return not PROJECTS.has(kind) or Economy.has_project(PROJECTS[kind])
+static func is_open(kind: int) -> bool:
+	if kind == CART and Daily.on() and (Game.hour() < Daily.CARTS[0] or Game.hour() > Daily.CARTS[1]): return false
+	return not PROJECTS.has(kind) or Economy.has_project(PROJECTS[kind])
 
 # ---- there and back ----
 ## Whoever walks through the streets and has not had a break for a while: is there something here? True if they go there.
@@ -125,7 +128,7 @@ func how_long(q: RefCounted) -> float:
 	var s := q as Seat
 	return 0.0 if not s else 3.0 + randf() * 3 if s.kind == PHOTO else 20 + randf() * 25 + (10 if s.kind == CAFE else 0)
 
-func _set_off(p: People.Person, to_: RefCounted, time: float) -> void:
+func _set_off(p: People.Person, to_: RefCounted, time: float, road := PackedVector4Array()) -> void:
 	var r := Rest.new()
 	r.back = p.state
 	r.from = Vector2(p.pos.x, p.pos.z)
@@ -140,7 +143,8 @@ func _set_off(p: People.Person, to_: RefCounted, time: float) -> void:
 	var to := r.seat.door if r.seat else _end_of(r.cart)
 	if r.seat: r.seat.who = p
 	else: r.cart.who.append(p)
-	people.go(p, PackedVector4Array([Vector4(to.x, 0.12, to.y, 0)]))
+	r.road = road
+	people.go(p, road.duplicate() if road else PackedVector4Array([Vector4(to.x, 0.12, to.y, 0)]))
 
 ## Those who belong together only stop where there is room for all of them: at one table, on one bench, in one line, or
 ## one of them takes a photo of the others.
@@ -149,7 +153,7 @@ func _together(p: People.Person, all: Array) -> bool:
 	if p != b[0]: return false
 	var at := Vector2(p.pos.x, p.pos.z)
 	for q in b:
-		if q.state != p.state or q.on or q.into or q.asks or q.end or q.hidden or q.leg <= q.porch or q.leg >= q.path.size() - 1 or q.pos.distance_to(p.pos) > 4: return false
+		if not _ready(q, p): return false
 	var tried := {}
 	for q: RefCounted in all:
 		var to: Array = []
@@ -184,6 +188,37 @@ func _together(p: People.Person, all: Array) -> bool:
 func _reach(p: People.Person, to: Vector2) -> bool:
 	var at := Vector2(p.pos.x, p.pos.z)
 	return to != Vector2.INF and at.distance_to(to) < 5 and people.clear(at, to) and people.dry(at, to)
+
+## At mealtimes the cafes fill up: a free table looks for guests on the ways of others nearby, not only right beside it.
+var tables := {}                    # number of the table -> its chairs
+var calls := []                     # [table, the way there from where others walk]
+func _invite() -> void:
+	if not is_open(CAFE): return
+	if tables.is_empty():
+		for s in seats: if s.kind == CAFE: tables.get_or_add(s.group, []).append(s)
+		for q: Array in Game.data.life.calls: calls.append([int(q[0]), people._line(q.slice(1))])
+	var chairs := 0
+	var taken := 0
+	for t: Array in tables.values():
+		chairs += t.size()
+		for s: Seat in t: if s.who: taken += 1
+	if taken >= chairs * (Daily.at(Daily.MEALS) if Daily.on() else 0.6): return
+	var c: Array = calls.pick_random()
+	var free: Array = tables[c[0]].filter(func(s): return not s.who)
+	if free.is_empty(): return
+	var road: PackedVector4Array = c[1]
+	var at := Vector2(road[0].x, road[0].z)
+	for p in people.list:
+		if absf(p.pos.x - at.x) > REACH or absf(p.pos.z - at.y) > REACH or p.state not in ["walk", "leave", "errand"] or p.rest: continue
+		var b: Array = p.band.people if p.band else [p]
+		if b[0] != p or b.size() > free.size() or not b.all(func(q): return _ready(q, p) and _reach(q, at)): continue
+		var time := how_long(free[0])
+		for i in b.size(): _set_off(b[i], free[i], time, road)
+		return
+
+## On their way, with nothing else to mind right now, and near to that one?
+func _ready(q: People.Person, p: People.Person) -> bool:
+	return q.state == p.state and not (q.on or q.into or q.asks or q.end or q.hidden) and q.grow >= 1 and q.leg > q.porch and q.leg < q.path.size() - 1 and q.pos.y < 0.2 and q.pos.distance_to(p.pos) < 4
 
 ## So many places in rows in front of the camera, or none if there is no room.
 func _pose(s: Seat, n: int) -> Array:
@@ -313,6 +348,9 @@ func _go_on(p: People.Person) -> void:
 	var at := Vector2(p.pos.x, p.pos.z)
 	var pts := PackedVector4Array()
 	var n := Vector2(r.path[0].x, r.path[0].z)
+	if r.road:
+		pts = people.reversed(r.road)
+		at = Vector2(pts[-1].x, pts[-1].z)
 	if not (people.clear(at, n) and people.dry(at, n)): pts.append(Vector4(r.from.x, 0.12, r.from.y, 0))
 	var more := pts.size()
 	pts.append_array(r.path)
@@ -331,7 +369,12 @@ func release(p: People.Person) -> void:
 func _pay(p: People.Person, kind: int) -> void:
 	if p.trip: Game.tourism.treat(p.trip, SHARE[kind])
 
+var ask := 0.0
 func update(dt: float) -> void:
+	ask += dt
+	if ask > 0.25:
+		ask = 0
+		_invite()
 	for i in range(eating.size() - 1, -1, -1):
 		eating[i][1] -= dt
 		if eating[i][1] > 0: continue

@@ -9,7 +9,9 @@ func build() -> Control:
 	var before := int(Game.data.get("before", 0))
 	var kids := [
 		switch(Game.t("Traffic lights"), Economy.has_project("signals"), func(): main.switch_lights(); ui.sound("tap"); ui.render()),
-		paragraph(Game.t("Off: signs show who goes first."))]
+		paragraph(Game.t("Off: signs show who goes first.")),
+		switch(Game.t("Always rush hour"), Game.w.get("rush", false), func(): Game.w.rush = not Game.w.get("rush", false); ui.sound("tap"); ui.render()),
+		paragraph(Game.t("Off: the streets are full by day and quiet at night."))]
 	if before: kids.append(_part("Streets like real ones", [Game.t("%d crossings instead of %d, planned like in a real city: at junctions, with room between them and to the next corner.") % [all, before],
 		Game.t("Crossings lie one car's length behind the junction where there is room. Whoever turns waits there without blocking the others, and whoever wants to get in looks for a gap while people walk behind them."),
 		Game.t("Without lights: zebra crossings with their sign. With lights: two broken lines instead."),
@@ -25,7 +27,8 @@ func build() -> Control:
 			Game.t("Couples walk side by side, and children next to a parent.")]),
 		_part("Life in the streets", [Game.t("Nobody only runs from sight to sight. On their way people sit down at a cafe or on a bench, and tourists take photos."),
 			Game.t("They stand in line at the ice cream carts and eat their ice cream while they walk on. Tourists pay for coffee and ice cream."),
-			Game.t("Many come together: couples, families with children, and guided tours that follow a small flag. They walk side by side, queue together, wait for each other and take photos of each other.")]),
+			Game.t("Many come together: couples, families with children, and guided tours that follow a small flag. They walk side by side, queue together, wait for each other and take photos of each other."),
+			Game.t("The day has its course: in the morning people come to work and vans bring the goods, at noon the cafes are full, in the evening couples stroll through the lights, and at night the streets are nearly empty.")]),
 		_part("Lights as in a real city", [Game.t("All junctions share one cycle of %d seconds. On main roads it starts later from light to light, so that cars meet a green wave.") % int(Signals.CYCLE),
 			Game.t("Side streets get green when a car comes or somebody presses the yellow button. When no more cars come, green ends early, so nobody waits at an empty junction."),
 			Game.t("When a short street between two junctions is full, it gets green first, so that the junction before it does not get stuck."),

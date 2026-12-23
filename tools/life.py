@@ -4,6 +4,7 @@
 
 Runs after tools/crossings.py and tools/routes.gd and writes "life" into data/<city>_test.json, for scripts/life.gd:
   seats    [kind, group, x, y, z, direction, x, z, x, z, ...]   kind 0 cafe, 1 bench, 2 photo; then the way there from the pavement
+  calls    [[group, x, z, x, z, ...], ...]                      from the ways of others near a cafe to its table, for guests at noon
   carts    [[x, z, direction, [x, z, x, z, ...]], ...]          places in line, the first at the cart
   benches  [[x, z, direction], ...]                             to be built
   meet     {sight: [x, z, x, z, ...]}                           where groups wait for each other at the way out
@@ -88,6 +89,34 @@ for i, h in enumerate(D['cafes']['halos']):
             way += [x + math.sin(b) * 1.36, z + math.cos(b) * 1.36]
         way += [x + math.sin(a0 + end) * .95, z + math.cos(a0 + end) * .95]
         seats.append([0, i, x + math.sin(a) * .88, .5, z + math.cos(a) * .88, (a + math.pi) % (2 * math.pi), *p, *way])
+
+# ---- from where guests come to a table: the ways of others within a few steps, never across a road ----
+import heapq
+CALL = 30.0; CALLS = 8
+calls = []
+for i, p in {c[1]: (c[6], c[7]) for c in seats if c[0] == 0}.items():
+    start = cell(*p); far = {start: 0.0}; back = {}; heap = [(0.0, start)]; ends = []
+    while heap:
+        d, c = heapq.heappop(heap)
+        if d > far[c]: continue
+        x, z = X0 + (c[0] + .5) * S, Z0 + (c[1] + .5) * S
+        if d > 1.5 and ways.query((x, z))[0] < .2 and all(math.hypot(x - q[0], z - q[1]) > 3.2 for q, _ in ends) and not any(math.hypot(x - q['x'], z - q['z']) < q['half'] + 1.2 for q in T['crossings']): ends.append(((x, z), c))
+        if len(ends) >= CALLS: break
+        for u, v in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            n = (c[0] + u, c[1] + v)
+            if not (0 <= n[0] < W and 0 <= n[1] < H) or ok[n[1], n[0]] not in (1, 2): continue
+            e = d + S * math.hypot(u, v) * (1 if ok[n[1], n[0]] == 2 else 1.5)
+            if e < CALL and e < far.get(n, 1e9): far[n] = e; back[n] = c; heapq.heappush(heap, (e, n))
+    for q, c in ends:
+        pts = [q]
+        while c != start: c = back[c]; pts.append((X0 + (c[0] + .5) * S, Z0 + (c[1] + .5) * S))
+        pts[-1] = tuple(p); road = [pts[0]]; k = 0
+        while k < len(pts) - 1:
+            n = len(pts) - 1
+            while n > k + 1 and not clear(pts[k], pts[n]): n -= 1
+            road.append(pts[n]); k = n
+        calls.append([i] + [v for q in road for v in q])
+    print('cafe', i, 'called from', len(ends), 'places')
 
 # ---- benches: beside the pavement, in the gaps between the houses, facing the street ----
 R = .1; N = int(max(W, H) * S / R) + 40
@@ -186,7 +215,7 @@ for id, s in D['sites'].items():
     print(id, 'places to meet', len(mine))
 short = lambda v: round(v, 3) if isinstance(v, float) else v
 deep = lambda q: [deep(v) if isinstance(v, (list, tuple)) else short(float(v)) if isinstance(v, (float, np.floating)) else int(v) for v in q]
-T['life'] = {'seats': deep(seats), 'carts': deep(carts), 'benches': deep(benches), 'meet': {k: deep(v) for k, v in meet.items()}}
+T['life'] = {'seats': deep(seats), 'carts': deep(carts), 'benches': deep(benches), 'calls': deep(calls), 'meet': {k: deep(v) for k, v in meet.items()}}
 json.dump(T, open(f'{ROOT}/{city}_test.json', 'w'), separators=(',', ':'))
 print(city, ': chairs', cafes * 3, 'benches', len(benches), 'of', len(cand), 'places; photos', sum(q[0] == 2 for q in seats), 'carts', len(carts), [len(c[3]) // 2 for c in carts])
 

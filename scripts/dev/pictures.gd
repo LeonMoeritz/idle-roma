@@ -20,6 +20,7 @@ func read_args() -> void:
 	seed(7)
 	Game.away = 0
 	Game.day = float(shot.get("hour", "12")) * 30
+	if Game.testing(): Game.tourism.begin()      # as many tourists as belong to this hour
 	main.preview = int(shot.get("look", "0"))
 	main.mood.force = float(shot.get("snow", "0"))
 	Game.year = float(shot.get("season", "1")) + 0.5

@@ -177,7 +177,8 @@ func _mark(runs: Array, kind: int, crossing: int) -> void:
 func populate() -> void:
 	Game.tourism.people = self
 	for t in Game.tourism.all: _embody(t)
-	for i in locals_now(): _send_local(randf())
+	var most := list.size() + locals_now()
+	while list.size() < most and not free_ids.is_empty() and not Game.data.errands.is_empty(): _send_local(randf())
 
 func _exit_tree() -> void:
 	if Game.tourism.people == self: Game.tourism.people = null
@@ -554,7 +555,7 @@ func _turn_in_line(p: Person) -> void:
 
 # ---- the locals ----
 func locals_now() -> int:
-	if Game.testing(): return Game.RUSH_PEOPLE - 470
+	if Game.testing(): return roundi((Game.RUSH_PEOPLE - 470) * Daily.share(Daily.LOCALS))
 	return roundi((14 + 22 * minf(1.5, Game.busy())) * (0.6 if Game.has_seasons() else 1.0))
 
 ## Out of one door and in at another, or out of town; part = how far they are already.
@@ -563,15 +564,22 @@ func _send_local(part := 0.0) -> void:
 	if errands.is_empty(): return
 	var p := make("errand", "local")
 	if not p: return
-	var w := _line(errands.pick_random())
-	if randf() < 0.5: w = reversed(w)
+	var h := Game.hour() if bands and Daily.on() else 12.0
+	var into := randf() < Daily.at(Daily.TO_WORK, h)        # in the morning into town, in the evening out of it
+	var out := not into and randf() < Daily.at(Daily.HOME, h)
+	var stroll := not into and randf() < Daily.at(Daily.STROLL, h)
+	var w := _line((_commutes() if into or out else errands).pick_random())
+	if out or not into and randf() < 0.5: w = reversed(w)
+	if stroll: p.speed *= 0.68
+	elif into: p.speed *= 1.12
+	if into or out: p.fresh = 60 + randf() * 60
 	put_at(p, xyz(w[0]))
 	go(p, w, 0)
 	_skip_ahead(p, part)
 	if bands and part == 0: bands.file_out(p, str(w[0]))
-	if not bands or randf() > 0.22: return
+	if not bands or randf() > (0.55 if stroll else 0.03 if into else 0.22): return
 	var b := Bands.Band.new()              # those who belong together: a couple, or parents and children
-	b.kind = "couple" if randf() < 0.55 else "family"
+	b.kind = "couple" if stroll or randf() < 0.55 else "family"
 	bands.add(p, b)
 	for i in (1 if b.kind == "couple" else 1 + randi() % 2):
 		var q := make("errand", "local")
@@ -581,6 +589,22 @@ func _send_local(part := 0.0) -> void:
 		_skip_ahead(q, part)
 		bands.add(q, b)
 		if part == 0: bands.file_out(q, str(w[0]))
+
+## The errands that begin at the edge of town
+var commutes := []
+func _commutes() -> Array:
+	if commutes.is_empty():
+		var ends: Array = Game.data.starts.values().reduce(func(a, b): return a + b, [])
+		for e: Array in Game.data.errands:
+			for k: int in [0, e.size() - 2]:
+				if not ends.any(func(g): return Vector2(g[0] - e[k], g[1] - e[k + 1]).length() < 8): continue
+				var w := e.duplicate()
+				if k:
+					w = []
+					for i in range(e.size() - 2, -1, -2): w.append_array([e[i], e[i + 1]])
+				commutes.append(w)
+				break
+	return commutes if not commutes.is_empty() else Game.data.errands
 
 ## Somebody at the water who can toss a coin now.
 func tosser(id: String) -> Person:

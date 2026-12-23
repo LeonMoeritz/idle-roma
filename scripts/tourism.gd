@@ -109,6 +109,7 @@ func begin() -> void:
 	var want := clampi(roundi((rate("car") + rate("train") + rate("plane")) * 110.0), 4, maxi(4, roundi(city_cap() * 0.6)))
 	if int(stats().total_visits) == 0 and not Game.testing(): want = mini(want, 4)     # a new city: the first few, the others come one by one
 	if Game.stress.people: want = city_cap()
+	if Game.testing(): want = roundi(want * Daily.share(Daily.TOURISTS))
 	var modes: Array[String] = ["car"]
 	if Economy.transit_level("termini") > 0: modes.append("train")
 	if Economy.transit_level("airport") > 0: modes.append("plane")
@@ -293,7 +294,7 @@ func _arrivals(dt: float) -> void:
 		if float(owed[m]) >= float(gap[m]):
 			owed[m] = 0.0
 			gap[m] = _chance()
-			if all.size() >= city_cap() or (m == "car" and parked >= garage_slots()):
+			if all.size() >= city_cap() * Daily.share(Daily.TOURISTS) or (m == "car" and parked >= garage_slots()):
 				st.turned[m] = int(st.turned[m]) + 1
 				continue
 			_spawn(m, true)
@@ -399,7 +400,7 @@ func _pick(t: Tourist) -> String:
 	var many := t.group.members.size() if t.group else 1
 	var st := stats()
 	var best := ""
-	if t.done.size() < t.wants:
+	if t.done.size() < t.wants and not (Game.testing() and all.size() > city_cap() * Daily.share(Daily.TOURISTS) * 1.1 + 4):       # late in the evening they go home
 		var picks: Array = []
 		var weights: Array = []
 		for id in opened():

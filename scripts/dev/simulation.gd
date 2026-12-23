@@ -15,6 +15,7 @@ func run(steps: int, until := Callable()) -> void:
 	var before := {}
 	var stuck := {}
 	var jam := {"cars": 0.0, "standing": 0.0, "longest": 0.0, "over 60 s": {}, "n": 0}
+	var hour_ := -1
 	var still := {}   # car -> seconds since it last got anywhere
 	var green := {}     # lane -> the cars that stood in front of the light when it turned green
 	var went := [0, 0, 0]   # queues of three or more, cars in them, those that got through with one green
@@ -28,7 +29,17 @@ func run(steps: int, until := Callable()) -> void:
 	for i in steps:
 		if until.is_valid() and until.call(): break
 		main.clock += step
-		if main.shot.has("clock"): Game.tick(step)
+		if main.shot.has("clock"):            # clock=1: the day goes on, one line an hour
+			Game.tick(step)
+			main.night.update()
+			if int(Game.hour()) != hour_:
+				hour_ = int(Game.hour())
+				var kinds := {}
+				for c in main.traffic.cars: if not c.segs.is_empty(): kinds[c.kind] = kinds.get(c.kind, 0) + 1
+				var all := main.people.list
+				print("%02d:00  cars %d %s, tourists %d, locals %d, in cafes %d, on benches %d, visits %d" % [hour_, kinds.values().reduce(func(a, b): return a + b, 0), kinds, Game.tourism.all.size(),
+					all.filter(func(q): return q.kind == "local").size(), all.filter(func(q): return q.rest and q.rest.seat and q.rest.seat.kind == Life.CAFE).size(),
+					all.filter(func(q): return q.rest and q.rest.seat and q.rest.seat.kind == Life.BENCH).size(), int(Game.s.stats.total_visits)])
 		else: Game.tourism.tick(step)
 		var t0 := Time.get_ticks_usec()
 		main.people.update(main.clock, step)
