@@ -21,14 +21,15 @@ function buildBlocks(o) {
   /* ---- a few temples and little squares first, each beside a street and well apart ---- */
   const special = [], spots = []; for (const e of town) { if (e.bridge || e.ring) continue; for (let i = 7; i < e.pts.length - 7; i += 2) for (const s of [1, -1]) spots.push([e, i, s, R()]); } spots.sort((a, b) => a[3] - b[3]);
   const claim = (n, w, d, gap, make) => { for (const [e, i, s] of spots) { if (!n) return; const p = e.pts[i], q = s * (FRONT + d / 2), x = p[0] + p[2] * q, z = p[1] + p[3] * q, ry = Math.atan2(-p[2] * s, -p[3] * s); if (Math.sin(ry) + Math.cos(ry) < -0.2 || special.some(([a, b]) => Math.hypot(a - x, b - z) < gap) || !free(x, z, w + 0.6, d + 0.4, ry) || veils(x, z, 7)) continue; special.push([x, z]); markBox(x, z, w + 0.5, d + 0.5, ry); kitAt(x, z).at(x, 0, z, ry, (k) => make(k, n)); n--; } };
-  if (!L.mansard) claim(4, 7.4, 9.4, 38, (k, n) => {
+  if (L.shrine) claim(4, ...L.shrine);
+  else if (!L.mansard) claim(4, 7.4, 9.4, 38, (k, n) => {
     k.box(0, 0.02, 0, 7.2, 0.35, 9.2, C.travDark); k.box(0, 0.37, 0, 6.6, 0.35, 8.6, C.trav); k.box(0, 0.7, -1.2, 4.6, 3.2, 5.6, ['#fff6e4', '#fdeed0'][n % 2]); for (const x of [-2.4, -0.8, 0.8, 2.4]) k.column(x, 0.7, 3.4, 0.27, 3.2, C.marble, { seg: 7 }); for (const z of [1.6, -0.4, -2.4]) for (const x of [-2.75, 2.75]) k.column(x, 0.7, z, 0.24, 3.2, C.marble, { seg: 6 });
     k.box(0, 3.9, -0.3, 6.4, 0.4, 8, C.travLight); k.gable(0, 4.3, -0.3, 6.4, 1.4, 7.8, C.marbleShade); for (const s of [-1, 1]) k.box(s * 1.7, 4.92, -0.3, 3.75, 0.16, 8.2, C.terra, { rz: -s * 0.413 }); k.box(0, 0.7, 1.62, 1.4, 2.3, 0.1, C.bronzeDark); k.ball(0, 5.85, 3.6, 0.22, C.gold, { detail: 0 });
   });
-  claim(6, 8, 7.5, 34, (k, n) => {
+  claim(6, 8, 7.5, 34, L.square || ((k, n) => {
     k.box(0, 0.02, 0, 8, 0.1, 7.5, L.court || '#f3dfb8'); k.cyl(0, 0.1, 0, 1.55, 1.65, 0.5, 12, C.travLight); k.lit(0.1, () => k.cyl(0, 0.56, 0, 1.35, 1.35, 0.07, 12, C.water)); k.cyl(0, 0.5, 0, 0.22, 0.32, 1.1, 7, C.trav); k.cyl(0, 1.6, 0, 0.7, 0.25, 0.22, 9, C.travLight); k.ball(0, 1.95, 0, 0.2, C.gold, { detail: 0 });
     for (const x of [-3, 3]) n % 2 && !L.mansard ? k.umbrellaPine(x, -2.6, 0.85, 0.1) : k.tree(x, -2.6, 0.95, 0.1, L.mansard ? null : C.gold); k.bench(-2.9, 0.8, Math.PI / 2, 0.1); k.bench(2.9, 0.8, -Math.PI / 2, 0.1);
-  });
+  }));
 
   /* ---- rows of houses ---- */
   const backs = [];
@@ -51,7 +52,7 @@ function buildBlocks(o) {
         const w = v.d1 - v.d0, dm = (v.d0 + v.d1) / 2, m = point(dm, 0), m1 = point(dm, s), ry = Math.atan2(m[0] - m1[0], m[1] - m1[1]), at = (u, t) => point(v.d0 + w * u, s * (FRONT + v.deep * t)), [x, z] = at(0.5, 0.5);
         /* houses between the camera and their street stay low, so the traffic behind them can be seen */
         const shy = Math.sin(ry) + Math.cos(ry) < -0.3, inner = Math.hypot(x - 10, z * 1.2) < 62, r = R(), fl = shy ? (r < 0.45 && !L.floors ? 1 : 2) : L.floors ? L.floors[Math.floor(r * L.floors.length)] : inner ? (r < 0.3 ? 2 : r < 0.82 ? 3 : 4) : r < 0.12 ? 1 : r < 0.7 ? 2 : 3, h = fl * FH + 0.3 + R() * (L.mansard ? 0.16 : 0.45), last = i === q.length - 1;
-        const st = Object.assign(style(), { front: true, back: true, start: !i, end: last, shop: R() < (inner ? 0.6 : 0.35), balcony: R() < (L.mansard ? 0.6 : 0.24), flat: L.flat !== 0 && i > 0 && !last && fl < 4 && R() < 0.1 }); if (i && R() < 0.5) st.roof = q[i - 1].roof; v.roof = st.roof;
+        const st = Object.assign(style(), { fl, front: true, back: true, start: !i, end: last, shop: R() < (inner ? 0.6 : 0.35), balcony: R() < (L.mansard ? 0.6 : 0.24), flat: L.flat !== 0 && i > 0 && !last && fl < 4 && R() < 0.1 }); if (i && R() < 0.5) st.roof = q[i - 1].roof; v.roof = st.roof;
         house(kitAt(x, z), at, w, v.deep, h, st); houses++; backs.push({ point, v, s, w, fl });
         for (let a = 0; a <= 1.001; a += 0.4 / w) for (let b = 0; b <= 1.001; b += 0.4 / v.deep) mark(...at(a, b));
         if (!st.flat && i && !last && !(seen++ % 3)) { const rh = Math.min(1.5, v.deep * 0.22), roof = [[0.5, 0.5], [0.3, 0.62], [0.72, 0.4], [0.58, 0.72]].map(([a, b]) => { const [px, pz] = at(a, b); return [px, h + rh * (1 - Math.abs(b - 0.5) * 2), pz]; }); homes.push({ x, z, ry, w, d: v.deep, roof, h: roof[0][1], e, i: Math.min(n, Math.round(dm / step)), s }); }
@@ -63,12 +64,12 @@ function buildBlocks(o) {
     if (R() < 0.35 || w < 3) continue; const half = Math.min(0.62, 2.7 / w), left = R() < 0.5 ? 0 : 1 - half, off = FRONT + v.deep; let long = 0;
     for (let q = 0.6; q <= 6.6; q += 0.4) { let ok = true; for (let a = 0; a <= 1; a += 0.2) if (!open(...point(v.d0 + w * (left + half * a), s * (off + q)))) ok = false; if (!ok) break; long = q; }
     if (long < 2.4) continue; const len = Math.min(long, 3.2 + R() * 3.2), at = (u, t) => point(v.d0 + w * (left + half * t), s * (off - 0.35 + (len + 0.35) * u)), [x, z] = at(0.5, 0.5); if (veils(x, z, 6)) continue;
-    house(kitAt(x, z), at, len, w * half, Math.max(1, fl - 1) * FH + 0.15 + R() * 0.2, Object.assign(style(), { front: true, back: true, start: false, end: true, shop: false, balcony: R() < 0.2 })); houses++; for (let a = 0; a <= 1.001; a += 0.4 / len) for (let b = 0; b <= 1.001; b += 0.15) mark(...at(a, b));
+    house(kitAt(x, z), at, len, w * half, Math.max(1, fl - 1) * FH + 0.15 + R() * 0.2, Object.assign(style(), { fl: Math.max(1, fl - 1), front: true, back: true, start: false, end: true, shop: false, balcony: R() < 0.2 })); houses++; for (let a = 0; a <= 1.001; a += 0.4 / len) for (let b = 0; b <= 1.001; b += 0.15) mark(...at(a, b));
   }
   if (o.spots) fillTown(o.spots, kitAt, o);   // gardens, markets and tables first, courtyards in what is left
   /* ---- the courtyards: paving, wells, washing lines and vines ---- */
   let yards = 0; for (let i = 0; i < 2600 && yards < 90; i++) {
-    const x = MAP.x + (R() - 0.5) * 2 * MAP.a, z = (R() - 0.5) * 2 * MAP.b, d = Streets.nearest(x, z).d; if (d < 8 || d > 19 || edgeOf(x, z) > 0.93 || !free(x, z, 3, 3)) continue; const k = kitAt(x, z), t = yards++ % 4; markDisc(x, z, 1.7);
+    const x = MAP.x + (R() - 0.5) * 2 * MAP.a, z = (R() - 0.5) * 2 * MAP.b, d = Streets.nearest(x, z).d; if (d < 8 || d > 19 || edgeOf(x, z) > 0.93 || !free(x, z, 3, 3)) continue; const k = kitAt(x, z), t = yards++ % 4; markDisc(x, z, 1.7); if (L.yard) { k.at(x, 0, z, R() * 3, () => L.yard(k, t, R)); continue; }
     k.cyl(x, 0.02, z, 1.9, 2, 0.07, 9, L.court || '#ecd3a4');
     if (t === 0) { k.cyl(x, 0.08, z, 0.55, 0.6, 0.6, 9, C.travLight); k.cyl(x, 0.64, z, 0.42, 0.42, 0.06, 9, C.water); for (const a of [-0.6, 0.6]) k.beam([x + a, 0.6, z], [x + a, 1.7, z], 0.1, C.woodDark); k.beam([x - 0.7, 1.7, z], [x + 0.7, 1.7, z], 0.12, C.wood); }
     else if (t === 1) k.at(x, 0, z, R() * 3, () => { for (const q of [-1.4, 1.4]) k.cyl(q, 0.05, 0, 0.05, 0.05, 1.9, 4, C.woodDark); k.beam([-1.4, 1.85, 0], [1.4, 1.85, 0], 0.04, C.white); k.wave(0.03, () => ['#ffffff', '#e87a6a', '#f6d87a', '#8fc4d8'].forEach((col, j) => k.box(-0.95 + j * 0.62, 1.15, 0, 0.46, 0.7, 0.04, col))); });

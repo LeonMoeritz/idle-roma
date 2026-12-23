@@ -26,9 +26,15 @@ STYLE = {
     # tar: the main streets; setts: all others; pave: the pavement; foot: the band round the houses; base: courtyards; square: around the sights
     'paris': dict(tar='#7b7d84', setts='#8d8781', gutter='#6c6d73', under='#958d82', kerb='#e3dccc', pave='#c8bda9', base='#cfb68c', square='#d2c2a2', trim='#e9dfca', lawn='#7fb548', path='#e2cda0',
                   river=dict(stone='#cdbd9f', cap='#eadfc8', moss='#75785a'), foot='#b3a78f'),
+    'cairo': dict(tar='#8b8078', setts='#9a8b7c', gutter='#786d66', under='#a8906e', kerb='#f0dcb4', pave='#dbbd8a', base='#e2bf84', square='#e4c691', trim='#f6e4bd', lawn='#98b352', path='#edd19a',
+                  river=dict(stone='#dcbd88', cap='#f2dcae', moss='#7d7a55'), foot='#c9a673'),
+    'kyoto': dict(tar='#777a84', setts='#868790', gutter='#686b75', under='#8b8b84', kerb='#dcd9cd', pave='#bfbbae', base='#d3cebd', square='#cdc8b8', trim='#e9e6da', lawn='#7cb152', path='#ddd6c2',
+                  river=dict(stone='#a9a89c', cap='#d6d3c6', moss='#6c7a58'), foot='#aaa698'),
     'rome': dict(tar='#827c80', setts='#8c7f79', gutter='#716b6e', under='#9c8a74', kerb='#ecdcbc', pave='#d2b88f', base='#dcb883', square='#dcbf91', trim='#f2e2c2', lawn='#86b548', path='#e6cc98',
                  river=dict(stone='#d8bd92', cap='#f0ddb6', moss='#7b7a55'), foot='#bd9c74'),
 }
+# the shader lays cobbles where a face has exactly the colour of `tar` or `pave` (cobbles() in shaders/lowpoly.gdshaderinc): there every face keeps its shade
+STYLE['gastein'] = dict(tar='#918b82', setts='#918b82', gutter='#7d776f', under='#8a8576', kerb='#a39c8e', pave='#d6cfbd', base='#cfc6b2', square='#c2b8a8', trim='#f0ede4', lawn='#7fbb50', path='#dccfae', foot='#b0a695', cobbled=True)
 rgb = lambda h: tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
 def areas(g): return [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > 1e-3]
 def closed(g, r): return g.buffer(r, quad_segs=6).buffer(-r, quad_segs=6)
@@ -130,12 +136,19 @@ def clear(g, files):
         q.tofile(f); lifted += len(fresh)
     return lifted
 
+def stream(raw, T, land):
+    """What the exporter has cut out of the ground for the stream and its pool: where the old ground has a hole"""
+    f = raw + ('ground.old' if os.path.exists(raw + 'ground.old') else f"static{T['ground']}.bin"); t = triangles(f); t = t[t[:, :, 1].min(1) > -0.1][:, :, (0, 2)].astype(float); a = shapely.polygons(t); a = a[shapely.area(a) > 1e-6]
+    gone = land.difference(shapely.union_all(shapely.buffer(a, 0.01, quad_segs=1)).buffer(0.05)); return unary_union([q.buffer(0.06) for q in areas(gone) if q.area > 1.5])
+
 def main(city):
-    raw = f'{ROOT}/tools/raw/{city}/'; T = json.load(open(raw + 'town.json')); S = STYLE[city]; hills = Hills(city); hills.save(); g = Ground(hills); C = {k: rgb(v) for k, v in S.items() if isinstance(v, str)}
+    raw = f'{ROOT}/tools/raw/{city}/'; T = json.load(open(raw + 'town.json')); S = STYLE[city]; hills = Hills(city) if T.get('hills') else None; hills and hills.save(); g = Ground(hills); even = S.get('cobbled'); C = {k: rgb(v) for k, v in S.items() if isinstance(v, str)}
     m, rv = T['map'], T['river']; channel = rv.get('y', -0.85) < -1; p = m.get('p', 2.8); river_x = lambda z: rv['x'] + rv['amp'] * math.sin(rv['freq'] * (z + rv['phase']))
     town = Polygon([(m['x'] + m['a'] * math.copysign(abs(math.cos(t)) ** (2 / p), math.cos(t)), m['z'] + m['b'] * math.copysign(abs(math.sin(t)) ** (2 / p), math.sin(t))) for t in np.linspace(0, math.tau, 181)[:-1]])
     zs = np.arange(-m['b'] - 4, m['b'] + 4.1, 1.0) + m['z']; river = Polygon([(river_x(z) - rv['half'], z) for z in zs] + [(river_x(z) + rv['half'], z) for z in zs[::-1]])
-    land = town.difference(river); lines = [(e, LineString([q[:2] for q in e['pts']])) for e in T['edges']]
+    land = town.difference(river)
+    if even: land = land.difference(stream(raw, T, land))
+    lines = [(e, LineString([q[:2] for q in e['pts']])) for e in T['edges']]
     # ---- streets ----
     cap = lambda r: unary_union([l.buffer(r, quad_segs=8, cap_style='flat', join_style='round') for _, l in lines] + [Point(n).buffer(r, quad_segs=8) for k, n in T['nodes'].items() if not k.startswith(('gate', 'far'))])
     ends = []
@@ -152,7 +165,8 @@ def main(city):
     core = unary_union([tar, *(q.buffer(0.01) for q in beyond)]).buffer(-GUTTER, quad_segs=6); rings_ = [Point(r['x'], r['z']).buffer(max(r.get('r', 0), r.get('a', 0), r.get('b', 0)) + 4) for r in [*T['rings'], *([T['piazza']] if T['piazza'] else [])]]
     main_ = closed(unary_union([l.buffer(LANE, quad_segs=8, cap_style='flat') for e, l in lines if e.get('rank', 1) == 1 or e['ring']] + [q for q, (x, z, _) in zip(beyond, ends) if any(e.get('rank', 1) == 1 and min(math.dist(l.coords[i], (x, z)) for i in (0, -1)) < 0.1 for e, l in lines)] + [Point(n).buffer(LANE) for k, n in T['nodes'].items() if any(k in (e['a'], e['b']) and e.get('rank', 1) == 1 for e in T['edges'])] + rings_), 1.6).intersection(core)
     main_ = unary_union([q for q in areas(opened(main_, 0.7)) if q.area > 12]); side = core.difference(main_); side = unary_union([q for q in areas(side) if q.area > 6]); main_ = core.difference(side); main_, side = (q.intersection(tar.buffer(0.001)) for q in (main_, side))
-    g.facets(main_, TAR_Y, C['tar'], 2.2, 0.05); g.facets(side, TAR_Y, C['setts'], 1.6, 0.07)
+    if even: g.fill(core, TAR_Y, C['tar'], FACETS)
+    else: g.facets(main_, TAR_Y, C['tar'], 2.2, 0.05); g.facets(side, TAR_Y, C['setts'], 1.6, 0.07)
     g.fill(land.buffer(0.3), -0.04, C['under'])      # where facets meet there can be a pinhole: nobody shall see the sky through it
     def strip(line, round_, a, b, y, col, kind, inside=None):
         """A ribbon beside the kerb line, a to b metres away from the carriageway; the pattern runs along it"""
@@ -223,12 +237,15 @@ def main(city):
     # behind the pavement the same stones go on up to the houses; what the houses close in is a courtyard
     rest = land.difference(unary_union([under(walk), under(lawn), under(square.union(trim)), hole])); block = closed(built, 3.2); block = unary_union([Polygon(q.exterior) for q in areas(block)])
     court = opened(block.difference(built).difference(walk.buffer(1.2)), 0.5); court = unary_union([q for q in areas(court) if q.area > 9])
-    court = court.intersection(rest); inside = lambda q: q.buffer(-0.02)      # from the kerb to the walls it is one pavement
-    g.facets(unary_union([rest.difference(court), walk.difference(tar.buffer(KERB - 0.04, quad_segs=8)).intersection(dry)]).difference(inside(lawn)).difference(inside(square.union(trim))), WALK_Y, C['pave'], 1.7, 0.07); g.facets(court, BASE_Y, C['base'], 1.5, 0.09)
+    court = court.intersection(rest).difference(lawn.buffer(-0.12)); inside = lambda q: q.buffer(-0.02)      # from the kerb to the walls it is one pavement
+    paving = unary_union([rest.difference(court), walk.difference(tar.buffer(KERB - 0.04, quad_segs=8)).intersection(dry)]).difference(inside(lawn)).difference(inside(square.union(trim)))
+    if even: g.fill(paving, WALK_Y, C['pave'], FACETS)
+    else: g.facets(paving, WALK_Y, C['pave'], 1.7, 0.07)
+    g.facets(court, BASE_Y, C['base'], 1.5, 0.09)
     foot = houses.buffer(0.34, join_style='mitre').difference(houses.buffer(-0.1)).difference(tar.buffer(KERB)).intersection(land)      # every house stands in a band of stone
     g.fill(foot, WALK_Y + 0.016, C['foot'], FACETS); g.lay()
     print(clear(g, [raw + f for f in sorted(os.listdir(raw)) if f.startswith('static') and f.endswith('.bin') and f != own]), 'level faces lifted off the ground')
-    way_ = shapely.multilinestrings([l for _, l in lines]); n = sum(hills.settle(raw + f[:-4], way_) for f in sorted(os.listdir(raw)) if f.startswith('static') and f.endswith('.bin')); print(n, 'houses stand on slopes')
+    way_ = shapely.multilinestrings([l for _, l in lines]); n = sum(hills.settle(raw + f[:-4], way_) for f in sorted(os.listdir(raw)) if f.startswith('static') and f.endswith('.bin')) if hills else 0; print(n, 'houses stand on slopes')
     # the banks of the river are kept
     old = triangles(raw + own) if not os.path.exists(raw + 'ground.old') else triangles(raw + 'ground.old')
     if not os.path.exists(raw + 'ground.old'): os.rename(raw + own, raw + 'ground.old')

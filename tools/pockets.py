@@ -311,7 +311,9 @@ class Room:
         for q in t[:, :, (0, 2)]: d.polygon(self.px(q), fill=1, outline=1)
         return np.asarray(im) > 0
     def line(self, p, r):
-        p = np.array(p, float).reshape(-1, 2); g = LineString(p) if len(p) > 1 and np.ptp(p, 0).max() > 1e-6 else Point(p[0]); self.stamp(self.block, g.buffer(r, quad_segs=3))
+        p = np.array(p, float).reshape(-1, 2)
+        if not len(p): return
+        g = LineString(p) if len(p) > 1 and np.ptp(p, 0).max() > 1e-6 else Point(p[0]); self.stamp(self.block, g.buffer(r, quad_segs=3))
     def stamp(self, m, g):
         for q in areas(g):
             a = np.array(self.px(q.exterior.coords)); x0, z0 = np.maximum(np.floor(a.min(0)).astype(int) - 1, 0); x1, z1 = np.minimum(np.ceil(a.max(0)).astype(int) + 2, (self.W, self.H))

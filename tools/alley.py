@@ -9,6 +9,7 @@ the ground people walk on ("cells" in data/<city>_streets.json). Run tools/cross
 """
 import json, math, os, sys
 import numpy as np
+from scipy.ndimage import distance_transform_edt
 from scipy.spatial import cKDTree
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
@@ -32,8 +33,13 @@ def main(city):
     for s in T['bus']['stops']: keep += [(*s['stand'], 3.0), (*s['door'], 3.0)]
     keep += [(*d[:2], 1.3) for d in D['doors']] + [(*c, 1.0) for v in D['starts'].values() for c in v]
     keep += [(q['x'], q['z'], math.hypot(q['w'], q['d']) / 2 + 0.5) for q in D['plots'] if 'w' in q]
+    # crowns stay out of the houses
+    from plots import homes, raster
+    tall = [v[i][(v[i][:, :, 1].max(1) > 1.6) & (v[i][:, :, 1].min(1) < 4)] for _, i, v in homes(city)]; crown = np.fromfile(f'{ROOT}/tools/raw/{city}/alley.bin', np.float32)[1:].reshape(-1, 9); wide = np.hypot(crown[:, 0], crown[:, 2]).max() * 0.9
+    free = distance_transform_edt(~raster(np.concatenate(tall))) / 5 if tall else np.full((1300, 1300), 99.0)
     K = np.array(keep, float); left = []
     for x, z, ry in wish:
+        if free[int((z + 130) * 5), int((x + 130) * 5)] < wide: continue
         if (np.hypot(K[:, 0] - x, K[:, 1] - z) < K[:, 2]).any(): continue
         if any(abs((x - c['x']) * c['dx'] + (z - c['z']) * c['dz']) < c['half'] + 1.6 and abs(-(x - c['x']) * c['dz'] + (z - c['z']) * c['dx']) < 2.0 for c in T['crossings']): continue
         left.append((x, z, ry))

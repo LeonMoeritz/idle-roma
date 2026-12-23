@@ -244,6 +244,10 @@ for q in D['transit']:
     f = f'{ROOT}/../tools/raw/{city}/{q["id"]}_5.bin'
     if os.path.exists(f):
         v = np.fromfile(f, np.float32)[1:].reshape(-1, 3, 9)[:, :, :3]; v = v[(v[:, :, 1].min(1) < 2) & (v[:, :, 1].max(1) > .25)]; big += [v[:, a, [0, 2]] * (1 - t) + v[:, (a + 1) % 3][:, [0, 2]] * t for a in range(3) for t in (0, .25, .5, .75)]
+f = f'{ROOT}/../tools/raw/{city}/service_3.bin'
+if os.path.exists(f) and 'service' in D:         # the station of the city service, where it stands
+    q = D['service']; c_, s_ = math.cos(q['ry']), math.sin(q['ry']); v = np.fromfile(f, np.float32)[1:].reshape(-1, 3, 9)[:, :, :3]; v = v[(v[:, :, 1].min(1) < 2) & (v[:, :, 1].max(1) > .25)]
+    v = np.stack([q['x'] + v[:, :, 0] * c_ + v[:, :, 2] * s_, q['z'] - v[:, :, 0] * s_ + v[:, :, 2] * c_], 2); big += [v[:, a] * (1 - t) + v[:, (a + 1) % 3] * t for a in range(3) for t in (0, .25, .5, .75)]
 big = cKDTree(np.concatenate(big)) if big else None
 beside = lambda x, z, r: big is not None and big.query((x, z))[0] < r
 stages = []

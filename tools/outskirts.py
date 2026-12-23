@@ -824,7 +824,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
 
 BAND = {'rome': 34, 'paris': 31, 'cairo': 31, 'kyoto': 31, 'gastein': 31}    # this far inside the border the open country is built over
 
-QUAYS = {'rome': (-74, 70), 'paris': (-70, 70)}
+QUAYS = {'rome': (-74, 70), 'paris': (-70, 70), 'cairo': (-66, 66), 'kyoto': (-68, 68)}
 
 class Quays:
     """The walled river of a city between the last bridge of the town and the haze. Everything here follows the banks themselves, and ends
@@ -945,7 +945,7 @@ def infill(city, D, S, net, river, half, tracks, homes, home, dist, busy, trees)
         y, x = J[n], I[n]; X, Z = (x + 0.5) / k - HALF, (y + 0.5) / k - HALF; low = under_planes(D, X, Z); r = min(float(room[y, x]) - 0.25, 9 if low else 4.4)
         if len(made): r = min(r, float((np.hypot(made[:, 0] - X, made[:, 1] - Z) - made[:, 2]).min()) - 0.7)
         if r < 1.1: continue
-        made = np.vstack([made, (X, Z, r)]); high = 0.05 if far[y, x] < 0 else -0.04; P = [(X + math.cos(i * 0.698) * r * q, Z + math.sin(i * 0.698) * r * q) for i in range(9) for q in [R.uniform(0.84, 1.0)]]
+        made = np.vstack([made, (X, Z, r)]); high = 0.078 if far[y, x] < 0 else -0.04; P = [(X + math.cos(i * 0.698) * r * q, Z + math.sin(i * 0.698) * r * q) for i in range(9) for q in [R.uniform(0.84, 1.0)]]
         for i in range(1, 8): lawns.tri(*[(p[0], high, p[1]) for p in (P[0], P[i], P[i + 1])], rgb(S['grass']))
         m = 1 if r < 1.9 else 3 if r < 3 else 5 if r < 5 else 9; turn = R.random() * 6
         for i in range(m):
@@ -1094,16 +1094,20 @@ def build(city):
         for P_, y, c in F.later: g.tri(*[(p[0], y, p[1]) for p in P_], c, 0.0, street_net.STONE)
         print('ground around the town:', len(F.later), 'facets')
     # ---- the ring avenue: a line that keeps its distance from the border
-    def ring(level):
+    def ring(level, both=False):          # both: where the line runs off into the ground of the airport it is followed the other way round as well
         x, z = m['x'], m['z']
         while dist(x, z) < level: z -= 0.5
-        pts = [(x, z)]
-        for i in range(900):
-            a, b = slope(x, z); x -= b * 2.5; z += a * 2.5
-            for _ in range(2): a, b = slope(x, z); e = level - dist(x, z); x += a * e; z += b * e
-            if i > 20 and math.dist((x, z), pts[0]) < 2.6: return pts
-            pts.append((x, z))
-        raise Exception('the ring does not close')
+        first = (x, z); ways_ = []
+        for way in (1, -1):
+            pts = [first]; x, z = first
+            for i in range(300 if both else 900):
+                a, b = slope(x, z); x -= b * 2.5 * way; z += a * 2.5 * way
+                for _ in range(2): a, b = slope(x, z); e = level - dist(x, z); x += a * e; z += b * e
+                if i > 20 and math.dist((x, z), first) < 2.6: return pts
+                pts.append((x, z))
+            ways_.append(pts)
+        if not both: raise Exception('the ring does not close')
+        return ways_[1][:0:-1] + ways_[0]
     avenue = [] if wild else ring(3.6)
     if avenue:                                  # the first point is only roughly in place, and the last ones may crowd it
         for _ in range(4): (x, z), n = avenue[0], slope(*avenue[0]); e = 3.6 - dist(x, z); avenue[0] = (x + n[0] * e, z + n[1] * e)
@@ -1246,7 +1250,7 @@ def build(city):
                 if dist(q[i], q[i + 1]) < 0: homes.setdefault(name, []).extend(q[i:i + 7]); built.append((q[i], q[i + 1]))
     for level in () if AGAIN else (-4.6, -11.0, -20.4, -26.8, -33.2, -39.6):
         if level < -BAND[city] - 2: break
-        line = ring(level); gone = 9
+        line = ring(level, True); gone = 9
         for a, b in zip(line, line[1:]):
             gone += math.dist(a, b)
             if gone < (9.5 if wild else 6.6): continue
@@ -1317,7 +1321,7 @@ def build(city):
         posts = []; spots = np.array([(q[i], q[i + 1]) for q in homes.values() for i in range(0, len(q), 7)])
         def planted(x, z, s):
             p = Point(x, z)
-            if not green_.contains(p) and not any(q.contains(p) for q in tracks): tree(x, z, s); flat(x, z, 0.85, 0.115 if net.walk.distance(p) < 0.85 else 0.05 if dist(x, z) < 0 else -0.04, S['grass'])
+            if not green_.contains(p) and not any(q.contains(p) for q in tracks): tree(x, z, s); flat(x, z, 0.85, 0.115 if net.walk.distance(p) < 0.85 else 0.078 if dist(x, z) < 0 else -0.04, S['grass'])
         gone = 0
         for a, b in zip(avenue, avenue[1:]):    # the trees of the avenue
             gone += math.dist(a, b); nx, nz = slope(*b); p = (b[0] + nx * 4.75, b[1] + nz * 4.75)

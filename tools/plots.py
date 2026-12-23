@@ -80,7 +80,7 @@ def terrace(w, d, col):
 
 def pieces(v):
     """Which triangles of a model belong together, seen from above: lists of their numbers"""
-    K = 8; sel = np.where((v[:, :, 1].max(1) > 0.055) & (abs(v[:, :, [0, 2]]).max((1, 2)) < 99))[0]; img = Image.new('L', (200 * K, 200 * K)); ink = ImageDraw.Draw(img); at = lambda p: (int((p[0] + 100) * K), int((p[2] + 100) * K))
+    K = 8; sel = np.where((v[:, :, 1].max(1) > 0.055) & (abs(v[:, :, [0, 2]]).max((1, 2)) < 129))[0]; img = Image.new('L', (260 * K, 260 * K)); ink = ImageDraw.Draw(img); at = lambda p: (int((p[0] + 130) * K), int((p[2] + 130) * K))
     for i in sel: ink.polygon([at(p) for p in v[i]], fill=255, outline=255)
     left = Image.fromarray(np.where(np.asarray(img) > 0, -1, 0).astype(np.int32)); out = {}
     for i in sel:
@@ -148,6 +148,33 @@ def infill(city, data, all_, tris):
     for q in data['trees']:                             # their trees make room
         a = q['at']; q['at'] = [v for i in range(0, len(a), 16) if q['name'].startswith('around_') or not any(math.hypot(a[i + 12] - p['x'], a[i + 14] - p['z']) < math.hypot(p['w'], p['d']) / 2 + 0.8 for p in made) for v in a[i:i + 16]]
 
+def homes(city):
+    """All houses of the town: for every file the numbers of their triangles, and those triangles"""
+    for f in sorted(glob.glob(f'tools/raw/{city}/static*.homes') + glob.glob(f'tools/raw/{city}/plots.homes')):
+        h = np.fromfile(f, np.float32).reshape(-1, 4)
+        if len(h): v = np.fromfile(f[:-6] + '.bin', np.float32)[1:].reshape(-1, 3, 9); yield f[:-6] + '.bin', np.concatenate([np.arange(int(a), int(b)) for a, b in h[:, :2]]), v
+
+def raster(tris, K=5, size=260):
+    img = Image.new('L', (size * K, size * K)); ink = ImageDraw.Draw(img)
+    for t in tris: ink.polygon([((p[0] + size / 2) * K, (p[2] + size / 2) * K) for p in t], fill=255, outline=255)
+    return np.asarray(img) > 0
+
+def room(city):
+    """The trees, beds and market stalls were planted before the houses: whatever a house stands in goes, as a whole"""
+    of = {f: (i, v) for f, i, v in homes(city)}
+    if not of: return
+    T = np.concatenate([v[i] for i, v in of.values()]); house = raster(T[T[:, :, 1].max(1) > 0.3]); n = 0
+    for f in sorted(glob.glob(f'tools/raw/{city}/static*.bin')):
+        q = np.fromfile(f, np.float32); v = q[1:].reshape(-1, 3, 9); w = v.copy()
+        if abs(v[:, :, 0]).max(initial=0) > 250 or not len(v): continue
+        if f in of: w[of[f][0], :, 1] = 0
+        out = []
+        for p in pieces(w):
+            t = w[p]; size = np.ptp(t[:, :, [0, 2]].reshape(-1, 2), 0).max()
+            if size < 9 and t[:, :, 1].max() > 0.3 and (raster(t[t[:, :, 1].max(1) > 0.3]) & house).sum() > 6: out.append(p)
+        if out: v[np.concatenate(out)] = v[np.concatenate(out)][:, :1]; q.tofile(f); n += len(out)
+    print(city, n, 'trees, beds and stalls make room for houses')
+
 def build(city):
     name = f'data/{city}.json'; data = json.load(open(name, encoding='utf-8')); R = random.Random(5)
     if 'services' in data:      # fresh from the exporter
@@ -183,4 +210,6 @@ def build(city):
     print(city, len(all_), 'single houses,', len(fit), 'fit, triangles', len(v) // 27)
 
 if __name__ == '__main__':
-    for c in sys.argv[1:] or ['rome', 'paris', 'gastein', 'cairo', 'kyoto']: build(c)
+    if sys.argv[1:2] == ['room']: [room(c) for c in sys.argv[2:]]      # once all houses stand (exportPlots)
+    else:
+        for c in sys.argv[1:] or ['rome', 'paris', 'gastein', 'cairo', 'kyoto']: build(c)

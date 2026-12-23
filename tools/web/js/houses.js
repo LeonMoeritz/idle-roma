@@ -178,13 +178,21 @@ function romeHouse(k, at, w, d, h, s) {
   }
 }
 
+/* A house with a plan of its own as part of a row (blocks.js): as wide as its lot allows on both sides of a bend, a small step back from the
+   pavement. row = which of its two ends can be seen; nothing sticks out of the others. */
+const inRow = (house) => (k, at, w, d, h, s) => {
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), A = at(0, 0), B = at(1, 0), D = at(0, 1), E = at(1, 1), f = mid(A, B), b = mid(D, E), deep = far(f, b), ox = (f[0] - b[0]) / deep, oz = (f[1] - b[1]) / deep;
+  const ry = Math.atan2(ox, oz), swap = (B[0] - A[0]) * Math.cos(ry) - (B[1] - A[1]) * Math.sin(ry) < 0, D1 = deep - 0.5, q = 0.1 + D1 / 2;
+  k.at(b[0] + ox * q, 0, b[1] + oz * q, ry, () => house(k, null, Math.min(far(A, B), far(D, E)) - 0.05, D1, s.fl, { start: swap ? s.end : s.start, end: swap ? s.start : s.end }));
+};
+
 /* ---- Cairo: sand-coloured cubes in steps, carved wooden bays, arched windows, domes, life on the roofs ---- */
 const CAIRO_WOODS = ['#8a5230', '#7a4526', '#9c6238'], CAIRO_DOORS = ['#2f8f9e', '#2f6f8a', '#7a4526', '#3f8a5c'];
-function cairoHouse(k, R0, w, d, fl) {
+function cairoHouse(k, R0, w, d, fl, row) {
   const at = boxPlan(w, d), R = diceFor(k, 0, 0), pick = (a) => a[Math.floor(R() * a.length)], F = sidesOf(k, at), wall = pick(CAIRO_WALLS), FH = 1.6, h = fl * FH + 0.3, wood = pick(CAIRO_WOODS), cloth = pick(CLOTH), pale = '#fbeccb', trim = shadeHex(wall, 1.1), bayAt = fl > 1 ? (R() < 0.5 ? -1 : 1) : 0;
-  k.box(0, 0.02, 0, w + 0.9, 0.1, d + 0.9, '#e0bd84');
+  k.box(0, 0.02, 0, w + (row ? 0 : 0.9), 0.14, d + (row ? 0.3 : 0.9), '#e0bd84');
   for (const n in F) {
-    const W = F[n], len = W.len, main = n === 'front', bays = Math.max(1, Math.round(len / 1.45)); W.wall(len / 2, 0.1, h + 0.42, len, 0, wall); W.pane(PANE.stone, len / 2, 0.1, 1.0, len, 0.03, shadeHex(wall, 0.84));
+    const W = F[n], len = W.len, main = n === 'front', bays = Math.max(1, Math.round(len / 1.45)); W.wall(len / 2, 0.1, h + 0.42, len, 0, wall); if (row && row[n] === false) continue; W.pane(PANE.stone, len / 2, 0.1, 1.0, len, 0.03, shadeHex(wall, 0.84));
     if (n === 'back') { for (let l = 0; l < fl; l++) W.window(len * (0.3 + 0.4 * R()), 0.62 + l * FH, 1.4 + l * FH, 0.62, trim, PANE.lattice); }
     else {
       const door = main ? Math.floor(bays / 2) : -1, bay = main && bayAt ? len / 2 + bayAt * len * 0.24 : -9;
@@ -216,11 +224,11 @@ function cairoHouse(k, R0, w, d, fl) {
 
 /* ---- Kyoto: dark timber and white plaster, paper windows, two rows of eaves, curtains over the doors ---- */
 const KYOTO_NOREN = ['#2f4f8a', '#b8372c', '#5a3d7a', '#2f6f5b', '#c98a2e'];
-function kyotoHouse(k, R0, w, d, fl) {
+function kyotoHouse(k, R0, w, d, fl, row) {
   const at = boxPlan(w, d), R = diceFor(k, 0, 0), pick = (a) => a[Math.floor(R() * a.length)], F = sidesOf(k, at), wood = pick(KYOTO_WOOD), FH = 1.55, h = 0.15 + fl * FH, tile = pick(KYOTO_ROOFS), noren = pick(KYOTO_NOREN), white = '#f3ecdc', dark = shadeHex(wood, 0.72), edge = '#4a5163';
-  k.box(0, 0.02, 0, w + 0.8, 0.12, d + 0.8, '#bfbbac');
+  k.box(0, 0.02, 0, w + (row ? 0 : 0.8), 0.14, d + (row ? 0.3 : 0.8), '#bfbbac');
   for (const n in F) {
-    const W = F[n], len = W.len, main = n === 'front', bays = Math.max(2, Math.round(len / 1.15)); W.wall(len / 2, 0.12, h, len, 0, white); W.pane(PANE.boards, len / 2, 0.12, main ? FH + 0.1 : 0.95, len, 0.02, wood);
+    const W = F[n], len = W.len, main = n === 'front', bays = Math.max(2, Math.round(len / 1.15)); W.wall(len / 2, 0.12, h, len, 0, white); if (row && row[n] === false) continue; W.pane(PANE.boards, len / 2, 0.12, main ? FH + 0.1 : 0.95, len, 0.02, wood);
     const door = main ? (R() < 0.5 ? 0 : bays - 1) : -1, bw = len / bays;
     for (let i = 0; i < bays; i++) {
       const t = (i + 0.5) * bw; if (main) {
@@ -229,12 +237,12 @@ function kyotoHouse(k, R0, w, d, fl) {
       } else if (n !== 'back' ? R() < 0.62 : R() < 0.4) W.window(t, 0.98, 1.5, bw * 0.66, dark, PANE.paper);
     }
     if (fl > 1) { W.pane(PANE.beams, len / 2, FH + 0.12, h, len, 0.03, wood); const m = Math.max(1, Math.round(len / 1.8)); for (let i = 0; i < m; i++) if (main || R() < 0.7) k.lit(dusk(), () => W.pane(PANE.paper, (i + 0.5) / m * len, FH + 0.66, FH + 1.36, Math.min(1.25, len / m - 0.3), 0.07, dark)); }
-    if (main && fl > 1) { /* the lower eaves */ const y = FH + 0.18, a = W.at(-0.15, y - 0.3, 0.85), b = W.at(len + 0.15, y - 0.3, 0.85), c = W.at(len + 0.15, y + 0.12, 0), e = W.at(-0.15, y + 0.12, 0); roofOf(k, PANE.tiles, [a, b, c, e], tile); W.wall(len / 2, y - 0.42, y - 0.3, len + 0.3, 0.85, edge); }
+    if (main && fl > 1) { /* the lower eaves */ const y = FH + 0.18, o = row ? 0 : 0.15, a = W.at(-o, y - 0.3, 0.85), b = W.at(len + o, y - 0.3, 0.85), c = W.at(len + o, y + 0.12, 0), e = W.at(-o, y + 0.12, 0); roofOf(k, PANE.tiles, [a, b, c, e], tile); W.wall(len / 2, y - 0.42, y - 0.3, len + 2 * o, 0.85, edge); }
     if (main) { const y = 1.2, out = fl > 1 ? 0.72 : 0.4; if (R() < 0.75) { const m = 1 + Math.floor(R() * 3), e = door ? -1 : 1; for (let i = 0; i < m; i++) { const [x, , z] = W.at(len / 2 + e * (len / 2 - 0.3 - i * 0.55), 0, out); k.lit(0.6, () => k.cyl(x, y - 0.16, z, 0.13, 0.13, 0.3, 6, R() < 0.6 ? '#ff7a4a' : '#ffe9b8')); } } if (R() < 0.5) { const [x, , z] = W.at(door ? 0.35 : len - 0.35, 0, 0.34); potted(k, x, 0.12, z, 1.1, '#5f9f4c', '#4f6f8f'); } }
   }
-  const along = R() < 0.72, B = along ? at : (u, v) => at(v, 1 - u), [L, D] = along ? [w, d] : [d, w], rh = Math.min(1.6, D * 0.3), hip = R() < 0.4 ? Math.min(0.3, 1.1 / L) : 0;
-  const roof = pitched(k, B, L, D, h, rh, { color: tile, edge, ridge: shadeHex(tile, 0.8), ridgeW: 0.26, over: 0.62, ends: [0.5, 0.5], hip: [hip, hip], curve: true, wall: hip ? white : wood, gable: PANE.beams, thick: 0.12 });
-  for (const u of hip ? [hip, 1 - hip] : [-0.5 / L, 1 + 0.5 / L]) { const [x, z] = B(u, 0.5); k.box(x, h + rh - 0.08, z, 0.3, 0.42, 0.3, shadeHex(tile, 0.74), { ry: along ? 0 : Math.PI / 2 }); }
+  const along = R() < 0.72 || !!row, B = along ? at : (u, v) => at(v, 1 - u), [L, D] = along ? [w, d] : [d, w], rh = Math.min(1.6, D * 0.3), hip = R() < 0.4 && !row ? Math.min(0.3, 1.1 / L) : 0, ends = row ? [row.start ? 0.4 : 0, row.end ? 0.4 : 0] : [0.5, 0.5];
+  const roof = pitched(k, B, L, D, h, rh, { color: tile, edge, ridge: shadeHex(tile, 0.8), ridgeW: 0.26, over: 0.62, ends, hip: [hip, hip], curve: true, wall: hip ? white : wood, gable: PANE.beams, thick: 0.12 });
+  for (const u of hip ? [hip, 1 - hip] : [-ends[0] / L, 1 + ends[1] / L]) { if (row && u >= 0 && u <= 1) continue; const [x, z] = B(u, 0.5); k.box(x, h + rh - 0.08, z, 0.3, 0.42, 0.3, shadeHex(tile, 0.74), { ry: along ? 0 : Math.PI / 2 }); }
 }
 
 /* ---- Bad Gastein: chalets with balconies full of geraniums, plastered houses, and the tall hotels of the belle epoque ---- */
@@ -276,10 +284,10 @@ function hotelHouse(k, R, w, d, fl, wall, roof, cloth) {
 /* A house that stands alone, in the style of the city: front to +z. */
 function anyHouse(k, w, d, fl) {
   const T = CITY.theme, L = T.blocks; if (!L) return T.house(k, null, w, d, fl); const R = diceFor(k, 1, 1), look = L.walls ? L : BLOCK_LOOK, pick = (a) => a[Math.floor(R() * a.length)];
-  (look.build || romeHouse)(k, boxPlan(w, d), w, d, fl * 1.55 + 0.25, { front: true, back: true, start: true, end: true, wall: pick(look.walls), base: pick(look.base), roof: pick(look.roofs), shutter: pick(look.shutters), cloth: pick(look.cloth), trim: look.trim || '#fdf3df', shop: R() < 0.6, balcony: R() < 0.7 });
+  (look.build || romeHouse)(k, boxPlan(w, d), w, d, fl * 1.55 + 0.25, { fl, front: true, back: true, start: true, end: true, wall: pick(look.walls), base: pick(look.base), roof: pick(look.roofs), shutter: pick(look.shutters), cloth: pick(look.cloth), trim: look.trim || '#fdf3df', shop: R() < 0.6, balcony: R() < 0.7 });
 }
 /* Tables in front of a cafe's door, w wide and d deep: a wooden floor, parasols, flower boxes. */
-function terrace(k, w, d, color) {
+function cafeTerrace(k, w, d, color) {
   k.pane(PANE.boards, [0, 0.13, d / 2], [w / 2, 0, 0], [0, 0, -d / 2], '#b98a5a'); outward(k, [[-w / 2, 0, d], [w / 2, 0, d], [w / 2, 0.13, d], [-w / 2, 0.13, d]], [0, 0], '#8a6242'); for (const e of [-1, 1]) outward(k, [[e * w / 2, 0, 0], [e * w / 2, 0, d], [e * w / 2, 0.13, d], [e * w / 2, 0.13, 0]], [0, d / 2], '#9a6e48');
   for (const e of [-1, 1]) { const x = e * w * 0.27, z = d * 0.5; k.cyl(x, 0.8, z, 0.42, 0.4, 0.06, 8, '#fffaf0'); k.cyl(x, 0.13, z, 0.03, 0.05, 2.2, 5, '#8a6242', { open: true }); for (let i = 0; i < 8; i++) { const a = (i - 0.5) * Math.PI / 4, b = a + Math.PI / 4, q = (r, t, y) => [x + Math.sin(t) * r, y, z + Math.cos(t) * r]; k.raw([...q(0, a, 2.55), ...q(1.25, a, 2.08), ...q(1.25, b, 2.08)], i % 2 ? color : '#fffaf0'); } for (let i = 0; i < 4; i++) k.at(x, 0.13, z, i * Math.PI / 2 + 0.6, () => { k.box(0, 0.36, 0.78, 0.36, 0.06, 0.34, '#a5633a'); k.box(0, 0, 0.78, 0.26, 0.36, 0.24, '#7a4a2c'); k.box(0, 0.42, 0.95, 0.36, 0.36, 0.05, '#a5633a'); }); k.box(e * (w / 2 - 0.5), 0.13, d - 0.2, 0.86, 0.32, 0.26, '#8a5a38'); k.pane(PANE.flowers, [e * (w / 2 - 0.5), 0.52, d - 0.18], [0.44, 0, 0], [0, 0.12, -0.1], '#e2475c'); }
 }
@@ -289,7 +297,7 @@ function plotHouses(plots, service) {
   for (const p of plots) {
     if (service && Math.abs(p.x - service.x) + Math.abs(p.z - service.z) < 0.1) continue; const R = rng(Math.round(p.x * 53 + 9000) * 31 + Math.round(p.z * 59 + 9000)), fl = R() < 0.6 ? 2 : R() < 0.6 ? 3 : 1, own = k.rand; k.rand = rng(Math.floor(R() * 1e6));
     k.home(p.x, p.z, () => k.at(p.x, 0, p.z, p.ry, () => { if (!p.more) { const a = 3.7 + R() * 0.5, b = 7.9 - a; k.at(-4.05 + a / 2, 0, 0.35, 0, () => anyHouse(k, a - 0.1, 4.5, 2)); k.at(4.05 - b / 2, 0, 0.45 - R() * 0.4, 0, () => anyHouse(k, b - 0.1, 4.4, R() < 0.5 ? 2 : 3)); return; }
-      const w = Math.max(2.6, p.w - 1.3), out = p.more > 1 ? 3.3 : 0, d = Math.max(2.6, p.d - out - 1.5); k.at(0, 0, -out / 2, 0, () => anyHouse(k, w, d, Math.min(fl, w < 3.2 ? 2 : 3))); if (out) k.at(0, 0, p.d / 2 - 3.25, 0, () => terrace(k, p.w - 0.6, 3.1, ['#e2475c', '#2f9e8f', '#f0a52e'][Math.floor(R() * 3)])); }));
+      const w = Math.max(2.6, p.w - 1.3), out = p.more > 1 ? 3.3 : 0, d = Math.max(2.6, p.d - out - 1.5); k.at(0, 0, -out / 2, 0, () => anyHouse(k, w, d, Math.min(fl, w < 3.2 ? 2 : 3))); if (out) k.at(0, 0, p.d / 2 - 3.25, 0, () => cafeTerrace(k, p.w - 0.6, 3.1, ['#e2475c', '#2f9e8f', '#f0a52e'][Math.floor(R() * 3)])); }));
     k.rand = own;
   }
   return k;

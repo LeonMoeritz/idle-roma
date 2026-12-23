@@ -28,7 +28,7 @@ bad = {}
 pair = {}
 for c, w in big.items():
     if len(w) > 1:
-        if city in ('rome', 'paris'): continue      # rows of houses, wall to wall
+        if city != 'gastein': continue      # rows of houses, wall to wall
         for a in w:
             for b in w:
                 if a < b: pair[a, b] = pair.get((a, b), 0) + 1
