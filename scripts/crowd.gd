@@ -29,7 +29,7 @@ var people: People
 var homeless := {}            # crossing -> how often nobody found a place there (counted for scripts/dev/simulation.gd)
 var always := false           # also those nobody sees, for scripts/dev/simulation.gd
 var close := PackedByteArray()        # cells within three metres of a crossing
-var swept := PackedByteArray()        # pavement that the cars pass so closely that nobody should stand there
+var swept := PackedByteArray()        # pavement that the cars pass so closely that nobody should stand there; 2: a car would touch them
 var lanes := PackedByteArray()        # where the waiting lines of the sights are: nobody steps aside into them
 var walk := PackedByteArray()         # pavement without those
 var ends: Array[End] = []     # two for each crossing
@@ -69,7 +69,10 @@ func plan(ways: Array) -> void:
 			d += 0.25
 			for x in range(int((at.x - 1.0 - people.gx) / people.gs), int((at.x + 1.0 - people.gx) / people.gs) + 1):
 				for z in range(int((at.y - 1.0 - people.gz) / people.gs), int((at.y + 1.0 - people.gz) / people.gs) + 1):
-					if x >= 0 and z >= 0 and x < people.gw and z < people.gh: swept[z * people.gw + x] = 1
+					if x < 0 or z < 0 or x >= people.gw or z >= people.gh: continue
+					var c := z * people.gw + x
+					var tight := Vector2(people.gx + (x + 0.5) * people.gs, people.gz + (z + 0.5) * people.gs).distance_squared_to(at) < 0.72
+					swept[c] = 2 if tight or swept[c] == 2 else 1
 	for i in Game.data.crossings.size():
 		var q: Dictionary = Game.data.crossings[i]
 		for side: float in [1, -1]:
@@ -105,7 +108,7 @@ func _free(at: Vector2) -> bool:
 
 func is_swept(at: Vector3) -> bool:
 	var c := people.cell(at.x, at.z)
-	return c >= 0 and swept[c] == 1
+	return c >= 0 and swept[c] > 0
 
 # ---- waiting ----
 func by_crossing(p: People.Person) -> bool:
@@ -414,7 +417,9 @@ func _beside(p: People.Person, fx: float, fz: float, o: float, d: float) -> int:
 	for far: float in [0.3, minf(d, 1.5)]:
 		var c := people.cell(p.pos.x + fx * far - fz * o, p.pos.z + fz * far + fx * o)
 		if c < 0 or people.ok[c] == 0 or lanes[c] or not p.on and people.zeb[c]: return 2
-		if swept[c] and not p.on: worst = 1
+		if swept[c] and not p.on:
+			if swept[c] == 2: return 2
+			worst = 1
 	return worst
 
 ## Somebody wants to go mv metres towards (fx, fz); mv = 0: just stands there. Moves them aside if need be (then p.from
@@ -492,7 +497,7 @@ func step(p: People.Person, fx: float, fz: float, mv: float, dt: float, to := Ve
 		side = 0
 		var o := clampf(p.dodge, -0.55 * p.speed * dt, 0.55 * p.speed * dt)
 		var c := people.cell(px - fz * o, pz + fx * o)
-		if c >= 0 and people.ok[c] and (p.on or not people.zeb[c]) and open(Vector2(px - fz * o, pz + fx * o), to):
+		if c >= 0 and people.ok[c] and (p.on or not people.zeb[c] and swept[c] < 2) and open(Vector2(px - fz * o, pz + fx * o), to):
 			sx -= fz * o
 			sz += fx * o
 			planned = o
@@ -515,7 +520,7 @@ func step(p: People.Person, fx: float, fz: float, mv: float, dt: float, to := Ve
 		sz *= most / l
 	if planned != 0:             # that step is on the pavement; is it still with the push of the others?
 		var c := people.cell(px + sx, pz + sz)
-		if c < 0 or not p.on and people.zeb[c] or not open(Vector2(px + sx, pz + sz), to):
+		if c < 0 or not p.on and (people.zeb[c] or swept[c] == 2) or not open(Vector2(px + sx, pz + sz), to):
 			sx = -fz * planned
 			sz = fx * planned
 	elif not _may(p, px + sx, pz + sz, to):
@@ -621,7 +626,7 @@ func go_round(p: People.Person) -> bool:
 				if c < 0 or people.ok[c] == 0 or people.zeb[c] or lanes[c]:
 					for m in range(k, WAYS + 1): bad[WAYS + m * side] = 2
 					break
-				if swept[c]: bad[n_] = 1
+				if swept[c]: bad[n_] = swept[c]
 	for how in 4:
 		var room := NEAR + 0.08 if how % 2 == 0 else NEAR - 0.1
 		for k in range(1, WAYS + 1):
@@ -661,7 +666,7 @@ var no_way := 0
 ## May they step aside to there? Not onto the road.
 func _may(p: People.Person, x: float, z: float, to: Vector2) -> bool:
 	var c := people.cell(x, z)
-	if c < 0 or people.ok[c] == 0 or not p.on and (people.zeb[c] or swept[c] and not is_swept(p.pos)): return false
+	if c < 0 or people.ok[c] == 0 or not p.on and (people.zeb[c] or swept[c] == 2 or swept[c] and not is_swept(p.pos)): return false
 	return walk[c] == 1 if to == Vector2.INF else open(Vector2(x, z), to)
 
 ## Near enough to a corner of the way to go for the next one? If all had to touch the same point, they would get in each other's way.

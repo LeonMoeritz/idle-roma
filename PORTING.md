@@ -118,6 +118,11 @@ They follow the German road traffic regulations (StVO); please add no rules of o
   - `tools/check_cities.sh` prints how many cars of a queue get through with one green ("lights: ..."). Before 1.9 of 4, now 2.9.
 - Traffic jam (§ 11): a junction is entered only if there is a place behind it. If everybody waits for somebody else they come to an agreement: `_untie()` finds streets that wait for each other in a ring and lets all of them move up, and at a crawl one car is let in.
 - Two streets into a full one take turns like a zip (§ 7.4, `fed_by`).
+  - Test city: with three streets it is the turn of the one whose last car is longest ago (`Way.fed`, `_zip`). With only the last one remembered, two of them took turns and a bus in the third waited for more than two minutes.
+  - `_head` is the first car in line, also a bus that waits in front of the crossing because it does not fit in behind it.
+  - `queue`: a street whose first car has no place behind the junction does not count for the lights, nor do the cars behind it. As soon as there is a place for that car it counts again (`_has_place`), so that green does not stay where nobody can go.
+  - `_fits`: where all stand, the real room behind the last one counts, not the one worked out from the lengths.
+  - Buses do not start on a crossing.
 - Crossings (§ 26): people first; if the stream of people does not end they leave a gap after a while (`let_go`). Level crossing (§ 19): never stop on the rails.
 - `may_enter()` notes why a car has to wait (`why`) and for whom (`by`).
 - Way finding (`_cost`): full streets feel longer. A car in front of a full street looks for another way after `PATIENCE` seconds (`_detour`); one that finds no gap does so later.
