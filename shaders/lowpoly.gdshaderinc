@@ -29,7 +29,7 @@ varying float glow;
 varying flat float lamp_on;   // is this window lit?
 varying flat float lamp_hue;  // which light: 0..0.8 from orange to warm white, above that a television
 varying float leafy;          // it sways: a tree or a bush
-varying float wet;            // water: the sun glints on the ripples
+varying float wet;            // water: the sun glints on the ripples; between 0 and 0.5 it is a calm pond, which does not glint
 varying vec3 paint;           // the colour of the model in linear light
 
 // The simpler OpenGL mode (web builds) draws everything once more for a light with shadows and adds the two pictures up.
@@ -131,8 +131,29 @@ vec3 unpack(uint q) { return vec3(float(q & 1023u), float((q >> 10u) & 1023u), f
 float foot(vec3 wn) { return wn.y < 0.5 ? mix(0.72, 1.0, smoothstep(0.0, 0.8, abs(over_ground - 0.05))) : 1.0; }
 #endif
 
+// The old streets of Bad Gastein: 1 = the carriageway, 2 = the pavement, known by their colours (GASTEIN_THEME in tools/web/js/gastein.js).
+// These are the values the finished models hold: each step of the export rounds down a little.
+float cobbled(vec3 s0) {
+	return max(step(distance(s0, vec3(0.5627, 0.5451, 0.5059)), 0.003), 2.0 * step(distance(s0, vec3(0.8353, 0.8118, 0.7412)), 0.003));
+}
+// Rows of rounded stones, each a little different, with dark joints; from afar only their tones are left.
+vec3 cobbles(vec3 c, float kind) {
+	vec2 p = at.xz + 0.16 * sin(at.zx * 1.1 + 0.5 * at.xz), size = kind > 1.5 ? vec2(0.82, 0.6) : vec2(0.56, 0.42), q = p / size;
+	float px = length(vec2(length(dFdx(at.xz)), length(dFdy(at.xz)))) / size.y;   // how much of a stone one pixel covers
+	float row = floor(q.y);
+	q.x += 0.5 * mod(row, 2.0) + 0.3 * sin(row * 5.3);
+	vec2 cell = floor(q), f = abs(fract(q) - 0.5);
+	float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+	float gap = smoothstep(0.36 - 0.5 * px, 0.47 + 0.5 * px, max(f.x + 0.04, f.y) + 0.35 * max(0.0, f.x + f.y - 0.72)), near = 1.0 - smoothstep(0.35, 0.9, px);
+	float broad = 0.5 + 0.5 * sin(at.x * 0.31 + 1.7 * sin(at.z * 0.23)) * sin(at.z * 0.37 + at.x * 0.11);
+	vec3 stone = c * mix(vec3(0.90, 0.92, 0.96), vec3(1.10, 1.06, 0.98), broad) * (1.0 + (h - 0.5) * (kind > 1.5 ? 0.26 : 0.5) * (0.35 + 0.65 * near));
+	return stone * mix(0.9, 1.06 - (kind > 1.5 ? 0.34 : 0.5) * gap, near);
+}
+
 // Meadows are never one green: on flat grass, broad patches a little lighter or darker, a little yellower or lusher.
 vec3 meadow(vec3 c, vec3 s0, vec3 wn) {
+	float stones = cobbled(s0);
+	if (stones > 0.5 && wn.y > 0.7) return cobbles(c, stones);
 	if (wn.y > 0.85 && s0.g > s0.r * 1.15 && s0.g > s0.b) {
 		vec2 q = at.xz / 9.0;
 		float m = sin(q.x + 0.6 * sin(q.y * 0.7)) * sin(q.y * 0.83 + 0.5 * sin(q.x * 0.9 + 1.0));
@@ -144,7 +165,7 @@ vec3 meadow(vec3 c, vec3 s0, vec3 wn) {
 #ifndef PERSON
 // Autumn leaves, blossoms and snow. s0 = the colour of the model, c = the same in linear light, wn = which way it faces.
 vec3 in_season(vec3 c, vec3 s0, vec3 wn) {
-	if (g_season.x + g_season.y + g_season.z > 0.0 && wet < 0.5 && glow <= 0.0) {
+	if (g_season.x + g_season.y + g_season.z > 0.0 && wet < 0.2 && glow <= 0.0) {
 		vec3 s = s0;
 		float green = step(s.r * 1.05, s.g) * step(s.b * 1.25, s.g) * step(s.r * -1.0 + s.g * 0.48, 0.0), h = fract(sin(dot(floor(at.xz * 0.32), vec2(12.9898, 78.233))) * 43758.5453);
 		float leaf = green * leafy;   // crowns of the round trees and bushes; firs stay green
@@ -153,11 +174,11 @@ vec3 in_season(vec3 c, vec3 s0, vec3 wn) {
 		c = mix(c, h < 0.42 ? vec3(0.90, 0.45, 0.58) : c * vec3(1.25, 1.25, 0.9), leaf * g_season.z);
 		c = mix(c, c * vec3(1.12, 1.14, 0.8), green * (1.0 - leafy) * g_season.z);
 		// snow lies on whatever faces the sky; the wheels keep the streets half clear
-		float road = step(over_ground, 0.3) * step(s.r, s.b - 0.02) * step(s.r, 0.66), drift = 0.5 + 0.25 * sin(at.x * 0.9 + sin(at.z * 0.7) * 1.6) + 0.25 * sin(at.z * 1.1 + at.x * 0.35);
+		float road = step(over_ground, 0.3) * max(step(s.r, s.b - 0.02) * step(s.r, 0.66), 1.0 - step(0.5, abs(cobbled(s) - 1.0))), drift = 0.5 + 0.25 * sin(at.x * 0.9 + sin(at.z * 0.7) * 1.6) + 0.25 * sin(at.z * 1.1 + at.x * 0.35);
 		float cover = smoothstep(0.2, 0.5, wn.y) * mix(0.93, 0.22 + 0.34 * drift, road) * smoothstep(drift * 0.7, drift * 0.7 + 0.3, g_season.x);
 		c = mix(c, vec3(0.80, 0.87, 0.97), max(cover, green * 0.35 * g_season.x));
 	}
-	if (g_wet > 0.0 && wn.y > 0.5 && wet < 0.5) c = mix(c, c * vec3(0.62, 0.66, 0.72), g_wet * (over_ground < 0.4 ? 1.0 : 0.5));      // wet stone is darker
+	if (g_wet > 0.0 && wn.y > 0.5 && wet < 0.2) c = mix(c, c * vec3(0.62, 0.66, 0.72), g_wet * (over_ground < 0.4 ? 1.0 : 0.5));      // wet stone is darker
 	return c;
 }
 #endif
@@ -348,7 +369,7 @@ void vertex() {
 #endif
 #ifndef DEPTH   // shadows need none of this, and those of trees hold still
 	glow = UV.y;
-	wet = UV.x < 0.0 ? 1.0 : 0.0;
+	wet = UV.x < 0.0 ? (UV.x > -0.025 ? 0.4 : 1.0) : 0.0;
 	leafy = UV.x > 0.0 && UV.x < 0.05 ? 1.0 : 0.0;   // grass sways more
 	// Up to two thirds of the shops are lit and a quarter to a half of the windows. Each has its own number (UV.y); a third of them change their mind now and then.
 	lamp_on = 0.0;
@@ -568,7 +589,7 @@ void vertex() {
 #if !defined(GLIDE) && !defined(FX) && !defined(WATER)
 		if (over_ground < 0.35 && wn.y > 0.95) wn = normalize(vec3(-1.8 * hill.g, 1.0, -1.8 * hill.b));      // a little steeper than it is, so that the hills can be seen
 #endif
-		bool green = COLOR.g > COLOR.r * 1.15 && COLOR.g > COLOR.b, plain = COLOR.a < 0.25 && !(wn.y > 0.85 && green);
+		bool green = COLOR.g > COLOR.r * 1.15 && COLOR.g > COLOR.b, plain = COLOR.a < 0.25 && !(wn.y > 0.85 && green) && cobbled(COLOR.rgb) < 0.5;
 #ifdef TREE
 		plain = plain && !green;   // lighter towards the top
 #endif
@@ -827,7 +848,16 @@ void fragment() {
 #ifdef WATER
 	if (false) {
 #else
-	if (wet > 0.5 && g_border > 0.0) {   // ponds and fountains
+	if (wet > 0.2 && wet < 0.5) {   // a calm pond: broad, faint ripples in its own colour and a breath of sky
+		vec3 w = water_face(at.xz / 1.15, g_time * 0.45);
+		float seen = 1.0 - smoothstep(0.12, 0.5, length(dFdx(VERTEX)) / 1.15), tip = dot(w.xy, vec2(-0.42, 0.55)) * seen;
+		c = mix(c * (1.0 + 0.07 * tip), vec3(0.42, 0.58, 0.62), 0.1 + 0.05 * max(0.0, tip));
+		wn = vec3(0.0, 1.0, 0.0);
+		n = (VIEW_MATRIX * vec4(wn, 0.0)).xyz;
+#ifndef OPENGL
+		NORMAL = n;
+#endif
+	} else if (wet > 0.5 && g_border > 0.0) {   // ponds and fountains
 #endif
 		vec3 w = water_face(at.xz / 0.75, g_time);
 		float seen = 1.0 - smoothstep(0.12, 0.5, length(dFdx(VERTEX)) / 0.75), tip = dot(w.xy, vec2(-0.42, 0.55)) * seen;   // from afar the faces would only flicker

@@ -26,14 +26,14 @@ func setup(s: DirectionalLight3D, e: Environment) -> void:
 
 ## Work out the light again after attractions have changed: looks = { id: stage }
 ## Only the patches of the light map that really change are added up again: that is slow, pixel by pixel.
-func refresh(looks: Dictionary, mats: Dictionary, cafes := false, transit := {}) -> void:
+func refresh(looks: Dictionary, mats: Dictionary, cafes := false, transit := {}, dark := {}) -> void:
 	var list: Array = Game.data.halos.duplicate(); var rects: Array[Rect2i] = []
 	if cafes:   # tables under fairy lights, once the cafe project is built
 		_swap("_cafes", Game.data.cafes.patch, "lamps_cafes", rects); list.append_array(Game.data.cafes.halos)
 	else: _swap("_cafes", [], "", rects)
 	for id in looks:
 		var s: int = looks[id]; var st: Dictionary = Game.site(id).stages[s]; var m: ShaderMaterial = mats[id]
-		if s == 0: m.set_shader_parameter("flood", Vector4(0, 0, 0, 1)); _swap(id, [], "", rects); continue
+		if s == 0 or dark.get(id, false): m.set_shader_parameter("flood", Vector4(0, 0, 0, 1)); _swap(id, [], "", rects); continue
 		var c: Color = Color(Game.site(id).glow).srgb_to_linear() * float(POWER[s]); m.set_shader_parameter("flood", Vector4(c.r, c.g, c.b, maxf(5.0, st.h * 0.55)))
 		_swap(id, st.patch, "lamps_%s_%d" % [id, s], rects); list.append_array(st.halos)
 	for t in Game.data.get("transit", []):   # the lamps of the station and the airport

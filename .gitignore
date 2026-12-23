@@ -3,8 +3,11 @@
 # Raw files from the web exporter (about 240 MB); tools/export.js makes them again
 tools/raw/
 # Left over if a model build was stopped halfway
+models/_a.gd
 models/_b.gd
 models/_c.gd
+models/_p.gd
+models/_q.gd
 models/_t.gd
 models/_r.gd
 models/_l.gd

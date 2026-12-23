@@ -64,6 +64,14 @@ func _init() -> void:
 			print(city, " sights built")
 		quit()
 		return
+	if only.has("around"):   # just what `python3 tools/outskirts.py again <city>` makes: the town around the centre
+		for city: String in world.cities:
+			if not only.has(city): continue
+			for f in DirAccess.get_files_at(raw + city + "/"):
+				if f.ends_with(".bin") and (f.begins_with("around_") or f.begins_with("barrier_")): _model(raw + city + "/" + f, "res://models/%s/%s.res" % [city, f.get_basename()])
+			print(city, " around built")
+		quit()
+		return
 	for city: String in world.cities:
 		if not only.is_empty() and not only.has(city): continue
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % city))

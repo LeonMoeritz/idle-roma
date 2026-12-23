@@ -179,6 +179,7 @@ const ROME_THEME = {
   bridge(k, n, len) { if (!n) for (const x of [-4.8, 0, 4.8]) for (const d of [-1, 1]) k.statue(x, 0.5, d * 3.25, 0.85, C.marble, { wings: C.marbleShade, ry: d < 0 ? 0 : Math.PI, pose: 'raise' }); else for (const d of [-1, 1]) for (const x of [-len / 2 + 1, len / 2 - 1]) k.lamp(x, d * 3.2, 2.4, 0.4); },
   centre: (k) => obelisk(k, 0, 0.6, 0, 3.6, C.salmon, C.gold),
   pavilion(k) { ringDo(6, 1.1, 1.1, (x, z) => k.column(x, 0.45, z, 0.14, 2, C.marble, { seg: 6 })); k.cyl(0, 2.45, 0, 1.5, 1.5, 0.25, 8, C.marble); k.dome(0, 2.7, 0, 1.4, 0.8, 8, C.bronze, { rings: 3 }); },
+  park: romePark,
   parkTree: (k, x, z, i, s) => i % 3 ? k.umbrellaPine(x, z, s) : k.tree(x, z, s * 1.1, 0, C.gold),
   tree: (k, x, z, q, s) => q < 0.3 ? k.umbrellaPine(x, z, s) : q < 0.58 ? k.cypress(x, z, s) : q < 0.72 ? k.tree(x, z, s, 0.02, '#ff9a2e') : q < 0.85 ? k.tree(x, z, s) : k.bush(x, z, s * 1.2, 0.02, q > 0.95 ? C.pink : null),
   land: {

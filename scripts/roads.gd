@@ -148,7 +148,7 @@ func _crossings(st: Array, ways: Array, poles: Array, ok: Callable) -> void:
 		var c := Vector2(q.x, q.z)
 		var n := Vector2(q.dx, q.dz)
 		var f := n.orthogonal()
-		var edge: Array = q.get("kerb", [-q.half, q.half])       # where the carriageway ends (tools/crossings.py), and with it all stripes
+		var edge: Array = q.get("kerb", [-q.half, q.half])       # where the carriageway ends on both sides; the stripes stay inside
 		var bars: Array = q.get("bars", [])
 		if not q.has("bars"):
 			var many := int((q.half * 2 - 0.1) / 0.84)

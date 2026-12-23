@@ -80,6 +80,10 @@ func set_spin(id: String, node: Node3D, st: Dictionary, look: int) -> void:
 			if pts.size() > 1: cum.append(cum[-1] + pts[-1].distance_to(pts[-2]))
 		moves[id].append({"node": m, "mm": mm, "mode": mv.mode, "sec": float(mv.sec), "off": float(mv.off), "pts": pts, "cum": cum})
 
+## Nobody and nothing moves there while it is closed.
+func rest(id: String, on: bool) -> void:
+	for q in moves.get(id, []): q.node.visible = not on
+
 func _travel(q: Dictionary, t: float) -> void:
 	var pts: Array[Vector3] = q.pts
 	var cum: Array[float] = q.cum

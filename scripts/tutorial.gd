@@ -122,7 +122,7 @@ func words() -> Array:
 			return [Game.t("Visit a sight"), Game.t("Tap this sight to see how it is doing: %s.") % name]
 		3: return [Game.t("Upgrade it"), Game.t("Put the money to work. With every level, each visitor pays more.")]
 		4: return [Game.t("Reach for the stars"), Game.t("The first star comes at level %d, along with a new look. Every star brings more tourists to town.") % Economy.STAR_LEVELS[0]]
-		5: return [Game.t("Your city at a glance"), Game.t("Money, time of day, season, public interest, tourists in town and gems. Tap any of them to learn more.")]
+		5: return [Game.t("Your city at a glance"), Game.t("Money, hearts, gems, time of day, season and tourists in town. Tap any of them to learn more.")]
 		6: return [Game.t("More sights"), Game.t("Tap here to see what else there is to restore.")]
 		7:
 			for k in Game.sites: if not Economy.lv(k): return [Game.t("More sights"), Game.t("Next: %s, for %s bank notes. Each new sight earns far more than the one before.") % [Texts.site_name(k), Texts.fmt(Game.site(k).unlock)]]
