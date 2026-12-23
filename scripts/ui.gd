@@ -145,7 +145,8 @@ func _teach(dt: float) -> void:
 		front.add_child(tutor)
 
 # ---- top of the screen ----
-## One bar: money, gems and settings, and below them the state of the city. On a wide screen it is a single line.
+## One bar: what the player can spend (money, hearts, gems) and the settings, and below them the state of the city.
+## On a wide screen it is a single line.
 func _toggle(m: String) -> void:
 	sound("tap")
 	world.close()
@@ -161,8 +162,8 @@ func _stripe(size: Vector2) -> ColorRect:
 	return c
 
 ## A part of the bar that opens a panel.
-func _part(content: Control, height: int, m: String) -> PanelContainer:
-	var p := UiKit.panel(Color.TRANSPARENT, 12, 6, 0, [content])
+func _part(content: Control, height: int, m: String, color := Color.TRANSPARENT) -> PanelContainer:
+	var p := UiKit.panel(color, 13, 6 if color.a == 0 else 8, 0, [content])
 	p.custom_minimum_size.y = height
 	var b := Button.new()
 	b.flat = true
@@ -175,20 +176,24 @@ func _fact(n: String, pic: TextureRect, m: String) -> Control:
 	w[n] = UiKit.label("", 17, Color.WHITE, UiKit.HEAD)
 	var r := UiKit.row(6, [pic, w[n]])
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
-	return UiKit.wide(_part(r, 34, m))
+	return UiKit.wide(_part(r, 30, m))
+
+## Something the player can spend, on a darker field of its own.
+func _purse(content: Control, m: String) -> PanelContainer: return _part(content, 42, m, Color(0, 0, 0, 0.24))
 
 func _make_top() -> void:
-	w.rate = UiKit.label("", 14, Color("#ffdf8e"))
-	w.rate.clip_text = true
-	var money := UiKit.cash(w, "coins", 22, Color.WHITE)
-	money.add_child(UiKit.wide(w.rate))
+	w.coins = UiKit.label("", 22, Color.WHITE, UiKit.HEAD)
+	w.rate = UiKit.label("", 12, Color("#ffdf8e"))
+	w.purse_i = [UiKit.icon("cash", 32), UiKit.icon("heart", 25), UiKit.icon("gem", 26)]
+	var money := UiKit.row(6, [w.purse_i[0], UiKit.wide(UiKit.column(-5, [w.coins, w.rate]))])
+	w.hearts = UiKit.label("", 20, Color.WHITE, UiKit.HEAD)
 	w.gems = UiKit.label("", 20, Color.WHITE, UiKit.HEAD)
 	var cog := UiKit.icon("gear", 30)
 	cog.modulate = Color(1.35, 1.35, 1.35)
 	var gear := _part(cog, 42, "settings")
-	w.split = _stripe(Vector2(1, 22))   # between the city and the gems, on one line only
+	w.split = _stripe(Vector2(1, 22))   # between the gems and the city, on one line only
 	w.sun = UiKit.icon("sun", 24)
-	w.facts = UiKit.row(0, [_fact("time", w.sun, "list"), _stripe(Vector2(1, 18)), _fact("interest_l", UiKit.icon("heart", 21), "interest"), _stripe(Vector2(1, 18)), _fact("tourists_l", UiKit.icon("person", 21), "stats")])
+	w.facts = UiKit.row(0, [_fact("time", w.sun, "list"), _fact("tourists_l", UiKit.icon("person", 21), "stats")])
 	w.season_i = UiKit.icon("winter", 22)
 	w.season_l = UiKit.label("", 15, Color.WHITE, UiKit.HEAD)
 	var line := Control.new()   # how much of the season has passed
@@ -205,10 +210,10 @@ func _make_top() -> void:
 	w.season.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	w.facts.add_child(w.season)
 	w.facts.move_child(w.season, 1)
-	w.first = UiKit.row(4, [UiKit.wide(_part(money, 42, "stats")), w.split, _part(UiKit.row(6, [UiKit.icon("gem", 27), w.gems]), 42, "goals"), _stripe(Vector2(1, 22)), gear])
-	w.line = _stripe(Vector2(0, 1))
-	w.lines = UiKit.column(2, [w.first, w.line, w.facts])
-	w.top = UiKit.panel(Color(UiKit.NIGHT, 0.96), 20, 6, 3, [w.lines])
+	w.first = UiKit.row(5, [UiKit.wide(_purse(money, "stats")), _purse(UiKit.row(5, [w.purse_i[1], w.hearts]), "interest"),
+		_purse(UiKit.row(5, [w.purse_i[2], w.gems]), "goals"), w.split, gear])
+	w.lines = UiKit.column(3, [w.first, w.facts])
+	w.top = UiKit.panel(Color(UiKit.NIGHT, 0.96), 20, 6, 5, [w.lines])
 	w.top.mouse_filter = Control.MOUSE_FILTER_STOP
 	w.fps_l = UiKit.label("", 13, Color.WHITE)
 	w.fps = UiKit.panel(Color(UiKit.NIGHT, 0.85), 10, 8, 3, [w.fps_l])
@@ -347,14 +352,17 @@ func safe_area() -> Rect2:   # what the notch and the home bar leave free
 	var k := get_window().content_scale_factor
 	return Rect2(r.position / k, r.size / k)
 
-## Long numbers on a narrow phone: smaller letters, then the season without its name, until the top bar fits.
+## Long numbers on a narrow phone: smaller letters, then the season without its name, at last smaller icons, until the top bar fits.
 func _fit(room: float) -> void:
 	w.top.custom_minimum_size.x = 0
 	for step in 5:
-		for n in ["time", "interest_l", "tourists_l"]: w[n].add_theme_font_size_override("font_size", [17, 15, 16, 14, 12][step])
+		for n in ["time", "tourists_l"]: w[n].add_theme_font_size_override("font_size", [17, 15, 16, 14, 12][step])
 		w.season_l.visible = step < 2
-		w.gems.add_theme_font_size_override("font_size", [20, 20, 19, 17, 15][step])
+		for n in ["hearts", "gems"]: w[n].add_theme_font_size_override("font_size", [20, 20, 19, 17, 15][step])
 		w.coins.add_theme_font_size_override("font_size", [22, 22, 21, 19, 17][step])
+		w.rate.add_theme_font_size_override("font_size", [12, 12, 12, 12, 11][step])
+		for i in 3: w.purse_i[i].custom_minimum_size.x = [32, 25, 26][i] if step < 4 else [22, 18, 18][i]
+		w.first.add_theme_constant_override("separation", 5 if step < 4 else 3)
 		if w.top.get_combined_minimum_size().x <= room: return
 
 func layout() -> void:
@@ -370,12 +378,11 @@ func layout() -> void:
 	var one := a.size.x >= 700   # everything fits on one line
 	if one != (w.facts.get_parent() == w.first):
 		w.facts.reparent(w.first if one else w.lines)
-		if one: w.first.move_child(w.facts, 1)
+		if one: w.first.move_child(w.facts, w.split.get_index() + 1)
 		w.facts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		w.facts.size_flags_stretch_ratio = 1.5
-	if one: bar_w = 440.0 if main.globe.on else 660.0
+	if one: bar_w = 440.0 if main.globe.on else minf(a.size.x - 16, 720)
 	w.facts.visible = not main.globe.on
-	w.line.visible = not one and not main.globe.on
 	w.split.visible = one and not main.globe.on
 	_fit(bar_w)
 	w.top.custom_minimum_size.x = bar_w
@@ -821,6 +828,7 @@ var rounds := -1
 func refresh(all := true) -> void:
 	w.coins.text = Texts.fmt(Game.coins)
 	w.rate.text = Texts.fmt(Economy.income_now()) + "/s"
+	w.hearts.text = Texts.fmt(Happiness.hearts())
 	w.gems.text = str(Game.gems)
 	w.fps.visible = show_fps and not title
 	var h := Game.hour()
@@ -838,7 +846,6 @@ func refresh(all := true) -> void:
 	if w.get("season_passed", -1) != passed:
 		w.season_passed = passed
 		w.season_bar.queue_redraw()
-	w.interest_l.text = "%d%%" % roundi(Happiness.mood() * 100)
 	w.tourists_l.text = "%d/%d" % [Game.tourism.in_city(), Game.tourism.city_cap()]
 	if w.facts.visible == main.globe.on or w.top.get_combined_minimum_size().x > w.top.custom_minimum_size.x + 1: layout()
 	for id in tags: _refresh_tag(id)
