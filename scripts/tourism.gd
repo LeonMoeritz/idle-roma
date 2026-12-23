@@ -64,8 +64,23 @@ class Spot:
 	var sold := 0.0                  # how far the ticket of the first in line is, 0 to 1
 	var selling := false
 	var booked := 0                  # places for the rest of a group whose first ones are here
-	var rate := 0.0
-	var earned := 0.0
+	var income := Meter.new()
+
+## Income per second as the labels show it. Tickets are few and dear, so even the average of the last SPAN seconds jumps
+## with every one that is sold or drops out. It is averaged over SPAN seconds once more, and changes once a second.
+class Meter:
+	const SPAN := 10
+	var shown := 0.0
+	var earned := 0.0                # in the second that is running
+	var _coins: Array[float] = []    # of each of the last seconds
+	var _means: Array[float] = []    # the average as it was in each of them
+	func second() -> void:
+		shown = _mean(_means, _mean(_coins, earned))
+		earned = 0.0
+	func _mean(last: Array[float], next: float) -> float:
+		last.append(next)
+		if last.size() > SPAN: last.pop_front()
+		return last.reduce(func(a, b): return a + b, 0.0) / SPAN
 
 var spots := {}
 var all: Array[Tourist] = []
@@ -76,7 +91,9 @@ var owed := {"car": 0.0, "train": 0.0, "plane": 0.0}
 var gap := {}                 # by mode: how much must be owed until the next one comes, by chance
 var tide := {}                # by mode: [how busy just now, where that is heading, seconds until it turns]
 var parked := 0
-var rate_now := 0.0           # total tourist income per second, smoothed
+var rate_now := 0.0           # total tourist income per second, smoothed; the labels show income.shown
+var income := Meter.new()
+var _second := 0.0
 var _earned := 0.0
 var _bucket := 0.0
 var _sample := 0.0
@@ -97,6 +114,8 @@ func begin() -> void:
 	acc = 0.0
 	parked = 0
 	rate_now = 0.0
+	income = Meter.new()
+	_second = 0.0
 	_earned = 0.0
 	_bucket = 0.0
 	_sample = 0.0
@@ -201,7 +220,7 @@ func rate(mode: String, demand := demand()) -> float:
 func in_city() -> int: return all.size()
 func inside(id: String) -> int: return spots[id].inside.size() if spots.has(id) else 0
 func queue_len(id: String) -> int: return spots[id].queue.size() if spots.has(id) else 0
-func site_rate(id: String) -> float: return spots[id].rate if spots.has(id) else 0.0
+func site_rate(id: String) -> float: return spots[id].income.shown if spots.has(id) else 0.0
 
 func wait_of(id: String) -> float:
 	if not spots.has(id) or not Economy.has_queue(id): return 0.0
@@ -235,7 +254,6 @@ func _step(dt: float) -> void:
 	if spots.size() != Game.sites.size():
 		for id in Game.sites:
 			if not spots.has(id): spots[id] = Spot.new()
-	for id in spots: spots[id].earned = 0.0
 	_arrivals(dt)
 	for id in spots: _run(id, dt)
 	for i in range(all.size() - 1, -1, -1):
@@ -247,11 +265,13 @@ func _step(dt: float) -> void:
 		if t.body or t.state not in ["walk", "leave"]: continue
 		t.t -= dt
 		if t.t <= 0: arrived(t)
-	var alpha := minf(1.0, dt / 12.0)
-	rate_now += (_earned / dt - rate_now) * alpha
-	for id in spots:
-		var sp: Spot = spots[id]
-		sp.rate += (sp.earned / dt - sp.rate) * alpha
+	rate_now += (_earned / dt - rate_now) * minf(1.0, dt / 12.0)
+	income.earned += _earned
+	_second += dt
+	if _second >= 1.0:
+		_second -= 1.0
+		income.second()
+		for id in spots: spots[id].income.second()
 	var st := stats()
 	st.peak = maxi(int(st.peak), all.size())
 	_bucket += dt
@@ -570,7 +590,7 @@ func _pay(t: Tourist, id: String) -> void:
 	st.visits[id] = int(st.visits.get(id, 0)) + 1
 	st.income[id] = float(st.income.get(id, 0.0)) + c
 	st.total_visits = int(st.total_visits) + 1
-	spots[id].earned += c
+	spots[id].income.earned += c
 	_earned += c
 	Economy.take(id, c)
 

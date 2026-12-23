@@ -104,7 +104,7 @@ static func per_sec() -> float:      # the sum of all rates; what they have in c
 		if l and Game.is_open(id): t += Game.site(id).income * l * level_mult(l) / tour_time(id)
 	return t * city_mult() * Game.busy()
 
-static func income_now() -> float: return Game.tourism.rate_now
+static func income_now() -> float: return Game.tourism.income.shown
 
 static func income_in(c: String) -> float:
 	var q := Game.saved(c)
