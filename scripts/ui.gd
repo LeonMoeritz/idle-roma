@@ -366,7 +366,7 @@ func layout() -> void:
 	var desk := desktop()
 	var alone := mode == "settings"   # the bars are gone: the panel stands in the middle and may use their room
 	var s: Vector2 = main.camera.size()
-	# on a computer the open panel is a sidebar the whole height of the window, and the top bar keeps to the room beside it
+	# on a computer the open panel is a sidebar from under the top bar to the bottom of the window, and the bars never move
 	var side_w := clampf(s.x * 0.3, 400, 480)
 	var side := side_w + 24 if desk and sheet and not alone else 0.0
 	var bar_w := minf(a.size.x - 16, 480)
@@ -377,14 +377,13 @@ func layout() -> void:
 		w.facts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		w.facts.size_flags_stretch_ratio = 1.5
 	if one: bar_w = 440.0 if main.globe.on else 660.0
-	bar_w = minf(bar_w, a.size.x - side - 16)
 	w.facts.visible = not main.globe.on
 	w.line.visible = not one and not main.globe.on
 	w.split.visible = one and not main.globe.on
 	_fit(bar_w)
 	w.top.custom_minimum_size.x = bar_w
 	w.top.reset_size()
-	w.top.position = Vector2(a.position.x + (a.size.x - side - bar_w) / 2, top)
+	w.top.position = Vector2(a.position.x + (a.size.x - bar_w) / 2, top)
 	var under: float = top + w.top.size.y + 8
 	w.party.position = Vector2(w.top.position.x, under)
 	# frame rate top left; under the bar where a phone leaves no room beside it
@@ -415,7 +414,7 @@ func layout() -> void:
 	var tall := minf(s.y * 0.6, 560) if narrow else s.y - 90
 	if desk:
 		wdt = side_w
-		tall = s.y - 24
+		tall = s.y - under - 12
 	if alone:
 		tall = minf(a.size.y - 24, 720)
 		if desk: wdt = 520.0
@@ -426,7 +425,7 @@ func layout() -> void:
 	sheet.reset_size()
 	sheet.size.x = wdt
 	sheet.position = Vector2((s.x - sheet.size.x) / 2, bar.position.y - 4 - sheet.size.y) if narrow else Vector2(s.x - sheet.size.x - 18, s.y - sheet.size.y - 18)
-	if desk: sheet.position = Vector2(s.x - wdt - 12, 12)
+	if desk: sheet.position = Vector2(s.x - wdt - 12, under)
 	if alone: sheet.position = a.position + (a.size - sheet.size) / 2
 	w.scroll.scroll_vertical = roundi(sheet_pos)
 	# centre the attraction in what the panel leaves free
