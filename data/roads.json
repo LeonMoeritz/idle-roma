@@ -12,11 +12,17 @@
     ["bW3", "trastevere", "rSW"]
   ],
   "paris": [
-    ["gateNr", "qN", "bW1", "bW2", "bE2"],
-    ["gateNr2", "eN2", "bE1", "bE2", "dame", "gateSE"],
-    ["eSE", "sud", "louvre", "bW2"],
-    ["cN", "moulin", "eiffel", "mars", "gateW"],
-    ["bE1", "lq", "gateE"]
+    ["cW", "eSE"],
+    ["gateQs", "bW1", "alma", "bW2", "bW3", "bW4", "gateIv"],
+    ["gateQn", "bE1", "cQw"],
+    ["cQe", "bE3", "bE4", "gateSE"],
+    ["eE", "clichy", "moulin", "termini", "gateNE"],
+    ["cE", "louvre", "chatelet", "dame", "bastille"],
+    ["bE3", "chatelet", "termini"],
+    ["ecole", "montparnasse", "royal", "bW4"],
+    ["bW2", "bac", "odeon", "michel"],
+    ["bW3", "michel", "royal"],
+    ["eNW", "gateNW"]
   ],
   "cairo": [
     ["gateNr", "cn", "co", "bW1", "bW2", "gateSr"],

@@ -49,7 +49,7 @@ function makeStreets() {
     edges.push(e); deg[a] = (deg[a] || 0) + 1; deg[b] = (deg[b] || 0) + 1; find[a + '>' + b] = { e, pts: e.pts }; find[b + '>' + a] = { e, back: true, pts: e.pts.slice().reverse().map((p) => [p[0], p[1], -p[2], -p[3]]) };
   };
   for (const s of STREETS) {
-    const o = { street: s.name, pave: s.pave, ring: s.ring || null, bridge: !!s.bridge, oneway: !!s.ring, outer: !!s.outer };
+    const o = { street: s.name, pave: s.pave, ring: s.ring || null, rank: s.rank || 2, bridge: !!s.bridge, oneway: !!s.ring, outer: !!s.outer };
     if (s.ring) {
       s.pts.forEach((a, i) => {
         const b = s.pts[(i + 1) % s.pts.length], ang = (n) => Math.atan2(NODES[n][1] - s.c.z, NODES[n][0] - s.c.x), t0 = ang(a); let t1 = ang(b); while (t1 >= t0) t1 -= Math.PI * 2;

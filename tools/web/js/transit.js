@@ -208,7 +208,7 @@ const TRANSIT = { rome: [
 const hubPair = (x, z, ax, az, ry, station, airport) => [
   { id: 'termini', name: station[0], kind: 'train', x: x + 13.7, z, ry: -Math.PI / 2, box: [0, -0.4, 27, 21], tall: [3, 7, 7.6, 8.2, 8.8, 9.6, 10.6], node: 'termini', glow: '#ffd9a0', costs: [5e3, 6e4, 1.5e6, 6e7, 3e9, 1.5e11], text: station[1], build: buildTermini },
   { id: 'airport', name: airport[0], kind: 'plane', x: ax + 10.6 * Math.sin(ry), z: az + 10.6 * Math.cos(ry), ry, box: [-3, 0, 48, 14], tall: [3, 9, 10, 11, 12, 13, 14], node: 'airport', glow: '#dfeaff', costs: [2.5e5, 5e6, 2e8, 8e9, 3e11, 1e13], text: airport[1], build: buildAirport }];
-TRANSIT.paris = hubPair(75, 17, -42, 54.5, -0.5215, ['Gare du Nord', 'Fast trains bring guests from London, Brussels and all over France.'], ['Charles de Gaulle Airport', 'Planes bring guests from all over the world.']);
+TRANSIT.paris = hubPair(77, 33, 38, 70, 0.2, ['Gare du Nord', 'Fast trains bring guests from London, Brussels and all over France.'], ['Charles de Gaulle Airport', 'Planes bring guests from all over the world.']);
 TRANSIT.cairo = hubPair(73, 17, -52, 42.6, -0.2, ['Ramses Station', 'Trains bring guests along the Nile, from Alexandria to Aswan.'], ['Cairo International Airport', 'Planes bring guests from all over the world.']);
 TRANSIT.kyoto = hubPair(69.5, 20, -47, 41, -0.15, ['Kyoto Station', 'The bullet train brings guests from Tokyo and Osaka.'], ['Kansai Airport', 'Planes bring guests from all over the world.']);
 /* Bad Gastein: a line through the whole town (line: where it lies, its single track, where the tunnels begin, where trains stop) */

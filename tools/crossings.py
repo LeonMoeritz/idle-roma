@@ -168,10 +168,10 @@ for (a, b), q in lanes.items():
     ring = b in rings
     olds = {int(z[0]) for t in paths if 'node' in t and t['node'] == b and paths[t['from']] is q for z in t['zebras'][:1]}
     want = sum(used.get(z, 0) for z in olds)
-    tries = [(s, True) for s in np.arange(3.7, min(6.2, l - 7.2), .1)] if ring else \
-        [(s, True) for s in np.arange(BACK, min(BACK + 1.2, l - 5.0), .1)] + [(s, False) for s in np.arange(1.0, min(3.6, l - 7.2), .1)]
+    tries = [(s, True) for s in np.arange(3.7, min(8.4, l - 5.6), .1)] if ring else \
+        [(s, True) for s in np.arange(BACK, min(BACK + 2.6, l - 5.0), .1)] + [(s, False) for s in np.arange(1.0, min(3.6, l - 7.2), .1)]
     if l < SHORT: tries = []
-    tries = [(*t, False) for t in tries] + ([] if ring else [(s, s >= BACK - .6, True) for s in np.arange(1.0, l - 1.2, .1)])      # the last ones only where a pavement cannot be reached otherwise
+    tries = [(*t, False) for t in tries] + [(s, s >= BACK - .6, True) for s in np.arange(3.7 if ring else 1.0, l - 1.2, .1)]      # the last ones only where a pavement cannot be reached otherwise
     for s, back, last in tries:
         c = place(q, o, float(s))
         if not c: continue
