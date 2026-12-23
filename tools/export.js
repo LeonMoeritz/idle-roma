@@ -58,7 +58,7 @@ async function exportCity(to) {
   const trees = own.filter((m) => m.isInstancedMesh); for (let i = 0; i < trees.length; i++) { await mesh(M('tree' + i), [[trees[i].geometry, null]]); D.trees.push({ name: 'tree' + i, at: Array.from(trees[i].instanceMatrix.array, r3) }); }
   const clouds = own.filter((m) => m.isMesh && m.material !== MAT); for (let i = 0; i < clouds.length; i++) await mesh(M('cloud' + i), [[clouds[i].geometry, null]]); D.clouds = clouds.map((m) => m.userData); await mesh(M('bird'), [[birds[0].geometry, null]]);
   /* ---- city projects: hidden until bought ---- */
-  /* for scripts/river.gd: where the river ends, its two colours, and how wide it is if not RIVER_HALF */
+  /* for scripts/river.gd: where the river ends, its two colours, and how wide it is if not RIVER_HALF; `mouth`: where a stream runs into it */
   const RIVER_LOOK = {
     rome: { ends: [-244, 264], water: ['#2f9fa6', '#46b7ba'] }, paris: { ends: [-76.7, 77], water: ['#3f8fa8', '#58a9bf'] }, kyoto: { ends: [-77, 77], water: ['#48a394', '#63bcab'] },
     cairo: { ends: [-76, 75.8], water: ['#2a7fae', '#429ac4'] }, gastein: { wide: 3.9, ends: [-400, 400], water: ['#2f9c93', '#4fbfb2'] } };
@@ -67,7 +67,7 @@ async function exportCity(to) {
   for (let i = 0; i < G.boats.children.length; i++) await mesh(M('boat' + i), [[G.boats.children[i].geometry, null]]);
   for (let i = 0; i < G.balloon.children.length; i++) await mesh(M('balloon' + i), [[G.balloon.children[i].geometry, null]]);
   if (P === 'gastein') { const { x, z, ry, seat: [a, b] } = LOST, q = ry + 0.5, u = a + 0.15 * Math.sin(0.5), v = b + 0.15 * Math.cos(0.5); await mesh(M('pair'), [[lostPair().geometry(), null]]); D.extras.pair = [x + u * Math.cos(ry) + v * Math.sin(ry), LOST_SEAT, z - u * Math.sin(ry) + v * Math.cos(ry), q].map(r3); }
-  const plan = CITY.plan(); D.extras.boats = plan.boats; D.extras.balloons = G.balloon.children.map((m) => m.userData); D.extras.river = { x: RIVER.x, amp: RIVER.amp, freq: RIVER.freq, phase: RIVER.phase, half: RIVER_HALF, y: WATER_Y, ...RIVER_LOOK[P] };
+  const plan = CITY.plan(); D.extras.boats = plan.boats; D.extras.balloons = G.balloon.children.map((m) => m.userData); D.extras.river = { x: RIVER.x, amp: RIVER.amp, freq: RIVER.freq, phase: RIVER.phase, half: RIVER_HALF, y: WATER_Y, ...RIVER_LOOK[P], ...(MOUTH ? { mouth: [...MOUTH.z, MOUTH.reach] } : {}) };
   /* ---- bus stops, the round that joins them in the shortest order, and the traffic lights ---- */
   await mesh(M('bus_stops'), G.bus.children.map((m) => [m.geometry, m.matrixWorld])); await mesh(M('lights'), G.signals.children.map((m) => [m.geometry, m.matrixWorld])); await mesh('bus', [[busMesh().geometry, null]]);
   { const T = view.traffic, S = W.stops.map((q) => { const [a, b] = q.s > 0 ? [q.e.a, q.e.b] : [q.e.b, q.e.a]; return { a, b, d: T.nearest(T.lane(a, b), ...q.mid) }; }), n = S.length, way = S.map((p, i) => S.map((q, j) => i === j ? null : T.plan(p, q))), cost = way.map((r, i) => r.map((s, j) => s ? s.reduce((a, q) => a + q.len, 0) - S[i].d - T.lane(S[j].a, S[j].b).len + S[j].d : 1e9));
