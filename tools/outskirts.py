@@ -23,7 +23,7 @@ SEEN = 150                   # nothing is left to see this far behind the border
 PAD = {'rome': 7, 'paris': 11, 'cairo': 11, 'kyoto': 11, 'gastein': 11}   # from the edge of town to the border
 STYLE = {   # colours of the ground as in the centre; roofs are tints; high = height of the walls
     'rome': dict(setts=['#8d858a', '#9b9397'], slabs=['#ead6b0', '#fdf3dd'], ground='#ecd3a4', kerb='#f6e8ca', tar='#958d92', edge='#c9ae86', near=['#d97a52', '#cd6845', '#e29a63', '#c96248'], lane='#b3a596', grass='#93c553', roofs=['#dc8253', '#cd6a44', '#e7a96a', '#c9654c', '#e39a72'], water='#3fb0b4', walls=['#ecd9b4', '#e2b98a', '#d99a78'], park=0.09, high=(3.4, 6.0), trees=[0, 0, 2]),
-    'paris': dict(ground='#c8bda9', kerb='#c8bda9', tar='#7b7d84', edge='#e3dccc', near=['#7587a4', '#6a7c9b', '#8090aa'], lane='#aeaba6', grass='#8fc256', roofs=['#8294ac', '#6f809b', '#93a1b4', '#8a90a8', '#a3adb8'], water='#4f9fb6', walls=['#efe5cf', '#e6d8bb', '#f3ecdc'], park=0.10, high=(4.2, 5.8), trees=[0, 0, 1]),
+    'paris': dict(ground='#c8bda9', kerb='#c8bda9', tar='#7b7d84', edge='#e3dccc', near=['#93a5be', '#8799b5', '#a0aec4'], lane='#aeaba6', grass='#8fc256', roofs=['#8294ac', '#6f809b', '#93a1b4', '#8a90a8', '#a3adb8'], water='#4f9fb6', walls=['#e8decd', '#ded2bf', '#efe7da'], park=0.10, high=(4.2, 5.8), trees=[0, 0, 1]),
     'cairo': dict(setts=['#97887f', '#ab9c95'], slabs=['#ecd2a0', '#fdf2d8'], ground='#f0d7a6', kerb='#f8e6c2', tar='#a1928c', edge='#c79f68', lane='#c4ad8a', grass='#b7bf66', roofs=['#f6e6c2', '#ead2a4', '#e2bf98', '#f1dcb6', '#d8bd98'], water='#3a90bc', walls=['#e3c493', '#d3ab74', '#efdcb4'], park=0.05, high=(2.8, 5.2), trees=[0, 0, 0]),
     'kyoto': dict(setts=['#7d7f8b', '#94969f'], slabs=['#d2cec0', '#f3f1ea'], ground='#e6e3d8', kerb='#e0dccf', tar='#878994', edge='#a5a294', near=['#5d6b85', '#69788f', '#667470'], lane='#aeada6', grass='#86bb55', roofs=['#62718a', '#74829a', '#6a7c7c', '#83786e', '#566379'], water='#5ab5a5', walls=['#e6dcc6', '#a98767', '#8a6a50'], park=0.17, high=(2.4, 3.4), trees=[0, 0, 1]),
     'gastein': dict(ground='#86c257', kerb='#d6cfbd', edge='#a39c8e', tar='#918b82', lane='#c9c4b0', grass='#7ab84e', roofs=['#8a6a54', '#a07658', '#74675e', '#97604a', '#b0875f'], walls=['#f3ead6', '#a8754a', '#8a5a38'], park=0, high=(3.4, 5.2), trees=[0], shore='#a9adb0', water='#3aada2'),
@@ -83,7 +83,12 @@ def house(city, S, wall, windows):
                 for i in range(4): q, r = P[i], P[(i + 1) % 4]; m.quad((q[0], .93, q[1]), (r[0], .93, r[1]), (r[0], 1.35, r[1]), (q[0], 1.35, q[1]), c)
                 m.quad(*[(x, 1.35, z) for x, z in P], W, 0.0, 1.0)
     elif city == 'paris':
-        m.quad(*box(0.53, 0.53, 1, 1.38, 0.4, 0.36, W, 1.0), (0.86, 0.88, 0.92), 0.0, 1.0)
+        box(0.53, 0.53, 1, 1.3, 0.45, 0.41, (0.94, 0.95, 0.97), 1.0)      # steep below, almost level on top, as in town
+        m.quad(*box(0.45, 0.41, 1.3, 1.39, 0.3, 0.06, W, 1.0), W, 0.0, 1.0)
+        if windows:
+            box(0.535, 0.535, 0.965, 1.0, col=rgb('#fdf6e4'))
+            for s_ in (-1, 1):                                                 # the seams of the zinc
+                for x in (-.4, -.14, .14, .4): m.quad(*[(x * k + d, y, s_ * z) for d, k, y, z in ((-.007, 1, 1.004, .531), (.007, 1, 1.004, .531), (.007, .9, 1.3, .415), (-.007, .9, 1.3, .415))], (0.8, 0.82, 0.86), 0.0, 1.0)
     else:
         o, h = (0.56, 1.42) if city == 'rome' else (0.62, 1.75); ridge = o if wall == 1 or city in ('kyoto', 'gastein') else 0.2; e = 0.97
         a, b, d, f = (-o, e, -o), (o, e, -o), (o, e, o), (-o, e, o); p, q = (-ridge, h, 0), (ridge, h, 0)
@@ -105,16 +110,18 @@ def house(city, S, wall, windows):
         if city == 'paris':
             for z in (-.47, .47):
                 for x in (-.27, .0, .27): cube(x, z * 0.93, .055, .045, 1.02, 1.25, frame); q = z * 0.93 + (.047 if z > 0 else -.047); m.quad((x - .035, 1.06, q), (x + .035, 1.06, q), (x + .035, 1.2, q), (x - .035, 1.2, q), dark, -0.5)
-            cube(.34, 0, .03, .12, 1.3, 1.6, c)
+            cube(.47, 0, .028, .3, 1, 1.52, c)
+            for z in (-.2, -.07, .07, .2): cube(.47, z, .016, .03, 1.52, 1.62, rgb('#c4623f'))
+            for z, x in ((.506, .5), (-.506, .5)): m.quad((-x, .335, z), (x, .335, z), (x, .36, z), (-x, .36, z), frame)      # a ledge over the shops
         elif city == 'rome': cube(-.2 if wall else .22, .16, .035, .035, 1.15, 1.48, frame)
         elif city == 'kyoto': m.quad((-.5, .5, .505), (.5, .5, .505), (.52, .43, .6), (-.52, .43, .6), rgb('#5d6a80'))
         for side in range(4):
             n = 3 if side % 2 == 0 else 2
             for i in range(n):
-                for y in ((0.18, 0.4), (0.6, 0.82)) if S['high'][1] > 4 else ((0.3, 0.7),):
+                for y in ((0.13, 0.3), (0.42, 0.61), (0.7, 0.88)) if city == 'paris' else ((0.18, 0.4), (0.6, 0.82)) if S['high'][1] > 4 else ((0.3, 0.7),):
                     u = (i + 0.5) / n - 0.5; k = 0.07 if n == 3 else 0.09; g = -(0.04 + 0.9 * R.random()); o = 0.507
                     P = [(u - k, y[0]), (u + k, y[0]), (u + k, y[1]), (u - k, y[1])]
-                    if side < 3:                       # a pale frame round it
+                    if side < (2 if city == 'paris' else 3):                       # a pale frame round it
                         fr = [(u - k * 1.32, y[0] - 0.02), (u + k * 1.32, y[0] - 0.02), (u + k * 1.32, y[1] + 0.02), (u - k * 1.32, y[1] + 0.02)]; q = 0.504
                         m.quad(*[(a, b, q) if side == 0 else (q, b, a) if side == 1 else (a, b, -q) for a, b in fr], frame)
                     m.quad(*[(a, b, o) if side == 0 else (o, b, a) if side == 1 else (a, b, -o) if side == 2 else (-o, b, a) for a, b in P], dark, g)

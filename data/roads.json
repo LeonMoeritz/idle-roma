@@ -1,15 +1,15 @@
 {
   "rome": [
-    ["aSE", "rSE", "gateSE"],
-    ["rN", "rNc", "rNE", "rEn", "termini", "rE", "rSE", "rSc", "rS", "bE5", "bW5", "rSo", "rSW", "rWs", "rW", "rNW", "bW4", "bE4", "rN", "rNc"],
+    ["gateN", "popolo", "corso", "vN"],
+    ["vE", "trevi", "repubblica", "termini", "esquilino", "fori"],
+    ["vS", "fori", "aNW"],
+    ["aS", "circus", "capena", "gateS"],
+    ["vT", "teatro", "bocca"],
+    ["bE1", "pantheon", "vW"],
     ["bE4", "ripetta", "bE1", "bE3", "bE2", "bE5"],
     ["bW4", "castel", "bW1", "bW3", "bW2", "bW5"],
-    ["gateN", "rN", "corso", "vN"],
-    ["vE", "trevi", "esquilino", "rNE", "gateNE"],
-    ["aNE", "labicana", "rE", "gateE"],
-    ["bW1", "borgo", "peter", "rW", "gateW"],
-    ["aSW", "south", "bocca", "bE2"],
-    ["bW3", "trastevere", "rSW"]
+    ["bW1", "peter", "aurelia", "gateW"],
+    ["bW3", "trastevere", "magliana", "gateSW"]
   ],
   "paris": [
     ["cW", "eSE"],

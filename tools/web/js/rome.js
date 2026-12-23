@@ -23,13 +23,13 @@ const gateArch = (k, o) => { k.arch(0, 0.05, 0, 8.4, 5, 1.2, 6, 4.1, o.wall, { s
    spot = somewhere to stand, look = what to look at from there. For the walking map: tall = highest floor
    with visitors, glow = colour of the floodlights, hours = when it is open (always, if there are none), climb = highest step they take, door = way in to seats behind a wall, keep = off limits. */
 const ROME_SITES = [
-  { id: 'trevi', name: 'Trevi Fountain', build: buildTrevi, x: 30, z: -27, w: 16, d: 13, ry: 0.73, gate: [0, 6.5], q: [0, 1], exit: 4.6, road: 'trevi', glow: '#ffe0a6',
+  { id: 'trevi', name: 'Trevi Fountain', build: buildTrevi, x: 28.4, z: -20.6, w: 16, d: 13, ry: 0.73, gate: [0, 6.5], q: [0, 1], exit: 4.6, road: 'trevi', glow: '#ffe0a6',
     unlock: 0, cost: 8, growth: 1.11, income: 3, time: 3, guide: 2000, guideName: 'Giulia', fact: 'Toss a coin, come back to Rome.',
     spot: (s, r) => { const a = 0.12 + r() * (Math.PI - 0.24), R = s === 1 ? 4.2 : 1; return s === 1 ? [Math.cos(a) * R, 0.14, 0.6 + Math.sin(a) * R] : [Math.cos(a) * 7.3, 0.14, -2.5 + Math.sin(a) * (6.2 + r() * 1.9)]; }, look: [0, -2] },
-  { id: 'steps', name: 'Spanish Steps', build: buildSteps, x: 29, z: -58, w: 18, d: 17, ry: 0.1, gate: [0, 8.5], q: [0, 1], exit: 4.4, road: 'steps', glow: '#ffd09a',
+  { id: 'steps', name: 'Spanish Steps', build: buildSteps, x: 38.5, z: -63, w: 18, d: 17, ry: 0.1, gate: [0, 8.5], q: [0, 1], exit: 4.4, road: 'steps', glow: '#ffd09a',
     unlock: 600, cost: 220, growth: 1.11, income: 40, time: 5, guide: 3e4, guideName: 'Matteo', fact: '135 steps and nowhere to rush.',
     spot: (s, r) => { if (r() < 0.4) return [(r() - 0.5) * 14, 0.14, 4.6 + r() * 3.2]; const z = 3 - r() * 3.4, w = STEPS_W[s] - 1; return [(r() - 0.5) * w, stepsY(s, z) + 0.14, z]; }, look: [0, 12], tall: 3.8 },
-  { id: 'pantheon', name: 'Pantheon', build: buildPantheon, x: -12, z: -19, w: 15, d: 18, ry: 0.12, gate: [0, 9], q: [0, 1], exit: 4.6, road: 'pantheon', glow: '#ffc27a', hours: [8, 23],
+  { id: 'pantheon', name: 'Pantheon', build: buildPantheon, x: -11, z: -19, w: 15, d: 18, ry: 0.12, gate: [0, 9], q: [0, 1], exit: 4.6, road: 'pantheon', glow: '#ffc27a', hours: [8, 23],
     unlock: 2.2e4, cost: 4500, growth: 1.115, income: 480, time: 8, guide: 6e5, guideName: 'Sofia', fact: 'The hole in the roof is a feature.',
     spot: (s, r) => r() < 0.3 && s > 1 ? [(r() - 0.5) * 8, 0.6, 3.4 + r() * 0.9] : [(r() - 0.5) * 12, 0.14, 7 + r() * 1.7], look: [0, 0] },
   { id: 'forum', name: 'Roman Forum', build: buildForum, x: 33, z: 23, w: 21, d: 15, ry: 1.35, gate: [0, 7.5], q: [0, 1], exit: -4.6, road: 'forum', glow: '#ffad62', hours: [8, 21],
@@ -39,14 +39,14 @@ const ROME_SITES = [
     unlock: 9e6, cost: 1.3e6, growth: 1.12, income: 64e3, time: 16, guide: 2.2e8, guideName: 'Marco', fact: 'Fifty thousand seats, no bad view.',
     spot: (s, r) => { if (r() < 0.45 || s < 2) return [(r() - 0.5) * 15, 0.14, 10.3 + r() * 0.8]; const rows = [0, 1, 2, 4, 6, 7][s], j = Math.floor(r() * rows), q = (j + 0.5) / rows, a = Math.PI + r() * Math.PI, A = 5.6 + (11.5 - 5.6) * q, B = 3.9 + (9.3 - 3.9) * q; return [Math.cos(a) * A, 0.5 + (j + 1) / rows * [0, 0.6, 1.5, 3.4, 5.6, 6][s], Math.sin(a) * B]; }, look: [0, 0],
     tall: 6.7, door: [0, 10] },
-  { id: 'castel', name: "Castel Sant'Angelo", build: buildCastel, x: -57, z: -47.5, w: 17, d: 18.4, ry: 0.55, gate: [0, 9.2], q: [0, 1], exit: 4.4, road: 'castel', glow: '#ffbe6e', hours: [8, 24],
+  { id: 'castel', name: "Castel Sant'Angelo", build: buildCastel, x: -57, z: -48.5, w: 17, d: 18.4, ry: 0.75, gate: [0, 9.2], q: [0, 1], exit: 4.4, road: 'castel', glow: '#ffbe6e', hours: [8, 24],
     unlock: 1.6e8, cost: 1.8e7, growth: 1.12, income: 78e4, time: 22, guide: 3.5e9, guideName: 'Elena', fact: 'Tomb, fortress, prison, museum.',
     spot: (s, r) => [(r() - 0.5) * 13, 0.14, 7.1 + r() * 1.1], look: [0, 0] },
-  { id: 'circus', name: 'Circus Maximus', build: buildCircus, x: 22, z: 57, w: 35.4, d: 17, ry: 0.08, gate: [17.7, 0], q: [1, 0], exit: 4.4, road: 'circus', glow: '#ffb06a', hours: [7, 24],
+  { id: 'circus', name: 'Circus Maximus', build: buildCircus, x: 24.6, z: 57.6, w: 35.4, d: 17, ry: 0, gate: [17.7, 0], q: [1, 0], exit: 4.4, road: 'circus', glow: '#ffb06a', hours: [7, 24],
     unlock: 2.6e9, cost: 2.4e8, growth: 1.125, income: 9.6e6, time: 30, guide: 5e10, guideName: 'Paolo', fact: 'Seven laps. Mind the turning posts.',
     spot: (s, r) => { const back = r() < 0.65, x = (r() - 0.5) * 15.5; if (s < 3) return [x, 0.14, back ? -7.4 : 7.2]; const j = Math.floor(r() * (back ? (s === 3 ? 3 : 4) : 2)); return back ? [x, 0.5 + (s >= 4 ? 0.62 : 0.5) * (j + 1), -6 - 0.56 * (j + 0.5)] : [x, 0.5 + 0.3 * (j + 1), 6 + 0.5 * (j + 0.5)]; }, look: [0, 0],
     tall: 3.2, climb: 0.75, keep: (x, z) => Math.hypot(Math.max(0, Math.abs(x) - CIR.half), z) < CIR.r + 0.38 },
-  { id: 'peter', name: "St Peter's Basilica", build: buildPeter, x: -78.5, z: -28, w: 21, d: 27, ry: 0.45, gate: [0, 13.5], q: [0, 1], exit: 4, road: 'peter', glow: '#ffe3b4',
+  { id: 'peter', name: "St Peter's Basilica", build: buildPeter, x: -80, z: -29, w: 21, d: 27, ry: 0.45, gate: [0, 13.5], q: [0, 1], exit: 4, road: 'peter', glow: '#ffe3b4',
     unlock: 4e10, cost: 3e9, growth: 1.125, income: 1.2e8, time: 40, guide: 7e11, guideName: 'Chiara', fact: 'The dome took 120 years. Yours is quicker.',
     spot: (s, r) => { const a = r() * 6.28, R = 2 + r() * 1.2; return r() < 0.5 ? [Math.cos(a) * R, 0.14, 6 + Math.sin(a) * R] : [(r() - 0.5) * 9, 0.14, 8.6 + r() * 3.8]; }, look: [0, -4] }
 ];
@@ -78,59 +78,70 @@ const ROME_GOALS = [
    Venezia, the Via dei Fori Imperiali past the Forum to the Colosseum, and the Circus Maximus lies south of both.
    Termini station is in the east, the airport in the south-west. */
 const ringPoint = (deg, a = 102, b = 74) => { const t = deg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t), e = 2 / 2.8; return [a * Math.sign(c) * Math.abs(c) ** e, b * Math.sign(s) * Math.abs(s) ** e]; };
+/* How high the town lies, see PARIS_HILLS: Quirinal and Pincio in the north-east, Esquiline, Capitoline, Caelian and Aventine in the south;
+   on the other bank the Gianicolo, highest of all, and the Vatican. */
+const ROME_HILLS = [[56, -30, 30, 24, 0.3, 6], [40, -68, 40, 22, 0, 8], [80, 0, 30, 22, 0, 5], [84, 58, 34, 24, 0, 6], [8, 74, 34, 22, 0, 6], [-72, 16, 26, 34, 0, 9], [-94, -34, 40, 36, 0, 7]];
+/* The streets are those of OpenStreetMap, much simplified: the three that fan out from the Piazza del Popolo, the Via Nazionale and the Via Cavour from
+   the station down to the Fori Imperiali, the Via Merulana to the Lateran, the roads along both banks of the Tiber and round the Vatican. */
 function romePlan() {
-  const river = { x: -27, amp: 14, freq: 0.0593, phase: -11.49, half: 4.6 }, { bridges, end } = riverPoints(river, [-15, 40, 12, -74, 70]), P = { x: 14, z: -2, r: 7 }, A = { x: 64.5, z: 33.5, r: 17.5 };
-  const X = (z) => river.x + river.amp * Math.sin(river.freq * (z + river.phase)), S = (z) => river.amp * river.freq * Math.cos(river.freq * (z + river.phase)), quay = (z, side) => [X(z) + side * (river.half + 3.75 * Math.hypot(1, S(z))), z], E = (z) => quay(z, 1), W = (z) => quay(z, -1), V = ringPoint, G = (d) => ringPoint(d, 116, 88);
+  const river = { x: -27, amp: 14, freq: 0.0593, phase: -11.49, half: 4.6, level: -1.5 }, { bridges, end } = riverPoints(river, [-15, 40, 12, -74, 70]), P = { x: 14, z: -2, r: 7.5 }, A = { x: 64.5, z: 33.5, r: 17.5 };
+  const X = (z) => river.x + river.amp * Math.sin(river.freq * (z + river.phase)), S = (z) => river.amp * river.freq * Math.cos(river.freq * (z + river.phase)), quay = (z, side) => [X(z) + side * (river.half + 3.75 * Math.hypot(1, S(z))), z], E = (z) => quay(z, 1), W = (z) => quay(z, -1), G = (d) => ringPoint(d, 112, 86);
   return {
-    map: { x: 0, z: 0, a: 120, b: 92, p: 2.8 }, river, bridges, piazza: P, rings: [A], boats: [[26, 5.6, 0.16], [-44.5, 21.1, 0.08]], park: [66, -9],
+    map: { x: 0, z: 0, a: 112, b: 86, p: 2.8 }, river, bridges, piazza: P, rings: [A], boats: [[26, 5.6, 0.16], [-44.5, 21.1, 0.08]], park: [84, -55], hills: ROME_HILLS,
     nodes: {
-      gateN: G(-88.4), gateNE: G(-46), gateE: [116, 18], gateSE: G(38), gateS: G(69.9), gateSW: G(156), gateW: [-116, -5], gateNW: G(-128),
+      gateN: [13, -86], gateNE: G(-49), gateEn: G(-24), gateE: G(9), gateSE: G(37), gateS: G(64), gateSW: G(158), gateW: G(184), gateNW: G(-136),
       /* Piazza Venezia, then the ring of the Colosseum, both listed in driving order */
-      vE: ringAt(P, -10), vN: ringAt(P, -90), vW: ringAt(P, 180), vT: ringAt(P, 115), vS: ringAt(P, 50),
-      aNE: ringAt(A, -50), aNW: ringAt(A, 238), forum: ringAt(A, 204), aSW: ringAt(A, 148), aS: ringAt(A, 97), colosseum: ringAt(A, 61.4), aSE: ringAt(A, 34),
+      vE: ringAt(P, -28), vN: ringAt(P, -98), vW: ringAt(P, 180), vT: ringAt(P, 112), vS: ringAt(P, 42),
+      aNE: ringAt(A, -48), aNW: ringAt(A, 238), forum: ringAt(A, 204), aSW: ringAt(A, 152), aS: ringAt(A, 101), colosseum: ringAt(A, 66), aSE: ringAt(A, 24),
       /* bridges: Sant'Angelo, Palatino, Sisto, and one at either end of town */
       bW1: end(0, -1), bE1: end(0, 1), bW2: end(1, -1), bE2: end(1, 1), bW3: end(2, -1), bE3: end(2, 1), bW4: end(3, -1), bE4: end(3, 1), bW5: end(4, -1), bE5: end(4, 1),
-      rN: V(-88.4), rNc: V(-68), rNE: V(-46), rEn: V(-19), termini: [101.8, -13], rE: [101.7, 14], rSE: V(38), rSc: V(57), rS: V(69.9), rSo: V(118), rSW: V(138), rWs: V(156), rW: [-102, -4], rNW: V(-128),
-      corso: [10.5, -43], steps: [30.6, -41.5], pantheon: [-10.2, -1.6], trevi: [39.6, -16.2], veneto: [46, -42], esquilino: [61, -33], merulana: [79, -33], labicana: [87, 8.5],
-      ripetta: E(-43), teatro: [9, 14], south: [40.5, 41.4], bocca: [11, 41.4], circus: [47.3, 55], castel: [-49.8, -28], peter: [-70.4, -8.2], borgo: [-60.5, -9.8], trastevere: [-52, 35], airport: [-84, 79.4]
+      popolo: [10, -72], corso: [9, -36], steps: [39, -46.5], barberini: [54, -39], repubblica: [73, -33], termini: [95, -13], trevi: [39, -9], esquilino: [77, -5], fori: [42, 9], labicana: [93, 13], laterano: [96, 43],
+      circus: [48.4, 58.5], aventino: [24, 73], capena: [46, 72], bocca: [10, 41.4], teatro: [9.2, 17], pantheon: [-10.2, -1.6], ripetta: E(-43),
+      castel: [-43.5, -37], cola: [-51, -70], risorgimento: [-78, -57], aurelia: [-98, -8], peter: [-68, -9.5], trastevere: [-51, 36], magliana: [-88, 54], airport: [-84, 79.4]
     },
-    /* A street is a smooth curve through nodes (names) and bends (points). pave = how far the paving reaches. */
+    /* A street is a smooth curve through nodes (names) and bends (points). pave = how far the paving reaches, rank 1 = a main street. */
     streets: [
-      { name: 'Via del Corso', pave: 12, pts: ['gateN', 'rN', [9.2, -59], 'corso', [12.6, -28], [14, -17], 'vN'] },
-      { name: 'Via dei Condotti', pave: 12, pts: ['ripetta', [-3, -44.5], 'corso', [20, -41.4], 'steps', [38, -42.3], 'veneto', [54, -38.6], 'esquilino'] },
-      { name: 'Via Nazionale', pave: 11, pts: ['vE', [30, -7.6], 'trevi', [50, -24.6], 'esquilino', [70, -46], 'rNE', 'gateNE'] },
-      { name: 'Via Veneto', pave: 12, pts: ['veneto', [49, -56], 'rNc'] },
-      { name: 'Via Merulana', pave: 11, pts: ['esquilino', [70, -34], 'merulana', [90, -31.6], 'rEn'] },
-      { name: 'Via Cavour', pave: 11, pts: ['merulana', [82.5, -20], [84.5, -5], 'labicana'] },
-      { name: 'Via dei Fori Imperiali', pave: 11, pts: ['vS', [24, 5.4], [35, 6.4], [46, 11], 'aNW'] },
-      { name: 'Via Labicana', pave: 11, pts: ['aNE', 'labicana', 'rE', 'gateE'] },
-      { name: 'Via Appia', pave: 10, pts: ['aSE', 'rSE', 'gateSE'] },
-      { name: 'Via Claudia', pave: 11, pts: ['aS', [63.4, 58], 'rSc'] },
-      { name: 'Via dei Cerchi', pave: 11, pts: ['aSW', 'south', [26, 41.2], 'bocca', 'bE2'] },
-      { name: 'Via Ostiense', pave: 10, pts: ['south', [46, 47.5], 'circus', [47.6, 62], 'rS', 'gateS'] },
-      { name: 'Corso Vittorio Emanuele', pave: 12, pts: ['bE1', [-25.4, -9.2], [-18, -3.4], 'pantheon', [-2, -1.8], 'vW'] },
-      { name: 'Via Arenula', pave: 12, pts: ['bE3', [-11, 10.4], 'teatro'] },
-      { name: 'Via del Teatro di Marcello', pave: 11, pts: ['vT', 'teatro', [8.8, 27], 'bocca'] },
-      { name: 'Lungotevere east', pave: 9, pts: ['bE4', E(-61), E(-52), 'ripetta', E(-33), E(-24), 'bE1', E(-5), 'bE3', E(20), E(30), 'bE2', E(50), E(60), 'bE5'] },
-      { name: 'Lungotevere west', pave: 9, pts: ['bW4', W(-62), W(-51), W(-42), [-47.8, -34], 'castel', 'bW1', W(-5), W(6), 'bW3', W(28), 'bW2', W(51), W(59), 'bW5'] },
-      { name: 'Via della Conciliazione', pave: 12, pts: ['bW1', 'borgo', 'peter', [-86, -5.6], 'rW', 'gateW'] },
-      { name: 'Via della Lungara', pave: 12, pts: ['borgo', [-64, 6], [-62.5, 21], 'trastevere', [-37, 44], 'bW2'] },
-      { name: 'Viale di Trastevere', pave: 12, pts: ['bW3', [-43, 24.5], 'trastevere', [-64, 47], 'rSW'] },
-      { name: 'Via Aurelia', pave: 12, pts: ['trastevere', [-68, 31], [-82, 31], 'rWs', 'gateSW'] },
-      { name: 'Via Portuense', pave: 9, pts: ['rSW', [-90, 57], [-101, 65.5], [-105, 73], [-100, 79.4], [-92, 79.4], 'airport', [-76, 79.4], [-68, 79.4], [-59, 76], 'rSo'] },
-      { name: 'Viale Est', pave: 11, pts: ['bE4', 'rN', V(-80), V(-74), 'rNc', V(-57), 'rNE', V(-31), 'rEn', 'termini', 'rE', V(24), 'rSE', V(47), 'rSc', 'rS', V(78), V(86), [-10, 74.4], 'bE5'] },
-      { name: 'Viale Ovest', pave: 11, pts: ['bW4', V(-106), 'rNW', V(-141), V(-153), V(-166), 'rW', V(168), 'rWs', V(147), 'rSW', V(127), 'rSo', [-49, 66.6], 'bW5'] },
-      { name: 'Via Trionfale', pave: 10, pts: ['rNW', 'gateNW'] },
+      { name: 'Via Flaminia', rank: 1, pave: 10, pts: ['gateN', 'popolo'] },
+      { name: 'Via del Corso', rank: 1, pave: 11, pts: ['popolo', [8.4, -54], 'corso', [11.6, -22], 'vN'] },
+      { name: 'Via del Babuino', pave: 10, pts: ['popolo', [21, -61], [29, -51], 'steps', 'barberini'] },
+      { name: 'Via Tomacelli', pave: 9, pts: ['corso', [-4, -40.4], 'ripetta'] },
+      { name: 'Via del Tritone', pave: 10, pts: ['corso', [26, -34.4], [41, -35.4], 'barberini'] },
+      { name: 'Via Veneto', pave: 10, pts: ['barberini', [55, -52], [63, -64], 'gateNE'] },
+      { name: 'Via Barberini', pave: 10, pts: ['barberini', 'repubblica'] },
+      { name: 'Viale delle Terme', rank: 1, pave: 10, pts: ['repubblica', [88, -26], 'termini'] },
+      { name: 'Via Nazionale', rank: 1, pave: 10, pts: ['vE', [28, -6.6], 'trevi', [53, -19], 'repubblica'] },
+      { name: 'Via Cavour', rank: 1, pave: 10, pts: ['termini', [86, -7], 'esquilino', [57, 1.5], 'fori'] },
+      { name: 'Via Tiburtina', pave: 9, pts: ['repubblica', [87, -41], 'gateEn'] },
+      { name: 'Via Merulana', pave: 10, pts: ['esquilino', [84, 5], 'labicana', [98, 27], 'laterano', 'gateSE'] },
+      { name: 'Via dei Fori Imperiali', rank: 1, pave: 11, pts: ['vS', [30, 6.5], 'fori', 'aNW'] },
+      { name: 'Via Labicana', pave: 10, pts: ['aNE', 'labicana', 'gateE'] },
+      { name: 'Via Claudia', pave: 10, pts: ['aSE', [88, 42.5], 'laterano'] },
+      { name: 'Via di San Gregorio', rank: 1, pave: 10, pts: ['aS', 'circus', 'capena', 'gateS'] },
+      { name: 'Via dei Cerchi', pave: 10, pts: ['aSW', [38, 42.6], [26, 41.6], 'bocca', 'bE2'] },
+      { name: 'Viale Aventino', pave: 10, pts: ['capena', 'aventino', [4, 74], 'bE5'] },
+      { name: 'Via del Teatro di Marcello', rank: 1, pave: 10, pts: ['vT', 'teatro', [8.8, 28], 'bocca'] },
+      { name: 'Corso Vittorio Emanuele', rank: 1, pave: 11, pts: ['bE1', [-25.4, -9.2], [-18, -3.4], 'pantheon', [-2, -1.8], 'vW'] },
+      { name: 'Via del Portico d’Ottavia', pave: 10, pts: ['bE3', [-10, 9], 'teatro'] },
+      { name: 'Lungotevere east', rank: 1, pave: 9, pts: ['bE4', E(-61), E(-52), 'ripetta', E(-33), E(-24), 'bE1', E(-5), 'bE3', E(20), E(30), 'bE2', E(50), E(60), 'bE5'] },
+      { name: 'Lungotevere west', rank: 1, pave: 9, pts: ['bW4', W(-62), W(-51), 'castel', W(-25), 'bW1', W(-5), W(6), 'bW3', W(28), 'bW2', W(51), W(59), 'bW5'] },
+      { name: 'Via Flaminia Nuova', pave: 9, pts: ['popolo', [-4, -75], 'bE4'] },
+      { name: 'Via della Conciliazione', rank: 1, pave: 11, pts: ['bW1', [-58, -11], 'peter', [-84, -5.6], 'aurelia', 'gateW'] },
+      { name: 'Via Cola di Rienzo', pave: 10, pts: ['bW4', 'cola', [-64, -66], 'risorgimento', 'gateNW'] },
+      { name: 'Viale Vaticano', pave: 9, pts: ['risorgimento', [-89, -51], [-101, -37], [-102, -20], 'aurelia'] },
+      { name: 'Passeggiata del Gianicolo', pave: 9, pts: ['peter', [-72, 2], [-70, 16], [-62, 29], 'trastevere'] },
+      { name: 'Viale di Trastevere', rank: 1, pave: 10, pts: ['bW3', [-43, 24.5], 'trastevere', [-62, 48], 'magliana', 'gateSW'] },
+      { name: 'Via della Lungaretta', pave: 9, pts: ['bW2', 'trastevere'] },
+      { name: 'Via Portuense', pave: 9, pts: ['bW5', [-52, 77], [-66, 79.4], 'airport', [-97, 77], [-101, 66], 'magliana'] },
       { name: 'Ponte Sant’Angelo', pave: 0, bridge: true, pts: ['bW1', 'bE1'] },
       { name: 'Ponte Palatino', pave: 0, bridge: true, pts: ['bW2', 'bE2'] },
       { name: 'Ponte Sisto', pave: 0, bridge: true, pts: ['bW3', 'bE3'] },
       { name: 'Ponte Flaminio', pave: 0, bridge: true, pts: ['bW4', 'bE4'] },
       { name: 'Ponte Marconi', pave: 0, bridge: true, pts: ['bW5', 'bE5'] },
-      { name: 'Piazza Venezia', pave: 11, ring: 'piazza', c: P, pts: ['vE', 'vN', 'vW', 'vT', 'vS'] },
+      { name: 'Piazza Venezia', pave: 10, ring: 'piazza', c: P, pts: ['vE', 'vN', 'vW', 'vT', 'vS'] },
       { name: 'Piazza del Colosseo', pave: 9, ring: 'arena', c: A, pts: ['aNE', 'aNW', 'forum', 'aSW', 'aS', 'colosseum', 'aSE'] }
     ],
-    entrances: ['gateN', 'gateNE', 'gateE', 'gateSE', 'gateS', 'gateSW', 'gateW', 'gateNW', 'termini', 'airport'],
-    bus: ['bE1', 'pantheon', 'vW', 'vT', 'vS', 'aNW', 'forum', 'aSW', 'south', 'bocca', 'bE2', 'bE3']
+    entrances: ['gateN', 'gateNE', 'gateEn', 'gateE', 'gateSE', 'gateS', 'gateSW', 'gateW', 'gateNW', 'termini', 'airport'],
+    bus: ['bE1', 'pantheon', 'vW', 'vT', 'vS', 'fori', 'aNW', 'forum', 'aSW', 'bocca', 'bE2', 'bE3']
   };
 }
 
@@ -178,6 +189,11 @@ const ROME_THEME = {
   blocks: true,
   bridge(k, n, len) { if (!n) for (const x of [-4.8, 0, 4.8]) for (const d of [-1, 1]) k.statue(x, 0.5, d * 3.25, 0.85, C.marble, { wings: C.marbleShade, ry: d < 0 ? 0 : Math.PI, pose: 'raise' }); else for (const d of [-1, 1]) for (const x of [-len / 2 + 1, len / 2 - 1]) k.lamp(x, d * 3.2, 2.4, 0.4); },
   centre: (k) => obelisk(k, 0, 0.6, 0, 3.6, C.salmon, C.gold),
+  /* an umbrella pine for a street: a bare trunk that forks high up, and a crown no wider than the pavement */
+  alley(k) {
+    k.cyl(0, 0.05, 0, 0.09, 0.16, 2.3, 5, C.wood, { rz: 0.03 }); k.cyl(0.05, 2, 0, 0.05, 0.07, 0.8, 4, C.wood, { rz: -0.6 }); k.cyl(-0.05, 2, 0, 0.05, 0.07, 0.8, 4, C.wood, { rz: 0.6 });
+    k.wave(0.03, () => { k.ball(0, 2.95, 0, 1.12, '#5f9a45', { sy: 0.42 }); k.ball(0.45, 2.8, 0.25, 0.62, '#4a8339', { detail: 0, sy: 0.5 }); k.ball(-0.4, 3.22, -0.15, 0.66, '#74ad4c', { detail: 0, sy: 0.5 }); });
+  },
   pavilion(k) { ringDo(6, 1.1, 1.1, (x, z) => k.column(x, 0.45, z, 0.14, 2, C.marble, { seg: 6 })); k.cyl(0, 2.45, 0, 1.5, 1.5, 0.25, 8, C.marble); k.dome(0, 2.7, 0, 1.4, 0.8, 8, C.bronze, { rings: 3 }); },
   park: romePark,
   parkTree: (k, x, z, i, s) => i % 3 ? k.umbrellaPine(x, z, s) : k.tree(x, z, s * 1.1, 0, C.gold),

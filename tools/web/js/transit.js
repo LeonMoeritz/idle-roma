@@ -6,7 +6,7 @@ const TR = { glass: '#9fd8ea', steel: '#e9eef2', dark: '#4a5566', stone: '#f6e3b
 const TR_ROME = { stone: TR.stone, base: '#a5402f', roof: C.terra, main: TR.green, accent: TR.red, flag: '#2f9e57', slope: '#8ebe4c', edge: '#9fb662', court: ['#ead6b0', '#c9ae86', '#f4e4c4'], meadow: ['#8cc049', '#99c954', '#8ab947', '#98c852', '#8cbe48', '#96c751', '#8cc049', '#9bc956'],
   train: [C.white, TR.red], livery: [[TR.green, TR.red], ['#2f62c9', C.gold], ['#7d2f86', C.pink]], fleet: [[TR.green, TR.red], ['#2f62c9', C.gold], ['#d9703a', C.white]], tree: (k, x, z) => k.tree(x, z, 0.95, 0.04) };
 const TR_LOOK = {
-  paris: { ...TR_ROME, stone: PA.stone, base: PA.stoneD, roof: PA.zinc, main: PA.bleu, accent: PA.rouge, flag: PA.bleu, court: ['#e2d6bf', '#bdb29d', '#f3ead8'], train: ['#dfe5ee', PA.bleu], livery: [[PA.bleu, PA.rouge], ['#7a86a0', PA.bleu], ['#2f8f7a', C.gold]], fleet: [[PA.bleu, PA.rouge], ['#e0562f', C.white], ['#2f8f7a', C.gold]],
+  paris: { ...TR_ROME, meadow: ['#7fb548', '#84b94d', '#7cb146', '#82b84b', '#7fb449', '#81b74c', '#7db247', '#83b84c'], stone: PA.stone, base: PA.stoneD, roof: PA.zinc, main: PA.bleu, accent: PA.rouge, flag: PA.bleu, court: ['#e2d6bf', '#bdb29d', '#f3ead8'], train: ['#dfe5ee', PA.bleu], livery: [[PA.bleu, PA.rouge], ['#7a86a0', PA.bleu], ['#2f8f7a', C.gold]], fleet: [[PA.bleu, PA.rouge], ['#e0562f', C.white], ['#2f8f7a', C.gold]],
     centre(k, s, H, W) {   // a great round window under a zinc roof, statues along the top
       for (const e of [-1, 1]) mansard(k, e * W * 0.33, H + 0.35, 3.4, W * 0.27, 4.8, 1.1, 0.5, PA.zinc, PA.zincD);
       k.box(0, 0.04, 3.5, 6.6, H + 1.5, 5.2, PA.stoneL); k.arch(0, 0.1, 6.2, 6.6, H + 1.4, 0.3, 4.4, H + 0.9, PA.stone, { back: '#53617c', seg: 8 }); for (const x of [-1.1, 0, 1.1]) k.box(x, 2.3, 6.24, 0.1, H - 1.6 - Math.abs(x) * 0.5, 0.1, PA.stoneL); k.box(0, 2.2, 6.24, 4.4, 0.16, 0.14, PA.stoneL);
@@ -199,7 +199,7 @@ function buildAirport(k, s) {
 /* x, z, ry = middle of the plot and the way it is turned; box = the ground it takes: middle in the own frame, width, depth;
    costs = opening, then each of the five stars; node = the street node where its passengers appear */
 const TRANSIT = { rome: [
-  { id: 'termini', name: 'Roma Termini', kind: 'train', x: 115.5, z: -13, ry: -Math.PI / 2, box: [0, -0.4, 27, 21], tall: [3, 6, 6.6, 7.2, 7.8, 8.6, 9.6], node: 'termini', glow: '#ffd9a0', costs: [5e3, 6e4, 1.5e6, 6e7, 3e9, 1.5e11],
+  { id: 'termini', name: 'Roma Termini', kind: 'train', x: 108.7, z: -13, ry: -Math.PI / 2, box: [0, -0.4, 27, 21], tall: [3, 6, 6.6, 7.2, 7.8, 8.6, 9.6], node: 'termini', glow: '#ffd9a0', costs: [5e3, 6e4, 1.5e6, 6e7, 3e9, 1.5e11],
     text: 'Trains bring guests from all over Italy.', build: buildTermini },
   { id: 'airport', name: 'Fiumicino Airport', kind: 'plane', x: -84, z: 90, ry: 0, box: [-3, 0, 48, 14], tall: [3, 9, 10, 11, 12, 13, 14], node: 'airport', glow: '#dfeaff', costs: [2.5e5, 5e6, 2e8, 8e9, 3e11, 1e13],
     text: 'Planes bring guests from all over the world.', build: buildAirport }

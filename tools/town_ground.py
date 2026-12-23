@@ -26,6 +26,8 @@ STYLE = {
     # tar: the main streets; setts: all others; pave: the pavement; foot: the band round the houses; base: courtyards; square: around the sights
     'paris': dict(tar='#7b7d84', setts='#8d8781', gutter='#6c6d73', under='#958d82', kerb='#e3dccc', pave='#c8bda9', base='#cfb68c', square='#d2c2a2', trim='#e9dfca', lawn='#7fb548', path='#e2cda0',
                   river=dict(stone='#cdbd9f', cap='#eadfc8', moss='#75785a'), foot='#b3a78f'),
+    'rome': dict(tar='#827c80', setts='#8c7f79', gutter='#716b6e', under='#9c8a74', kerb='#ecdcbc', pave='#d2b88f', base='#dcb883', square='#dcbf91', trim='#f2e2c2', lawn='#86b548', path='#e6cc98',
+                 river=dict(stone='#d8bd92', cap='#f0ddb6', moss='#7b7a55'), foot='#bd9c74'),
 }
 rgb = lambda h: tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
 def areas(g): return [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > 1e-3]
