@@ -817,7 +817,7 @@ func update(t: float, dt: float) -> void:
 			# (never at a crossing, and nobody may take too long a step; whoever is out of a picture that does not move can take their time)
 			var out := not shapes.place.has(p)
 			p.idle = 0 if p.near or not (p.calm or pace < 0.16 and out) else 2 if out and pace < 0.12 and still_view and not crowd.by_crossing(p) else 1
-	for p in dressed: if is_instance_valid(p.robe): p.robe.transform = pose(p, t)
+	for p in dressed: if is_instance_valid(p.robe): p.robe.transform = Relief.lift(pose(p, t))
 	_draw_tickets(t)
 
 var at := 0
@@ -881,7 +881,7 @@ func _draw_tickets(t: float) -> void:
 			if part < 0 or solid <= 0.01: break
 			var p: Person = Game.tourism.spots[id].queue[i].body
 			if not p or not shapes.place.has(p): continue
-			pies.set_instance_transform(n, Transform3D(facing, Glide.pose(p.msg, t).origin + Vector3(0, 2.15 * p.size + 0.25, 0)))
+			pies.set_instance_transform(n, Transform3D(facing, Relief.up(Glide.pose(p.msg, t).origin) + Vector3(0, 2.15 * p.size + 0.25, 0)))
 			pies.set_instance_custom_data(n, Color(part, solid, 0, 0))
 			n += 1
 	pies.visible_instance_count = n

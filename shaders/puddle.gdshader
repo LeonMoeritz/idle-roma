@@ -9,12 +9,14 @@ global uniform vec3 g_up;
 global uniform vec3 g_haze;
 global uniform sampler2D g_lamps : filter_linear, repeat_disable;
 global uniform vec4 g_box;
+#include "res://shaders/rise.gdshaderinc"
 uniform float rain = 0.0;
 varying vec3 at;
 varying flat vec3 own;
 varying flat vec3 sky;
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	VERTEX.y += rise(at.xz);
 	own = INSTANCE_CUSTOM.xyz;
 	vec2 mid = MODEL_MATRIX[3].xz;
 	sky = mix(g_haze, g_up, 0.45) * 0.62 + texture(g_lamps, (mid - g_box.xy) * g_box.zw).rgb * g_night * 0.95;

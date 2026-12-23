@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 global uniform float g_time;
 global uniform vec3 g_up;
+#include "res://shaders/rise.gdshaderinc"
 uniform vec3 focus;
 uniform float span = 60.0;
 uniform float strength = 0.0;
@@ -15,6 +16,7 @@ void vertex() {
 		float beat = g_time * 2.2 + p.y * 7.0, u = fract(beat), n = floor(beat);
 		vec2 q = fract(p.xz + fract(sin(vec2(n + p.x * 91.0, n + p.z * 57.0)) * 4375.5) - focus.xz / span) - 0.5;
 		vec3 at = vec3(focus.x + q.x * span, 0.15, focus.z + q.y * span);
+		at.y += rise(at.xz);
 		float s = (0.05 + 0.2 * u) * clamp(span / 30.0, 1.0, 3.0);
 		POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at + vec3(VERTEX.x, 0.0, VERTEX.y) * 2.0 * s, 1.0);
 		shy = step(INSTANCE_CUSTOM.g, strength) * (1.0 - u) * (1.0 - smoothstep(0.38, 0.5, max(abs(q.x), abs(q.y)))) * (1.0 - smoothstep(60.0, 110.0, span)) * 0.6;

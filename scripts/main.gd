@@ -247,7 +247,7 @@ func _tiled(m: Mesh, xforms: Array, extra: Array, material: Material, cast: bool
 		mm.instance_count = cells[k].size()
 		for n in mm.instance_count:
 			var i: int = cells[k][n]
-			mm.set_instance_transform(n, xforms[i])
+			mm.set_instance_transform(n, Relief.lift(xforms[i]))
 			if not extra.is_empty():
 				mm.set_instance_custom_data(n, extra[i])
 				mm.set_instance_color(n, Color.WHITE)
@@ -267,7 +267,7 @@ func _build_town() -> void:
 		for t: MeshInstance3D in town.get_children():   # each tile keeps its own shadow setting
 			t.material_override = mat
 			Plate.still(t)
-		if Game.data.has("bare"): Roads.strip(town, Game.data.bare, Game.data.crossings)
+		if Game.data.has("bare") and not Relief.on: Roads.strip(town, Game.data.bare, Game.data.crossings)
 		add_child(town)
 	else:
 		for q in Game.data.statics:
@@ -281,7 +281,9 @@ func _build_town() -> void:
 		slope.wild.append(mesh("slope_wild", self, false))
 		slope.first.append(mesh("slope_first", self, false))
 		slope.full.append(mesh("slope_open", self, false))
-		for k in slope: for n in slope[k]: Plate.still(n)
+		for k in slope: for n in slope[k]:
+			n.position.y = Relief.rise(Game.site(Game.data.slope).x, Game.site(Game.data.slope).z)
+			Plate.still(n)
 	var tinted := ShaderMaterial.new()
 	tinted.shader = preload("res://shaders/tinted.gdshader")
 	var roofs: Array = Game.data.around.roofs.map(func(c): return Color(c).srgb_to_linear())
@@ -332,7 +334,7 @@ func _build_town() -> void:
 		v.id = id
 		v.s = Game.site(id)
 		v.mat.shader = mat.shader
-		v.node.position = Vector3(v.s.x, 0, v.s.z)
+		v.node.position = Relief.up(Vector3(v.s.x, 0, v.s.z))
 		v.node.rotation.y = v.s.ry
 		add_child(v.node)
 		v.body.material_override = v.mat
@@ -346,6 +348,7 @@ func _build_town() -> void:
 		if v.s.has("hours"): v.closed = mesh(id + "_closed", v.node)
 		if Game.has_res(id + "_desk"): v.desk = mesh(id + "_desk")
 		if Game.has_res(id + "_fast"): v.fast = mesh(id + "_fast")
+		for n in [v.line, v.desk, v.fast]: if n: n.position.y = v.node.position.y
 		for n in [v.line, v.closed, v.desk, v.fast]: if n: Plate.still(n)
 	frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	frame.material_override = mat
@@ -633,7 +636,7 @@ func _process(real: float) -> void:
 	mood.update(clock, Vector3(camera.now.x, 0, camera.now.z), camera.now.dist, camera.eye.position, night.night, not globe.on)
 	weather.update(Vector3(camera.now.x, 0, camera.now.z), camera.now.dist, not globe.on)
 	_gleam(dt)
-	if frame.visible: frame.position.y = 0.16 + sin(clock * 3) * 0.05
+	if frame.visible: frame.position.y = Relief.rise(frame.position.x, frame.position.z) + 0.16 + sin(clock * 3) * 0.05
 	camera.place(dt)
 	_fly()
 	if globe.on:
@@ -684,7 +687,7 @@ func _fly() -> void:
 		var w := ((i + 1) >> 1) * (1 if i % 2 else -1)
 		var b := a - absi(w) * 0.045 * (-1 if f else 1)
 		var r := (62 if f else 44) + w * 2.0
-		var p := Vector3(m.x + cos(b) * r * 1.2, 17 + f * 4 + sin(clock * 0.7 + i) * 0.5, sin(b) * r)
+		var p := Vector3(m.x + cos(b) * r * 1.2, Relief.rise(0, 0) + 17 + f * 4 + sin(clock * 0.7 + i) * 0.5, sin(b) * r)
 		if i == 0: near = Glide.sees(p)        # one for the whole flock, they keep close together
 		if not near: continue
 		var s: float = 0.8 * maxf(0.001, smoothstep(0.33, 0.56, p.distance_to(camera.eye.position) / camera.now.dist))

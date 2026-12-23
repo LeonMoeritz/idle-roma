@@ -115,7 +115,7 @@ func _tap(p: Vector2) -> void:
 	var from := camera.eye.project_ray_origin(p)
 	var dir := camera.eye.project_ray_normal(p)
 	var guest := main.people.vip
-	if guest and guest.state != "gone" and camera.eye.unproject_position(guest.pos + Vector3(0, 1.2, 0)).distance_to(p) < 46 * get_window().content_scale_factor:
+	if guest and guest.state != "gone" and camera.eye.unproject_position(Relief.up(guest.pos) + Vector3(0, 1.2, 0)).distance_to(p) < 46 * get_window().content_scale_factor:
 		main.greet_vip()
 		return
 	var gate := main.transit.place_at(from, dir)
@@ -147,7 +147,7 @@ func _tap(p: Vector2) -> void:
 		if camera.now.dist < 60:
 			for q in main.people.list:
 				if q.hidden or q.state == "gone" or q.kind not in ["", "local"] or q.state == "guide": continue
-				var d := camera.eye.unproject_position(q.pos + Vector3(0, 0.8, 0)).distance_to(p)
+				var d := camera.eye.unproject_position(Relief.up(q.pos) + Vector3(0, 0.8, 0)).distance_to(p)
 				if d < least:
 					least = d
 					who = q

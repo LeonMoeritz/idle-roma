@@ -28,7 +28,7 @@ func setup(material: Material) -> void:
 		groups[id] = g
 	for q in [["gelato", "gelato"], ["cafes", "lights"], ["lights", "signals"], ["bus_stops", "bus"]]:
 		var part := _part(q[0], groups[q[1]])
-		if q[0] == "lights": part.mesh = Signals.poles()     # they stand where tools/crossings.py wants them
+		if q[0] == "lights": part.mesh = Relief.lay(Signals.poles())     # they stand where tools/crossings.py wants them
 		Plate.still(part)
 	for i in 2:
 		if Game.has_res("boat%d" % i): boats.append(_part("boat%d" % i, groups.boats))

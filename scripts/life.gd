@@ -466,7 +466,7 @@ func build(mat: Material) -> void:
 			Roads.box(st, at * Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(x, 0.44, -0.27)), Vector3(0.07, 0.88, 0.07), IRON)
 			Roads.box(st, at * Transform3D(Basis(), Vector3(x, 0.34, -0.05)), Vector3(0.07, 0.05, 0.42), IRON)
 	var m := MeshInstance3D.new()
-	m.mesh = st.commit()
+	m.mesh = Relief.lay(st.commit())
 	m.material_override = mat
 	Plate.still(m)
 	people.add_child(m)
