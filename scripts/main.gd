@@ -228,6 +228,7 @@ func mesh(model: String, parent: Node3D = self, cast := true, material: Material
 	m.mesh = Game.res(model)
 	m.material_override = material
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.extra_cull_margin = Ground.top
 	parent.add_child(m)
 	return m
 
@@ -257,17 +258,20 @@ func _tiled(m: Mesh, xforms: Array, extra: Array, material: Material, cast: bool
 		node.multimesh = mm
 		node.material_override = material
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Ground.tell(node)
 		add_child(node)
 		made.append(node)
 	return made
 
 func _build_town() -> void:
+	Ground.open(Game.city)
 	# The still city in squares (tools/tile_models.gd): only what the camera or the sun can see is drawn.
 	var town_at := "res://models/%s/town.scn" % Game.city
 	if ResourceLoader.exists(town_at):
 		var town: Node3D = load(town_at).instantiate()
 		for t: MeshInstance3D in town.get_children():   # each tile keeps its own shadow setting
 			t.material_override = mat
+			Ground.tell(t)
 			Plate.still(t)
 		if Game.data.has("bare"): Roads.strip(town, Game.data.bare, Game.data.crossings)
 		add_child(town)
@@ -473,14 +477,14 @@ func _on_tossed(id: String, _c: float) -> void:
 	people.face(p, h)
 	p.cheer = 0.5
 	var sec := 0.55 + Vector2(to.x - p.pos.x, to.z - p.pos.z).length() * 0.06
-	fx.throw(p.pos + Vector3(0, 1.25 * p.size, 0), to, "#ffc629", sec)
+	fx.throw(p.pos + Vector3(0, 0.9 * p.size, 0), to, "#ffc629", sec)
 	get_tree().create_timer(sec).timeout.connect(func(): fx.burst(to, 7, ["#ffffff", "#bfe9ff", "#8fd3f5"], {"speed": 1.6, "up": 1.4, "spread": 0.5, "life": 0.55, "size": 0.12}))
 
 ## Matteo hands over a rose: it flies from his hand to the visitor, and a gem comes in.
 func _on_rose(seller: People.Person, buyer: People.Person) -> void:
 	await get_tree().create_timer(0.7).timeout
 	if not is_instance_valid(people) or seller.state == "gone" or buyer.state == "gone": return
-	fx.throw(seller.pos + Vector3(0, 1.15, 0), buyer.pos + Vector3(0, 0.95 * buyer.size, 0), "#e0213a", 0.45, 0.2)
+	fx.throw(seller.pos + Vector3(0, 0.85, 0), buyer.pos + Vector3(0, 0.7 * buyer.size, 0), "#e0213a", 0.45, 0.2)
 	await get_tree().create_timer(0.45).timeout
 	people.give_rose(buyer)
 	Economy.sell_rose()
@@ -602,6 +606,7 @@ func _process(real: float) -> void:
 		slow_in = SLOWLY
 		was_globe = globe.on
 		RenderingServer.global_shader_parameter_set("g_border", 0.0 if globe.on else 1.0)
+		Ground.lift(not globe.on)
 		for id in Game.sites: if sites[id].closed: sites[id].closed.visible = sites[id].look > 0 and not Game.is_open(id)
 		if globe.on: night.update(12)
 		else: night.update()

@@ -152,14 +152,14 @@ vec3 painted(vec3 c, vec3 wn, vec3 eye, float px, float id, out float glass, out
 	if (kind == 16) {       // slabs of the pavement, laid along the kerb
 		float row = step(0.0, p.y), x = p.x / 0.6 + 0.5 * row, n = hash1(vec2(floor(x) + floor(at.x * 0.31) * 5.0, row + floor(at.z * 0.31))), see = seen_by(0.45, px);
 		float joint = max(rule((fract(x + 0.5) - 0.5) * 0.6, 0.014, px), rule(p.y, 0.014, px));
-		return c * (1.0 + (n - 0.5) * 0.1 * see) * (1.0 - 0.14 * joint * see);
+		return c * (1.0 + (n - 0.5) * 0.17 * see + (hash1(floor(at.xz / 2.7)) - 0.5) * 0.05) * (1.0 - 0.17 * joint * see);
 	}
 	if (kind == 17) {       // large square slabs, light and dark by chance
 		vec2 k = at.xz / 0.8, f = abs(fract(k) - 0.5);
 		float n = hash1(floor(k)), see = seen_by(0.8, px);
-		return c * (1.0 + (n - 0.5) * 0.09 * see) * (1.0 - 0.1 * see * smoothstep(0.5 - 0.02 - px, 0.5, max(f.x, f.y)));
+		return c * (1.0 + (n - 0.5) * 0.17 * see + (hash1(floor(at.xz / 2.4)) - 0.5) * 0.06) * (1.0 - 0.13 * see * smoothstep(0.5 - 0.02 - px, 0.5, max(f.x, f.y)));
 	}
-	if (kind == 18) return c * (1.0 + (hash1(floor(at.xz / 0.09)) - 0.5) * 0.16 * seen_by(0.09, px));       // gravel
+	if (kind == 18) return c * (1.0 + (hash1(floor(at.xz / 0.09)) - 0.5) * 0.2 * seen_by(0.09, px) + 0.05 * sin(at.x * 0.7 + 1.7 * sin(at.z * 0.45)) * sin(at.z * 0.8 + 1.3 * sin(at.x * 0.5)));       // gravel
 	if (kind == 19) {       // a lawn: mown in lanes, with tufts
 		vec2 g = at.xz;
 		float lane_ = smoothstep(-0.25, 0.25, sin((g.x + 0.35 * g.y) * 2.1)), n = hash1(floor(g / 0.16 + 0.5 * sin(g.yx * 3.0)));

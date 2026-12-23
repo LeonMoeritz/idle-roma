@@ -1,10 +1,11 @@
 // Glow in the air around a lamp: always faces the camera. custom = colour, width in metres
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://shaders/ground.gdshaderinc"
 global uniform float g_night;
 varying vec3 tint;
 void vertex() {
-	vec4 p = MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0);
+	vec4 p = VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz + vec3(0.0, ground_at(MODEL_MATRIX[3].xz).r, 0.0), 1.0);
 	p.xy += VERTEX.xy * INSTANCE_CUSTOM.w;
 	POSITION = PROJECTION_MATRIX * p;
 	tint = INSTANCE_CUSTOM.rgb;

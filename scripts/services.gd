@@ -254,6 +254,6 @@ func show_legs(clock: float) -> void:
 	legs[1].visible = a == 1
 
 func place_at(from: Vector3, dir: Vector3) -> bool:
-	return on() and AABB(Vector3(-4.2, 0, -3), Vector3(8.4, 5, 6)).intersects_ray(inv * from, inv.basis * dir) != null
+	return on() and AABB(Vector3(-4.2, 0, -3), Vector3(8.4, 5, 6)).intersects_ray(inv * (from - Vector3.UP * Ground.at(tr.origin.x, tr.origin.z)), inv.basis * dir) != null
 
 func height() -> float: return [1.8, 4.6, 5.4, 7.0][maxi(0, look)]

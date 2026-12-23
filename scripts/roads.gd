@@ -100,8 +100,7 @@ func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: M
 	for k: String in lanes:
 		var w: Traffic.Way = lanes[k]
 		if w.ring or w.outer: continue
-		if main.has(k): _edge_line(st[2], w)
-		elif deg[w.a] > 2 and (arms.has(w.a) or ring.has(w.a)): _zone(st, w, ok)
+		if not main.has(k) and deg[w.a] > 2 and (arms.has(w.a) or ring.has(w.a)): _zone(st, w, ok)
 		if deg[w.b] < 3: continue
 		if lanes.has(w.b + ">" + w.a): _middle_line(st[2], w, lanes[w.b + ">" + w.a])
 		var light: bool = posts.has(k)
@@ -125,6 +124,7 @@ func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: M
 		m.mesh = st[i].commit()
 		m.material_override = mat
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if i > 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		Ground.tell(m)
 		Plate.still(m)
 		add_child(m)
 
@@ -261,8 +261,8 @@ static func box(st: SurfaceTool, at: Transform3D, size: Vector3, color: Color, g
 			u[(axis + 1) % 3] = 1
 			var v := n.cross(u)
 			var q := [n - u - v, n + u - v, n + u + v, n - u + v].map(func(p): return at * (p * size / 2))
-			_tri(st, q[0], q[1], q[2], at.basis * n, color, glow, part)
-			_tri(st, q[0], q[2], q[3], at.basis * n, color, glow, part)
+			_tri(st, q[0], q[1], q[2], (at.basis * n).normalized(), color, glow, part)
+			_tri(st, q[0], q[2], q[3], (at.basis * n).normalized(), color, glow, part)
 
 static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, color: Color, glow := 0.0, part := 0.0) -> void:
 	for v in [a, b, c]:
@@ -301,7 +301,11 @@ func _sign(st: SurfaceTool, at: Transform3D, y: float, first: bool, round_: bool
 
 func _stripe(st: SurfaceTool, a: Vector2, b: Vector2, wide: float, y := 0.15, color := WHITE) -> void:
 	var s := (b - a).normalized().orthogonal() * wide / 2
-	_flat(st, a - s, b - s, b + s, a + s, y, color)
+	var n := ceili(a.distance_to(b)) if Ground.top > 0 else 1      # short pieces follow the hills
+	for i in n:
+		var p := a.lerp(b, float(i) / n)
+		var q := a.lerp(b, float(i + 1) / n)
+		_flat(st, p - s, q - s, q + s, p + s, y, color)
 
 func _flat(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, d: Vector2, y: float, color: Color) -> void:
 	var q := [a, b, c, d].map(func(v): return Vector3(v.x, y, v.y))
@@ -340,14 +344,3 @@ func _middle_line(st: SurfaceTool, w: Traffic.Way, o: Traffic.Way) -> void:
 		var mid := (p + m) / 2
 		if old != Vector2.INF: _stripe(st, old, mid, 0.11, 0.1505)
 		old = mid
-
-## A main road has a line along its edge.
-func _edge_line(st: SurfaceTool, w: Traffic.Way) -> void:
-	var old := Vector2.INF
-	for i in w.pts.size():
-		var d := w.cum[i]
-		var f := (w.pts[mini(i + 1, w.pts.size() - 1)] - w.pts[maxi(i - 1, 0)]).normalized()
-		var p := w.pts[i] + Vector2(-f.y, f.x) * 0.8
-		var free := d > 0.3 and d < w.length - 0.3 and not w.zebras.any(func(z): return absf(z[1] - d) < 1.1)
-		if free and old != Vector2.INF: _stripe(st, old, p, 0.09)
-		old = p if free else Vector2.INF

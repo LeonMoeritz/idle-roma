@@ -208,7 +208,7 @@ func _spot(at: String) -> Rect2:
 func _sight() -> Rect2:
 	var r: Rect2 = ui.tags[id].node.get_rect()
 	var v: Dictionary = Game.site(id)
-	var p: Vector2 = main.camera.eye.unproject_position(Vector3(v.x, 0.5, v.z))
+	var p: Vector2 = main.camera.eye.unproject_position(Ground.on(Vector3(v.x, 0.5, v.z)))
 	return r.merge(Rect2(p, Vector2.ZERO).grow(46)).grow(6)
 
 ## Scroll something in the open panel into sight.

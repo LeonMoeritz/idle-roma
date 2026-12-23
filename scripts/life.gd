@@ -32,7 +32,7 @@ const REACH_OUT := 9.0
 const TAKE := 10.0
 const PUT_BACK := 11.0
 const BEND := 15.0
-const HIP := 0.42 * 1.12      # of somebody of size 1
+const HIP := 0.42 * Glide.BODY      # of somebody of size 1
 
 class Seat:
 	var kind := 0
@@ -458,7 +458,7 @@ func build(mat: Material) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for q: Array in Game.data.life.benches:
-		var at := Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], 0.1, q[1]))
+		var at := Transform3D(Basis(Vector3.UP, q[2]).scaled(Vector3.ONE * Glide.SCALE), Vector3(q[0], 0.1, q[1]))
 		for k in 3: Roads.box(st, at * Transform3D(Basis(), Vector3(0, 0.39, -0.16 + k * 0.17)), Vector3(1.6, 0.06, 0.13), WOOD)
 		for k in 2: Roads.box(st, at * Transform3D(Basis(Vector3.RIGHT, -0.2), Vector3(0, 0.6 + k * 0.19, -0.29 - k * 0.035)), Vector3(1.6, 0.13, 0.05), WOOD)
 		for x: float in [-0.64, 0.64]:

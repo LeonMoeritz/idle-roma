@@ -3,8 +3,8 @@ class_name Racers extends Node3D
 ## keep to every rule together; here each of them is put on the lane at a distance of their own and turns the pedals.
 ## Drawn in five pieces: three bodies on their bikes, all wheels, all legs.
 
-const APART := 1.85          # metres from one to the next
-const HALF := 2.7            # half the length of the whole group
+const APART := 1.85 * Glide.SCALE          # metres from one to the next
+const HALF := 2.7 * Glide.SCALE            # half the length of the whole group
 const SPEED := 6.4
 const PAUSE := Vector2(70, 150)   # seconds until they come through town again
 const WHEEL := 0.34
@@ -56,18 +56,19 @@ func place(c: Traffic.Car, traffic: Traffic, moved: float, t: float, sec: float)
 	var u := Glide.part(steps[0], t)
 	before = lerpf(before, way, u) if visible else way
 	way += moved
+	var size := c.room * Glide.SCALE
 	for i in 3:
 		var o := (1 - i) * APART
-		var f: Vector2 = _on(c, traffic, o + FRONT)
-		var r: Vector2 = _on(c, traffic, o + REAR)
+		var f: Vector2 = _on(c, traffic, o + FRONT * Glide.SCALE)
+		var r: Vector2 = _on(c, traffic, o + REAR * Glide.SCALE)
 		var d := (f - r).normalized() if f.distance_squared_to(r) > 1e-6 else Vector2(0, 1)
-		var to := Vector3(r.x - d.x * REAR, 0.125, r.y - d.y * REAR)
+		var to := Vector3(r.x - d.x * REAR * Glide.SCALE, 0.125, r.y - d.y * REAR * Glide.SCALE)
 		var yaw := atan2(d.x, d.y)
 		var x := steps[i]
-		if not visible: steps[i] = Glide.say(to, to, yaw, yaw, t, c.room, c.room, sec, 0)
+		if not visible: steps[i] = Glide.say(to, to, yaw, yaw, t, size, size, sec, 0)
 		else:
 			var y := lerpf(x.basis.z.x, x.basis.z.y, u)
-			steps[i] = Glide.say(x.basis.x.lerp(x.basis.y, u), to, y, y + angle_difference(y, yaw), t, lerpf(x.origin.x, x.origin.y, u), c.room, sec, 0)
+			steps[i] = Glide.say(x.basis.x.lerp(x.basis.y, u), to, y, y + angle_difference(y, yaw), t, lerpf(x.origin.x, x.origin.y, u), size, sec, 0)
 
 ## In between, in every frame.
 func ride(t: float) -> void:
@@ -77,7 +78,7 @@ func ride(t: float) -> void:
 		var at := Glide.pose(steps[i], t)
 		bodies[i].transform = at
 		for k in 2:
-			wheels.set_instance_transform(i * 2 + k, at * Transform3D(Basis(Vector3.RIGHT, gone / WHEEL), Vector3(0, WHEEL, FRONT if k else REAR)))
+			wheels.set_instance_transform(i * 2 + k, at * Transform3D(Basis(Vector3.RIGHT, gone / WHEEL / Glide.SCALE), Vector3(0, WHEEL, FRONT if k else REAR)))
 			_leg(i * 6 + k * 3, at, -1.0 if k else 1.0, gone * 1.15 + i * 1.9 + k * PI)
 
 func _on(c: Traffic.Car, traffic: Traffic, o: float) -> Vector2: return traffic.ahead(c, o) if o >= 0 else traffic.behind(c, -o)

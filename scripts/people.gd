@@ -641,7 +641,7 @@ func _gates(p: Vector3) -> bool:
 	for r in gates: if r.has_point(q): return true
 	return false
 
-var kerb_gap := 0.65         # how far from a crossing people wait for the cars
+var kerb_gap := 0.5         # how far from a crossing people wait for the cars
 func step(p: Person, dt: float) -> bool:
 	if p.skip > 0:   # behind a wall, on the way to a seat
 		p.moving = false
@@ -858,7 +858,7 @@ func _setup_tickets() -> void:
 	pies.use_custom_data = true
 	pies.use_colors = true
 	var q := QuadMesh.new()
-	q.size = Vector2(0.95, 0.95)
+	q.size = Vector2(0.75, 0.75)
 	pies.mesh = q
 	pies.instance_count = places.size() * 2      # two desks
 	for i in pies.instance_count: pies.set_instance_color(i, Color.WHITE)
@@ -881,7 +881,7 @@ func _draw_tickets(t: float) -> void:
 			if part < 0 or solid <= 0.01: break
 			var p: Person = Game.tourism.spots[id].queue[i].body
 			if not p or not shapes.place.has(p): continue
-			pies.set_instance_transform(n, Transform3D(facing, Glide.pose(p.msg, t).origin + Vector3(0, 2.15 * p.size + 0.25, 0)))
+			pies.set_instance_transform(n, Transform3D(facing, Ground.on(Glide.pose(p.msg, t).origin) + Vector3(0, (2.15 * p.size + 0.25) * Glide.SCALE, 0)))
 			pies.set_instance_custom_data(n, Color(part, solid, 0, 0))
 			n += 1
 	pies.visible_instance_count = n
@@ -894,7 +894,7 @@ func _run_place(h: Place, dt: float) -> void:
 		var g := make("guide")
 		if g:
 			g.place = h
-			g.size = 1.12
+			g.size = Glide.BODY
 			g.looks = Color(0, 2 + 6 * (randi() % 7), 4, 2 if h.fountain else 2 + 8)   # red shirt, straw hat; a flag for guides, not for the fountain keeper
 			put_at(g, Vector3(h.s.post[0], 0.15, h.s.post[1]))
 			g.want = atan2(h.dir.x, h.dir.y)
@@ -1073,7 +1073,7 @@ func _show(p: Person, t: float, dt: float) -> void:
 	if p.want != INF: p.ry += angle_difference(p.ry, p.want) * minf(1, dt * 8)
 	p.h = p.pos.y if absf(p.pos.y - p.h) > 1.2 or p.act > 0 else p.h + (p.pos.y - p.h) * minf(1, dt * 14)
 	p.show = clampf(p.show + (-dt if p.hidden else dt) * 5, 0, 1)
-	var size := p.size * clampf(p.grow, 0, 1) * p.show * 1.12
+	var size := p.size * clampf(p.grow, 0, 1) * p.show * Glide.BODY
 	var to := Vector3(p.pos.x, p.h + p.hop, p.pos.z)
 	var x := p.msg
 	var news := not p.told or p.act > 0 or p.opened != p.opened_was or x.basis.y != to or absf(x.origin.y - size) > 0.0001 or absf(angle_difference(x.basis.z.y, p.ry)) > 0.01

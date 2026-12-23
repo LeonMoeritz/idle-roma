@@ -2,6 +2,7 @@
 // custom = a number of its own, length, width
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://shaders/ground.gdshaderinc"
 global uniform float g_time;
 global uniform float g_wet;
 global uniform float g_night;
@@ -15,6 +16,9 @@ varying flat vec3 own;
 varying flat vec3 sky;
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float rise = ground_at(at.xz).r;
+	at.y += rise;
+	VERTEX.y += rise / max(MODEL_MATRIX[1].y, 0.01);
 	own = INSTANCE_CUSTOM.xyz;
 	vec2 mid = MODEL_MATRIX[3].xz;
 	sky = mix(g_haze, g_up, 0.45) * 0.62 + texture(g_lamps, (mid - g_box.xy) * g_box.zw).rgb * g_night * 0.95;

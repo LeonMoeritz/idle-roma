@@ -288,8 +288,8 @@ function plotHouses(plots, service) {
   const k = new Kit(77);
   for (const p of plots) {
     if (service && Math.abs(p.x - service.x) + Math.abs(p.z - service.z) < 0.1) continue; const R = rng(Math.round(p.x * 53 + 9000) * 31 + Math.round(p.z * 59 + 9000)), fl = R() < 0.6 ? 2 : R() < 0.6 ? 3 : 1, own = k.rand; k.rand = rng(Math.floor(R() * 1e6));
-    k.at(p.x, 0, p.z, p.ry, () => { if (!p.more) { const a = 3.7 + R() * 0.5, b = 7.9 - a; k.at(-4.05 + a / 2, 0, 0.35, 0, () => anyHouse(k, a - 0.1, 4.5, 2)); k.at(4.05 - b / 2, 0, 0.45 - R() * 0.4, 0, () => anyHouse(k, b - 0.1, 4.4, R() < 0.5 ? 2 : 3)); return; }
-      const w = Math.max(2.6, p.w - 1.3), out = p.more > 1 ? 3.3 : 0, d = Math.max(2.6, p.d - out - 1.5); k.at(0, 0, -out / 2, 0, () => anyHouse(k, w, d, Math.min(fl, w < 3.2 ? 2 : 3))); if (out) k.at(0, 0, p.d / 2 - 3.25, 0, () => terrace(k, p.w - 0.6, 3.1, ['#e2475c', '#2f9e8f', '#f0a52e'][Math.floor(R() * 3)])); });
+    k.home(p.x, p.z, () => k.at(p.x, 0, p.z, p.ry, () => { if (!p.more) { const a = 3.7 + R() * 0.5, b = 7.9 - a; k.at(-4.05 + a / 2, 0, 0.35, 0, () => anyHouse(k, a - 0.1, 4.5, 2)); k.at(4.05 - b / 2, 0, 0.45 - R() * 0.4, 0, () => anyHouse(k, b - 0.1, 4.4, R() < 0.5 ? 2 : 3)); return; }
+      const w = Math.max(2.6, p.w - 1.3), out = p.more > 1 ? 3.3 : 0, d = Math.max(2.6, p.d - out - 1.5); k.at(0, 0, -out / 2, 0, () => anyHouse(k, w, d, Math.min(fl, w < 3.2 ? 2 : 3))); if (out) k.at(0, 0, p.d / 2 - 3.25, 0, () => terrace(k, p.w - 0.6, 3.1, ['#e2475c', '#2f9e8f', '#f0a52e'][Math.floor(R() * 3)])); }));
     k.rand = own;
   }
   return k;

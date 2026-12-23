@@ -13,6 +13,7 @@ import shapely, street_net
 from shapely.geometry import LineString, Point, Polygon, box as rect
 from shapely.ops import unary_union
 from street_net import soft
+from heights import Hills
 
 ROAD = (3.0, 2.1, 1.92)       # half widths of a street in town: pavement, kerb, carriageway (tools/web/js/streets.js)
 HALF, OUT = 400.0, 1024      # all of this covers 800 x 800 metres
@@ -772,15 +773,17 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
 
 BAND = {'rome': 34, 'paris': 31, 'cairo': 31, 'kyoto': 31, 'gastein': 31}    # this far inside the border the open country is built over
 
+QUAYS = {'rome': (-74, 70), 'paris': (-70, 70)}
+
 class Quays:
-    """Rome: the walled river between the last bridge of the town and the haze. Everything here follows the banks themselves, and ends
+    """The walled river of a city between the last bridge of the town and the haze. Everything here follows the banks themselves, and ends
     exactly where the avenue begins: nothing stops at a round number of metres and leaves a gap."""
     LEVEL, REACH = 3.6, 4.0      # the avenue: how far its middle lies behind the border, and half its width
     WALK, ROAD_AT = 3.4, 6.4     # from the wall: how far the walk with the trees goes, and the middle of the road behind it
-    def __init__(self, r, dist, slope):
+    def __init__(self, r, dist, slope, last):
         self.r, self.dist, self.slope, self.m = r, dist, slope, Mesh()
         self.ends = []           # per end of town: (which way, {bank: (z at the bridge, z at the avenue, z behind it)})
-        for way, bridge in ((-1, -74), (1, 70)):      # the bridges of romePlan() in tools/web/js/rome.js
+        for way, bridge in zip((-1, 1), last):      # where the last bridges of the town are, or its quays end
             s = self.lean(bridge); h = math.hypot(1, s); b = (self.mid(bridge), bridge); at = {}
             for k in (-1, 1):
                 z0 = self.until(bridge - way * 6, way, lambda z: ((self.bank(k, z)[0] - b[0]) * s + z - b[1]) / h * way > 3.55)
@@ -858,7 +861,7 @@ def build(city):
         return float((d[j, i] * (1 - u) + d[j, i + 1] * u) * (1 - v) + (d[j + 1, i] * (1 - u) + d[j + 1, i + 1] * u) * v)
     def slope(x, z):
         a, b = dist(x + 1.5, z) - dist(x - 1.5, z), dist(x, z + 1.5) - dist(x, z - 1.5); l = math.hypot(a, b) or 1; return a / l, b / l
-    quays = Quays(D['extras']['river'], dist, slope) if city == 'rome' else None
+    quays = Quays(D['extras']['river'], dist, slope, QUAYS[city]) if city in QUAYS else None
     keep = np.zeros((OUT, OUT), bool); laned = np.zeros((OUT, OUT), bool)
     # ---- the centre as it is: what stands there, and the farms and fields at its edge that make room for houses
     r = D['extras']['river']; bed = lambda x, z: r['x'] + r['amp'] * math.sin((z + r['phase']) * r['freq']) - x
@@ -1029,7 +1032,7 @@ def build(city):
                 if outside_(z, 3): o, s_ = k * q_.uniform(0.6, 2.3), q_.uniform(0.35, 0.75); boulder(g, at_river(z, o, -0.95), s_, rgb(q_.choice(('#8f959d', '#7f8690', '#a1a7af'))), q_); wisp(z - s_ * 0.9, o, s_ * 1.6, s_ * 0.6, '#e6f7f4')
     else:
         w_ = r['half']      # in Rome tools/river_bed.gd digs the channel instead of this flat river, and Quays builds its walls
-        if city != 'rome': strip(river, -w_ - 3.2, w_ + 3.2, 0.0, rgb(S.get('shore', SHORE)), 0.5); strip(river, -w_, w_, 0.03, rgb(S.get('water', WATER)), 0.5)
+        if city not in QUAYS: strip(river, -w_ - 3.2, w_ + 3.2, 0.0, rgb(S.get('shore', SHORE)), 0.5); strip(river, -w_, w_, 0.03, rgb(S.get('water', WATER)), 0.5)
         run = lambda z, o, y: (r['x'] + r['amp'] * math.sin((z + r['phase']) * r['freq']) + o, y, z)
         for i in range(0 if quays else -300, 0 if quays else 300, 2):           # the quays of the town go on as far as the avenue
             e = dist(run(i + 1, 0, 0)[0], i + 1)
@@ -1284,6 +1287,8 @@ def build(city):
             gone = 0; k = 1 - e / 110; D['halos'].append([round(v, 3) for v in (b[0] - (b[1] - a[1]) / l * o, 2.8, b[1] + (b[0] - a[0]) / l * o, k, 0.462 * k, 0.112 * k, 3.0)])
             if wild or e < 45:                      # the post that carries it
                 x, _, z = D['halos'][-1][:3]; post(x, z)
+    hills = Hills(city) if os.path.exists(raw + 'town.json') else None
+    if hills: g.v = hills.split(np.array(g.v, np.float32))
     g.save(raw + 'around_ground.bin')
     if wild:                                    # how high the land and the roofs are, in squares of 6 metres: the camera stays above them (_place_camera in scripts/main.gd)
         S_, N_ = 6, 67; land_, tops_ = np.zeros((N_, N_)), np.zeros((N_, N_))

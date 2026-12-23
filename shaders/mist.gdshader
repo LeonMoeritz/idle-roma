@@ -1,11 +1,12 @@
 // Morning mist: soft banks that always face the camera. custom.x = its own number, custom.y = width, custom.z = height in metres
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://shaders/ground.gdshaderinc"
 global uniform vec3 g_haze;
 uniform float strength = 0.0;
 varying float own;
 void vertex() {
-	vec4 p = MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0);
+	vec4 p = VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz + vec3(0.0, ground_at(MODEL_MATRIX[3].xz).r, 0.0), 1.0);
 	p.xy += VERTEX.xy * INSTANCE_CUSTOM.yz;
 	POSITION = PROJECTION_MATRIX * p;
 	own = INSTANCE_CUSTOM.x;

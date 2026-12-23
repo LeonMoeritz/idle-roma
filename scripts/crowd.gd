@@ -3,9 +3,9 @@ class_name Crowd extends RefCounted
 ## others, whoever walks goes round those in the way or behind them, and those who come towards each other both keep right.
 ## It only looks at who is within a step or two: everybody is noted in a square of two metres.
 
-const NEAR := 0.62            # metres from middle to middle: closer than that, two people would touch
-const BEHIND := 0.9           # that much room to whoever walks in front ...
-const CLOSE := 0.55           # ... and when they hardly move
+const NEAR := 0.47            # metres from middle to middle: closer than that, two people would touch
+const BEHIND := 0.7           # that much room to whoever walks in front ...
+const CLOSE := 0.42           # ... and when they hardly move
 const RAILS := 2.6            # so far from the middle of a railway track the trains go past
 const CARE := 110.0           # people further from the camera are too small for anybody to see whether they touch
 const FAR := 7.0              # so far ahead they look for people who stand in the way: one way round all of them
@@ -286,7 +286,7 @@ func forget(p: People.Person) -> void:
 ## no room beside them they slow down and let the others pass.
 const VIEW := 0.55            # seconds between two looks
 const SOON := 2.2             # seconds they think ahead
-const ROOM := 0.78            # metres they want to keep to somebody they do not know
+const ROOM := 0.6            # metres they want to keep to somebody they do not know
 const SIDES: Array[float] = [0.0, 0.2, -0.2, 0.4, -0.4, 0.65, -0.65, 0.95, -0.95, 1.25, -1.25]
 var from_ := PackedFloat32Array()      # what is taken beside them: from, to, how much it matters
 var to_ := PackedFloat32Array()

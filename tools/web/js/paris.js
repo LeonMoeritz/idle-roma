@@ -201,12 +201,15 @@ const PARIS_SITES = onLadder([
 /* The street plan of the inner city after OpenStreetMap, as a model: turned so that the Seine runs from top to bottom (x = north, z = east),
    with the axes everybody knows and nothing else. The boulevards and quays carry the traffic through town, the other streets link them;
    junctions lie so far apart that a queue does not reach from one to the next. */
+/* How high the town lies: [x, z, half as long, half as wide, turned, metres]. Montmartre in the north, the Chaillot hill under the Arc de Triomphe,
+   Belleville in the east, the hill of Sainte-Genevieve and Montparnasse on the left bank. */
+const PARIS_HILLS = [[66, -4, 62, 52, 0, 13], [40, -62, 60, 44, 0, 7], [66, 56, 46, 30, 0, 8], [-60, 44, 62, 60, 0.4, 11], [-78, -40, 60, 60, 0, 8]];
 function parisPlan() {
   const river = { x: -16, amp: 25, freq: 0.029, phase: 77, half: 5.4 }, { bridges, east, west, end } = riverPoints(river, [-58, -14, 32, 65]), E = { x: 45, z: -49, r: 15 }, G = (d) => ringPoint(d, 92, 80);
   const X = (z) => river.x + river.amp * Math.sin(river.freq * (z + river.phase)), L = (z) => river.amp * river.freq * Math.cos(river.freq * (z + river.phase)), quay = (z, side) => [X(z) + side * (river.half + 3.8) * Math.hypot(1, L(z)), z], N = (z) => quay(z, 1), S = (z) => quay(z, -1);
   const head = end(1, 1), P = { x: head[0] + 9, z: head[1], r: 9 }, ring = (d) => ringAt(P, d);
   return {
-    map: { x: 0, z: 0, a: 92, b: 80, p: 2.8 }, river, bridges, piazza: P, rings: [E], boats: [[17, 8.2, 0.12], [-28.4, 19.6, 0.07]], park: [-64, 14], balloons: [[62, 24, -24], [-50, 26, -46], [24, 23, 44]],
+    map: { x: 0, z: 0, a: 92, b: 80, p: 2.8 }, river, bridges, piazza: P, rings: [E], boats: [[17, 8.2, 0.12], [-28.4, 19.6, 0.07]], park: [-64, 14], hills: PARIS_HILLS, balloons: [[62, 24, -24], [-50, 26, -46], [24, 23, 44]],
     nodes: {
       gateW: G(-70), gateNW: G(-45), gateNE: G(46), gateSE: [N(79)[0], 79], gateIv: [S(77)[0], 77], gateSO: G(186), gateSW: G(-137), gateQs: [S(-76)[0], -76], gateQn: [N(-79)[0], -79],
       /* Place de la Concorde and the Etoile, both in driving order */
@@ -293,6 +296,7 @@ const PARIS_THEME = {
   centre(k) { k.box(0, 0.6, 0, 1.5, 0.8, 1.5, PA.stoneL); k.cyl(0, 1.4, 0, 0.36, 0.46, 4, 10, PA.copper); for (const y of [2.2, 3.4, 4.6]) k.cyl(0, y, 0, 0.48, 0.48, 0.14, 10, C.gold); k.cyl(0, 5.4, 0, 0.62, 0.4, 0.3, 10, PA.copper); k.statue(0, 5.7, 0, 0.85, C.gold, { base: false, wings: C.gold, pose: 'raise' }); },
   pavilion(k) { ringDo(8, 1.2, 1.2, (x, z) => k.cyl(x, 0.45, z, 0.06, 0.08, 1.9, 6, '#f6f1e6')); k.cyl(0, 2.3, 0, 1.45, 1.45, 0.16, 8, '#f6f1e6'); k.cyl(0, 2.45, 0, 0.25, 1.65, 0.9, 8, PA.copper); k.ball(0, 3.4, 0, 0.16, C.gold, { detail: 0 }); },
   parkTree: (k, x, z, i, s) => i % 4 === 0 ? k.blossom(x, z, s) : i % 4 === 1 ? k.poplar(x, z, s) : k.tree(x, z, s * 1.1),
+  alley(k) { k.plane(0, 0, 1, 0, ['#6db14a', '#4f9340']); },
   tree(k, x, z, q, s) { if (q < 0.25) k.poplar(x, z, s); else if (q < 0.55) k.tree(x, z, s * 1.05); else if (q < 0.68) k.blossom(x, z, s * 0.9); else if (q < 0.86) { k.cyl(x, 0.02, z, 0.1, 0.12, 0.5, 5, C.wood); k.wave(0.015, () => k.cyl(x, 0.4, z, 0, 0.75 * s, 2.3 * s, 8, C.cypress)); } else k.bush(x, z, s * 1.2, 0.02, q > 0.95 ? '#b48be0' : null); },
   boat(q, i) { const c = i ? PA.bleu : PA.rouge; q.box(0, 0, 0, 2.3, 0.7, 6, C.white, { taper: 1.1 }); q.cyl(0, 0, 3.2, 1.25, 1.1, 0.7, 4, C.white); q.box(0, 0.7, 0, 2.5, 0.12, 6.4, c); q.lit(0.2, () => q.box(0, 0.8, -0.2, 1.9, 0.75, 4.6, '#a9e0f5', { taper: 0.92 })); q.box(0, 1.55, -0.2, 1.9, 0.12, 4.6, C.white); for (let j = 0; j < 6; j++) { const x = j % 2 ? 0.5 : -0.5, z = -1.9 + Math.floor(j / 2) * 1.3; q.box(x, 1.66, z, 0.34, 0.45, 0.24, [C.blue, C.pink, C.gold][j % 3]); q.ball(x, 2.28, z, 0.19, '#f3c39b'); } tricolore(q, 0, 0.7, -3, 1.9, 1, Math.PI / 2); },
   land: {

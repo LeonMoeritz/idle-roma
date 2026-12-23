@@ -608,6 +608,7 @@ func _afloat(node: Control) -> void:
 
 ## smooth: for what moves by itself; everything else stays on the pixels of the screen, so that its letters are sharp.
 func _put(node: Control, at: Vector3, anchor: Vector2, smooth := false) -> bool:
+	at = Ground.on(at)
 	var ok: bool = not main.camera.eye.is_position_behind(at)
 	var p: Vector2 = main.camera.eye.unproject_position(at)
 	var s: Vector2 = main.camera.size()
@@ -692,14 +693,14 @@ func _talk(dt: float) -> void:
 			for o in bubbles: if o.p: taken.append(o.node.get_rect().grow_individual(110, 60, 110, 60))
 			var who: Array = main.people.list.filter(func(q):
 				if q.kind != "" or q.state not in ["look", "queue", "guide"]: return false
-				var at: Vector2 = main.camera.eye.unproject_position(q.pos + Vector3.UP * 1.75 * q.size)
+				var at: Vector2 = main.camera.eye.unproject_position(Ground.on(q.pos) + Vector3.UP * 1.3 * q.size)
 				return at.x > s.x * 0.15 and at.x < s.x * 0.8 and at.y > s.y * 0.2 and at.y < s.y * 0.7 and not taken.any(func(r): return r.has_point(at)))
 			if who.is_empty(): continue
 			b.p = who.pick_random()
 			b.next = 3.2
 			var lines: Array = Texts.bubble_lines("roses" if b.p.state == "guide" and Economy.sells(b.p.place.id) else "guides" if b.p.state == "guide" else "queue" if b.p.state == "queue" else "tourists")
 			b.label.text = lines.pick_random()
-		if b.p: _put(b.node, main.people.seen_at(b.p, main.clock) + Vector3.UP * 1.75 * b.p.size, Vector2(0.5, 1.3), true)
+		if b.p: _put(b.node, main.people.seen_at(b.p, main.clock) + Vector3.UP * 1.3 * b.p.size, Vector2(0.5, 1.3), true)
 
 ## Somebody in the street was tapped: who are they?
 func ask(p: People.Person) -> void:

@@ -286,7 +286,7 @@ func setup() -> void:
 			var c := Car.new()
 			c.kind = id
 			c.i = i
-			c.half = k.len / 2
+			c.half = k.len / 2 * Glide.SCALE
 			c.top = k.speed * (0.9 + randf() * 0.2)
 			c.calm = randf()
 			cars.append(c)
@@ -295,9 +295,9 @@ func setup() -> void:
 			else: c.wait = randf() * 20
 	var counts: Dictionary = Game.data.traffic.counts
 	var colors := [["#55c7b0", "#d92f36"], ["#d92f36", "#ffffff"], ["#ffc629", "#2f62c9"], ["#7aa7ff", "#ffc629"], ["#ffffff", "#d92f36"], ["#f58ab0", "#ffffff"]]
-	for i in mini(int(counts.get("vespa", 0)), 6): _own("vespa", "res://models/vespa%d.res" % i, 0.65, 6.6 + randf())
+	for i in mini(int(counts.get("vespa", 0)), 6): _own("vespa", "res://models/vespa%d.res" % i, 0.65 * Glide.SCALE, 6.6 + randf())
 	for i in int(Game.data.bus.count):
-		var c := _own("bus", "res://models/bus.res", 2.35, 4.6)
+		var c := _own("bus", "res://models/bus.res", 2.35 * Glide.SCALE, 4.6)
 		c.loop = true
 		c.i = i
 	if Game.city == "gastein":
@@ -328,7 +328,7 @@ func _own(kind: String, model: String, half: float, top: float) -> Car:
 	add_child(m)
 	m.visible = false
 	c.mesh = m
-	if smart: _add_indicators(c, 0.84 if kind == "bus" else 0.2, 0.75 if kind == "bus" else 0.62, half)
+	if smart: _add_indicators(c, 0.84 if kind == "bus" else 0.2, 0.75 if kind == "bus" else 0.62, half / Glide.SCALE)
 	cars.append(c)
 	owns.append(c)
 	return c
@@ -384,7 +384,7 @@ func _make_beams() -> void:
 		for q in [[i, -1], [i + 1, -1], [i + 1, 1], [i, -1], [i + 1, 1], [i, 1]]:
 			var t: float = q[0] / 5.0
 			st.set_uv(Vector2(q[1] * 0.5 + 0.5, t))
-			st.add_vertex(Vector3(q[1] * (0.55 + t * 1.15), 0, t * 5.2))
+			st.add_vertex(Vector3(q[1] * (0.55 + t * 1.15), 0, t * 4.4))
 	beams.transform_format = MultiMesh.TRANSFORM_3D
 	beams.mesh = st.commit()
 	beams.instance_count = cars.size()
@@ -666,7 +666,7 @@ func send(c: Car, segs: Array[Way], d: float, stop: float) -> void:
 	for s in segs: c.total += s.length
 	segs[0].cars.append(c)
 	c.told = true                 # goes on from where it is now
-	c.msg = Glide.say(c.mesh.position, c.mesh.position, c.ry, c.ry, now, 1, 1, 0, c.own)
+	c.msg = Glide.say(c.mesh.position, c.mesh.position, c.ry, c.ry, now, Glide.SCALE, Glide.SCALE, 0, c.own)
 
 func room_ahead(c: Car, m: float) -> bool:
 	for o in c.segs[c.si].cars:
@@ -1692,16 +1692,17 @@ func _show(c: Car, t: float, dt: float) -> void:
 	if c.pos == Vector2.INF: return
 	var to := Vector3(c.pos.x, 0.125, c.pos.y)
 	var x := c.msg
-	var news := not c.told or x.basis.y != to or not is_equal_approx(x.origin.y, c.room)
+	var size := c.room * Glide.SCALE
+	var news := not c.told or x.basis.y != to or not is_equal_approx(x.origin.y, size)
 	var seen := Glide.sees(to)
 	if smart and seen: news = _signs(c, x, t) or news
 	if news:
 		var sec := clampf(dt, TURN, 0.35) * 1.2      # a little longer than it takes, so that no car ever stops in between
-		if not c.told: c.msg = Glide.say(to, to, c.ry, c.ry, t, c.room, c.room, sec, c.own)
+		if not c.told: c.msg = Glide.say(to, to, c.ry, c.ry, t, size, size, sec, c.own)
 		else:
 			var u := Glide.part(x, t)
 			var yaw := lerpf(x.basis.z.x, x.basis.z.y, u)
-			c.msg = Glide.say(x.basis.x.lerp(x.basis.y, u), to, yaw, yaw + angle_difference(yaw, c.ry), t, lerpf(x.origin.x, x.origin.y, u), c.room, sec, c.own)
+			c.msg = Glide.say(x.basis.x.lerp(x.basis.y, u), to, yaw, yaw + angle_difference(yaw, c.ry), t, lerpf(x.origin.x, x.origin.y, u), size, sec, c.own)
 		c.told = true
 	if c.racers:
 		if seen and (news or not c.racers.visible): c.racers.place(c, self, c.v * dt, t, clampf(dt, TURN, 0.35) * 1.2)
@@ -1718,7 +1719,7 @@ func _show(c: Car, t: float, dt: float) -> void:
 		var front := c.size if c.mesh else c.half
 		var m := c.msg
 		m.origin.x = front - 0.1
-		m.origin.y = 0.55 if front < 0.8 or c.racers else 1.0
+		m.origin.y = 0.42 if front < 0.6 or c.racers else 0.76
 		lamps.put(c, m)
 
 ## Indicators, brake lights and the front wheels, all in the one number that the shader reads (TINTED in lowpoly.gdshaderinc).
@@ -1728,7 +1729,7 @@ func _signs(c: Car, x: Transform3D, t: float) -> bool:
 	if c.lamp.size() or c.racers: return false
 	var wheel := c.steer
 	if c.v > 0.05:
-		var axle := maxf(1.0, c.half * 0.7)
+		var axle := maxf(0.7, c.half * 0.7)
 		var f := ahead(c, axle + 0.35) - ahead(c, axle)      # that way the lane goes under the front axle
 		if f.length_squared() > 1e-6: wheel = clampi(roundi(angle_difference(c.ry, atan2(f.x, f.y)) * 1.5 / 0.09), -7, 7)
 	var code := 1 + c.side * 450 + (225 if c.brakes else 0) + ((c.steer if c.told else wheel) + 7) * 15 + wheel + 7
@@ -1961,7 +1962,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 			return
 	if c.v == 0 and c.still > 0.5 and c.gone == 0 and c.shown >= 1 and c.told: return   # stands where it stood
 	# both axles follow the lane, so a long bus swings round a bend instead of spinning on the spot
-	var axle := maxf(1.0, c.half * 0.7)
+	var axle := maxf(0.7, c.half * 0.7)
 	var front := ahead(c, axle)
 	var back := behind(c, axle)
 	c.pos = (front + back) / 2

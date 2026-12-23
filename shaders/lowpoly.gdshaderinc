@@ -21,7 +21,9 @@ global uniform vec3 g_season;                    // how much of winter (snow), a
 uniform vec4 flood = vec4(0.0, 0.0, 0.0, 1.0);   // floodlight colour, and how high it reaches
 uniform float shade = 1.0;                        // 0 = shadows of others do not fall on it
 uniform float shine = 0.0;                        // a band of gold runs over it: the famous guest
+#include "res://shaders/ground.gdshaderinc"
 varying vec3 at;
+varying float over_ground;                             // how high over the ground
 varying float glow;
 varying flat float lamp_on;   // is this window lit?
 varying flat float lamp_hue;  // which light: 0..0.8 from orange to warm white, above that a television
@@ -148,11 +150,11 @@ vec3 in_season(vec3 c, vec3 s0, vec3 wn) {
 		c = mix(c, h < 0.42 ? vec3(0.90, 0.45, 0.58) : c * vec3(1.25, 1.25, 0.9), leaf * g_season.z);
 		c = mix(c, c * vec3(1.12, 1.14, 0.8), green * (1.0 - leafy) * g_season.z);
 		// snow lies on whatever faces the sky; the wheels keep the streets half clear
-		float road = step(at.y, 0.3) * step(s.r, s.b - 0.02) * step(s.r, 0.66), drift = 0.5 + 0.25 * sin(at.x * 0.9 + sin(at.z * 0.7) * 1.6) + 0.25 * sin(at.z * 1.1 + at.x * 0.35);
+		float road = step(over_ground, 0.3) * step(s.r, s.b - 0.02) * step(s.r, 0.66), drift = 0.5 + 0.25 * sin(at.x * 0.9 + sin(at.z * 0.7) * 1.6) + 0.25 * sin(at.z * 1.1 + at.x * 0.35);
 		float cover = smoothstep(0.2, 0.5, wn.y) * mix(0.93, 0.22 + 0.34 * drift, road) * smoothstep(drift * 0.7, drift * 0.7 + 0.3, g_season.x);
 		c = mix(c, vec3(0.80, 0.87, 0.97), max(cover, green * 0.35 * g_season.x));
 	}
-	if (g_wet > 0.0 && wn.y > 0.5 && wet < 0.5) c = mix(c, c * vec3(0.62, 0.66, 0.72), g_wet * (at.y < 0.4 ? 1.0 : 0.5));      // wet stone is darker
+	if (g_wet > 0.0 && wn.y > 0.5 && wet < 0.5) c = mix(c, c * vec3(0.62, 0.66, 0.72), g_wet * (over_ground < 0.4 ? 1.0 : 0.5));      // wet stone is darker
 	return c;
 }
 #endif
@@ -279,7 +281,7 @@ void vertex() {
 	vec3 here = mix(MODEL_MATRIX[0].xyz, MODEL_MATRIX[1].xyz, way);
 	mat3 turn = mat3(vec3(cos(yaw), 0.0, -sin(yaw)), vec3(0.0, 1.0, 0.0), vec3(sin(yaw), 0.0, cos(yaw)));
 #ifdef PERSON
-	float gait = g_time * (8.8 + 3.8 * own) + own * 40.0, walks = smoothstep(0.2, 1.1, pace), swing = sin(gait) * walks;     // small steps for who hardly moves
+	float gait = g_time * (10.6 + 4.4 * own) + own * 40.0, walks = smoothstep(0.2, 1.1, pace), swing = sin(gait) * walks;     // small steps for who hardly moves
 #endif
 #endif
 #ifdef FX
@@ -492,7 +494,7 @@ void vertex() {
 		if (part == 7) { VERTEX.xz *= mix(0.12, 1.0, wide); VERTEX.y = mix(1.56 - (1.56 - y) * 2.6, y, wide); }
 		VERTEX = (VERTEX - vec3(0.0, 0.3, 0.0)) * min(1.0, opens * 4.0) + vec3(0.0, 0.3, 0.0) + vec3(-0.2, -0.1 + 0.09 * own, 0.2);
 		VERTEX.xz += vec2(0.1, -0.13) * max(0.0, VERTEX.y - 0.3);      // held over the head, not beside it
-		here.y += (0.42 + abs(cos(g_time * (8.8 + 3.8 * own) + own * 40.0)) * 0.07 * smoothstep(0.2, 1.1, pace)) * size;
+		here.y += (0.42 + abs(cos(g_time * (10.6 + 4.4 * own) + own * 40.0)) * 0.07 * smoothstep(0.2, 1.1, pace)) * size;
 		pace = 0.0;
 	}
 	if (flies) here.y += (1.6 + 0.3 * length(MODEL_MATRIX[1].xz - MODEL_MATRIX[0].xz)) * 4.0 * way * (1.0 - way);
@@ -510,6 +512,23 @@ void vertex() {
 #endif
 #else
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#endif
+	// up the hills with it: people stand straight, cars lean with the road
+	over_ground = at.y;
+#if defined(GLIDE) || defined(FX)
+	vec3 rise = ground_at(here.xz);
+#ifdef TINTED
+	rise.r += dot(rise.gb, at.xz - here.xz);
+#endif
+	at.y += rise.r;
+#elif !defined(WATER)
+#ifdef TINTED
+	vec3 rise = ground_at(over_ground < 0.35 ? at.xz : MODEL_MATRIX[3].xz);      // houses stand upright, only their feet follow the ground
+#else
+	vec3 rise = ground_at(at.xz);
+#endif
+	at.y += rise.r;
+	VERTEX.y += rise.r / max(MODEL_MATRIX[1].y, 0.01);
 #endif
 #ifndef DEPTH
 	paint = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb)) * tint;
@@ -537,6 +556,9 @@ void vertex() {
 		vec3 wn = normalize(mat3(cross(m[1], m[2]), cross(m[2], m[0]), cross(m[0], m[1])) * NORMAL);
 #endif
 		if (dot(wn, CAMERA_POSITION_WORLD - at) < 0.0) wn = -wn;
+#if !defined(GLIDE) && !defined(FX) && !defined(WATER)
+		if (over_ground < 0.35 && wn.y > 0.95) wn = normalize(vec3(-1.8 * rise.g, 1.0, -1.8 * rise.b));      // a little steeper than it is, so that the hills can be seen
+#endif
 		bool green = COLOR.g > COLOR.r * 1.15 && COLOR.g > COLOR.b, plain = COLOR.a < 0.25 && !(wn.y > 0.85 && green);
 #ifdef TREE
 		plain = plain && !green;   // lighter towards the top
@@ -547,7 +569,7 @@ void vertex() {
 #ifndef ONLY_READY
 		plain = plain && (UV.y >= 0.0 || UV.y < -1.001);                                             // glass mirrors the sky
 #endif
-		plain = plain && !(g_season.x > 0.0 && wn.y > 0.2 && (g_season.x < 1.0 || at.y < 0.35));   // snow lies unevenly
+		plain = plain && !(g_season.x > 0.0 && wn.y > 0.2 && (g_season.x < 1.0 || over_ground < 0.35));   // snow lies unevenly
 		vec3 f = sky_light(wn) + glow_now(UV.y, g_night), dim = encode(f), c = plain ? in_season(paint, COLOR.rgb, wn) : vec3(0.0);
 		vec3 a = vec3(0.0), b = a, d = a, seen = plain ? encode(c) * dim : 0.5 * dim;
 		float facing = dot(wn, g_sun);
@@ -639,7 +661,7 @@ float hollow(vec3 wn) {
 	vec4 t = texture(g_hollow, q);
 	float over = at.y - t.g * 64.0;
 	vec2 inside = step(abs(q - 0.5), vec2(0.5)) * step(0.00001, g_hollow_box.z);
-	float open_ = over > 0.0 ? mix(t.r, 1.0, smoothstep(0.3, 6.0, over)) : mix(t.r, min(t.r, 0.68), smoothstep(0.6, 1.8, -over));      // lower than that: something is above it
+	float open_ = over > 0.0 ? mix(t.r, 1.0, smoothstep(0.3, 6.0, over)) : mix(t.r, min(t.r, 0.68), smoothstep(0.6, 1.8, -over));      // lower than that: something is over_ground it
 	return mix(1.0, open_, inside.x * inside.y);
 }
 #endif
@@ -718,11 +740,11 @@ void fragment() {
 	if (l_plain < 0.5) { c = encode(in_season(pow(c, vec3(2.2)), COLOR.rgb, wn)); seen = c * dim; }
 #endif
 #ifdef NIGHT
-	vec3 lamp = texture(g_lamps, (at.xz - g_box.xy) * g_box.zw).rgb * (1.0 - smoothstep(2.6, 8.5, at.y)) * (0.8 + 0.2 * wn.y) * (1.0 + 0.2 * dot(wn.xz, BRIGHT));
+	vec3 lamp = texture(g_lamps, (at.xz - g_box.xy) * g_box.zw).rgb * (1.0 - smoothstep(2.6, 8.5, over_ground)) * (0.8 + 0.2 * wn.y) * (1.0 + 0.2 * dot(wn.xz, BRIGHT));
 #ifdef HOLLOW
 	lamp *= shady;
 #endif
-	vec3 wash = flood.rgb * (0.22 + 0.9 * exp(-max(0.0, at.y) / flood.w)) * (0.8 + 0.28 * dot(wn, vec3(-0.6, 0.0, 0.8)) - 0.4 * max(0.0, wn.y));
+	vec3 wash = flood.rgb * (0.22 + 0.9 * exp(-max(0.0, over_ground) / flood.w)) * (0.8 + 0.28 * dot(wn, vec3(-0.6, 0.0, 0.8)) - 0.4 * max(0.0, wn.y));
 	vec3 all = dim * dim * (0.62 + dim * (0.55 - 0.17 * dim)) + (lamp + max(vec3(0.0), wash)) * g_night, root = sqrt(all);   // roots are much faster than pow(), and never more than a shade off
 	seen = c * (0.9339 * root + 0.1057 * sqrt(root) - 0.0392 * all);
 	if (lamp_on > 0.5 && glow < 0.0 && glow > -1.0005) seen += encode(room() * lit);
@@ -834,8 +856,8 @@ void fragment() {
 		add += vec3(0.22, 0.05, 0.0) * k;
 	}
 	if (g_night > 0.0) {
-		vec3 lamp = texture(g_lamps, (at.xz - g_box.xy) * g_box.zw).rgb * (1.0 - smoothstep(2.6, 8.5, at.y));
-		vec3 wash = flood.rgb * (0.22 + 0.9 * exp(-max(0.0, at.y) / flood.w)) * (0.8 + 0.28 * dot(wn, vec3(-0.6, 0.0, 0.8)) - 0.4 * max(0.0, wn.y));
+		vec3 lamp = texture(g_lamps, (at.xz - g_box.xy) * g_box.zw).rgb * (1.0 - smoothstep(2.6, 8.5, over_ground));
+		vec3 wash = flood.rgb * (0.22 + 0.9 * exp(-max(0.0, over_ground) / flood.w)) * (0.8 + 0.28 * dot(wn, vec3(-0.6, 0.0, 0.8)) - 0.4 * max(0.0, wn.y));
 #ifdef HOLLOW
 		lamp *= shady;
 #endif

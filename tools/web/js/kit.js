@@ -306,6 +306,13 @@ class Kit {
       });
     }, s);
   }
+  /* a tree of a street: a clear trunk, so that people pass below, and a crown narrow enough for the houses behind */
+  plane(x, z, s = 1, y = 0.1, colors = [C.leaf, C.grassDark]) {
+    return this.at(x, y, z, this.rand() * 6, (k) => {
+      k.cyl(0, 0, 0, 0.09, 0.14, 1.9, 5, C.wood);
+      k.wave(0.03, () => { k.ball(0, 2.5, 0, 0.95, colors[0], { sy: 1.12 }); k.ball(0.42, 2.1, 0.2, 0.6, colors[1], { detail: 0 }); k.ball(-0.36, 2.95, -0.22, 0.62, colors[0], { detail: 0 }); });
+    }, s);
+  }
   bush(x, z, s = 1, y = 0.02, color) {
     return this.wave(0.015, (k) => { k.ball(x, y + 0.3 * s, z, 0.55 * s, color || C.grassDark, { sy: 0.8, ry: k.rand() * 6 }); k.ball(x + 0.45 * s, y + 0.22 * s, z + 0.1, 0.38 * s, C.leaf, { sy: 0.8 }); });
   }

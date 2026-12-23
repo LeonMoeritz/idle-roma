@@ -84,7 +84,7 @@ func ground(p: Vector2) -> Vector3:
 	var o := eye.project_ray_origin(p)
 	var d := eye.project_ray_normal(p)
 	d.y = minf(d.y, -0.05)
-	return o + d * ((1.0 - o.y) / d.y)
+	return Ground.hit(o, d)
 
 ## The spot under a comes to lie under b.
 func pan_from(a: Vector2, b: Vector2) -> void:
@@ -127,7 +127,7 @@ func place(dt: float) -> void:
 		while want < 1.36 and _blocked(want): want += 0.04
 	tilt = want if absf(want - tilt) < 0.0002 else tilt + (want - tilt) * (1 - exp(-dt * (9 if want > tilt else 3)))
 	var out := Vector3(sin(now.az), 0, cos(now.az))
-	var mid: Vector3 = Vector3(now.x, 0, now.z) + out * now.lift * now.dist
+	var mid: Vector3 = Vector3(now.x, Ground.at(now.x, now.z) if not main.globe.on else 0.0, now.z) + out * now.lift * now.dist
 	eye.look_at_from_position(mid + out * cos(tilt) * now.dist + Vector3.UP * sin(tilt) * now.dist, mid + Vector3.UP)
 	# Depth has limited precision: start it as far out as the zoom allows, or distant surfaces flicker into each other.
 	eye.near = now.dist * lerpf(0.14, 0.2, smoothstep(40, 90, now.dist))

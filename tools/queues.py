@@ -11,8 +11,9 @@
 import json, math, sys
 import numpy as np
 
-STEP, FIRST, MORE, LEVELS = 0.74, 6, 2, 6      # metres between two people; people in line at level 0; more with each level
+STEP, FIRST, MORE, LEVELS = 0.56, 6, 2, 6      # metres between two people; people in line at level 0; more with each level
 MOST = FIRST + MORE * (LEVELS - 1)
+SMALL = 0.74     # desks, ropes and signs are drawn for people of the old size: so much smaller they fit those of today (Glide.SCALE)
 
 # shape: snake = to and fro between ropes, along = beside the fence, out = straight towards the street, wrap = round the flower bed; then what stands beside it, its colours, and who sells the tickets
 STYLE = {
@@ -151,6 +152,13 @@ def beside(k, kind, cols, P):
             for j in range(int(l / 0.22) + 1): q = j / max(1, int(l / 0.22)); k.post(A[0] + (B[0] - A[0]) * q, A[1] + (B[1] - A[1]) * q, 0.022, G + 0.14, G + 0.86, a if j % 4 == 0 else b, None, 4)
             for q in (A, B): k.post(q[0], q[1], 0.035, G, G + 0.9, a, None, 4)
 
+def small(k, draw, at=None, to=(0, 1)):
+    """Draws something so much smaller: at a place of its own, or, for what stands along a line, only lower"""
+    q = Kit(); draw(At(q, (0, 0), (0, 1)) if at else q); r = (to[1], -to[0])
+    for x, y, z, *rest in q.v:
+        if at: x, z = at[0] + (r[0] * x + to[0] * z) * SMALL, at[1] + (r[1] * x + to[1] * z) * SMALL
+        k.v.append((x, G + (y - G) * SMALL, z, *rest))
+
 def cut(P, s0, s1):
     """The part of a line of points between two distances from its start"""
     out, s = [], 0.0
@@ -176,7 +184,7 @@ def shift(P, d):
         q = n[0] if len(n) == 1 else (n[0][0] + n[1][0], n[0][1] + n[1][1]); f = 1 if len(n) == 1 else 1 / max(0.3, (q[0] ** 2 + q[1] ** 2) / 2)
         out.append((p[0] + q[0] * d * f, p[1] + q[1] * d * f))
     return out
-def posts(P, gap=1.35):
+def posts(P, gap=1.1):
     """Corners, and posts in between not too far apart"""
     out = [P[0]]
     for a, b in zip(P, P[1:]):
@@ -224,14 +232,14 @@ def build(city):
         if id in OPEN:
             q['slots'] = []; q['tail'] = next(p for o in (1.6, 2.0, 2.4, 1.2, 0.8, 2.8) if at(ok, p := P2(0, o)) in (1, 2)); q['post'] = next(p for a, o in ((1.9, 1), (-1.9, 1), (2.4, 1.2), (-2.4, 1.2), (1.5, 2), (-1.5, 2)) if at(ok, p := P2(a, o)) in (1, 2)); continue
         shape, kind, cols, booth, col = STYLE[id]; best = None
-        fold = lambda side, o0, lanes, L: [(0, 0.45), (0, o0)] + [q for n in range(lanes) for q in [(side * L if n % 2 == 0 else 0, o0 + n * 1.04), (side * L if n % 2 == 0 else 0, o0 + (n + 1) * 1.04)][:2 if n < lanes - 1 else 1]]
-        snakes = lambda sd: [(0, fold(sd, o, n, l)) for o in (0.95, 1.15, 1.4) for n in (3, 4, 2) for l in (4.4, 3.8, 3.2, 5.0, 2.7)]
+        fold = lambda side, o0, lanes, L: [(0, 0.4), (0, o0)] + [q for n in range(lanes) for q in [(side * L if n % 2 == 0 else 0, o0 + n * 0.8), (side * L if n % 2 == 0 else 0, o0 + (n + 1) * 0.8)][:2 if n < lanes - 1 else 1]]
+        snakes = lambda sd: [(0, fold(sd, o, n, l)) for o in (0.8, 1.0, 1.25) for n in (3, 4, 2) for l in (3.4, 2.9, 2.5, 3.9, 2.1)]
         shapes = []
         for side in (away, -away):
             if shape == 'snake': new = snakes(side)
-            elif shape == 'along': new = [(8, fold(side, o, n, l)) for o in (0.95, 1.15, 1.4) for n in (1, 2) for l in (11.5, 10, 8.5, 7, 6, 5, 4.2)]
-            elif shape == 'out': new = [(8, [(0, 0.45), (0, o), (d * 11, o + t)]) for o in (4.6, 4.2, 3.8, 3.4, 3.0, 2.6) for d in (side,) for t in (0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4)]
-            else: new = [(8, [(0, 0.45), (0, o), (side * a, o), (side * a, e), (side * 12, e + t)]) for o in (0.95, 1.3) for a in (3.6, 3.0, 2.4) for e in (4.4, 4.0, 3.6, 3.2) for t in (0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4)]
+            elif shape == 'along': new = [(8, fold(side, o, n, l)) for o in (0.8, 1.0, 1.25) for n in (1, 2) for l in (8.8, 7.6, 6.5, 5.5, 4.6, 4, 3.4)]
+            elif shape == 'out': new = [(8, [(0, 0.45), (0, o), (d * 8.5, o + t)]) for o in (4.6, 4.2, 3.8, 3.4, 3.0, 2.6) for d in (side,) for t in (0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4)]
+            else: new = [(8, [(0, 0.45), (0, o), (side * a, o), (side * a, e), (side * 9.5, e + t)]) for o in (0.95, 1.3) for a in (3.6, 3.0, 2.4) for e in (4.4, 4.0, 3.6, 3.2) for t in (0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4)]
             shapes += [(bonus - (0 if side == away else 4), P) for bonus, P in new + ([] if shape == 'snake' else [(-9, P) for _, P in snakes(side)])]
         for bonus, P in shapes:
             P = [P2(*p) for p in P]; T = length(P); most = min(MOST, int((T - 0.15) / STEP))
@@ -241,11 +249,11 @@ def build(city):
             while s < T and at(ok, cut(P, max(0, s - 0.01), s + 0.01)[0]) in (1, 2): s += 0.12
             most = min(most, int((s - 0.15) / STEP))
             if most < 8 or best and most * 10 + bonus <= best[0]: continue
-            Q = cut(P, 0, 0.15 + (most - 1) * STEP); m = ok > 0; box, near_ = near(Q, 0.66); m = m.copy(); m[box] &= ~near_
-            if math.dist(E, min(Q, key=lambda p: math.dist(p, E))) < 1.6: continue
+            Q = cut(P, 0, 0.15 + (most - 1) * STEP); m = ok > 0; box, near_ = near(Q, 0.52); m = m.copy(); m[box] &= ~near_
+            if math.dist(E, min(Q, key=lambda p: math.dist(p, E))) < 1.35: continue
             # people join from any side that is still free
             end, prev = Q[-1], Q[-2]; f = math.atan2(end[1] - prev[1], end[0] - prev[0])
-            tails = [t for d in (0, 0.6, -0.6, 1.2, -1.2, 1.6, -1.6) for r in (0.95, 1.2) if at(m, t := (end[0] + math.cos(f + d) * r, end[1] + math.sin(f + d) * r)) and at(ok, t) != 3]
+            tails = [t for d in (0, 0.6, -0.6, 1.2, -1.2, 1.6, -1.6) for r in (0.75, 0.95) if at(m, t := (end[0] + math.cos(f + d) * r, end[1] + math.sin(f + d) * r)) and at(ok, t) != 3]
             tail = next((t for t in tails if local(m, t, E)), None)
             if not tail: continue
             score = most * 10 + bonus
@@ -255,28 +263,28 @@ def build(city):
         if not best: raise SystemExit(f'{city} {id}: no room for a line')
         _, side, Q, tail, most = best
         q['slots'] = [[round(v, 2) for v in cut(Q, max(0, 0.15 + i * STEP - 0.001), 0.15 + i * STEP + 0.001)[0]] for i in range(most)]; q['tail'] = [round(v, 2) for v in tail]
-        box, m = near(Q, 0.66); ok[box][m] = 0
+        box, m = near(Q, 0.52); ok[box][m] = 0
         # the ticket desk stands beside the head of the line, the guide on the free side of it
-        spot = next((p for a, o in ((-1.75, 0.75), (-1.75, 1.2), (-2.1, 0.9), (-1.6, 1.8), (1.75, 0.2), (-1.5, 2.4)) if (p := P2(side * a, o)) and at(ok, p) and math.dist(p, E) > 1.7 and all(math.dist(p, t) > 1.25 for t in Q) and math.dist(p, tail) > 1.3), None)
+        spot = next((p for a, o in ((-1.75, 0.75), (-1.75, 1.2), (-2.1, 0.9), (-1.6, 1.8), (1.75, 0.2), (-1.5, 2.4)) if (p := P2(side * a, o)) and at(ok, p) and math.dist(p, E) > 1.7 and all(math.dist(p, t) > 1.0 for t in Q) and math.dist(p, tail) > 1.3), None)
         turn = None
         if spot:
-            f = (h[0] + u[0] * 0.5 - spot[0], h[1] + u[1] * 0.5 - spot[1]); l = math.hypot(*f); turn = (f[0] / l * 0.6 + u[0] * 0.8, f[1] / l * 0.6 + u[1] * 0.8); l = math.hypot(*turn); turn = (turn[0] / l, turn[1] / l); box, m = near([spot], 0.95); keep = ok[box].copy(); ok[box][m] = 0
+            f = (h[0] + u[0] * 0.5 - spot[0], h[1] + u[1] * 0.5 - spot[1]); l = math.hypot(*f); turn = (f[0] / l * 0.6 + u[0] * 0.8, f[1] / l * 0.6 + u[1] * 0.8); l = math.hypot(*turn); turn = (turn[0] / l, turn[1] / l); box, m = near([spot], 0.72); keep = ok[box].copy(); ok[box][m] = 0
             if not local(ok > 0, tail, E): ok[box] = keep; spot = None
         post = next((p for a, o in ((-1.0, 1.9), (-1.2, 2.2), (-1.8, 2.3), (-2.6, 1.0), (-2.9, 1.6), (-0.9, 1.3), (1.2, 0.4), (-3.2, 0.9)) if at(ok, p := P2(side * a, o)) and math.dist(p, E) > 1.1 and math.dist(p, tail) > 0.8), P2(-side * 0.85, 0.9)); q['post'] = [round(v, 2) for v in post]
         for level in range(LEVELS):
             k = Kit(); n = min(most, FIRST + MORE * level); done = []
-            if spot: desk(At(k, spot, turn), booth, col)
+            if spot: small(k, lambda a: desk(a, booth, col), spot, turn)
             if kind:
                 T = 0.15 + (n - 1) * STEP + 0.35; line = cut(Q, 0, T) if T < length(Q) else Q
                 for side_ in (-1, 1):
-                    R = posts(shift(line, 0.52 * side_)); R = [p for i, p in enumerate(R) if i == 0 or math.dist(p, R[i - 1]) > 0.25]; part = []
+                    R = posts(shift(line, 0.4 * side_)); R = [p for i, p in enumerate(R) if i == 0 or math.dist(p, R[i - 1]) > 0.25]; part = []
                     # not across the way in, not through the line itself, no rope twice
-                    free = lambda p: math.dist(p, h) > 1.05 and min(math.dist(p, c) for c in dense) > 0.42
+                    free = lambda p: math.dist(p, h) > 0.85 and min(math.dist(p, c) for c in dense) > 0.32
                     dense = [cut(line, max(0, s - 0.001), s + 0.001)[0] for s in np.arange(0, length(line), 0.15)]
                     for a, b in zip(R, R[1:]):
                         mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); good = free(a) and free(b) and free(mid) and not any(math.dist(mid, c) < 0.3 for c in done)
                         if good: done.append(mid); part = part or [a]; part.append(b)
-                        if (not good or b is R[-1]) and len(part) > 1: beside(k, kind, cols, part)
+                        if (not good or b is R[-1]) and len(part) > 1: small(k, lambda q: beside(q, kind, cols, part))
                         if not good: part = []
             if not k.v: k.hull([[(h[0], -2, h[1]), (h[0] + 0.01, -2, h[1]), (h[0], -2, h[1] + 0.01)]], WHITE)
             k.save(f'tools/raw/{city}/{id}_line{level}.bin')
@@ -354,11 +362,11 @@ def extra(city):
             while i < len(way) - 1: i = next((n for n in range(len(way) - 1, i, -1) if clear(way[i], way[n])), i + 1); out.append(way[i])
             q['fast'] = [round(v, 2) for p in out for v in p]; near = np.array(list(map(tuple, near)) + [(p[0], p[1]) for p in way])
         # the second desk: as near to the first two in line as there is room
-        spot = near_by(two, 6.5, 0.6, 0.95) or near_by(two, 7.5, 0.55, 0.75)
-        if spot: k = Kit(); desk(At(k, spot, turn(spot, two)), booth, col); k.save(f'tools/raw/{city}/{id}_desk.bin'); take(spot, 0.6)
+        spot = near_by(two, 6.5, 0.46, 0.75) or near_by(two, 7.5, 0.44, 0.6)
+        if spot: k = Kit(); small(k, lambda a: desk(a, booth, col), spot, turn(spot, two)); k.save(f'tools/raw/{city}/{id}_desk.bin'); take(spot, 0.46)
         if 'fast' in q:                # and its sign, where they go in or where they leave the line
-            sign = near_by(E, 5, 0.4, 0.75) or near_by(q['tail'], 5, 0.4, 0.75) or near_by(E, 6, 0.35, 0.55)
-            if sign: k = Kit(); fast_sign(At(k, sign, u), col, cols); k.save(f'tools/raw/{city}/{id}_fast.bin'); take(sign, 0.4)
+            sign = near_by(E, 5, 0.32, 0.6) or near_by(q['tail'], 5, 0.32, 0.6) or near_by(E, 6, 0.28, 0.45)
+            if sign: k = Kit(); small(k, lambda a: fast_sign(a, col, cols), sign, u); k.save(f'tools/raw/{city}/{id}_fast.bin'); take(sign, 0.32)
         said.append(f"{id}{'' if spot else ' NO DESK'}{'' if 'fast' in q else ' NO WAY'}{'' if sign else ' NO SIGN'}")
     raw[:W * H] = ok.ravel(); raw.tofile(f'data/{city}_walk.bin')
     open(f'data/{city}.json', 'w', encoding='utf-8', newline='').write(json.dumps(D, ensure_ascii=False, separators=(',', ':')))
