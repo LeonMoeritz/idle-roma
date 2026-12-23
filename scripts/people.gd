@@ -125,6 +125,7 @@ func setup() -> void:
 		if Game.data.has("life"):
 			life = Life.new(self)
 			bands = Bands.new(self)
+			scenes = Scenes.new(self, life)
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
@@ -580,6 +581,7 @@ func _send_local(part := 0.0) -> void:
 	put_at(p, xyz(w[0]))
 	go(p, w, 0)
 	_skip_ahead(p, part)
+	if scenes: scenes.adopt(p)
 	if bands and part == 0: bands.file_out(p, str(w[0]))
 	if not bands or randf() > (0.55 if stroll else 0.03 if into else 0.22): return
 	var b := Bands.Band.new()              # those who belong together: a couple, or parents and children
@@ -741,6 +743,7 @@ func _crossing_ahead(p: Person, tgt: Vector4, dx: float, dz: float, d: float, m:
 var crowd: Crowd                                                # only in the test city
 var life: Life                                                  # and that
 var bands: Bands
+var scenes: Scenes
 const OUTSIDE := ["walk", "leave", "to_stop", "errand", "to_break", "meet"]       # on the way through the streets, not on the grounds of a sight
 
 const TURN := 0.1            # seconds from one turn of a person to the next; the graphics card fills in the way between
@@ -758,6 +761,7 @@ func update(t: float, dt: float) -> void:
 	if life:
 		life.update(dt)
 		bands.update(dt)
+		scenes.update(t, dt)
 	local_in -= dt
 	if local_in <= 0:
 		local_in = 0.4
@@ -944,7 +948,7 @@ func _think(p: Person, t: float, dt: float) -> void:
 			p.moving = false
 			p.cheer -= dt
 			p.hop = maxf(0, sin(t * 7 + p.i) * (0.22 if p.cheer > 0 else 0.0))
-		"guide", "gone": pass
+		"guide", "gone", "plays", "sells": pass
 		"wait":
 			p.moving = false
 			p.t -= dt
@@ -1009,7 +1013,7 @@ func _show(p: Person, t: float, dt: float) -> void:
 	var looks_new := false
 	if crowd:        # those who wait look around, shift their weight, check the time ... (PERSON in lowpoly.gdshaderinc)
 		var idle_ := 1.0 if not p.moving and (p.end or p.asks or p.state == "wait" or p.state == "queue" or p.state == "meet" or p.hold) else 0.0
-		if p.rest and p.rest.stage == 1: idle_ = p.looks.r
+		if p.rest and p.rest.stage == 1 or p.state == "plays" or p.state == "sells": idle_ = p.looks.r
 		elif p.rest and p.rest.cart and p.state == "break" and not p.moving: idle_ = Life.REACH_OUT if p.rest.cart.sold >= Life.SELL and p.rest.cart.who[0] == p else 1.0
 		looks_new = p.restyle or p.looks.r != idle_
 		p.looks.r = idle_
@@ -1112,4 +1116,5 @@ func clear_all() -> void:
 	if buses: buses.reset()
 	while not list.is_empty(): drop(list[0])
 	for id in places: places[id].guide = null
+	if scenes: scenes.clear()
 	populate()

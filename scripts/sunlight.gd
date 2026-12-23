@@ -43,6 +43,7 @@ var twins := {}              # what throws a shadow -> its double, seen by the s
 var flat := ShaderMaterial.new()
 var flat_person := ShaderMaterial.new()
 var flat_car := ShaderMaterial.new()
+var flat_pet := ShaderMaterial.new()
 
 static func _static_init() -> void: used = RenderingServer.get_current_rendering_method() == "gl_compatibility"
 
@@ -57,6 +58,7 @@ func setup(light: DirectionalLight3D, camera: Camera3D) -> void:
 	eye.cull_mask &= ~(STILL | MOVES)
 	flat.shader = preload("res://shaders/depth.gdshader")
 	flat_person.shader = preload("res://shaders/depth_person.gdshader")
+	flat_pet.shader = preload("res://shaders/depth_pet.gdshader")
 	flat_car.shader = preload("res://shaders/depth_car.gdshader")
 	for v: SubViewport in [still, moving]:
 		v.size = Vector2i(SIZE, SIZE)
@@ -108,7 +110,7 @@ func _sort(n: Node) -> void:
 	t.custom_aabb = n.custom_aabb
 	t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var shader: Shader = n.material_override.shader if n.material_override is ShaderMaterial else null
-	t.material_override = flat_person if shader == People.SHADER else flat_car if shader == Traffic.SHADER else flat
+	t.material_override = flat_person if shader == People.SHADER else flat_car if shader == Traffic.SHADER else flat_pet if shader == Scenes.SHADER else flat
 	t.layers = MOVES if n.has_meta("moves") else STILL
 	twins[n] = t
 	n.tree_exiting.connect(func(): twins.erase(n))

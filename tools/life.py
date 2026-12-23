@@ -7,6 +7,9 @@ Runs after tools/crossings.py and tools/routes.gd and writes "life" into data/<c
   calls    [[group, x, z, x, z, ...], ...]                      from the ways of others near a cafe to its table, for guests at noon
   carts    [[x, z, direction, [x, z, x, z, ...]], ...]          places in line, the first at the cart
   benches  [[x, z, direction], ...]                             to be built
+  stages   [[x, z, direction], ...]                             musicians; those who listen have seats of kind 5
+  stalls   [[x, z, direction, [x, z, x, z, ...]], ...]          market stalls and their lines
+  flocks   [[x, z], ...]                                        where pigeons look for crumbs
   meet     {sight: [x, z, x, z, ...]}                           where groups wait for each other at the way out
 Nothing stands in the way of anybody: benches lean on walls and spots for photos keep off the ways people walk.
 """
@@ -187,8 +190,8 @@ for x, z, a in CARTS[city]:
             for way in (front, r, -r, (front + r) / 1.414, (front - r) / 1.414):
                 line = [first]
                 while len(line) < 4 and walk(*(line[-1] + way * .72)) and ok[cell(*(line[-1] + way * .72))[::-1]] == 2: line.append(line[-1] + way * .72)
-                free = np.mean([min(1.2, ways.query(q)[0]) for q in line])
-                best.append((len(line) + free, line, side))
+                loose = np.mean([min(1.2, ways.query(q)[0]) for q in line])
+                best.append((len(line) + loose, line, side))
     if not best: print('no room at the cart', x, z); continue
     b = max(best, key=lambda q: q[0])
     carts.append([x, z, a if b[2] > 0 else a + math.pi, [float(v) for q in b[1] for v in q]])
@@ -213,9 +216,72 @@ for id, s in D['sites'].items():
         if len(mine) >= 10: break
     meet[id] = [v for q in mine for v in q]
     print(id, 'places to meet', len(mine))
+# ---- small scenes ----
+crossed = lambda x, z, more: any(math.hypot(x - q['x'], z - q['z']) < q['half'] + more for q in T['crossings'])
+meets = [(m[k], m[k + 1]) for m in meet.values() for k in range(0, len(m), 2)]
+def taken(x, z, r): return any(math.hypot(x - c[2], z - c[4]) < r for c in seats) or any(math.hypot(x - a, z - b) < r for a, b in lines_) or any(math.hypot(x - a, z - b) < r * .8 for a, b in meets)
+def free_line(a, b, r=.2):       # nothing stands between the two
+    n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / .1))
+    return all(room(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) >= r for k in range(n + 1))
+open_ = []                       # free places beside the ways of others, on the pavement or a square: metres to the next way, x, z, towards it
+for j in range(4, H - 4, 2):
+    for i in range(4, W - 4, 2):
+        x, z = X0 + (i + .5) * S, Z0 + (j + .5) * S
+        if off[j, i] > 3 or room(x, z) < .5: continue
+        w, k = ways.query((x, z)); q = walked[k]
+        if .8 < w < 6 and roads.query((x, z))[0] > 3.2 and free_line((x, z), q): open_.append((w, x, z, math.atan2(q[0] - x, q[1] - z)))
+busy = lambda x, z: len(ways.query_ball_point((x, z), 7))
+open_.sort(key=lambda q: -busy(q[1], q[2]))
+# musicians, and those who stop to listen in two half circles in front of them
+stages = []
+for w, x, z, a in open_:
+    if len(stages) >= 4 or any(math.hypot(x - q[0], z - q[1]) < 30 for q in stages) or not 1.6 < w < 5: continue
+    if keep.query((x, z))[0] < 2.2 or taken(x, z, 1.6) or crossed(x, z, 2.5): continue
+    best = []
+    for turn in (0, .5, -.5, 1, -1):
+        mine = []
+        for r, n in ((1.75, 5), (2.5, 6)):
+            for k in range(n):
+                b = a + turn + (k - (n - 1) / 2) * .8 / r; u, v = x + math.sin(b) * r, z + math.cos(b) * r
+                if room(u, v) < .3 or roads.query((u, v))[0] < 2.9 or ways.query((u, v))[0] < .3 or keep.query((u, v))[0] < 1.1 or taken(u, v, .8) or crossed(u, v, 1.2) or not free_line((x, z), (u, v)): continue
+                q = pavement(u, v)
+                if q and free_line(q, (u, v), .15): mine.append((u, v, *q))
+        if len(mine) > len(best): best = mine; way_ = a + turn
+    if len(best) < 6: continue
+    stages.append([x, z, way_])
+    for u, v, e, f in best: seats.append([5, len(stages) - 1, u, .12, v, math.atan2(x - u, z - v), e, f, u, v])
+print('musicians', len(stages), 'places to listen', sum(q[0] == 5 for q in seats))
+# market stalls: a table of 2.3 x 0.9 m with its back to a wall or a lawn, a line along its front
+stalls = []
+for j in range(4, H - 4):
+    for i in range(4, W - 4):
+        x, z = X0 + (i + .5) * S, Z0 + (j + .5) * S; w, q = ways.query((x, z))
+        if not 1.7 < w < 5 or room(x, z) < .5 or keep.query((x, z))[0] < 2.6 or crossed(x, z, 2.5) or roads.query((x, z))[0] < 3.6: continue
+        if any(math.hypot(x - q_[1], z - q_[2]) < 26 for q_ in stalls) or any(math.hypot(x - q_[0], z - q_[1]) < 5 for q_ in stages) or taken(x, z, 2.2): continue
+        a = math.atan2(walked[q][0] - x, walked[q][1] - z); fx, fz = math.sin(a), math.cos(a)
+        at = lambda r, f: (x + fz * r + fx * f, z - fx * r + fz * f)                  # so far to the right, so far to the front
+        if any(room(*at(r, f)) < .2 for r in (-1.3, -.65, 0, .65, 1.3) for f in (-1.1, -.5, 0, .6)): continue
+        if any(roads.query(at(r, f))[0] < 2.6 for r in (-1.3, 1.3) for f in (-1.1, .6)): continue
+        for side in (1, -1):
+            line = []
+            for k in range(4):
+                p = at(side * (-.7 + k * .78), 1.02)
+                if not walk(*p) or ways.query(p)[0] < .3 or keep.query(p)[0] < 1 or taken(*p, .8) or crossed(*p, 1.2) or k and not clear(line[-1], p): break
+                line.append(p)
+            if len(line) >= 3: break
+        if len(line) >= 3: stalls.append([busy(x, z), x, z, a, [float(v) for p in line for v in p]])
+stalls = [q[1:] for q in sorted(stalls, key=lambda q: -q[0])[:5]]
+print('market stalls', len(stalls))
+# pigeons
+flocks = []
+for w, x, z, a in open_:
+    if len(flocks) >= 14 or w < 1.5 or room(x, z) < 1.1 or keep.query((x, z))[0] < 2 or taken(x, z, 1.8) or crossed(x, z, 2): continue
+    if any(math.hypot(x - q[0], z - q[1]) < 11 for q in flocks) or any(math.hypot(x - q[0], z - q[1]) < 5 for q in stages + stalls): continue
+    flocks.append([x, z])
+print('places for pigeons', len(flocks))
 short = lambda v: round(v, 3) if isinstance(v, float) else v
 deep = lambda q: [deep(v) if isinstance(v, (list, tuple)) else short(float(v)) if isinstance(v, (float, np.floating)) else int(v) for v in q]
-T['life'] = {'seats': deep(seats), 'carts': deep(carts), 'benches': deep(benches), 'calls': deep(calls), 'meet': {k: deep(v) for k, v in meet.items()}}
+T['life'] = {'seats': deep(seats), 'carts': deep(carts), 'benches': deep(benches), 'calls': deep(calls), 'meet': {k: deep(v) for k, v in meet.items()}, 'stages': deep(stages), 'stalls': deep(stalls), 'flocks': deep(flocks)}
 json.dump(T, open(f'{ROOT}/{city}_test.json', 'w'), separators=(',', ':'))
 print(city, ': chairs', cafes * 3, 'benches', len(benches), 'of', len(cand), 'places; photos', sum(q[0] == 2 for q in seats), 'carts', len(carts), [len(c[3]) // 2 for c in carts])
 
@@ -224,9 +290,10 @@ if len(sys.argv) > 2:
     q = lambda x, z: ((x - X0) / S * K, (z - Z0) / S * K)
     for p in walked: a, b = q(*p); d.point((a, b), (90, 120, 220))
     for s in seats:
-        a, b = q(s[2], s[4]); c = [(220, 60, 60), (30, 140, 60), (200, 40, 200)][s[0]]; d.ellipse((a - 3, b - 3, a + 3, b + 3), c)
+        a, b = q(s[2], s[4]); c = [(220, 60, 60), (30, 140, 60), (200, 40, 200), 0, 0, (0, 120, 220)][s[0]]; d.ellipse((a - 3, b - 3, a + 3, b + 3), c)
         e, f = q(s[2] + math.sin(s[5]) * .8, s[4] + math.cos(s[5]) * .8); d.line((a, b, e, f), c)
     for c in carts:
         for k in range(0, len(c[3]), 2): a, b = q(c[3][k], c[3][k + 1]); d.ellipse((a - 3, b - 3, a + 3, b + 3), (240, 150, 0))
         a, b = q(c[0], c[1]); d.rectangle((a - 5, b - 5, a + 5, b + 5), (240, 110, 0))
+    for c, r in [(q, (0, 60, 200)) for q in stages] + [(q, (120, 60, 0)) for q in stalls] + [(q, (110, 110, 130)) for q in flocks]: a, b = q_ = q(c[0], c[1]); d.rectangle((a - 6, b - 6, a + 6, b + 6), r)
     im.save(sys.argv[2])

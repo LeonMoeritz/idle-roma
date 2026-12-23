@@ -356,10 +356,10 @@ void vertex() {
 #endif
 #endif
 #ifdef PERSON
-	// custom = 1 while they wait, 2 sits, 3 takes a photo, 4 poses for one, 5 sits down, 6 gets up, 7 lifts the camera, 8 lowers it, 9 reaches out, 10 and 11 the same in a chair, and back; skin + 6 hair + 60 shirt, pants + 12 hat + 96 pack, what they wear (1 long hair, 2 hat, 4 pack, 8 flag, 16 no shirt: a VIP in robes, 32 camera, 64 shopping bag, 128 ice cream, 256 cup)
+	// custom = 1 while they wait, 2 sits, 3 takes a photo, 4 poses for one, 5 sits down, 6 gets up, 7 lifts the camera, 8 lowers it, 9 reaches out, 10 and 11 the same in a chair, and back, 12 plays the guitar, 13 claps, 14 listens, 15 bends down with a coin; skin + 6 hair + 60 shirt, pants + 12 hat + 96 pack, what they wear (1 long hair, 2 hat, 4 pack, 8 flag, 16 no shirt: a VIP in robes, 32 camera, 64 shopping bag, 128 ice cream, 256 cup)
 	int part = int(UV2.x + 0.5), a = int(INSTANCE_CUSTOM.y + 0.5), b = int(INSTANCE_CUSTOM.z + 0.5), wear = int(INSTANCE_CUSTOM.w + 0.5);
 	bool show = true;
-	float sit = does_ == 2 || does_ > 9 ? 1.0 : does_ == 5 ? way : does_ == 6 ? 1.0 - way : 0.0, aim = does_ == 3 ? 1.0 : does_ == 7 ? way : does_ == 8 ? 1.0 - way : 0.0;
+	float sit = does_ == 2 || does_ == 10 || does_ == 11 ? 1.0 : does_ == 5 ? way : does_ == 6 ? 1.0 - way : 0.0, aim = does_ == 3 ? 1.0 : does_ == 7 ? way : does_ == 8 ? 1.0 - way : 0.0;
 	if (part < 2) {
 		float r = swing * (part == 0 ? 0.75 : -0.75), c = cos(r), s = sin(r);
 		VERTEX.yz = vec2(VERTEX.y * c - VERTEX.z * s, VERTEX.y * s + VERTEX.z * c);
@@ -376,6 +376,9 @@ void vertex() {
 		float sip = sits ? smoothstep(0.75, 0.85, fract(g_time * 0.11 + own * 7.0)) * (1.0 - smoothstep(0.93, 1.0, fract(g_time * 0.11 + own * 7.0))) : 1.0;
 		float r = 0.0, y = VERTEX.y - 0.4;
 		if (does_ == 5 || does_ == 6) r = 0.6 * sin(way * 3.14159);         // they feel for the seat behind them
+		else if (does_ == 12) { r = VERTEX.x < 0.0 ? -0.85 + 0.22 * sin(g_time * 11.0 + own * 9.0) : -1.25 - 0.12 * step(0.5, fract(g_time * 0.45 + own)); VERTEX.x -= VERTEX.x < 0.0 ? y * 0.35 : y * 0.1; }      // one hand on the strings, the other one on the neck
+		else if (does_ == 15) r = VERTEX.x > 0.0 ? -0.9 * sin(way * 3.14159) : 0.0;
+		else if (does_ == 13) { r = -1.4; VERTEX.x *= 1.0 + y * (0.55 + 0.45 * sin(g_time * 15.0 + own * 40.0)); }
 		else if (aim > 0.0) { r = -1.75 * aim; VERTEX.x *= 1.0 + y * 0.9 * aim; }
 		else if (VERTEX.x > 0.0) r = does_ == 9 ? -1.9 * way : does_ == 10 ? -1.25 * way : does_ == 11 ? -1.25 * (1.0 - way) : (wear & 384) > 0 ? mix(-1.25, -1.9, sip) : 0.0;
 		VERTEX.yz = vec2(0.4 + y * cos(r) - VERTEX.z * sin(r), y * sin(r) + VERTEX.z * cos(r));
@@ -420,12 +423,39 @@ void vertex() {
 		if (act == 3) sways = sin(f * 6.283) * 0.09 * much;
 		else if (act == 4) rises = (0.5 - 0.5 * cos(f * 25.13)) * 0.05 * much;
 	}
+	if (does_ == 12 || does_ == 14) sways = sin(g_time * 2.8 + (does_ == 14 ? own * 1.5 : 0.0)) * 0.06;     // in time with the music
 	if (part > 2 && part < 7) VERTEX += vec3(0.0, 0.47, 0.01);
-	if (part > 1 && (does_ == 5 || does_ == 6)) {      // down and up they lean forward
-		float r = 0.55 * sin(way * 3.14159);
+	if (part > 1 && (does_ == 5 || does_ == 6 || does_ == 15)) {      // down and up they lean forward
+		float r = (does_ == 15 ? 1.1 : 0.55) * sin(way * 3.14159);
 		VERTEX.yz = vec2(VERTEX.y * cos(r) - VERTEX.z * sin(r), VERTEX.y * sin(r) + VERTEX.z * cos(r));
 	}
 	if (!show) VERTEX = vec3(0.0);
+#endif
+#ifdef PET
+	// Dogs and pigeons (scripts/scenes.gd). UV2.x = 0 the coat, 1 and 2 two pairs of legs, 3 tail, 4 the face with its own colours, 5 wings, 6 the head of a dog; custom = colour, and 1 for a bird, 2 a dog that sits, 3 sits down, 4 gets up
+	int part = int(UV2.x + 0.5);
+	int does_ = int(INSTANCE_CUSTOM.w + 0.5);
+	bool bird = does_ == 1, flies = bird && pace > 2.0 && way > 0.0 && way < 1.0;
+	tint = part == 4 || bird && (part == 1 || part == 2) ? vec3(1.0) : INSTANCE_CUSTOM.rgb;
+	float runs = flies || way == 0.0 || way == 1.0 ? 0.0 : step(0.2, pace), top = bird ? 0.09 : 0.2;
+	if (part == 1 || part == 2) {
+		VERTEX.z += max(0.0, top - VERTEX.y) * sin(g_time * (bird ? 22.0 : 14.0) + own * 40.0 + (part == 2 ? 3.14159 : 0.0)) * 0.8 * runs;
+		if (flies) VERTEX = vec3(0.0, top, 0.0);
+	} else if (part == 3) VERTEX.x += max(0.0, -0.2 - VERTEX.z) * sin(g_time * 11.0 + own * 40.0) * 0.8;
+	else if (part == 5) VERTEX = flies ? VERTEX + vec3(0.0, abs(VERTEX.x) * sin(g_time * 26.0 + own * 40.0) * 1.2, 0.0) : vec3(0.0, top, 0.0);
+	if (bird && !flies && part != 1 && part != 2) {      // looks for crumbs
+		float r = 0.75 * smoothstep(0.55, 0.6, fract(g_time * 0.45 + own * 9.0)) * abs(sin(g_time * 8.0 + own * 40.0)), y = VERTEX.y - top;
+		VERTEX.yz = vec2(top + y * cos(r) - VERTEX.z * sin(r), y * sin(r) + VERTEX.z * cos(r));
+	}
+	float sit = does_ == 2 ? 1.0 : does_ == 3 ? way : does_ == 4 ? 1.0 - way : 0.0;
+	if (sit > 0.0 && part != 1 && part != 2) {           // it goes down on its hind legs; the head stays level
+		bool head = part == 4 || part == 6;
+		float r = -0.75 * sit, y = (head ? 0.42 : VERTEX.y) - 0.3, z = (head ? 0.2 : VERTEX.z) + 0.2;
+		vec2 v = vec2(0.3 - 0.17 * sit + y * cos(r) - z * sin(r), y * sin(r) + z * cos(r) - 0.2);
+		VERTEX.yz = head ? VERTEX.yz - vec2(0.42, 0.2) + v : v;
+	} else if (sit > 0.0 && VERTEX.z < 0.0) VERTEX.yz = vec2(VERTEX.y * (1.0 - 0.6 * sit), VERTEX.z + 0.12 * sit * (1.0 - VERTEX.y / 0.22));
+	else if (sit > 0.0) VERTEX.y *= 1.0 + 0.5 * sit;     // the front legs are straight, up to the chest
+	if (flies) here.y += (1.6 + 0.3 * length(MODEL_MATRIX[1].xz - MODEL_MATRIX[0].xz)) * 4.0 * way * (1.0 - way);
 #endif
 #ifdef FX
 	at = here + turned * (VERTEX * size);

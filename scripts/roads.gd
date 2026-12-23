@@ -255,7 +255,7 @@ static func pole(st: SurfaceTool, at: Transform3D, top: float, r := 0.06, color 
 		_tri(st, q[0], q[1], q[2], n, color)
 		_tri(st, q[0], q[2], q[3], n, color)
 
-static func box(st: SurfaceTool, at: Transform3D, size: Vector3, color: Color, glow := 0.0) -> void:
+static func box(st: SurfaceTool, at: Transform3D, size: Vector3, color: Color, glow := 0.0, part := 0.0) -> void:
 	for axis in 3:
 		for side in [-1.0, 1.0]:
 			var n := Vector3.ZERO
@@ -264,14 +264,14 @@ static func box(st: SurfaceTool, at: Transform3D, size: Vector3, color: Color, g
 			u[(axis + 1) % 3] = 1
 			var v := n.cross(u)
 			var q := [n - u - v, n + u - v, n + u + v, n - u + v].map(func(p): return at * (p * size / 2))
-			_tri(st, q[0], q[1], q[2], at.basis * n, color, glow)
-			_tri(st, q[0], q[2], q[3], at.basis * n, color, glow)
+			_tri(st, q[0], q[1], q[2], at.basis * n, color, glow, part)
+			_tri(st, q[0], q[2], q[3], at.basis * n, color, glow, part)
 
-static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, color: Color, glow := 0.0) -> void:
+static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, color: Color, glow := 0.0, part := 0.0) -> void:
 	for v in [a, b, c]:
 		st.set_color(color)
 		st.set_uv(Vector2(0, glow))
-		st.set_uv2(Vector2.ZERO)
+		st.set_uv2(Vector2(part, 0))
 		st.set_normal(n)
 		st.add_vertex(v)
 

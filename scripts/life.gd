@@ -7,14 +7,17 @@ const CAFE := 0
 const BENCH := 1
 const PHOTO := 2
 const CART := 3
+const LISTEN := 5             # to a musician, see scenes.gd
+const STALL := 6              # of the market
 const POSE := 4               # in front of somebody with a camera
 const PROJECTS := {CAFE: "lights", CART: "gelato"}      # what has to be built before anybody can go there
 const REACH := 2.8            # metres from their way to the place
-const SHARE := {CAFE: 0.35, CART: 0.15}                 # what they spend, compared with a ticket for the next sight
+const SHARE := {CAFE: 0.35, CART: 0.15, STALL: 0.2, LISTEN: 0.05}                 # what they spend, compared with a ticket for the next sight
 const SELL := 4.0             # seconds for one ice cream
 const EAT := 26.0             # and to eat it
 const ICE := 128              # in what they wear, see people.gd
 const CUP := 256
+const BAG := 64
 # in looks.r: how they hold themselves, and the movements into it and out of it, see lowpoly.gdshaderinc
 const SITS := 2.0
 const SHOOTS := 3.0
@@ -26,6 +29,7 @@ const LOWER := 8.0
 const REACH_OUT := 9.0
 const TAKE := 10.0
 const PUT_BACK := 11.0
+const BEND := 15.0
 const HIP := 0.42 * 1.12      # of somebody of size 1
 
 class Seat:
@@ -42,6 +46,8 @@ class Cart:
 	var line: Array[Vector2] = []      # the first place is at the cart
 	var who: Array[People.Person] = []
 	var sold := 0.0
+	var kind := CART
+	var seller: People.Person          # at a market stall: while it is open
 
 ## What somebody has set aside while they take a break.
 class Rest:
@@ -51,7 +57,7 @@ class Rest:
 	var from := Vector2.ZERO           # where they left their way
 	var path := PackedVector4Array()   # and what is left of it
 	var sway := 0
-	var stage := 0                     # 0 on the way there, 1 there, 2 on the way back
+	var stage := 0                     # 0 on the way there, 1 there, 2 on the way back, 3 to the hat of a musician
 	var road := PackedVector4Array()   # the way there, if it is not just a few steps
 	var time := 0.0                    # how long they stay
 	var acts: Array = []               # [seconds, looks.r, is that a movement?, what else], one after the other
@@ -62,7 +68,7 @@ var seats: Array[Seat] = []
 var carts: Array[Cart] = []
 var near := {}                # square of three metres -> the places somebody there can go to
 var eating: Array = []        # [person, seconds left]
-var took := [0, 0, 0, 0, 0]      # how many took a break of each kind (for scripts/dev/simulation.gd)
+var took := [0, 0, 0, 0, 0, 0, 0]      # how many took a break of each kind (for scripts/dev/simulation.gd)
 
 func _init(p: People) -> void:
 	people = p
@@ -79,11 +85,22 @@ func _init(p: People) -> void:
 		seats.append(s)
 		_note(s.door, s)
 	for q: Array in d.carts:
-		var c := Cart.new()
-		c.at = Vector2(q[0], q[1])
-		for i in range(0, q[3].size(), 2): c.line.append(Vector2(q[3][i], q[3][i + 1]))
-		carts.append(c)
-		for v in c.line: _note(v, c)
+		add_cart(CART, Vector2(q[0], q[1]), q[3])
+
+func add_cart(kind: int, at: Vector2, line: Array) -> Cart:
+	var c := Cart.new()
+	c.kind = kind
+	c.at = at
+	for i in range(0, line.size(), 2): c.line.append(Vector2(line[i], line[i + 1]))
+	carts.append(c)
+	for v in c.line: _note(v, c)
+	return c
+
+## Can anybody go there now?
+func _serves(q: RefCounted) -> bool:
+	var s := q as Seat
+	if not s: return q.seller != null and q.seller.grow >= 1 if q.kind == STALL else is_open(CART)
+	return people.scenes.stages[s.group].plays if s.kind == LISTEN else is_open(s.kind)
 
 func _note(at: Vector2, what: RefCounted) -> void:
 	var k := Vector2i((at / 3).floor())
@@ -112,7 +129,7 @@ func tempt(p: People.Person, dt: float) -> bool:
 		var s := q as Seat
 		var to := s.door if s else _end_of(q)
 		if to == Vector2.INF or s and (s.who or s.kind == PHOTO and not _camera(p)): continue
-		if not s and _full_hands(p) or not is_open(s.kind if s else CART): continue
+		if not s and _full_hands(p) or not _serves(q): continue
 		var d := at.distance_to(to)
 		if d < least and people.clear(at, to) and people.dry(at, to):
 			least = d
@@ -126,7 +143,7 @@ func _full_hands(p: People.Person) -> bool: return int(p.looks.a) & (64 + ICE) !
 
 func how_long(q: RefCounted) -> float:
 	var s := q as Seat
-	return 0.0 if not s else 3.0 + randf() * 3 if s.kind == PHOTO else 20 + randf() * 25 + (10 if s.kind == CAFE else 0)
+	return 0.0 if not s else 3.0 + randf() * 3 if s.kind == PHOTO else 14.0 + randf() * 26 if s.kind == LISTEN else 20 + randf() * 25 + (10 if s.kind == CAFE else 0)
 
 func _set_off(p: People.Person, to_: RefCounted, time: float, road := PackedVector4Array()) -> void:
 	var r := Rest.new()
@@ -159,10 +176,10 @@ func _together(p: People.Person, all: Array) -> bool:
 		var to: Array = []
 		var s := q as Seat
 		if not s:
-			if not is_open(CART) or b.any(_full_hands) or q.who.size() + b.size() > q.line.size() or not _reach(p, _end_of(q)): continue
+			if not _serves(q) or b.any(_full_hands) or q.who.size() + b.size() > q.line.size() or not _reach(p, _end_of(q)): continue
 			for k in b: _set_off(k, q, 0.0)
 			return true
-		if tried.has(s.kind * 1000 + s.group) or s.who or not is_open(s.kind): continue
+		if tried.has(s.kind * 1000 + s.group) or s.who or not _serves(s): continue
 		if s.kind == PHOTO:
 			if b.size() < 2 or not _reach(p, s.door): continue
 			var shot := b.filter(_camera)
@@ -262,6 +279,13 @@ func arrived(p: People.Person) -> void:
 	if r.stage == 2:
 		_go_on(p)
 		return
+	if r.stage == 3:                     # a coin for the musician
+		p.want = r.seat.ry
+		p.moving = false
+		r.stage = 1
+		r.acts = [[0.8, BEND, 1, ""], [0.2, 0, 0, "paid"]]
+		_act(p)
+		return
 	r.stage = 1
 	took[r.seat.kind] += 1
 	p.want = r.seat.ry
@@ -271,6 +295,7 @@ func arrived(p: People.Person) -> void:
 	match r.seat.kind:
 		PHOTO: r.acts = [[0.5, 0, 0, ""], [0.5, LIFT, 1, ""], [r.time, SHOOTS, 0, ""], [0.5, LOWER, 1, ""]]
 		POSE: r.acts = [[0.5, 0, 0, ""], [r.time + 0.8, POSES, 0, ""]]
+		LISTEN: r.acts = [[0.5, 0, 0, ""], [r.time, Scenes.LISTENS, 0, ""], [0.1, 0, 0, "tip"]]
 		BENCH: r.acts = [[0.5, 0, 0, ""], [0.9, DOWN, 1, "down"], [r.time, SITS, 0, ""], [0.8, UP, 1, "up"]]
 		CAFE: r.acts = [[0.5, 0, 0, ""], [0.9, DOWN, 1, "down"], [2 + randf() * 2, SITS, 0, ""], [0.6, TAKE, 1, ""], [r.time, SITS, 0, "cup"],
 			[0.5, PUT_BACK, 1, "no cup"], [0.6, SITS, 0, ""], [0.8, UP, 1, "up"]]
@@ -295,6 +320,16 @@ func _act(p: People.Person) -> void:
 		"cup":
 			p.looks.a = int(p.looks.a) | CUP
 			_pay(p, CAFE)
+		"tip":
+			var s := people.scenes.stages[r.seat.group]
+			var at := s.at + Vector2(sin(s.ry), cos(s.ry)) * 1.15
+			if s.who and not s.tip and randf() < 0.7 and Vector2(p.pos.x, p.pos.z).distance_to(at) < 1.3:
+				s.tip = p
+				r.stage = 3
+				people.go(p, PackedVector4Array([Vector4(at.x, 0.12, at.y, 0)]))
+		"paid":
+			people.scenes.stages[r.seat.group].tip = null
+			_pay(p, LISTEN)
 		"no cup": p.looks.a = int(p.looks.a) & ~CUP
 
 func _rise(p: People.Person) -> void:
@@ -324,19 +359,20 @@ func _in_line(p: People.Person, dt: float) -> void:
 	p.want = atan2(look.x - at.x, look.y - at.y)
 	if n: return
 	if c.sold < SELL and c.sold + dt >= SELL:
-		p.looks.r = REACH_OUT
-		p.act = 0.6
-		p.restyle = true
+		Scenes.pose(p, REACH_OUT, 0.6)
+		if c.seller: Scenes.pose(c.seller, REACH_OUT, 0.6)
 	c.sold += dt
 	if c.sold < SELL + 0.6: return
 	c.sold = 0
 	p.looks.r = 0
 	c.who.pop_front()
-	took[CART] += 1
-	p.looks.a = int(p.looks.a) | ICE
+	took[c.kind] += 1
+	var got := ICE if c.kind == CART else BAG
+	p.looks.a = int(p.looks.a) | got
 	p.restyle = true
-	eating.append([p, EAT * (0.7 + randf() * 0.6)])
-	_pay(p, CART)
+	if c.seller: Scenes.pose(c.seller, 1.0)
+	eating.append([p, EAT * (0.7 + randf() * 0.6) * (1 if got == ICE else 6), got])
+	_pay(p, c.kind)
 	_go_on(p)
 
 ## Back to where they left their way, or straight on to its next corner.
@@ -360,9 +396,13 @@ func _go_on(p: People.Person) -> void:
 ## Their place is free again.
 func release(p: People.Person) -> void:
 	if not p.rest: return
-	if p.rest.seat: p.rest.seat.who = null
+	if p.rest.seat:
+		p.rest.seat.who = null
+		if p.rest.seat.kind == LISTEN and people.scenes.stages[p.rest.seat.group].tip == p: people.scenes.stages[p.rest.seat.group].tip = null
 	if p.rest.cart:
-		if p.rest.cart.who.find(p) == 0: p.rest.cart.sold = 0
+		if p.rest.cart.who.find(p) == 0:
+			p.rest.cart.sold = 0
+			if p.rest.cart.seller: Scenes.pose(p.rest.cart.seller, 1.0)
 		p.rest.cart.who.erase(p)
 	p.rest = null
 
@@ -379,7 +419,7 @@ func update(dt: float) -> void:
 		eating[i][1] -= dt
 		if eating[i][1] > 0: continue
 		var p: People.Person = eating[i][0]
-		p.looks.a = int(p.looks.a) & ~ICE
+		p.looks.a = int(p.looks.a) & ~int(eating[i][2])
 		p.restyle = true
 		eating.remove_at(i)
 

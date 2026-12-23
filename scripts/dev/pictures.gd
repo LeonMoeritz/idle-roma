@@ -68,6 +68,24 @@ func frame() -> void:
 			simulation.run(4000, func(): return main.parking.guests.any(func(g): return g.state == shot.park and g.s > 5.5))
 		if shot.has("vip") and main.people.vip:
 			main.camera.aim.x = main.people.vip.pos.x; main.camera.aim.z = main.people.vip.pos.z; main.camera.aim.dist = 36
+		if shot.has("scene"):   # scene=music, market, dog or pigeons: the nearest of the small scenes to look at (scripts/scenes.gd), n=2 the third of them; fly=1: when they take off
+			var sc := main.people.scenes
+			var n := int(shot.get("n", "0"))
+			simulation.run(4000, func():
+				match shot.scene:
+					"music": if sc.stages[n].plays == not shot.has("clap") and sc.audience(sc.stages[n]).size() > 2: shot.who = sc.stages[n].who
+					"tip": for q in sc.stages: if q.tip and q.tip.rest.stage == 1: shot.who = q.tip
+					"market": if sc.stalls[n].cart.sold > 1: shot.who = sc.stalls[n].cart.seller
+					"dog": for d in sc.dogs: if int(d.color.a) == int(shot.get("does", "0")) and (d.color.a or d.who.moving): shot.who = d
+					"pigeons":
+						var f := sc.flocks[n]
+						var from: Vector3 = f.birds[0].msg.basis.x
+						if f.spot >= 0 and (main.clock < f.lands) == shot.has("fly") and (not shot.has("fly") or Glide.part(f.birds[0].msg, main.clock) < 0.1 and from.y < 1):
+							main.camera.aim.x = from.x
+							main.camera.aim.z = from.z
+							return true
+				return shot.has("who"))
+			if shot.has("film"): Engine.time_scale = 0
 		if shot.has("find"):   # find=couple, family or tour: such a group on its way; find=cafe, bench, photo or ice: somebody who takes such a break, seen from the front; act=5: about to sit down, see life.gd
 			var what: int = ["cafe", "bench", "photo", "ice", "pose"].find(shot.find)
 			simulation.run(4000, func():
