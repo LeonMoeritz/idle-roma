@@ -77,7 +77,9 @@ func run(steps: int, until := Callable()) -> void:
 			jam.cars += 1
 			if c.v < 0.3: jam.standing += 1
 			jam.longest = maxf(jam.longest, still[c][1])
-			if still[c][1] > 60: jam["over 60 s"][c] = true
+			if still[c][1] > 60:
+				if flow and not jam["over 60 s"].has(c): print("a minute at %.0f: %s" % [main.clock, flow._tell(c)])
+				jam["over 60 s"][c] = true
 		for c in main.traffic.cars:
 			if before.get(c) == true and c.segs.is_empty(): r.trips += 1
 			before[c] = not c.segs.is_empty()
@@ -92,7 +94,9 @@ func run(steps: int, until := Callable()) -> void:
 				var d: Vector2 = on[a].pos - on[b].pos
 				if d.length() < 4:
 					var f := Vector2(sin(on[a].ry), cos(on[a].ry))
-					if absf(d.dot(f)) < (on[a].half + on[b].half) * 0.85 and absf(d.cross(f)) < 0.95 and cos(on[a].ry - on[b].ry) > 0.8: r["car hits car"] += 1
+					if absf(d.dot(f)) < (on[a].half + on[b].half) * 0.85 and absf(d.cross(f)) < 0.95 and cos(on[a].ry - on[b].ry) > 0.8:
+						r["car hits car"] += 1
+						if flow: print("bump at %.1f, %s %s: %s | %s" % [main.clock, on[a].pos, on[b].pos, flow._tell(on[a]), flow._tell(on[b])])
 		for q in main.people.list:
 			if q.pos.y > 0.2 or q.hidden: continue
 			for c in on:
@@ -131,6 +135,10 @@ func run(steps: int, until := Callable()) -> void:
 		worst.sort_custom(func(a, b): return full[a] > full[b])
 		print("full kerbs: ", worst.slice(0, 8).map(func(k): return "%d at (%d, %d): %d times, room for %d and %d" % [k, Game.data.crossings[k - 1].x, Game.data.crossings[k - 1].z, full[k], main.people.crowd.ends[k * 2 - 2].places.size(), main.people.crowd.ends[k * 2 - 1].places.size()]))
 	if flow: flow.report()
+	if not meetings.is_empty():
+		var kinds := meetings.keys()
+		kinds.sort_custom(func(a, b): return meetings[a] > meetings[b])
+		for k in kinds: print("touch: %.2f pairs at a time: %s" % [meetings[k] / float(jam.n), k])
 	print("people inside each other: %.2f pairs at a time where both stand, %.2f where one walks, %.2f of them at bus stops" % [touch[0] / float(jam.n), touch[1] / float(jam.n), touch[2] / float(jam.n)])
 	if main.people.life: print("breaks: %d at a cafe, %d on a bench, %d photos, %d ice creams, %d listened to music, %d at the market, %d out of the rain" % [main.people.life.took[0], main.people.life.took[1], main.people.life.took[2], main.people.life.took[3], main.people.life.took[5], main.people.life.took[6], main.people.life.took[7]], "; %d dogs, pigeons flew %d times; now " % [main.people.scenes.dogs.size(), main.people.scenes.flights], main.people.list.filter(func(q): return q.rest != null).size())
 	if main.people.crowd: print("crowds: ", main.people.crowd.rounds, " went round one, ", main.people.crowd.no_way, " times there was no room; ", r.held_up, " looks at somebody held up in the street")
@@ -153,9 +161,21 @@ func _count_touching(touch: Array) -> void:
 					var d: float = at.distance_to(o[1])
 					if d > 0.42: continue
 					touch[1 if q.moving or o[0].moving else 0] += 1
+					if main.shot.has("touch"): _tell_touch(q, o[0], d)
 					if main.buses.stops.any(func(b): return at.distance_to(b.stand) < 3): touch[2] += 1
-					if main.shot.has("touch"): print("touch ", q.i, "_", o[0].i, " ", snappedf(d, 0.1), " at ", at.snappedf(0.1), " ", q.state, " ", "walks" if q.moving else "stands", " / ", o[0].state, " ", "walks" if o[0].moving else "stands")
 		near.get_or_add(k, []).append([q, at])
+
+## touch=1: what kind of meetings end with two people inside each other? One line for every kind.
+var meetings := {}
+func _tell_touch(q: People.Person, o: People.Person, d: float) -> void:
+	var how := "both stand"
+	if q.moving and o.moving:
+		var same := q.fx * o.fx + q.fz * o.fz
+		how = "towards each other" if same < -0.5 else "same way" if same > 0.5 else "across"
+	elif q.moving or o.moving: how = "past one who stands (%s)" % (o if q.moving else q).state
+	var where := "crossing" if q.on or o.on else "kerb" if main.people.crowd and main.people.crowd.by_crossing(q) else "street"
+	var what := "%s, %s%s%s" % [how, where, ", together" if q.band and q.band == o.band else "", ", nobody minds" if not q.minds and not o.minds else ""]
+	meetings[what] = meetings.get(what, 0) + 1
 
 func _count_greens(green: Dictionary, went: Array) -> void:
 	var t := main.traffic

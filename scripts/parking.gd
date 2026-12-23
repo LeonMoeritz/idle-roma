@@ -182,7 +182,7 @@ func update(dt: float) -> void:
 			"drive":
 				if g.c.segs.is_empty():        # it was stuck for too long and has left the streets
 					_below(g, 8)
-				elif look and g.c.arrived and _others(g, "down").is_empty() and not _busy() and _clear() and traffic.room_ahead(g.c, 0.6):
+				elif look and g.c.arrived and _others(g, "down").is_empty() and not _busy() and _clear() and traffic.room_ahead(g.c, 1.9):
 					g.state = "down"
 					g.free = true
 					g.s = 0.0

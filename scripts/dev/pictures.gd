@@ -17,7 +17,7 @@ func read_args() -> void:
 		shot.clear()
 		return
 	Game.saving = false
-	seed(7)
+	seed(int(shot.get("seed", "7")))
 	Game.away = 0
 	Game.day = float(shot.get("hour", "12")) * 30
 	if Game.testing(): Game.tourism.begin()      # as many tourists as belong to this hour

@@ -661,6 +661,9 @@ func send(c: Car, segs: Array[Way], d: float, stop: float) -> void:
 func room_ahead(c: Car, m: float) -> bool:
 	for o in c.segs[c.si].cars:
 		if o != c and o.d >= c.d and o.d - o.half <= c.d + c.half + m: return false
+	var s := c.segs[c.si]
+	for t in s.turns:        # and those whose tail is still at the end of the street
+		for o in t.cars: if s.length + o.d - o.half <= c.d + c.half + m: return false
 	return true
 
 func let_out(c: Car) -> void:
@@ -1080,7 +1083,9 @@ func may_enter(c: Car, t: Way) -> bool:
 		elif coming or not t.to.cars.is_empty(): return _no(c, ROOM, coming if coming else _last(t.to))
 	elif not c.push:
 		for o in t.to.cars: if not _moves_on(o, t.to): need += o.half * 2 + 0.9
-		if need > t.to.length + 0.9 and not _drains(t.to, h, t.to.length + 0.9 - need): return _no(c, ROOM, coming if coming else _last(t.to))
+		var over := t.to.length + 0.9 - need
+		if smart and over >= 0 and not _fits(c, t, h): over = -size
+		if over < 0 and not _drains(t.to, h, over): return _no(c, ROOM, coming if coming else _last(t.to))
 		if t.to.fed_by == t.from:   # like a zip (§ 7.4): the last one came from here, now it is the turn of the other street
 			# (who has seen a whole round of lights keeps their turn while they have red, or the others would fill every gap)
 			for w: Way in into[t.node]:
@@ -1126,6 +1131,32 @@ func may_enter(c: Car, t: Way) -> bool:
 	c.by = null
 	c.push = false
 	for q in t.zebras: if not smart or not _can_wait(c, t, q): _claim(zebras[int(q[0])])
+	return true
+
+## Nobody stops on a crossing, so a street with one has room for fewer cars than its length says: those behind it, and those in
+## front of it. Is there a place for one more, if everybody there who is not about to leave has to stop?
+func _fits(c: Car, t: Way, h: Array) -> bool:
+	var w := t.to
+	if w.zebras.is_empty(): return true
+	var most := w.zebras[0][1] - rim as float
+	for i in w.zebras.size(): most = maxf(most, (w.zebras[i + 1][1] - rim if i + 1 < w.zebras.size() else w.length) - w.zebras[i][1] - rim)
+	if c.half * 2 > most: return true         # something as long as a bus fits nowhere without its tail on a crossing
+	var there := w.cars.filter(func(o): return not _moves_on(o, w))
+	there.sort_custom(func(a, b): return a.d > b.d)
+	for q in h: if q[1].to == w and q[0].segs[q[0].si] != w: there.append(q[0])
+	if there.is_empty(): return true
+	there.append(c)
+	var k := w.zebras.size() - 1
+	var end := w.length
+	var free: float = end - w.zebras[k][1] - rim + 0.9
+	for o: Car in there:
+		var size := o.half * 2 + 0.9
+		while free < size:
+			if k < 0: return false
+			end = w.zebras[k][1] - rim
+			k -= 1
+			free = end - (w.zebras[k][1] + rim if k >= 0 else 0.0) + 0.9
+		free -= size
 	return true
 
 ## Metres from the middle of a car to the end of the street in front of t, also while it is still a junction or two before that.
@@ -1176,8 +1207,9 @@ func _gone_soon(o: Car, w: Way) -> bool:
 ## The street behind the junction is full for the moment, but it moves: will enough of those in it, and of those about to come
 ## in, be gone by the time one gets there? Only who drives counts, from the front on, who may go on, and finds room there
 ## itself, so that a jam never reaches the junction. room: what is missing (< 0).
+const CLOSE := 16.0          # metres between two junctions that can block each other
 func _drains(w: Way, h: Array, room: float) -> bool:
-	if not smart: return false
+	if not smart or w.length < CLOSE: return false
 	var all := []
 	for x in w.cars: all.append([w.length - x.d, x])
 	for q in h:
