@@ -249,7 +249,7 @@ func setup() -> void:
 	signals.add_walkers(func(x: float, z: float) -> bool: return people.stands(x, z), mat)
 	for w in ways: if w.node == "" and not w.outer and not w.ring: w.pace = Roads.PACE if roads.main.has(w.a + ">" + w.b) else Roads.SLOW
 	for w in ways: if w.node == "" and w.a < w.b and w.length < 5.7: signals.couple(w.a, w.b)
-	if smart: signals.watch(self)
+	signals.watch(self)
 	var all := 0.0
 	for w in ways: if w.node == "": all += w.length
 	room_for = int(all * FULL / 4.4)
@@ -1102,12 +1102,19 @@ func may_enter(c: Car, t: Way) -> bool:
 			coming = o
 			need += o.half * 2 + 0.9
 	if smart and t.from.ring:
-		pass      # who is in a roundabout moves up to whoever is in front, on the way round as well as out of it
+		# who is in a roundabout moves up to whoever is in front, on the way round as well as out of it, but nobody stops with their
+		# tail where others drive in and out (§ 11.1)
+		if not t.to.ring and not c.push:
+			var o := _no_place_behind(c, t.to)
+			if o: return _no(c, ROOM, o)
 	elif t.to.ring:
 		if not c.push:
 			for o in t.to.cars:
 				if o.d - o.half < size and o.v < 2: return _no(c, ROOM, o)
 			if not t.from.ring and _is_full(circles[t.to.circle], _in_circle(t.to.circle)): return _no(c, WAIT)
+			if not t.from.ring:
+				var o := _jam_at_exit(c, t)
+				if o: return _no(c, ROOM, o)
 	elif short:
 		# (§ 11.1: with room for one car only, the one in front must be sure to leave it, or both junctions block each other)
 		if smart:
@@ -1242,6 +1249,7 @@ func _in_the_ring(c: Car, t: Way) -> Car:
 		if not t.clash.has(u.i): continue
 		var in_ := _time(c, _to_line(c, t) - c.half + _until(t, u)) + 0.6
 		for o in u.from.cars:
+			if o.why == ROOM and o.still > 0.5: continue      # (they wait for a place in the street they want to leave by, and let others in)
 			if next(o) == u and (u.from.length - o.d - o.half) / maxf(o.v, 2.5) < in_: return o
 		for q in holds.get(u.from.a, []):      # those about to come into this part of it
 			var o: Car = q[0]
@@ -1249,6 +1257,50 @@ func _in_the_ring(c: Car, t: Way) -> Car:
 			var far: float = u.from.length - o.half + q[1].length + (-o.d if o.segs[o.si] == q[1] else q[1].from.length - o.d)
 			if far / maxf(o.v, 2.5) < in_: return o
 	return null
+
+## Who could not leave the roundabout again does not drive into it (§ 11.1): two that lie close together would block each other for
+## good. Is the street they want to leave by jammed, and full once everybody has come who is in the roundabout and wants to go there, too?
+func _jam_at_exit(c: Car, t: Way) -> Car:
+	var x: Way = null
+	for n in range(3, 24, 2):
+		x = next(c, n)
+		if x == null or x.node == "" or not x.to.ring: break
+	if x == null or x.node == "" or not x.from.ring: return null
+	var w := x.to
+	var jam: Car = null
+	var free := w.length + 0.9 - c.half * 2 - 0.9
+	for o in w.cars:
+		free -= o.half * 2 + 0.9
+		if (o.v < 1.0 or w.length < CLOSE) and (jam == null or o.d < jam.d): jam = o      # (a short one is full before anybody gets there)
+	if jam == null: return null
+	for z in w.zebras: if z[1] - rim < c.half * 2: free -= z[1] + rim      # nobody stops on a crossing, nor with their tail in the roundabout in front of it
+	for u: Way in circles[t.to.circle].ways:
+		var there := u.cars.duplicate()
+		for q in holds.get(u.a, []) if u.node == "" else []:      # and those about to come in
+			if q[1].to == u and not q[1].from.ring and q[0].segs[q[0].si] == q[1].from: there.append(q[0])
+		for o: Car in there:
+			for n in range(0, 24):
+				var y := next(o, n)
+				if y == w: free -= o.half * 2 + 0.9
+				if y == null or n > 1 and y.node == "" and not y.ring: break
+	return jam if free < 0 else null
+
+## Is there no place for all of this car in the street it wants to leave the roundabout by, once everybody in front of it has closed up
+## behind those who stand there? Then the last of them.
+func _no_place_behind(c: Car, w: Way) -> Car:
+	var there := w.cars.filter(func(o): return o != c)
+	there.sort_custom(func(a, b): return a.d > b.d)
+	for q in holds.get(w.a, []): if q[1].to == w and q[0] != c and q[0].segs[q[0].si] != w: there.append(q[0])      # and those on their way into it
+	var tail := INF
+	var last: Car = null
+	for o: Car in there:
+		var stands := o.v < 0.3 and o.still > 0.5
+		if stands and o.segs[o.si] == w: tail = o.d - o.half - 0.7
+		elif tail < INF: tail -= o.half * 2 + 0.7
+		if tail < INF: last = o
+	if last == null: return null
+	for z in w.zebras: if tail > z[1] - rim and z[1] - rim < c.half * 2: tail -= z[1] + rim
+	return last if tail < c.half * 2 - (1.2 if signals.on else 0.0) else null      # (with lights that queue is sure to move on with the next green)
 
 ## Has this car, which turns along w, left the part of it that lies in the way of somebody else? d: where that part ends.
 func _is_past(o: Car, w: Way, d: float) -> bool:
@@ -1273,9 +1325,10 @@ func _gone_soon(o: Car, w: Way) -> bool:
 ## The street behind the junction is full for the moment, but it moves: will enough of those in it, and of those about to come
 ## in, be gone by the time one gets there? Only who drives counts, from the front on, who may go on, and finds room there
 ## itself, so that a jam never reaches the junction. room: what is missing (< 0).
-const CLOSE := 16.0          # metres between two junctions that can block each other
+const CLOSE := 24.0          # metres between two junctions that can block each other
+const CLOSE_LIT := 16.0      # ... with lights, where every queue moves on sooner or later
 func _drains(w: Way, h: Array, room: float) -> bool:
-	if not smart or w.length < CLOSE: return false
+	if not smart or w.length < (CLOSE_LIT if signals.on else CLOSE): return false
 	var all := []
 	for x in w.cars: all.append([w.length - x.d, x])
 	for q in h:
