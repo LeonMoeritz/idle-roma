@@ -46,11 +46,32 @@ var front := CanvasLayer.new()   # for both of them: over all panels
 var seen := 1.0           # how solid the labels over the city are; none on the title screen
 
 ## Text and buttons as large as the screen of the device needs them.
+## On a computer also as large as the window: a laptop is further from the eyes than a phone. Times the size chosen in the settings.
 static func fit(window: Window) -> void:
 	var scale := 1.0
 	if OS.has_feature("android"): scale = DisplayServer.screen_get_dpi() / 160.0
-	elif OS.has_feature("ios") or OS.has_feature("web"): scale = DisplayServer.screen_get_scale()   # in a browser also on a computer: a Retina screen has two pixels for one
+	elif touch(): scale = DisplayServer.screen_get_scale()
+	else:
+		var dots := DisplayServer.screen_get_scale()   # a Retina screen has two pixels for one
+		var css := Vector2(DisplayServer.window_get_size()) / dots
+		scale = dots * clampf(minf(css.x / 1200.0, css.y / 700.0), 1.0, 1.8) * float(SIZES.get(Game.w.get("ui_size", "m"), 1.0))
+		scale = minf(scale, dots * maxf(1.0, css.y / 560.0))   # never so large that the panels have no room
 	if window.content_scale_factor != scale: window.content_scale_factor = scale
+
+## The choice in the settings, on a computer only.
+const SIZES := {"s": 0.85, "m": 1.0, "l": 1.15, "xl": 1.3}
+
+## A phone or a tablet: fingers, not a mouse.
+static func touch() -> bool: return OS.has_feature("mobile") or OS.has_feature("web_ios") or OS.has_feature("web_android")
+
+## A computer with a window large enough for the desktop layout: the menus as a rail on the left, the open panel as a sidebar on the right.
+func desktop() -> bool:
+	var s: Vector2 = main.camera.size()
+	return not touch() and s.x >= 900 and s.y >= 520
+
+## The keys 1 to 5 press the buttons of the menu bar.
+func dock_key(i: int) -> void:
+	if i < DOCK.size() and w.dock.visible and not title: dock[DOCK[i][0]].button.pressed.emit()
 
 func _ready() -> void:
 	add_child(root)
@@ -219,7 +240,7 @@ func _apply_lang() -> void:
 	if main.globe.on: world.refresh()
 
 func _make_dock() -> void:
-	var bar := HBoxContainer.new()
+	var bar := BoxContainer.new()   # a row on a phone, a column on a computer, see layout()
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	for q in DOCK:
@@ -258,6 +279,8 @@ func _make_dock() -> void:
 			else: show_panel(q[0]))
 		bar.add_child(b)
 		dock[q[0]] = {"button": b, "tag": tag, "label": tag_l, "badge": badge, "n": n, "pic": pic, "name": q[2]}
+	bar.draw.connect(func():   # on a computer the rail has a dark background, like the top bar
+		if bar.vertical: bar.draw_style_box(UiKit.style(Color(UiKit.NIGHT, 0.9), 22), Rect2(-6, -9, bar.size.x + 12, bar.size.y + 18)))
 	w.dock = bar
 	board.add_child(bar)
 	_make_board()
@@ -340,6 +363,12 @@ func _fit(room: float) -> void:
 func layout() -> void:
 	var a := safe_area()
 	var top := maxf(10, a.position.y)
+	var desk := desktop()
+	var alone := mode == "settings"   # the bars are gone: the panel stands in the middle and may use their room
+	var s: Vector2 = main.camera.size()
+	# on a computer the open panel is a sidebar from under the top bar to the bottom of the window, and the bars never move
+	var side_w := clampf(s.x * 0.3, 400, 480)
+	var side := side_w + 24 if desk and sheet and not alone else 0.0
 	var bar_w := minf(a.size.x - 16, 480)
 	var one := a.size.x >= 700   # everything fits on one line
 	if one != (w.facts.get_parent() == w.first):
@@ -362,35 +391,46 @@ func layout() -> void:
 	if w.party.visible and w.fps.position.y == under: w.fps.position.y = under + w.party.size.y + 6
 	w.info.visible = Game.testing() and bars > 0.01 and not main.globe.on
 	w.info.reset_size()
-	w.info.position = Vector2(a.end.x - w.info.size.x - 10, under)
-	var s: Vector2 = main.camera.size()
+	w.info.position = Vector2(a.end.x - side - w.info.size.x - 10, under)
 	var narrow := s.x < 900
 	var low := maxf(8, s.y - a.end.y)   # room the home bar needs
 	# bottom bar: buttons share a phone's width, and on a wide screen it stays clear of the side panel
 	var bw := minf(96, (s.x - 12) / DOCK.size()) if s.x < 560 else 78.0
 	for m in dock: dock[m].button.custom_minimum_size.x = bw
-	var bar: HBoxContainer = w.dock
-	bar.add_theme_constant_override("separation", 0 if s.x < 560 else int(clampf(s.x * 0.04, 8, 26)))
+	var bar: BoxContainer = w.dock
+	bar.vertical = desk   # on a computer a rail down the left side, on a phone a bar along the bottom
+	if desk:
+		for m in dock: dock[m].button.custom_minimum_size.x = 84
+		bar.add_theme_constant_override("separation", int(clampf((s.y - 160) / DOCK.size() - 82, 0, 6)))
+	else: bar.add_theme_constant_override("separation", 0 if s.x < 560 else int(clampf(s.x * 0.04, 8, 26)))
 	bar.reset_size()
 	var room := s.x - (430.0 if sheet and not narrow else 0.0)
-	bar.position = Vector2((room - bar.size.x) / 2, s.y - low - bar.size.y)
-	for m in dock: dock[m].badge.position = Vector2(bw / 2 + 14, -4)
+	if desk: bar.position = Vector2(a.position.x + 10, maxf(under + 50, (s.y - bar.size.y) / 2))
+	else: bar.position = Vector2((room - bar.size.x) / 2, s.y - low - bar.size.y)
+	for m in dock: dock[m].badge.position = Vector2(dock[m].button.custom_minimum_size.x / 2 + 14, -4)
 	board_new = 2
 	if not sheet: return
 	var wdt := minf(460, s.x - 20) if narrow else 410.0
 	var tall := minf(s.y * 0.6, 560) if narrow else s.y - 90
-	var alone := mode == "settings"   # the bars are gone: the panel stands in the middle and may use their room
-	if alone: tall = minf(a.size.y - 24, 720)
+	if desk:
+		wdt = side_w
+		tall = s.y - under - 12
+	if alone:
+		tall = minf(a.size.y - 24, 720)
+		if desk: wdt = 520.0
 	var body: ScrollContainer = w.scroll
 	sheet.custom_minimum_size = Vector2(wdt, 0)
-	body.custom_minimum_size = Vector2(wdt - 15, minf(w.body.get_combined_minimum_size().y, tall - 76))
+	var inside: float = tall - 76 if desk and not alone else minf(w.body.get_combined_minimum_size().y, tall - 76)   # the sidebar always reaches the bottom
+	body.custom_minimum_size = Vector2(wdt - 15, inside)
 	sheet.reset_size()
 	sheet.size.x = wdt
 	sheet.position = Vector2((s.x - sheet.size.x) / 2, bar.position.y - 4 - sheet.size.y) if narrow else Vector2(s.x - sheet.size.x - 18, s.y - sheet.size.y - 18)
+	if desk: sheet.position = Vector2(s.x - wdt - 12, under)
 	if alone: sheet.position = a.position + (a.size - sheet.size) / 2
 	w.scroll.scroll_vertical = roundi(sheet_pos)
 	# centre the attraction in what the panel leaves free
 	main.camera.aim.side = 0.0 if narrow or alone else 212.0
+	if desk and not alone: main.camera.aim.side = (side - bar.size.x - 10) / 2
 	main.camera.aim.lift = maxf(0, (s.y / 2 - (80 + sheet.position.y) / 2) / s.y * 2 * tan(main.camera.fov() / 2) / sin(main.camera.tilt)) if narrow and not alone else 0.0
 
 # ---- labels over the attractions ----
