@@ -57,7 +57,8 @@ func step(dt: float) -> void:
 			var s := c.segs[c.si]
 			var x := t.next(c)
 			if x == null or not t.signals.spots.has(x.node) or s.length - c.d - c.half > -0.25: nose.erase(c)      # (whoever waits stands right at the line)
-			elif not nose.has(c): nose[c] = t.signals.state(x.node, t.signals.spots[x.node].from.get(s.a, 0))
+			# (in a street shorter than itself a car always stands with its front over the line: there it counts when it sets off)
+			elif not nose.has(c) or s.length < c.half * 2 and c.v < 0.05: nose[c] = t.signals.state(x.node, t.signals.spots[x.node].from.get(s.a, 0))
 	_look_at_people(dt)
 	for c in t.cars:
 		if c.segs.is_empty() or c.gone > 0 or c.pos == Vector2.INF or c.errand or not c.on or c.racers:
