@@ -12,7 +12,7 @@ const clamp01 = (v) => Math.max(0, Math.min(1, v)), mix = (a, b, t) => a + (b - 
 /* Things that travel along a line inside a sight: skiers, chairs, falling water, steam. mode: ski, chair, fall or puff.
    The game moves them, portraits show them standing along the way. */
 /* Water for shaders/cascade.gdshader. rows: across the current, from the top down. A corner holds how far it has come (or, in foam, 0 where the water lands to 1 where the foam ends) and where it is
-   between the two edges (-1 to 1); the colour holds how wide the ribbon is, a number of its own, and whether it is foam (1) or goes on from still water (0.5; below that it has no gaps). */
+   between the two edges (-1 to 1); the colour holds how wide the ribbon is, a number of its own, and whether it is foam (1) or goes on from still water (0.5; below 0.45 it has no gaps, below 0.25 it is the stream itself: facets like those of the river that move along). */
 function ribbon(out, rows, wide, own, foam = false) {
   const n = rows.length - 1, m = rows[0].length - 1, far = [0]; for (let i = 1; i <= n; i++) { const [a, b] = [rows[i - 1], rows[i]].map((r) => r[m >> 1]); far.push(far[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])); }
   const hex = (v) => Math.round(v).toString(16).padStart(2, '0'), color = '#' + hex(wide * 20) + hex(own * 20) + (foam === true ? 'ff' : foam ? hex(foam * 255) : '00');
@@ -213,14 +213,18 @@ function buildFalls(k, look, out = {}) {
       const rows = Array.from({ length: n + 1 }, (_, r) => { const z = mix(top, foot, r / n), v = fallV(z), A = edge(a, v, 0), B = edge(b, v, 1), m = Math.max(3, Math.round((b - a) * 9)); return Array.from({ length: m + 1 }, (_, j) => { const u = mix(A, B, j / m), h = fallHalf(s, z); return [fallX(z) + u * h, Math.max(-0.75, bed(u, z) + 0.2 + 0.1 * Math.sin(Math.PI * j / m)), z + 0.28]; }); });
       ribbon(out, rows, (b - a) * w, i, 0.5);
     });
-    ribbon(out, Array.from({ length: 7 }, (_, r) => Array.from({ length: 13 }, (_, j) => { const u = j / 6 - 1, t = r / 6; return [fallX(foot) + u * (w + 0.25 * t), -0.3 - 0.05 * t, foot - 0.75 + 0.3 * Math.sin(u * 7 + 1) + t * (2.8 - 0.7 * u * u)]; })), w * 2, 3, true);
+    ribbon(out, Array.from({ length: 7 }, (_, r) => Array.from({ length: 13 }, (_, j) => { const u = j / 6 - 1, t = r / 6; return [fallX(foot) + u * (w + 0.25 * t), -0.25 - 0.03 * t, foot - 0.75 + 0.3 * Math.sin(u * 7 + 1) + t * (2.8 - 0.7 * u * u)]; })), w * 2, 3, true);
     spray(out, [[fallX(foot) - w * 0.6, 0.1, foot + 0.5], [fallX(foot) + w * 0.65, 1.7, foot + 1]], 6 + s, 5.5, 1.2);
     /* the lower falls, from the bridge down to the river: tools/relief.py has pulled the drop of the stream that high */
     const c = Math.cos(FALLS.ry), q = Math.sin(FALLS.ry), at = (t, y, o) => { const dx = 15.5 - t * 0.77 + o * 0.64 - FALLS.x, dz = -18.2 + t * 0.64 + o * 0.77 - FALLS.z; return [c * dx - q * dz, y, q * dx + c * dz]; };
-    const drop = [[-0.95, -0.44], [-0.4, -0.46], [0.1, -0.58], [0.45, -0.78], [0.75, -1.25], [1, -1.95], [1.2, -2.75], [1.38, -3.65], [1.53, -4.55], [1.66, -5.4]], L = []; for (let i = 0; i < drop.length - 1; i++) for (let e = 0; e < 3; e++) L.push([0, 1].map((k) => mix(drop[i][k], drop[i + 1][k], e / 3))); L.push(drop.at(-1));
+    const drop = [[-0.95, -0.4], [-0.4, -0.38], [-0.15, -0.38], [0.12, -0.5], [0.45, -0.76], [0.75, -1.25], [1, -1.95], [1.2, -2.75], [1.38, -3.65], [1.53, -4.55], [1.66, -5.4]], L = []; for (let i = 0; i < drop.length - 1; i++) for (let e = 0; e < 3; e++) L.push([0, 1].map((k) => mix(drop[i][k], drop[i + 1][k], e / 3))); L.push(drop.at(-1));
     ribbon(out, L.map(([t, y], r) => Array.from({ length: 11 }, (_, j) => { const u = j / 5 - 1, v = r / (L.length - 1); return at(t + u * u * (0.35 * (1 - v) ** 4 - 0.16 * v) + 0.06 * Math.sin(j * 2.4), y, u * mix(1.85, 2.2, v)); })), 4.1, 5, 0.37);
     ribbon(out, Array.from({ length: 7 }, (_, r) => Array.from({ length: 11 }, (_, j) => { const u = j / 5 - 1, t = r / 6; return at(1.1 + 0.2 * Math.sin(u * 8) + t * (2.6 - 0.8 * u * u), -5.02 - 0.06 * t, u * (1.9 + 0.3 * t)); })), 4, 7, true);
     spray(out, [at(1.9, -4.8, -1.2), at(2.3, -3.3, 1.3)], 5 + s, 4.5, 1);
+    /* the stream from the pool to the edge of the lower falls: what the plan of the town has there lies still, tools/relief.py takes it out */
+    { const bed = streamPlan().side.slice(0, 9), rows = [], turn = (x, y, z) => { const t = -(x - 15.5) * 0.77 + (z + 18.2) * 0.64, o = (x - 15.5) * 0.64 + (z + 18.2) * 0.77, wide = mix(2.6, 1.84, clamp01((t + 1.9) / 0.9)); return at(Math.min(t, -0.35), y, t > -1.9 ? Math.max(-wide, Math.min(wide, o)) : o); };      /* at the edge no wider than what falls: the ground drops away beside it */
+      for (let i = 0; i < 8; i++) { const n = Math.max(1, Math.round(Math.hypot(STREAM[i + 1][0] - STREAM[i][0], STREAM[i + 1][1] - STREAM[i][1]) / 0.5)); for (let e = i ? 1 : 0; e <= n; e++) { const t = e / n, [l, r] = [0, 1].map((b) => [0, 1].map((a) => mix(bed[i][b][a], bed[i + 1][b][a], t))); rows.push(Array.from({ length: 13 }, (_, j) => { const u = -0.03 + 1.06 * j / 12; return turn(mix(l[0], r[0], u), mix(STREAM[i][3], STREAM[i + 1][3], t) + 0.03, mix(l[1], r[1], u)); })); } }
+      ribbon(out, rows, 5, 9, 0.2); }
     out.jets = [];
     /* The rock it runs down over: one closed body from under the bridge to below the river, further down wide enough to end inside both walls (not at the top: it would stick out of the meadow), else one looks through beside the water and at the foot */
     const body = [[-2.3, -0.62], [-1.2, -0.62], [-0.3, -0.66], [0.15, -0.8], [0.4, -1.15], [0.65, -1.7], [0.85, -2.4], [1.02, -3.2], [1.18, -4.1], [1.32, -5], [1.5, -5.45], [2.4, -5.5], [3.4, -5.55], [4.6, -5.6]], half = 12;
