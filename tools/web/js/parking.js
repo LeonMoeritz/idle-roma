@@ -1,7 +1,7 @@
 /* The underground car park in the middle of each city. Like the station it opens first and then wins five stars.
    Own frame: the street lies at +z. Cars come from +x, so they go down on the right half of the ramp and up on the left. */
 const PARK = { w: 16, d: 8.8, ramp: -4.3, half: 2.6, top: 3.9, foot: -2.7, deep: 2.75, lane: 1.3, door: 4.4, run: 3.3 }, PARK_BELOW = { ...PARK };
-/* A city can build the same plot in its own style: `carPark` in its theme (`build`, `tall`); the ramp and the drive stay as they are, the cars follow them (scripts/parking.gd).
+/* A city can build the same plot in its own style: `carPark` in its theme, see buildCarPark(); the ramp and the drive stay as they are, the cars follow them (scripts/parking.gd).
    A city can have a building above the ground instead: `garage` in its theme says where (`at`), how large (`size`, as PARK), what it is called and how it is built. */
 
 /* Close to the middle of town, at a calm piece of street, open towards the camera. */
@@ -20,7 +20,7 @@ function placeParking(free, markBox, veils, zebras) {
   }
   const q = list.sort((a, b) => a.score - b.score)[0]; if (!q) { console.warn('no place for the car park'); return null; }
   markBox(q.x, q.z, PARK.w + 0.4, PARK.d + 0.4, q.ry);
-  return Object.assign(q, { id: 'parking', name: own ? own.name : 'Underground parking', kind: 'parking', box: [0, 0, PARK.w, PARK.d], tall: style ? style.tall : [2.4, 3.2, 4.2, 4.6, 5, 5.4, 6.2], node: 'parking', glow: '#dfeaff', costs: [5e4, 8e5, 2.5e7, 1e9, 5e10, 2.5e12], text: own ? own.text : 'Guests leave their cars below the city.', build: (k, s) => (style ? style.build : buildParking)(k, s, q),
+  return Object.assign(q, { id: 'parking', name: own ? own.name : 'Underground parking', kind: 'parking', box: [0, 0, PARK.w, PARK.d], tall: style ? style.tall : [2.4, 3.2, 4.2, 4.6, 5, 5.4, 6.2], node: 'parking', glow: '#dfeaff', costs: [5e4, 8e5, 2.5e7, 1e9, 5e10, 2.5e12], text: own ? own.text : 'Guests leave their cars below the city.', build: (k, s) => own ? own.build(k, s, q) : style && s >= 0 ? buildCarPark(k, s, q, style) : buildParking(k, s, q),
     stand: q.at(PARK.door, PARK.d / 2 + 1.05), grid: parkGrid(q) });
 }
 /* The ground between the plot and the road, in the frame of the plot. Its outer edge follows the street, also in a bend:
@@ -122,4 +122,43 @@ function buildParking(k, s, q) {
   if (s >= 3) for (const x of [2.9, 5.3]) { k.box(x - 1, 0.06, -4, 0.3, 1.2, 0.3, C.white); k.lit(-1, () => k.box(x - 1, 0.85, -3.83, 0.2, 0.2, 0.06, '#37d15f')); parkedCar(k, x, -2.9, 0, x < 4 ? '#ffffff' : '#8ec5ff'); }
   if (s >= 4) { for (const x of [L - 0.14, Rr + 0.14]) for (let i = 0; i < 3; i++) k.box(x, 0.68, foot + 1.4 + i * 2, 0.5, 0.26, 1.2, '#4fa84a'); for (let i = 0; i <= 5; i++) { const x = L - 0.2 + i * (H * 2 + 0.4) / 5; k.box(x, 0.82, foot - 0.9, 0.14, 1.7, 0.14, metal); } k.box(X, 2.5, foot - 0.9, H * 2 + 0.9, 0.14, 1.7, C.white); k.box(X, 2.64, foot - 0.9, H * 2 + 0.6, 0.12, 1.4, '#6cbf4f'); }
   if (gold) { k.cyl(0.6, 0.06, 0.9, 0.95, 1.05, 0.35, 12, C.travLight); k.lit(0.1, () => k.cyl(0.6, 0.4, 0.9, 0.8, 0.8, 0.05, 12, C.water)); k.cyl(0.6, 0.4, 0.9, 0.1, 0.18, 0.8, 7, C.gold); k.ball(0.6, 1.35, 0.9, 0.26, C.gold, { detail: 0 }); for (const x of [L - 0.6, W / 2 - 0.3]) k.flag(x, 0.06, D / 2 - 0.9, 3.6, '#2468d8', { stripe: C.white }); }
+}
+/* A bed of flowers in a stone trough */
+function parkBed(k, x, z, stone, trim, flower) { k.at(x, 0, z, 0, () => { k.box(0, 0.1, 0, 1.6, 0.4, 0.9, stone); k.box(0, 0.5, 0, 1.72, 0.08, 1, trim); k.wave(0.012, () => { for (let i = 0; i < 4; i++) k.ball(-0.55 + i * 0.37, 0.72, i % 2 ? 0.14 : -0.12, 0.26, i % 2 ? flower : C.leaf, { detail: 0 }); }); }); }
+/* The same car park in the style of a town. A = its looks (`carPark` in the theme): colours (`pave` and `tar` as in tools/town_ground.py), and what differs from town to town:
+   mouth = the roof over the mouth of the ramp (from 2 stars), house = the one over the stairs (from 1), first = a tree beside the ramp, garden (from 3), water (5).
+   The stairs end at PARK.door, as scripts/doors.gd has it. */
+function buildCarPark(k, s, q, A) {
+  const { w: W, d: D, ramp: X, half: H, top, foot, deep, door: hx } = PARK, L = X - H, Rr = X + H, { pave, tar, trim } = A, zf = D / 2 - 0.68;
+  const laid = (fn) => { const n = k.tags.length; fn(); for (let i = n; i < k.tags.length; i++) k.tags[i] = 21 * 1048576; };      // the ground of the town, see tools/town_ground.py
+  parkDrive(k, s, q, pave, tar, laid);
+  const { ao, jitter } = k; k.ao = false; k.jitter = 0.03;
+  const floor = (x0, x1, z0, z1) => { const n = Math.max(1, Math.round((x1 - x0) / 2.2)), m = Math.max(1, Math.round((z1 - z0) / 2.2)), at = (i, j) => [x0 + (x1 - x0) * i / n, 0.1, z0 + (z1 - z0) * j / m]; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) laid(() => k.quad(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), pave)); };
+  floor(Rr, W / 2, -D / 2, D / 2); floor(-W / 2, L, -D / 2, D / 2); floor(L, Rr, -D / 2, foot - 1.2); k.ao = ao; k.jitter = jitter;
+  /* the ramp between its walls; the ground goes on over its mouth */
+  parkRamp(k, tar);
+  const len = top - foot + 1.2, mid = (top + foot) / 2 - 0.6;
+  for (const x of [L - 0.14, Rr + 0.14]) { k.box(x, -deep - 0.1, mid, 0.28, deep + 0.62, len, A.stoneD); k.box(x, 0.52, mid, 0.42, 0.12, len + 0.14, trim); }
+  k.box(X, -0.42, foot - 0.62, H * 2, 0.94, 1.16, A.stoneD); k.box(X, 0.52, foot - 0.62, H * 2 + 0.1, 0.11, 1.3, trim);
+  k.lit(-1.6, () => { for (const [x, c] of [[X + PARK.lane, '#37b85f'], [X - PARK.lane, '#e0503f']]) k.box(x, 0.12, foot - 0.03, 0.7, 0.2, 0.06, c); });
+  for (const e of [-1, 1]) { const x = X + e * (H + 0.14); k.box(x, 0.05, top + 0.16, 0.5, 0.95, 0.5, A.stone); k.box(x, 1, top + 0.16, 0.62, 0.12, 0.62, trim); for (let i = 0; i < 6; i++) k.box(x - e * 0.14, 1.12 + i * 0.36, top + 0.16, 0.09, 0.36, 0.09, i % 2 ? C.redDark : C.white); }
+  k.box(X, 0.05, top + 0.25, 0.62, 0.17, 1.5, CITY.theme.kerb); k.box(X, 0.2, top + 0.2, 0.36, 0.95, 0.36, A.ticket); k.box(X, 1.15, top + 0.2, 0.46, 0.08, 0.46, trim); k.box(X, 0.78, top + 0.39, 0.2, 0.2, 0.04, '#26332d'); k.mark(X, 1.3, top + 0.4, '#ffe2ae', 0.6);
+  if (s >= 2) A.mouth(k, s, L, X, Rr, foot - 1.1, foot - 0.14);
+  /* the stairs: open at first, then in a little house that grows with its stars */
+  if (s < 1) {
+    const hz = zf - 1.35; k.box(hx, 0.105, hz, 2.2, 0.03, 2.6, '#3a3230'); for (let i = 0; i < 5; i++) k.box(hx, 0.13, hz + 1.1 - i * 0.45, 2, 0.03, 0.25, ['#cdbb9a', '#ab9b80', '#857966', '#635a4e', '#463f3a'][i]);
+    for (const e of [-1, 1]) { k.box(hx + e * 1.2, 0.05, hz, 0.24, 0.7, 2.8, A.stone); k.box(hx + e * 1.2, 0.75, hz, 0.36, 0.1, 2.9, trim); } k.box(hx, 0.05, hz - 1.32, 2.6, 0.7, 0.24, A.stone); k.box(hx, 0.75, hz - 1.32, 2.76, 0.1, 0.36, trim);
+  } else {
+    const w = [0, 3, 3.3, 3.6, 3.8, 4.1][s], d = 3, h = [0, 2.45, 2.55, 2.65, 4.05, 4.15][s];
+    k.at(hx, 0.08, zf - d / 2, 0, () => A.house(k, s, w, d, h, s >= 4));
+    for (const e of [-1, 1]) potted(k, hx + e * 1.05, 0.1, zf + 0.28, 1.1, s >= 3 && e > 0 ? A.flower : C.leaf, A.pot); k.mark(hx, 2, zf + 0.7, '#ffd9a0', 0.7);
+  }
+  /* the sign by the road, no larger than the others in town */
+  const px = 0.3, py = 2.35; k.cyl(px, 0.1, D / 2 - 0.6, 0.05, 0.07, py, 6, A.iron); signP(k, px, py + 0.1, D / 2 - 0.6, 0.42); k.mark(px, py, D / 2 - 0.3, '#9cc2ff', 0.5);
+  /* the little square around it */
+  if (s < 3) for (const [x, c] of s ? [[0.2, '#e8483f'], [2.1, A.car || '#7fd6c2']] : [[0.2, '#e8483f']]) parkedCar(k, x, -2.9, 0, c);
+  if (s >= 1) A.first(k, -W / 2 + 0.36, -0.4);
+  if (s >= 2) { k.lamp(7.5, 3.6, 2.6, 0.1); k.lamp(1.4, -0.6, 2.6, 0.1); }
+  if (s >= 3) A.garden(k, s);
+  if (s >= 5) k.at(0.5, 0.1, 1.5, 0, () => A.water(k));
 }
