@@ -1,9 +1,13 @@
 class_name Parking extends Node3D
 ## The cars of the underground car park. They come up the ramp, wait for a gap in the traffic, drive a round through
 ## town and go down again. The building itself belongs to transit.gd; its lane and ramp come from data/<city>.json.
+## Bad Gastein has a house above the ground instead (GARAGE in tools/web/js/gastein.js): there the cars stay in sight. They drive
+## in through the hall and up the ramps, once around each deck, into a bay of their own, and later back out of it and down again.
 
 const FLEET := [0, 1, 2, 2, 3, 3, 4]   # cars by level: closed, open, one to five stars
 const SPEED := 3.6
+const GAP := 2.7                       # in the house: from the middle of a car to the middle of the next one
+const REACH := 0.8                     # half as long as the wheels of a car are apart, roughly
 const HIDDEN := 2.9                    # how far behind the foot of the ramp a car is out of sight
 
 class Guest:
@@ -15,11 +19,14 @@ class Guest:
 	var v := 0.0
 	var free := false                  # on its way over the pavement
 	var waits := 0.0                   # seconds it has stood in the street, waiting for a gap between the people
+	var bay := -1                      # in the house: where it stands or is heading to
 
 class Track:
 	var pts: Array[Vector3] = []
 	var cum := PackedFloat32Array([0.0])
 	var gate := 0.0                    # where the ramp ends and the pavement begins, or the other way round
+	var cusp := 0.0                    # so far it goes backwards, out of its bay
+	var turn := INF                    # here it leaves its lane and crosses the other one, into its bay
 	func add(p: Vector3) -> void:
 		if not pts.is_empty(): cum.append(cum[-1] + p.distance_to(pts[-1]))
 		pts.append(p)
@@ -40,6 +47,11 @@ var strip := {}                        # cells of the pavement a car sweeps over
 var guests: Array[Guest] = []
 var rounds: Array = []
 var came := 0
+var house := {}                        # measures of a car park above the ground, empty where it is below
+var bays: Array = []                   # [deck, x], the first ones are open first
+var ins: Array[Track] = []             # the way into each of them
+var outs: Array[Track] = []
+var floor_y := 0.0                     # how high the house stands on its mountain
 
 func setup() -> void:
 	for t in Game.data.get("transit", []):
@@ -59,7 +71,15 @@ func setup() -> void:
 	_sweep(up)
 	_sweep(down)
 	var kinds := ["berlina", "cinque", "van"].filter(func(k): return Game.data.cars.has(k))
-	for i in FLEET[-1]:
+	if q.has("house"):
+		house = q.house
+		kinds = kinds.filter(func(k): return k != "van")      # too long for the bays
+		floor_y = Relief.rise(d.x, d.z)
+		bays = _bays()
+		for b in bays:
+			ins.append(_way_in(tr, b[0], b[1]))
+			outs.append(_way_out(tr, b[0], b[1]))
+	for i in _fleet(FLEET.size() - 1):
 		var g := Guest.new()
 		var kind: String = kinds[i % kinds.size()]
 		g.node = MultiMeshInstance3D.new()
@@ -77,6 +97,7 @@ func setup() -> void:
 		g.c = traffic.add_guest(kind, g.node, Game.data.cars[kind].len / 2 * Glide.SCALE, Game.data.cars[kind].speed)
 		Sunlight.moves(g.node)
 		add_child(g.node)
+		g.bay = i if house else -1
 		_below(g, 1.0 + i * 5.0)
 		guests.append(g)
 	_round()      # finds its ways now, not while the city is on screen
@@ -104,6 +125,109 @@ func _lay(w: Track, tr: Transform3D, side: float, along: float) -> void:
 		var p := a.bezier_interpolate(b, c, E, t)
 		w.add(Vector3(p.x, lerpf(0.12, 0.125, minf(1, t * 3)), p.y))
 
+# ---- the house above the ground ----
+
+## How many cars there are at a level. In the house each star brings a deck and a car for it.
+func _fleet(l: int) -> int: return (l + 1 if l > 0 else 0) if house else FLEET[l]
+
+## The bays for the cars that drive, all others have a car in the model: GARAGE_FREE in gastein.js.
+func _bays() -> Array:
+	var out := [[1, house.bays[1]], [1, house.bays[2]]]
+	for f in range(2, FLEET.size()): out.append([f, house.bays[f % 3]])
+	return out
+
+## The floor cars drive on; 0 = the hall.
+func _deck(f: int) -> float: return 0.12 if f == 0 else float(house.low) + (f - 1) * float(house.floor) + 0.02
+
+## Corners [x, height, z] in the frame of the plot, with the bends cut round: r = how far before the corner a bend begins.
+func _bend(w: Track, tr: Transform3D, ps: Array, r: float) -> void:
+	for i in ps.size():
+		var p: Vector3 = ps[i]
+		if i == 0 or i == ps.size() - 1:
+			w.add(tr * p)
+			continue
+		var a: Vector3 = ps[i - 1] - p
+		var b: Vector3 = ps[i + 1] - p
+		if a.normalized().dot(b.normalized()) < -0.8:      # goes straight on, or up
+			w.add(tr * p)
+			continue
+		var from := p + a.normalized() * minf(r, a.length() / 2)
+		var to := p + b.normalized() * minf(r, b.length() / 2)
+		for k in 9: w.add(tr * from.lerp(p, k / 8.0).lerp(p.lerp(to, k / 8.0), k / 8.0))
+
+## Up on the outer lane: over the pavement, around the hall to the ramps at the back, over the front of every deck.
+func _way_in(tr: Transform3D, deck: int, x: float) -> Track:
+	var w := Track.new()
+	for p in down.pts.slice(0, -2): w.add(p)
+	w.gate = down.gate
+	var h := house
+	var ps := [inv * w.pts[-1], Vector3(q.ramp + q.lane, _deck(0), 0.6), Vector3(h.right, _deck(0), 0.6)]
+	for f in deck:
+		if f > 0: ps.append(Vector3(h.right, _deck(f), h.front))
+		ps.append_array([Vector3(h.right, _deck(f), h.back), Vector3(h.foot, _deck(f), h.back), Vector3(h.head, _deck(f + 1), h.back), Vector3(h.left, _deck(f + 1), h.back), Vector3(h.left, _deck(f + 1), h.front)])
+	ps.append_array([Vector3(x, _deck(deck), h.front), Vector3(x, _deck(deck), h.bay)])
+	w.pts.pop_back()
+	w.cum.resize(w.cum.size() - 1)
+	_bend(w, tr, ps, 1.15)
+	w.turn = w.cum[-1] - (float(h.front) - float(h.bay)) - 1.6
+	return w
+
+## Backwards out of the bay, and down on the inner lane.
+func _way_out(tr: Transform3D, deck: int, x: float) -> Track:
+	var w := Track.new()
+	var h := house
+	var i: float = h.inner
+	var l: float = h.left + i
+	var r: float = h.right - i
+	var z: float = h.front - i
+	var b: float = h.back + i
+	_bend(w, tr, [Vector3(x, _deck(deck), h.bay), Vector3(x, _deck(deck), z), Vector3(x + 1.9, _deck(deck), z)], 1.0)
+	w.cusp = w.cum[-1]
+	var ps := [Vector3(x + 1.9, _deck(deck), z)]
+	for f in range(deck, 0, -1):
+		if f < deck: ps.append(Vector3(r, _deck(f), z))
+		ps.append_array([Vector3(l, _deck(f), z), Vector3(l, _deck(f), b), Vector3(h.head, _deck(f), b), Vector3(h.foot, _deck(f - 1), b), Vector3(r, _deck(f - 1), b)])
+	var x0: float = q.ramp - q.lane
+	ps.append_array([Vector3(r, _deck(0), -0.5), Vector3(x0, _deck(0), -0.5), Vector3(x0, _deck(0), q.top)])
+	_bend(w, tr, ps, 0.8)
+	w.gate = w.cum[-1]
+	for p in up.pts.slice(3): w.add(p)
+	return w
+
+func _way(g: Guest, out: bool) -> Track: return (outs[g.bay] if out else ins[g.bay]) if house else (up if out else down)
+
+func _height(g: Guest, w: Track) -> float: return w.at(g.s).y
+
+## Nobody else is under way on the deck a bay belongs to, or about to come there: then a car may back out.
+func _deck_free(g: Guest) -> bool:
+	var y := _deck(bays[g.bay][0])
+	for o in guests:
+		if o == g or o.state != "up" and o.state != "down": continue
+		var h := _height(o, _way(o, o.state == "up"))
+		if h > y - float(house.floor) * 0.6 and h < y + float(house.floor) + 0.2: return false
+	return true
+
+## How far a car may go in the house, because of the others.
+func _limit(g: Guest, w: Track, out: bool) -> float:
+	var stop := INF
+	var y := _height(g, w)
+	for o in guests:
+		if o == g or o.state != g.state: continue
+		if out:                        # all go the same way in the end: who has less of it left is in front
+			var mine := w.cum[-1] - maxf(g.s, w.cusp)
+			var ow := _way(o, true)
+			var its := ow.cum[-1] - maxf(o.s, ow.cusp)
+			if its < mine: stop = minf(stop, w.cum[-1] - its - GAP)
+		elif o.s > g.s: stop = minf(stop, o.s - GAP)
+	if not out and g.s < w.turn:       # over the lane down only when nobody comes
+		for o in guests:
+			if o.state == "up" and absf(_height(o, _way(o, true)) - _deck(bays[g.bay][0])) < 0.9:
+				stop = minf(stop, w.turn)
+			if o.state == "up" and o.s < _way(o, true).cusp + 0.5 and absf(_height(o, _way(o, true)) - y) < 0.4:      # nor past somebody who is backing out
+				var p := inv * Vector3(g.c.pos.x, 0, g.c.pos.y)
+				if p.z > 0 and p.x < bays[o.bay][1]: stop = minf(stop, g.s + maxf(0, bays[o.bay][1] - 2.4 - p.x))
+	return stop
+
 func _sweep(w: Track) -> void:
 	var from := 0.0
 	while from < w.cum[-1]:
@@ -124,6 +248,12 @@ func _below(g: Guest, rest: float) -> void:
 	g.t = rest
 	g.free = false
 	g.node.visible = false
+	if house:                          # it stands in its bay, in sight as soon as there is that deck (update())
+		g.s = 0.0
+		g.v = 0.0
+		_place(g, outs[g.bay])
+	if house and g.node.has_meta("painted"): return
+	g.node.set_meta("painted", true)
 	g.c.tint = Color(Color(Game.data.cars[g.c.kind].colors.pick_random()).srgb_to_linear(), 0)
 	g.node.multimesh.set_instance_custom_data(0, g.c.tint)
 
@@ -181,18 +311,24 @@ func update(dt: float) -> void:
 		match g.state:
 			"below":
 				g.t -= dt
-				if g.t > 0 or i >= FLEET[l] or not _others(g, "up").is_empty(): continue
+				if house: g.node.visible = bays[g.bay][0] <= l
+				if g.t > 0 or i >= _fleet(l): continue
+				if not _deck_free(g) if house else not _others(g, "up").is_empty(): continue
 				g.state = "up"
 				g.s = 0.0
 				g.v = 0.0
 				g.node.visible = true
-				_move(g, up, dt, true)
+				_move(g, _way(g, true), dt, true)
 			"up":
-				var stop := up.gate - g.c.size - 0.1   # behind the barrier until the road and the pavement are free
+				var w := _way(g, true)
+				var stop := w.gate - g.c.size - 0.1   # behind the barrier until the road and the pavement are free
 				if not g.free and g.s > stop - 0.6 and look and not _busy() and _clear() and traffic.claim(g.c, d.lane.a, d.lane.b, d.out, q.run): g.free = true
-				_move(g, up, dt, true, INF if g.free else stop)
-				if g.s < up.cum[-1]: continue
+				if g.free: stop = INF
+				if house: stop = minf(stop, _limit(g, w, true))
+				_move(g, w, dt, true, stop)
+				if g.s < w.cum[-1]: continue
 				var way := _round()
+				if house: _choose(g, l)
 				if way.is_empty():
 					_below(g, 20)
 					continue
@@ -204,7 +340,7 @@ func update(dt: float) -> void:
 				if g.c.segs.is_empty():        # it was stuck for too long and has left the streets
 					_below(g, 8)
 					continue
-				var can: bool = g.c.arrived and _others(g, "down").is_empty() and not _busy() and traffic.room_ahead(g.c, 1.9)
+				var can: bool = g.c.arrived and _others(g, "down").all(func(o): return house and o.s > down.gate + 6) and not _busy() and traffic.room_ahead(g.c, 1.9)
 				g.waits = g.waits + dt if can else 0.0
 				if look and can and _clear():
 					g.waits = 0.0
@@ -213,26 +349,51 @@ func update(dt: float) -> void:
 					g.s = 0.0
 					g.v = 0.0
 			"down":
-				_move(g, down, dt, false)
-				if g.free and g.s > down.gate + g.c.size:
+				var w := _way(g, false)
+				_move(g, w, dt, false, _limit(g, w, false) if house else INF)
+				if g.free and g.s > w.gate + g.c.size:
 					g.free = false
 					traffic.let_out(g.c)
-				if g.s >= down.cum[-1]:
+				if g.s >= w.cum[-1] - (0.02 if house else 0.0):
 					came += 1
-					_below(g, (3 + randf() * 6) * (8 - l) / 3.0)
+					_below(g, 5 + randf() * 14 if house else (3 + randf() * 6) * (8 - l) / 3.0)
+
+## On its way out it already knows where it will stand next: any bay that nobody has.
+func _choose(g: Guest, l: int) -> void:
+	var some := range(bays.size()).filter(func(b): return bays[b][0] <= l and guests.all(func(o): return o == g or o.bay != b))
+	if not some.is_empty(): g.bay = some.pick_random()
 
 func _move(g: Guest, w: Track, dt: float, out: bool, stop := INF) -> void:
+	if g.s < w.cusp: stop = minf(stop, w.cusp)              # it has to stand still before it goes forwards
 	var goal := SPEED if stop == INF else minf(SPEED, sqrt(maxf(0, stop - g.s) * 6))
+	if g.s < w.cusp: goal = clampf(goal, 0.25, 1.4)
+	elif house and not out: goal = minf(goal, maxf(0.25, sqrt((w.cum[-1] - g.s) * 4)))      # it comes to a halt in its bay
 	g.v += clampf(goal - g.v, -9 * dt, 3.5 * dt)
+	var was := g.s
 	g.s = minf(g.s + g.v * dt, w.cum[-1])
+	if was < w.cusp and g.s >= w.cusp:
+		g.s = w.cusp
+		g.v = 0.0
+	_place(g, w, out)
+
+func _place(g: Guest, w: Track, out := true) -> void:
 	var p := w.at(g.s)
-	var a := w.at(g.s + 0.8)
-	var b := w.at(g.s - 0.8)
-	if g.s < 0.8: b = p - (a - p)
-	if g.s > w.cum[-1] - 0.8: a = p + (p - b)
-	if not out and g.s < 0.8: b = p - Vector3(sin(g.c.ry), 0, cos(g.c.ry)) * 0.8
+	var back := g.s < w.cusp           # tail first: only the way up to where it turns counts, and after that only the rest
+	var a := w.at(minf(g.s + REACH, w.cusp) if back else g.s + REACH)
+	var b := w.at(g.s - REACH if back else maxf(g.s - REACH, w.cusp))
+	if back:
+		var c := a
+		a = b
+		b = c
+	if g.s < REACH and not back and w.cusp == 0: b = p - (a - p)
+	if g.s > w.cum[-1] - REACH: a = p + (p - b)
+	if not out and g.s < REACH: b = p - Vector3(sin(g.c.ry), 0, cos(g.c.ry)) * REACH
 	var f := (a - b).normalized()
 	g.c.told = false      # placed from here, not by traffic.gd
-	g.node.transform = Relief.lift(Transform3D(Basis.looking_at(-f).scaled(Vector3.ONE * Glide.SCALE), p))
+	var t := Transform3D(Basis.looking_at(-f).scaled(Vector3.ONE * Glide.SCALE), p)
+	var at := inv * p
+	if house and absf(at.x) < q.w / 2 and absf(at.z) < q.top: t.origin.y += floor_y      # the decks are level, whatever the hill does
+	else: t = Relief.lift(t)
+	g.node.transform = t
 	g.c.pos = Vector2(p.x, p.z)
-	if out or g.s >= 0.8: g.c.ry = atan2(f.x, f.z)
+	if out or g.s >= REACH: g.c.ry = atan2(f.x, f.z)
