@@ -9,7 +9,7 @@ from shapely.geometry import LineString, Point, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import linemerge, unary_union
 
-TAR, EDGE, WALK = 0.124, 0.112, 0.1              # heights, as in the town
+TAR, EDGE, WALK = 0.12, 0.108, 0.096             # heights: a hair lower than in the town, whose streets lie over the ends of these
 DASH, STRIPE = 0.138, 0.14
 # half widths: carriageway, pavement. The kerb is always as wide as in the town.
 ROAD, AVENUE, LANE = (1.92, 3.0), (2.7, 4.0), (1.2, 2.0)
@@ -143,11 +143,18 @@ class Net:
                 big = lambda j: kinds[j][0] < self.big
                 crossing = kind is not LANE and self.dist(*c) < 75 and L > 9 and not (big(i) and not any(big(j) and kinds[j][0] != kinds[i][0] for j in others))
                 body = unary_union([net[j].buffer(kinds[j][1][0], cap_style='flat') for j in others]); s = widest + 0.9; hit = None
-                while s < min(13, L / 2 - 0.8):
-                    p = q.interpolate(turn(s)); u = heading(q, turn(s)); w = kind[0]
-                    r = Polygon([(p.x + u[0] * a - u[1] * b, p.y + u[1] * a + u[0] * b) for a, b in ((-.6, -w), (.6, -w), (.6, w), (-.6, w))])
-                    if r.distance(body) > 0.45: hit = (p, u, w); break
+                while crossing and s < min(13, L / 2 - 0.8):      # only where the road has its own two kerbs: from one to the other, no further
+                    p = q.interpolate(turn(s)); u = heading(q, turn(s)); w = kind[0]; across = []
+                    for a in (-.6, 0, .6):
+                        c_ = (p.x + u[0] * a, p.y + u[1] * a); on = [t for t in lines_of(LineString([(c_[0] + u[1] * 9, c_[1] - u[0] * 9), (c_[0] - u[1] * 9, c_[1] + u[0] * 9)]).intersection(self.tar)) if t.distance(Point(c_)) < 0.1]
+                        if not on: break
+                        across.append(sorted((x - c_[0]) * -u[1] + (z - c_[1]) * u[0] for x, z in (on[0].coords[0], on[0].coords[-1])))
+                    if len(across) == 3:
+                        lo, hi = max(t[0] for t in across), min(t[1] for t in across); r = Polygon([(p.x + u[0] * a - u[1] * b, p.y + u[1] * a + u[0] * b) for a, b in ((-.6, lo), (.6, lo), (.6, hi), (-.6, hi))])
+                        if max(t[1] - t[0] for t in across) < 2 * w + 0.5 and hi - lo > 2 * w - 0.5 and r.distance(body) > 0.45: hit = (p, u, lo, hi, r, tuple(k * (1 if e == 0 else -1) for k in u), key(c)); break
                     s += 0.15
+                # not two side by side: neither across streets that part at a sharp angle nor where two junctions are close to each other
+                if hit and any(hit[4].distance(o[4]) < (0.8 if o[6] == hit[6] else 5) or o[6] == hit[6] and o[5][0] * hit[5][0] + o[5][1] * hit[5][1] > 0.64 for o in self.zebras): hit = None
                 if crossing and hit: self.zebras.append(hit); free[e] = turn(s + 1.35)
                 else: free[e] = turn(widest + 1.6)
             if free[1] <= free[0]: continue
@@ -163,9 +170,9 @@ class Net:
         """Into the mesh; town = carriageways, pavements and the whole town that are there already (tools/town_ground.py), which these go on from in the same materials. No layer lies on another one, apart from a hand's breadth: nothing flickers from afar."""
         a = self.town.buffer(self.reach).bounds; C = 32
         if town:
-            tar_, walk_, land = town; cut = lambda q, there=unary_union([tar_, walk_]).buffer(0.01): q.difference(there).buffer(-0.12, join_style='mitre').buffer(0.12, join_style='mitre')      # no splinters beside them
-            self.walk, self.edge, self.tar = cut(self.walk, unary_union(town).buffer(0.01)), cut(self.edge), cut(self.tar)
-        R_ = random.Random(5); shade = lambda c: (lambda k: tuple(min(1, v * k) for v in c))(1 + R_.uniform(-0.045, 0.045))      # facets, as in town
+            tar_, walk_, land = town; cut = lambda q, there=unary_union([tar_, walk_]).buffer(-0.06): q.difference(there).buffer(-0.12, join_style='mitre').buffer(0.12, join_style='mitre')      # no splinters beside them
+            self.walk, self.edge, self.tar = cut(self.walk, unary_union(town).buffer(-0.06)), cut(self.edge), cut(self.tar)
+        R_ = random.Random(5); shade = lambda c: (lambda k: tuple(min(1, v * k) for v in c))(1 + R_.uniform(-0.03, 0.03))      # facets, as in town
         def fill(area, y, col, tag=0.0):
             area = shapely.simplify(shapely.set_precision(area, 0.001), 0.015)
             for x in np.arange(math.floor(a[0] / C) * C, a[2], C):
@@ -178,15 +185,18 @@ class Net:
         fill(self.walk.difference(self.edge.buffer(-0.06)), WALK, walk, STONE if town else 0.0); fill(self.edge.difference(self.tar.buffer(-0.06)), EDGE, edge); fill(self.tar, TAR, tar, ASPHALT if town else 0.0)
         for p in (orient(q) for q in areas_of(shapely.simplify(self.walk, 0.015))):          # the side of the pavement
             for ring in (p.exterior, *p.interiors):
-                c = list(ring.coords)
-                for u, v in zip(c, c[1:]):
+                c = list(ring.coords)[:-1]; n = len(c); N = []       # a gentle slope down to the ground instead of a step, which was a dark line all along the street
+                for i in range(n):
+                    (ax, ay), (bx, by) = [((q[1] - p[1]) / d, (p[0] - q[0]) / d) for p, q in ((c[i - 1], c[i]), (c[i], c[(i + 1) % n])) for d in [math.dist(p, q) or 1]]; k = 0.24 / max(0.5, 1 + ax * bx + ay * by); N.append((c[i][0] + (ax + bx) * k, c[i][1] + (ay + by) * k))
+                for i in range(n):
+                    u, v, o, w = c[i], c[(i + 1) % n], N[i], N[(i + 1) % n]
                     # as pale as its top: seen from afar a dark side is a line in the paving
-                    if self.dist((u[0] + v[0]) / 2, (u[1] + v[1]) / 2) < 45: ground.quad((u[0], WALK, u[1]), (v[0], WALK, v[1]), (v[0], -0.13, v[1]), (u[0], -0.13, u[1]), walk)      # its outside is on the right of the ring
+                    if self.dist((u[0] + v[0]) / 2, (u[1] + v[1]) / 2) < 45: ground.quad((u[0], WALK, u[1]), (v[0], WALK, v[1]), (w[0], -0.01, w[1]), (o[0], -0.01, o[1]), walk); ground.quad((o[0], -0.01, o[1]), (w[0], -0.01, w[1]), (w[0], -0.13, w[1]), (o[0], -0.13, o[1]), walk)      # its outside is on the right of the ring
         def bar(p, u, o, long, wide, y, col):
             P = lambda a, b: (p.x + u[0] * a - u[1] * (o + b), y, p.y + u[1] * a + u[0] * (o + b)); g.quad(P(-long / 2, -wide / 2), P(long / 2, -wide / 2), P(long / 2, wide / 2), P(-long / 2, wide / 2), col)
-        for p, u, w in self.zebras:
-            n = round(w / 0.375)
-            for i in range(n): bar(p, u, (i - (n - 1) / 2) * 0.75, 1.15, 0.4, STRIPE, S['white'])
+        for p, u, lo, hi, *_ in self.zebras:
+            n = int((hi - lo - 0.46) / 0.72) + 1      # as tools/bars.py does it in town
+            for i in range(n): bar(p, u, (lo + hi) / 2 + (i - (n - 1) / 2) * 0.72, 1.15, 0.36, STRIPE, S['white'])
         for p, u in self.dashes: bar(p, u, 0, 1.05, 0.13, DASH, S['cream'])
         R = random.Random(3)                     # darker setts and lighter slabs as in town; they thin out towards the haze
         for p, u, kind, out in [] if town else self.stones:

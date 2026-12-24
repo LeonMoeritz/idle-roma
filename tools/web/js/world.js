@@ -136,8 +136,9 @@ function buildWorld(scene) {
     for (const d of [-1, 1]) { for (let i = 0; i < spans; i++) k.arch((i - (spans - 1) / 2) * sp, -2.3, d * 3.2, sp, 2, 0.5, sp * 0.68, 1.75, T.bank); if (T.rail) T.rail(k, d, open); else k.rail(-open / 2, d * 3.2, open / 2, d * 3.2, 0.06, 0.5, C.marble, { gap: 0.6 }); } T.bridge(k, n, open);
   }));
   /* city gates where visitors and traffic arrive, each turned to face its street */
+  const otherStreet = (e, x, z) => town.some((q) => q !== e && q.pts.some((s) => Math.hypot(s[0] - x, s[1] - z) < 4.6));      // where two streets leave through one gate, a tower would stand on the other
   for (const id in NODES) if (id.startsWith('gate')) {
-    const e = town.find((q) => q.a === id || q.b === id), p = e.a === id ? e.pts[0] : e.pts.at(-1); markDisc(p[0], p[1], 7.4); k.at(p[0], 0, p[1], Math.atan2(p[3], -p[2]), () => T.gate(k));
+    const e = town.find((q) => q.a === id || q.b === id), p = e.a === id ? e.pts[0] : e.pts.at(-1); markDisc(p[0], p[1], 7.4); if (Math.abs(p[0] - riverX(p[1])) * Math.cos(riverTilt(p[1])) > RIVER_HALF + 8.5 && ![-5.5, 5.5].some((d) => otherStreet(e, p[0] + p[2] * d, p[1] + p[3] * d))) k.at(p[0], 0, p[1], Math.atan2(p[3], -p[2]), () => T.gate(k)); /* none on a quay: half of it would stand in the river */
   }
   /* a round garden with a fountain in the middle of the roundabout */
   if (PIAZZA) k.at(PIAZZA.x, 0, PIAZZA.z, 0, () => {
@@ -218,7 +219,7 @@ function buildWorld(scene) {
   const rows = alley.map(([x, z]) => { const n = Streets.nearest(x, z); return [x, z, Math.atan2(n.x - x, n.z - z)]; });
   const bed = (x, z, r) => { if (!paved) return; const ao = k.ao; k.ao = false; k.slab(Array.from({ length: 7 }, (_, i) => [x + Math.cos(i * 0.8976 + x) * r, z + Math.sin(i * 0.8976 + x) * r]), 0.045, 0, T.grass); k.ao = ao; };
   /* trees fill whatever is left, kept low where they would hide an attraction from the camera */
-  for (let i = 0; i < 1500 * area; i++) { const x = MAP.x + (R() - 0.5) * 2 * MAP.a, z = (R() - 0.5) * 2 * MAP.b, q = R(), s = 0.75 + R() * 0.45; if (!free(x, z, 1.8, 1.8)) continue; if (veils(x, z, 6)) { if (q < 0.5) { bed(x, z, 0.85); k.bush(x, z, s * 1.1, 0.02, q < 0.12 ? C.pink : null); markDisc(x, z, 1.7); } continue; } bed(x, z, 1.05); T.tree(k, x, z, q, s); markDisc(x, z, 1.4); }
+  for (let i = 0; i < 1500 * area; i++) { const x = MAP.x + (R() - 0.5) * 2 * MAP.a, z = (R() - 0.5) * 2 * MAP.b, q = R(), s = 0.75 + R() * 0.45; if (!free(x, z, 1.8, 1.8) || T.grove && (veils(x, z, 6) || !T.grove(x, z))) continue; if (veils(x, z, 6)) { if (q < 0.5) { bed(x, z, 0.85); k.bush(x, z, s * 1.1, 0.02, q < 0.12 ? C.pink : null); markDisc(x, z, 1.7); } continue; } bed(x, z, 1.05); T.tree(k, x, z, q, s); markDisc(x, z, 1.4); }
   const lamp0 = new Kit(62); for (const [x, z] of lamps) T.lamp ? T.lamp(lamp0, x, z) : lamp0.lamp(x, z); const lampMesh = lamp0.mesh(); scene.add(lampMesh);
   const build = k.mesh(), solid = [build, lampMesh], glows = [...k.glows, ...lamp0.glows]; scene.add(build);
   for (const q of extraKits) { const m = q.mesh(); solid.push(m); scene.add(m); glows.push(...q.glows); }

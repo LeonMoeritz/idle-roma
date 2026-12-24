@@ -7,6 +7,7 @@ The rules, after the German guidelines for crossings (R-FGUe 2001) and town stre
   - from pavement to pavement, at right angles to the street, behind the rounding of the corner, never on the narrow kerb of a bridge
   - one car's length off the junction or the roundabout where the street is long enough: who turns into the street waits there for
     people without blocking the junction, and who comes out of it looks for a gap while people walk behind them; else right at the corner
+  - not two side by side across streets that meet at a sharp angle (beside)
   - not two behind each other in the same street (APART), but across opposite arms of a junction, none on a stretch too short for a car to wait on
   - at a junction across every arm where people would otherwise walk round more than ROUND, but only two where three streets
     meet; with fewer (47 instead of 61) all ways became twice as long, and everybody crowded at the few that were left
@@ -176,7 +177,7 @@ for (a, b), q in lanes.items():
     for s, back, last in tries:
         c = place(q, o, float(s))
         if not c: continue
-        c.update(node=b, arm=a, ring=ring, back=bool(back), last=last, want=want, link=tuple(sorted((a, b))), long=l)
+        c.update(out=-c['along'] * np.sign(c['along'] @ (P(q)[-1] - P(q)[-2])), node=b, arm=a, ring=ring, back=bool(back), last=last, want=want, link=tuple(sorted((a, b))), long=l)
         cands.append(c)
         break
 # in front of a sight in the middle of a street, where its people come out
@@ -211,11 +212,14 @@ def foot(c, side):
 chosen = []
 for c in cands: c['ends'] = (foot(c, 1), foot(c, -1))
 cands = [c for c in cands if None not in c['ends'] and min(size[blocks[e]] for e in c['ends']) * S * S > 6]
+def beside(c, o):
+    """Two streets that run into a junction side by side: stripes across both of them lie next to each other or even meet, so only one gets them"""
+    return bool(c['node'] and c['node'] == o['node'] and c['out'] @ o['out'] > .64 and np.hypot(*(c['at'] - o['at'])) < 11)
 def fits(c, apart=APART):
     for o in chosen:
         d = np.hypot(*(c['at'] - o['at']))
         same = c['node'] and c['node'] == o['node']
-        if d < 5.2 or (d < apart and not same and abs(c['along'] @ o['along']) > .7) or (c['link'] == o['link'] and c['long'] < 60): return False
+        if d < 5.2 or beside(c, o) or (d < apart and not same and abs(c['along'] @ o['along']) > .7) or (c['link'] == o['link'] and c['long'] < 60): return False
         if apart == APART and c['node'] and c['node'] == o['node'] and sum(x['node'] == c['node'] for x in chosen) >= (2 if deg[c['node']] < 4 else 4): return False
     return True
 def graph():
@@ -242,7 +246,7 @@ trips = [(spot(*w[0][:2]), spot(*w[0][-2:]), 3.0 if k[0] == 'x' and '>t:' in k e
 starts = sorted({t[0] for t in trips} | {t[1] for t in trips}); row = {a: i for i, a in enumerate(starts)}
 ta, tb, tw = np.array([row[t[0]] for t in trips]), np.array([row[t[1]] for t in trips]), np.array([t[2] for t in trips])
 tw /= tw.sum()
-def apart_enough(c): return not any((d := np.hypot(*(c['at'] - o['at']))) < 5.2 or d < 9 and abs(c['along'] @ o['along']) > .7 for o in chosen)
+def apart_enough(c): return not any((d := np.hypot(*(c['at'] - o['at']))) < 5.2 or d < 9 and abs(c['along'] @ o['along']) > .7 or beside(c, o) for o in chosen)
 while True:
     far = dijkstra(graph(), False, starts); now = far[ta, [starts[k] for k in tb]]; best = (WORTH, None)
     for c in cands:

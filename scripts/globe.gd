@@ -2,9 +2,10 @@ class_name Globe extends Node3D
 ## The world menu: a low-poly Earth. The cities on it are small dots with a name, drawn by ui/world_menu.gd.
 ## It sits far below the city with a camera of its own; the city keeps running while it is open.
 
-signal landed
+signal arriving        # the plane goes down: time for the clouds
 const AT := Vector3(0, -3000, 0)
 const SKY := Color("#24406e")
+const LOW := 16.0       # so near to the middle of the Earth the camera dives after the plane
 const FRONT := 0.3      # cities nearer to the edge than this are not shown
 
 var R := 10.0
@@ -27,6 +28,7 @@ var lift := 0.0         # pixels the globe sits above the middle of the screen, 
 var band := 600.0       # pixels of free height for it
 var side := 0.0         # pixels it moves to the left, beside the card on a wide screen
 var flight := {}
+var far := 40.0         # from here the whole globe can be seen
 var clock := 0.0
 
 func _mesh(n: String, parent: Node3D, mat: Material) -> MeshInstance3D:
@@ -161,14 +163,18 @@ func update(dt: float) -> void:
 		var p := _at(flight.t)
 		var dir := (_at(minf(1, flight.t + 0.02)) - _at(maxf(0, flight.t - 0.02))).normalized()
 		var up := p.normalized()
-		_turn(rad_to_deg(asin(up.y)), rad_to_deg(atan2(up.x, up.z)))
+		var dive := smoothstep(0.55, 1.0, flight.t)
+		_turn(rad_to_deg(asin(up.y)) + 10 * dive, rad_to_deg(atan2(up.x, up.z)))      # the city ahead moves to the middle
+		t_near = lerpf(1, maxf(1, far / LOW), dive)
+		if flight.t > 0.74 and not flight.has("told"):
+			flight.told = true
+			arriving.emit()
 		var x := up.cross(dir).normalized()
 		plane.visible = true
 		plane.transform = Transform3D(Basis(x, dir.cross(x), dir), p)
 		if flight.t >= 1:
 			flight = {}
 			plane.visible = false
-			landed.emit()
 	yaw += (t_yaw - yaw) * k
 	pitch += (t_pitch - pitch) * k
 	near += (t_near - near) * k
@@ -177,7 +183,8 @@ func update(dt: float) -> void:
 	var s := get_viewport().get_visible_rect().size
 	var tn := tan(deg_to_rad(eye.fov) / 2)
 	# the whole globe fits between the counters and the buttons, with a little air around it
-	var dist := R * 1.09 / tn * maxf(s.y / s.x, s.y / maxf(200, band)) / near + (1 - zoom) * 26
+	far = R * 1.09 / tn * maxf(s.y / s.x, s.y / maxf(200, band))
+	var dist := far / near + (1 - zoom) * 26
 	eye.position = Vector3(0, 0, dist)
 	eye.v_offset = -lift / s.y * 2 * dist * tan(deg_to_rad(eye.fov) / 2)
 	shift += (side - shift) * k

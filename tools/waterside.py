@@ -13,7 +13,7 @@ dim = lambda c, f: tuple(v * f for v in c)
 class Waterside:
     def __init__(self, g, T, S, inside):
         """g = the ground (tools/town_ground.py), T = town.json, S = colours: stone, cap, moss. inside(x, z) = is it in town?"""
-        self.g, self.r, self.S, self.inside = g, T['river'], {k: rgb(v) for k, v in S.items()}, inside; self.level = T['river']['y']; self.over = []
+        self.g, self.r, self.S, self.inside = g, T['river'], {k: rgb(v) for k, v in S.items()}, inside; self.level = T['river']['y']; self.over = []; self.deck, self.piece = DECK, 4      # quarters of a metre that make one piece of wall
         for e in T['edges']:
             if not e['bridge']: continue
             a, b = np.array(e['pts'][0][:2]), np.array(e['pts'][-1][:2]); u = (b - a) / np.linalg.norm(b - a); self.over.append((tuple((a + b) / 2), tuple(u)))
@@ -47,9 +47,10 @@ class Waterside:
             N = []                                                     # straight away from the water, so that the wall has the same width everywhere
             for j in range(len(P)): a, b = P[max(0, j - 1)], P[min(len(P) - 1, j + 1)]; d = math.dist(a, b); t = ((b[0] - a[0]) / d, (b[1] - a[1]) / d); N.append((k * t[1], -k * t[0]))
             while i < len(P) - 1:
-                clear = lambda j: self.by_bridge(*P[j]) > DECK - 0.25
+                if not keep[i]: i += 1; continue                       # the wall begins and ends to the hand where it shall
+                clear = lambda j: self.by_bridge(*P[j]) > self.deck - 0.25
                 j = i + 1                                              # pieces of a metre, but one ends exactly where a bridge begins
-                while j < len(P) - 1 and j - i < 4 and clear(j) == clear(i): j += 1
+                while j < len(P) - 1 and j - i < self.piece and clear(j) == clear(i) and keep[j + 1]: j += 1
                 if keep[i] and keep[j]:
                     a, b, na, nb = P[i], P[j], N[i], N[j]; l = math.dist(a, b); high = clear(i) and clear(j); top = PARAPET if high else 0.02; look = (-na[0], 0, -na[1]); line = self.level + 0.34
                     for y0, y1, c in ((line, top, S['stone']), (self.level - 0.5, line, S['moss'])):

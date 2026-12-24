@@ -107,6 +107,10 @@ def bamboo(K, S):
     for i in range(9):
         a, r = i * 2.4, 0.16 * math.sqrt(i); x, z = math.cos(a) * r, math.sin(a) * r; h = K.R.uniform(1.9, 2.9); e = (x * 1.5, h, z * 1.5); K.bar((x, -0.05, z), e, 0.045, pick(K.R, ['#8dbb55', '#a3c763', '#7aa94a']), 3)
         for k in (0.75, 1.0): K.ball(x * (1 + .5 * k), h * k, z * (1 + .5 * k), 0.26, pick(K.R, ['#7cba4d', '#8cc75a']), 0.6, LEAF, 4, 1)
+def maple(K, S): c = pick(K.R, ['#d8542f', '#c93f2c', '#e5803a']); trunk(K, 1.2, .11, '#5d4034'); K.bar((0, 1.0, 0), (.5, 1.7, .1), .06, '#5d4034'); [K.ball(x, y, z, r, c, .62, LEAF, 7, 2) for x, y, z, r in ((-.2, 2.0, 0, .95), (.6, 1.85, .15, .65), (-.05, 2.45, -.2, .6))]
+def cloud_pine(K, S):                                # cut into cushions, one on every branch
+    b = '#6b4a36'; K.bar((0, -.05, 0), (.25, .9, 0), .12, b, 5); K.bar((.25, .85, 0), (-.1, 1.7, .1), .09, b, 5); K.bar((-.1, 1.6, .1), (.1, 2.3, 0), .06, b, 4)
+    for x, y, z, r in ((.85, 1.0, .1, .5), (-.65, 1.4, .2, .55), (.55, 1.85, -.2, .48), (.1, 2.45, 0, .62)): K.bar((.1, y - .15, 0), (x * .8, y - .06, z), .04, b, 3); K.ball(x, y, z, r, pick(K.R, ['#3f7a45', '#4b8a4c', '#377040']), .42, LEAF, 7, 2)
 def shrub(K, S): r = K.R.uniform(0.28, 0.45); K.ball(0, r * 0.65, 0, r, pick(K.R, S['leaf']), 0.85, TWIG, 5, 2)
 def bush_bloom(K, S):
     r = K.R.uniform(0.3, 0.42); K.ball(0, r * 0.65, 0, r, pick(K.R, S['leaf']), 0.85, TWIG, 5, 2); c = pick(K.R, S['flower'])
@@ -253,16 +257,117 @@ def rosette(K, S):                                   # a round bed in rings of c
     for j, (r, n) in enumerate(((.8, 14), (.5, 9), (.22, 4))): [K.bloom(r * math.cos(i * 2 * math.pi / n + j), .3 + .05 * j, r * math.sin(i * 2 * math.pi / n + j), .15, c[j]) for i in range(n)]
     K.ball(0, .5, 0, .24, pick(K.R, S['leaf']), 1.1, TWIG, 6, 2)
 
+# ---- the desert: what needs little water, and what people put up against the sun
+def acacia(K, S):                                    # flat like an umbrella, grey green
+    s = K.R.uniform(.85, 1.15); K.bar((0, -.05, 0), (.12, 1.3 * s, 0), .1, '#8a6a4a', 5); [K.bar((.1, 1.2 * s, 0), (x, 2.05 * s, z), .05, '#8a6a4a', 4) for x, z in ((.7, .2), (-.5, .35), (0, -.6))]
+    for x, z, r in ((0, 0, 1.05), (.75, .25, .6), (-.6, .3, .62)): K.ball(x, 2.2 * s, z, r, pick(K.R, ['#8f9f55', '#9dab60', '#84944d']), .3, LEAF, 7, 2)
+def agave(K, S):
+    c = pick(K.R, ['#8fa383', '#9db28f', '#7f9675'])
+    for i in range(8): a = i * .785 + K.R.uniform(-.15, .15); l = K.R.uniform(.3, .42); u, w = math.cos(a), math.sin(a); A, B, T = (-w * .08, .02, u * .08), (w * .08, .02, -u * .08), (u * l, l * K.R.uniform(.7, 1.1), w * l); K.tri(A, T, B, c, TWIG); K.tri(A, B, T, c, TWIG)
+def cactus(K, S):                                    # a prickly pear: pads one on top of the other, with red fruit
+    c = '#7f9f58'; [K.ball(x, y, z, r, c, 1.25, n=6, rows=2, vary=.08) for x, y, z, r in ((0, .28, 0, .24), (.2, .68, .03, .18), (-.17, .66, -.05, .2), (-.3, 1.0, 0, .14))]; [K.ball(x, y, z, .055, '#d9465a', n=4, rows=1) for x, y, z in ((.22, .92, .03), (-.2, .92, .06), (-.34, 1.2, 0))]
+def dry_grass(K, S): c = pick(K.R, ['#c9b36a', '#b9a55c', '#d6c27c']); [(lambda a, h: (K.tri((math.cos(a) * .04 - math.sin(a) * .03, 0, math.sin(a) * .04 + math.cos(a) * .03), (math.cos(a) * .2, h, math.sin(a) * .2), (math.cos(a) * .04 + math.sin(a) * .03, 0, math.sin(a) * .04 - math.cos(a) * .03), c, TWIG), K.tri((math.cos(a) * .04 + math.sin(a) * .03, 0, math.sin(a) * .04 - math.cos(a) * .03), (math.cos(a) * .2, h, math.sin(a) * .2), (math.cos(a) * .04 - math.sin(a) * .03, 0, math.sin(a) * .04 + math.cos(a) * .03), c, TWIG)))(i * 1.05, K.R.uniform(.3, .5)) for i in range(6)]
+def pigeons(K, S):                                   # a burj hamam: a cone of mud brick full of holes, with sticks to sit on
+    c = '#d8a870'; K.drum(0, 0, 0, .9, .78, .72, c, 10, lid=False); K.drum(0, 0, .9, 2.9, .72, .42, '#e0b57e', 10, lid=False, vary=.04); K.drum(0, 0, 2.9, 3.0, .5, .5, '#f0dcb4', 10); K.ball(0, 3.0, 0, .42, '#e0b57e', .9, n=8, rows=2, rough=.02)
+    for j in range(4):
+        y = 1.2 + j * .42; r = .72 - .3 * (y - .9) / 2.0
+        for i in range(5): a = i * 1.2566 + (j % 2) * .628; u, w = math.cos(a), math.sin(a); o = lambda s, h: (u * (r + .015) - w * s, h, w * (r + .015) + u * s); K.solid([[o(-.07, y), o(.07, y), o(0, y + .15)]], '#5a3a26'); (i + j) % 2 or K.bar((u * r * .9, y - .05, w * r * .9), (u * (r + .28), y - .05, w * (r + .28)), .018, '#7a5236', 3)
+    [K.ball(x, y, z, .09, w, 1, n=5, rows=1) for x, y, z, w in ((.1, 3.45, .1, '#f4f1ea'), (.55, 3.05, 0, '#c9c4bb'), (-.45, 3.1, .3, '#f4f1ea'))]
+def zir(K, S):                                       # water for whoever is thirsty: two big clay jars under a little roof
+    [K.box(x - .05, 0, z - .05, x + .05, 1.5, z + .05, WOOD) for x in (-.75, .75) for z in (-.35, .35)]; K.solid([[(-.9, 1.5, -.55), (.9, 1.5, -.55), (.9, 1.62, .55), (-.9, 1.62, .55)], [(-.9, 1.45, -.55), (.9, 1.45, -.55), (.9, 1.57, .55), (-.9, 1.57, .55)]], '#c9a45e'); K.box(-.65, 0, -.28, .65, .3, .28, S['stone'])
+    for x in (-.32, .32): K.drum(x, 0, .3, .62, .1, .24, S['clay'][0], 8, lid=False); K.drum(x, 0, .62, .95, .24, .13, S['clay'][0], 8); K.drum(x, 0, .95, 1.0, .15, .15, S['wood'], 8)
+def awning(K, S):                                    # cloth stretched between poles, a bench in its shade
+    P = [(-1.2, -.8, 2.1), (1.2, -.8, 1.8), (1.2, .8, 2.1), (-1.2, .8, 1.8)]; [K.bar((x * 1.05, 0, z * 1.05), (x * 1.05, y, z * 1.05), .04, WOOD, 4) for x, z, y in P]; m = (0, 1.78, 0); c = S['cloth']
+    for i in range(4): (x0, z0, y0), (x1, z1, y1) = P[i], P[(i + 1) % 4]; k = c[i % 2]; K.tri((x0, y0, z0), m, (x1, y1, z1), k, TWIG); K.tri((x0, y0, z0), (x1, y1, z1), m, k, TWIG)
+    K.box(-.9, 0, -.55, .9, .3, -.1, S['stone']); K.box(-.9, .3, -.55, .9, .38, -.1, '#b5312f'); K.drum(.2, .45, 0, .28, .3, .3, '#d9a441', 8)
+
+# ---- Japan
+def jizo(K, S):                                      # little stone figures with red bibs, side by side
+    K.box(-1.0, 0, -.3, 1.0, .18, .3, '#a9aca6')
+    for x in (-.7, -.23, .24, .71): h = K.R.uniform(.34, .46); K.drum(x, 0, .18, .18 + h, .17, .12, '#b9bbb4', 7); K.ball(x, .3 + h, 0, .14, '#c4c6bf', 1.05, n=7, rows=2, rough=.02); K.box(x - .11, .04 + h, .1, x + .11, .2 + h, .17, '#d8413c'); K.drum(x, 0, .38 + h, .46 + h, .15, .06, '#d8413c', 7)
+def basin_stone(K, S):                               # water to wash your hands with, under a spout of bamboo
+    K.drum(0, 0, 0, .5, .5, .42, '#9b9d96', 8, lid=False, vary=.06); K.drum(0, 0, .42, .5, .42, .42, '#a9aca6', 8, lid=False); K.drum(0, 0, .4, .44, .34, .34, '#6cc6ea', 8); K.bar((.75, 0, -.1), (.75, .95, -.1), .06, '#8dbb55', 5); K.bar((.8, .9, -.1), (.12, .72, 0), .045, '#a3c763', 5); K.bar((-.3, .54, .2), (.35, .56, .25), .03, '#d9bd8a', 3)
+    [K.ball(x, r * .4, z, r, pick(K.R, S['rock']), .7, n=6, rows=2, rough=.2, vary=.1) for x, z, r in ((-.75, .3, .28), (.55, .6, .22), (-.4, -.65, .32))]; K.ball(-.85, .1, -.25, .25, '#6fa548', .5, n=6, rows=1)
+def shrine(K, S):                                    # a small shrine with a roof of copper, two foxes in front
+    c = '#d8413c'; K.box(-.75, 0, -.65, .75, .3, .5, '#a9aca6'); K.box(-.5, .3, -.5, .5, 1.15, .2, '#f3ecdc'); [K.box(x - .06, .3, z - .06, x + .06, 1.2, z + .06, c) for x in (-.5, .5) for z in (-.5, .2, .42)]; K.box(-.2, .3, .19, .2, .95, .23, '#6a4630'); K.box(-.56, 1.12, -.56, .56, 1.2, .48, c)
+    P = lambda x, y, z: (x, y, z); K.solid([[P(-.95, 1.18, .85), P(.95, 1.18, .85), P(.75, 1.5, .3), P(-.75, 1.5, .3)], [P(-.75, 1.5, .3), P(.75, 1.5, .3), P(.7, 1.95, -.15), P(-.7, 1.95, -.15)], [P(-.7, 1.95, -.15), P(.7, 1.95, -.15), P(.95, 1.25, -.85), P(-.95, 1.25, -.85)], [P(-.95, 1.18, .85), P(-.75, 1.5, .3), P(-.7, 1.95, -.15), P(-.95, 1.25, -.85)], [P(.95, 1.18, .85), P(.75, 1.5, .3), P(.7, 1.95, -.15), P(.95, 1.25, -.85)]], '#4f8f7f'); K.box(-.8, 1.92, -.22, .8, 2.04, -.08, '#3a3f48')
+    [(K.drum(x, .75, 0, .22, .16, .14, '#a9aca6', 6), K.ball(x, .36, .75, .13, '#f6f3ea', 1.3, n=5, rows=2, rough=.03), K.ball(x, .6, .8, .1, '#f6f3ea', 1, n=5, rows=2, rough=.03), K.box(x - .1, .42, .84, x + .1, .48, .88, c)) for x in (-.62, .62)]
+def lanterns(K, S):                                  # paper lanterns on a frame, as in front of an inn
+    [K.box(x - .05, 0, -.05, x + .05, 1.9, .05, '#4a3428') for x in (-1.0, 1.0)]; K.box(-1.2, 1.85, -.06, 1.2, 1.97, .06, '#4a3428')
+    for i, x in enumerate((-.66, -.22, .22, .66)): c = '#e8483c' if i % 2 else '#fff1cf'; K.drum(x, 0, 1.32, 1.42, .1, .17, c, 7, lid=False); K.drum(x, 0, 1.42, 1.65, .17, .17, c, 7, lid=False); K.drum(x, 0, 1.65, 1.75, .17, .09, c, 7); K.drum(x, 0, 1.75, 1.85, .03, .03, '#2f2a2a', 4)
+
+# ---- Rome
+def nasone(K, S):                                    # the iron drinking fountain with its bent nose; the water never stops
+    K.box(-.5, 0, -.5, .5, .06, .6, S['stone']); K.drum(0, -.1, .06, .2, .24, .24, '#6d7570', 8); K.drum(0, -.1, .2, 1.15, .19, .19, '#7d8680', 8, lid=False); K.drum(0, -.1, 1.15, 1.22, .23, .23, '#6d7570', 8); K.ball(0, 1.24, -.1, .19, '#7d8680', .7, n=8, rows=2, rough=0)
+    K.bar((0, .82, .08), (0, .84, .26), .035, '#6d7570', 5); K.bar((0, .84, .26), (0, .74, .32), .032, '#6d7570', 5); K.bar((0, .74, .32), (0, .1, .36), .022, '#bfe9f7', 4); K.drum(0, .38, .06, .09, .16, .16, '#8fd4ee', 7)
+def obelisk(K, S):                                   # with hieroglyphs, a star on its top, four steps
+    for i in range(3): K.box(-.75 + i * .15, i * .16, -.75 + i * .15, .75 - i * .15, i * .16 + .16, .75 - i * .15, S['light'] if i % 2 else S['stone'])
+    K.box(-.3, .48, -.3, .3, .95, .3, S['light']); a, b, y0, y1 = .23, .14, .95, 3.4; c = '#d98f6a'
+    P = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+    K.solid([[(p[0] * a, y0, p[1] * a), (q[0] * a, y0, q[1] * a), (q[0] * b, y1, q[1] * b), (p[0] * b, y1, p[1] * b)] for p, q in zip(P, P[1:] + P[:1])] + [[(p[0] * b, y1, p[1] * b), (q[0] * b, y1, q[1] * b), (0, y1 + .3, 0)] for p, q in zip(P, P[1:] + P[:1])], c)
+    for i in range(6): y = 1.15 + i * .34; r = a + (b - a) * (y - y0) / (y1 - y0) + .012; w = .05 + .04 * (i % 2); [K.box(*q, '#b56c4c') for q in ((-w, y, r - .02, w, y + .14, r), (r - .02, y, -w, r, y + .14, w))]
+    K.ball(0, y1 + .36, 0, .09, '#f0c24a', n=5, rows=2, rough=0)
+def gelato(K, S):                                    # a little cart with an awning in stripes
+    K.box(-.7, .3, -.35, .7, .95, .35, '#fdf6e8'); K.box(-.72, .55, -.37, .72, .7, .37, '#e8475c'); K.box(-.62, .95, -.28, .62, 1.0, .28, '#cfd6da'); [K.ball(x, 1.0, 0, .12, c, .7, n=6, rows=2, rough=.05) for x, c in ((-.45, '#f7b7cf'), (-.15, '#fff1cf'), (.15, '#9fd08a'), (.45, '#7a4a32'))]
+    for x in (-.45, .45): K.bar((x, .22, .37), (x, .22, .42), .22, '#4a4f58', 8)
+    [K.bar((x, .95, z), (x, 1.75, z), .025, '#f4f1e8', 4) for x in (-.66, .66) for z in (-.3, .3)]
+    for i in range(6): x = -.78 + i * .26; c = '#ffffff' if i % 2 else '#e8475c'; K.solid([[(x, 1.72, .5), (x + .26, 1.72, .5), (x + .26, 1.98, 0), (x, 1.98, 0)], [(x, 1.98, 0), (x + .26, 1.98, 0), (x + .26, 1.72, -.5), (x, 1.72, -.5)], [(x, 1.6, .5), (x + .26, 1.6, .5), (x + .26, 1.72, .5), (x, 1.72, .5)]], c)
+def shrine_rome(K, S):                               # the wing of a temple that was: three columns still carry their beam
+    K.box(-1.1, 0, -.4, 1.1, .16, .4, S['stone']); K.box(-1.0, .16, -.3, 1.0, .3, .3, S['light'])
+    for x, h in ((-.75, 2.1), (0, 2.1), (.75, 1.2)): K.drum(x, 0, .3, .4, .2, .17, S['light'], 8); K.drum(x, 0, .4, h, .15, .13, S['light'], 8, vary=.06); K.box(x - .19, h, -.19, x + .19, h + .1, .19, S['light']) if h > 2 else None
+    K.box(-1.0, 2.2, -.2, .3, 2.45, .2, S['stone']); K.solid([[(-1.05, 2.45, .24), (.1, 2.45, .24), (-1.05, 2.9, .24)], [(.1, 2.45, -.24), (-1.05, 2.45, -.24), (-1.05, 2.9, -.24)], [(.1, 2.45, .24), (.1, 2.45, -.24), (-1.05, 2.9, -.24), (-1.05, 2.9, .24)], [(-1.05, 2.45, -.24), (-1.05, 2.45, .24), (-1.05, 2.9, .24), (-1.05, 2.9, -.24)]], S['light']); K.box(.45, .16, .45, .95, .4, .75, S['light'])
+# ---- Paris
+def wallace(K, S):                                   # the green drinking fountain: four ladies under a dome
+    g = '#2f6b4f'; K.drum(0, 0, 0, .14, .62, .62, S['stone'], 8); K.drum(0, 0, .14, .8, .36, .28, g, 8, vary=.05); K.drum(0, 0, .8, .92, .42, .42, '#3a7d5e', 8); K.drum(0, 0, .92, .95, .3, .3, '#8fd4ee', 8)
+    for i in range(4): a = i * math.pi / 2 + .785; x, z = math.cos(a) * .27, math.sin(a) * .27; K.drum(x, z, .92, 1.45, .085, .055, '#3a7d5e', 6, vary=.05); K.ball(x, 1.52, z, .065, '#3a7d5e', n=5, rows=2, rough=0)
+    K.bar((0, .95, 0), (0, 1.55, 0), .018, '#c9f0fb', 3); K.drum(0, 0, 1.58, 1.68, .42, .42, g, 8); K.drum(0, 0, 1.68, 1.95, .38, .16, '#3a7d5e', 8); K.drum(0, 0, 1.95, 2.25, .07, .01, g, 5)
+def metro(K, S):                                     # Art nouveau: green stalks hold the sign over the stairs
+    g = '#3f7d58'; K.box(-.95, 0, -1.2, .95, .06, 1.2, S['stone']); K.box(-.6, .05, -1.0, .6, .07, 1.15, '#3a3d46'); [K.box(-.6, .07, 1.0 - i * .3, .6, .1, 1.1 - i * .3, '#8d8f96') for i in range(6)]
+    for x in (-.78, .78):
+        K.box(x - .07, .06, -1.1, x + .07, .3, 1.1, S['light'])
+        for i in range(5): z = -.95 + i * .46; K.box(x - .025, .3, z - .025, x + .025, .85, z + .025, g)
+        K.box(x - .04, .85, -1.1, x + .04, .92, 1.1, g); K.bar((x, .3, 1.05), (x * 1.05, 1.6, 1.05), .05, g, 5); K.bar((x * 1.05, 1.6, 1.05), (x * .8, 2.05, 1.2), .04, g, 5); K.ball(x * .78, 2.05, 1.25, .13, '#ffb04a', 1.2, n=6, rows=2, rough=0)
+    K.box(-.78, .85, -1.14, .78, .92, -1.06, g); K.box(-.72, 1.62, 1.02, .72, 1.98, 1.1, '#f6e7b0'); K.box(-.76, 1.98, 1.01, .76, 2.04, 1.11, g); K.box(-.76, 1.56, 1.01, .76, 1.62, 1.11, g); [K.box(-.55 + i * .21, 1.72, 1.1, -.44 + i * .21, 1.88, 1.115, g) for i in range(6)]
+def carousel(K, S):                                  # horses under a striped tent
+    K.drum(0, 0, 0, .18, 1.2, 1.2, '#e9dcc0', 12); K.drum(0, 0, .18, 1.7, .22, .22, '#f4ead6', 8, lid=False)
+    for i in range(6): a = i * math.pi / 3; x, z = math.cos(a) * .82, math.sin(a) * .82; t = (-math.sin(a), math.cos(a)); y = .62 + .12 * (i % 2); c = ['#ffffff', '#f2c9a0', '#cfd8e6'][i % 3]; K.bar((x, .18, z), (x, 1.75, z), .02, '#e8c14a', 4); K.bar((x - t[0] * .2, y, z - t[1] * .2), (x + t[0] * .2, y + .03, z + t[1] * .2), .1, c, 5); K.bar((x + t[0] * .18, y, z + t[1] * .18), (x + t[0] * .3, y + .26, z + t[1] * .3), .06, c, 4); K.box(x - .07, y + .08, z - .07, x + .07, y + .14, z + .07, '#d4303a')
+    n = 12; ring = lambda i, r: (math.cos(i * 2 * math.pi / n) * r, math.sin(i * 2 * math.pi / n) * r)
+    for i in range(n): a, b, d, e = ring(i, 1.25), ring(i + 1, 1.25), ring(i, .1), ring(i + 1, .1); c = '#fdf6e8' if i % 2 else '#d4303a'; K.solid([[(b[0], 1.75, b[1]), (a[0], 1.75, a[1]), (d[0], 2.4, d[1]), (e[0], 2.4, e[1])], [(b[0], 1.55, b[1]), (a[0], 1.55, a[1]), (a[0], 1.75, a[1]), (b[0], 1.75, b[1])]], c)
+    K.ball(0, 2.48, 0, .1, '#e8c14a', n=6, rows=2, rough=0)
+# ---- the Alps
+def maypole(K, S):                                   # white and blue, with wreaths and the signs of the trades
+    K.drum(0, 0, 0, .3, .4, .36, S['stone'], 8); n = 9
+    for i in range(n): K.drum(0, 0, .3 + i * .5, .8 + i * .5, .07, .068, '#fbf6ea' if i % 2 else '#3f7a4c', 6, lid=False, vary=0)
+    for y, r in ((3.0, .5), (3.9, .36)):
+        for i in range(8): a, b = i * math.pi / 4, (i + 1) * math.pi / 4; K.bar((math.cos(a) * r, y, math.sin(a) * r), (math.cos(b) * r, y, math.sin(b) * r), .055, '#3f7a3a', 4)
+        for i in range(4): a = i * math.pi / 2; K.bar((math.cos(a) * r, y, math.sin(a) * r), (0, y + .35, 0), .012, '#c8322f', 3)
+    for i, c in enumerate(('#c8322f', '#e8b83c', '#3f6fa8')): y = 1.5 + i * .42; K.bar((-.42, y, 0), (.42, y, 0), .02, S['wood'], 4); [K.box(x - .12, y + .02, -.02, x + .12, y + .24, .02, c) for x in (-.3, .3)]
+    K.drum(0, 0, 4.8, 5.1, .22, .12, '#3f7a3a', 6); K.drum(0, 0, 5.05, 5.4, .16, .01, '#4b8a45', 6)
+def marterl(K, S):                                   # a wayside shrine under a roof of shingles
+    K.box(-.3, 0, -.25, .3, .35, .25, S['stone']); K.box(-.22, .35, -.18, .22, 1.7, .18, '#f6f0e2'); K.box(-.14, 1.05, .16, .14, 1.55, .19, '#4f7fb0'); K.box(-.05, 1.12, .185, .05, 1.42, .2, '#f0d9b5'); K.ball(0, 1.46, .19, .05, '#e8b83c', n=5, rows=2, rough=0); r = S['roof']
+    K.solid([[(-.42, 1.62, .4), (.42, 1.62, .4), (.42, 2.05, 0), (-.42, 2.05, 0)], [(-.42, 2.05, 0), (.42, 2.05, 0), (.42, 1.62, -.4), (-.42, 1.62, -.4)]], r); K.solid([[(.36, 1.66, .3), (.36, 1.66, -.3), (.36, 2.02, 0)], [(-.36, 1.66, -.3), (-.36, 1.66, .3), (-.36, 2.02, 0)]], S['wood']); [K.ball(x, .42, .24, .09, c, n=5, rows=1) for x, c in ((-.18, '#e8475c'), (0, '#ffffff'), (.18, '#e8475c'))]
+def beehives(K, S):                                  # a rack with coloured fronts
+    K.box(-.95, 0, -.3, .95, .3, .3, S['wood']); c = ['#e8b83c', '#5a86a8', '#c8573c', '#7fa35a', '#f4ead6', '#8a6ab0']
+    for i in range(3):
+        for j in range(2): x, y = -.88 + i * .6, .3 + j * .42; K.box(x, y, -.28, x + .56, y + .4, .28, pick(K.R, c)); K.box(x + .18, y + .05, .27, x + .38, y + .1, .3, '#3a2a20')
+    K.solid([[(-1.1, 1.12, .5), (1.1, 1.12, .5), (1.1, 1.45, -.4), (-1.1, 1.45, -.4)], [(-1.1, 1.06, -.4), (1.1, 1.06, -.4), (1.1, 1.06, .5), (-1.1, 1.06, .5)]], S['roof'])
+def milk(K, S):                                      # cans of milk on a bench by the road
+    K.box(-.8, .38, -.3, .8, .46, .3, S['wood']); [K.box(x - .06, 0, -.24, x + .06, .38, .24, S['wood']) for x in (-.6, .6)]; [(K.drum(x, 0, .46, .84, .16, .16, '#c9d1d6', 8), K.drum(x, 0, .84, .94, .16, .09, '#b7c0c6', 8, lid=False), K.drum(x, 0, .94, 1.04, .11, .11, '#dfe5e8', 8)) for x in (-.5, -.08, .34)]
+def curling_steam(K, S):                             # a spring of hot water: stone basin, warm mist over it
+    K.drum(0, 0, 0, .42, .95, .85, S['stone'], 9, lid=False, vary=.08); K.drum(0, 0, .34, .38, .8, .8, '#7fd3dc', 9); K.drum(0, 0, .3, 1.0, .2, .14, S['light'], 7); K.bar((0, .9, 0), (.42, .72, .1), .04, '#8a7a5a', 4); K.bar((.42, .72, .1), (.46, .38, .1), .03, '#e6fbff', 3); [K.ball(x, .4, z, r, '#c8b98a', .4, n=6, rows=1) for x, z, r in ((-.9, .2, .2), (.7, -.65, .24))]
+
 # name: (radius it needs, how it is drawn)
 THINGS = dict(fountain=(1.75, fountain), statue=(.9, statue), morris=(.85, morris), boules=(2.35, boules), chess=(1.5, chess), bikes=(1.25, bikes), playground=(2.4, playground), pergola=(1.65, pergola), table=(1.2, table), books=(1.05, books), flower_cart=(1.0, flower_cart), trough=(1.1, trough),
-              ruin=(1.45, ruin), scooters=(1.05, scooters), jars=(.85, jars), spices=(1.2, spices), carpets=(1.4, carpets), tent=(1.75, tent), camel=(1.1, camel), well=(1.0, well), zen=(2.05, zen), lantern=(.5, lantern), pond=(2.0, pond), tea=(1.35, tea), torii=(1.2, torii), woodpile=(1.15, woodpile), hay=(1.0, hay), rocks=(1.0, rocks), rosette=(1.3, rosette), seat=(.95, bench))
+              ruin=(1.45, ruin), scooters=(1.05, scooters), jars=(.85, jars), spices=(1.2, spices), carpets=(1.4, carpets), tent=(1.75, tent), camel=(1.1, camel), well=(1.0, well), zen=(2.05, zen), lantern=(.5, lantern), pond=(2.0, pond), tea=(1.35, tea), torii=(1.2, torii), woodpile=(1.15, woodpile), hay=(1.0, hay), rocks=(1.0, rocks), rosette=(1.3, rosette), seat=(.95, bench), pigeons=(1.05, pigeons), zir=(1.0, zir), awning=(1.55, awning), jizo=(1.05, jizo), basin_stone=(1.0, basin_stone), shrine=(1.25, shrine), lanterns=(1.2, lanterns),
+    nasone=(.7, nasone), obelisk=(1.05, obelisk), gelato=(.95, gelato), temple=(1.25, shrine_rome), wallace=(.7, wallace), metro=(1.45, metro), carousel=(1.35, carousel),
+    maypole=(.75, maypole), marterl=(.6, marterl), beehives=(1.2, beehives), milk=(.95, milk), spring=(1.1, curling_steam))
 BASE = dict(wood='#a4703f', stone='#cdbd9f', light='#eadfc8', leaf=['#6fb048', '#5f9f3e', '#83bd55'], bloom=['#f7b7cf', '#fbdbe6'], flower=['#e8475c', '#ffd23e', '#ffffff', '#e58ad0', '#8a7be0'], rock=['#a7a49a', '#8f8d86', '#bcb6a8'], pot='#c46a3c', cloth=['#d4434a', '#2f6b50', '#3c6fc4'], roof='#8a4b34', rim='#e6dbc6', lawn='#7fb548', gravel='#e2cda0')
 STYLE = {
-    'paris': dict(trees=[round_tree, round_tree, two_ball, cypress, blossom_tree], lawn_things=['fountain', 'rosette', 'statue', 'seat', 'pergola', 'rosette', 'playground', 'seat'], hard_things=['boules', 'chess', 'morris', 'bikes', 'books', 'table', 'flower_cart', 'table', 'morris', 'seat'], small=[shrub, bush_bloom, bush_bloom, flowers, flowers], hedge='#4f8f3a', hard=0.4),
-    'rome': dict(trees=[pine, cypress, pine, round_tree], lawn_things=['ruin', 'fountain', 'rosette', 'seat', 'statue', 'ruin', 'pergola'], hard_things=['scooters', 'table', 'jars', 'well', 'table', 'flower_cart', 'seat', 'jars'], small=[lemon, shrub, bush_bloom, flowers, rock], hedge='#5b8f3c', hard=0.45, stone='#d9c08f', light='#f2e2bd', gravel='#e8c98d', lawn='#93b84e', rim='#ecd9af', clay=['#c46a3c', '#d98a55', '#a9573a'], flower=['#e8475c', '#ff8a3c', '#ffffff', '#e05aa8']),
-    'cairo': dict(trees=[palm, palm, palm, round_tree], lawn_things=['well', 'seat', 'fountain', 'camel', 'jars'], hard_things=['tent', 'spices', 'carpets', 'camel', 'jars', 'table', 'well', 'jars'], small=[shrub, pot, bush_bloom, rock], hedge='#6fa045', hard=0.75, stone='#d8b170', light='#f0d9a4', gravel='#edcd93', lawn='#a3ba55', rim='#e9cc93', rock=['#cda56a', '#b98f57', '#dcb87e'], clay=['#c46a3c', '#d98a55', '#e2b071'], cloth=['#b5312f', '#f4e2b8', '#2c8fa8'], flower=['#e8475c', '#ff8a3c', '#e05aa8']),
-    'kyoto': dict(trees=[blossom_tree, blossom_tree, bamboo, round_tree, two_ball], lawn_things=['pond', 'lantern', 'tea', 'zen', 'torii', 'lantern', 'rocks'], hard_things=['zen', 'tea', 'lantern', 'bikes', 'zen', 'seat'], small=[shrub, shrub, rock, bush_bloom, bamboo], hedge='#5b9443', hard=0.35, stone='#b4b3aa', light='#d4d2c6', gravel='#e9e3d2', lawn='#86b04e', rim='#c5c3b8', leaf=['#7cb04a', '#d8693c', '#e08a3c', '#5f9f3e'], bloom=['#f7b7cf', '#fbd3e0', '#f29bbd'], flower=['#f29bbd', '#ffffff', '#8a7be0'], pot='#4a6f8c', roof='#4b5560'),
-    'gastein': dict(trees=[fir, fir, birch, round_tree], lawn_things=['rocks', 'trough', 'pond', 'seat', 'hay', 'playground', 'rosette'], hard_things=['table', 'woodpile', 'trough', 'bikes', 'seat', 'flower_cart'], small=[shrub, flowers, flowers, rock, bush_bloom], hedge='#4f8f45', hard=0.3, stone='#a9a89c', light='#d5d3c6', gravel='#d6cdb4', lawn='#86c257', rim='#b9b7aa', wood='#8a5a34', cloth=['#c8322f', '#fbf6ea', '#3f7a4c'], pot='#8a5a34', roof='#6b4630', fish=['#7f8d93', '#b98a5c']),
+    'paris': dict(trees=[round_tree, round_tree, two_ball, cypress, blossom_tree], lawn_things=['carousel', 'fountain', 'rosette', 'statue', 'seat', 'pergola', 'wallace', 'rosette', 'playground', 'seat'], hard_things=['metro', 'boules', 'wallace', 'chess', 'morris', 'bikes', 'books', 'table', 'flower_cart', 'table', 'morris', 'seat'], small=[shrub, bush_bloom, bush_bloom, flowers, flowers], hedge='#4f8f3a', hard=0.4),
+    'rome': dict(trees=[pine, cypress, pine, round_tree], lawn_things=['temple', 'fountain', 'ruin', 'seat', 'obelisk', 'statue', 'nasone', 'pergola'], hard_things=['nasone', 'scooters', 'gelato', 'table', 'obelisk', 'jars', 'well', 'table', 'temple', 'flower_cart', 'seat'], small=[lemon, shrub, bush_bloom, flowers, rock], hedge='#5b8f3c', hard=0.45, stone='#d9c08f', light='#f2e2bd', gravel='#e8c98d', lawn='#93b84e', rim='#ecd9af', clay=['#c46a3c', '#d98a55', '#a9573a'], flower=['#e8475c', '#ff8a3c', '#ffffff', '#e05aa8']),
+    'cairo': dict(trees=[palm, palm, acacia], lawn_things=['well', 'pigeons', 'awning', 'camel', 'jars', 'zir'], hard_things=['tent', 'spices', 'carpets', 'camel', 'jars', 'pigeons', 'awning', 'zir', 'well', 'jars', 'table'], small=[agave, dry_grass, rock, dry_grass, cactus, pot], hedge='#cfa268', hedge_high=.34, sparse=.35, hard=0.75, stone='#d8b170', light='#f0d9a4', gravel='#edcd93', lawn='#dfc48e', rim='#e9cc93', leaf=['#8f9f55', '#7f9450', '#9dab60'], rock=['#cda56a', '#b98f57', '#dcb87e'], clay=['#c46a3c', '#d98a55', '#e2b071'], cloth=['#b5312f', '#f4e2b8', '#2c8fa8'], flower=['#e8475c', '#ff8a3c', '#e05aa8']),
+    'kyoto': dict(trees=[blossom_tree, maple, cloud_pine, blossom_tree, bamboo], lawn_things=['pond', 'lantern', 'tea', 'zen', 'torii', 'shrine', 'basin_stone', 'jizo', 'rocks'], hard_things=['zen', 'tea', 'lantern', 'jizo', 'zen', 'lanterns', 'basin_stone', 'seat', 'shrine'], small=[shrub, shrub, rock, bush_bloom, bamboo], hedge='#5b9443', hard=0.35, stone='#b4b3aa', light='#d4d2c6', gravel='#e9e3d2', lawn='#86b04e', rim='#c5c3b8', leaf=['#7cb04a', '#d8693c', '#e08a3c', '#5f9f3e'], bloom=['#f7b7cf', '#fbd3e0', '#f29bbd'], flower=['#f29bbd', '#ffffff', '#8a7be0'], pot='#4a6f8c', roof='#4b5560'),
+    'gastein': dict(soft=True, trees=[fir], leafy=[birch, round_tree], lawn_things=['seat', 'maypole', 'trough', 'marterl', 'beehives', 'seat', 'hay', 'playground'], hard_things=['seat'], small=[flowers], hedge='#4f8f45', hard=0, stone='#a9a89c', light='#d5d3c6', gravel='#d6cdb4', lawn='#86c257', rim='#b9b7aa', wood='#8a5a34', cloth=['#c8322f', '#fbf6ea', '#3f7a4c'], pot='#8a5a34', roof='#6b4630', fish=['#7f8d93', '#b98a5c']),
 }
 
 # ---------------------------------------------------------------- where there is room
@@ -288,6 +393,10 @@ class Room:
                 a = q['at'][i:i + 16]
                 if q['name'].startswith('around'): homes.append([(a[12] + .5 * math.cos(k), a[14] + .5 * math.sin(k)) for k in (0, 2.1, 4.2)])
         for q in homes: self.poly(self.solid, q); self.poly(self.high, q)
+        r = self.D['extras']['river']; mid = lambda z: r['x'] + r['amp'] * math.sin((z + r['phase']) * r['freq']); zs = np.arange(self.Z0 - 2, self.Z0 + self.H * PX + 2, 1.0)      # no garden on the water, behind the town as little as in it
+        self.water = np.zeros((self.H, self.W), bool)
+        for a, b in zip(zs, zs[1:]): w = (r['half'] + .55) * math.hypot(1, r['amp'] * r['freq'] * math.cos((a + r['phase']) * r['freq'])); self.poly(self.water, [(mid(a) - w, a - .1), (mid(a) + w, a - .1), (mid(b) + w, b + .1), (mid(b) - w, b + .1)])
+        self.solid |= self.water & (self.level < .05)
         for q in self.P['plots']: self.poly(self.solid, Polygon(q['out']).buffer(.4).exterior.coords)
         off = lambda m_: distance_transform_edt(~m_) * PX; self.off = off
         inside = np.zeros((self.H, self.W), bool); a, b = (round((v - o) / PX) for v, o in ((m['x'] - m['a'], self.X0), (m['z'] - m['b'], self.Z0))); inside[b:self.H - b, a:self.W - a] = True; self.inside = inside
@@ -306,7 +415,7 @@ class Room:
         for j in T['signals']: pts += [(*a[k][:2], 1.3) for a in j['arms'] for k in ('post', 'twin') if a.get(k)]
         for c in T['crossings']: pts += [(c['x'] + c['dx'] * k * (c['half'] + 1), c['z'] + c['dz'] * k * (c['half'] + 1), 2.3) for k in (-1, 1)]
         pts += [(q['x'], q['z'], math.hypot(q['w'], q['d']) / 2 + 1) for q in D['plots'] if 'w' in q]; [self.line([x_, z_, x_, z_], r) for x_, z_, r in pts]
-        self.block |= self.level > np.where(inside, 9, 0.05)                 # out there the pavement is as wide as it is drawn
+        self.block |= self.level > np.where(inside, 0.08 if STYLE[city].get('soft') else 9, 0.05)                 # out there the pavement is as wide as it is drawn; in a town of gardens the lawns end at it
     def px(self, p): return [((x - self.X0) / PX, (z - self.Z0) / PX) for x, z in p]
     def draw(self, t):
         im = Image.new('L', (self.W, self.H)); d = ImageDraw.Draw(im)
@@ -336,6 +445,29 @@ class Room:
         return out
 
 # ---------------------------------------------------------------- what becomes of a gap
+def meadow(room, gap, y, S, K, R, trees, used, count, things):
+    """In the mountains nothing is fenced in: the lawn stays as it is. Trees of one kind stand together in the middle of a garden, flowers grow in one bed along
+    the wall of a house, and only a large garden has something to sit or play on"""
+    town = y > 0; left = gap.buffer(-.35)
+    if left.is_empty: return
+    if town and gap.area > 34:
+        c = shapely.maximum_inscribed_circle(left); n = next((n for n in [str(v) for v in R.permutation(S['lawn_things'])] if things[n][0] < c.length - .2), None)
+        if n and (gap.area > 60 or R.random() < .5):
+            p = c.coords[0]; e = gap.exterior.interpolate(gap.exterior.project(Point(p))); K.put(p[0], y, p[1], math.atan2(p[0] - e.x, p[1] - e.y)); things[n][1](K, S); count[n] = count.get(n, 0) + 1; left = left.difference(Point(p).buffer(things[n][0] + .5)); used.append(Point(p).buffer(things[n][0]))
+    if left.is_empty: return
+    kinds = S['leafy'] if R.random() < .4 else S['trees']; kind = pick(R, kinds); c = shapely.maximum_inscribed_circle(left); heart = np.array(c.coords[0]); most = min(5, int(gap.area / 15)) if town else min(4, int(gap.area / 60)); b = left.bounds; mine = 0
+    for i in range(90):                         # round the widest spot, close to each other
+        if mine >= most: break
+        p = heart + R.normal(0, 1.1 + .02 * i, 2) if i else heart; j, k = int((p[1] - room.Z0) / PX), int((p[0] - room.X0) / PX)
+        if not (0 <= j < room.H and 0 <= k < room.W) or not left.contains(Point(p)) or room.to_high[j, k] < 1.7 or any(math.dist(p, q) < 2.1 for q in trees): continue
+        K.put(p[0], y, p[1], R.uniform(0, 6.28), R.uniform(.8, 1.2)); kind(K, S); trees.append(tuple(p)); mine += 1; count['tree'] = count.get('tree', 0) + 1; used.append(Point(p).buffer(.6))
+    if not town: return
+    ring = left.exterior if left.geom_type == 'Polygon' else max(left.geoms, key=lambda q: q.area).exterior; col = {**S, 'flower': [pick(R, S['flower'])] * 2 + ['#ffffff']}; run = 0
+    for d in np.arange(0, ring.length, .55):
+        q = ring.interpolate(d); j, k = min(room.H - 1, max(0, int((q.y - room.Z0) / PX))), min(room.W - 1, max(0, int((q.x - room.X0) / PX)))
+        if room.to_high[j, k] > 1.5 or run > 9: continue
+        K.put(q.x, y, q.y, R.uniform(0, 6.28), R.uniform(.85, 1.1)); flowers(K, col); run += 1; count['flowers'] = count.get('flowers', 0) + 1
+
 def build(city, dump, picture=None):
     S = {**BASE, **STYLE[city]}; far = 24; room = Room(city, dump, far); R = np.random.default_rng(11); K = Kit(R); hills = Hills(city) if os.path.exists(room.raw + 'town.json') else None
     G = Ground(hills); G.R = R; decks = {'lawn': [], 'hard': []}; count = {}; gone = np.zeros((room.H, room.W), bool); used = []; trees = []
@@ -348,12 +480,13 @@ def build(city, dump, picture=None):
     heading = lambda p, g: (lambda a, b: math.atan2(a.x - b.x, a.y - b.y))(Point(p), g.exterior.interpolate(g.exterior.project(Point(p))))      # its back to the nearest edge
     todo = sorted(room.gaps(), key=lambda q: -q[0].area)
     for gap, y in todo:
+        if S.get('soft'): meadow(room, gap, .055 if y > .05 else y, S, K, R, trees, used, count, THINGS); continue
         town = y > 0.05; pieces = [gap]
         c = shapely.maximum_inscribed_circle(gap); r = c.length; mid = Point(c.coords[0])
         if town and gap.area > 75 and r > 4.0:                     # a park: paths cross in the middle
             b = np.array(gap.minimum_rotated_rectangle.exterior.coords); e = b[1] - b[0]; a = math.atan2(e[1], e[0]); w = 0.75
             star = unary_union([LineString([(mid.x - math.cos(q) * 90, mid.y - math.sin(q) * 90), (mid.x + math.cos(q) * 90, mid.y + math.sin(q) * 90)]).buffer(w) for q in (a, a + math.pi / 2)] + [mid.buffer(2.55)])
-            pieces = [q for q in areas(opened(gap.difference(star), 0.6)) if q.area > 2.6]; place = gap.intersection(star); G.facets(place, y + .012, rgb(S['gravel']), .9, .06); n = pick(R, ['fountain', 'statue', 'pergola'] if city != 'kyoto' else ['pond', 'zen']); n = n if n in S['lawn_things'] + ['fountain'] else S['lawn_things'][0]
+            pieces = [q for q in areas(opened(gap.difference(star), 0.6)) if q.area > 2.6]; place = gap.intersection(star); G.facets(place, y + .012, rgb(S['gravel']), .9, .06); n = pick(R, {'kyoto': ['pond', 'zen'], 'cairo': ['fountain', 'pigeons', 'well']}.get(city, ['fountain', 'statue', 'pergola'])); n = n if n in S['lawn_things'] + ['fountain'] else S['lawn_things'][0]
             K.put(mid.x, y + .012, mid.y, a); THINGS[n][1](K, S); count[n] = count.get(n, 0) + 1; room.stamp(gone, mid.buffer(THINGS[n][0]))
             for i in range(4):
                 if n != 'pergola': q = a + math.pi / 4 + i * math.pi / 2; K.put(mid.x + 2.15 * math.cos(q), y + .012, mid.y + 2.15 * math.sin(q), math.pi * 1.5 - q); bench(K, S)
@@ -368,7 +501,7 @@ def build(city, dump, picture=None):
                     P = list(g.exterior.coords); back = unary_union([LineString([P[i], P[i + 1]]).buffer(.75) for i in range(len(P) - 1) if min(wall[i], wall[i + 1]) < 1.5]) if min(wall) < 1.5 else Polygon()
                     h = opened(g.buffer(-.22).difference(g.buffer(-.6)).intersection(back), .1) if not back.is_empty else back
                     h = unary_union([q for q in areas(h) if q.area > .5]); 
-                    if not h.is_empty: K.extrude(h, y + .06, y + .62, S['hedge']); left = left.difference(h.buffer(.1))
+                    if not h.is_empty: K.extrude(h, y + .06, y + S.get('hedge_high', .62), S['hedge']); left = left.difference(h.buffer(.1))
             base = y + (.014 if hard else .085); most = max(1, int(g.area / (14 if hard else 26))) if town else int(g.area / 90 + R.random())
             while placed < most:
                 c = max((shapely.maximum_inscribed_circle(q) for q in areas(left)), key=lambda q: q.length, default=None)
@@ -382,7 +515,7 @@ def build(city, dump, picture=None):
             tries = int(g.area * 3) + 12; low = left.buffer(-.15); mine = []
             for i in range(tries):
                 p = (R.uniform(b[0], b[2]), R.uniform(b[1], b[3])); j, k = int((p[1] - room.Z0) / PX), int((p[0] - room.X0) / PX)
-                if len(mine) >= max(1, g.area / ((18 if hard else 14) if town else 30)): break
+                if len(mine) >= max(1, g.area / ((18 if hard else 14) if town else 30)) * S.get('sparse', 1): break
                 if not low.contains(Point(p)) or room.to_high[j, k] < 1.75 or any(math.dist(p, q) < 2.5 for q in trees): continue
                 K.put(p[0], base, p[1], R.uniform(0, 6.28)); pick(R, S['trees'])(K, S); trees.append(p); mine.append(p); left = left.difference(Point(p).buffer(.3)); count['tree'] = count.get('tree', 0) + 1
             low = left.buffer(-.28); small = []

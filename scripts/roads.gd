@@ -37,7 +37,7 @@ func find(lanes: Dictionary, deg: Dictionary) -> void:
 			main[chain[i] + ">" + chain[i - 1]] = true
 			if i + 1 < chain.size() and deg[chain[i]] > 2 and not arms.has(chain[i]): arms[chain[i]] = [chain[i - 1], chain[i + 1]]
 
-## Takes the stripes of the old crossings off the ground (at: x, z, x, z, ...), and the dashes in the middle of the street where new ones are.
+## Takes the stripes of the old crossings off the ground (at: x, z, x, z, ...), and the dashes in the middle of the street where new ones are, always whole.
 static func strip(town: Node3D, at: Array, new: Array) -> void:
 	var spots := PackedVector2Array()
 	for i in range(0, at.size(), 2): spots.append(Vector2(at[i], at[i + 1]))
@@ -61,20 +61,30 @@ static func strip(town: Node3D, at: Array, new: Array) -> void:
 			var high := 0.155 - t.position.y
 			var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
 			var left := PackedInt32Array()
+			var flat := PackedInt32Array()      # what is painted there, as the first corner of each triangle in ix
+			var gone := {}                      # corners of what goes: the rest of a stroke goes with it, half of one looks like a spike
+			var key := func(k: int) -> Vector2i: return Vector2i(roundi(v[k].x * 50), roundi(v[k].z * 50))
 			for i in range(0, ix.size() - 2, 3):
 				var p := v[ix[i]]
-				if p.y > low and p.y < high:
-					var q := v[ix[i + 1]]
-					var r := v[ix[i + 2]]
-					if absf(q.y - p.y) < 0.001 and absf(r.y - p.y) < 0.001:
-						var m := t.transform * ((p + q + r) / 3)
-						var hit := false
-						for o in fresh: if o.distance_squared_to(Vector2(m.x, m.z)) < 4: hit = true
-						if not hit and c[ix[i]].b > 0.9: for o in mine: if o.distance_squared_to(Vector2(m.x, m.z)) < 4: hit = true     # white: stripes
-						if hit: continue
-				left.append(ix[i])
-				left.append(ix[i + 1])
-				left.append(ix[i + 2])
+				var q := v[ix[i + 1]]
+				var r := v[ix[i + 2]]
+				if p.y <= low or p.y >= high or absf(q.y - p.y) >= 0.001 or absf(r.y - p.y) >= 0.001: continue
+				var m := t.transform * ((p + q + r) / 3)
+				var near := 1e9
+				for o in fresh: near = minf(near, o.distance_squared_to(Vector2(m.x, m.z)))
+				if c[ix[i]].b > 0.9: for o in mine: near = minf(near, o.distance_squared_to(Vector2(m.x, m.z)))     # white: stripes
+				if near < 16: flat.append(i)
+				if near < 4: for k in 3: gone[key.call(ix[i + k])] = true
+			var lost := {}
+			var more := not gone.is_empty()
+			while more:
+				more = false
+				for i in flat:
+					if lost.has(i) or not range(3).any(func(k: int) -> bool: return gone.has(key.call(ix[i + k]))): continue
+					lost[i] = true
+					more = true
+					for k in 3: gone[key.call(ix[i + k])] = true
+			for i in range(0, ix.size() - 2, 3): if not lost.has(i): left.append_array([ix[i], ix[i + 1], ix[i + 2]])
 			taken += (ix.size() - left.size()) / 3
 			a[Mesh.ARRAY_INDEX] = left
 			if left.size(): out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)

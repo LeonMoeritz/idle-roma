@@ -10,14 +10,14 @@ G() { cp "tools/$1.gd" "models/$2.gd"; made+=("$2"); local f=$2; shift 2; godot 
 godot --headless --path . --import > "$T/import" 2>&1 || true      # so that Godot knows all scripts
 step() { if [ "$1" -lt "$n" ]; then return 1; fi; echo "== $1 $2"; }
 if step 1 export; then rm -rf "${raw:?}" "data/${c}_streets.json"; node tools/browser.js city "$c"; if [ "$c" = gastein ]; then python3 tools/plots.py apart "$c"; fi; fi
-if step 2 ground; then python3 tools/town_ground.py "$c"; fi
+if step 2 ground; then rm -rf "${raw:?}/verge.old"; python3 tools/town_ground.py "$c"; elif [ "$n" -le 5 ]; then python3 tools/verge.py restore "$c"; fi
 if step 3 queues; then python3 tools/queues.py "$c"; G routes _r -- "$c"; python3 tools/queues.py join "$c"; fi
 if step 4 plots; then
   python3 tools/plots.py "$c"; python3 tools/stations.py "$c"; node tools/browser.js plots "$c"; rm -f "$raw/plots.flat"
   if [ -f "data/${c}_hills.bin" ]; then python3 tools/heights.py settle "$c" plots; fi
   python3 tools/plots.py room "$c"
 fi
-if step 5 outskirts; then python3 tools/outskirts.py "$c" && python3 tools/plots.py room "$c"; fi
+if step 5 outskirts; then python3 tools/outskirts.py "$c" && python3 tools/plots.py room "$c" && python3 tools/verge.py "$c"; fi
 if step 6 models; then cp tools/clean_models.gd models/_c.gd; made+=(_c); G build_models _b -- "$c"; G build_models _b -- service; G river_bed _q -- "$c"; fi
 if step 7 streets; then
   python3 tools/queues.py extra "$c"; for f in models/$c/*_desk.res models/$c/*_fast.res; do [ -f "$raw/$(basename "$f" .res).bin" ] || rm -f "$f"; done      # those of the last plan
@@ -35,4 +35,5 @@ if step 9 finish; then
   OUT="$T/clash" G clash _x -- "$c"; python3 tools/outer.py "$c" "$T/clash" || echo "^ something still stands in a house"
   python3 tools/floor.py "$c"; G tile_models _t -- "$c"
 fi
+if [ "$n" -le 9 ]; then python3 tools/bars.py "$c"; python3 tools/stripes.py "$c" || echo "^ a crossing is in the wrong place"; fi      # the stripes of the crossings, no further than the kerb
 echo "== $c is built"

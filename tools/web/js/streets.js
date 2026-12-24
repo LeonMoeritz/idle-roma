@@ -29,10 +29,17 @@ function usePlan(p) {
   MAP = p.map || { x: 2, z: 0, a: 78, b: 66, p: 2.8 }; RIVER = p.river; RIVER_HALF = p.river.half; WATER_Y = p.river.level ?? -0.85; BRIDGES = p.bridges; PIAZZA = p.piazza; RINGS = p.rings || []; NODES = Object.assign({}, p.nodes); STREETS = p.streets.slice(); ENTRANCES = p.entrances; BUS_ROUTE = p.bus; TAILS = []; STREAM = p.stream || null; MOUTH = p.mouth || null;
   /* country roads */
   for (const id of Object.keys(p.nodes)) if (id.startsWith('gate')) {
-    const s = p.streets.find((q) => q.pts[0] === id || q.pts.at(-1) === id), n = s.pts[0] === id ? s.pts[1] : s.pts.at(-2), from = typeof n === 'string' ? NODES[n] : n, g = NODES[id];
-    const dir = Math.atan2(g[1] - from[1], g[0] - from[0]), rad = Math.atan2(g[1] - MAP.z, g[0] - MAP.x); let q = rad - dir; q = Math.atan2(Math.sin(q), Math.cos(q));
-    const bank = Math.sign(g[0] - riverX(g[1])), pts = [id], bend = (id.length * 1.7 + g[0] * 0.13 + g[1] * 0.07) % 6.28; let [x, z] = g;
-    [[13, 0.15], [22, 0.75], [26, 1], [40, 1], [48, 1], [60, 1], [70, 1]].forEach(([l, k], i) => { const a = dir + q * k + Math.sin(bend + i * 1.4) * (i > 1 ? 0.26 : 0.08); x += Math.cos(a) * l; z += Math.sin(a) * l; const clear = RIVER_HALF + 7 + i * 3.5; if ((x - riverX(z)) * bank < clear) x = riverX(z) + bank * clear; /* stay on this side of the river */ if (i === 2) { NODES['far' + id] = [x, z]; pts.push('far' + id); } else pts.push([x, z]); });
+    const s = p.streets.find((q) => q.pts[0] === id || q.pts.at(-1) === id), g = NODES[id], v = s.pts.map((n) => { const [x, z] = typeof n === 'string' ? NODES[n] : n; return new THREE.Vector3(x, 0, z); }); if (s.pts[0] === id) v.reverse();
+    /* goes on exactly the way the street in town arrives and is then steered like a car: never more than five degrees in three metres, so there is no kink anywhere */
+    const t = (v.length > 2 ? new THREE.CatmullRomCurve3(v, false, 'centripetal') : new THREE.LineCurve3(v[0], v[1])).getTangent(1), dir = Math.atan2(t.z, t.x), rad = Math.atan2(g[1] - MAP.z, g[0] - MAP.x), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), q = wrap(rad - dir);
+    const room = (x, z) => (x - riverX(z)) * bank, bank = Math.sign(g[0] - riverX(g[1])), first = Math.min(room(g[0], g[1]), RIVER_HALF + 7), pts = [id], bend = (id.length * 1.7 + g[0] * 0.13 + g[1] * 0.07) % 6.28, STEP = 3, FAR = 60, END = 279; let [x, z] = g, a = dir;
+    for (let l = STEP; l <= END; l += STEP) {
+      const k = Math.min(1, l / 40), want = room(g[0], g[1]) > 60 ? 0 : first + (RIVER_HALF + 7 + l * 0.08 - first) * Math.min(1, l / 45);
+      let to = dir + q * k + Math.sin(bend + l / 26) * (l > 50 ? 0.26 : 0.08) * k; const nx = x + Math.cos(to) * 9, nz = z + Math.sin(to) * 9;
+      if (room(nx, nz) < want) { const s = Math.sign(Math.sin(a)) || 1, h = Math.atan2(s, (riverX(z + s * 4) - riverX(z - s * 4)) / 8); to = h - s * bank * Math.min(0.5, 0.06 * (want - room(x, z))); }      /* stay on this side of the river: along its bank, and a little away from it */
+      if (l > 4) a += Math.max(-0.087, Math.min(0.087, wrap(to - a)));
+      x += Math.cos(a) * STEP; z += Math.sin(a) * STEP; if (l === FAR) { NODES['far' + id] = [x, z]; pts.push('far' + id); } else pts.push([x, z]);
+    }
     STREETS.push({ name: 'Country road', pave: 0, outer: true, pts });
   }
   Streets = makeStreets();
@@ -60,7 +67,7 @@ function makeStreets() {
     const N = ctl.length - 1, SUB = 24, dense = []; for (let i = 0; i <= N * SUB; i++) { const p = c.getPoint(i / (N * SUB)); dense.push([p.x, p.z, 0, 0]); }
     dense.forEach((p, i) => { const q = dense[Math.max(0, i - 1)], r = dense[Math.min(dense.length - 1, i + 1)], l = Math.hypot(r[0] - q[0], r[1] - q[1]) || 1; p[2] = -(r[1] - q[1]) / l; p[3] = (r[0] - q[0]) / l; });
     let from = 0; s.pts.forEach((p, i) => { if (!i || typeof p !== 'string') return; add(s.pts[from], p, dense.slice(from * SUB, i * SUB + 1), o); from = i; });
-    if (s.outer) TAILS.push(dense.slice(from * SUB).filter((p, i) => i % 3 === 0));
+    if (s.outer) TAILS.push(dense.slice(from * SUB).filter((p, i) => i % (SUB * 2) === 0));
   }
   /* Cut t0 off the start and t1 off the end. */
   const cut = (pts, t0, t1) => {

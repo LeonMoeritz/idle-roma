@@ -325,7 +325,7 @@
     "Public transport": "Öffentlicher Nahverkehr",
     "Coming later": "Kommt später",
     "Active bonus": "Aktiver Bonus",
-    "Cars bring the first tourists via the parking garage. Later trains and planes bring even more, up to the number of tourists the city holds.": "Autos bringen die ersten Touristen über die Tiefgarage. Später bringen Züge und Flugzeuge noch mehr – bis das Fassungsvermögen der Stadt erreicht ist.",
+    "Cars bring the first tourists via the parking garage. Later trains and planes bring even more, up to the number of tourists the city holds.": "Autos bringen die ersten Touristen über die Garage. Später bringen Züge und Flugzeuge noch mehr – bis das Fassungsvermögen der Stadt erreicht ist.",
     "Cars bring the first tourists. Holds %d cars.": "Autos bringen die ersten Touristen. Platz für %d Autos.",
     "%d tourists in town, room for %d.": "%d Touristen in der Stadt, Platz für %d.",
     "Tourist statistics": "Tourismus-Statistik",
@@ -658,8 +658,8 @@
     "gastein": {
       "transit": {
         "parking": {
-          "name": "Tiefgarage",
-          "text": "Gäste stellen ihr Auto unter der Stadt ab."
+          "name": "Parkhaus am Wasserfall",
+          "text": "Parkdecks aus Beton neben dem Wasserfall, gegenüber vom Kongresshaus."
         },
         "termini": {
           "name": "Bahnhof Bad Gastein",

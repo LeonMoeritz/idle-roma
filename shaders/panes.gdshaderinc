@@ -137,7 +137,7 @@ vec3 painted(vec3 c, vec3 wn, vec3 eye, float px, float id, out float glass, out
 		return mix(vec3(0.82, 0.77, 0.66), c, max(max(rule(x, 0.055, px), rule(q.y - h.y + 0.05, 0.055, px)), rule((k / w - (p.y + h.y) / (2.0 * h.y)) * 0.6 * w, 0.04, px)));
 	}
 	// ---- the ground (tools/town_ground.py): facets like those of the water, and what years of wheels, feet and rain have left on them ----
-	if (kind == 21 && g_floor_box.z > 0.0) {
+	if ((kind == 21 || kind == 22) && g_floor_box.z > 0.0) {
 		vec2 worn = texture(g_floor, (at.xz - g_floor_box.xy) * g_floor_box.zw).rg;
 		c = mix(c, vec3(0.13, 0.19, 0.055), 0.55 * worn.g) * worn.r * 1.25;
 	}

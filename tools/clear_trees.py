@@ -4,7 +4,7 @@ import collections, json, math, os, sys
 import numpy as np
 for city in sys.argv[1:]:
     path = f'data/{city}.json'; D = json.load(open(path, encoding='utf-8')); G = 8.0; grid = collections.defaultdict(list); gone = {}
-    for a in D['around']['houses'].values():
+    for a in D.get('around', {}).get('houses', {}).values():
         for i in range(0, len(a), 7): grid[math.floor(a[i] / G), math.floor(a[i + 1] / G)].append(a[i:i + 6])
     for t in D['trees']:
         f = f'tools/raw/{city}/{t["name"]}.bin'

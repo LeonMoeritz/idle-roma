@@ -19,6 +19,7 @@ var seen := -1               # Sunlight.news the last time it was looked at ...
 var had := -1                # ... and when it was taken
 var calm := 0.0
 var step := 0
+var hurry := false          # nobody sees the city yet: take it again at once
 
 func setup(s: Sunlight) -> void:
 	sunlight = s
@@ -55,6 +56,9 @@ func setup(s: Sunlight) -> void:
 	shade.add_child(sheet)
 	RenderingServer.global_shader_parameter_set("g_hollow", shade.get_texture())
 
+## Is there nothing left to be taken?
+func done() -> bool: return not Sunlight.used or step == 0 and had == sunlight.news and not sunlight.stale and sunlight.next.is_empty()
+
 func update(dt: float) -> void:
 	if not Sunlight.used: return
 	if step == 1:
@@ -70,6 +74,6 @@ func update(dt: float) -> void:
 		seen = sunlight.news
 		calm = 0.0
 	calm += dt
-	if step == 0 and had != sunlight.news and (had < 0 or calm > WAIT):
+	if step == 0 and had != sunlight.news and (had < 0 or calm > WAIT or hurry):
 		above.render_target_update_mode = SubViewport.UPDATE_ONCE
 		step = 1
