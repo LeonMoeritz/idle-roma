@@ -271,6 +271,14 @@ They follow the German road traffic regulations (StVO); please add no rules of o
 - `Game.w.tutorial`: the step, -1 when finished or skipped. Saves from before the tutorial get -1. Steps are the list `STEPS`, their words in `words()`. Only what is lit up can be touched.
 - Pictures: `title=1`, `tutorial=3` (any step), with `lang=de` and `--resolution 390x780` for a phone.
 
+## Air, mirrored light, colours (scripts/look.gd, shaders/finish.gdshaderinc)
+- `finish()` is the last touch of every opaque pixel: morning mist with shafts of light, wet streets that mirror, colour grading, darker corners. It is part of drawing the city, no pass over the screen, and the resting picture (scripts/plate.gd) calls the same function, so nothing changes when the camera stops. Devices without a graphics card (`LITE`) go without it.
+- `Look.TOWNS` has a line for every city (mist, dark and bright colours, contrast). A new city needs its own; without one it looks like Rome.
+- By day there is no mist at all, and then it is not worked out either. Keep it like that: it costs most while the camera moves.
+- Mirrored light follows a ray over the picture of heights of scripts/hollows.gd and takes the colour from a second one, `g_tops` (layer `Hollows.TOPS`). It sees roofs and crowns, no walls.
+- `foam()` in lowpoly.gdshaderinc: water piles up in front of the piers, runs off in a V and swings in their lee. It goes by `extras.river.spans` and by the measures of `bridge()` in tools/waterside.py: 3 arches, piers of 0.85, `DECK` 3.4. Change one, change the other. `River.sprays()` adds the drops.
+- Compare: `nolook=1` without all of it, `mist=0.04` as thick as you like, `noplate=1` as while the camera moves, `views=... rest=40` until the resting picture is there.
+
 ## Drawing less (performance)
 - The still city is drawn from `models/<city>/town.scn`: one mesh per 32 m tile and shadow setting, so Godot leaves out what the camera and the sun cannot see. Trees and the houses around the centre are MultiMeshes per 64 m square for the same reason (main.gd `_tiled`).
 - The camera's far plane ends where the haze is complete (`cam.dist + 180`): past it everything has the haze's colour anyway.
