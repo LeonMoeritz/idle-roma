@@ -1,5 +1,6 @@
 // Opens the web version once and writes down every shader program that Godot has built by the time the city is on screen,
 // so that the page can give them to the graphics card at once, while the game is being downloaded (web/boot/shaders.js).
+// Four lists: with a graphics card and without, drawn as fine as the screen and less fine (Quality.PIXELS): the shaders differ.
 // The page must have been through tools/stamp.py, which afterwards puts the list beside it.
 // node tools/shader_list.js <folder of the page> <list.json> [path of Chrome]      needs playwright or playwright-core
 const { chromium } = (() => { try { return require('playwright'); } catch (e) { return require('playwright-core'); } })();
@@ -29,8 +30,8 @@ function record(card) {     // runs in the page, before anything else
 	if (card) P.getParameter = function (k) { return k === 0x9246 || k === this.RENDERER ? 'a graphics card' : ask.call(this, k); };
 }
 
-async function look(browser, url, card) {
-	const page = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 3.5 });       // as many points as a phone has: then the city is not drawn quite sharp, which takes a program of its own
+async function look(browser, url, card, fine) {
+	const page = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: fine ? 1 : 3.5 });
 	page.on('pageerror', (e) => console.log(String(e).slice(0, 300)));
 	await page.addInitScript(record, card);
 	const start = Date.now();
@@ -53,15 +54,15 @@ async function look(browser, url, card) {
 	});
 	await new Promise((r) => server.listen(0, '127.0.0.1', r));
 	const browser = await chromium.launch({ executablePath: chrome, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-	const all = { context: null, texts: [], programs: [], lite: [] };
-	for (const kind of ['programs', 'lite']) {
-		const { context, texts, programs } = await look(browser, `http://127.0.0.1:${server.address().port}/`, kind === 'programs');
+	const all = { context: null, texts: [], programs: {} };
+	for (const kind of ['card fine', 'card', 'none fine', 'none']) {
+		const { context, texts, programs } = await look(browser, `http://127.0.0.1:${server.address().port}/`, kind.startsWith('card'), kind.endsWith('fine'));
 		if (!context || programs.length < 40) throw new Error(`only ${programs.length} programs`);
 		all.context = context;
-		all[kind] = programs.map((p) => p.map((i) => { const t = texts[i]; return all.texts.includes(t) ? all.texts.indexOf(t) : all.texts.push(t) - 1; }));
+		all.programs[kind] = programs.map((p) => p.map((i) => { const t = texts[i]; return all.texts.includes(t) ? all.texts.indexOf(t) : all.texts.push(t) - 1; }));
+		console.log(`${kind}: ${programs.length} shader programs`);
 	}
 	fs.writeFileSync(out, JSON.stringify(all));
-	console.log(`${all.programs.length} shader programs, ${all.lite.length} without a graphics card, of ${all.texts.length} texts`);
 	await browser.close();
 	server.close();
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -63,8 +63,8 @@ jobs:
       - name: Override Windows template path for Linux CI
         run: |
           # Keep the repo's local preset untouched; clear custom_template/release only inside CI
-          # so Godot uses the installed template in ~/.local/share/godot/export_templates/.
-          sed -i 's|^custom_template/release=.*|custom_template/release=""|' export_presets.cfg
+          # so Godot uses ours.
+          sed -i 's|^custom_template/release=.*|custom_template/release="res://tools/engine/web_nothreads_release.zip"|' export_presets.cfg      # our own, a third of Godot's: tools/engine/README.md
 
       - name: Import assets, check the cities and export Web build
         run: |
@@ -83,7 +83,13 @@ jobs:
           rm -f models/_l.gd models/_l.gd.uid
           ls models/*/live_none.res
           godot --headless --path . --export-release "Web" "$PWD/build/web/index.html"
+          python3 -m pip install --quiet --target "$RUNNER_TEMP/python" zstandard
+          export PYTHONPATH="$RUNNER_TEMP/python"
           python3 tools/stamp.py "$PWD/build/web" "$GITHUB_SHA"
+          # which shader programs the page can order in advance. Without the list the game only starts slower
+          npm install --silent --no-save --prefix "$RUNNER_TEMP/node" playwright-core
+          NODE_PATH="$RUNNER_TEMP/node/node_modules" node tools/shader_list.js "$PWD/build/web" "$RUNNER_TEMP/shaders.json" "$(command -v google-chrome)" \
+            && python3 tools/stamp.py "$PWD/build/web" shaders "$RUNNER_TEMP/shaders.json" || echo "::warning::no list of shader programs"
           touch "$PWD/build/web/.nojekyll"
           test -f "$PWD/build/web/index.html"
           ls -lh "$PWD/build/web"

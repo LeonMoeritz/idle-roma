@@ -29,9 +29,10 @@
 		const gl = canvas.getContext('webgl2', list.context);
 		if (!gl) return;
 		parallel = gl.getExtension('KHR_parallel_shader_compile');
-		// where the processor has to draw, the shaders are others (Quality.no_card())
+		// they differ where the processor has to draw (Quality.no_card()), and where the city is drawn less fine than the screen (PIXELS in scripts/quality.gd)
 		const card = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
-		for (const [a, b] of /swiftshader|llvmpipe|softpipe|basic render|software/i.test(name) ? list.lite : list.programs) {
+		const kind = (/swiftshader|llvmpipe|softpipe|basic render|software/i.test(name) ? 'none' : 'card') + (innerWidth * innerHeight * devicePixelRatio ** 2 > 2.2e6 ? '' : ' fine');
+		for (const [a, b] of list.programs[kind]) {
 			const k = key(list.texts[a], list.texts[b]);
 			ready.has(k) || ready.set(k, []);
 			const p = build(gl, list.texts[a], list.texts[b]);
