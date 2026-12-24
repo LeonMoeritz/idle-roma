@@ -1,12 +1,15 @@
 class_name Loading extends CanvasLayer
 ## The loading screen: when the game starts, on the way to another city and when starting over.
-## On the way to a city it is a flight through the clouds (skies.gd), else the red page with the name of the game.
+## On the way to a city it is a flight through the clouds (skies.gd), else a small world with the sights of all cities (textures/title.webp, made by tools/title_art.gd).
 ## It belongs to Game, not to the scene, so it stays up while the scene is built again. main.gd reports how far it is.
-## The page of the web version (web/shell.html) looks like the red one, so download and start feel like one.
+## The page of the web version (web/shell.html) looks the same, so download and start feel like one.
 
-const RED := Color("#cf2b34")
+const SKY := [Color("#2f86de"), Color("#8fd3f7"), Color("#fff1cc")]      # above, at SKY_MID, and where the world begins
+const SKY_MID := 0.5
+const NAVY := Color("#173a6b")
+const SHADE := Color("#0c3524")
+const ART := Vector2(1600, 780)          # the picture
 const GOLD := Color("#ffc629")
-const CREAM := Color("#ffe9c0")
 signal parted                  # the clouds open: the city comes into sight
 
 const SHORTEST := 900          # milliseconds; less would only be a flash
@@ -24,8 +27,10 @@ var head: Font = preload("res://fonts/LilitaOne-Regular.ttf")
 var veil := ColorRect.new()
 var rays := Control.new()
 var skies: Skies               # on the way to a city, else null
-var pic := TextureRect.new()
+var art := TextureRect.new()
+var logo: BoxContainer          # the name of the game
 var bar := Control.new()
+var under: Label               # what the game or the city is about
 var note: Label                # a line for what was earned
 var column := VBoxContainer.new()
 var foot := VBoxContainer.new()
@@ -60,7 +65,7 @@ func _build(c: String) -> void:
 	first = false
 	filled = from
 	goal = from
-	veil.color = Color.TRANSPARENT if c else RED
+	veil.color = Color.TRANSPARENT if c else SKY[1]
 	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	veil.theme = UiKit.make_theme()
 	add_child(veil)
@@ -70,31 +75,43 @@ func _build(c: String) -> void:
 	else:
 		rays.set_anchors_preset(Control.PRESET_FULL_RECT)
 		rays.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		rays.draw.connect(_draw_rays)
+		rays.draw.connect(_draw_sky)
 		veil.add_child(rays)
-		pic.texture = load("res://icons/%s_%s_5.png" % [Game.city, Game.meta().hero])
-	pic.visible = not c
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	var title := _label(Texts.city_name(c) if c else "Idle World", 64 if c else 54, Color.WHITE, head)
+		art.texture = load("res://textures/title.webp")
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		veil.add_child(art)
+		var dark := Control.new()       # so the words at the bottom can be read
+		dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+		dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dark.draw.connect(func(): _fade(dark, dark.size.y * 0.7, dark.size.y, Color(SHADE, 0), Color(SHADE, 0.8)))
+		veil.add_child(dark)
+	var title: Control
+	if c: title = _label(Texts.city_name(c), 64, Color.WHITE, head)
+	else:
+		logo = make_logo()
+		title = logo
 	note = _label("", 17, Color.WHITE, head)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var under := _label(Texts.city_tagline(c) if c else Game.t("Restore the famous sights of the world"), 18, CREAM)
+	under = _label(Texts.city_tagline(c) if c else Game.t("Restore the famous sights of the world"), 18, Color.WHITE)
 	under.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if c:
 		for l: Label in [title, under, note]:
 			l.add_theme_color_override("font_color", Color.WHITE)
 			l.add_theme_color_override("font_outline_color", Color(skies.above.darkened(0.35), 0.55))
 			l.add_theme_constant_override("outline_size", 14 if l == title else 7)
-	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	else:
+		for l: Label in [under, note]: _edge(l, NAVY, 7)
+	column.alignment = BoxContainer.ALIGNMENT_CENTER if c else BoxContainer.ALIGNMENT_BEGIN
 	column.add_theme_constant_override("separation", 4)
-	for n in [pic, title, under, note]: column.add_child(n)
+	for n in [title, under, note]: column.add_child(n)
 	veil.add_child(column)
-	bar.custom_minimum_size.y = 18
+	bar.custom_minimum_size.y = 18 if c else 22
 	bar.draw.connect(_draw_way if c else _draw_bar)
-	var tip := _label(Game.t(TIPS.pick_random()), 15, CREAM)
+	var tip := _label(Game.t(TIPS.pick_random()), 15, Color.WHITE)
 	if c: tip.add_theme_color_override("font_color", UiKit.INK)
+	else: _edge(tip, SHADE, 6)
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	tip.custom_minimum_size.y = 44
@@ -112,26 +129,74 @@ func _label(t: String, size: int, color: Color, font: Font = null) -> Label:
 	if font: l.add_theme_font_override("font", font)
 	return l
 
+func _edge(l: Label, color: Color, size: int) -> void:
+	l.add_theme_color_override("font_outline_color", color)
+	l.add_theme_constant_override("outline_size", size)
+
+## The name of the game, also for the title screen. fit_logo() gives it its size.
+static func make_logo() -> BoxContainer:
+	var b := BoxContainer.new()
+	b.alignment = BoxContainer.ALIGNMENT_CENTER
+	for q in [["Tourist", Color.WHITE], ["Tycoon", GOLD]]:
+		var l := UiKit.label(q[0], 48, q[1], UiKit.HEAD)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_color_override("font_outline_color", NAVY)
+		l.add_theme_color_override("font_shadow_color", Color(NAVY, 0.45))
+		l.add_theme_constant_override("shadow_offset_x", 0)
+		b.add_child(l)
+	return b
+
+## On a tall screen one word above the other, else side by side, `gap` letters apart. Returns the size of the letters.
+static func fit_logo(b: BoxContainer, s: Vector2, gap := 0.25) -> float:
+	var tall := s.y >= s.x
+	var size := clampf(s.x * 0.2, 48, 110) if tall else clampf(minf(s.x * 0.09, s.y * 0.15), 40, 110)
+	b.vertical = tall
+	b.add_theme_constant_override("separation", roundi(size * (-0.24 if tall else gap)))
+	for l: Label in b.get_children():
+		l.add_theme_font_size_override("font_size", roundi(size))
+		l.add_theme_constant_override("outline_size", roundi(size * 0.26))
+		l.add_theme_constant_override("shadow_outline_size", roundi(size * 0.26))
+		l.add_theme_constant_override("shadow_offset_y", roundi(size * 0.07))
+	return size
+
 func _layout() -> void:
 	var s := veil.size
 	var w := minf(s.x - 48, 380)
-	pic.custom_minimum_size = Vector2(0, clampf(s.y * 0.26, 70, 210))
 	foot.size = Vector2(w, 74)
 	foot.position = Vector2((s.x - w) / 2, s.y - 74 - s.y * 0.07)
 	column.position = Vector2(24, 8)
 	column.size = Vector2(s.x - 48, foot.position.y - 16)
+	if skies: return
+	var low := s.x > s.y and s.y < 500      # a phone on its side: the tower stands between the two words
+	var letters := fit_logo(logo, s, 0.9 if low else 0.25)
+	under.visible = not low
+	column.position.y = s.y * (0.07 if s.y >= s.x else 0.03)
+	# the picture fills the width, on a tall screen it is cut off left and right. Where it is wide and low the world sinks below the name
+	var wide := maxf(s.x, s.y * 1.272)
+	art.size = Vector2(wide, wide * ART.y / ART.x)
+	art.position = Vector2((s.x - wide) / 2, maxf(s.y - art.size.y, 0.0 if s.y >= s.x else column.position.y + (0.0 if low else letters * 1.15 + 34) - art.size.y * 0.07))
 
-func _draw_rays() -> void:
-	var mid := column.position + pic.position + pic.size / 2
-	var far := veil.size.length()
+func _fade(on: Control, y0: float, y1: float, above: Color, below: Color) -> void:
+	on.draw_polygon(PackedVector2Array([Vector2(0, y0), Vector2(on.size.x, y0), Vector2(on.size.x, y1), Vector2(0, y1)]), PackedColorArray([above, above, below, below]))
+
+## The sky, and rays of the sun that turn slowly behind the world.
+func _draw_sky() -> void:
+	var s := veil.size
+	_fade(rays, 0, s.y * SKY_MID, SKY[0], SKY[1])
+	_fade(rays, s.y * SKY_MID, s.y, SKY[1], SKY[2])
+	var mid := Vector2(s.x / 2, art.position.y + art.size.y * 0.55)
+	var far := s.length()
+	var none := Color(1, 1, 1, 0)
 	for i in 12:
-		var a := TAU * i / 12 + Time.get_ticks_msec() * 0.00006
-		rays.draw_colored_polygon(PackedVector2Array([mid, mid + Vector2.from_angle(a) * far, mid + Vector2.from_angle(a + TAU / 24) * far]), Color(1, 1, 1, 0.055))
+		var a := TAU * i / 12 + (Time.get_ticks_msec() - since) * 0.00006
+		rays.draw_polygon(PackedVector2Array([mid, mid + Vector2.from_angle(a) * far, mid + Vector2.from_angle(a + TAU / 24) * far]), PackedColorArray([Color(1, 1, 1, 0.32), none, none]))
 
 func _draw_bar() -> void:
 	var s := bar.size
-	_pill(Rect2(Vector2.ZERO, s), Color("#7c1520"))
-	_pill(Rect2(3, 3, maxf(s.y - 6, (s.x - 6) * filled), s.y - 6), GOLD)
+	var x := lerpf(17, s.x - 17, filled)
+	_pill(Rect2(Vector2.ZERO, s), Color(SHADE, 0.75))
+	_pill(Rect2(4, 4, maxf(s.y - 8, x - 4), s.y - 8), GOLD)
+	_draw_plane(Vector2(x, s.y / 2), 17)
 
 ## On a journey: a dotted way with the plane on it.
 func _draw_way() -> void:
@@ -142,8 +207,11 @@ func _draw_way() -> void:
 		var p := Vector2(lerpf(3, s.x - 3, float(i) / n), s.y / 2)
 		if absf(p.x - x) < 24: continue
 		bar.draw_circle(p, 3.5 if p.x < x else 2.5, UiKit.RED if p.x < x else Color(UiKit.INK, 0.3), true, -1, true)
-	bar.draw_circle(Vector2(x, s.y / 2), 18, UiKit.RED, true, -1, true)
-	bar.draw_set_transform(Vector2(x, s.y / 2), PI / 2)
+	_draw_plane(Vector2(x, s.y / 2), 18)
+
+func _draw_plane(at: Vector2, r: float) -> void:
+	bar.draw_circle(at, r, UiKit.RED, true, -1, true)
+	bar.draw_set_transform(at, PI / 2)
 	bar.draw_texture_rect(PLANE, Rect2(-14, -14, 28, 28), false)
 	bar.draw_set_transform(Vector2.ZERO)
 
@@ -172,7 +240,7 @@ func step(done: float) -> void:
 	await get_tree().process_frame
 	if page and OS.has_feature("web"):       # drawn once: the page can take its own away
 		page = false
-		JavaScriptBridge.eval("window.idleWorldReady && window.idleWorldReady()", true)
+		JavaScriptBridge.eval("window.touristTycoonReady && window.touristTycoonReady()", true)
 
 ## Wait for the files of a city (web only, else they are there already). False if they cannot be had.
 func fetch(c: String) -> bool:
@@ -192,7 +260,7 @@ func fetch(c: String) -> bool:
 func sorry() -> void:
 	note.text = Game.t("The city could not be loaded. Please check your connection.")
 	if not Game.data.is_empty(): Game.save()     # the next line may open the page anew
-	JavaScriptBridge.eval("window.idleWorldCheck && window.idleWorldCheck()", true)   # or there is a new version, and the old files are gone
+	JavaScriptBridge.eval("window.touristTycoonCheck && window.touristTycoonCheck()", true)   # or there is a new version, and the old files are gone
 	await get_tree().create_timer(3.0).timeout
 	note.text = ""
 

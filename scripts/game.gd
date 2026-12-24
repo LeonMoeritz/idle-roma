@@ -87,7 +87,7 @@ func meta(c := city) -> Dictionary: return cities[c]
 
 # ---- the files of a city: on the web each city is a download of its own (tools/stamp.py cuts them out, web/shell.html fetches them) ----
 const PACK := "/cities/%s.pck"     # where the page puts the one it has fetched before the start
-var page: JavaScriptObject = JavaScriptBridge.get_interface("idleWorldCities") if OS.has_feature("web") else null
+var page: JavaScriptObject = JavaScriptBridge.get_interface("touristTycoonCities") if OS.has_feature("web") else null
 
 ## Are the files of this city there? A download that has arrived is opened.
 func has_city(c: String) -> bool:
