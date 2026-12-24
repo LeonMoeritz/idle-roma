@@ -496,7 +496,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
             side = fy + 1.9 + 0.12 * min(10, max(0, fd - 4)) - 0.16 * max(0, fd - 16) - 0.009 * max(0, fd - 16) ** 2 + lump * step(4, 12, fd)
             level = step(-6.5, -0.5, lz) * (1 - step(30, 40, abs(lx))); side += (flat - side) * level      # the gardens and the terrace below the falls stay level
             hill = max(hill, min(side, max(-0.45, room) * (0.8 + 0.6 * math.exp(-foot / 15))))
-            gully = lambda h: fy - 0.75 + (max(h, min(hill, fy + 1.5)) - fy + 0.75) * step(brook.width(ft) * 0.72, brook.width(ft) + 3.6, fd) if ft > 0.5 or lz < -FALL_FOOT else h
+            bed_ = float(np.interp(ft - 3.2, brook.t, brook.y)) - 0.75; w_ = max(1.1, brook.width(ft)); gully = lambda h: bed_ + (max(h, min(hill, fy + 1.5)) - bed_) * step(w_ + 0.5, w_ + 2.6, fd) if ft > 0.5 or lz < -FALL_FOOT else h      # as low as the water a little further down, else the coarse net of the ground would stick out of it
         if -30 < a < 21 and 0 < t < 80: return hill
         done = (lambda h: gully(h) if gully and fd < 9 else h)
         if e < 2: return done(max(flat + up_, hill))
@@ -653,27 +653,73 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
                 state = R.getstate(); hillside(t); R.setstate(state)
     last_ground = len(g.v)
     # ---- the stream itself, white where it drops; its banks (the ground) cut into it unevenly
-    rip = random.Random(5); foam, blue = [rgb(c) for c in ('#ffffff', '#d9f5ff')], [rgb(c) for c in ('#8fdcf7', '#a4e3f8')]
+    rip = random.Random(5)
     def stone(x, y, z, r, col):
         P = [(x + r * a * R.uniform(0.75, 1.15), y + r * 0.8 * b * R.uniform(0.8, 1.1), z + r * c * R.uniform(0.75, 1.15)) for a, b, c in ((1, 0, 0), (.3, 0, .95), (-.8, 0, .6), (-.8, 0, -.6), (.3, 0, -.95), (.55, .7, .25), (-.2, .8, .5), (-.35, .75, -.45), (.35, .85, -.4))]
         for a, b, c in ((0, 1, 5), (1, 6, 5), (1, 2, 6), (2, 7, 6), (2, 3, 7), (3, 4, 7), (4, 8, 7), (4, 0, 8), (0, 5, 8), (5, 6, 7), (5, 7, 8)): g.tri(P[a], P[b], P[c], col)
     m_ = len(brook.t); rows = []
     for i in range(m_):
         a, b = max(0, i - 1), min(m_ - 1, i + 1); ux, uz = brook.x[b] - brook.x[a], brook.z[b] - brook.z[a]; l = math.hypot(ux, uz); rows.append((brook.x[i], brook.y[i], brook.z[i], -uz / l, ux / l, brook.width(brook.t[i]) + (0.45 if brook.t[i] > 4 else 0)))
-    for i in range(m_ - 1):
-        a, b = rows[i], rows[i + 1]; fall = lambda n: (rows[min(m_ - 1, n + 1)][1] - rows[min(m_ - 2, n)][1]) / 0.8; steep = fall(i) > 0.4; white = 0.75 if steep else 0.35 if any(fall(max(0, i + n)) > 0.4 for n in (1, 2, 3)) else 0
-        for k in range(4):
-            P = lambda q, o: (q[0] + q[3] * q[5] * (o / 2 - 1), q[1], q[2] + q[4] * q[5] * (o / 2 - 1)); g.quad(P(a, k), P(b, k), P(b, k + 1), P(a, k + 1), blue[k in (0, 3)], 0.1)
-        for _ in range(5 if steep else 1 if white else 0):      # long strands of white where it drops, thin at both ends
-            o, w, n_ = rip.uniform(-0.8, 0.8), rip.uniform(0.09, 0.2), rip.randint(3, 6); lift_ = rip.uniform(0.04, 0.07); c = foam[rip.random() < 0.3]
-            Q = [rows[min(m_ - 1, i + q)] for q in range(n_ + 1)]; at_ = lambda q, e: (Q[q][0] + Q[q][3] * (o * Q[q][5] + e * w * math.sin(math.pi * q / n_)), Q[q][1] + lift_, Q[q][2] + Q[q][4] * (o * Q[q][5] + e * w * math.sin(math.pi * q / n_)))
-            for q in range(n_): g.quad(at_(q, -1), at_(q + 1, -1), at_(q + 1, 1), at_(q, 1), c, 0.12)
-        for _ in range(0 if steep else 6): R.random()       # the rest of the mountain stays as it was
-        for _ in range(0 if steep else int(rip.random() < 0.3)):               # loose ripples along the current
-            o, l = rip.uniform(-0.6, 0.6) * a[5], rip.uniform(0.25, 0.6); ux, uz = a[4], -a[3]; q = rip.random(); x, y, z = a[0] + a[3] * o, a[1] + (b[1] - a[1]) * q + 0.05, a[2] + a[4] * o; rise_ = (b[1] - a[1]) / 0.8 * l
-            g.quad((x - ux * l, y - rise_, z - uz * l), (x + a[3] * 0.07, y, z + a[4] * 0.07), (x + ux * l, y + rise_, z + uz * l), (x - a[3] * 0.07, y, z - a[4] * 0.07), foam[1], 0.1)
-        if i > 5 and R.random() < 0.62:
-            e = R.choice((-1, 1)); r = R.uniform(0.35, 0.95); o = e * (a[5] + R.uniform(-0.1, 1.3)); x, z = a[0] + a[3] * o, a[2] + a[4] * o; stone(x, ground(x, z) - 0.1, z, r, R.choice(rock))
+    def flows():
+        slope_ = [abs(rows[min(m_ - 1, i + 1)][1] - rows[min(m_ - 2, i)][1]) / 0.8 for i in range(m_)]; drops = [q > 0.3 for q in slope_]
+        for i in range(m_ - 1):
+            a = rows[i]
+            for _ in range(0 if slope_[i] > 0.4 else 6): R.random()       # the rest of the mountain stays as it was
+            if i > 5 and R.random() < 0.62:
+                e = R.choice((-1, 1)); r = R.uniform(0.35, 0.95); o = e * (a[5] + R.uniform(-0.1, 1.3)); x, z = a[0] + a[3] * o, a[2] + a[4] * o; stone(x, ground(x, z) - 0.1, z, r, R.choice(rock))
+        # its water has the colours of the river. It lies a little lower than Brook says and reaches as far as the ground lets it, so the edges are as uneven as the banks are
+        deep, light = (np.array(rgb(c)) for c in D['extras']['river']['water']); low = [q[1] - 0.42 * step(0.5, 5, brook.t[i]) for i, q in enumerate(rows)]; reach = []
+        i = 0
+        while i < m_ - 1:                       # each drop is steeper in its middle than the ground below it
+            e = i
+            while e < m_ - 1 and drops[e]: e += 1
+            for k in range(i + 1, e): low[k] = low[i] + (low[e] - low[i]) * step(0.1, 0.9, (k - i) / (e - i))
+            i = e + 1
+        for i, q in enumerate(rows):
+            both = []
+            for k in (-1, 1):
+                o = 0.6
+                while o < 1.75 and ground(q[0] + k * q[3] * o, q[2] + k * q[4] * o) < low[i] + 0.04: o += 0.1
+                both.append(1.3 if brook.t[i] < 1.5 else o + 0.25)
+            reach.append(both)
+        reach = np.array(reach); reach[2:-1] = (reach[1:-2] + 2 * reach[2:-1] + reach[3:]) / 4; reach *= np.clip((brook.long - brook.t) / 12, 0.1, 1)[:, None]; reach += np.array([[0.16 * math.sin(t * 1.1 + 2 * k) + 0.14 * math.sin(t * 2.3 + 5 * k) + rip.uniform(-0.1, 0.1) for k in (0, 1)] for t in brook.t]) * np.clip((brook.t - 2) / 3, 0, 1)[:, None]; C_ = 6; net = []
+        for i, q in enumerate(rows):
+            calm_ = 0 if any(drops[max(0, i - 2):i + 3]) or i < 3 else 1; line = []
+            for j in range(C_ + 1):
+                inner = 0 < j < C_; o = -reach[i][0] + (reach[i][0] + reach[i][1]) * j / C_ + inner * rip.uniform(-0.17, 0.17); d = inner * rip.uniform(-0.26, 0.26) * (i > 0)
+                line.append((q[0] + q[3] * o - q[4] * d, low[i] + (rip.uniform(-0.05, 0.05) * calm_ if inner else 0), q[2] + q[4] * o + q[3] * d))
+                if not inner and i > 3: p = line[-1]; line[-1] = (p[0], min(p[1] - 0.34, max(p[1] - 1.2, ground(p[0], p[2]) - 0.1)), p[2])      # tucked under the bank
+            net.append(line)
+        x, y, z = rows[0][0], rows[0][1], rows[0][2]; dx, dz = brook.x[0] - brook.x[1], brook.z[0] - brook.z[1]; l = math.hypot(dx, dz); net.insert(0, [(p[0] + dx / l * 0.55, p[1] - 0.1, p[2] + dz / l * 0.55) for p in net[0]])      # on over the lip, under the falls
+        for i in range(len(net) - 1):
+            for j in range(C_):
+                a, b, c, d = net[i][j], net[i + 1][j], net[i + 1][j + 1], net[i][j + 1]
+                for t in (((a, b, c), (a, c, d)) if (i + j) % 2 else ((a, b, d), (b, c, d))):
+                    k = 0.3 + 0.4 * rip.random() + (0.25 if j in (0, C_ - 1) else 0); col = deep + (light - deep) * k; col = col * 0.93 if rip.random() < 0.2 else col + (np.array((0.8, 0.95, 0.95)) - col) * (0.22 if rip.random() < 0.12 else 0)
+                    g.v += [(*p, *map(float, col), -0.02, 0.0, 0.0) for p in t]
+        for i in range(6, m_ - 4):                  # stones along its edges, now and then one in the middle that the water runs around
+            for _ in range(rip.choice((0, 1, 1, 2))):
+                k = rip.randrange(2); o = (k * 2 - 1) * (reach[i][k] - rip.uniform(-0.25, 0.4)) if rip.random() < 0.93 else rip.uniform(-0.5, 0.5); q = rows[i]
+                if not drops[i]: boulder(g, (q[0] + q[3] * o, low[i] - 0.05, q[2] + q[4] * o), 0.2 + 0.62 * rip.random() ** 1.7, rgb(rip.choice(('#8f97a6', '#838b9b', '#7c8a86', '#9aa0a8'))), rip)
+        # where it drops: small falls like the big one in town (shaders/cascade.gdshader), and foam below. Models of their own that belong to the falls: see where alps() is called
+        brook.white = []; i = 4
+        while i < m_ - 8:
+            if not drops[i]: i += 1; continue
+            e = i
+            while e < m_ - 8 and drops[e]: e += 1
+            for a, b, foam_ in ((i - 1, e + 1, False), (e - 1, e + 2, True)):
+                fine = np.linspace(a, b, (b - a) * 3 + 1); at_ = lambda V, s_: float(np.interp(s_, range(m_), V)); m = Mesh(); L_ = []
+                wide = [min(1.9, at_(reach[:, k], (a + b) / 2) - 0.1) for k in (0, 1)]; far_ = 0.0; before = None
+                for s_ in fine:
+                    x, y, z, nx, nz = (at_([q[k] for q in rows], s_) for k in range(5)); y = at_(low, s_) + (0.2 if foam_ else 0.27) * (1 if foam_ else min(1, (s_ - a) / 0.6)); far_ += math.dist(before, (x, y, z)) if before else 0; before = (x, y, z)
+                    L_.append([((x + nx * o, y + (0 if foam_ else 0.05 * math.sin(u * 7 + a)), z + nz * o), (s_ - a) / (b - a) if foam_ else far_, u) for u in np.linspace(-1, 1, 9) for o in [(wide[0] if u < 0 else wide[1]) * u]])
+                look = (sum(wide) * 20 / 255, (a * 37 % 256) / 255, 1.0 if foam_ else 0.5)
+                for A_, B_ in zip(L_, L_[1:]):
+                    for j in range(8):
+                        for t in ((A_[j], B_[j], B_[j + 1]), (A_[j], B_[j + 1], A_[j + 1])): m.v += [((lambda f: f[0])(brook.frame(p[0], p[2])), p[1], (lambda f: f[1])(brook.frame(p[0], p[2])), *look, far__, float(u), 0.0) for p, far__, u in t]
+                brook.white.append(m)
+            i = e + 1
+    flows()
     town = np.array([p[:2] for q in D['traffic']['paths'] if not q.get('outer') for p in q['pts']]); lanes = np.concatenate([town, ways[[dist(*p) < 60 for p in ways]]])
     doors += [q for q in rim if np.hypot(town[:, 0] - q[0], town[:, 1] - q[1]).min() > 6.5]
     # ---- little walking paths: from every hut to the nearest path or street, in long bends where the hill is steep
@@ -1513,14 +1559,16 @@ def build(city):
             c_, s_ = math.cos(q['ry']), math.sin(q['ry']); solid.update({(id, i, j): (q['x'] + i * c_ + j * s_, q['z'] - i * s_ + j * c_, 3.6) for i in np.arange(-q['w'] / 2, q['w'] / 2 + 0.1, 2) for j in np.arange(-q['d'] / 2, q['d'] / 2 + 0.1, 2)})
         solid.update({(i, -j): (*(brook.f['x'] + i * brook.c + j * brook.s, brook.f['z'] - i * brook.s + j * brook.c), 0.4) for i in range(-7, 8) for j in range(1, 14)})
         firs, buried = alps(city, D, S, R, g, dist, river, roads, lambda x, z: taken(x, z, busy), built, chalet, rim, brook, list(solid.values()), calm, stand, tunnel)
-        for look in brook.f['flow']:                         # the foam rides all the way down
-            for q in look['move'][:1]:
-                at_ = [p for p in q['pts'] if p[2] > -FALL_FOOT]; more = [(*brook.frame(x, z), y) for x, y, z in list(zip(brook.x, brook.y, brook.z))[2::3]][::-1]; q['pts'] = [[round(a + at_[0][0] - brook.frame(brook.x[0], brook.z[0])[0], 2), round(y + 0.12, 2), round(b, 2)] for a, b, y in more] + at_
+        white = Mesh(); white.v = [p for m in brook.white for p in m.v]
+        for k, look in enumerate(brook.f['flow']):           # the small falls of the stream belong to the big one: they flow in the same way
+            look['move'] = [q for q in look['move'] if not q.get('brook')]; white.save(raw + f"falls_{k}_move{len(look['move'])}.bin"); look['move'].append({'mode': 'water', 'n': 1, 'sec': 1, 'off': 0, 'pts': [[0, 0, 0], [0, 0, 0]], 'brook': True})
         for s, at_ in zip((False, True), firs[:2]): fir(s).save(raw + f'around_fir{int(s)}.bin'); D['trees'].append({'name': f'around_fir{int(s)}', 'at': at_})
         cow().save(raw + 'around_cow.bin'); D['trees'].append({'name': 'around_cow', 'at': firs[2]})
         wild_, first_, opened_, a, b, c = firs[4]; wild_.save(raw + 'slope_wild.bin'); first_.save(raw + 'slope_first.bin'); opened_.save(raw + 'slope_open.bin'); D['slope'] = next(k for k, q in D['sites'].items() if q.get('mount'))      # one of the two is shown, see refresh() in scripts/main.gd
         D['trees'] += [{'name': 'around_fir0', 'at': a, 'when': 'wild'}, {'name': 'around_fir1', 'at': b, 'when': 'open'}, {'name': 'around_low0', 'at': c, 'when': 'wild'}]
         for i, m in enumerate((tuft(), blossoms(('#ffffff', '#ffd84d', '#ffffff')), blossoms(('#f58fb8', '#a88ff0', '#ffd84d')))): m.save(raw + f'around_low{i}.bin'); D['trees'].append({'name': f'around_low{i}', 'at': firs[3][i]})
+        for q in D['trees']:                                 # nothing grows in the stream
+            if q['name'].startswith('around_'): q['at'] = [p for i in range(0, len(q['at']), 16) if brook.near(q['at'][i + 12], q['at'][i + 14])[0] > (3.0 if 'fir' in q['name'] else 2.5) for p in q['at'][i:i + 16]]
         for i, c in enumerate(('#e5393f', '#ffb52e', '#2f7de0')): glider(c).save(raw + f'glider{i}.bin')
         def centre(cz, x):                       # the middle of the street that crosses the line there
             P = [p[:2] for q in D['traffic']['paths'] if 'a' in q and any(abs(p[0] - D['transit'][0]['line']['x']) < 2 and abs(p[1] - cz) < 5 for p in q['pts']) for p in q['pts'] if abs(p[1] - cz) < 14 and abs(p[0] - D['transit'][0]['line']['x']) < 8]
