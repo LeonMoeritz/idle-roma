@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Lets every city run for a while without a screen. Fails on script errors, and on what must never happen
+# Lets every city run for a while without a screen. Fails on script errors, on lamp light that does not fit its place, and on what must never happen
 # (see `faults` in scripts/dev/simulation.gd): cars that give up, people cutting through a waiting line, trains hitting somebody.
 # Run from the root of the repo, after `godot --headless --path . --import`:
 #   tools/check_cities.sh [seconds in the city, 120 if left out]
@@ -15,7 +15,7 @@ check() {   # name, then the arguments for the game
 	shift
 	timeout 300 "$godot" --headless --path . -- shot=none run="$seconds" "$@" > "$log" 2>&1 || code=$?
 	# the exit code says nothing about script errors, and without the last line the simulation did not get to its end
-	if [ "$code" -ne 0 ] || grep -q "SCRIPT ERROR" "$log" || ! grep -q "^simulated" "$log"; then
+	if [ "$code" -ne 0 ] || grep -qE "SCRIPT ERROR|out of bounds|does not fit" "$log" || ! grep -q "^simulated" "$log"; then
 		echo "FAILED  $name (exit code $code)"
 		tail -n 40 "$log"
 		return 1
