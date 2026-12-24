@@ -312,6 +312,7 @@ def raise_(city, folder):
     _, part = connected_components(sparse.csr_matrix((np.ones(2 * len(v)), (np.r_[v[:, 0], v[:, 1]], np.r_[v[:, 1], v[:, 2]])), (v.max() + 1,) * 2), directed=False); part = part[v[:, 0]]; _, part = np.unique(part, return_inverse=True); n = part.max() + 1
     lo, hi = np.full((n, 3), 1e9), np.full((n, 3), -1e9); np.minimum.at(lo, part, T[:, :, :3].min(1)); np.maximum.at(hi, part, T[:, :, :3].max(1)); size = hi - lo; long_ = np.maximum(size[:, 0], size[:, 2])
     lies = (lo[:, 1] < 0.3) & ((size[:, 1] < 0.36) | (long_ > 24) | (size[:, 1] < 1.45) & (long_ > 7))
+    wet = np.zeros(n, bool); wet[part[(T[:, :, 10] < 0).all(1)]] = True; lies |= wet & (long_ > 4)      # water lies in its bed, however long and high the stream is
     # the rest stands: small things go with the big one they are part of
     stand = np.flatnonzero(~lies); stand = stand[np.argsort(-(size[stand, 0] * size[stand, 2] * (0.5 + np.minimum(size[stand, 1], 6))))]; lift = np.zeros(n); boss = []; of = np.full(n, -1)
     B0, B1 = np.zeros((len(stand), 3)), np.zeros((len(stand), 3))
@@ -340,8 +341,9 @@ def raise_(city, folder):
     trod = f'tools/raw/{city}/paths.json'; trod = cKDTree(np.array([p for q in json.load(open(trod)) for p in q])); seam = [np.fromfile(f'tools/raw/{city}/{n}.bin', '<f4')[1:].reshape(-1, 9)[:, [0, 2]] for n in ('slope_open',) if os.path.exists(f'tools/raw/{city}/{n}.bin')]; seam = cKDTree(np.concatenate(seam) if seam else np.full((1, 2), 1e6)); L_ = next((q['line'] for q in D['transit'] if q.get('line')), {'x': 1e6, 'portals': [0, 0]})
     still = lambda P: (trod.query(P[:, [0, 2]])[0] < 2.2) | (seam.query(P[:, [0, 2]])[0] < 0.15) | (np.abs(P[:, 0] - L_['x']) < 9.5) & (P[:, 2] > L_['portals'][0] - 4) & (P[:, 2] < L_['portals'][1] + 4)
     n_ = A[:, 0, 3:6]; mid = A[:, :, :3].mean(1); ground_ = names.index('around_ground'); green_ = A[:, 0, 7] > A[:, 0, 6] * 1.05; grey_ = np.ptp(A[:, 0, 6:9], axis=1) < 0.09
-    hill = (a_ == ground_) & (np.abs(n_[:, 1]) < 0.7) & (green_ | grey_) & (np.abs(mid[:, 0]) < 190) & (np.abs(mid[:, 2]) < 190) & (trod.query(mid[:, [0, 2]])[0] > 2.2) & (mid[:, 1] > 1); done = [A[~hill]]; keep_ = [a_[~hill]]
-    walls_ = (a_ != ground_) & (y.min(1) < -1.1) & (y.max(1) > -0.36) & (np.ptp(A[:, :, 1], axis=1) > 2) & (np.abs(n_[:, 1]) < 0.7); done[0], keep_[0] = A[~hill & ~walls_], a_[~hill & ~walls_]
+    hill = (a_ == ground_) & ~(A[:, :, 10] < 0).all(1) & (np.abs(n_[:, 1]) < 0.7) & (green_ | grey_) & (np.abs(mid[:, 0]) < 190) & (np.abs(mid[:, 2]) < 190) & (trod.query(mid[:, [0, 2]])[0] > 2.2) & (mid[:, 1] > 1); done = [A[~hill]]; keep_ = [a_[~hill]]
+    walls_ = (a_ != ground_) & (y.min(1) < -1.1) & (y.max(1) > -0.36) & (np.ptp(A[:, :, 1], axis=1) > 2) & (np.abs(n_[:, 1]) < 0.7); old_fall = (a_ != ground_) & (A[:, :, 10] < 0).all(1) & ((np.ptp(y, axis=1) > 0.012) | (np.ptp(A[:, :, 1], axis=1) > 0.3)) & (np.abs(mid[:, 2] - r.get('mouth', [1e9])[0]) < 5)      # where the stream of the town drops the lower falls run (buildFalls() in tools/web/js/gastein.js)
+    done[0], keep_[0] = A[~hill & ~walls_ & ~old_fall], a_[~hill & ~walls_ & ~old_fall]
     for mask, much in ((hill, 0.55), (walls_, 0.34)):
         for i in np.unique(a_[mask]):
             T_ = rough(A[mask & (a_ == i)], still if much > 0.5 else lambda P: np.zeros(len(P), bool), much); nn = np.cross(T_[:, 1, :3] - T_[:, 0, :3], T_[:, 2, :3] - T_[:, 0, :3]); nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9); g_ = np.sign((nn * T_[:, 0, 3:6]).sum(1)); g_[g_ == 0] = 1; nn *= g_[:, None]; T_[:, :, 3:6] = nn[:, None]
@@ -352,7 +354,8 @@ def raise_(city, folder):
     for t in wall:
         if q.random() < 0.55 or np.ptp(t[:, 1]) < 2: continue
         foot_ = t[np.argmin(t[:, 1])]; w_ = r['y'] + float(fall(city, foot_[2])); n = t[0, 3:6] * (1, 0, 1); n = n / (np.linalg.norm(n) or 1); R = 0.18 + 0.5 * q.random() ** 1.8; heap += boulder(foot_[0] + n[0] * q.uniform(-0.25, 0.4), w_ + R * 0.1, foot_[2] + n[2] * q.uniform(-0.25, 0.4), R, q, like)
-    A, a_ = np.concatenate(done), np.concatenate(keep_); print(city, 'rough rock: triangles before', int(hill.sum() + walls_.sum()), 'after', sum(len(q) for q in done[1:]))
+    A, a_ = np.concatenate(done), np.concatenate(keep_)
+    print(city, 'rough rock: triangles before', int(hill.sum() + walls_.sum()), 'after', sum(len(q) for q in done[1:]))
     foot = (C[:, :, 1] < 0.12) & (low_[k_] < 0.12)[:, None] & ((B1 - B0)[k_, 1] > 2.2)[:, None]; C[:, :, 1] += np.where(foot, np.minimum(rise(h, C[:, :, 0], C[:, :, 2]) - 0.15, up[k_][:, None]), up[k_][:, None])
     ground_ = names.index('around_ground'); more = np.concatenate([bank_.build(like), np.array(heap).reshape(-1, 3, 14)])
     for i, name in enumerate(names):

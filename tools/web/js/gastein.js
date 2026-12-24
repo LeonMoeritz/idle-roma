@@ -12,12 +12,12 @@ const clamp01 = (v) => Math.max(0, Math.min(1, v)), mix = (a, b, t) => a + (b - 
 /* Things that travel along a line inside a sight: skiers, chairs, falling water, steam. mode: ski, chair, fall or puff.
    The game moves them, portraits show them standing along the way. */
 /* Water for shaders/cascade.gdshader. rows: across the current, from the top down. A corner holds how far it has come (or, in foam, 0 where the water lands to 1 where the foam ends) and where it is
-   between the two edges (-1 to 1); the colour holds how wide the ribbon is, a number of its own, and whether it is foam. */
+   between the two edges (-1 to 1); the colour holds how wide the ribbon is, a number of its own, and whether it is foam (1) or goes on from still water (0.5). */
 function ribbon(out, rows, wide, own, foam = false) {
   const n = rows.length - 1, m = rows[0].length - 1, far = [0]; for (let i = 1; i <= n; i++) { const [a, b] = [rows[i - 1], rows[i]].map((r) => r[m >> 1]); far.push(far[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])); }
-  const hex = (v) => Math.round(v).toString(16).padStart(2, '0'), color = '#' + hex(wide * 20) + hex(own * 20) + (foam ? 'ff' : '00');
+  const hex = (v) => Math.round(v).toString(16).padStart(2, '0'), color = '#' + hex(wide * 20) + hex(own * 20) + (foam === true ? 'ff' : foam ? '80' : '00');
   out.move.push({ mode: 'water', n: 1, sec: 1, off: 0, pts: [[0, 0, 0], [0, 0, 0]], fn: (q) => {
-    q.ao = false; q.jitter = 0; const of = new Map(); rows.forEach((r, i) => r.forEach((p, j) => of.set(p.map((v) => v.toFixed(4)).join(), [foam ? i / n : far[i], j / m * 2 - 1])));
+    q.ao = false; q.jitter = 0; const of = new Map(); rows.forEach((r, i) => r.forEach((p, j) => of.set(p.map((v) => v.toFixed(4)).join(), [foam === true ? i / n : far[i], j / m * 2 - 1])));
     const tell = (x, y, z) => { const [a, b] = of.get([x, y, z].map((v) => v.toFixed(4)).join()); q.glow = b; return a; };
     for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) q.quad(rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1], color, tell);
   } });
@@ -210,18 +210,24 @@ function buildFalls(k, look, out = {}) {
     const top = -7.1, foot = FALL_END + 0.1, n = 46, open = 1 - s * 0.12, bed = (u, z) => [-0.3, 0, 0.3].reduce((a, d) => a + fallBed(s, u, Math.min(foot, z + d)) / 3, 0);
     [[-1, -0.56, 0.1], [-0.5, 0.5, 0], [0.68, 1, 0.16]].forEach(([a, b, thin], i) => {
       const edge = (e, v, k) => { const t = smooth(0.1, 0.55, v), mid = (a + b) / 2; return mix([[-1, -0.45], [-0.45, 0.58], [0.58, 1]][i][k], mid + (e - mid) * (1 - thin * open * t), t * (0.35 + 0.65 * open)) + 0.05 * Math.sin(v * 9 + i * 2 + k * 3) * t; };
-      const rows = Array.from({ length: n + 1 }, (_, r) => { const z = mix(top, foot, r / n), v = fallV(z), A = edge(a, v, 0), B = edge(b, v, 1), m = Math.max(3, Math.round((b - a) * 9)); return Array.from({ length: m + 1 }, (_, j) => { const u = mix(A, B, j / m), h = fallHalf(s, z); return [fallX(z) + u * h, Math.max(-0.42, bed(u, z) + 0.2 + 0.1 * Math.sin(Math.PI * j / m)), z + 0.28]; }); });
-      ribbon(out, rows, (b - a) * w, i);
+      const rows = Array.from({ length: n + 1 }, (_, r) => { const z = mix(top, foot, r / n), v = fallV(z), A = edge(a, v, 0), B = edge(b, v, 1), m = Math.max(3, Math.round((b - a) * 9)); return Array.from({ length: m + 1 }, (_, j) => { const u = mix(A, B, j / m), h = fallHalf(s, z); return [fallX(z) + u * h, Math.max(-0.75, bed(u, z) + 0.2 + 0.1 * Math.sin(Math.PI * j / m)), z + 0.28]; }); });
+      ribbon(out, rows, (b - a) * w, i, 0.5);
     });
-    ribbon(out, Array.from({ length: 7 }, (_, r) => Array.from({ length: 13 }, (_, j) => { const u = j / 6 - 1, t = r / 6; return [fallX(foot) + u * (w + 0.25 * t), -0.3 - 0.05 * t, foot + 0.05 + t * (2.1 - 0.7 * u * u)]; })), w * 2, 3, true);
+    ribbon(out, Array.from({ length: 7 }, (_, r) => Array.from({ length: 13 }, (_, j) => { const u = j / 6 - 1, t = r / 6; return [fallX(foot) + u * (w + 0.25 * t), -0.3 - 0.05 * t, foot - 0.75 + 0.3 * Math.sin(u * 7 + 1) + t * (2.8 - 0.7 * u * u)]; })), w * 2, 3, true);
     spray(out, [[fallX(foot) - w * 0.6, 0.1, foot + 0.5], [fallX(foot) + w * 0.65, 1.7, foot + 1]], 6 + s, 5.5, 1.2);
     /* the lower falls, from the bridge down to the river: tools/relief.py has pulled the drop of the stream that high */
     const c = Math.cos(FALLS.ry), q = Math.sin(FALLS.ry), at = (t, y, o) => { const dx = 15.5 - t * 0.77 + o * 0.64 - FALLS.x, dz = -18.2 + t * 0.64 + o * 0.77 - FALLS.z; return [c * dx - q * dz, y, q * dx + c * dz]; };
-    const drop = [[-0.5, -0.5], [0.1, -0.58], [0.45, -0.78], [0.75, -1.25], [1, -1.95], [1.2, -2.75], [1.38, -3.65], [1.53, -4.55], [1.66, -5.4]], L = []; for (let i = 0; i < drop.length - 1; i++) for (let e = 0; e < 3; e++) L.push([0, 1].map((k) => mix(drop[i][k], drop[i + 1][k], e / 3))); L.push(drop.at(-1));
-    ribbon(out, L.map(([t, y], r) => Array.from({ length: 11 }, (_, j) => { const u = j / 5 - 1, v = r / (L.length - 1); return at(t - 0.16 * u * u * v + 0.06 * Math.sin(j * 2.4), y, u * mix(2.05, 1.85, v)); })), 4, 5);
-    ribbon(out, Array.from({ length: 7 }, (_, r) => Array.from({ length: 11 }, (_, j) => { const u = j / 5 - 1, t = r / 6; return at(1.45 + t * (2.2 - 0.8 * u * u), -5.02 - 0.06 * t, u * (1.9 + 0.3 * t)); })), 4, 7, true);
+    const drop = [[-0.95, -0.44], [-0.4, -0.46], [0.1, -0.58], [0.45, -0.78], [0.75, -1.25], [1, -1.95], [1.2, -2.75], [1.38, -3.65], [1.53, -4.55], [1.66, -5.4]], L = []; for (let i = 0; i < drop.length - 1; i++) for (let e = 0; e < 3; e++) L.push([0, 1].map((k) => mix(drop[i][k], drop[i + 1][k], e / 3))); L.push(drop.at(-1));
+    ribbon(out, L.map(([t, y], r) => Array.from({ length: 11 }, (_, j) => { const u = j / 5 - 1, v = r / (L.length - 1); return at(t + u * u * (0.35 * (1 - v) ** 4 - 0.16 * v) + 0.06 * Math.sin(j * 2.4), y, u * mix(1.78, 1.85, v)); })), 4, 5, 0.5);
+    ribbon(out, Array.from({ length: 7 }, (_, r) => Array.from({ length: 11 }, (_, j) => { const u = j / 5 - 1, t = r / 6; return at(1.1 + 0.2 * Math.sin(u * 8) + t * (2.6 - 0.8 * u * u), -5.02 - 0.06 * t, u * (1.9 + 0.3 * t)); })), 4, 7, true);
     spray(out, [at(1.9, -4.8, -1.2), at(2.3, -3.3, 1.3)], 5 + s, 4.5, 1);
     out.jets = [];
+    /* the rock it runs down over, in rough steps, so that there is something behind it from every side */
+    const rock = L.filter((_, i) => i % 2 === 0 && L[i][0] > 0.3).map(([t, y], r) => Array.from({ length: 9 }, (_, j) => { const e = Math.sin(r * 12.9 + j * 78.2) * 43758.5, q = e - Math.floor(e) - 0.5; return at(t - 0.3 + q * 0.16 - (r % 3 === 1 ? 0.08 : 0), y - (r ? 0.12 : 0.3) + q * 0.12, (j / 4 - 1) * 2.45); })), ao1 = k.ao; k.ao = false;
+    for (let i = 0; i < rock.length - 1; i++) for (let j = 0; j < 8; j++) k.quad(rock[i + 1][j], rock[i + 1][j + 1], rock[i][j + 1], rock[i][j], wetRock[(i * 3 + j) % 4]);
+    k.ao = ao1;
+    /* stones at the foot of the upper falls, where the rock ends between the strands */
+    for (const [u, z, r] of [[-0.69, 0.05, 0.42], [0.68, 0.3, 0.5], [-1.1, 0, 0.55], [-0.86, 0.35, 0.3], [-0.52, 0.05, 0.42], [0.62, 0.1, 0.45], [0.8, 0.4, 0.28], [1.08, 0, 0.6]]) k.ball(fallX(foot) + u * w, -0.12, foot + z, r, wetRock[Math.round(Math.abs(u) * 7) % 4], { detail: 0, sx: 1.25, sy: 0.75, ry: u * 9 });
   }
   /* the big mossy boulder in front of the fan, and smaller ones in the pool and on its banks */
   k.ball(2.5, 0.1, 0.7, 1.15, GA.rock, { detail: 0, sx: 1.25, sy: 0.85, ry: 0.5, rz: 0.25 }); k.ball(2.75, 0.72, 0.5, 0.75, GA.moss, { detail: 0, sx: 1.2, sy: 0.4, ry: 0.5 });
