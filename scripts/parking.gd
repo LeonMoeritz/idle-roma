@@ -14,6 +14,7 @@ class Guest:
 	var s := 0.0                       # way along the ramp
 	var v := 0.0
 	var free := false                  # on its way over the pavement
+	var waits := 0.0                   # seconds it has stood in the street, waiting for a gap between the people
 
 class Track:
 	var pts: Array[Vector3] = []
@@ -133,10 +134,11 @@ func _on_drive(x: float, z: float, pad := 0.0) -> bool:
 	var p := inv * Vector3(x, 0, z)
 	return absf(p.x - q.ramp) < q.half + 1.2 + pad and p.z > q.d / 2 - 0.4 - pad and p.z < q.d / 2 + 2.3
 
-## Walkers wait beside the drive while a car crosses the pavement.
+## Walkers wait beside the drive while a car crosses the pavement, and let one in that has held up the traffic for a moment.
+const ASKS := 2.0
 func blocked(x: float, z: float) -> bool:
 	if not _on_drive(x, z): return false
-	for g in guests: if g.free: return true
+	for g in guests: if g.free or g.waits > ASKS: return true
 	return false
 
 func _clear() -> bool:
@@ -201,7 +203,11 @@ func update(dt: float) -> void:
 			"drive":
 				if g.c.segs.is_empty():        # it was stuck for too long and has left the streets
 					_below(g, 8)
-				elif look and g.c.arrived and _others(g, "down").is_empty() and not _busy() and _clear() and traffic.room_ahead(g.c, 1.9):
+					continue
+				var can: bool = g.c.arrived and _others(g, "down").is_empty() and not _busy() and traffic.room_ahead(g.c, 1.9)
+				g.waits = g.waits + dt if can else 0.0
+				if look and can and _clear():
+					g.waits = 0.0
 					g.state = "down"
 					g.free = true
 					g.s = 0.0

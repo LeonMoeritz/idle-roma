@@ -110,6 +110,7 @@ func refresh() -> void:
 func _park() -> void:
 	main.traffic.let_out(c)
 	state = "home"
+	waits = 0.0
 	free = false
 	t = 1.5
 	node.transform = tr * Transform3D(Basis.from_scale(Vector3.ONE * Glide.SCALE), Vector3(DOOR, 0.16, HOME))
@@ -133,8 +134,9 @@ func _on_drive(x: float, z: float, pad := 0.0) -> bool:
 	var p := inv * Vector3(x, 0, z)
 	return absf(p.x - DOOR) < 1.15 + pad and p.z > FRONT - 0.4 - pad and p.z < FRONT + 2.4
 
-## Walkers wait beside the drive while the vehicle crosses the pavement.
-func blocked(x: float, z: float) -> bool: return free and _on_drive(x, z)
+## Walkers wait beside the drive while the vehicle crosses the pavement, or has waited in the street for a gap between them.
+func blocked(x: float, z: float) -> bool: return (free or waits > Parking.ASKS) and _on_drive(x, z)
+var waits := 0.0
 
 func _clear() -> bool:
 	for o in main.people.list:
@@ -185,7 +187,9 @@ func update(dt: float) -> void:
 			if c.segs.is_empty(): _park()
 			elif c.arrived and t <= 0:
 				t = 0.15
+				waits += t
 				if _clear() and main.traffic.room_ahead(c, 1.2):
+					waits = 0.0
 					_lay(lane["in"], -1)
 					state = "in"
 					free = true
@@ -211,6 +215,7 @@ func _return() -> void:
 		_park()
 		return
 	state = "back"
+	waits = 0.0
 	t = 0.0
 	main.traffic.send(c, way, at.d, lane["in"])
 

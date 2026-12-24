@@ -117,8 +117,11 @@ class Zebra:
 	var rest := 0.0
 	var asking := 0.0    # seconds people have been waiting without a chance to go
 	var empty := 0.0     # seconds of the gap in which no car has used it
+	var clears := false  # people let those go first who would have to wait for them in the middle of a junction ...
+	var given := 0.0     # ... for so many seconds by now
 
 enum {FREE, WAIT, CLASH, ROOM, YIELD}   # WAIT ends by itself: lights, people, barriers. YIELD: somebody has right of way
+const MOST_GIVEN := 6.0  # seconds that people wait at most while cars clear the junction in front of their crossing
 const FULL := 0.25         # how much of all lanes may be covered with cars; more wait outside the city
 const MOST_CLEARING := 6.0      # seconds people get for that
 const PATIENCE := 6.0    # seconds in front of a full street before looking for another way
@@ -867,7 +870,7 @@ func _free_in(z: Zebra, k: Array) -> float:
 ## Do cars have to stop for those who wait at this crossing (§ 26)? Not in the gap that people leave to them, and not while
 ## another car is driving over it: nobody can set foot on it before that one is gone, so there is time for this one as well.
 func _asked(z: Zebra) -> bool:
-	return z.ask and z.turn <= 0 and not (smart and z.car and not z.busy and z.asking < 2.5)
+	return z.ask and z.turn <= 0 and not z.clears and not (smart and z.car and not z.busy and z.asking < 2.5)
 
 ## Is a car on its way to this crossing that could still use the gap?
 func _needed(z: Zebra) -> bool:
@@ -981,7 +984,7 @@ func next(c: Car, n := 1) -> Way:
 	return c.segs[c.si + n] if c.si + n >= 0 and c.si + n < c.segs.size() else null
 
 ## Does this crossing belong to the cars right now?
-func taken(i: int) -> bool: return zebras[i - 1].car or zebras[i - 1].turn > 0 or signals.cars_first(i - 1)
+func taken(i: int) -> bool: return zebras[i - 1].car or zebras[i - 1].clears or zebras[i - 1].turn > 0 or signals.cars_first(i - 1)
 
 func gap_ahead(c: Car) -> float:
 	var best := 99.0
@@ -1144,6 +1147,9 @@ func may_enter(c: Car, t: Way) -> bool:
 		if over < 0 and not _drains(t.to, h, over): return _no(c, ROOM, coming if coming else _last(t.to))
 		var first := _zip(t)
 		if first: return _no(c, ROOM, first)
+	if smart and not t.to.ring and not t.from.ring and not c.push and _would_stop_in(c, t, h):
+		if c.v < 0.4: let_go(c, [zebras[int(t.to.zebras[0][0])]], _step)
+		return _no(c, WAIT)
 	if not t.to.tracks.is_empty() and t.to.tracks[0][0] < c.half * 2 + 1.4:   # the barrier right behind the junction
 		var k: Array = t.to.tracks[0]
 		if shut.call(k[2].x, k[2].y): return _no(c, WAIT)
@@ -1254,6 +1260,23 @@ func _has_place(c: Car) -> bool:
 	var end := _end(t.to, c)
 	for o in t.to.cars: if o.d < end and not _moves_on(o, t.to): need += o.half * 2 + 0.9
 	return (need <= end + _beyond(t.to) or smart and _sees_room(c, t.to, h)) and _fits(c, t, h) and _zip(t) == null
+
+## Are there people on the first crossing behind the junction, or about to step on it, and is the bit of street in front of it taken?
+## Then this car would have to wait for them in the junction, in everybody's way (§ 11.1).
+func _would_stop_in(c: Car, t: Way, h: Array) -> bool:
+	if t.to.zebras.is_empty(): return false
+	var k: Array = t.to.zebras[0]
+	var z := zebras[int(k[0])]
+	if not z.busy and not _asked(z): return false
+	var room: float = k[1] - rim - c.half * 2
+	var stands := false
+	for o in t.to.cars:
+		if o.d - o.half > k[1]: continue
+		room -= o.half * 2 + 0.8
+		stands = stands or o.v < 0.3
+	for q in h: if q[1].to == t.to and q[0].segs[q[0].si] != t.to: room -= q[0].half * 2 + 0.8
+	if room >= 0: return false
+	return stands or _asked(z) or _free_in(z, k) > (t.length + k[1]) / 5.0      # (or they are off it before this car gets there)
 
 ## How long may a car be to find a place in this street clear of its crossings?
 func _longest(w: Way) -> float:
@@ -1707,6 +1730,9 @@ func _look_at_crossings(dt: float) -> void:
 				z.rest = maxf(0, z.rest - z.turn)
 				z.turn = 0
 		z.asking = z.asking + dt if z.waits else 0.0
+		if z.clears: z.given += dt
+		elif z.busy or not z.waits: z.given = 0.0
+		z.clears = false
 		z.waits = false
 		if z.car or z.rest > 0 or z.turn > 0: lively[z] = true
 	# a car in a junction keeps the crossings on its way until it has passed them
@@ -1719,6 +1745,7 @@ func _look_at_crossings(dt: float) -> void:
 			for k in w.zebras:
 				if smart and gone + c.half < k[1] - rim - 0.85 and _can_wait(c, w, k): continue
 				if gone - c.half < k[1] + rim and (c.still < 1.5 or gone + c.half > k[1] - rim): wake(int(k[0])).car = true
+	if smart: _look_behind_junctions()
 	for p: People.Person in people.kerb:
 		var here := p.on if p.on else p.into
 		if here:
@@ -1732,6 +1759,23 @@ func _look_at_crossings(dt: float) -> void:
 			if signals.on and p.held > 9 and not (z.firm and z.turn > 0):   # red for the cars, and still no chance to cross: no more turning cars for a moment
 				z.turn = 0
 				z.rest = 4
+
+## Cars that turn into a street with a crossing a few metres on: do some of them have no place in front of it? They clear the junction
+## first (§ 11.1), then people go. Whoever has not driven in yet waits at the line, see _would_stop_in.
+func _look_behind_junctions() -> void:
+	for n in holds:
+		for q in holds[n]:
+			var c: Car = q[0]
+			var w: Way = q[1].to
+			if w.ring or w.zebras.is_empty(): continue
+			var s := c.segs[c.si]
+			if s != q[1] and (s != w or c.d > c.half): continue
+			var k: Array = w.zebras[0]
+			if zebras[int(k[0])].given > MOST_GIVEN: continue
+			var room: float = k[1] - rim - c.half * 2
+			for o in w.cars: if o != c and o.d < k[1] and (s != w or o.d > c.d): room -= o.half * 2 + 0.8
+			if s == q[1]: for o in s.cars: if o.d > c.d: room -= o.half * 2 + 0.8
+			if room < 0: wake(int(k[0])).clears = true
 
 func _turn(c: Car, t: float) -> void:
 	_step = minf(now - c.last, 0.35) if c.last >= 0 else 0.0
