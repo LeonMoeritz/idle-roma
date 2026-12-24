@@ -44,7 +44,7 @@ static func way_out(d: Dictionary, look: int) -> PackedVector4Array:
 	return out
 
 ## A car park above the ground (GARAGE in gastein.js) has a real door, and its plot is less deep.
-static func _house(d: Dictionary) -> bool: return d.get("ramp", {}).get("house", false)
+static func _house(d: Dictionary) -> bool: return d.get("ramp", {}).has("house")
 static func _step(d: Dictionary) -> float: return (float(d.ramp.d) - 8.8) / 2 if _house(d) else 0.0
 
 static func _frame(d: Dictionary) -> Transform3D: return Transform3D(Basis(Vector3.UP, d.ry), Vector3(d.x, 0, d.z))
