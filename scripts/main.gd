@@ -197,6 +197,8 @@ func _ready() -> void:
 	Game.slept.connect(_on_slept)
 	Game.service_called.connect(func(): if not CityService.job.is_empty() and CityService.job.state == "open": ui.sound("vip"))
 	Game.service_done.connect(_on_helped)
+	Game.wish_made.connect(func(_q): ui.sound("vip"))
+	Game.wish_granted.connect(_on_wish)
 	Game.tossed.connect(_on_tossed)
 	Game.splurged.connect(func(t, c): if t.body and not globe.on and not ui.title: ui.float_text(t.body.pos + Vector3(0, 2, 0), "+" + Texts.fmt(c)))
 	Game.collected.connect(_on_collected)
@@ -529,6 +531,14 @@ func _on_helped(id: String, choice: String) -> void:
 	ui.sound("stage")
 	fx.burst(at, 60, ["#ee4a5f", "#ff8fae", "#ffffff"] if choice != "rush" else ["#ffc629", "#ffe27a", "#ffffff"], {"w": s.w * 0.6, "d": s.d * 0.6, "speed": 7.0, "spread": 0.5, "life": 2.0, "size": 0.26, "drag": 1.0, "g": 6.0})
 	people.cheer(id, 4)
+
+## The concierge has seen to a wish.
+func _on_wish(q: Dictionary, thanks: String) -> void:
+	ui.sound("stage")
+	var p: People.Person = q.t.body
+	if not p or p.hidden or globe.on or ui.title: return
+	ui.float_text(p.pos + Vector3(0, 2, 0), thanks, Concierge.GIVES[q.guest])
+	fx.burst(p.pos + Vector3(0, 1.2, 0), 30, ["#ffc629", "#ffe27a", "#ffffff"], {"w": 0.8, "d": 0.8, "speed": 3.0, "spread": 0.5, "life": 1.5, "size": 0.16, "g": 3.0})
 
 ## The famous guest has been greeted: a big tip and three gems.
 func greet_vip() -> void:

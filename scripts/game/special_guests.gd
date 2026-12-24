@@ -15,7 +15,10 @@ static func attractiveness() -> int:
 
 static func chance(points := attractiveness()) -> float: return always if always >= 0 else lerpf(FEW, MANY, points / 100.0)
 
-## "" for nearly everybody.
-static func draw() -> String: return KINDS.keys().pick_random() if randf() < chance() else ""
+## "" for nearly everybody. With a concierge one comes at least every few minutes.
+static func draw() -> String:
+	if randf() >= chance() and not Concierge.due(): return ""
+	Concierge.since = 0.0
+	return KINDS.keys().pick_random()
 
 static func in_town() -> Array: return Game.tourism.all.filter(func(t): return t.guest != "")

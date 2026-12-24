@@ -2,6 +2,7 @@
 
 /* Sticker icons: the same shapes drawn twice, first fat and white, then in colour. */
 const ICONS = {
+  concierge: '<path d="M6 38h36v6H6z" fill="#5a2806"/><path d="M9 34a15 15 0 0 1 30 0v4H9z" fill="#ffc629"/><path d="M31 21.500A15 15 0 0 1 39 34v4h-7q3-9-1-16.500z" fill="#e2950f"/><path d="M22 14h4v6h-4z" fill="#e2950f"/><circle cx="24" cy="12.500" r="4" fill="#cf2b34"/><path d="m7 15 5 4M41 15l-5 4M12 7l3 5M36 7l-3 5" stroke="#3d8bea" stroke-width="2.500" stroke-linecap="round" fill="none"/>',
   marketing: '<path d="M5 19h9v12H5z" fill="#a81f2d"/><path d="M14 19 34 8v34L14 31z" fill="#ffc629"/><path d="M14 27l20 9v6L14 31z" fill="#e2950f"/><path d="M12 31h8l3 12h-8z" fill="#5a2806"/><path d="M34 19q6 1 6 6t-6 6z" fill="#cf2b34"/><path d="m41 13 4-4 2 2-4 4zM42 24h5v3h-5zM41 36l2-2 4 4-2 2z" fill="#3d8bea"/>',
   staff: '<path d="M29 45V33q0-8 7-8t9 8v12z" fill="#36b08f"/><circle cx="36" cy="17" r="6.500" fill="#c98d5e"/><path d="M29.500 16q0-8 6.500-8t6.500 8q-6-4-13 0z" fill="#3a2a2a"/><path d="M4 45V32q0-9 13-9t13 9v13z" fill="#3a4a7a"/><path d="m12 23 5 6 5-6z" fill="#ffffff"/><path d="m17 27 3 4-3 9-3-9z" fill="#d92f36"/><circle cx="17" cy="13" r="8.500" fill="#f7cfa8"/><path d="M8 13Q7 3 17 3t9 10q-4-5-9-5t-9 5z" fill="#6b4128"/>',
   crown: '<path d="M6 36 3 13l11 9L24 7l10 15 11-9-3 23z" fill="#ffc629"/><path d="M6 36h36v6H6z" fill="#e2950f"/><circle cx="24" cy="29" r="4" fill="#d92f36"/><circle cx="13" cy="31" r="2.500" fill="#3d8bea"/><circle cx="35" cy="31" r="2.500" fill="#3d8bea"/>',

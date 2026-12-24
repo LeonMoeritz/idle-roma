@@ -106,6 +106,7 @@ func _ready() -> void:
 	for id in Game.sites: _make_tag(id)
 	for t in Game.data.get("transit", []): _make_hub(t)
 	if CityService.exists(): _make_service()
+	for i in Concierge.MOST: marks.append(_tap_label(UiKit.panel(UiKit.GOLD, 20, 6, 6, [UiKit.icon("concierge", 26)]), open_wishes))
 	if Hotel.exists(): _make_hotel()
 	_make_top()
 	add_child(sounds)
@@ -617,13 +618,20 @@ func open_call() -> void:
 	show_panel("service")
 	if not CityService.job.is_empty(): main.camera.focus(CityService.job.site)
 
-## A number rising from the map: bank notes, hearts, or gems when kind is "gem".
+## The bells over special guests with a wish. A tap leads to the concierge.
+var marks: Array[PanelContainer] = []
+func open_wishes() -> void:
+	sound("tap")
+	staff = "concierge"
+	show_panel("staff")
+
+## A number rising from the map: bank notes, hearts, or gems when kind is "gem", "heart" or "smile".
 func float_text(at: Vector3, t: String, kind := "") -> void:
 	var f: Dictionary = floats.reduce(func(a, b): return b if b.t > a.t else a)
 	f.at = at
 	f.t = 0.0
 	f.label.text = t
-	if f.has("pic"): f.pic.texture = load(UiKit.icon_file(kind if kind in ["gem", "heart"] else "cash"))
+	if f.has("pic"): f.pic.texture = load(UiKit.icon_file(kind if kind in ["gem", "heart", "smile"] else "cash"))
 
 ## A sight was tapped: its panel opens. Once a fountain's panel is open, another tap scoops the coins out of the water.
 func tap_site(id: String) -> void:
@@ -708,6 +716,10 @@ func _place_labels() -> void:
 		inn.node.visible = Hotel.level() > 0 or Game.coins >= Hotel.cost() * 0.25      # not before it is within reach
 		var q: Dictionary = Game.data.hotel
 		if inn.node.visible and _put(inn.node, Vector3(q.x, main.height(q.id) + 0.6, q.z), Vector2(0.5, 1.1)): _below_bar(inn.node)
+	for i in marks.size():
+		var p: People.Person = Concierge.wishes[i].t.body if i < Concierge.wishes.size() else null
+		marks[i].visible = p != null and not p.hidden and main.camera.now.dist < FADE_SMALL.x
+		if marks[i].visible and _put(marks[i], main.people.seen_at(p, main.clock) + Vector3.UP * 1.5 * p.size, Vector2(0.5, 1.1), true): _below_bar(marks[i])
 	if service.is_empty(): return
 	service.node.visible = CityService.level() > 0 or Game.coins >= CityService.COST * 0.25      # not before it is within reach
 	if service.node.visible and _put(service.node, Vector3(main.services.tr.origin.x, 0, main.services.tr.origin.z) + Vector3.UP * (main.services.height() + 0.4), Vector2(0.5, 1.1)): _below_bar(service.node)
@@ -864,7 +876,7 @@ var rounds := -1
 ## Five times a second. all = also what hardly ever changes, or is slow to count
 func refresh(all := true) -> void:
 	w.coins.text = Texts.fmt(Game.coins)
-	w.rate.text = Texts.fmt(Economy.income_now()) + "/s"
+	w.rate.text = Texts.fmt(Economy.income_now()) + Game.t("/min")
 	w.hearts.text = Texts.fmt(Happiness.hearts())
 	w.gems.text = str(Game.gems)
 	w.fps.visible = show_fps and not title
@@ -909,7 +921,7 @@ func refresh(all := true) -> void:
 func _refresh_badges() -> void:
 	var badges := {
 		"list": Game.sites.filter(func(id): return not Economy.lv(id) and Game.coins >= Game.site(id).unlock).size(),
-		"staff": int(Gems.can_promote()) + int(Marketing.can_promote()) + int(Marketing.here() and Marketing.poster() == ""),
+		"staff": int(Gems.can_promote()) + int(Marketing.can_promote()) + int(Marketing.here() and Marketing.poster() == "") + int(Concierge.can_promote()) + Concierge.wishes.filter(Concierge.can_grant).size(),
 		"projects": Game.data.city.projects.filter(func(p): return p.id != "bus" and not Economy.has_project(p.id) and Game.coins >= p.cost).size() + (1 if Economy.can_improve_bus() else 0) + (1 if Hotel.can_improve() else 0) + Economy.transit_list().filter(func(t): return Economy.can_improve_transit(t.id)).size() + (1 if Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Happiness.hearts() >= Policies.cost(id)) else 0),
 		"world": Game.cities.keys().filter(func(c): return not Game.w.cities.has(c) and Economy.is_open_city(c)).size(),
 		"goals": Goals.open().filter(func(o): return o.done).size()}

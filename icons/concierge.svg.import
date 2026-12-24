@@ -2,29 +2,29 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c2g6gfc1ecea1"
-path="res://.godot/imported/title.webp-669a0d238f9e42dc2e0f736092f39730.ctex"
+uid="uid://cbchxijl5hmb2"
+path="res://.godot/imported/concierge.svg-43a96391d84872cbf5d3730e69cd19b1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://textures/title.webp"
-dest_files=["res://.godot/imported/title.webp-669a0d238f9e42dc2e0f736092f39730.ctex"]
+source_file="res://icons/concierge.svg"
+dest_files=["res://.godot/imported/concierge.svg-43a96391d84872cbf5d3730e69cd19b1.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.8
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
@@ -41,3 +41,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
+svg/scale=1.0
+editor/scale_with_editor_scale=false
+editor/convert_colors_with_editor_theme=false
