@@ -103,10 +103,7 @@ func has_city(c: String) -> bool:
 	if not FileAccess.file_exists(at):
 		if not page or page.state(c) != 1: return false
 		DirAccess.make_dir_recursive_absolute(at.get_base_dir())
-		var f := FileAccess.open(at, FileAccess.WRITE)
-		if not f: return false
-		f.store_buffer(JavaScriptBridge.js_buffer_to_packed_byte_array(page.take(c)))
-		f.close()
+		page.take(c)      # the page puts it there
 	return ProjectSettings.load_resource_pack(at, false) and FileAccess.file_exists(has)
 
 ## Begin to download a city, if that is still to be done.

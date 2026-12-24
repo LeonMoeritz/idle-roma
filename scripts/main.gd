@@ -204,15 +204,19 @@ func _ready() -> void:
 
 ## Everything is built: raise the curtain. The first pictures take longest, so they are drawn behind it.
 func _open() -> void:
+	if loading:
+		await _built(0.96)
+		await Quality.programs(get_tree())
 	get_viewport().disable_3d = false
 	set_process(true)
 	if not Game.started and (shot.is_empty() or shot.has("title")): ui.open_title()
 	elif Game.away > 0: ui.show_panel("away")
 	if loading:
-		await _built(0.96)
-		var specks := Quality.warm_up(self)
-		for i in 3: await get_tree().process_frame
-		specks.queue_free()
+		var rests := plate.on
+		plate.on = false         # it changes what the camera sees, and so does the next line
+		await Quality.warm_up(self, camera.eye)
+		plate.on = rests
+		for i in 2: await get_tree().process_frame      # and now the city itself
 		if Game.started: ui.sound("stage")   # a browser allows no sound before the first tap
 		if loading.skies:       # out of the clouds and down to the streets
 			camera.high = 1.0
