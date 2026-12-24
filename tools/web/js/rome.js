@@ -172,59 +172,32 @@ const ROME_SPOTS = [
   { n: 36, w: 2.8, d: 1.8, gap: 8, make(k, r) { const q = r(); if (q < 0.5) { k.box(0, 0.02, 0, 2.5, 0.3, 1.4, C.travLight); k.box(0, 0.3, 0, 2.3, 0.05, 1.2, '#7f9f4a'); for (let i = 0; i < 9; i++) k.ball(-0.95 + (i % 5) * 0.47, 0.44, i < 5 ? -0.3 : 0.3, 0.2, [C.pink, '#fff3e0', '#f2c14e'][i % 3], { detail: 0 }); } else if (q < 0.75) { for (const x of [-0.6, 0.1]) k.cyl(x, 0.05, 0, 0.3, 0.3, 0.8, 8, C.wood); k.box(0.85, 0.05, 0.1, 0.6, 0.55, 0.6, C.woodDark, { ry: 0.3 }); } else { k.pot(-0.7, 0.05, 0, 1.1, C.pink); k.pot(0.2, 0.05, 0.2, 0.9); k.pot(0.9, 0.05, -0.1, 1, '#f2c14e'); } } }
 ];
 const ROME_OLIVE = (k, x, z, s) => { k.cyl(x, 0.1, z, 0.09 * s, 0.16 * s, 0.9 * s, 5, '#8a7358'); k.wave(0.02, () => { k.ball(x, 1.35 * s, z, 0.75 * s, '#9db27a', { detail: 0, sy: 0.8 }); k.ball(x + 0.35 * s, 1.1 * s, z + 0.2 * s, 0.5 * s, '#8aa268', { detail: 0, sy: 0.8 }); }); };
-/* The car park in the middle of town, built like the houses around it: plaster, shutters and tiles over the stairs, travertine round the ramp, a pergola
-   above its mouth, and the paving of the town right up to the walls. Same frame as buildParking(); the stairs end at PARK.door, as scripts/doors.gd has it. */
-function buildRomeParking(k, s, q) {
-  if (s < 0) return buildParking(k, s, q);
-  const { w: W, d: D, ramp: X, half: H, top, foot, deep, door: hx } = PARK, L = X - H, Rr = X + H, pave = '#d8bd92', tar = '#827c80', wall = '#eebd84', trim = C.travLight, iron = '#39443f', green = '#3f7a5c', zf = D / 2 - 0.68;
-  const laid = (fn) => { const n = k.tags.length; fn(); for (let i = n; i < k.tags.length; i++) k.tags[i] = 21 * 1048576; };      // the ground of the town, see tools/town_ground.py
-  parkDrive(k, s, q, pave, tar, laid);
-  const { ao, jitter } = k; k.ao = false; k.jitter = 0.03;
-  const floor = (x0, x1, z0, z1) => { const n = Math.max(1, Math.round((x1 - x0) / 2.2)), m = Math.max(1, Math.round((z1 - z0) / 2.2)), at = (i, j) => [x0 + (x1 - x0) * i / n, 0.1, z0 + (z1 - z0) * j / m]; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) laid(() => k.quad(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), pave)); };
-  floor(Rr, W / 2, -D / 2, D / 2); floor(-W / 2, L, -D / 2, D / 2); floor(L, Rr, -D / 2, foot - 1.2); k.ao = ao; k.jitter = jitter;
-  /* the ramp between walls of brick with travertine on top; the ground goes on over its mouth */
-  parkRamp(k, tar);
-  const len = top - foot + 1.2, mid = (top + foot) / 2 - 0.6;
-  for (const x of [L - 0.14, Rr + 0.14]) { k.box(x, -deep - 0.1, mid, 0.28, deep + 0.62, len, C.travDark); k.box(x, 0.52, mid, 0.42, 0.12, len + 0.14, trim); }
-  k.box(X, -0.42, foot - 0.62, H * 2, 0.94, 1.16, C.travDark); k.box(X, 0.52, foot - 0.62, H * 2 + 0.1, 0.11, 1.3, trim);
-  k.lit(-1.6, () => { for (const [x, c] of [[X + PARK.lane, '#37b85f'], [X - PARK.lane, '#e0503f']]) k.box(x, 0.12, foot - 0.03, 0.7, 0.2, 0.06, c); });
-  for (const e of [-1, 1]) { const x = X + e * (H + 0.14); k.box(x, 0.05, top + 0.16, 0.5, 0.95, 0.5, C.trav); k.box(x, 1, top + 0.16, 0.62, 0.12, 0.62, trim); for (let i = 0; i < 6; i++) k.box(x - e * 0.14, 1.12 + i * 0.36, top + 0.16, 0.09, 0.36, 0.09, i % 2 ? C.redDark : C.white); }
-  k.box(X, 0.05, top + 0.25, 0.62, 0.17, 1.5, CITY.theme.kerb); k.box(X, 0.2, top + 0.2, 0.36, 0.95, 0.36, green); k.box(X, 1.15, top + 0.2, 0.46, 0.08, 0.46, trim); k.box(X, 0.78, top + 0.39, 0.2, 0.2, 0.04, '#26332d'); k.mark(X, 1.3, top + 0.4, '#ffe2ae', 0.6);
-  /* a pergola over the mouth */
-  if (s >= 2) {
-    const z0 = foot - 1.1, z1 = foot - 0.14, h = 2.5; for (const x of [L, X, Rr]) for (const z of [z0, z1]) k.box(x, 0.63, z, 0.16, h - 0.63, 0.16, C.wood);
+/* The car park in the middle of town, built like the houses around it: plaster, shutters and tiles over the stairs, travertine round the ramp, a pergola above its mouth. See buildCarPark(). */
+const ROME_CAR_PARK = {
+  tall: [2.4, 2.6, 4, 4.2, 4.4, 5.8, 6], pave: '#d8bd92', tar: '#827c80', stone: C.trav, stoneD: C.travDark, trim: C.travLight, iron: '#39443f', ticket: '#3f7a5c', flower: C.pink,
+  mouth(k, s, L, X, Rr, z0, z1) {
+    const h = 2.5, H = X - L; for (const x of [L, X, Rr]) for (const z of [z0, z1]) k.box(x, 0.63, z, 0.16, h - 0.63, 0.16, C.wood);
     for (const z of [z0, z1]) k.box(X, h, z, H * 2 + 0.7, 0.13, 0.13, C.woodDark); for (let i = 0; i <= 8; i++) k.box(L - 0.1 + i * (H * 2 + 0.2) / 8, h + 0.13, (z0 + z1) / 2, 0.1, 0.1, 1.6, C.wood);
-    { const n = 4; for (let i = 0; i < n; i++) { const a = L - 0.2 + i * (H * 2 + 0.4) / n, b = a + (H * 2 + 0.4) / n; if (s < 4 && i === 1) continue; k.wave(0.012, () => { for (let j = 0; j < 3; j++) k.ball(a + (b - a) * (0.2 + j * 0.3), h + 0.36, (z0 + z1) / 2 + (j % 2 ? 0.28 : -0.24), 0.52, i % 2 ? '#c2478f' : '#6aa542', { detail: 0, sy: 0.55 }); }); } }
-  }
-  /* the stairs: open at first, then in a little house that grows with its stars */
-  if (s < 1) {
-    const hz = zf - 1.35; k.box(hx, 0.105, hz, 2.2, 0.03, 2.6, '#3a3230'); for (let i = 0; i < 5; i++) k.box(hx, 0.13, hz + 1.1 - i * 0.45, 2, 0.03, 0.25, ['#cdbb9a', '#ab9b80', '#857966', '#635a4e', '#463f3a'][i]);
-    for (const e of [-1, 1]) { k.box(hx + e * 1.2, 0.05, hz, 0.24, 0.7, 2.8, C.trav); k.box(hx + e * 1.2, 0.75, hz, 0.36, 0.1, 2.9, trim); } k.box(hx, 0.05, hz - 1.32, 2.6, 0.7, 0.24, C.trav); k.box(hx, 0.75, hz - 1.32, 2.76, 0.1, 0.36, trim);
-  } else {
-    const w = [0, 3, 3.3, 3.6, 3.8, 4.1][s], d = 3, h = [0, 2.45, 2.55, 2.65, 4.05, 4.15][s], tall = s >= 4;
-    k.at(hx, 0.08, zf - d / 2, 0, () => {
-      const B = boxPlan(w, d), F = sidesOf(k, B); k.box(0, 0, 0, w + 0.14, 0.42, d + 0.14, C.trav);
-      for (const n in F) {
-        const V = F[n], l = V.len, front = n === 'front'; V.wall(l / 2, 0, h, l, 0, wall); if (tall) V.ledge(l / 2, 2.35, l + 0.02, 0.1, 0.1, trim); V.ledge(l / 2, h - 0.34, l + 0.02, 0.07, 0.1, trim);
-        for (const t of [l * 0.2, l * 0.8]) { if (front && l < 3.2) continue; V.window(t, 0.85, 1.75, front ? 0.7 : 0.9, green, PANE.shutters, 0.05); if (s >= 3) V.flowers(t, 0.82, front ? 0.55 : 0.7, 0.05, ROME_FLOWERS[0]); }
-        if (tall) for (const t of front ? [0.2, 0.5, 0.8] : [0.28, 0.72]) V.window(l * t, 2.75, 3.65, 0.9, green, PANE.shutters, 0.05);
-      }
-      F.front.window(w / 2, 0.02, 1.82, 1.3, ROME_DOORS[1], PANE.door, 0.09); k.arch(0, 0, d / 2 + 0.05, 1.65, 2.05, 0.24, 1.2, 1.78, trim);
-      pitched(k, B, w, d, h + 0.02, 0.75, { color: C.terra, edge: '#a2583c', ridge: '#b9633f', over: 0.38, ends: [0.36, 0.36], hip: [0.25, 0.25], wall });
-      if (s >= 5) { smoke(k, w * 0.25, h + 0.25, -0.5, 0.36, 0.85, wall, '#a2583c'); }
-    });
-    for (const e of [-1, 1]) potted(k, hx + e * 1.05, 0.1, zf + 0.28, 1.1, s >= 3 && e > 0 ? C.pink : C.leaf); k.mark(hx, 2, zf + 0.7, '#ffd9a0', 0.7);
-  }
-  /* the sign by the road, no larger than the others in town */
-  const px = 0.3, py = 2.35; k.cyl(px, 0.1, D / 2 - 0.6, 0.05, 0.07, py, 6, iron); signP(k, px, py + 0.1, D / 2 - 0.6, 0.42); k.mark(px, py, D / 2 - 0.3, '#9cc2ff', 0.5);
-  /* the little square around it */
-  if (s < 3) for (const [x, c] of s ? [[0.2, '#e8483f'], [2.1, '#7fd6c2']] : [[0.2, '#e8483f']]) parkedCar(k, x, -2.9, 0, c);
-  if (s >= 1) k.cypress(-W / 2 + 0.36, -0.4, 0.55, 0.1);
-  if (s >= 2) { k.lamp(7.5, 3.6, 2.6, 0.1); k.lamp(1.4, -0.6, 2.6, 0.1); }
-  if (s >= 3) { k.bench(0.2, -1.2, Math.PI / 2, 0.1); for (const x of [0.6, 3.6]) k.tree(x, -3.2, 0.8, 0.1, '#ff9a2e'); k.at(2.1, 0, -3, 0, () => { k.box(0, 0.1, 0, 1.6, 0.4, 0.9, C.trav); k.box(0, 0.5, 0, 1.72, 0.08, 1, trim); k.wave(0.012, () => { for (let i = 0; i < 4; i++) k.ball(-0.55 + i * 0.37, 0.72, i % 2 ? 0.14 : -0.12, 0.26, i % 2 ? C.pink : C.leaf, { detail: 0 }); }); }); potted(k, 7.3, 0.1, -0.6, 1.6, C.leaf); }
-  if (s >= 4) { k.cypress(7.2, -3.4, 0.75, 0.1); potted(k, 7.3, 0.1, 0.6, 1.4, C.pink); }
-  if (s >= 5) k.at(0.5, 0.1, 1.5, 0, () => { k.cyl(0, 0, 0, 0.72, 0.78, 0.36, 10, C.trav); k.cyl(0, 0.36, 0, 0.78, 0.78, 0.07, 10, trim); k.lit(0.1, () => k.cyl(0, 0.42, 0, 0.6, 0.6, 0.04, 10, C.water)); k.cyl(0, 0.4, 0, 0.13, 0.2, 0.75, 7, trim); k.cyl(0, 1.12, 0, 0.36, 0.12, 0.14, 9, trim); k.ball(0, 1.34, 0, 0.14, C.trav, { detail: 0 }); });
-}
+    const n = 4; for (let i = 0; i < n; i++) { const a = L - 0.2 + i * (H * 2 + 0.4) / n, b = a + (H * 2 + 0.4) / n; if (s < 4 && i === 1) continue; k.wave(0.012, () => { for (let j = 0; j < 3; j++) k.ball(a + (b - a) * (0.2 + j * 0.3), h + 0.36, (z0 + z1) / 2 + (j % 2 ? 0.28 : -0.24), 0.52, i % 2 ? '#c2478f' : '#6aa542', { detail: 0, sy: 0.55 }); }); }
+  },
+  house(k, s, w, d, h, tall) {
+    const B = boxPlan(w, d), F = sidesOf(k, B), wall = '#eebd84', trim = this.trim, green = this.ticket; k.box(0, 0, 0, w + 0.14, 0.42, d + 0.14, C.trav);
+    for (const n in F) {
+      const V = F[n], l = V.len, front = n === 'front'; V.wall(l / 2, 0, h, l, 0, wall); if (tall) V.ledge(l / 2, 2.35, l + 0.02, 0.1, 0.1, trim); V.ledge(l / 2, h - 0.34, l + 0.02, 0.07, 0.1, trim);
+      for (const t of [l * 0.2, l * 0.8]) { if (front && l < 3.2) continue; V.window(t, 0.85, 1.75, front ? 0.7 : 0.9, green, PANE.shutters, 0.05); if (s >= 3) V.flowers(t, 0.82, front ? 0.55 : 0.7, 0.05, ROME_FLOWERS[0]); }
+      if (tall) for (const t of front ? [0.2, 0.5, 0.8] : [0.28, 0.72]) V.window(l * t, 2.75, 3.65, 0.9, green, PANE.shutters, 0.05);
+    }
+    F.front.window(w / 2, 0.02, 1.82, 1.3, ROME_DOORS[1], PANE.door, 0.09); k.arch(0, 0, d / 2 + 0.05, 1.65, 2.05, 0.24, 1.2, 1.78, trim);
+    pitched(k, B, w, d, h + 0.02, 0.75, { color: C.terra, edge: '#a2583c', ridge: '#b9633f', over: 0.38, ends: [0.36, 0.36], hip: [0.25, 0.25], wall });
+    if (s >= 5) smoke(k, w * 0.25, h + 0.25, -0.5, 0.36, 0.85, wall, '#a2583c');
+  },
+  first(k, x, z) { k.cypress(x, z, 0.55, 0.1); },
+  garden(k, s) {
+    k.bench(0.2, -1.2, Math.PI / 2, 0.1); for (const x of [0.6, 3.6]) k.tree(x, -3.2, 0.8, 0.1, '#ff9a2e'); parkBed(k, 2.1, -3, C.trav, this.trim, C.pink); potted(k, 7.3, 0.1, -0.6, 1.6, C.leaf);
+    if (s >= 4) { k.cypress(7.2, -3.4, 0.75, 0.1); potted(k, 7.3, 0.1, 0.6, 1.4, C.pink); }
+  },
+  water(k) { const trim = this.trim; k.cyl(0, 0, 0, 0.72, 0.78, 0.36, 10, C.trav); k.cyl(0, 0.36, 0, 0.78, 0.78, 0.07, 10, trim); k.lit(0.1, () => k.cyl(0, 0.42, 0, 0.6, 0.6, 0.04, 10, C.water)); k.cyl(0, 0.4, 0, 0.13, 0.2, 0.75, 7, trim); k.cyl(0, 1.12, 0, 0.36, 0.12, 0.14, 9, trim); k.ball(0, 1.34, 0, 0.14, C.trav, { detail: 0 }); }
+};
 
 const ROME_THEME = {
   calm: { trim: '#f8ecd2', square: '#d0ad90' }, spots: ROME_SPOTS, water: ['#2f9fa6', '#39abb0', '#46b7ba', '#86d3cd', '#e2f6ef'],
@@ -240,7 +213,7 @@ const ROME_THEME = {
     else { k.box(0, h + 0.05, 0, w0 + 0.2, 0.16, d + 0.2, C.travLight); for (const [a, b, e, f] of [[0, d / 2, w0, 0.16], [0, -d / 2, w0, 0.16], [w0 / 2, 0, 0.16, d], [-w0 / 2, 0, 0.16, d]]) k.box(a, h + 0.2, b, e, 0.4, f, wall); k.pot(w0 / 2 - 0.6, h + 0.2, d / 2 - 0.6, 0.9); k.pot(-w0 / 2 + 0.6, h + 0.2, d / 2 - 0.6, 0.9, C.pink); k.cyl(0, h + 0.2, 0, 0.05, 0.05, 1.5, 5, C.woodDark); k.cyl(0, h + 1.5, 0, 0, 1.15, 0.5, 8, R() < 0.5 ? C.red : C.gold); }
   },
   gate() {},   // streets simply run on into the country
-  blocks: true, carPark: { build: buildRomeParking, tall: [2.4, 2.6, 4, 4.2, 4.4, 5.8, 6] },
+  blocks: true, carPark: ROME_CAR_PARK,
   bridge(k, n, len) { if (!n) for (const x of [-4.8, 0, 4.8]) for (const d of [-1, 1]) k.statue(x, 0.5, d * 3.25, 0.85, C.marble, { wings: C.marbleShade, ry: d < 0 ? 0 : Math.PI, pose: 'raise' }); else for (const d of [-1, 1]) for (const x of [-len / 2 + 1, len / 2 - 1]) k.lamp(x, d * 3.2, 2.4, 0.4); },
   centre: (k) => obelisk(k, 0, 0.6, 0, 3.6, C.salmon, C.gold),
   /* an umbrella pine for a street: a bare trunk that forks high up, and a crown no wider than the pavement */

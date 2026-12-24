@@ -8,10 +8,13 @@ park = new.pop("parking", None)          # the car park, if asked for: only its 
 if park:
     t = next(t for t in D["transit"] if t["id"] == "parking"); assert all(abs(a - t[k]) < 0.01 for a, k in zip(park["at"], ("x", "z", "ry"))), "the car park stands somewhere else now: build the whole city"
     t["looks"], t["tall"] = park["looks"], park["tall"]; print(city, "parking")
+    g = ROOT / "data" / f"{city}_streets.json"; E = json.loads(g.read_text("utf-8")); u = next(u for u in E["transit"] if u["id"] == "parking")      # tools/crossings.py keeps a copy there, and the game takes that one
+    u["looks"], u["tall"] = park["looks"], park["tall"]; g.write_text(json.dumps(E, separators=(",", ":"), ensure_ascii=False), "utf-8", newline="\n")
+hubs = new.pop("hubs", [])            # station and airport: nothing but models
 for id, looks in new.items():
     for old, st in zip(D["sites"][id]["stages"], looks, strict=True):
         for k in LOOK:
             if k in st: old[k] = st[k]
             else: old.pop(k, None)
 f.write_text(json.dumps(D, separators=(",", ":"), ensure_ascii=False), "utf-8", newline="\n")
-print(city, *new)
+print(city, *new, *hubs)

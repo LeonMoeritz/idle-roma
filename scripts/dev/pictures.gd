@@ -73,6 +73,7 @@ func frame() -> void:
 	if shot.get("crew", "") == "drive" and shot.n > 2:       # keep up with the vehicle
 		main.camera.aim.x = main.services.node.position.x; main.camera.aim.z = main.services.node.position.z
 		main.camera.now.x = main.camera.aim.x; main.camera.now.z = main.camera.aim.z
+	if shot.has("bare"): main.ui.visible = false      # bare=1: only the city, without menus and labels
 	if shot.n == 2:
 		if shot.has("buy"):   # projects are paid for as in the game
 			Game.coins = 1e12
@@ -94,6 +95,11 @@ func frame() -> void:
 		if shot.has("park"):   # until a car is on the ramp: park=up or park=down; with deck=3 (Bad Gastein): until one drives along the front of that deck
 			simulation.run(4000, func(): return main.parking.guests.any(func(g): return g.state == shot.park and (g.s > 5.5 if not shot.has("deck") else main.parking.in_front(g, int(shot.deck)))))
 			if shot.has("deck"): Engine.time_scale = 0      # it stays there for the picture
+		if shot.has("arrive"):   # arrive=train or plane: until some of its passengers are on the way into the building; later=8: so many seconds after that
+			var off := func(q): return q.trip and not q.hidden and q.leg > 0 and q.leg < q.porch - 3 and q.trip.mode == shot.arrive
+			simulation.run(6000, func(): return main.people.list.filter(off).size() >= int(shot.get("many", "3")))
+			print("getting off: ", main.people.list.filter(off).map(func(q): return q.pos.snappedf(0.1)))
+			simulation.run(int(float(shot.get("later", "0")) / 0.05))
 		if shot.has("cabin"):   # cabin=1: until a guest is on the way up the Eiffel Tower; cabin=2: until two are
 			simulation.run(6000, func(): return main.people.list.filter(func(p): return p.ride and p.ride.seat >= 0 and p.ride.to > 0 and p.pos.y > 3 and p.pos.y < 6.5).size() >= int(shot.cabin))
 			print("lift: on the way up at ", main.people.list.filter(func(p): return p.ride and p.ride.seat >= 0).map(func(p): return p.pos))
@@ -180,7 +186,7 @@ func frame() -> void:
 		main.camera.aim.az = shot.who.ry + float(shot.get("turn", "0.4"))
 		for k in main.camera.now: main.camera.now[k] = main.camera.aim[k]
 	if main.flying: return
-	if shot.n == 30: shot.t0 = Time.get_ticks_usec()   # real time: the frame delta stops at 8 physics steps
+	if shot.n == mini(30, int(shot.get("frames", "90")) - 6): shot.t0 = Time.get_ticks_usec()   # real time: the frame delta stops at 8 physics steps
 	if shot.has("storm") and shot.n == 60 and not shot.has("nobolt"):
 		main.weather.lightning.held = true
 		main.weather.strike()

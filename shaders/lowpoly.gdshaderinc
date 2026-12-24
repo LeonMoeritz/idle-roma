@@ -20,7 +20,7 @@ global uniform float g_wet;                       // the ground in the rain (scr
 global uniform vec3 g_season;                    // how much of winter (snow), autumn and spring there is
 global uniform sampler2DArray g_detail : filter_linear_mipmap, repeat_enable;   // what surfaces are made of, tools/detail.py: colour times twice this
 global uniform vec3 g_old;                       // the old part of a mountain town, where the streets are cobbled: x, z, how far around
-global uniform vec4 g_ways;                      // and what the streets, the pavements and the yards of this city are made of (Main.WAYS)
+global uniform vec4 g_ways;                      // and what the streets, the pavements and the yards of this city are made of (Main.WAYS); w: a brown with more green in it than this is rock or iron, not wood
 global uniform sampler2D g_blend : filter_linear, repeat_disable;     // what lies around each spot of the ground: its colour, alpha = how much of it is something else (scripts/blend.gd)
 global uniform vec4 g_blend_box;                 // from where in the city, and 1 / its size; 0 = none
 uniform vec4 flood = vec4(0.0, 0.0, 0.0, 1.0);   // floodlight colour, and how high it reaches
@@ -147,7 +147,7 @@ float foot(vec3 wn) { return wn.y < 0.5 ? mix(0.72, 1.0, smoothstep(0.0, 0.8, ab
 #endif
 
 // Is this grass? Flat ground of any green, and the slopes too, but not the firs: those are a deeper green. s = the colour of the model, up = how level it is
-bool turf(vec3 s, float up) { return s.g > s.r * 1.15 && s.g > s.b && (up > 0.85 || up > 0.6 && s.g < s.r * 1.64 && s.g > s.b * 1.5); }
+bool turf(vec3 s, float up) { return up > 0.6 && s.g > s.r * 1.15 && s.g < s.r * 1.64 && s.g > s.b * 1.5; }
 
 // The streets of Bad Gastein: 1 = the carriageway, 2 = the pavement, known by their colours (GASTEIN_THEME in tools/web/js/gastein.js).
 // These are the values the finished models hold: each step of the export rounds down a little.
@@ -187,7 +187,7 @@ float made_of(vec3 s, int kind, float sways, vec3 wn) {
 		if (s.b > s.r && light > 0.87 && up > 0.2) k = SNOW;
 		else if (up > 0.97 && over_ground < -0.03) k = SAND;
 		else if (grey < 0.16 && light > 0.36 && light < 0.76 && up > 0.03 && up < 0.97 && (g_rise.w > 0.0 || over_ground < 1.5)) k = ROCK;
-		else if (s.r > s.b * 1.45 && light < 0.52) k = WOOD;
+		else if (s.r > s.b * 1.45 && light < 0.52 && s.g > s.r * 0.4 && s.g < s.r * g_ways.w) k = WOOD;      // what is painted red or is cloth shows no grain
 	}
 #endif
 	if (g_season.x > 0.5 && up > 0.35 && (over_ground > 0.35 || k == SAND || k == ROCK)) k = SNOW;

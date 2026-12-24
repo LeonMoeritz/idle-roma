@@ -54,6 +54,10 @@ func _init() -> void:
 			var sites: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % city)).sites
 			var made: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(raw + city + "/sights.json"))
 			for id: String in made:
+				if id == "hubs":
+					for h: String in made.hubs:
+						for part in ["site", "0", "1", "2", "3", "4", "5"]: _model(raw + city + "/%s_%s.bin" % [h, part], "res://models/%s/%s_%s.res" % [city, h, part])
+					continue
 				if id == "parking":
 					for s in made.parking.looks.size():
 						var part := "parking_%s" % ("site" if s == 0 else str(s - 1))
