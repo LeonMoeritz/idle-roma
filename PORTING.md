@@ -63,6 +63,7 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 
 ## Godot-only rules
 - Stars: a sight has 0 stars when it opens and earns one at levels 10, 25, 50, 100 and 200 (economy.gd STAR_LEVELS). Looks still change at the web's stage levels.
+- City projects: a project either raises all income (`mult` in data.js) or is of use by itself, never both. The bus service helps by itself (`mult` 1). Guests still stop at carts and cafes, but pay nothing there (`SHARE` in life.gd): the project raises all income instead. Traffic lights keep theirs, too: with lights more cars stand and visits take longer. `Texts.project_use()` says it in the menu.
 - Fountains (economy.gd FOUNTAINS, export.js OPEN_SITES): exported without fence, no queue. Coins pile up in the water (up to POT_SECONDS of income) until collected with the button in the panel (or a tap on the fountain while the panel is open), or a hired keeper collects them.
 - Station and airport (tools/web/js/transit.js, scripts/transit.gd): 0 = empty site, 1 = open, 6 = five stars. Each step makes room for HUB_ROOM more tourists (tourism.gd) and brings a bigger stream of them (`Economy.pull()`). Costs are in transit.js.
 
@@ -71,7 +72,7 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 ## Happy guests, hearts, policies
 - Public interest = how happy the guests are (scripts/game/happiness.gd). Everybody who goes home leaves a rating (waiting, sights that were too full, sights not seen); the running average is `Game.s.mood`. It sets what people pay (`SPEND`), half by the city's average and half by how their own day goes. How many want to come is a different number, `Economy.pull()`.
 - Why so: income is limited by the ticket desks nearly everywhere, not by the number of tourists. A new feature that only brings more tourists does nothing; let it act on desks, on ratings or on what people spend.
-- Hearts (`Game.s.hearts`, one purse per city, never earned while away): guests leave them the more likely the better their rating (`HEART`). They pay for policies (policies.gd) and fast lanes (`Economy.fast_lane`). Unhappy cities must still earn some, or there is no way out.
+- Hearts (`Game.s.hearts`, one purse per city, never earned while away): guests leave them when they set off home, the more likely the better their rating (`Happiness.chance`: 25 % after a perfect day, about 8 % after a middling one), and a heart rises over them (`_draw_hearts` in people.gd, picture: `heart=1 later=0.8`). A simulation prints how many (`hearts:`). They pay for policies (policies.gd) and fast lanes (`Economy.fast_lane`). Unhappy cities must still earn some, or there is no way out.
 - Policies: up to three in force (`SLOTS`, by stars), every one with a price of its own. None may be the best in every city.
 - One special rule per city: city_rule.gd. A new city needs a line in `TEXTS`.
 - Second desk (`Economy.second_desk`, from line level `DESK_FROM` on): the first two in line are served at once. Fast lane: past the line and in through the way out, along `"fast"` of the sight. Both models and that way come from `python3 tools/queues.py extra` (run it last, once, on fresh data), then `_b.gd -- lines`. Without `"fast"` there is no way on foot (three sights in Bad Gastein lie across the road from the end of their line) and no fast lane is offered.
