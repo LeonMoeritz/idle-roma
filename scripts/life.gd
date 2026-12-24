@@ -122,6 +122,7 @@ static func is_open(kind: int) -> bool:
 # ---- there and back ----
 ## Whoever walks through the streets and has not had a break for a while: is there something here? True if they go there.
 func tempt(p: People.Person, dt: float) -> bool:
+	if p.trip and p.trip.guest: return false       # their clothes are not made for sitting down
 	p.fresh -= dt * (Daily.share(Daily.TIRED) if p.trip else 1.0)
 	if p.fresh > 0 or p.on or p.into or p.asks or p.end or p.grow < 1 or p.hidden or p.leg <= p.porch or p.leg >= p.path.size() - 1 or p.pos.y > 0.2: return false
 	p.fresh = 0.3

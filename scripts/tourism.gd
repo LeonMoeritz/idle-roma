@@ -74,6 +74,7 @@ class Tourist:
 	var wants := 3
 	var patience := 60.0
 	var budget := 1.0
+	var guest := ""                 # a special one: which kind, see SpecialGuests.KINDS
 	var born := 0.0
 	var came := 0.0                 # when they went into the sight they are in; 0 = before the game began
 	var spent := 0.0
@@ -499,13 +500,18 @@ func _spawn(mode: String, count_arrival := true) -> Tourist:
 			t.wants = 3 + randi() % 4
 			t.patience = 60.0 + randf() * 50.0
 			t.budget = 1.25 + randf() * 0.5
+	t.guest = SpecialGuests.draw()
+	if t.guest:
+		t.budget *= SpecialGuests.SPENDS
+		t.wants += 2
+		t.patience *= 1.5
 	t.gate = _gate_of(mode)
 	_plan(t)
 	t.here = "g:" + t.gate
 	if mode == "car": parked += 1
 	all.append(t)
 	if count_arrival: stats().arrived[mode] = int(stats().arrived[mode]) + 1
-	_join_in(t)
+	if t.guest == "": _join_in(t)
 	_next(t)
 	if t.group: for m in t.group.members: if m != t: _next(m)
 	return t
@@ -972,6 +978,7 @@ func _pay(t: Tourist, id: String) -> void:
 	spots[id].visits.now += 1
 	_earned += c
 	Economy.take(id, c)
+	if t.guest: Game.splurged.emit(t, c)
 
 ## Something small on the way: from the market, a coin for a musician (scripts/life.gd). share = compared with a ticket for the next sight.
 func treat(t: Tourist, share: float) -> void:

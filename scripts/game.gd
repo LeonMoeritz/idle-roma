@@ -21,6 +21,7 @@ signal rose_sold
 signal collected(id: String, coins: float)
 signal hearts_left(t, n: int)       # this Tourism.Tourist sets off home happy
 signal policy_changed(id: String)
+signal splurged(t, coins: float)      # this Tourism.Tourist is a special guest and has paid at a sight
 signal decorated(id: String)      # a decoration was bought, put up or put away, see game/gems.gd
 signal hotel_built                 # the hotel has opened or won a star, see game/hotel.gd
 signal slept(coins: float)         # a guest has paid for a night there
