@@ -13,16 +13,20 @@ float high(vec2 p) {
 }
 void fragment() {
 	vec2 at = floor(UV * vec2(textureSize(above, 0))) + 0.5;
-	float own = high(at), open_ = 0.0, turn = fract(sin(dot(mod(at, 4.0), vec2(12.99, 78.23))) * 437.5);      // every spot looks another way, so there are no stripes
+	float own = high(at), open_ = 0.0, gap = 0.0, turn = fract(sin(dot(mod(at, 4.0), vec2(12.99, 78.23))) * 437.5);      // every spot looks another way, so there are no stripes
 	for (int i = 0; i < WAYS; i++) {
-		float a = (float(i) + turn) * TAU / float(WAYS), steep = 0.0;
+		float a = (float(i) + turn) * TAU / float(WAYS), steep = 0.0, near = 0.0;
 		vec2 to = vec2(cos(a), sin(a)) * metre;
 		for (int k = 0; k < 7; k++) {
 			float r = 0.3 * pow(1.65, float(k));          // 0.3 to 6 metres away
-			steep = max(steep, (min(high(at + to * r) - own, 9.0) - 0.15) / r * (1.0 - 0.08 * float(k)));
+			float up = high(at + to * r) - own;
+			steep = max(steep, (min(up, 9.0) - 0.15) / r * (1.0 - 0.08 * float(k)));
+			if (k < 3) near = max(near, step(2.0, up));
 		}
+		gap += near;
 		open_ += 1.0 / (1.0 + steep * steep);        // cosine squared of how high the horizon is there: the share of light from above that is left
 	}
 	open_ /= float(WAYS);
+	if (gap > float(WAYS) * 0.6) open_ = max(open_, 0.4);     // something high on nearly every side within a metre: no pit, but a look through a lattice like that of the Eiffel Tower
 	COLOR = vec4(pow(open_, 0.4545), clamp(own / top, 0.0, 1.0), 0.0, 1.0);
 }

@@ -2,7 +2,7 @@
 Run: python tools/sights.py <city>, then `_b.gd -- sights <city>` (a copy of tools/build_models.gd)."""
 import json, pathlib, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-LOOK = ("h", "jets", "flames", "spin", "move", "chariots", "fighters", "patch", "halos")
+LOOK = ("h", "jets", "flames", "spin", "move", "chariots", "fighters", "beacon", "sparks", "patch", "halos")
 city = sys.argv[1]; f = ROOT / "data" / f"{city}.json"; D = json.loads(f.read_text("utf-8")); new = json.loads((ROOT / "tools/raw" / city / "sights.json").read_text("utf-8"))
 for id, looks in new.items():
     for old, st in zip(D["sites"][id]["stages"], looks, strict=True):
