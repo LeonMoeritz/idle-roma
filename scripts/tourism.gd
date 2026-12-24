@@ -84,6 +84,14 @@ class Spot:
 	var let_in := Counter.new()      # those out of the waiting line only, not the fast lane
 	var stays: Array[float] = []     # seconds from the desk until out again, of the last STAYS visitors
 
+## A train at its platform or a plane at its stand, from the first passenger to the last (scripts/transit.gd).
+class Trip:
+	var mode := ""
+	var id := ""                     # of the vehicle: at each of its doors they get off one after the other
+	var left := 0                    # so many are still to come
+	var doors: Array[PackedVector4Array] = []     # the way from each door into the building
+	func door(t: Tourist) -> int: return absi((t.group if t.group else t).get_instance_id() >> 4) % doors.size()    # a family uses the same one
+
 ## Visitors per minute, counted over the last SPAN seconds. Until so much time has passed it is worked out from what there is.
 class Counter:
 	const SPAN := 60
@@ -120,6 +128,8 @@ var clock := 0.0
 var acc := 0.0
 var owed := {"car": 0.0, "train": 0.0, "plane": 0.0}
 var gap := {}                 # by mode: how much must be owed until the next one comes, by chance
+var aboard := {"train": 0, "plane": 0}      # those on their way in the next train or plane. Only where people can see it; else they come one by one
+var trips: Array[Trip] = []   # those that stand there and let people off
 var tide := {}                # by mode: [how busy just now, where that is heading, seconds until it turns]
 var parked := 0
 var rate_now := 0.0           # total tourist income per second, smoothed; the labels show income.shown
@@ -141,6 +151,9 @@ func begin() -> void:
 	spots = {}
 	all = []
 	people = null
+	for q in trips: q.left = 0
+	trips.clear()
+	aboard = {"train": 0, "plane": 0}
 	clock = 0.0
 	acc = 0.0
 	parked = 0
@@ -295,6 +308,7 @@ func _step(dt: float) -> void:
 		for id in Game.sites:
 			if not spots.has(id): spots[id] = Spot.new()
 	_arrivals(dt)
+	_let_off()
 	for id in spots: _run(id, dt)
 	for i in range(all.size() - 1, -1, -1):
 		var t := all[i]
@@ -357,10 +371,35 @@ func _arrivals(dt: float) -> void:
 		if float(owed[m]) >= float(gap[m]):
 			owed[m] = 0.0
 			gap[m] = _chance()
-			if all.size() >= city_cap() or (m == "car" and parked >= garage_slots()):
+			if all.size() + int(aboard.train) + int(aboard.plane) >= city_cap() or (m == "car" and parked >= garage_slots()):
 				st.turned[m] = int(st.turned[m]) + 1
 				continue
-			_spawn(m, true)
+			if people and m in people.carriers: aboard[m] += 1
+			else: _spawn(m, true)
+
+## A train or a plane is in: everybody on board gets off.
+func arrive(mode: String, id: String, doors: Array[PackedVector4Array]) -> Trip:
+	var q := Trip.new()
+	q.mode = mode
+	q.id = id
+	q.doors = doors
+	q.left = aboard[mode]
+	aboard[mode] = 0
+	trips.append(q)
+	return q
+
+## A few at a time, so that no single picture has to wait for all of them.
+var trip: Trip                # the one they get off right now, for people.gd
+func _let_off() -> void:
+	for q: Trip in trips.duplicate():
+		for i in mini(2, q.left):
+			q.left -= 1
+			if all.size() >= city_cap(): stats().turned[q.mode] = int(stats().turned[q.mode]) + 1
+			else:
+				trip = q
+				_spawn(q.mode, true)
+				trip = null
+		if q.left <= 0: trips.erase(q)
 
 ## Arrivals keep no beat: sometimes two come close together, sometimes nobody for a while. 1 on average.
 func _chance() -> float: return clampf(-log(1.0 - randf()), 0.1, 3.5)
