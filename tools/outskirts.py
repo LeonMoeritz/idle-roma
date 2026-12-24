@@ -419,8 +419,9 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
     WAY = np.array([(a[0] + (b[0] - a[0]) * i / 6, a[1] + (b[1] - a[1]) * i / 6) for q in roads for a, b in zip(q, q[1:]) for i in range(6)])
     def height(x, z):
         y = natural(x, z)
+        if z > 50 and (q := np.hypot(bed[:, 0] - x, bed[:, 1] - z).min()) < 40: y = min(y, -0.45 + 0.16 * max(0, q - 13) + 0.012 * max(0, q - 13) ** 2)      # down the valley the meadow beside the river rises softly, no step in it
         if (q := np.hypot(WAY[:, 0] - x, WAY[:, 1] - z).min()) < 26 and dist(x, z) > 1: y = min(y, -0.35 + 0.55 * max(0, q - 10.5) + 0.04 * max(0, q - 10.5) ** 2)      # the last pieces of the slope end beside the road
-        for r, p in sorted(((r, p) for p in pads if (r := math.hypot(p[0] - x, p[1] - z)) < 12.5), reverse=True): k = 1 - step(6.0, 12.5, r); y = y * (1 - k) + p[2] * k
+        for r, p in sorted(((r, p) for p in pads if (r := math.hypot(p[0] - x, p[1] - z)) < 12.5), reverse=True): k = 1 - step(6.0 if z < 50 else 4.6, 12.5, r); y = (y if z < 50 else max(y, -0.45)) * (1 - k) + p[2] * k
         return y
     lush = [rgb(c) for c in ('#7dba52', '#70ad4a', '#64a045')]; dark = [rgb(c) for c in ('#5f9f50', '#579449', '#69a857')]; rock = [rgb(c) for c in ('#9b9c99', '#86888a', '#b3b1a9')]; snow = [rgb(c) for c in ('#f7fbff', '#e6eff8', '#eef5fc')]
     meadow = rgb('#86c257'); spot = {}
@@ -672,7 +673,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
             if y < -0.3 or dist(x, z) < 1.0 or brook.near(x, z)[0] < 4: return y
             d_, i_ = tree_.query((x, z), 4)
             if d_[0] > 4.6: return y
-            w = 1 / (d_ + 0.05) ** 2; return y + (float((K[i_, 2] * w).sum() / w.sum()) - 0.04 - y) * (1 - step(1.7, 4.6, float(d_[0])))
+            w = 1 / (d_ + 0.05) ** 2; return y + (float((K[i_, 2] * w).sum() / w.sum()) - 0.04 - y) * (1 - step(1.7, 4.6, float(d_[0]))) * step(-0.3, 0.3, y) * step(1, 3.5, dist(x, z))
         for i in range(first_ground, last_ground): p = g.v[i]; g.v[i] = (p[0], bench(*p[:3]), *p[2:])
         for m in (wild, first, opened):
             for i, p in enumerate(m.v): m.v[i] = (p[0], bench(*p[:3]), *p[2:])

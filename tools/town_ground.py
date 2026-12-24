@@ -240,6 +240,7 @@ def main(city):
         keys = [q['stages'][1]['exit'] for q in city_['sites'].values()] + [p for l in city_['starts'].values() for p in l] + city_['doors'] + [s['stand'] for s in city_['bus']['stops']] + [q['head'] for q in city_['sites'].values()]
         plaza = unary_union([Polygon(q['out']).buffer(3.6) for q in T['plots']] + [tar.buffer(3.4).intersection(Point(q['head']).buffer(15)) for q in city_['sites'].values()] + [Point(s[0], s[1]).buffer(2.4) for s in T['stops']] + [Point(h[0], h[2]).buffer(1.9) for h in city_['cafes']['halos']] + [decks.buffer(1.6)] + ([unary_union([Polygon(h).buffer(0) for h in T['hole']]).buffer(1.4)] if T['hole'] else [])
             + [box(-q['w'] / 2 - 1, 0, q['w'] / 2 + 1, q['d'] / 2 + 5).__class__([(q['x'] + a * math.cos(q['ry']) + b * math.sin(q['ry']), q['z'] - a * math.sin(q['ry']) + b * math.cos(q['ry'])) for a, b in ((-q['w'] / 2 - 1, 0), (q['w'] / 2 + 1, 0), (q['w'] / 2 + 1, q['d'] / 2 + 5), (-q['w'] / 2 - 1, q['d'] / 2 + 5))]) for q in city_['transit'] if q['id'] != 'falls'])
+        ok[shapely.contains_xy(unary_union(beyond), X, Z)] = 0      # nobody walks round the end of a road that goes on out of town
         ok[~footways(ok > 0, D, zebra, tar, plaza, X, Z, keys)[0]] = 0
         lab_ = unary_union([box(x - 0.13, z - 0.13, x + 0.13, z + 0.13) for x, z in zip(X[ok > 0], Z[ok > 0])]); trodden = closed(lab_, 0.4)
     post = np.array(T.get('lamps') or np.zeros((0, 2))); on |= (ok > 0) & (shapely.distance(shapely.multipoints(post), shapely.points(X, Z)) < 0.3) if len(post) else False; ok[on] = 0; np.concatenate([ok.ravel(), zebra.ravel()]).tofile(raw + 'walk.map')
@@ -264,7 +265,7 @@ def main(city):
     low = np.concatenate(low); low = shapely.linestrings(low[:, (0, 1, 2)].reshape(-1, 3, 2)); low = low[shapely.intersects(low, town.buffer(1))]
     things = [Point(q[0], q[1]).buffer(r) for L, r in ((T['stops'], 2.3), (T.get('lamps') or [], 0.3), ([(h[0], h[2]) for h in city_['cafes']['halos']], 1.3), (city_['doors'], 0)) for q in L if r]
     things += [Point(a['post'][0], a['post'][1]).buffer(0.35) for j in city_['signals'] for a in j['arms'] if a.get('post')] + [Polygon(q['out']).buffer(0.3) for q in T['plots']]
-    paved = (walk.union(tar.buffer(PAVE).intersection(dry)) if even else walk).difference(unary_union([tar.buffer(0.3), built.buffer(0.3), hole.buffer(0.6), river.buffer(0.5), unary_union(shapely.buffer(low, 0.25, quad_segs=1)), *things]))
+    paved = (walk.union(tar.buffer(PAVE).intersection(dry)) if even else walk).difference(unary_union([tar.buffer(0.3), built.buffer(0.3), hole.buffer(0.6), river.buffer(0.5), *(q.buffer(0.3) for q in beyond if even), unary_union(shapely.buffer(low, 0.25, quad_segs=1)), *things]))
     more = shapely.contains_xy(paved, X, Z) & (ok == 0) & (zebra == 0); ok[more] = 1; np.concatenate([ok.ravel(), zebra.ravel()]).tofile(raw + 'walk.map'); print(int(more.sum()), 'more cells of pavement to walk on')
     feet = unary_union([box(x - 0.26, z - 0.26, x + 0.26, z + 0.26) for x, z in zip(X[ok > 0], Z[ok > 0])]); used = unary_union([walk.buffer(1.6), closed(feet, 0.8).buffer(0.5), square.union(trim).buffer(0.8), built.buffer(0.55), river.buffer(1.4), hole.buffer(1.5)])
     if even: walk = tar.buffer(PAVE, quad_segs=8).intersection(walk.union(land)); used = unary_union([walk, trodden.buffer(0.12), square.union(trim).buffer(0.25), closed(built, 0.9).buffer(0.3), hole.buffer(0.5), river.buffer(0.42), brook.buffer(0.3)])
@@ -280,9 +281,10 @@ def main(city):
     court = court.intersection(rest).difference(lawn.buffer(-0.12)); inside = lambda q: q.buffer(-0.02)      # from the kerb to the walls it is one pavement
     paving = unary_union([rest.difference(court), walk.difference(tar.buffer(KERB - 0.04, quad_segs=8)).intersection(dry)]).difference(inside(lawn)).difference(inside(square.union(trim)))
     if even:                                     # setts on the pavement and up to a wall close behind it, gravel on the paths and round the houses
-        setts = paving.intersection(unary_union([walk, closed(walk.union(houses), 0.7).difference(houses), decks.buffer(1.6)]).buffer(0.02)); setts = unary_union([q for q in areas(opened(setts, 0.2)) if q.area > 0.5]); g.fill(setts, WALK_Y, C['pave'], FACETS); g.facets(paving.difference(setts), WALK_Y - 0.004, C['path'], 1.3, 0.06)
-        # a low wall of stone along the edge of the gorge
-        shore = unary_union([river, brook]); rim = shore.buffer(0.36, quad_segs=6).difference(shore).intersection(town.buffer(0.5)).difference(decks.buffer(0.35, cap_style='flat')); g.fill(rim, 0.24, C['stone'])
+        setts = paving.intersection(unary_union([walk, closed(walk.union(houses), 0.7).difference(houses), decks.buffer(1.6)]).buffer(0.02)); setts = unary_union([q for q in areas(opened(setts, 0.2)) if q.area > 0.5]); g.fill(setts, WALK_Y, C['pave'], FACETS); g.facets(paving.difference(setts).difference(town.exterior.buffer(0.7)), WALK_Y - 0.004, C['path'], 1.3, 0.06)
+        g.fill(town.buffer(0.35).difference(town.buffer(-1.6)).difference(unary_union([river.buffer(0.2), brook.buffer(0.2), hole, tar])), 0.0, C['lawn'])      # where the town ends there is meadow below its lawns, or a line of the dark layer shows
+        # a low wall of stone along the edge of the gorge; it runs out to a point where the town ends
+        shore = unary_union([river, brook]); rim = unary_union([shore.buffer(0.03 * i, quad_segs=6).intersection(town.buffer(-0.35 * i)) for i in range(1, 13)]).difference(shore).difference(decks.buffer(0.35, cap_style='flat')); g.fill(rim, 0.24, C['stone'])
         for q in areas(rim):
             for ring in (q.exterior, *q.interiors):
                 c_ = list(ring.simplify(0.02).segmentize(1.5).coords)
@@ -304,9 +306,7 @@ def main(city):
     if channel: shore = town.buffer(1.2); Waterside(g, T, S['river'], lambda x, z: shore.contains(Point(x, z))).build(m['z'] - m['b'] - 1, m['z'] + m['b'] + 1)
     else:
         bank = old[old[:, :, 1].min(1) < -0.05]
-        if even: y_ = np.round(bank[:, :, 1], 2); bank = bank[~np.isin(y_, (0.0, -0.3, -1.15)).all(1)]      # tools/relief.py builds its walls anew, of rock (walls())
-        if even:                                 # where the town ends its edge is meadow like all around, no line of stone across it
-            m_ = bank[:, :, [0, 2]].mean(1); wet = unary_union([river.buffer(0.5), brook.buffer(1.5)]); edge = np.array([town.exterior.distance(Point(q)) < 3 and not wet.contains(Point(q)) for q in m_]); grey = np.ptp(bank[:, 0, 3:6], axis=1) < 0.12; bank[edge & grey, :, 3:6] = np.array(C['lawn'])[None, None]; print('faces of the edge turned green', int((edge & grey).sum()))
+        if even: y_ = np.round(bank[:, :, 1], 2); bank = bank[~(np.abs(y_[:, :, None] - np.array([0.0, -0.3, -1.15])) < 0.006).any(2).all(1)]      # tools/relief.py builds its walls anew, of rock (walls())
         g.v += [tuple(q) for q in bank.reshape(-1, 9).tolist()]
     json.dump({k: shapely.to_wkt(v, rounding_precision=3) for k, v in dict(tar=tar, main=main_, walk=walk, built=houses, lawn=lawn, river=river, decks=decks, square=square, town=town, court=court, **({'brook': brook} if even else {})).items()}, open(raw + 'shapes.json', 'w'))
     g.save(raw + own); print(len(old), 'triangles before,', len(g.v) // 3, 'now; lawns', round(lawn.area), 'square metres, houses', round(built.area))
