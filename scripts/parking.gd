@@ -141,18 +141,16 @@ func _deck(f: int) -> float: return 0.12 if f == 0 else float(house.low) + (f - 
 
 ## Corners [x, height, z] in the frame of the plot, with the bends cut round: r = how far before the corner a bend begins.
 func _bend(w: Track, tr: Transform3D, ps: Array, r: float) -> void:
+	var straight := func(i: int) -> bool: return i <= 0 or i >= ps.size() - 1 or (ps[i - 1] - ps[i]).normalized().dot((ps[i + 1] - ps[i]).normalized()) < -0.8      # goes straight on, or up
 	for i in ps.size():
 		var p: Vector3 = ps[i]
-		if i == 0 or i == ps.size() - 1:
+		if straight.call(i):
 			w.add(tr * p)
 			continue
 		var a: Vector3 = ps[i - 1] - p
 		var b: Vector3 = ps[i + 1] - p
-		if a.normalized().dot(b.normalized()) < -0.8:      # goes straight on, or up
-			w.add(tr * p)
-			continue
-		var from := p + a.normalized() * minf(r, a.length() / 2)
-		var to := p + b.normalized() * minf(r, b.length() / 2)
+		var from := p + a.normalized() * minf(r, a.length() * (0.95 if straight.call(i - 1) else 0.5))      # two bends share what is between them
+		var to := p + b.normalized() * minf(r, b.length() * (0.95 if straight.call(i + 1) else 0.5))
 		for k in 9: w.add(tr * from.lerp(p, k / 8.0).lerp(p.lerp(to, k / 8.0), k / 8.0))
 
 ## Up on the outer lane: over the pavement, around the hall to the ramps at the back, over the front of every deck.
@@ -168,7 +166,7 @@ func _way_in(tr: Transform3D, deck: int, x: float) -> Track:
 	ps.append_array([Vector3(x, _deck(deck), h.front), Vector3(x, _deck(deck), h.bay)])
 	w.pts.pop_back()
 	w.cum.resize(w.cum.size() - 1)
-	_bend(w, tr, ps, 1.15)
+	_bend(w, tr, ps, 0.9)
 	w.turn = w.cum[-1] - (float(h.front) - float(h.bay)) - 1.6
 	return w
 
@@ -189,7 +187,7 @@ func _way_out(tr: Transform3D, deck: int, x: float) -> Track:
 		ps.append_array([Vector3(l, _deck(f), z), Vector3(l, _deck(f), b), Vector3(h.head, _deck(f), b), Vector3(h.foot, _deck(f - 1), b), Vector3(r, _deck(f - 1), b)])
 	var x0: float = q.ramp - q.lane
 	ps.append_array([Vector3(r, _deck(0), -0.5), Vector3(x0, _deck(0), -0.5), Vector3(x0, _deck(0), q.top)])
-	_bend(w, tr, ps, 0.8)
+	_bend(w, tr, ps, 1.1)
 	w.gate = w.cum[-1]
 	for p in up.pts.slice(3): w.add(p)
 	return w
@@ -419,5 +417,5 @@ func _place(g: Guest, w: Track, out := true) -> void:
 	if house and absf(at.x) < q.w / 2 and absf(at.z) < q.top: t.origin.y += floor_y      # the decks are level, whatever the hill does
 	else: t = Relief.lift(t)
 	g.node.transform = t
-	g.c.pos = Vector2(p.x, p.z) if not house or p.y < 0.5 and at.z > 0 else Vector2.INF      # nobody on the ground minds a car on a deck
+	g.c.pos = Vector2(p.x, p.z) if not house or p.y < 0.5 and at.z > 1.8 else Vector2.INF      # nobody on the ground minds a car on a deck, nor one at the back of the hall
 	if out or g.s >= REACH: g.c.ry = atan2(f.x, f.z)
