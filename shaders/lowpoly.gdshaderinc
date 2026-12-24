@@ -433,6 +433,26 @@ vec3 water_face(vec2 p, float t) {
 	vec2 g = upper > 0.5 ? up.zz - up.yx : up.xy - up.zz;
 	return vec3(g.x, g.y - 0.5 * g.x, h.z);
 }
+#ifdef CASCADE
+// Water that runs along between two banks: facets in the colours of the river that move with it, and a few light streaks
+vec3 current_() {
+	float t = mod(g_time, 512.0), x = flow.y * flow.z * 0.5, d = flow.x, seed = own.x * 91.0;
+	x += 0.12 * sin(d * 0.8 + seed);
+	vec3 w = water_face(vec2(x, d - t * 0.8) / 0.8 + seed, t * 0.8);
+	float tip = dot(w.xy, vec2(-0.42, 0.55)) * 0.9, rim = (1.0 - abs(flow.y)) * flow.z * 0.5;
+	vec3 c = mix(g_river_deep, g_river_light, 0.8 + 0.2 * sin(d * 0.5 + x * 0.6 - t * 0.3) + 0.2 * smoothstep(0.9, 0.1, rim)) * 1.22;
+	c = tip > 0.0 ? mix(c, vec3(0.55, 0.84, 0.95), min(tip, 1.4) * 0.3) : c * (1.0 + 0.26 * max(tip, -1.3));
+	float line = drift(vec2(x * 4.5 + 0.5 * sin(d * 0.7 - t * 0.5) + seed, d * 0.55 - t * 0.5));
+	return mix(c, vec3(0.80, 0.94, 0.95), 0.7 * smoothstep(0.74, 0.8, line));
+}
+// All water of ribbon(): what falls, and what runs towards it
+vec4 running() {
+	if (own.y > 0.1 && own.y < 0.25) return vec4(current_(), 1.0);
+	vec4 c = cascade();
+	if (own.y > 0.1 && own.y < 0.45) c.rgb = mix(current_(), c.rgb, smoothstep(0.5, 2.0, flow.x));
+	return c;
+}
+#endif
 
 float river_x(float z) { return g_river.x + g_river.y * sin((z + g_river.w) * g_river.z); }   // its middle, see riverX in tools/web
 
@@ -1007,7 +1027,7 @@ void fragment() {
 #ifdef ONLY_READY
 	// where the processor draws: nothing but simple sums, and no "if"
 #ifdef CASCADE
-	vec4 fall_ = cascade();
+	vec4 fall_ = running();
 	if (fall_.a < 0.5) discard;
 	vec3 c = encode(fall_.rgb), dim = l_dim;
 #else
@@ -1145,7 +1165,7 @@ void fragment() {
 		if (pane.z > 0.5) c = painted(c, wn, CAMERA_POSITION_WORLD, px, glow * 4096.0, glass, lit);
 #endif
 #ifdef CASCADE
-		vec4 fall_ = cascade();
+		vec4 fall_ = running();
 		if (fall_.a < 0.5) discard;
 		c = fall_.rgb;
 		wn = normalize(wn + vec3(0.0, 0.9, 0.0));      // water is lit from within: its facets show only softly

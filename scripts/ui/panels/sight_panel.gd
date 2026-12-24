@@ -40,19 +40,58 @@ func _collect() -> Control:
 	w.collect = press(row(8, [icon("coin", 30), wide(column(-3, [label(Game.t("Collect the coins"), 17, BROWN, HEAD), w.potn])), cash(w, "pot", 20, BROWN)]), 52, GOLD, GOLD2, func(): Economy.collect(ui.land))
 	return w.collect
 
-## The way to the next star, and those it has.
+## The way to the next star, without words: the stars it has, the bar, the next star with its level in it, those after it,
+## and what it brings: the new look and how many times the income.
 func _goal() -> Control:
+	w.road = middle(row(4, []))
+	w.prize = middle(row(0, []), false)
+	w.goal = row(8, [w.road, w.prize])
+	return w.goal
+
+## Only when there is something new to reach.
+func _show_goal(lv: int, next: int) -> void:
+	w.next_goal = next
+	for box: Container in [w.road, w.prize]:
+		for k in box.get_children():
+			box.remove_child(k)
+			k.queue_free()
+	var stars := Economy.stars_of(lv)
+	var star := next in Economy.STAR_LEVELS
+	var won: Array = []
+	for i in stars: won.append(icon("star", 16))
+	if won: w.road.add_child(row(0, won))
 	w.bar = ProgressBar.new()
 	w.bar.show_percentage = false
-	w.bar.custom_minimum_size = Vector2(0, 10)
+	w.bar.custom_minimum_size = Vector2(0, 14)
 	w.bar.step = 0.001
 	w.bar.max_value = 1
-	w.bar.add_theme_stylebox_override("background", style(Color("#ecd5aa"), 5))
-	w.bar.add_theme_stylebox_override("fill", style(GOLD, 5, 0, 0, GOLD2, 3))
-	w.goal = line(label("", 13, SOFT))
-	w.pstars = []
-	for i in 5: w.pstars.append(icon("star", 17))
-	return column(2, [w.bar, row(8, [w.goal, row(1, w.pstars)])])
+	w.bar.add_theme_stylebox_override("background", style(Color("#ecd5aa"), 7))
+	w.bar.add_theme_stylebox_override("fill", style(GOLD, 7, 0, 0, GOLD2, 3))
+	w.road.add_child(middle(row(-13 if star else 4, [middle(w.bar), _mark(next, star)])))   # the star sits on the end of the bar
+	var later: Array = []
+	for i in 5 - stars - int(star): later.append(_faint(icon("star", 16)))
+	if later: w.road.add_child(row(0, later))
+	var times := middle(panel(Color("#ffe39a"), 9, 6, 0, [row(3, [icon("cash", 18), label("x%d" % (2 if lv >= 100 else int(Game.data.stageMult[Economy.stage_of(lv)])), 16, BROWN, HEAD)])]), false)
+	if Economy.stage_of(next) > Economy.stage_of(lv):
+		w.prize.add_child(picture("res://icons/%s_%s_%d.png" % [Game.city, ui.land, Economy.stage_of(next)], Vector2(58, 46)))
+	w.prize.add_child(times)
+
+## The level to reach: in a big star, or in a plain badge where only the income grows.
+func _mark(level: int, star: bool) -> Control:
+	var l := label(str(level), 17 if star else 15, Color.WHITE if star else BROWN, HEAD)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if not star: return middle(panel(Color("#ffe39a"), 11, 8, 2, [l]), false)
+	var pic := icon("star", 56)
+	l.add_theme_color_override("font_outline_color", BROWN)
+	l.add_theme_constant_override("outline_size", 7)
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.offset_top = 4
+	pic.add_child(l)
+	return pic
+
+func _faint(t: TextureRect) -> TextureRect:
+	t.modulate = Color(0.5, 0.4, 0.35, 0.3)
+	return t
 
 ## Money, visitors and opening hours in one box.
 func _numbers(fountain: bool) -> Control:
@@ -112,11 +151,9 @@ func refresh() -> void:
 	var st := Economy.stage(ui.land)
 	var nx := Economy.next_look(lv)
 	var from: int = lv / 50 * 50 if lv >= 100 else int(Game.data.stageLevels[st - 1])
-	var stars := Economy.site_stars(ui.land)
 	w.lv.text = Game.t("Level %d") % lv
-	for i in 5: w.pstars[i].modulate = Color.WHITE if i < stars else Color(0.5, 0.4, 0.35, 0.3)
+	if w.get("next_goal", 0) != nx: _show_goal(lv, nx)
 	w.bar.value = float(lv - from) / (nx - from)
-	w.goal.text = Game.t("Level %d: new star, income x%d" if nx in Economy.STAR_LEVELS else "Level %d: income x%d") % [nx, 2 if lv >= 100 else int(Game.data.stageMult[st])]
 	# upgrade
 	var n := Economy.amount(ui.land, ui.buy)
 	var c := Economy.cost(ui.land, n)

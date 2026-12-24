@@ -112,10 +112,25 @@ func refresh(id := "") -> void:
 		var l := level(k)
 		if p.look == l: continue
 		p.look = l
-		p.body.mesh = Game.res("%s_%s" % [k, "site" if l == 0 else str(l - 1)])
+		p.body.mesh = _on_slope(p, Game.res("%s_%s" % [k, "site" if l == 0 else str(l - 1)]))
 		main.sunlight.stale = true
 		if p.flow: main.extras.set_spin(k, p.flow, p.d.flow[l], l)
 		elif k == id: p.pop = -0.6     # a mountain does not grow out of the ground
+
+## The car park in the mountain is level, but the pavement before it climbs: its forecourt and paving go up with the ground.
+## Everything flat in front of the building (GARAGE in tools/web/js/gastein.js: its front is at 2.7).
+func _on_slope(p: Place, m: Mesh) -> Mesh:
+	if not Relief.on or not m or not p.d.get("ramp", {}).has("house"): return m
+	var base := Relief.rise(p.d.x, p.d.z)
+	var inv := p.tr.affine_inverse()
+	var out := ArrayMesh.new()
+	for s in m.get_surface_count():
+		var a := m.surface_get_arrays(s)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		for i in v.size(): if v[i].y < 0.16 and (inv * v[i]).z > 2.71: v[i].y += Relief.rise(v[i].x, v[i].z) - base
+		a[Mesh.ARRAY_VERTEX] = v
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, m.surface_get_format(s) & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
+	return out
 
 ## Spray where the water falls into the pool.
 func sprays() -> Array:
@@ -131,7 +146,7 @@ func place_at(from: Vector3, dir: Vector3) -> String:
 	for id in places:
 		var p: Place = places[id]
 		var inv := Transform3D(Basis(Vector3.UP, p.d.ry), p.node.position + Vector3.UP * Ground.at(p.node.position.x, p.node.position.z)).affine_inverse()
-		if AABB(Vector3(-p.d.w / 2, 0, -p.d.d / 2), Vector3(p.d.w, 5, p.d.d)).intersects_ray(inv * from, inv.basis * dir) != null: return id
+		if AABB(Vector3(-p.d.w / 2, 0, -p.d.d / 2), Vector3(p.d.w, maxf(5, height(id)) if p.d.kind == "parking" else 5.0, p.d.d)).intersects_ray(inv * from, inv.basis * dir) != null: return id
 	return ""
 
 func update(dt: float) -> void:
