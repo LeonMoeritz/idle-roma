@@ -14,6 +14,8 @@ func _init() -> void:
 		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % city))
 		var c: Dictionary = d.city.duplicate()
 		c.erase("goals")
+		var parks := "res://data/%s_parks.json" % city      # a sight that is the hotel of its city is none in the game (scripts/game/hotel.gd)
+		if FileAccess.file_exists(parks): d.sites.erase(JSON.parse_string(FileAccess.get_file_as_string(parks)).get("hotel", {}).get("site", ""))
 		c.order = d.sites.keys()
 		c.sites = {}
 		for id in d.sites:
@@ -45,6 +47,16 @@ func _init() -> void:
 		for city: String in world.cities:
 			for f in DirAccess.get_files_at(raw + city + "/"):
 				if f.begins_with("service_") and f.ends_with(".bin"): _model(raw + city + "/" + f, "res://models/%s/%s.res" % [city, f.get_basename()])
+		quit()
+		return
+	if only.has("hotel"):   # just what tools/hotels.py makes, with its light
+		for city: String in world.cities:
+			var made := "res://data/%s_hotel.json" % city
+			if not FileAccess.file_exists(made) or not FileAccess.file_exists(raw + city + "/hotel_1.bin"): continue
+			var stages: Array = JSON.parse_string(FileAccess.get_file_as_string(made)).stages
+			for s in stages.size():
+				_model(raw + city + "/hotel_%d.bin" % s, "res://models/%s/hotel_%d.res" % [city, s])
+				if s: _lamps(raw + city + "/lamps_hotel_%d.f32" % s, "res://models/%s/lamps_hotel_%d.res" % [city, s], int(stages[s].patch[2]), int(stages[s].patch[3]))
 		quit()
 		return
 	var towns := false

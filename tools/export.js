@@ -22,6 +22,7 @@ function goalOf(q) {
   const mk = (o = {}) => ({ lv: (id) => (o.lv || {})[id] || 0, s: { projects: o.projects || {}, guides: o.guides || {}, vips: o.vips || 0 } });
   const want = q.at(mk())[1], out = { text: q.text, gems: q.gems, want }, all = {};
   if (q.fall) return { ...out, kind: 'stars', id: 'falls' };
+  if (q.inn) return { ...out, kind: 'hotel' };
   for (const l of LANDMARKS) { const h = q.at(mk({ lv: { [l.id]: 7 } }))[0]; if (h === 7) return { ...out, kind: 'level', id: l.id }; if (h === 1) return { ...out, kind: 'open', id: l.id }; all[l.id] = 100; }
   if (q.at(mk({ lv: all }))[0] > 0) return { ...out, kind: 'best', level: 100 };
   if (q.at(mk({ projects: { zz: 1 } }))[0] === 1) return { ...out, kind: 'projects' };

@@ -174,7 +174,7 @@ func _ready() -> void:
 	_projects()
 	ui.main = self
 	add_child(ui)
-	for id in Game.sites: refresh(id)
+	for id in _built_up(): refresh(id)
 	_relight()
 	await _built(0.92)
 	people.populate()
@@ -193,9 +193,12 @@ func _ready() -> void:
 	Game.festa_started.connect(_on_festa)
 	Game.decorated.connect(_on_decorated)
 	Game.service_built.connect(_on_service)
+	Game.hotel_built.connect(func(): _on_grow(Hotel.id()))
+	Game.slept.connect(_on_slept)
 	Game.service_called.connect(func(): if not CityService.job.is_empty() and CityService.job.state == "open": ui.sound("vip"))
 	Game.service_done.connect(_on_helped)
 	Game.tossed.connect(_on_tossed)
+	Game.splurged.connect(func(t, c): if t.body and not globe.on and not ui.title: ui.float_text(t.body.pos + Vector3(0, 2, 0), "+" + Texts.fmt(c)))
 	Game.collected.connect(_on_collected)
 	_open()
 
@@ -381,7 +384,7 @@ func _build_town() -> void:
 	flock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	flock.custom_aabb = AABB(Vector3(-300, 0, -300), Vector3(600, 60, 600))
 	add_child(flock)
-	for id in Game.data.sites:
+	for id in Game.data.sites.keys() + _hotel():
 		var v := Site.new()
 		v.id = id
 		v.s = Game.site(id)
@@ -397,6 +400,7 @@ func _build_town() -> void:
 		if not v.s.full:
 			v.body.mesh = load("res://models/%s_0.res" % id)
 			continue
+		if id == Hotel.id(): continue      # no tickets, no line
 		if Economy.has_queue(id): v.line = mesh(id + "_line0")
 		if v.s.has("hours"): v.closed = mesh(id + "_closed", v.body)
 		if Game.has_res(id + "_desk"): v.desk = mesh(id + "_desk")
@@ -409,7 +413,11 @@ func _build_town() -> void:
 	add_child(frame)
 
 # ---- attractions ----
-func stage(id: String) -> int: return preview if preview else Economy.stage(id)
+func stage(id: String) -> int: return preview if preview else Hotel.level() if id == Hotel.id() else Economy.stage(id)
+
+## The hotel is drawn like a sight, though it is none: what counts for both goes through these.
+func _hotel() -> Array: return [Hotel.id()] if Hotel.exists() else []
+func _built_up() -> Array: return Game.sites + _hotel()
 
 func refresh(id: String) -> bool:
 	var v: Site = sites[id]
@@ -442,7 +450,7 @@ func show_line(id: String) -> void:
 func _collect_jets() -> void:
 	jets = transit.sprays()
 	flames = []
-	for k in Game.sites:
+	for k in _built_up():
 		var st: Dictionary = Game.site(k).stages[maxi(0, sites[k].look)]
 		if sites[k].dark: continue
 		jets.append_array(st.jets)
@@ -452,11 +460,11 @@ func _collect_jets() -> void:
 func _relight() -> void:
 	var looks := {}
 	var mats := {}
-	for id in Game.sites:
+	for id in _built_up():
 		looks[id] = sites[id].look
 		mats[id] = sites[id].mat
 	var dark := {}
-	for id in Game.sites: dark[id] = sites[id].dark
+	for id in _built_up(): dark[id] = sites[id].dark
 	var lit := {}
 	for id in transit.places: lit[id] = transit.places[id].look - 1
 	night.refresh(looks, mats, Economy.has_project("lights") or preview == 5, lit, dark)
@@ -477,7 +485,7 @@ func set_preview(s: int) -> void:
 	_projects()
 	transit.refresh()
 	services.refresh()
-	for id in Game.sites:
+	for id in _built_up():
 		if refresh(id): sites[id].pop = 0
 	people.clear_all()
 	_relight()
@@ -652,7 +660,7 @@ func _on_grow(id: String) -> void:
 	var v: Site = sites[id]
 	refresh(id)
 	_relight()
-	people.reseat(id)
+	if id != Hotel.id(): people.reseat(id)
 	v.pop = -0.6
 	fx.burst(Vector3(v.s.x, 0.3, v.s.z), 110, DUST, {"w": v.s.w, "d": v.s.d, "speed": 2.8, "life": 1.0, "size": 0.5, "g": 0.4, "puff": true, "up": 0.6})
 	fx.burst(Vector3(v.s.x, height(id) * 0.6, v.s.z), 150, CONFETTI, {"w": v.s.w * 0.7, "d": v.s.d * 0.7, "speed": 11.0, "spread": 0.45, "life": 3.0, "size": 0.32, "drag": 1.1, "g": 8.0})
@@ -667,7 +675,23 @@ func _on_paid(id: String, c: float) -> void:
 	v.owed = 0
 	if selected == id: ui.sound("coin")
 
+## Somebody has gone to bed in the hotel and paid for the night.
+func _on_slept(c: float) -> void:
+	var v: Site = sites[Hotel.id()]
+	v.owed += c
+	if clock - v.paid_at < 0.9: return
+	v.paid_at = clock
+	ui.float_text(Vector3(v.s.x, height(v.id) * 0.75, v.s.z), "+" + Texts.fmt(v.owed))
+	v.owed = 0
+
 func height(id: String) -> float: return Game.site(id).stages[maxi(0, sites[id].look)].h
+
+## How far away the hotel is in this direction, INF if it is not there.
+func hotel_at(from: Vector3, dir: Vector3) -> float:
+	var v: Site = sites[Hotel.id()]
+	var inv := v.node.global_transform.translated(Vector3.UP * Ground.at(v.s.x, v.s.z)).affine_inverse()
+	var hit = AABB(Vector3(-v.s.w / 2, 0, -v.s.d / 2), Vector3(v.s.w, maxf(3, height(v.id)), v.s.d)).intersects_ray(inv * from, inv.basis * dir)
+	return INF if hit == null else (hit as Vector3).distance_to(inv * from)
 
 func select(id: String) -> void:
 	selected = id
@@ -707,7 +731,7 @@ func _process(real: float) -> void:
 		quality.set_night(night.night > 0)
 		if not globe.on: Look.update(Game.hour(), night.night, sun)
 	var growing := false
-	for id in Game.sites:
+	for id in _built_up():
 		var v: Site = sites[id]
 		if v.pop >= 1: continue
 		growing = true
@@ -767,6 +791,8 @@ func _gleam(dt: float) -> void:
 	gleam_in = 0.35
 	if people.vip and people.vip.state != "gone":
 		fx.burst(people.vip.pos + Vector3(0, 0.4 + randf() * 1.6, 0), 2, ["#ffc629", "#fff3bd"], {"w": 0.9, "d": 0.9, "speed": 0.7, "up": 0.9, "spread": 0.3, "life": 1.1, "size": 0.11, "g": -0.5})
+	for t in SpecialGuests.in_town():
+		if t.body and not t.body.hidden and Glide.sees(t.body.pos): fx.burst(t.body.pos + Vector3(0, 0.4 + randf() * 1.4, 0), 1, ["#ffc629", "#fff3bd"], {"w": 0.9, "d": 0.9, "speed": 0.7, "up": 0.9, "spread": 0.3, "life": 1.1, "size": 0.1, "g": -0.5})
 	for id in Game.sites:
 		if Economy.site_stars(id) < 5: continue
 		var s: Dictionary = Game.site(id)

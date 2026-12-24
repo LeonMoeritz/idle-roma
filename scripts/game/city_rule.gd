@@ -21,7 +21,7 @@ const NIGHT := [20.0, 4.0]
 const PARTY := 0.12         # what a long night adds to a rating ...
 const MORNING := [6.0, 10.0]
 const GRUMPY := 0.12         # ... and the morning after takes away
-const FAVOURITES := ["hirt", "steg", "therme", "ski"]     # spring, summer, autumn, winter
+const FAVOURITES := ["stollen", "steg", "therme", "ski"]     # spring, summer, autumn, winter
 
 static func id() -> String: return Game.city
 

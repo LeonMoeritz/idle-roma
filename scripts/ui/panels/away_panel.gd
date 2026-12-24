@@ -12,5 +12,6 @@ func build() -> Control:
 	var rows := column(10, [t, c, press(label(Game.t("Back to %s") % Texts.city_name(), 21, BROWN, HEAD), 56, GOLD, GOLD2, ui.close)])
 	if Gems.level() < Gems.COSTS.size(): rows.add_child(text_button(Game.t("Earn more while you are away"), func():
 		ui.sound("tap")
-		ui.show_panel("gems")))
+		ui.staff = "manager"
+		ui.show_panel("staff")))
 	return rows

@@ -57,11 +57,13 @@ func read_args() -> void:
 		Game.s.hearts = int(shot.hearts)
 		Game.s.policies = {"water": 2, "luxury": 1, "night": 1}
 		Game.s.active = ["water", "luxury"]
+	if shot.has("hotel"): Game.s.hotel = int(shot.hotel)      # hotel=3: the hotel with so many stars; panel=hotel opens its panel
 	if shot.has("service"):  # service=2: the station at this level; call=arc: something happens there; send=hearts or rush: the crew is on its way
 		Game.s.service = int(shot.service)
 	if shot.has("call"):
 		CityService.happen(shot.call)
 		if shot.has("send"): CityService.choose(shot.send)
+	SpecialGuests.always = float(shot.get("guests", "-1"))
 	if shot.has("tab"): main.ui.tab = shot.tab      # which page of Build: projects, transit or policies
 	Game.tourism.begin()      # as many tourists as belong to this hour and these sights
 	for k in main.camera.now:
@@ -89,6 +91,9 @@ func frame() -> void:
 		if shot.has("stars"):   # stars=parking buys everything it has, one step after the other
 			Game.coins = 1e15
 			for i in 7: print("bought ", shot.stars, " ", Economy.build_transit(shot.stars), ", level ", Economy.transit_level(shot.stars), ", look ", main.transit.places[shot.stars].look, ", income x", snappedf(Economy.transit_mult(), 0.01))
+		if shot.has("stay"):   # stay=1 buys every star of the hotel
+			Game.coins = 1e15
+			for i in 6: print("hotel ", Hotel.improve(), ", stars ", Hotel.level(), ", beds ", Hotel.beds(), ", a night costs ", Texts.fmt(Hotel.price()), ", left ", 1e15 - Game.coins)
 		if shot.has("vip"):
 			main.people.spawn_vip()
 			main.vip_in = 999
@@ -115,6 +120,13 @@ func frame() -> void:
 			var at: Vector3 = main.services.crew.position if doing == "work" else main.services.node.position
 			main.camera.aim.x = at.x; main.camera.aim.z = at.z
 			for k in main.camera.now: main.camera.now[k] = main.camera.aim[k]
+		if shot.has("guest"):   # guests=0.3: that share of all who come are special; guest=king: until one of them stands somewhere, and look there
+			var them := func(): return SpecialGuests.in_town().filter(func(t): return t.guest == shot.guest and t.body and t.body.state in ["queue", "look"] and not t.body.moving)
+			simulation.run(4000, func(): return not them.call().is_empty())
+			if not them.call().is_empty():
+				var q: People.Person = them.call()[0].body
+				q.want = main.camera.aim.az
+				for c in [main.camera.aim, main.camera.now]: c.x = q.pos.x; c.z = q.pos.z
 		if shot.has("vip") and main.people.vip:
 			main.camera.aim.x = main.people.vip.pos.x; main.camera.aim.z = main.people.vip.pos.z; main.camera.aim.dist = 36
 		if shot.has("scene"):   # scene=music, tip, market, dog, pigeons, umbrella (it opens; with begins=) or wet (under the eaves): the nearest of the small scenes to look at (scripts/scenes.gd), n=2 the third of them; fly=1: when they take off
