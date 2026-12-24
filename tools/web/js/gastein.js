@@ -217,8 +217,8 @@ function buildFalls(k, look, out = {}) {
     spray(out, [[fallX(foot) - w * 0.6, 0.1, foot + 0.5], [fallX(foot) + w * 0.65, 1.7, foot + 1]], 6 + s, 5.5, 1.2);
     /* the lower falls, from the bridge down to the river: tools/relief.py has pulled the drop of the stream that high */
     const c = Math.cos(FALLS.ry), q = Math.sin(FALLS.ry), at = (t, y, o) => { const dx = 15.5 - t * 0.77 + o * 0.64 - FALLS.x, dz = -18.2 + t * 0.64 + o * 0.77 - FALLS.z; return [c * dx - q * dz, y, q * dx + c * dz]; };
-    const drop = [[-0.5, -0.5], [0.1, -0.58], [0.45, -0.78], [0.75, -1.25], [1, -1.95], [1.2, -2.75], [1.38, -3.65], [1.53, -4.55], [1.66, -5.4]], L = []; for (let i = 0; i < drop.length - 1; i++) for (let e = 0; e < 3; e++) L.push([0, 1].map((k) => mix(drop[i][k], drop[i + 1][k], e / 3))); L.push(drop.at(-1));
-    ribbon(out, L.map(([t, y], r) => Array.from({ length: 11 }, (_, j) => { const u = j / 5 - 1, v = r / (L.length - 1); return at(t - 0.16 * u * u * v + 0.06 * Math.sin(j * 2.4), y, u * mix(2.25, 1.95, v)); })), 4.2, 5, 0.5);
+    const drop = [[-1.7, -0.44], [-0.9, -0.44], [-0.4, -0.46], [0.1, -0.58], [0.45, -0.78], [0.75, -1.25], [1, -1.95], [1.2, -2.75], [1.38, -3.65], [1.53, -4.55], [1.66, -5.4]], L = []; for (let i = 0; i < drop.length - 1; i++) for (let e = 0; e < 3; e++) L.push([0, 1].map((k) => mix(drop[i][k], drop[i + 1][k], e / 3))); L.push(drop.at(-1));
+    ribbon(out, L.map(([t, y], r) => Array.from({ length: 11 }, (_, j) => { const u = j / 5 - 1, v = r / (L.length - 1); return at(t - 0.16 * u * u * v + 0.06 * Math.sin(j * 2.4), y, u * mix(1.98, 1.85, v)); })), 4, 5, 0.5);
     ribbon(out, Array.from({ length: 7 }, (_, r) => Array.from({ length: 11 }, (_, j) => { const u = j / 5 - 1, t = r / 6; return at(1.1 + 0.2 * Math.sin(u * 8) + t * (2.6 - 0.8 * u * u), -5.02 - 0.06 * t, u * (1.9 + 0.3 * t)); })), 4, 7, true);
     spray(out, [at(1.9, -4.8, -1.2), at(2.3, -3.3, 1.3)], 5 + s, 4.5, 1);
     out.jets = [];
@@ -227,7 +227,7 @@ function buildFalls(k, look, out = {}) {
     for (let i = 0; i < rock.length - 1; i++) for (let j = 0; j < 8; j++) k.quad(rock[i + 1][j], rock[i + 1][j + 1], rock[i][j + 1], rock[i][j], wetRock[(i * 3 + j) % 4]);
     k.ao = ao1;
     /* stones at the foot of the upper falls, where the rock ends between the strands */
-    for (const [u, z, r] of [[-1.1, 0, 0.55], [-0.86, 0.35, 0.3], [-0.52, 0.05, 0.42], [0.62, 0.1, 0.45], [0.8, 0.4, 0.28], [1.08, 0, 0.6]]) k.ball(fallX(foot) + u * w, -0.12, foot + z, r, wetRock[Math.round(Math.abs(u) * 7) % 4], { detail: 0, sx: 1.25, sy: 0.75, ry: u * 9 });
+    for (const [u, z, r] of [[-0.69, 0.05, 0.42], [0.72, 0, 0.4], [-1.1, 0, 0.55], [-0.86, 0.35, 0.3], [-0.52, 0.05, 0.42], [0.62, 0.1, 0.45], [0.8, 0.4, 0.28], [1.08, 0, 0.6]]) k.ball(fallX(foot) + u * w, -0.12, foot + z, r, wetRock[Math.round(Math.abs(u) * 7) % 4], { detail: 0, sx: 1.25, sy: 0.75, ry: u * 9 });
   }
   /* the big mossy boulder in front of the fan, and smaller ones in the pool and on its banks */
   k.ball(2.5, 0.1, 0.7, 1.15, GA.rock, { detail: 0, sx: 1.25, sy: 0.85, ry: 0.5, rz: 0.25 }); k.ball(2.75, 0.72, 0.5, 0.75, GA.moss, { detail: 0, sx: 1.2, sy: 0.4, ry: 0.5 });
