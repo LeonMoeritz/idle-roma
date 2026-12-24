@@ -78,7 +78,7 @@ func _process(_dt: float) -> void:
 	last = now
 	n += 1
 	var rests: bool = STEPS[k] == "Camera rests"
-	main.camera.aim.dist = 60.0 if STEPS[k].begins_with("Close") else maxf(225, Game.data.map.a * 2.3)
+	main.camera.aim.dist = 60.0 if STEPS[k].begins_with("Close") else main.camera.farthest()
 	main.camera.aim.x = was.aim.x * 0.3 + (0.0 if rests else 25.0 * sin(n * 0.03))
 	main.camera.aim.z = was.aim.z * 0.3
 	main.camera.aim.az = was.aim.az + (0.0 if rests else 0.15 * sin(n * 0.017))
