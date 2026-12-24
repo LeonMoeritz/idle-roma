@@ -31,7 +31,7 @@ vec4 traced(vec3 from, vec3 way, int steps, float wider) {
 				if (height_at(p.xz) > p.y) t = m; else last = m;
 			}
 			p = from + way * (t + 0.35);
-			vec2 across = vec2(-way.z, way.x) * 0.4;
+			vec2 across = normalize(vec2(-way.z, way.x)) * 0.55;
 			float broad = smoothstep(-1.3, -0.1, min(min(height_at(p.xz + across), height_at(p.xz - across)), height_at(p.xz + way.xz * 0.5)) - p.y);      // nothing as thin as a lamp post: that would be a row of dots
 			return vec4(top_at(p.xz), smoothstep(30.0, 14.0, t) * broad);
 		}
