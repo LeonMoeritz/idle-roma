@@ -36,10 +36,10 @@ func _settings_game() -> Control:
 				Game.save()
 				ui.sound("tap")
 				ui.render()),
-			paragraph(Game.t("Without the limit: as smooth as your screen allows, but the device gets warmer and the battery empties faster."))]),
+			paragraph(Game.t("Without it: smoother, but uses more battery."))]),
 		_size(),
 		group(Game.t("Your city"), [link(Game.t("Tourist statistics"), func(): ui.sound("tap"); ui.show_panel("stats"))]),
-		group(Game.t("Controls"), [paragraph(Game.t("Drag to move, pinch to zoom, twist two fingers to turn the map." if DisplayServer.is_touchscreen_available() else "Drag to move, scroll to zoom. Turn the map with a right-click drag, or Q and E. The keys 1 to 5 open the menus, Esc closes them."), 14)]),
+		group(Game.t("Controls"), [paragraph(Game.t("Drag to move, pinch to zoom, twist two fingers to turn the map." if DisplayServer.is_touchscreen_available() else "Drag to move, scroll to zoom, right-click drag or Q and E to turn. 1 to 5 open menus, Esc closes."), 14)]),
 		group(Game.t("Progress"), [link(Game.t("Show the tutorial again"), func():
 			ui.sound("tap")
 			Game.w.tutorial = 0
@@ -116,6 +116,6 @@ func _stress(what: String, n: int) -> void:
 ## Which graphics chip draws the city, and what to do if there is none at work.
 func _chip() -> Label:
 	var l := label(Game.t("Graphics chip: %s") % ui.chip, 13, RED2 if ui.no_card else SOFT)
-	if ui.no_card: l.text += "\n" + Game.t("Your graphics card is not in use. Turn on hardware acceleration in the settings of the browser and restart it.")
+	if ui.no_card: l.text += "\n" + Game.t("Graphics card not in use. Turn on hardware acceleration in the browser and restart it.")
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l

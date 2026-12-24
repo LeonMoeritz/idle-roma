@@ -149,7 +149,7 @@ func _desk() -> Control:
 	var has := Economy.has_desk(ui.land)
 	var ready := Game.tourism.line_level(ui.land) >= Economy.DESK_FROM
 	var right: Control = label(Game.t("Open"), 16, GREEN, HEAD) if has else price_button("desk_c", Economy.desk_cost(ui.land), func(): Economy.second_desk(ui.land)) if ready else icon("lock", 26)
-	return _extra("ticket", "Second ticket desk", Game.t("Serves two at a time.") if has or ready else Game.t("From level %d of the waiting line on.") % Economy.DESK_FROM, right)
+	return _extra("ticket", "Second ticket desk", Game.t("Serves two at a time.") if has or ready else Game.t("From line level %d.") % Economy.DESK_FROM, right)
 
 ## The fast lane, paid with hearts.
 func _fast() -> Control:
@@ -158,7 +158,7 @@ func _fast() -> Control:
 		right = press(row(5, [icon("heart", 24), label(str(Economy.fast_cost()), 16, BROWN, HEAD)]), 42, GOLD, GOLD2, func(): Economy.fast_lane(ui.land), 13, 10)
 		right.custom_minimum_size.x = 104
 		w.fast = right
-	return _extra("heart", "Fast lane", Game.t("Some guests pay half as much again and walk past the line."), right)
+	return _extra("heart", "Fast lane", Game.t("Some guests pay 50% more to skip the line."), right)
 
 func _extra(pic: String, name: String, text: String, right: Control) -> Control:
 	return panel(SAND, 14, 11, 6, [row(9, [icon(pic, 28), middle(column(0, [label(Game.t(name), 16, INK, HEAD), paragraph(text)])), middle(right, false)])])
@@ -167,7 +167,7 @@ func _guide(s: Dictionary, fountain: bool) -> Control:
 	var seller := Economy.sells(ui.land)
 	var pic := icon("rose" if seller else "guide", 30)
 	if Game.guides.has(ui.land):
-		return row(9, [pic, paragraph(Game.t("%s collects the coins for you." if fountain else "%s sells roses in front of the steps. Each rose brings 1 gem." if seller else "%s leads the tours here. Twice the speed.") % s.guideName)])
+		return row(9, [pic, paragraph(Game.t("%s collects the coins for you." if fountain else "%s sells roses. Each brings 1 gem." if seller else "%s leads the tours. Twice the speed.") % s.guideName)])
 	w.hire = press(row(9, [pic, wide(column(-3, [line(label(Game.t("Hire %s") % s.guideName, 15, BROWN)), line(label(Game.t("Collects the coins for you" if fountain else "Sells roses, 1 gem each" if seller else "Tours run twice as fast"), 12, BROWN))])), cash(w, "guide", 17, BROWN)]), 50, GOLD, GOLD2, func(): Economy.hire(ui.land), 14, 11)
 	w.guide.text = Texts.fmt(s.guide)
 	return w.hire
