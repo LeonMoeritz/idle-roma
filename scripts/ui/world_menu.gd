@@ -133,7 +133,7 @@ func tap(p: Vector2) -> void:
 func _city_state(c: String) -> String:
 	if not Economy.is_open_city(c): return Game.t("Opens at %d stars. You have %d.") % [Game.meta(c).stars, Economy.stars()]
 	var t: String = Game.t("%d of %d stars") % [Economy.stars_in(c), Game.meta(c).order.size() * 5]
-	if Game.w.cities.has(c): t += Game.t(",  %s per second") % Texts.fmt(Economy.income_in(c) * (1.0 if c == Game.city else Gems.rate() * (1.0 + Marketing.away(c))))
+	if Game.w.cities.has(c): t += Game.t(",  %s per minute") % Texts.fmt(60.0 * Economy.income_in(c) * (1.0 if c == Game.city else Gems.rate() * (1.0 + Marketing.away(c))))
 	if Marketing.city() == c: t += "\n" + Game.t("The marketing manager is here.")
 	return t
 
