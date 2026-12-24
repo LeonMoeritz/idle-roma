@@ -85,6 +85,13 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
   - Pictures: `service=2 call=louvre send=hearts crew=1` (at work), `crew=drive` (on the road).
 - Pictures: `desks=1` opens all of them, `hearts=300`, `panel=projects tab=policies`, `panel=interest`.
 
+## What gems buy
+- The Festa, the town manager and decorations (scripts/game/gems.gd, panel `gems`, opened with the gems in the top bar). Gems count in every city, so they never buy money or hearts and raise no income while playing.
+- The town manager raises share and hours of the income while away in all cities (`Game.w.manager`). Without one the numbers are `offline` in data/world.json; ask `Gems.worth(seconds)`, `Gems.rate()` and `Gems.hours()`, never those.
+- Decorations belong to a city (`Game.s.decor`) and only look nice (scripts/decor.gd): baskets and banners on the street lamps (found by the height of their light in `halos`), clocks that show the hour of the city, a golden car, fireworks from 21 to 23, a golden statue of the animal of the city. They are made by the game, not exported.
+- Clocks and statue stand at the places in data/decor.json. After a city was built anew: `tools/decor.py` (how to run it: its first lines) looks for places where nothing stands, nobody walks and no sight has its grounds. A new city also needs its colours in `LOOKS`, and an animal in `STATUES` (gems.gd) and `_make_statue()`.
+- Pictures: `decor=all` or `decor=statue,clocks`, `rocket=1` fireworks at any hour, `follow=1` the golden car, `panel=gems`.
+
 ## Tourists, tickets and waiting lines
 - Nobody cuts through a line: people come in at its open end, move up and give up only along `slots` (`_up_line()` in people.gd). The simulation counts breaches as `through a line` (`where=1` says who); it must stay 0.
 - There are no gates. Every sight with tickets has one waiting line in a style of its own (belts, ropes, chains, barriers, a plain row at the hotel), made by tools/queues.py as `models/<city>/<sight>_line0..5.res`. The number is the level of the line: it gets longer and sells faster (`TICKET_TIME`, `LINE_FASTER`, `LINE_MAX` in tourism.gd, `LINE_COSTS` in economy.gd), but keeps its style.
