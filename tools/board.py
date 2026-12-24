@@ -54,6 +54,7 @@ def moved(since):
     """What came to main after a commit, and which of it was changed here too"""
     try: c = api(f'compare/{since}...main')
     except Exception: return []
+    c['commits'] = [k for k in c['commits'] if subprocess.run(['git', 'merge-base', '--is-ancestor', k['sha'], 'HEAD'], capture_output=True).returncode]      # what you have already is no news
     if not c['commits']: return []
     both = sorted({area(f['filename']) for f in c.get('files', [])} & {area(f) for f in changed()})
     out = [f"main has {len(c['commits'])} new commit(s): " + '; '.join(k['commit']['message'].split('\n')[0][:90] for k in c['commits'][-6:])]
