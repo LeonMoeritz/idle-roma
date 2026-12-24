@@ -4,17 +4,24 @@ The models are made by the web version in tools/web (js/, css/, index.html). Cha
 tools/export.js runs in that page and sends exact meshes, streets, walking maps and numbers here.
 
 ## How a city gets here
-1. Serve the web version (port 8377) and the receiver `python tools/receive.py` (port 8378).
-2. In the page: load tools/export.js, then `await exportCity('rome')` (and paris, kyoto, cairo; then `await exportShared()`).
-3. `python tools/queues.py <city>` (waiting lines), `godot --headless --path . --script res://models/_r.gd -- <city>` (a copy of tools/routes.gd: every walking way), `python tools/queues.py join <city>`; then tools/plots.py and tools/outskirts.py (needs numpy, pillow and shapely). All of them once per export, in this order; cities can run side by side.
-4. `godot --headless --path . --script res://models/_b.gd` (a copy of tools/build_models.gd, with tools/clean_models.gd copied to models/_c.gd beside it) turns tools/raw into models/.
-   Rome only: then `res://models/_q.gd` (a copy of tools/river_bed.gd) digs the channel of the walled river on behind the avenue, into the haze. Its quays and the bridges of the avenue are made by `Quays` in tools/outskirts.py.
-   Bad Gastein only: then `bash tools/relief.sh gastein` lays the finished flat city onto its mountain, after every other step (crossings, life, clear_life too) and before the tiles.
-5. `godot --headless --path . --script res://models/_t.gd` (a copy of tools/tile_models.gd) cuts each city's still meshes into 32 m tiles: models/<city>/town.scn. Without it the game falls back to the static*.res files, which are drawn whole.
+`THREE=<three.min.js> bash tools/make_city.sh <city> [first step]` does everything, from the plan of the city (tools/web/js/<city>.js) to the city in the game, in about five minutes (three.js 0.160 from npm: build/three.min.js; Chromium through playwright; python3 with numpy, scipy, shapely and pillow). The steps, which build on each other, so begin with the first one that is touched:
+1. export: tools/browser.js opens tools/web without a screen and calls `exportCity()` (tools/export.js), which fills tools/raw and data/<city>.json.
+2. ground: tools/town_ground.py cuts streets, kerbs, pavements, courtyards and lawns out of one area.
+3. queues: tools/queues.py (waiting lines) and tools/routes.gd (every walking way).
+4. plots: tools/plots.py, tools/stations.py; `room` takes away trees and beds a house stands in.
+5. outskirts: tools/outskirts.py, everything around the town.
+6. models: tools/build_models.gd turns tools/raw into models/, tools/river_bed.gd digs the river.
+7. streets: tools/crossings.py (crossings, lanes, lights), tools/alley.py (street trees).
+8. life: tools/life.py (cafes, benches, little scenes).
+9. finish: tools/pockets.py (gaps between things), tools/relief.sh (mountain of Bad Gastein), tools/floor.py (light and dirt on the ground), tools/tile_models.gd (tiles of 32 m, models/<city>/town.scn).
 
-Only the looks of the sights changed, and nothing on the ground moved? Then steps 2 to 5 are not needed: `await exportSights()` in the page (or `exportSights(['forum'])`), `python tools/sights.py <city>`, `_b.gd -- sights <city>`. Streets, waiting lines and walking ways stay as they are.
+Then check: `clash.*` (things inside each other), `flicker.*` (surfaces at the same height), tools/check_cities.sh (a run without a screen), and pictures.
+What all cities share (people, cars, globe) comes from `exportShared()` in the same page.
+All scripts in tools/web/js share one namespace: a second function of the same name silently replaces the first one, in every city.
 
-Only the park of Rome (tools/web/js/park.js)? `THREE=<three>/build/three.cjs node tools/park.js` (three.js 0.160 from npm, no browser needed), then `res://models/_p.gd` (a copy of tools/park_swap.gd), then the tiles (step 5) for rome.
+Only the looks of the sights changed, and nothing on the ground moved? Then none of the steps is needed: `await exportSights()` in the page (or `exportSights(['forum'])`), `python tools/sights.py <city>`, `_b.gd -- sights <city>`. Streets, waiting lines and walking ways stay as they are.
+
+Only the park of Rome (tools/web/js/park.js)? `THREE=<three>/build/three.cjs node tools/park.js` (three.js 0.160 from npm, no browser needed), then `res://models/_p.gd` (a copy of tools/park_swap.gd), then the tiles for rome.
 
 Only the town around the centre (tools/outskirts.py)? `res://models/_a.gd -- rome` (a copy of tools/raw_again.gd) writes the still models back to tools/raw, `python3 tools/outskirts.py again rome`, `_b.gd -- around rome` (with `_c.gd` beside it), `_q.gd` (Rome only), then the tiles. The centre and the ways of people and cars stay as they are. In Paris, Cairo and Kyoto the tiles of the centre in town.scn have been corrected by hand where surfaces lay in each other (the static*.res have not): keep those tiles and take over only the ones of the ground around (`tg*`), then look with tools/flicker.gd and flicker.py.
 
@@ -79,6 +86,12 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - While the camera stands still, houses and streets are one picture with depth (scripts/plate.gd). Whatever stands still in a city needs `Plate.still(node)`, and `sunlight.stale = true` when it changes. Swaying or rippling triangles (UV.x not 0) are cut out for it by tools/live_parts.gd; the deployment runs that, and without it the game does it by itself, only slower.
 
 ## Ground, outer houses
+- The street plans of Rome, Paris, Cairo and Kyoto follow the real map (data/roads.json, © OpenStreetMap contributors, ODbL), much simplified: a model, at most about 15 % wider than before. `plan()` gives junctions, streets with a rank, `curve` for bends and `blocks` for closed rows of houses (blocks.js, `inRow` in houses.js). Keep the credit in the settings.
+- Ground and houses are one: tools/town_ground.py makes ONE closed area, so nothing lies on top of anything else, no corner is hard and no gap is left between streets. It is cut into four-sided facets, water into triangles. Material 21 (`FACETS`) takes the picture of tools/floor.py: soft shade at the foot of walls, worn paths, dirt at the kerb.
+- Heights, so that nothing flickers: carriageway .124, gutter .130, kerb .13, pavement and squares .10, courtyards and lawns .055, paths .052, plinth of a house .16, belt around the town 0, open country -.12. Two surfaces that overlap are at least .015 apart. `flicker.*` finds what is not.
+- Hills: `hills` in the plan becomes data/<city>_hills.bin; the ground shader and `Ground` (scripts/ground.gd) lift everything, still or moving. Bad Gastein has its `Relief` instead (below). Tools see the flat city.
+- Gaps: tools/pockets.py looks for empty spots inside and around the town and fills them with small gardens, benches, wells, stacks and the like, in the look of the city. It leaves free every way people take, every waiting line, café and stop, and the full width of narrow passages. What it puts down is never on a walking cell that something needs.
+- One scale for the whole world: `Glide.SCALE` (people, cars, trains, the car park), `Glide.BODY` (people), `Roads.SIZE` (signs, lights). Anything new that rides, walks or stands in the street takes it from there.
 - Downtown is paved from wall to wall (`paved` in world.js) except in Bad Gastein; trees stand in small round lawns, the park has a lawn of its own. Loose grass between the streets looked like a mistake.
 - Paris is built from connected blocks as well (`PARIS_BLOCKS` in paris.js, the zinc roofs are in blocks.js).
 - Lamps keep 3 m from traffic lights and never stand in the river. The quays go on from the edge of town to the avenue (tools/outskirts.py), otherwise the rough banks of the open country show.
@@ -115,7 +128,7 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 
 ## Junctions, bus service and traffic lights
 - Name: the game is called Idle World. `project.godot` keeps the save folder of the first name (Idle Roma) on purpose; changing it loses everybody's progress.
-- Junctions have no discs. The street ribbons run into each other, and `corners()` in `world.js` closes the gap where two streets meet at a wide angle.
+- Junctions have no discs: tools/town_ground.py joins the streets as areas and rounds every corner.
 - `tools/web/js/stops.js` places bus stops (one per sight, station and airport) and light posts before the houses, so they keep clear of exits, garages and crossings. On bridges posts stand on the parapet: on the pavement they would cut the walking map in two.
 - `export.js` writes `bus` (shortest round through all stops) and `signals` (which streets are green together) into `data/<city>.json`.
 - `scripts/buses.gd` knows the stops and passengers, `scripts/signals.gd` the phases; `traffic.gd` and `people.gd` ask them. Both are ordinary city projects (`bus`, `signals`) without levels.

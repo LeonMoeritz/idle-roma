@@ -43,7 +43,8 @@ func _settings_game() -> Control:
 		group(Game.t("Progress"), [link(Game.t("Show the tutorial again"), func():
 			ui.sound("tap")
 			Game.w.tutorial = 0
-			ui.close()), last])])
+			ui.close()), last]),
+		group(Game.t("Maps"), [paragraph(Game.t("The streets follow the real cities, much simplified. Map data: © OpenStreetMap contributors (ODbL)."))])])
 
 ## How large text and buttons are: on a computer only, a phone knows the size of its screen.
 func _size() -> Control:

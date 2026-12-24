@@ -144,7 +144,7 @@ function kyotoPlan() {
   const river = { x: 18, amp: 12, freq: 0.02, phase: 88.5, half: 4.2, level: -1.5 }, { bridges, end } = riverPoints(river, [-30, 6, 33]), P = { x: 54, z: 5, r: 7.5 }, G = (d) => ringPoint(d, 88, 78);
   const X = (z) => river.x + river.amp * Math.sin(river.freq * (z + river.phase)), L = (z) => river.amp * river.freq * Math.cos(river.freq * (z + river.phase)), quay = (z, side) => [X(z) + side * (river.half + 4.15 * Math.hypot(1, L(z))), z], E = (z) => quay(z, 1), W = (z) => quay(z, -1);
   return {
-    map: { x: 0, z: 0, a: 88, b: 78, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[18, 10.1, 0.1], [-14, 13.1, 0.08]], park: [6.5, -12.5], hills: KYOTO_HILLS, balloons: [[70, 26, 20], [-60, 24, 8], [2, 24, -58]],
+    map: { x: 0, z: 0, a: 88, b: 78, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[19.5, 6.6, 0.12], [-12, 11, 0.09]], park: [6.5, -12.5], hills: KYOTO_HILLS, balloons: [[70, 26, 20], [-60, 24, 8], [2, 24, -58]],
     nodes: {
       gateN: [-9, -78], gateQn: [W(-77)[0], -77], gateQe: [E(-77)[0], -77], gateNE: G(-40), gateE: G(2), gateSE: G(66), gateQs: [E(77)[0], 77], gateS: [W(77)[0], 77], gateSW: G(152), gateW: G(178), gateNW: G(-141),
       gE: ringAt(P, -6), gN: ringAt(P, -88), gW: ringAt(P, 180), gS: ringAt(P, 88),

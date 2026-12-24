@@ -159,6 +159,18 @@ def raster(tris, K=5, size=260):
     for t in tris: ink.polygon([((p[0] + size / 2) * K, (p[2] + size / 2) * K) for p in t], fill=255, outline=255)
     return np.asarray(img) > 0
 
+def single(t, house):
+    """Out of a heap of things that touch each other: the ones that stand in a house, with all that hangs on them"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    n = len(t); ids = np.unique(np.round(t[:, :, :3].reshape(-1, 3) * 100).astype(int), axis=0, return_inverse=True)[1].reshape(-1)
+    of = connected_components(coo_matrix((np.ones(n * 3), (np.repeat(np.arange(n), 3), n + ids)), shape=(n + ids.max() + 1,) * 2), directed=False)[1][:n]
+    parts = [np.where(of == k)[0] for k in np.unique(of)]; q = [t[k][:, :, :3].reshape(-1, 3) for k in parts]; lo = np.array([v.min(0) for v in q]); hi = np.array([v.max(0) for v in q])
+    for i, k in enumerate(parts):
+        if (hi - lo)[i, [0, 2]].max() > 5 or hi[i, 1] < 0.3 or (raster(t[k]) & house).sum() <= 4: continue
+        mid = (lo[i] + hi[i]) / 2          # its trunk reaches the ground; what is above that trunk belongs to it
+        yield np.concatenate([parts[j] for j in range(len(parts)) if (hi - lo)[j, [0, 2]].max() < 5 and (lo[j, [0, 2]] < mid[[0, 2]] + .5).all() and (hi[j, [0, 2]] > mid[[0, 2]] - .5).all()])
+
 def room(city):
     """The trees, beds and market stalls were planted before the houses: whatever a house stands in goes, as a whole"""
     of = {f: (i, v) for f, i, v in homes(city)}
@@ -171,8 +183,11 @@ def room(city):
         out = []
         for p in pieces(w):
             t = w[p]; size = np.ptp(t[:, :, [0, 2]].reshape(-1, 2), 0).max()
-            if size < 9 and t[:, :, 1].max() > 0.3 and (raster(t[t[:, :, 1].max(1) > 0.3]) & house).sum() > 6: out.append(p)
-        if out: v[np.concatenate(out)] = v[np.concatenate(out)][:, :1]; q.tofile(f); n += len(out)
+            tall = t[:, :, 1].max(1) > 0.3
+            if not tall.any() or (raster(t[tall]) & house).sum() <= 4: continue
+            if size < 9: out.append(p)
+            else: out += [p[k] for k in single(t, house)]     # trees that touch each other: only the one in the house
+        if out: out = [np.unique(np.concatenate(out))]; v[out[0]] = v[out[0]][:, :1]; q.tofile(f); n += len(out)
     print(city, n, 'trees, beds and stalls make room for houses')
 
 def build(city):

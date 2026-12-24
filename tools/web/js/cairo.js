@@ -156,7 +156,7 @@ function cairoPlan() {
   const river = { x: -4, amp: 9, freq: 0.04, phase: 8, half: 7, level: -1.5 }, { bridges, end } = riverPoints(river, [-34, 2, 42]), P = { x: 27, z: 0, r: 7.5 }, G = (d) => ringPoint(d, 88, 76);
   const X = (z) => river.x + river.amp * Math.sin(river.freq * (z + river.phase)), L = (z) => river.amp * river.freq * Math.cos(river.freq * (z + river.phase)), quay = (z, side) => [X(z) + side * (river.half + 4.15 * Math.hypot(1, L(z))), z], E = (z) => quay(z, 1), W = (z) => quay(z, -1);
   return {
-    map: { x: 0, z: 0, a: 88, b: 76, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[24, 9.4, 0.1], [-16, 22, 0.06]], park: [62, 5], hills: CAIRO_HILLS, balloons: [[-58, 25, 34], [-20, 27, 4], [44, 25, -56]],
+    map: { x: 0, z: 0, a: 88, b: 76, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[24, 9.4, 0.1], [-16.5, 9.8, 0.09]], park: [62, 5], hills: CAIRO_HILLS, balloons: [[-58, 25, 34], [-20, 27, 4], [44, 25, -56]],
     nodes: {
       gateQn: [W(-75)[0], -75], gateNr: [E(-75)[0], -75], gateN: G(-66), gateNE: G(-44), gateE: G(-4), gateSE: G(37), gateS: G(70), gateSr: [E(75)[0], 75], gateSW: G(155), gateW: G(192),
       tE: ringAt(P, -22), tN: ringAt(P, -82), tW: ringAt(P, 178), tS: ringAt(P, 96),

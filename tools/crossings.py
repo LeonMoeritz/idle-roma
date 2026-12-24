@@ -14,6 +14,7 @@ The rules, after the German guidelines for crossings (R-FGUe 2001) and town stre
     Without these few the ways in Paris were 240 instead of 135 metres long, and only half as many people got to see a sight
 """
 import json, sys, os
+import shapely
 import numpy as np
 from scipy.ndimage import label
 from scipy.spatial import cKDTree
@@ -301,6 +302,9 @@ for i, q in enumerate(fresh):
             hit = np.flatnonzero(cKDTree(fine[i]).query(fine[int(o)])[0] < 1.4); d = (hit[-1] + 1) * .25 if len(hit) else 0
         q['past'].append(round(float(d), 2))
 def free(v): return all(pave(v + np.array(o)) for o in ((0, 0), (S, 0), (-S, 0), (0, S), (0, -S)))
+_walls = f'{ROOT}/../tools/raw/{city}/shapes.json'          # from tools/town_ground.py: a light is half a metre wide, so it keeps that far from a house if it can
+_walls = shapely.from_wkt(json.load(open(_walls))['built']) if os.path.exists(_walls) else None
+def clear_of_walls(v, r=.5): return _walls is None or _walls.distance(shapely.Point(*v)) > r
 signals = json.loads(json.dumps(D['signals'])); homeless = []
 by_arm = {(c['node'], c['arm']): c for c in chosen if c['node']}
 for j in signals:
@@ -310,10 +314,10 @@ for j in signals:
         if not c or not q: continue
         p = P(q); e = at(p, nearest(p, c['at']) - STOP); t = c['along'] if (c['along'] @ (p[-1] - p[-2])) > 0 else -c['along']
         right = np.array([-t[1], t[0]]); a['was'] = a['post']; a['post'] = None
-        for back in (.1, .4, .8, 1.3, -.2):
+        for back, r in [(b, .5) for b in (.1, .4, .8, 1.3, -.2)] + [(b, 0) for b in (.1, .4, .8, 1.3, -.2)]:
             for side in np.arange(1.2, 3.4, .1):
                 v = e - t * back + right * side
-                if free(v):
+                if free(v) and (not r or clear_of_walls(v, r)):
                     a['post'] = [round(float(v[0]), 3), round(float(v[1]), 3), round(float(np.arctan2(-t[0], -t[1])), 3)]; break
             if a['post']: break
         for over in (.35, .6, .9, 1.2):      # the pole across the street, beside the crossing, not on it
