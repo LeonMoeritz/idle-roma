@@ -4,12 +4,12 @@ class_name Loading extends CanvasLayer
 ## It belongs to Game, not to the scene, so it stays up while the scene is built again. main.gd reports how far it is.
 ## The page of the web version (web/shell.html) looks the same, so download and start feel like one.
 
-const SKY := [Color("#2f86de"), Color("#8fd3f7"), Color("#fff1cc")]      # above, at SKY_MID, and where the world begins
-const SKY_MID := 0.5
-const NAVY := Color("#173a6b")
-const SHADE := Color("#0c3524")
+const SKY := [Color("#a3bac4"), Color("#d6deda"), Color("#e9e6da")]      # above, at SKY_MID, and where the world begins: that of the haze in the picture
+const SKY_MID := 0.4
+const INK := Color("#2f4147")            # the words on the pale sky
+const PAPER := Color("#f7f2e6")          # the words and the bar on what is dark
+const SHADE := Color("#1d2a26")
 const ART := Vector2(1600, 780)          # the picture
-const GOLD := Color("#ffc629")
 signal parted                  # the clouds open: the city comes into sight
 
 const SHORTEST := 900          # milliseconds; less would only be a flash
@@ -22,10 +22,11 @@ const TIPS := ["Every star a sight earns brings more tourists to town.", "Tap a 
 static var page := true        # the web page still shows its own loading screen
 static var first := true       # nothing has been loaded yet since the game was opened
 
-const PLANE := preload("res://icons/plane.svg")
+const PLANE := [[24, 2], [27, 5], [28, 12], [28, 18], [44, 29], [44, 34], [28, 29], [28, 38], [34, 43], [34, 46], [24, 43], [14, 46], [14, 43], [20, 38], [20, 29], [4, 34], [4, 29], [20, 18], [20, 12], [21, 5]]      # seen from above
 var head: Font = preload("res://fonts/LilitaOne-Regular.ttf")
 var veil := ColorRect.new()
-var rays := Control.new()
+var sky := Control.new()
+var ink := INK                 # of the words above the world
 var skies: Skies               # on the way to a city, else null
 var art := TextureRect.new()
 var logo: BoxContainer          # the name of the game
@@ -71,12 +72,13 @@ func _build(c: String) -> void:
 	add_child(veil)
 	if c:
 		skies = Skies.new(c)
+		if skies.night: ink = PAPER
 		veil.add_child(skies)
 	else:
-		rays.set_anchors_preset(Control.PRESET_FULL_RECT)
-		rays.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		rays.draw.connect(_draw_sky)
-		veil.add_child(rays)
+		sky.set_anchors_preset(Control.PRESET_FULL_RECT)
+		sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sky.draw.connect(_draw_sky)
+		veil.add_child(sky)
 		art.texture = load("res://textures/title.webp")
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -85,37 +87,28 @@ func _build(c: String) -> void:
 		var dark := Control.new()       # so the words at the bottom can be read
 		dark.set_anchors_preset(Control.PRESET_FULL_RECT)
 		dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		dark.draw.connect(func(): _fade(dark, dark.size.y * 0.7, dark.size.y, Color(SHADE, 0), Color(SHADE, 0.8)))
+		dark.draw.connect(func(): _fade(dark, dark.size.y * 0.66, dark.size.y, Color(SHADE, 0), Color(SHADE, 0.72)))
 		veil.add_child(dark)
 	var title: Control
-	if c: title = _label(Texts.city_name(c), 64, Color.WHITE, head)
+	if c: title = _label(Texts.city_name(c), 60, ink, head)
 	else:
-		logo = make_logo()
+		logo = make_logo(INK)
 		title = logo
-	note = _label("", 17, Color.WHITE, head)
+	note = _label("", 17, ink, head)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	under = _label(Texts.city_tagline(c) if c else Game.t("Restore the famous sights of the world"), 18, Color.WHITE)
+	under = _label(Texts.city_tagline(c) if c else Game.t("Restore the famous sights of the world"), 17, Color(ink, 0.85))
 	under.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if c:
-		for l: Label in [title, under, note]:
-			l.add_theme_color_override("font_color", Color.WHITE)
-			l.add_theme_color_override("font_outline_color", Color(skies.above.darkened(0.35), 0.55))
-			l.add_theme_constant_override("outline_size", 14 if l == title else 7)
-	else:
-		for l: Label in [under, note]: _edge(l, NAVY, 7)
 	column.alignment = BoxContainer.ALIGNMENT_CENTER if c else BoxContainer.ALIGNMENT_BEGIN
 	column.add_theme_constant_override("separation", 4)
 	for n in [title, under, note]: column.add_child(n)
 	veil.add_child(column)
-	bar.custom_minimum_size.y = 18 if c else 22
+	bar.custom_minimum_size.y = 18 if c else 6
 	bar.draw.connect(_draw_way if c else _draw_bar)
-	var tip := _label(Game.t(TIPS.pick_random()), 15, Color.WHITE)
-	if c: tip.add_theme_color_override("font_color", UiKit.INK)
-	else: _edge(tip, SHADE, 6)
+	var tip := _label(Game.t(TIPS.pick_random()), 15, INK if c else PAPER)
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	tip.custom_minimum_size.y = 44
-	foot.add_theme_constant_override("separation", 12)
+	foot.add_theme_constant_override("separation", 12 if c else 16)
 	for n in [bar, tip]: foot.add_child(n)
 	veil.add_child(foot)
 	veil.resized.connect(_layout)
@@ -129,34 +122,23 @@ func _label(t: String, size: int, color: Color, font: Font = null) -> Label:
 	if font: l.add_theme_font_override("font", font)
 	return l
 
-func _edge(l: Label, color: Color, size: int) -> void:
-	l.add_theme_color_override("font_outline_color", color)
-	l.add_theme_constant_override("outline_size", size)
-
-## The name of the game, also for the title screen. fit_logo() gives it its size.
-static func make_logo() -> BoxContainer:
+## The name of the game, also for the title screen (there it stands on a dark sky). fit_logo() gives it its size.
+static func make_logo(color := PAPER) -> BoxContainer:
 	var b := BoxContainer.new()
 	b.alignment = BoxContainer.ALIGNMENT_CENTER
-	for q in [["Tourist", Color.WHITE], ["Tycoon", GOLD]]:
-		var l := UiKit.label(q[0], 48, q[1], UiKit.HEAD)
+	for word in ["Tourist", "Tycoon"]:
+		var l := UiKit.label(word, 48, color, UiKit.HEAD)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.add_theme_color_override("font_outline_color", NAVY)
-		l.add_theme_color_override("font_shadow_color", Color(NAVY, 0.45))
-		l.add_theme_constant_override("shadow_offset_x", 0)
 		b.add_child(l)
 	return b
 
 ## On a tall screen one word above the other, else side by side, `gap` letters apart. Returns the size of the letters.
 static func fit_logo(b: BoxContainer, s: Vector2, gap := 0.25) -> float:
 	var tall := s.y >= s.x
-	var size := clampf(s.x * 0.2, 48, 110) if tall else clampf(minf(s.x * 0.09, s.y * 0.15), 40, 110)
+	var size := clampf(s.x * 0.18, 44, 100) if tall else clampf(minf(s.x * 0.08, s.y * 0.13), 38, 96)
 	b.vertical = tall
 	b.add_theme_constant_override("separation", roundi(size * (-0.24 if tall else gap)))
-	for l: Label in b.get_children():
-		l.add_theme_font_size_override("font_size", roundi(size))
-		l.add_theme_constant_override("outline_size", roundi(size * 0.26))
-		l.add_theme_constant_override("shadow_outline_size", roundi(size * 0.26))
-		l.add_theme_constant_override("shadow_offset_y", roundi(size * 0.07))
+	for l: Label in b.get_children(): l.add_theme_font_size_override("font_size", roundi(size))
 	return size
 
 func _layout() -> void:
@@ -179,24 +161,15 @@ func _layout() -> void:
 func _fade(on: Control, y0: float, y1: float, above: Color, below: Color) -> void:
 	on.draw_polygon(PackedVector2Array([Vector2(0, y0), Vector2(on.size.x, y0), Vector2(on.size.x, y1), Vector2(0, y1)]), PackedColorArray([above, above, below, below]))
 
-## The sky, and rays of the sun that turn slowly behind the world.
 func _draw_sky() -> void:
 	var s := veil.size
-	_fade(rays, 0, s.y * SKY_MID, SKY[0], SKY[1])
-	_fade(rays, s.y * SKY_MID, s.y, SKY[1], SKY[2])
-	var mid := Vector2(s.x / 2, art.position.y + art.size.y * 0.55)
-	var far := s.length()
-	var none := Color(1, 1, 1, 0)
-	for i in 12:
-		var a := TAU * i / 12 + (Time.get_ticks_msec() - since) * 0.00006
-		rays.draw_polygon(PackedVector2Array([mid, mid + Vector2.from_angle(a) * far, mid + Vector2.from_angle(a + TAU / 24) * far]), PackedColorArray([Color(1, 1, 1, 0.32), none, none]))
+	_fade(sky, 0, s.y * SKY_MID, SKY[0], SKY[1])
+	_fade(sky, s.y * SKY_MID, s.y, SKY[1], SKY[2])
 
 func _draw_bar() -> void:
 	var s := bar.size
-	var x := lerpf(17, s.x - 17, filled)
-	_pill(Rect2(Vector2.ZERO, s), Color(SHADE, 0.75))
-	_pill(Rect2(4, 4, maxf(s.y - 8, x - 4), s.y - 8), GOLD)
-	_draw_plane(Vector2(x, s.y / 2), 17)
+	_pill(Rect2(Vector2.ZERO, s), Color(PAPER, 0.3))
+	_pill(Rect2(0, 0, maxf(s.y, s.x * filled), s.y), PAPER)
 
 ## On a journey: a dotted way with the plane on it.
 func _draw_way() -> void:
@@ -206,14 +179,12 @@ func _draw_way() -> void:
 	for i in n + 1:
 		var p := Vector2(lerpf(3, s.x - 3, float(i) / n), s.y / 2)
 		if absf(p.x - x) < 24: continue
-		bar.draw_circle(p, 3.5 if p.x < x else 2.5, UiKit.RED if p.x < x else Color(UiKit.INK, 0.3), true, -1, true)
-	_draw_plane(Vector2(x, s.y / 2), 18)
-
-func _draw_plane(at: Vector2, r: float) -> void:
-	bar.draw_circle(at, r, UiKit.RED, true, -1, true)
-	bar.draw_set_transform(at, PI / 2)
-	bar.draw_texture_rect(PLANE, Rect2(-14, -14, 28, 28), false)
-	bar.draw_set_transform(Vector2.ZERO)
+		bar.draw_circle(p, 2.5 if p.x < x else 2.0, Color(INK, 0.75 if p.x < x else 0.25), true, -1, true)
+	var plane := PackedVector2Array()
+	for q in PLANE: plane.append(Vector2(x, s.y / 2) + (Vector2(q[0], q[1]) - Vector2(24, 24)).rotated(PI / 2) * 0.62)
+	bar.draw_colored_polygon(plane, INK)
+	plane.append(plane[0])
+	bar.draw_polyline(plane, INK, 1.0, true)
 
 func _pill(r: Rect2, c: Color) -> void:
 	var box := StyleBoxFlat.new()
@@ -224,9 +195,7 @@ func _pill(r: Rect2, c: Color) -> void:
 func _process(dt: float) -> void:
 	filled = move_toward(lerpf(filled, goal, 1 - exp(-dt * 12)), goal, dt * 0.1)
 	bar.queue_redraw()
-	if not skies:
-		rays.queue_redraw()
-		return
+	if not skies: return
 	var seen := skies.words()
 	column.modulate.a = seen
 	foot.modulate.a = seen
