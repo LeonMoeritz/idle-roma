@@ -11,6 +11,7 @@ import json, math, sys, os
 import numpy as np
 from scipy import sparse
 from scipy.sparse.linalg import spsolve
+from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
 from scipy.sparse.csgraph import connected_components
 
@@ -105,6 +106,7 @@ def field(city):
     q = here['steg']; flat(q['x'], q['z'], q['ry'], -44, 18, -60, -2, SITES[city]['steg'])
     q = here['therme']; flat(q['x'], q['z'], q['ry'], -13, 13, -13, 0, SITES[city]['therme'])
     l = here['termini']['line']; flat(l['x'], 0, 0, -6, 6, l['portals'][0] - 8, l['portals'][1] + 8, SITES[city]['termini'])
+    if q := D.get('tunnel'): flat(q['x'], q['z'], math.atan2(q['dx'], q['dz']), -8, 8, -6, 12, NODES[city]['gateN'])      # where the road comes out of the mountain
     # the meadows go down to the river: no deep trench, neither in town nor down the valley (scripts/river.gd: its water)
     r = D['extras']['river']; r['fall'] = [list(q) for q in FALL[city]]; mid = lambda z: r['x'] + r['amp'] * math.sin((z + r['phase']) * r['freq'])
     for z in range(-198, 199, 2):
@@ -134,6 +136,10 @@ def field(city):
     open(f'data/{city}.json', 'w', encoding='utf-8', newline='').write(json.dumps(D, ensure_ascii=False, separators=(',', ':')))
 
 def rise(h, x, z): k, w = corners(x, z); return (h[k] * w).sum(-1)
+
+def wide_slope(h, at):
+    """How steep the hillside is around the spots [n, 2], on the average of some metres: 1 = level, 0 = a wall (the upward part of its normal)"""
+    H = gaussian_filter(h.reshape(N, N), 1.6); a, b = np.gradient(H, S); up = 1 / np.sqrt(1 + a * a + b * b); return rise(up.ravel(), at[:, 0], at[:, 1])
 
 def cut(T, h, spare, all_, always):
     """Triangles [n, 3, 12 or more] cut along the net, where the ground bends under them by more than "spare" metres, and not far out in the mountains. all_: which of them already at 4 mm, so that
@@ -202,10 +208,10 @@ class Banks:
         beach = 0.12 + 0.1 * np.sin(z * 0.31 + 2 * k); u = np.clip((t - beach) / (1 - beach), 0, 1); g = 0.09 * np.minimum(1, t / beach) + 0.91 * (0.55 * u + 0.45 * u * u * (3 - 2 * u)); return np.where(o >= a, rise(self.h, x, z), np.where(o >= b, w + (top - w) * g, w - 0.5 * np.minimum(1.1, (b - o) / 0.9)))
     def build(self, like):
         """The triangles of both banks and the boulders on them. like: a corner of the ground, for what else a corner has"""
-        q = np.random.default_rng(12); out = []; T_ = np.array([1.0, 0.86, 0.7, 0.54, 0.38, 0.23, 0.1, 0.0, -1.0]); moss = np.array([(0.42, 0.60, 0.28), (0.36, 0.54, 0.26)])
+        q = np.random.default_rng(12); out = []; T_ = np.array([1.0, 0.86, 0.7, 0.54, 0.38, 0.23, 0.1, 0.0, -1.0])
         for k in (-1, 1):
             for z0, z1 in ([(self.z[0], self.z[-1])] if k < 0 or self.mouth[0] > 1e8 else [(self.z[0], self.mouth[0]), (self.mouth[1], self.z[-1])]):
-                z = np.r_[z0, self.z[(self.z > z0 + 0.5) & (self.z < z1 - 0.5)], z1]; n = len(z); a, b = self.half + self.of(self.free, k, z), self.of(self.shore, k, z); P = np.zeros((n, len(T_), 3)); top = rise(self.h, self.mid(z) + k * a, z); w = self.water(z); slope = (top - w) / (a - b); slope = np.convolve(np.r_[slope[:1], slope, slope[-1:]], (0.25, 0.5, 0.25), 'valid'); steep = np.clip(slope - 0.75, 0, 1)
+                z = np.r_[z0, self.z[(self.z > z0 + 0.5) & (self.z < z1 - 0.5)], z1]; n = len(z); a, b = self.half + self.of(self.free, k, z), self.of(self.shore, k, z); P = np.zeros((n, len(T_), 3)); top = rise(self.h, self.mid(z) + k * a, z); w = self.water(z); slope = (top - w) / (a - b); slope = np.convolve(np.r_[slope[:1], slope, slope[-1:]], (0.25, 0.5, 0.25), 'valid'); steep = np.clip(slope - 0.75, 0, 1); calm_ = np.pad(slope, 4, 'edge'); calm_ = np.convolve(calm_, np.bartlett(11)[1:-1] / 5, 'valid')
                 end = np.clip(np.minimum(np.abs(z - self.mouth[0]), np.abs(z - self.mouth[1])) / 3, 0, 1) if k > 0 else np.ones(n); lip = 0.4 + 0.2 * np.sin(z * 2.3 + k); foot = lip + 1 + 0.45 * np.sin(z * 0.55 + k * 2) + 0.25 * np.sin(z * 1.7 + k)
                 for i, t in enumerate(T_):
                     mid_ = 0 < i < len(T_) - 1; loose = mid_ * np.where(np.arange(n) % (n - 1) == 0, 0, 1) * end; o = b + (a - b) * t if t >= 0 else b - 0.95; zz = z + q.uniform(-0.4, 0.4, n) * loose; o = np.minimum(o + q.uniform(-0.16, 0.16, n) * loose, a); y = self.up(self.mid(zz) + k * o, zz, np.full(n, k))
@@ -222,10 +228,9 @@ class Banks:
                             nn /= l
                             if nn[1] < 0: nn = -nn; t = (t[0], t[2], t[1])
                             over = m[1] - float(self.water(m[2])); stone = layers(m[None], q.uniform(-0.4, 0.4))[0]; stone = stone * (0.35 if nn[1] > 0.5 else 0.7) + np.array((0.60, 0.595, 0.565)) * (0.65 if nn[1] > 0.5 else 0.3)
-                            wave = 0.5 * math.sin(m[2] * 0.55 + 2 * k) + 0.35 * math.sin(m[2] * 1.31 + 3 * T_[i]) + 0.2 * math.sin(m[2] * 2.7 + m[0]); bare = float(slope[j]) + 0.3 * wave - 0.35 * max(0.0, T_[i] - 0.75) * 4 + 0.5 * max(0.0, 0.72 - nn[1])      # whole patches are rock, never single faces
+                            wave = 0.5 * math.sin(m[2] * 0.55 + 2 * k) + 0.35 * math.sin(m[2] * 1.31 + 3 * T_[i]) + 0.2 * math.sin(m[2] * 2.7 + m[0]); bare = float(calm_[j] + calm_[j + 1]) / 2 + 0.22 * math.sin(m[2] * 0.37 + 2 * k)      # a stretch is rock or meadow from its lip down to the beach: rows of green and grey side by side looked like streaks along the river
                             if over < 0.3 + 0.16 * math.sin(m[2] * 0.9 + k) + 0.1 * wave: c = GRAVEL[q.integers(4)] * (0.72 if over < 0.06 else 0.95)
                             elif bare < 1.12: c = LAWN[(i + j) % 2]
-                            elif nn[1] > 0.8 and over > 0.8: c = moss[(i + j) % 2] * 0.6 + stone * 0.4
                             else: c = stone
                             f = np.tile(like, (3, 1)); f[:, :3] = t; f[:, 3:6] = nn; f[:, 6:9] = c; out.append(f)
         # boulders: in small groups along the edge of the water, a few on the slope, none under a bridge
@@ -334,18 +339,23 @@ def raise_(city, folder):
     y = A[:, :, 1].copy(); full = rise(h, A[:, :, 0], A[:, :, 2]); deep = np.clip((y + 0.62) / 0.3, 0, 1); bank = off(A) < r['wide'] + 9          # what lies in the river stays there: its banks become the walls of a gorge
     bridge = (off(A) < r['half'] - 0.1).all(1) & (y > -0.32).all(1); sink = np.where(bank & ~bridge[:, None], deep, 1); A[:, :, 1] = y + full * sink + fall(city, A[:, :, 2]) * (1 - sink)
     new = np.cross(A[:, 1, :3] - A[:, 0, :3], A[:, 2, :3] - A[:, 0, :3]); l = np.linalg.norm(new, axis=1, keepdims=True); new = new / np.maximum(l, 1e-9); s = np.sign((new * A[:, 0, 3:6]).sum(1)); s[s == 0] = 1; A[:, :, 3:6] = (new * s[:, None])[:, None]
-    # grass does not grow on a wall: where a slope became steep the rock shows
-    flat_ = np.abs(old[:, 1]) / np.maximum(1e-9, np.linalg.norm(old, axis=1)); c = A[:, 0, 6:9]; at_ = A[:, :, [0, 2]].mean(1); q = np.flatnonzero((flat_ > 0.97) & (np.abs(new[:, 1]) < 0.8) & (c[:, 1] > c[:, 0] * 1.05) & (c[:, 1] > c[:, 2] * 1.2) & (np.abs(at_[:, 0]) < 100)); s_ = np.clip((0.8 - np.abs(new[q, 1])) / 0.16, 0, 1)[:, None]; w_ = 0.5 + 0.5 * np.sin(A[q, :, 1].mean(1) * 1.3 + np.sin(at_[q, 0] * 0.21) + np.sin(at_[q, 1] * 0.17))[:, None]; A[q, :, 6:9] = (c[q] * (1 - s_) + (np.array(ROCK[0]) * (1 - w_) + np.array(ROCK[1]) * w_) * s_)[:, None]
+    # grass does not grow on a wall: where a slope became steep the rock shows. Where the hillside as a whole is steep, that is: single steep faces were grey splinters in the meadow
+    flat_ = np.abs(old[:, 1]) / np.maximum(1e-9, np.linalg.norm(old, axis=1)); c = A[:, 0, 6:9]; at_ = A[:, :, [0, 2]].mean(1); lean = np.maximum(wide_slope(h, at_), np.abs(new[:, 1])); q = np.flatnonzero((flat_ > 0.97) & (lean < 0.8) & (c[:, 1] > c[:, 0] * 1.05) & (c[:, 1] > c[:, 2] * 1.2) & (np.abs(at_[:, 0]) < 100)); s_ = np.clip((0.8 - lean[q]) / 0.16, 0, 1)[:, None]; w_ = 0.5 + 0.5 * np.sin(A[q, :, 1].mean(1) * 1.3 + np.sin(at_[q, 0] * 0.21) + np.sin(at_[q, 1] * 0.17))[:, None]; A[q, :, 6:9] = (c[q] * (1 - s_) + (np.array(ROCK[0]) * (1 - w_) + np.array(ROCK[1]) * w_) * s_)[:, None]
     # what is steep becomes rough: the hillsides, and the walls of the stream above the river
     trod = f'tools/raw/{city}/paths.json'; trod = cKDTree(np.array([p for q in json.load(open(trod)) for p in q])); seam = [np.fromfile(f'tools/raw/{city}/{n}.bin', '<f4')[1:].reshape(-1, 9)[:, [0, 2]] for n in ('slope_open',) if os.path.exists(f'tools/raw/{city}/{n}.bin')]; seam = cKDTree(np.concatenate(seam) if seam else np.full((1, 2), 1e6)); L_ = next((q['line'] for q in D['transit'] if q.get('line')), {'x': 1e6, 'portals': [0, 0]})
-    still = lambda P: (trod.query(P[:, [0, 2]])[0] < 2.2) | (seam.query(P[:, [0, 2]])[0] < 0.15) | (np.abs(P[:, 0] - L_['x']) < 9.5) & (P[:, 2] > L_['portals'][0] - 4) & (P[:, 2] < L_['portals'][1] + 4)
+    B_ = D.get('tunnel', {'x': 1e6, 'z': 0, 'dx': 1, 'dz': 0}); bore = lambda P: ((P[:, 0] - B_['x']) * B_['dx'] + (P[:, 2] - B_['z']) * B_['dz'], np.abs((P[:, 2] - B_['z']) * B_['dx'] - (P[:, 0] - B_['x']) * B_['dz']))
+    still = lambda P: (lambda q: (np.abs(q[0]) < 4) & (q[1] < 9.5))(bore(P)) | (trod.query(P[:, [0, 2]])[0] < 2.2) | (seam.query(P[:, [0, 2]])[0] < 0.15) | (np.abs(P[:, 0] - L_['x']) < 9.5) & (P[:, 2] > L_['portals'][0] - 4) & (P[:, 2] < L_['portals'][1] + 4)
     n_ = A[:, 0, 3:6]; mid = A[:, :, :3].mean(1); ground_ = names.index('around_ground'); green_ = A[:, 0, 7] > A[:, 0, 6] * 1.05; grey_ = np.ptp(A[:, 0, 6:9], axis=1) < 0.09
-    hill = (a_ == ground_) & (np.abs(n_[:, 1]) < 0.7) & (green_ | grey_) & (np.abs(mid[:, 0]) < 190) & (np.abs(mid[:, 2]) < 190) & (trod.query(mid[:, [0, 2]])[0] > 2.2) & (mid[:, 1] > 1); done = [A[~hill]]; keep_ = [a_[~hill]]
+    hill = (a_ == ground_) & (np.abs(n_[:, 1]) < 0.7) & (green_ | grey_) & (np.abs(mid[:, 0]) < 190) & (np.abs(mid[:, 2]) < 190) & (trod.query(mid[:, [0, 2]])[0] > 2.2) & (mid[:, 1] > 1) & (y.max(1) > 1.6); done = [A[~hill]]; keep_ = [a_[~hill]]
     walls_ = (a_ != ground_) & (y.min(1) < -1.1) & (y.max(1) > -0.36) & (np.ptp(A[:, :, 1], axis=1) > 2) & (np.abs(n_[:, 1]) < 0.7); done[0], keep_[0] = A[~hill & ~walls_], a_[~hill & ~walls_]
     for mask, much in ((hill, 0.55), (walls_, 0.34)):
         for i in np.unique(a_[mask]):
             T_ = rough(A[mask & (a_ == i)], still if much > 0.5 else lambda P: np.zeros(len(P), bool), much); nn = np.cross(T_[:, 1, :3] - T_[:, 0, :3], T_[:, 2, :3] - T_[:, 0, :3]); nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9); g_ = np.sign((nn * T_[:, 0, 3:6]).sum(1)); g_[g_ == 0] = 1; nn *= g_[:, None]; T_[:, :, 3:6] = nn[:, None]
             c = T_[:, 0, 6:9]; m_ = T_[:, :, :3].mean(1); bare = np.where(c[:, 1] > c[:, 0] * 1.05, np.clip((0.68 - np.abs(nn[:, 1])) / 0.16, 0, 1), 1)[:, None]; stone = layers(m_, np.random.default_rng(3).uniform(-0.45, 0.45, len(m_)))
+            if much > 0.5 and len(T_) > 20:      # rock or meadow is decided together with the faces around: a single steep one was a grey splinter in the grass
+                size_ = np.linalg.norm(np.cross(T_[:, 1, :3] - T_[:, 0, :3], T_[:, 2, :3] - T_[:, 0, :3]), axis=1); by = cKDTree(m_).query(m_, 16)[1]; w = size_[by]; bare = np.clip(((bare[:, 0][by] * w).sum(1) / w.sum(1) - 0.35) / 0.3, 0, 1)[:, None]
+                lush = c[:, 1] > c[:, 0] * 1.05
+                if lush.any(): c = np.where(lush[:, None], c, c[lush][cKDTree(m_[lush]).query(m_)[1]])      # the green of its nearest neighbour
             T_[:, :, 6:9] = (c * (1 - bare) + stone * bare)[:, None]; done.append(T_); keep_.append(np.full(len(T_), i))
     # stones that have come down lie at the foot of the rock beside the stream
     like = A[a_ == ground_][0, 0, :14]; q = np.random.default_rng(21); wall = A[walls_]; heap = []
