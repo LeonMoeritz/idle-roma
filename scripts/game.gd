@@ -23,6 +23,8 @@ signal hearts_left(t, n: int)       # this Tourism.Tourist sets off home happy
 signal policy_changed(id: String)
 signal splurged(t, coins: float)      # this Tourism.Tourist is a special guest and has paid at a sight
 signal decorated(id: String)      # a decoration was bought, put up or put away, see game/gems.gd
+signal wish_made(wish: Dictionary)         # a special guest would like something, see game/concierge.gd
+signal wish_granted(wish: Dictionary, thanks: String)
 signal hotel_built                 # the hotel has opened or won a star, see game/hotel.gd
 signal slept(coins: float)         # a guest has paid for a night there
 signal service_built               # the city service has opened or got better, see game/city_service.gd
@@ -219,6 +221,7 @@ func enter(c: String, travelling := false) -> void:
 	s.stats = Tourism.fresh_stats().merged(s.stats, true)
 	tourism.begin()
 	CityService.begin()
+	Concierge.begin()
 	away = 0
 	_welcome_back(travelling)
 	entered.emit(c)
@@ -305,6 +308,7 @@ func tick(dt: float) -> void:
 	w.seen = true
 	tourism.tick(dt)
 	CityService.tick(dt)
+	Concierge.tick(dt)
 	if w.festa > 0:
 		w.festa = maxf(0, w.festa - dt)
 		if w.festa == 0: festa_ended.emit()

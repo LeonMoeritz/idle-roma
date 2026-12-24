@@ -77,6 +77,9 @@ class Tourist:
 	var patience := 60.0
 	var budget := 1.0
 	var guest := ""                 # a special one: which kind, see SpecialGuests.KINDS
+	var asked := false              # has had a wish, see Concierge
+	var invited := ""               # the sight the concierge sends them to next, past the line if there is a way
+	var booked := false             # the concierge has kept a bed for them
 	var born := 0.0
 	var came := 0.0                 # when they went into the sight they are in; 0 = before the game began
 	var spent := 0.0
@@ -663,12 +666,12 @@ func _park(t: Tourist) -> String:
 func hotel() -> String: return Hotel.id()
 func beds() -> int: return Hotel.beds()
 ## So many of them have a room for tonight.
-func sleepers() -> int: return all.reduce(func(n, t): return n + (1 if t.room else 0), 0)
+func sleepers() -> int: return all.reduce(func(n, t): return n + (1 if t.room or t.booked else 0), 0)
 
 ## The day is over: to a room, if there is one left, or home.
 func _evening(t: Tourist, many: int) -> String:
 	if t.room: return "h:" + hotel()
-	if t.nights or t.stay + t.began > 24 or sleepers() + many > beds() or randf() > 0.7: return ""
+	if t.nights or not t.booked and (t.stay + t.began > 24 or sleepers() + many > beds() or randf() > 0.7): return ""
 	var longer := maxf(0.0, 19.5 + randf() * 2.5 - Game.hour())       # nobody has to go home now: they have the evening as well
 	for m: Tourist in t.group.members if t.group else [t]:
 		m.room = true
@@ -678,6 +681,7 @@ func _evening(t: Tourist, many: int) -> String:
 
 func _sleep(t: Tourist) -> void:
 	t.state = "sleep"
+	t.booked = false
 	t.nights += 1
 	if t.group: t.up = 7.0 + t.group.dice(-1) * 2.5
 	var c := Hotel.price() * t.budget
@@ -746,6 +750,7 @@ func _pick(t: Tourist) -> String:
 	var best := ""
 	var left := time_left(t)
 	if left < LAST: return _evening(t, many)
+	if t.invited and Game.is_open(t.invited) and t.invited not in t.done: return t.invited
 	if t.parks > 0 and not t.done.is_empty() and not _in_park(t) and left > _park_hours() + 1 and (t.done.size() >= t.wants or randf() < 0.55): best = _park(t)
 	if best != "": return best
 	if t.done.size() >= t.wants and left < INF and left > sight_hours() * 1.2: t.wants += 1      # still time for one more
@@ -838,14 +843,16 @@ func arrived(t: Tourist) -> void:
 	else:                                         # the others do what the first one does
 		full = not g.fits[t.step]
 		if not full: s.booked -= 1
-	if full or not Game.is_open(id):
+	var led := t.invited == id and Economy.has_fast(id)
+	if full and not led or not Game.is_open(id):
 		var st := stats()
 		if full:
 			st.skipped[id] = int(st.skipped.get(id, 0)) + 1
 			_no_room(t, id)
 		t.turned[id] = true
+		t.invited = ""
 		_next(t)
-	elif _takes_fast(t, id):
+	elif led or _takes_fast(t, id):
 		t.fast = true
 		s.fast_in = FAST_EVERY
 		_pay(t, id)
@@ -859,6 +866,7 @@ func arrived(t: Tourist) -> void:
 		s.queue.append(t)
 		if people: people.line_up(t)
 	else: _enter(t, id)
+	if t.invited == id: t.invited = ""
 
 ## This sight is too full for them.
 func _no_room(t: Tourist, id: String) -> void:
