@@ -43,6 +43,7 @@ var signals := Signals.new()
 var buses := Buses.new()
 var fx := Fx.new()
 var extras := Extras.new()
+var wildlife := Wildlife.new()      # on the mountains around a town, if it has any
 var mood := Mood.new()
 var weather := Weather.new()
 var transit := Transit.new()
@@ -115,9 +116,10 @@ func _ready() -> void:
 	pictures.main = self
 	pictures.simulation.main = self
 	await _build_town()
-	for n in [night, people, traffic, signals, fx, extras, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, plate, blend]: add_child(n)
+	for n in [night, people, traffic, signals, fx, extras, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, plate, blend]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
+	wildlife.setup()
 	mood.setup(mat)
 	await _built(0.6)
 	camera.start()
@@ -684,6 +686,7 @@ func _process(real: float) -> void:
 			people.spawn_vip()
 			vip_in = 90
 	fx.update(clock, jets, flames)
+	wildlife.update(clock)
 	extras.update(clock, dt, camera.now.dist, camera.eye.position, stage)
 	mood.update(clock, Vector3(camera.now.x, 0, camera.now.z), camera.now.dist, camera.eye.position, night.night, not globe.on)
 	weather.update(Vector3(camera.now.x, 0, camera.now.z), camera.now.dist, not globe.on)

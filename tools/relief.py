@@ -194,7 +194,7 @@ class Banks:
     STEP, ROOM = 1.3, 2.7
     def __init__(self, city, D, h):
         import shapely
-        r = self.r = D['extras']['river']; self.city, self.h, self.half = city, h, r['half']; self.z = np.linspace(-187.2, 187.2, 289); self.mouth = r.get('mouth') or [1e9, 1e9]; z = self.z
+        r = self.r = D['extras']['river']; self.city, self.h, self.half = city, h, r['half']; self.ends = (r.get('caves') or [-187.2, 187.2]); self.z = np.linspace(self.ends[0] - 1.5, self.ends[1] + 1.5, round((self.ends[1] - self.ends[0] + 3) / 1.3) + 1); self.mouth = r.get('mouth') or [1e9, 1e9]; z = self.z
         G = {k: shapely.from_wkt(v) for k, v in json.load(open(f'tools/raw/{city}/shapes.json', encoding='utf-8')).items()}; town = G['town'].buffer(-0.4)
         near = shapely.unary_union([G[k] for k in ('walk', 'tar', 'built', 'decks', 'square', 'court', 'way', 'trail')])      # also the walk along the river, or clip() cuts it away
         out = np.array([p[:2] for q in D['traffic']['paths'] for p in q['pts']]); out = cKDTree(np.concatenate([out[:-1] + (out[1:] - out[:-1]) * t for t in (0, 0.5)])); shapely.prepare(near); shapely.prepare(G['lawn']); self.free, self.shore = {}, {}; self.lawn = lambda x, z: np.where(shapely.contains(G['town'], shapely.points(x, z)), 0.05, -0.08); self.under = lambda x, z: shapely.distance(G['decks'], shapely.points(x, z)) < 1.2
@@ -250,7 +250,7 @@ class Banks:
                             f = np.tile(like, (3, 1)); f[:, :3] = t; f[:, 3:6] = nn; f[:, 6:9] = c; out.append(f)
         # boulders: in small groups along the edge of the water, a few on the slope, none under a bridge
         for k in (-1, 1):
-            for z in np.arange(-185, 185, 3.1):
+            for z in np.arange(self.ends[0] + 1, self.ends[1] - 1, 3.1):
                 if q.random() < 0.4 or self.under(self.mid(z), z) or k > 0 and self.mouth[0] - 1 < z < self.mouth[1] + 1: continue
                 for i in range(q.integers(1, 5)):
                     z_ = z + q.uniform(-1.1, 1.1); b = float(self.of(self.shore, k, z_)); a = self.half + float(self.of(self.free, k, z_)); high = q.random() < 0.22; o = b + ((a - b) * q.uniform(0.35, 0.7) if high else q.uniform(-0.45, 0.4)); R = (0.15 + 0.62 * q.random() ** 2.2) * (0.8 if high else 1)
@@ -272,7 +272,7 @@ def boulder(x, y, z, R, q, like):
 
 def clip(T, bank):
     """The flat ground without what lies on the banks: cut along their upper edge, which is straight between two of bank.z"""
-    x, z = T[:, :, 0], T[:, :, 2]; d = bank.past(x, z); q = (d.min(1) < 2.5) & (np.abs(z) < 187).any(1); keep = [T[~q]]; out = []
+    x, z = T[:, :, 0], T[:, :, 2]; d = bank.past(x, z); q = (d.min(1) < 2.5) & ((z > bank.z[0]) & (z < bank.z[-1])).any(1); keep = [T[~q]]; out = []
     for t in T[q]:
         parts = [t]; lo, hi = t[:, 2].min(), t[:, 2].max()
         def cut_(P, d):                                      # what is on the side where d > 0, and the rest
@@ -303,7 +303,13 @@ def layers(m, more=0.0):
     """The colour of rock at the spots m [n, 3]: in layers that rise and fall a little, one tone running into the next"""
     u = np.clip(1.5 + 0.95 * np.sin(m[:, 1] * 0.95 + 1.8 * np.sin(m[:, 2] * 0.13) + 1.5 * np.sin(m[:, 0] * 0.11)) + 0.4 * np.sin(m[:, 0] * 0.37 + m[:, 2] * 0.29) + more, 0, 2.999); i = u.astype(int); return TONE[i] * (1 - u % 1)[:, None] + TONE[i + 1] * (u % 1)[:, None]
 
-def rough(T, still, much=0.5, wide=2.3):
+def blocks(P, N):
+    """How a wall of rock is broken: pieces some metres wide stand out or back as a whole, and lean back to a ledge every few metres. P: its corners [n, 3], N: the way out of the wall there"""
+    W = P * (0.36, 0.24, 0.36); c = np.floor(W); near = np.stack([c + (a, b, d) for a in (-1, 0, 1) for b in (-1, 0, 1) for d in (-1, 0, 1)], 1); dice = lambda k: np.modf(np.abs(np.sin(near @ np.array((127.1, 311.7, 74.7)) + k) * 43758.5453))[0]
+    far = sum((near[:, :, k] + dice(k * 17.0) - W[:, None, k]) ** 2 for k in range(3)); piece = np.take_along_axis(dice(91.0), far.argmin(1)[:, None], 1)[:, 0]
+    step = np.modf(P[:, 1] / 3.1 + 0.35 * np.sin(P[:, 0] * 0.23) + 0.35 * np.sin(P[:, 2] * 0.19) + 50)[0]; return N * ((piece - 0.5) * 1.9 + (0.5 - step) * 0.9)[:, None]
+
+def rough(T, still, much=0.5, wide=2.3, how=None):
     """Turns even walls [n, 3, ...] into rock: cut until no edge is longer than "wide", then every corner a little out of place, the same way for all faces that meet there.
     The outline stays where it is, and so does what still(corners [n, 3]) says"""
     key = lambda P: np.round(P * 100).astype(np.int64)
@@ -315,7 +321,10 @@ def rough(T, still, much=0.5, wide=2.3):
         T = np.concatenate(out)
     P = T[:, :, :3].reshape(-1, 3); K, v = np.unique(key(P), axis=0, return_inverse=True); v = v.reshape(-1, 3); n = len(K)
     e = np.sort(np.concatenate([v[:, [0, 1]], v[:, [1, 2]], v[:, [2, 0]]]), 1); u, c = np.unique(e, axis=0, return_counts=True); fix = np.zeros(n, bool); fix[u[c == 1].ravel()] = True      # the outline
-    q = np.random.default_rng(7).uniform(-1, 1, (n, 3)) * (much, much * 0.7, much); q[fix | still(K / 100.0)] = 0; T = T.copy(); T[:, :, :3] += q[v]; return T
+    q = np.random.default_rng(7).uniform(-1, 1, (n, 3)) * (much, much * 0.7, much)
+    if how:
+        w = np.cross(T[:, 1, :3] - T[:, 0, :3], T[:, 2, :3] - T[:, 0, :3]); w *= np.where((w * T[:, 0, 3:6]).sum(1) < 0, -1, 1)[:, None]; m = np.zeros((n, 3)); np.add.at(m, v.ravel(), np.repeat(w, 3, 0)); m[:, 1] *= 0.3; q = q * 0.3 + how(K / 100.0, m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9))
+    q[fix | still(K / 100.0)] = 0; T = T.copy(); T[:, :, :3] += q[v]; return T
 
 def raise_(city, folder):
     D = load(city); h = np.fromfile(f'data/{city}_rise.bin', '<u2') / 100; r = D['extras']['river']; off = lambda p: np.abs(p[..., 0] - r['x'] - r['amp'] * np.sin((p[..., 2] + r['phase']) * r['freq']))
@@ -365,12 +374,12 @@ def raise_(city, folder):
     B_ = D.get('tunnel', {'x': 1e6, 'z': 0, 'dx': 1, 'dz': 0}); bore = lambda P: ((P[:, 0] - B_['x']) * B_['dx'] + (P[:, 2] - B_['z']) * B_['dz'], np.abs((P[:, 2] - B_['z']) * B_['dx'] - (P[:, 0] - B_['x']) * B_['dz']))
     still = lambda P: (lambda q: (np.abs(q[0]) < 4) & (q[1] < 9.5))(bore(P)) | (trod.query(P[:, [0, 2]])[0] < 2.2) | (seam.query(P[:, [0, 2]])[0] < 0.15) | (np.abs(P[:, 0] - L_['x']) < 9.5) & (P[:, 2] > L_['portals'][0] - 4) & (P[:, 2] < L_['portals'][1] + 4)
     n_ = A[:, 0, 3:6]; mid = A[:, :, :3].mean(1); ground_ = names.index('around_ground'); green_ = A[:, 0, 7] > A[:, 0, 6] * 1.05; grey_ = np.ptp(A[:, 0, 6:9], axis=1) < 0.09
-    hill = (a_ == ground_) & ~(A[:, :, 10] < 0).all(1) & (np.abs(n_[:, 1]) < 0.7) & (green_ | grey_) & (np.abs(mid[:, 0]) < 190) & (np.abs(mid[:, 2]) < 190) & (trod.query(mid[:, [0, 2]])[0] > 2.2) & (mid[:, 1] > 1) & (y.max(1) > 1.6); done = [A[~hill]]; keep_ = [a_[~hill]]
+    hill = (a_ == ground_) & ~(A[:, :, 10] < 0).all(1) & (np.abs(n_[:, 1]) < 0.7) & (green_ | grey_) & (np.abs(mid[:, 0]) < 190) & (np.abs(mid[:, 2]) < 190) & (trod.query(mid[:, [0, 2]])[0] > 2.2) & (mid[:, 1] > 1) & (y.max(1) > 1.6) & grey_ & (np.abs(n_[:, 1]) < 0.6); done = [A[~hill]]; keep_ = [a_[~hill]]
     walls_ = (a_ != ground_) & (y.min(1) < -1.1) & (y.max(1) > -0.36) & (np.ptp(A[:, :, 1], axis=1) > 2) & (np.abs(n_[:, 1]) < 0.7); old_fall = (a_ != ground_) & (A[:, :, 10] < 0).all(1) & ((np.ptp(y, axis=1) > 0.012) | (np.ptp(A[:, :, 1], axis=1) > 0.3)) & (np.abs(mid[:, 2] - r.get('mouth', [1e9])[0]) < 5)      # where the stream of the town drops the lower falls run (buildFalls() in tools/web/js/gastein.js)
     done[0], keep_[0] = A[~hill & ~walls_ & ~old_fall], a_[~hill & ~walls_ & ~old_fall]
     for mask, much in ((hill, 0.55), (walls_, 0.34)):
         for i in np.unique(a_[mask]):
-            T_ = rough(A[mask & (a_ == i)], still if much > 0.5 else lambda P: np.zeros(len(P), bool), much); nn = np.cross(T_[:, 1, :3] - T_[:, 0, :3], T_[:, 2, :3] - T_[:, 0, :3]); nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9); g_ = np.sign((nn * T_[:, 0, 3:6]).sum(1)); g_[g_ == 0] = 1; nn *= g_[:, None]; T_[:, :, 3:6] = nn[:, None]
+            T_ = rough(A[mask & (a_ == i)], still, much, 2.1, blocks) if much > 0.5 else rough(A[mask & (a_ == i)], lambda P: np.zeros(len(P), bool), much); nn = np.cross(T_[:, 1, :3] - T_[:, 0, :3], T_[:, 2, :3] - T_[:, 0, :3]); nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9); g_ = np.sign((nn * T_[:, 0, 3:6]).sum(1)); g_[g_ == 0] = 1; nn *= g_[:, None]; T_[:, :, 3:6] = nn[:, None]
             c = T_[:, 0, 6:9]; m_ = T_[:, :, :3].mean(1); bare = np.where(c[:, 1] > c[:, 0] * 1.05, np.clip((0.68 - np.abs(nn[:, 1])) / 0.16, 0, 1), 1)[:, None]; stone = layers(m_, np.random.default_rng(3).uniform(-0.45, 0.45, len(m_)))
             if much > 0.5 and len(T_) > 20:      # rock or meadow is decided together with the faces around: a single steep one was a grey splinter in the grass
                 size_ = np.linalg.norm(np.cross(T_[:, 1, :3] - T_[:, 0, :3], T_[:, 2, :3] - T_[:, 0, :3]), axis=1); by = cKDTree(m_).query(m_, 16)[1]; w = size_[by]; bare = np.clip(((bare[:, 0][by] * w).sum(1) / w.sum(1) - 0.35) / 0.3, 0, 1)[:, None]

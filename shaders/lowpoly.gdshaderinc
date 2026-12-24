@@ -592,6 +592,7 @@ void vertex() {
 	leafy = 0.0;
 	if (UV.x > 0.0 && UV.x < 0.05) {   // grass sways more
 		leafy = 1.0 + fract(sin(dot(MODEL_MATRIX[3].xz, vec2(12.9898, 78.233))) * 437.5453);
+		if (UV.x < 0.0045) leafy = UV.x < 0.003 ? 1.44 + 0.3 * (leafy - 1.0) : 1.43 + 0.56 * (leafy - 1.0);      // the woods on the mountains (tools/alps.py) have no pink blossoms; larches and birches turn golden, maples red as well
 #ifndef TREE
 		if (UV2.x > 0.0) leafy = 1.0 + UV2.x;     // the trees of the town are one model; what stands on its own goes by its place
 #endif
@@ -724,17 +725,23 @@ void vertex() {
 	int part = int(UV2.x + 0.5);
 	int does_ = int(INSTANCE_CUSTOM.w + 0.5);
 	float opens = does_ < 8 ? 0.0 : mix(float((does_ - 8) / 16), float((does_ - 8) % 16), way) / 15.0;
+	bool wild = does_ == 5 || does_ == 6;               // an animal of the mountains (scripts/wildlife.gd): 5 it grazes, 6 its head is up
 	bool bird = does_ == 1, flies = bird && pace > 2.0 && way > 0.0 && way < 1.0;
 	tint = part == 4 || part == 8 || bird && (part == 1 || part == 2) ? vec3(1.0) : INSTANCE_CUSTOM.rgb;
-	float runs = flies || way == 0.0 || way == 1.0 ? 0.0 : step(0.2, pace), top = bird ? 0.09 : 0.2;
+	float runs = flies || way == 0.0 || way == 1.0 ? 0.0 : step(0.2, pace), top = bird ? 0.09 : wild ? 0.62 : 0.2;
 	if (part == 1 || part == 2) {
-		VERTEX.z += max(0.0, top - VERTEX.y) * sin(g_time * (bird ? 22.0 : 14.0) + own * 40.0 + (part == 2 ? 3.14159 : 0.0)) * 0.8 * runs;
+		VERTEX.z += max(0.0, top - VERTEX.y) * sin(g_time * (bird ? 22.0 : wild ? 6.0 : 14.0) + own * 40.0 + (part == 2 ? 3.14159 : 0.0)) * (wild ? 0.42 : 0.8) * runs;
 		if (flies) VERTEX = vec3(0.0, top, 0.0);
 	} else if (part == 3) VERTEX.x += max(0.0, -0.2 - VERTEX.z) * sin(g_time * 11.0 + own * 40.0) * 0.8;
 	else if (part == 5) VERTEX = flies ? VERTEX + vec3(0.0, abs(VERTEX.x) * sin(g_time * 26.0 + own * 40.0) * 1.2, 0.0) : vec3(0.0, top, 0.0);
 	if (bird && !flies && part != 1 && part != 2) {      // looks for crumbs
 		float r = 0.75 * smoothstep(0.55, 0.6, fract(g_time * 0.45 + own * 9.0)) * abs(sin(g_time * 8.0 + own * 40.0)), y = VERTEX.y - top;
 		VERTEX.yz = vec2(top + y * cos(r) - VERTEX.z * sin(r), y * sin(r) + VERTEX.z * cos(r));
+	}
+	if (does_ == 5 && part == 6) {                      // down to the grass, and now and then up to look around
+		float u = fract(g_time * 0.045 + own * 9.0), r = 1.95 * smoothstep(0.0, 0.07, u) * (1.0 - smoothstep(0.72, 0.8, u)), y = VERTEX.y - 0.78, z = VERTEX.z - 0.42;
+		r += 0.05 * sin(g_time * 5.0 + own * 40.0) * step(1.5, r);
+		VERTEX.yz = vec2(0.78 + y * cos(r) - z * sin(r), 0.42 + y * sin(r) + z * cos(r));
 	}
 	float sit = does_ == 2 ? 1.0 : does_ == 3 ? way : does_ == 4 ? 1.0 - way : 0.0;
 	if (sit > 0.0 && part != 1 && part != 2) {           // it goes down on its hind legs; the head stays level
