@@ -175,7 +175,7 @@ func frame() -> void:
 	if shot.has("storm") and shot.n == 60 and not shot.has("nobolt"):
 		main.weather.lightning.held = true
 		main.weather.strike()
-	if shot.n < 90: return
+	if shot.n < int(shot.get("frames", "90")): return      # frames=12: sooner, for a computer without a graphics card
 	shot.ms = (Time.get_ticks_usec() - shot.t0) / 1000.0
 	var vp := main.get_viewport()
 	print("drawn: picture %d triangles / %d calls, shadows %d triangles / %d calls" % [vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME), vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
@@ -188,6 +188,19 @@ func frame() -> void:
 		if shot.taken < int(shot.film):
 			simulation.run(roundi(float(shot.get("gap", "0.15")) / float(shot.get("step", "0.05"))))
 			return
+	if shot.has("views"):   # views=x,z,dist,turned;x,z,...: one picture of each, <name>_0.png ..., all from one start of the game
+		var all: PackedStringArray = shot.views.split(";")
+		var k: int = shot.get("taken", -1)
+		if k >= 0: main.get_viewport().get_texture().get_image().save_png(shot.shot.replace(".png", "_%d.png" % k))
+		shot.taken = k + 1
+		if shot.taken < all.size():
+			var v := all[shot.taken].split_floats(",")
+			for i in v.size(): main.camera.aim[["x", "z", "dist", "az"][i]] = v[i]
+			for i in main.camera.now: main.camera.now[i] = main.camera.aim[i]
+			shot.n = int(shot.get("frames", "90")) - 6      # until everything is drawn at the new place
+			return
+		main.get_tree().quit()
+		return
 	main.get_viewport().get_texture().get_image().save_png(shot.shot)
 	print("frame %.2f ms, script %.2f ms, people %d, cars %d, draw calls %d, triangles %d" % [shot.ms / 60, Performance.get_monitor(Performance.TIME_PROCESS) * 1000, main.people.list.size(),
 		main.traffic.cars.filter(func(c): return not c.segs.is_empty()).size(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])

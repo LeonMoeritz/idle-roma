@@ -1,14 +1,16 @@
 /* The underground car park in the middle of each city. Like the station it opens first and then wins five stars.
    Own frame: the street lies at +z. Cars come from +x, so they go down on the right half of the ramp and up on the left. */
-const PARK = { w: 16, d: 8.8, ramp: -4.3, half: 2.6, top: 3.9, foot: -2.7, deep: 2.75, lane: 1.3, door: 4.4, run: 3.3 };
+const PARK = { w: 16, d: 8.8, ramp: -4.3, half: 2.6, top: 3.9, foot: -2.7, deep: 2.75, lane: 1.3, door: 4.4, run: 3.3 }, PARK_BELOW = { ...PARK };
+/* A city can have a building above the ground instead: `garage` in its theme says where (`at`), how large (`size`, as PARK), what it is called and how it is built. */
 
 /* Close to the middle of town, at a calm piece of street, open towards the camera. */
 function placeParking(free, markBox, veils, zebras) {
-  const mid = PIAZZA ? [PIAZZA.x, PIAZZA.z] : [MAP.x, MAP.z], list = [];
+  const own = CITY.theme.garage; Object.assign(PARK, PARK_BELOW, own ? own.size : null);
+  const mid = own ? own.at : PIAZZA ? [PIAZZA.x, PIAZZA.z] : [MAP.x, MAP.z], list = [];
   for (const e of Streets.edges) {
     if (e.outer || e.ring || e.bridge || (e.a + e.b).includes('gate')) continue; const n = e.pts.length - 1;
     for (let i = 3; i < n - 2; i++) for (const s of [1, -1]) {
-      const p = e.pts[i], o = s * (4 + PARK.d / 2), x = p[0] + p[2] * o, z = p[1] + p[3] * o, ry = Math.atan2(-p[2] * s, -p[3] * s), front = Math.sin(ry) + Math.cos(ry); if (front < 0.1 || !free(x, z, PARK.w + 0.2, PARK.d, ry) || veils(x, z, 4)) continue;
+      const p = e.pts[i], o = s * (4 + PARK.d / 2), x = p[0] + p[2] * o, z = p[1] + p[3] * o, ry = Math.atan2(-p[2] * s, -p[3] * s), front = Math.sin(ry) + Math.cos(ry); if (front < 0.1 || !free(x, z, PARK.w + 0.2, PARK.d, ry) || (!own && veils(x, z, 4))) continue;
       const at = (a, b) => [x + Math.cos(ry) * a + Math.sin(ry) * b, z - Math.sin(ry) * a + Math.cos(ry) * b], g = at(PARK.ramp, PARK.d / 2 + 3); if (zebras.some((q) => Math.hypot(q[0] - g[0], q[1] - g[1]) < 6.1)) continue;
       const near = Streets.nearest(...g), bend = Math.abs(p[2] * e.pts[i + 3][3] - p[3] * e.pts[i + 3][2]) + Math.abs(p[2] * e.pts[i - 3][3] - p[3] * e.pts[i - 3][2]); if (bend > 0.35 || near.d > 1.6) continue;
       const d = e.len * i / n + PARK.ramp * (s > 0 ? -1 : 1); if (d < streetEnd(e, 0) + 6 || d > e.len - streetEnd(e, 1) - 6) continue;
@@ -17,7 +19,7 @@ function placeParking(free, markBox, veils, zebras) {
   }
   const q = list.sort((a, b) => a.score - b.score)[0]; if (!q) { console.warn('no place for the car park'); return null; }
   markBox(q.x, q.z, PARK.w + 0.4, PARK.d + 0.4, q.ry);
-  return Object.assign(q, { id: 'parking', name: 'Underground parking', kind: 'parking', box: [0, 0, PARK.w, PARK.d], tall: [2.4, 3.2, 4.2, 4.6, 5, 5.4, 6.2], node: 'parking', glow: '#dfeaff', costs: [5e4, 8e5, 2.5e7, 1e9, 5e10, 2.5e12], text: 'Guests leave their cars below the city.', build: (k, s) => buildParking(k, s, q),
+  return Object.assign(q, { id: 'parking', name: own ? own.name : 'Underground parking', kind: 'parking', box: [0, 0, PARK.w, PARK.d], tall: own ? own.tall : [2.4, 3.2, 4.2, 4.6, 5, 5.4, 6.2], node: 'parking', glow: '#dfeaff', costs: [5e4, 8e5, 2.5e7, 1e9, 5e10, 2.5e12], text: own ? own.text : 'Guests leave their cars below the city.', build: (k, s) => (own ? own.build : buildParking)(k, s, q),
     stand: q.at(PARK.door, PARK.d / 2 + 1.05), grid: parkGrid(q) });
 }
 /* The ground between the plot and the road, in the frame of the plot. Its outer edge follows the street, also in a bend:
@@ -62,13 +64,17 @@ function signP(k, x, y, z, r, gold) {
 }
 function parkedCar(k, x, z, ry, color) { k.at(x, 0.1, z, ry, () => { k.box(0, 0.28, 0, 1.3, 0.46, 2.6, color, { taper: 0.96 }); k.box(0, 0.74, -0.12, 1.16, 0.46, 1.5, color, { taper: 0.78 }); glass(k, 0.77, -0.12, 1.19, 0.3, 1.54, 0.85); wheels(k, 0.66, 0.85, 0.28); }, 0.8); }   // 2.08 m long like the berlina on the road: 2.89 m times Glide.SCALE
 
-function buildParking(k, s, q) {
-  const { w: W, d: D, ramp: X, half: H, top, foot, deep } = PARK, L = X - H, Rr = X + H, th = CITY.theme, gold = s >= 5, floor = ['#c9c2b8', '#d8cdb9', '#e4d5b8', '#ead9b8', '#efdfbf', '#f3e4c4'][Math.max(0, s)], ao = k.ao, up = (p, c) => k.quad(p[3], p[2], p[1], p[0], c);
-  /* paving and drive up to the road, with a flat kerb stone along both sides of the drive */
+/* paving and drive up to the road, with a flat kerb stone along both sides of the drive */
+function parkDrive(k, s, q, floor) {
+  const { d: D, ramp: X, half: H, top } = PARK, L = X - H, Rr = X + H, th = CITY.theme, ao = k.ao, up = (p, c) => k.quad(p[3], p[2], p[1], p[0], c);
   const jitter = k.jitter, low = (p) => p.map(([x, y, z]) => [x, y - 0.06, z]); k.ao = false; k.jitter = 0;   // the lower copy closes hairline gaps
   for (const [list, c] of [[q.grid.walk, s < 0 ? th.pave : floor], [q.grid.drive, th.tar]]) for (const p of list) { up(p, c); up(low(p), c); } if (s >= 0) up([[L, 0.1, top], [Rr, 0.1, top], [Rr, 0.1, D / 2], [L, 0.1, D / 2]], th.tar); up([[L, 0.05, top + 0.1], [Rr, 0.05, top + 0.1], [Rr, 0.05, D / 2 + 0.25], [L, 0.05, D / 2 + 0.25]], th.tar);
   for (const [a, b] of q.grid.edges) { const w = 0.22 * a[3], e = [[a[0], a[1] + 0.03, a[2]], [a[0] + w, a[1] + 0.03, a[2]], [b[0] + w, b[1] + 0.03, b[2]], [b[0], b[1] + 0.03, b[2]]]; a[3] > 0 ? up(e, th.kerb) : up([e[1], e[0], e[3], e[2]], th.kerb); }
   k.ao = ao; k.jitter = jitter;
+}
+function buildParking(k, s, q) {
+  const { w: W, d: D, ramp: X, half: H, top, foot, deep } = PARK, L = X - H, Rr = X + H, th = CITY.theme, gold = s >= 5, floor = ['#c9c2b8', '#d8cdb9', '#e4d5b8', '#ead9b8', '#efdfbf', '#f3e4c4'][Math.max(0, s)];
+  parkDrive(k, s, q, floor);
   if (s < 0) {   // the building site: the ramp is still boarded over
     k.box(0, -0.1, 0, W, 0.2, D, '#b98a55'); k.box(X, 0.07, (top + foot) / 2, H * 2 + 0.6, 0.1, top - foot + 0.6, C.wood); for (let i = 0; i < 6; i++) k.box(X, 0.17, foot + 0.3 + i * 1.2, H * 2 + 0.4, 0.05, 0.9, i % 2 ? C.ochre : C.woodDark);
     k.rubble(3.4, -1.4, 2, 9, '#a98a66'); k.box(6.4, 0.06, 2.4, 1.9, 0.9, 1.2, C.gold); k.box(6.9, 0.96, 2.4, 0.9, 0.9, 1.1, '#3a4a66'); k.beam([5.8, 0.9, 2.4], [4.4, 2.2, 2.4], 0.22, C.gold); k.beam([4.4, 2.2, 2.4], [3.6, 0.7, 2.4], 0.18, C.gold); k.box(3.5, 0.3, 2.4, 0.5, 0.5, 0.7, C.iron);

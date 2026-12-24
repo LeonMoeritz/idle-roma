@@ -21,6 +21,7 @@ global uniform vec3 g_season;                    // how much of winter (snow), a
 uniform vec4 flood = vec4(0.0, 0.0, 0.0, 1.0);   // floodlight colour, and how high it reaches
 uniform float shade = 1.0;                        // 0 = shadows of others do not fall on it
 uniform float shine = 0.0;                        // a band of gold runs over it: the famous guest
+uniform vec4 squash = vec4(1.0, 1.0, 0.0, 0.0);   // a building that wobbles (Main.wobble): how wide, how high, and around which point of the model. Its light and its shadow stay those of the building at rest
 #include "res://shaders/ground.gdshaderinc"
 #include "res://shaders/rise.gdshaderinc"
 varying vec3 at;
@@ -137,24 +138,30 @@ float foot(vec3 wn) { return wn.y < 0.5 ? mix(0.72, 1.0, smoothstep(0.0, 0.8, ab
 // Is this grass? Flat ground of any green, and the slopes too, but not the firs: those are a deeper green. s = the colour of the model, up = how level it is
 bool turf(vec3 s, float up) { return s.g > s.r * 1.15 && s.g > s.b && (up > 0.85 || up > 0.6 && s.g < s.r * 1.64 && s.g > s.b * 1.5); }
 
-// The old streets of Bad Gastein: 1 = the carriageway, 2 = the pavement, known by their colours (GASTEIN_THEME in tools/web/js/gastein.js).
+// The streets of Bad Gastein: 1 = the carriageway, 2 = the pavement, known by their colours (GASTEIN_THEME in tools/web/js/gastein.js).
 // These are the values the finished models hold: each step of the export rounds down a little.
 float cobbled(vec3 s0) {
 	return max(step(distance(s0, vec3(0.5627, 0.5451, 0.5059)), 0.003), 2.0 * step(distance(s0, vec3(0.8353, 0.8118, 0.7412)), 0.003));
 }
-// Rows of rounded stones, each a little different, with dark joints; from afar only their tones are left.
+// The pavement: small square setts in straight rows, each a little different, with fine joints; from afar only their tone is left.
+// The carriageway: worn asphalt with a fine grain. Nothing bends here: joints in waves looked as if the street itself was wavy.
 vec3 cobbles(vec3 c, float kind, out float gap) {
-	vec2 p = at.xz + 0.16 * sin(at.zx * 1.1 + 0.5 * at.xz), size = kind > 1.5 ? vec2(0.82, 0.6) : vec2(0.56, 0.42), q = p / size;
-	float px = length(vec2(length(dFdx(at.xz)), length(dFdy(at.xz)))) / size.y;   // how much of a stone one pixel covers
+	gap = 0.0;
+	float px = length(vec2(length(dFdx(at.xz)), length(dFdy(at.xz))));   // metres one pixel covers
+	float broad = 0.5 + 0.5 * sin(at.x * 0.31 + 1.7 * sin(at.z * 0.23)) * sin(at.z * 0.37 + at.x * 0.11);
+	if (kind < 1.5) {
+		vec2 g = floor(at.xz * 9.0);
+		float grain = fract(sin(dot(g, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+		return c * mix(0.95, 1.05, broad) * (1.0 + 0.09 * grain * (1.0 - smoothstep(0.05, 0.13, px)));
+	}
+	vec2 q = at.xz / vec2(0.44, 0.33);
 	float row = floor(q.y);
-	q.x += 0.5 * mod(row, 2.0) + 0.3 * sin(row * 5.3);
+	q.x += 0.5 * mod(row, 2.0);
+	float w = px / 0.33, near = 1.0 - smoothstep(0.3, 0.8, w);
 	vec2 cell = floor(q), f = abs(fract(q) - 0.5);
 	float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-	gap = smoothstep(0.36 - 0.5 * px, 0.47 + 0.5 * px, max(f.x + 0.04, f.y) + 0.35 * max(0.0, f.x + f.y - 0.72));
-	float near = 1.0 - smoothstep(0.35, 0.9, px);
-	float broad = 0.5 + 0.5 * sin(at.x * 0.31 + 1.7 * sin(at.z * 0.23)) * sin(at.z * 0.37 + at.x * 0.11);
-	vec3 stone = c * mix(vec3(0.90, 0.92, 0.96), vec3(1.10, 1.06, 0.98), broad) * (1.0 + (h - 0.5) * (kind > 1.5 ? 0.26 : 0.5) * (0.35 + 0.65 * near));
-	return stone * mix(0.9, 1.06 - (kind > 1.5 ? 0.34 : 0.5) * gap, near);
+	gap = smoothstep(0.42 - 0.5 * w, 0.49 + 0.5 * w, max(f.x + 0.02, f.y));
+	return c * mix(0.96, 1.04, broad) * (1.0 + ((h - 0.5) * 0.13 + 0.03 - 0.2 * gap) * near);
 }
 
 float dice(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -621,8 +628,10 @@ void vertex() {
 #endif
 #elif defined(DEPTH)
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	VERTEX = vec3(squash.z, 0.0, squash.w) + (VERTEX - vec3(squash.z, 0.0, squash.w)) * squash.xyx;
 #else
 	at = (MODEL_MATRIX * vec4(UV.x > 0.0 ? rest : VERTEX, 1.0)).xyz;
+	VERTEX = vec3(squash.z, 0.0, squash.w) + (VERTEX - vec3(squash.z, 0.0, squash.w)) * squash.xyx;
 #endif
 	// up the hills with it: people stand straight, cars lean with the road
 	over_ground = at.y - rise(at.xz);

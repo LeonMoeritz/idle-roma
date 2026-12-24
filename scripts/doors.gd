@@ -7,7 +7,7 @@ const SIDE := 0.28   # in on one side of the door, out on the other
 
 ## Where the walking ways of a building start: on the forecourt in front of its door.
 static func front(d: Dictionary) -> Vector2:
-	var p := _frame(d) * Vector3(_middle(d, 6), 0, {"parking": 5.4, "plane": -7.6}.get(d.kind, 13.4 if d.has("line") else 10.8))
+	var p := _frame(d) * Vector3(_middle(d, 6), 0, {"parking": 5.4 + _step(d), "plane": -7.6}.get(d.kind, 13.4 if d.has("line") else 10.8))
 	return Vector2(p.x, p.z)
 
 ## The way in, from the forecourt to where nobody sees them any more; empty when there is no building (look 0) or no door.
@@ -19,7 +19,8 @@ static func way_in(d: Dictionary, look: int) -> PackedVector4Array:
 	match d.kind:
 		"parking":
 			# an open stair at first: they sink into the ground step by step; later a glass house over it
-			if look == 1: pts = [[4.2, 0.12], [3.45, 0.12], [1.3, -2.45]]
+			if _house(d): pts = [[4.6 + _step(d), 0.12], [3.6 + _step(d), 0.12], [1.9 + _step(d), 0.12]]
+			elif look == 1: pts = [[4.2, 0.12], [3.45, 0.12], [1.3, -2.45]]
 			else: pts = [[4.6, 0.12], [3.7, 0.24], [2.2, 0.24]]
 		"plane": pts = [[-6.3, 0.19], [-5.2, 0.19], [-3.2, 0.19]]
 		"train":
@@ -42,10 +43,14 @@ static func way_out(d: Dictionary, look: int) -> PackedVector4Array:
 	for i in out.size(): out[i] -= Vector4(across.x, 0, across.z, 0)
 	return out
 
+## A car park above the ground (GARAGE in gastein.js) has a real door, and its plot is less deep.
+static func _house(d: Dictionary) -> bool: return d.get("ramp", {}).get("house", false)
+static func _step(d: Dictionary) -> float: return (float(d.ramp.d) - 8.8) / 2 if _house(d) else 0.0
+
 static func _frame(d: Dictionary) -> Transform3D: return Transform3D(Basis(Vector3.UP, d.ry), Vector3(d.x, 0, d.z))
 
 ## The middle of the door. The chalet in Bad Gastein has it beside the middle until it is five windows wide (chalet() in gastein.js).
 static func _middle(d: Dictionary, look: int) -> float:
-	if d.kind == "parking": return 4.4
+	if d.kind == "parking": return d.get("ramp", {}).get("door", 4.4)
 	if d.has("line") and look < 5: return (5.6 + (look - 1) * 0.35) / 8.0
 	return 0.0

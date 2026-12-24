@@ -155,17 +155,20 @@ def homes(city):
         if len(h): v = np.fromfile(f[:-6] + '.bin', np.float32)[1:].reshape(-1, 3, 9); yield f[:-6] + '.bin', np.concatenate([np.arange(int(a), int(b)) for a, b in h[:, :2]]), v
 
 def apart(city):
-    """Houses that stand on their own, not in rows: where the eaves of two run into each other both become a little smaller, until they are clear. Before the ground is made."""
-    from shapely import MultiPoint, affinity
+    """Houses that stand on their own, not in rows: where the eaves of two run into each other both become a little smaller, until they are clear; so does one that stands on the pavement of a street. Before the ground is made."""
+    from shapely import LineString, MultiPoint, affinity, unary_union
+    street = unary_union([LineString([p[:2] for p in e['pts']]).buffer(1.92 + 1.1) for e in json.load(open(f'tools/raw/{city}/town.json'))['edges'] if len(e['pts']) > 1])
     of = {}; H = []
     for f in sorted(glob.glob(f'tools/raw/{city}/static*.homes')):
         of[f[:-6]] = q = np.fromfile(f[:-6] + '.bin', np.float32); v = q[1:].reshape(-1, 3, 9)
         for a, b, x, z in np.fromfile(f, np.float32).reshape(-1, 4): H.append([f[:-6], int(a), int(b), float(x), float(z), MultiPoint(v[int(a):int(b)][:, :, [0, 2]].reshape(-1, 2)).convex_hull, 1.0])
     now = lambda h: affinity.scale(h[5], h[6], h[6], origin=(h[3], h[4])).buffer(0.08)
-    for _ in range(12):
-        tight = {i for i in range(len(H)) for j in range(len(H)) if i != j and math.hypot(H[i][3] - H[j][3], H[i][4] - H[j][4]) < 14 and now(H[i]).intersects(now(H[j]))}
+    for _ in range(16):
+        tight = {i for i in range(len(H)) for j in range(len(H)) if i != j and math.hypot(H[i][3] - H[j][3], H[i][4] - H[j][4]) < 14 and now(H[i]).intersects(now(H[j]))} | {i for i in range(len(H)) if H[i][6] > 0.8 and now(H[i]).intersects(street)}
         if not tight: break
         for i in tight: H[i][6] -= 0.015
+    for h in H:
+        if (much := now(h).intersection(street).area) > 0.3: print(city, 'house on the pavement', round(h[3], 1), round(h[4], 1), round(much, 1), 'square metres')
     for name, a, b, x, z, _, k in H:
         if k < 1: v = of[name][1:].reshape(-1, 3, 9)[a:b]; v[:, :, 0] = x + (v[:, :, 0] - x) * k; v[:, :, 1] *= k; v[:, :, 2] = z + (v[:, :, 2] - z) * k
     for name, q in of.items(): q.tofile(name + '.bin')
