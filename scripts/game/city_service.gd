@@ -3,6 +3,7 @@ class_name CityService extends Object
 ## heat, Kyoto watches over fire, Bad Gastein brings people down from the mountain.
 ## The station helps all the time (guard). Now and then something happens at a sight, more often the harder the city is run,
 ## and the player chooses between hearts and good business. Whoever does not look misses that reward, never more.
+## Rome has no such calls: its workshop only makes guests spend more (care).
 ## Nothing happens without a station or while away.
 ## Saved per city: Game.s.service = level, Game.s.helped = how often the crew was out. What is going on right now is not saved.
 
@@ -18,9 +19,8 @@ const GUARD := [0.2, 0.35, 0.5]        # how much of a trouble the station takes
 const CARE := [1.04, 1.07, 1.1]        # Rome: what well-kept sights bring
 
 const ALL := {
-	"rome": {"icon": "restore", "name": "Restorers' workshop", "text": "Old stones need care. The restorers come in an Ape, with brushes and plaster.",
-		"guard": "Well-kept sights: all guests spend %d%% more.",
-		"call": "A piece of marble has come loose at %s.", "hearts": "Mend it with care", "rush": "Let the guests watch"},
+	"rome": {"icon": "restore", "name": "Restorers' workshop", "text": "Old stones need care. The restorers look after them with brushes and plaster.",
+		"guard": "Well-kept sights: all guests spend %d%% more."},
 	"paris": {"icon": "police", "name": "Police station", "text": "Pickpockets love long lines. The officers come by bicycle.",
 		"guard": "Guests feel safe: waiting in line annoys them %d%% less.",
 		"call": "A pickpocket is about at %s.", "hearts": "Bring the wallets back", "rush": "A chase as a show"},
@@ -42,6 +42,7 @@ static var rush := {}                  # {site, t = seconds left}
 
 static func info() -> Dictionary: return ALL.get(Game.city, {})
 static func exists() -> bool: return Game.data.has("service")
+static func calls() -> bool: return info().has("call")      # does its crew go out?
 static func level() -> int: return int(Game.s.get("service", 0)) if exists() else 0
 
 static func begin() -> void:
@@ -105,7 +106,7 @@ static func tick(dt: float) -> void:
 	if not rush.is_empty():
 		rush.t -= dt
 		if rush.t <= 0: rush = {}
-	if not level(): return
+	if not level() or not calls(): return
 	if job.is_empty():
 		next -= dt * lerpf(0.6, 1.4, strain())
 		if next <= 0: happen()
@@ -117,6 +118,7 @@ static func tick(dt: float) -> void:
 	elif job.t > 240.0: solve()       # the crew is stuck somewhere: they get there on foot
 
 static func happen(site := "") -> void:
+	if not calls(): return
 	var id := site if site else _where()
 	next = 10.0
 	if id == "": return
