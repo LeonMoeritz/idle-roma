@@ -179,16 +179,25 @@ def cut(T, h, spare, all_, always):
     new = np.einsum('nqc,nck->nqk', np.array(pieces), T[of]); area = np.linalg.norm(np.cross(new[:, 1, :3] - new[:, 0, :3], new[:, 2, :3] - new[:, 0, :3]), axis=1)
     return np.concatenate([left, new[area > 1e-5]])
 
+def stretches(rock, least):
+    """Runs of true and false shorter than "least" take the side of their neighbours, the shortest first"""
+    rock = rock.copy()
+    while True:
+        at = np.r_[0, np.flatnonzero(np.diff(rock.astype(int))) + 1, len(rock)]; long_ = np.diff(at); k = int(long_.argmin())
+        if len(long_) < 2 or long_[k] >= least: return rock
+        rock[at[k]:at[k + 1]] ^= True
+
 LAWN = np.array([(0.498, 0.733, 0.314), (0.486, 0.725, 0.306)]); GRAVEL = np.array([(0.72, 0.71, 0.667), (0.667, 0.655, 0.612), (0.77, 0.757, 0.71), (0.616, 0.608, 0.576)])
 class Banks:
     """The two sides of the river: a meadow that rolls over and runs down between rocks to a beach of gravel, as gently as there is room. Where a pavement, a house or a bridge comes close they
     begin at the old edge and are steeper, of rock. Every corner of them lies on one surface, up(), so that whatever grows there can be put on it as well."""
     STEP, ROOM = 1.3, 2.7
-    def __init__(self, city, D, h):
+    def __init__(self, city, D, h, trails):
+        """trails: the triangles [n, 3, 2] of the garden paths, which are nowhere but in the models: the bank keeps off them as off a pavement, or clip() cuts them away"""
         import shapely
         r = self.r = D['extras']['river']; self.city, self.h, self.half = city, h, r['half']; self.z = np.linspace(-187.2, 187.2, 289); self.mouth = r.get('mouth') or [1e9, 1e9]; z = self.z
         G = {k: shapely.from_wkt(v) for k, v in json.load(open(f'tools/raw/{city}/shapes.json', encoding='utf-8')).items()}; town = G['town'].buffer(-0.4)
-        near = shapely.unary_union([G[k] for k in ('walk', 'tar', 'built', 'decks', 'square', 'court', 'way')]); out = np.array([p[:2] for q in D['traffic']['paths'] for p in q['pts']]); out = cKDTree(np.concatenate([out[:-1] + (out[1:] - out[:-1]) * t for t in (0, 0.5)])); shapely.prepare(near); shapely.prepare(G['lawn']); self.free, self.shore = {}, {}; self.lawn = lambda x, z: np.where(shapely.contains(G['town'], shapely.points(x, z)), 0.05, -0.08); self.under = lambda x, z: shapely.distance(G['decks'], shapely.points(x, z)) < 1.2
+        near = shapely.unary_union([G[k] for k in ('walk', 'tar', 'built', 'decks', 'square', 'court', 'way')] + [shapely.Polygon(t).buffer(0.01) for t in trails]); out = np.array([p[:2] for q in D['traffic']['paths'] for p in q['pts']]); out = cKDTree(np.concatenate([out[:-1] + (out[1:] - out[:-1]) * t for t in (0, 0.5)])); shapely.prepare(near); shapely.prepare(G['lawn']); self.free, self.shore = {}, {}; self.lawn = lambda x, z: np.where(shapely.contains(G['town'], shapely.points(x, z)), 0.05, -0.08); self.under = lambda x, z: shapely.distance(G['decks'], shapely.points(x, z)) < 1.2
         for k in (-1, 1):
             O = np.arange(0.5, self.ROOM + 0.45, 0.1); X = self.mid(z)[:, None] + k * (self.half + O); Z = np.broadcast_to(z[:, None], X.shape); P = shapely.points(X, Z); inside = shapely.contains(town, P)
             ok = np.where(inside, shapely.contains(G['lawn'], P) & (shapely.distance(near, P) > 0.3), out.query(np.stack([X, Z], -1))[0] > 4.6); free = np.where(ok.all(1), len(O), np.argmin(ok, axis=1)) * 0.1 + 0.05
@@ -211,7 +220,7 @@ class Banks:
         q = np.random.default_rng(12); out = []; T_ = np.array([1.0, 0.86, 0.7, 0.54, 0.38, 0.23, 0.1, 0.0, -1.0])
         for k in (-1, 1):
             for z0, z1 in ([(self.z[0], self.z[-1])] if k < 0 or self.mouth[0] > 1e8 else [(self.z[0], self.mouth[0]), (self.mouth[1], self.z[-1])]):
-                z = np.r_[z0, self.z[(self.z > z0 + 0.5) & (self.z < z1 - 0.5)], z1]; n = len(z); a, b = self.half + self.of(self.free, k, z), self.of(self.shore, k, z); P = np.zeros((n, len(T_), 3)); top = rise(self.h, self.mid(z) + k * a, z); w = self.water(z); slope = (top - w) / (a - b); slope = np.convolve(np.r_[slope[:1], slope, slope[-1:]], (0.25, 0.5, 0.25), 'valid'); steep = np.clip(slope - 0.75, 0, 1); calm_ = np.pad(slope, 4, 'edge'); calm_ = np.convolve(calm_, np.bartlett(11)[1:-1] / 5, 'valid')
+                z = np.r_[z0, self.z[(self.z > z0 + 0.5) & (self.z < z1 - 0.5)], z1]; n = len(z); a, b = self.half + self.of(self.free, k, z), self.of(self.shore, k, z); P = np.zeros((n, len(T_), 3)); top = rise(self.h, self.mid(z) + k * a, z); w = self.water(z); slope = (top - w) / (a - b); slope = np.convolve(np.r_[slope[:1], slope, slope[-1:]], (0.25, 0.5, 0.25), 'valid'); steep = np.clip(slope - 0.75, 0, 1); calm_ = np.pad(slope, 4, 'edge'); calm_ = np.convolve(calm_, np.bartlett(11)[1:-1] / 5, 'valid'); rock_ = stretches(calm_ + 0.22 * np.sin(z * 0.37 + 2 * k) >= 1.12, 9)      # a stretch of 12 m or more is rock or meadow from its lip down to the beach: rows of green and grey side by side looked like streaks along the river
                 end = np.clip(np.minimum(np.abs(z - self.mouth[0]), np.abs(z - self.mouth[1])) / 3, 0, 1) if k > 0 else np.ones(n); lip = 0.4 + 0.2 * np.sin(z * 2.3 + k); foot = lip + 1 + 0.45 * np.sin(z * 0.55 + k * 2) + 0.25 * np.sin(z * 1.7 + k)
                 for i, t in enumerate(T_):
                     mid_ = 0 < i < len(T_) - 1; loose = mid_ * np.where(np.arange(n) % (n - 1) == 0, 0, 1) * end; o = b + (a - b) * t if t >= 0 else b - 0.95; zz = z + q.uniform(-0.4, 0.4, n) * loose; o = np.minimum(o + q.uniform(-0.16, 0.16, n) * loose, a); y = self.up(self.mid(zz) + k * o, zz, np.full(n, k))
@@ -234,9 +243,9 @@ class Banks:
                             nn /= l
                             if nn[1] < 0: nn = -nn; t = (t[0], t[2], t[1])
                             over = m[1] - float(self.water(m[2])); stone = layers(m[None], q.uniform(-0.4, 0.4))[0]; stone = stone * (0.35 if nn[1] > 0.5 else 0.7) + np.array((0.60, 0.595, 0.565)) * (0.65 if nn[1] > 0.5 else 0.3)
-                            wave = 0.5 * math.sin(m[2] * 0.55 + 2 * k) + 0.35 * math.sin(m[2] * 1.31 + 3 * T_[i]) + 0.2 * math.sin(m[2] * 2.7 + m[0]); bare = float(calm_[j] + calm_[j + 1]) / 2 + 0.22 * math.sin(m[2] * 0.37 + 2 * k)      # a stretch is rock or meadow from its lip down to the beach: rows of green and grey side by side looked like streaks along the river
+                            wave = 0.5 * math.sin(m[2] * 0.55 + 2 * k) + 0.35 * math.sin(m[2] * 1.31 + 3 * T_[i]) + 0.2 * math.sin(m[2] * 2.7 + m[0])
                             if over < 0.3 + 0.16 * math.sin(m[2] * 0.9 + k) + 0.1 * wave: c = GRAVEL[q.integers(4)] * (0.72 if over < 0.06 else 0.95)
-                            elif bare < 1.12: c = LAWN[(i + j) % 2]
+                            elif not rock_[j]: c = LAWN[(i + j) % 2]
                             else: c = stone
                             f = np.tile(like, (3, 1)); f[:, :3] = t; f[:, 3:6] = nn; f[:, 6:9] = c; out.append(f)
         # boulders: in small groups along the edge of the water, a few on the slope, none under a bridge
@@ -317,7 +326,8 @@ def raise_(city, folder):
     y, m = T[:, :, 1], T[:, :, [0, 2]].mean(1); f = np.flatnonzero((y.min(1) > 0.1373) & (y.max(1) < 0.19) & (np.ptp(y, axis=1) < 0.001)); near = lambda P, r=2: (np.hypot(m[f][:, None, 0] - P[None, :, 0], m[f][:, None, 1] - P[None, :, 1]) < r).any(1) if len(P) else np.zeros(len(f), bool)
     gone = f[near(new_) | near(old_, 2.8) & (T[f][:, 0, 8] > 0.9)]; T, whose = np.delete(T, gone, 0), np.delete(whose, gone)
     # the river as the models have it is not drawn (scripts/river.gd has a better one), and here it would lie in the banks
-    gone = (T[:, :, 1] < -0.7).all(1) & (T[:, :, 10] < 0).all(1) & (T[:, :, 11] < 0.2).all(1) & (off(T) < r['half'] + 0.15).all(1); T, whose = T[~gone], whose[~gone]; bank_ = Banks(city, D, h)
+    gone = (T[:, :, 1] < -0.7).all(1) & (T[:, :, 10] < 0).all(1) & (T[:, :, 11] < 0.2).all(1) & (off(T) < r['half'] + 0.15).all(1); T, whose = T[~gone], whose[~gone]
+    trail = (np.abs(T[:, :, 1] - 0.075) < 0.003).all(1) & (np.abs(T[:, 0, 6:9] - (0.865, 0.815, 0.67)).max(1) < 0.03) & (off(T) < r['wide'] + 9).any(1); bank_ = Banks(city, D, h, T[trail][:, :, [0, 2]])
     # what belongs together
     key = np.round(T[:, :, :3] * 50).astype(np.int64).reshape(-1, 3); _, v = np.unique(key, axis=0, return_inverse=True); v = v.reshape(-1, 3)
     _, part = connected_components(sparse.csr_matrix((np.ones(2 * len(v)), (np.r_[v[:, 0], v[:, 1]], np.r_[v[:, 1], v[:, 2]])), (v.max() + 1,) * 2), directed=False); part = part[v[:, 0]]; _, part = np.unique(part, return_inverse=True); n = part.max() + 1
@@ -341,7 +351,9 @@ def raise_(city, folder):
     middle = (lo + hi) / 2; small = lies & (long_ < 1.8) & (lo[:, 1] > -0.05) & (bank_.past(middle[:, 0], middle[:, 2]) < 0) & (off(middle) > r['half'] - 0.1); sunk = np.where(small, bank_.up(middle[:, 0], middle[:, 2]) - 0.06, 0); tiny = small[part]
     print(city, 'on the banks: small things', int(small.sum()), 'room of the banks', {k: round(float(v.mean()), 2) for k, v in bank_.free.items()}); bed = T[tiny].copy(); bed[:, :, 1] += sunk[part[tiny]][:, None]; bed_ = whose[tiny]; T, whose, part = T[~tiny], whose[~tiny], part[~tiny]
     q = lies[part]; A, a_ = T[q], whose[q]; C, c_, k_ = T[~q], whose[~q], of[part[~q]]
-    tag = np.concatenate([A, np.broadcast_to(a_[:, None, None], (len(A), 3, 1)), np.broadcast_to(part[q][:, None, None], (len(A), 3, 1))], 2); land_ = (A[:, :, 1] > -0.62).all(1) & (off(A) < r['half'] + 20).any(1); deck = (off(A) < r['half'] - 0.1).all(1); bays = (np.abs(tag[:, :, 2].mean(1) - (r['mouth'][0] + r['mouth'][1]) / 2) < (r['mouth'][1] - r['mouth'][0]) / 2 + 3) & (A[:, :, 0].mean(1) > 0)
+    tag = np.concatenate([A, np.broadcast_to(a_[:, None, None], (len(A), 3, 1)), np.broadcast_to(part[q][:, None, None], (len(A), 3, 1))], 2); land_ = ((A[:, :, 1] > -0.62).all(1) | (a_ == names.index('around_ground'))) & (off(A) < r['half'] + 20).any(1)      # the ground around dives into the river bed: all of it is cut off at the bank, or it stands out of it as dark slabs
+    deck = (off(A) < r['half'] - 0.1).all(1) & ~((A[:, 0, 7] > A[:, 0, 6] * 1.2) & (A[:, 0, 7] > A[:, 0, 8] * 1.5));      # lawn is no deck: thin splinters of it hung over the water
+    bays = (np.abs(tag[:, :, 2].mean(1) - (r['mouth'][0] + r['mouth'][1]) / 2) < (r['mouth'][1] - r['mouth'][0]) / 2 + 3) & (A[:, :, 0].mean(1) > 0)
     cross_ = bank_.under(A[:, :, 0].mean(1), A[:, :, 2].mean(1)); q = land_ & ~deck & ~cross_ & ~bays; a_ = np.concatenate([a_[~q], (part_ := clip(tag[q], bank_))[:, 0, 14].round().astype(int)]); tag = np.concatenate([tag[~q], part_]); A = np.concatenate([cut(tag[a_ == i], h, 0.05 if n == 'around_ground' else 0.006, lambda T: (off(T) < r['wide'] + 2).any(1) | ((T[:, :, 1] > np.where(T[:, :, 2] < -84, -0.62, 0.05)) & (T[:, :, 1] < 0.3) & (np.abs(T[:, :, 0]) < np.where(T[:, :, 2] < -84, 45, 200))).all(1), lambda T: (off(T) < r['wide'] + 2).any(1)) for i, n in enumerate(names) if (a_ == i).any()]); a_ = np.round(A[:, 0, 14]).astype(int); old = np.cross(A[:, 1, :3] - A[:, 0, :3], A[:, 2, :3] - A[:, 0, :3])
     y = A[:, :, 1].copy(); full = rise(h, A[:, :, 0], A[:, :, 2]); deep = np.clip((y + 0.62) / 0.3, 0, 1); bank = off(A) < r['wide'] + 9          # what lies in the river stays there: its banks become the walls of a gorge
     bridge = (off(A) < r['half'] - 0.1).all(1) & (y > -0.32).all(1); sink = np.where(bank & ~bridge[:, None], deep, 1); A[:, :, 1] = y + full * sink + fall(city, A[:, :, 2]) * (1 - sink)

@@ -348,7 +348,9 @@ float facet(vec2 p, float near) {
 }
 // c = how it looks so far, s0 = the colour of the model, light = how much light the picture of tools/floor.py leaves
 vec3 mingled(vec3 c, inout vec3 s0, float light, float up) {
-	vec4 m = textureLod(g_blend, (at.xz - g_blend_box.xy) * g_blend_box.zw, 0.0);
+	vec2 u = (at.xz - g_blend_box.xy) * g_blend_box.zw;
+	if (abs(u.x - 0.5) > 0.498 || abs(u.y - 0.5) > 0.498) return c;      // beyond the picture its last row would go on for ever: purple and black streaks in the meadows
+	vec4 m = textureLod(g_blend, u, 0.0);
 	m.a *= mix(smoothstep(-1.5, 0.0, over_ground), 1.0, smoothstep(0.5, 0.8, up));
 	if (m.a < 0.03 || g_blend_box.z == 0.0) return c;
 	vec3 o = clamp(s0 + (m.rgb - s0) / max(m.a, 0.25), vec3(0.0), vec3(1.0));      // the other one: what is left of the mean without this one
