@@ -21,6 +21,7 @@ signal rose_sold
 signal collected(id: String, coins: float)
 signal hearts_left(t, n: int)       # this Tourism.Tourist sets off home happy
 signal policy_changed(id: String)
+signal decorated(id: String)      # a decoration was bought, put up or put away, see game/gems.gd
 signal service_built               # the city service has opened or got better, see game/city_service.gd
 signal service_called              # something has happened, or it is over
 signal service_done(site: String, choice: String)
@@ -110,8 +111,8 @@ func ask_city(c: String) -> void: if page and not has_city(c): page.ask(c)
 func city_part(c: String) -> float: return float(page.state(c)) if page else -1.0
 
 # ---- saving ----
-func fresh_world() -> Dictionary: return {"v": 2, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "de" if OS.get_locale_language() == "de" else "en", "tutorial": 0, "cities": {}}
-func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "stats": {}, "mood": Happiness.START, "hearts": 0, "service": 0, "helped": 0, "policies": {}, "active": [], "desks": {}, "fast": {}, "quests": {}, "vips": 0, "pots": {}, "last": now()}
+func fresh_world() -> Dictionary: return {"v": 2, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "de" if OS.get_locale_language() == "de" else "en", "tutorial": 0, "manager": 0, "cities": {}}
+func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "stats": {}, "mood": Happiness.START, "hearts": 0, "service": 0, "helped": 0, "policies": {}, "active": [], "desks": {}, "fast": {}, "quests": {}, "vips": 0, "decor": {}, "pots": {}, "last": now()}
 
 func _load() -> void:
 	w = fresh_world()
@@ -216,7 +217,7 @@ func _welcome_back(travelling: bool) -> void:
 	if not travelling: w.day = fmod(w.day + gap, data.day.seconds); w.year = fmod(year + gap / data.day.seconds, 4.0)
 	if gap < (1.0 if travelling else float(data.offline.min)) or not w.seen: return
 	if not travelling: w.festa = maxf(0, w.festa - gap)   # the party clock already ran in the other city
-	var c: float = Economy.income_in(city) * Economy.efficiency() * minf(gap, data.offline.hours * 3600) * data.offline.rate
+	var c: float = Economy.income_in(city) * Economy.efficiency() * Gems.worth(gap)
 	if c > 0:
 		Economy.earn(c)
 		away = c

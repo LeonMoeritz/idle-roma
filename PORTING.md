@@ -72,7 +72,7 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 ## Happy guests, hearts, policies
 - Public interest = how happy the guests are (scripts/game/happiness.gd). Everybody who goes home leaves a rating (waiting, sights that were too full, sights not seen); the running average is `Game.s.mood`. It sets what people pay (`SPEND`), half by the city's average and half by how their own day goes. How many want to come is a different number, `Economy.pull()`.
 - Why so: income is limited by the ticket desks nearly everywhere, not by the number of tourists. A new feature that only brings more tourists does nothing; let it act on desks, on ratings or on what people spend.
-- Hearts (`Game.s.hearts`, one purse per city, never earned while away): guests leave them when they set off home, the more likely the better their rating (`Happiness.chance`: 25 % after a perfect day, about 8 % after a middling one), and a heart rises over them (`_draw_hearts` in people.gd, picture: `heart=1 later=0.8`). A simulation prints how many (`hearts:`). They pay for policies (policies.gd) and fast lanes (`Economy.fast_lane`). Unhappy cities must still earn some, or there is no way out.
+- Hearts (`Game.s.hearts`, one purse per city, never earned while away): guests leave them when they set off home, the more likely the better their rating (`Happiness.chance`: 25 % after a perfect day, about 8 % after a middling one), and a heart rises over them (`_draw_hearts` in people.gd, picture: `heart=1 later=0.8`). The panel shows how many to expect in a minute (`Happiness.per_minute`: guests going home x what each leaves on average). A simulation prints both (`hearts:`). They pay for policies (policies.gd) and fast lanes (`Economy.fast_lane`). Unhappy cities must still earn some, or there is no way out.
 - Policies: up to three in force (`SLOTS`, by stars), every one with a price of its own. None may be the best in every city.
 - One special rule per city: city_rule.gd. A new city needs a line in `TEXTS`.
 - Second desk (`Economy.second_desk`, from line level `DESK_FROM` on): the first two in line are served at once. Fast lane: past the line and in through the way out, along `"fast"` of the sight. Both models and that way come from `python3 tools/queues.py extra` (run it last, once, on fresh data), then `_b.gd -- lines`. Without `"fast"` there is no way on foot (three sights in Bad Gastein lie across the road from the end of their line) and no fast lane is offered.
@@ -84,6 +84,13 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
   - Order after new streets: queues.py extra, crossings.py, posts.py, routes.gd with streets:<city>, life.py, then tools/clear_life.py. The last one takes away waiting places and carts where a second desk stands (`"desks"` in data/<city>.json).
   - Pictures: `service=2 call=louvre send=hearts crew=1` (at work), `crew=drive` (on the road).
 - Pictures: `desks=1` opens all of them, `hearts=300`, `panel=projects tab=policies`, `panel=interest`.
+
+## What gems buy
+- The Festa, the town manager and decorations (scripts/game/gems.gd, panel `gems`, opened with the gems in the top bar). Gems count in every city, so they never buy money or hearts and raise no income while playing.
+- The town manager raises share and hours of the income while away in all cities (`Game.w.manager`). Without one the numbers are `offline` in data/world.json; ask `Gems.worth(seconds)`, `Gems.rate()` and `Gems.hours()`, never those.
+- Decorations belong to a city (`Game.s.decor`) and only look nice (scripts/decor.gd): baskets and banners on the street lamps (found by the height of their light in `halos`), clocks that show the hour of the city, a golden car, fireworks from 21 to 23, a golden statue of the animal of the city. They are made by the game, not exported.
+- Clocks and statue stand at the places in data/decor.json. After a city was built anew: `tools/decor.py` (how to run it: its first lines) looks for places where nothing stands, nobody walks and no sight has its grounds. A new city also needs its colours in `LOOKS`, and an animal in `STATUES` (gems.gd) and `_make_statue()`.
+- Pictures: `decor=all` or `decor=statue,clocks`, `rocket=1` fireworks at any hour, `follow=1` the golden car, `panel=gems`.
 
 ## Tourists, tickets and waiting lines
 - Nobody cuts through a line: people come in at its open end, move up and give up only along `slots` (`_up_line()` in people.gd). The simulation counts breaches as `through a line` (`where=1` says who); it must stay 0.

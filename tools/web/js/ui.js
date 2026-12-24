@@ -2,6 +2,10 @@
 
 /* Sticker icons: the same shapes drawn twice, first fat and white, then in colour. */
 const ICONS = {
+  banner: '<path d="M8 5h32v5H8z" fill="#3f4252"/><path d="M12 10h24v26L24 44 12 36z" fill="#9c1f33"/><path d="M12 13h24v4H12z" fill="#f2b632"/><path d="m24 20 6 7-6 7-6-7z" fill="#f2b632"/>',
+  manager: '<path d="M6 15h36v27H6z" fill="#a5612c"/><path d="M6 15h36v12H6z" fill="#c98a3a"/><path d="M17 15V8h14v7h-4v-3h-6v3z" fill="#5a2806"/><path d="M20 23h8v8h-8z" fill="#ffc629"/>',
+  goldcar: '<path d="M4 26l5-3 5-10h18l7 10 5 3v10H4z" fill="#ffc629"/><path d="M4 31h40v5H4z" fill="#e2950f"/><path d="M13 22l4-6h6v6zM26 16h5l4 6h-9z" fill="#8fd3f5"/><circle cx="14" cy="36" r="5.500" fill="#3f4252"/><circle cx="34" cy="36" r="5.500" fill="#3f4252"/><path d="m40 4 1.500 4.500L46 10l-4.500 1.500L40 16l-1.500-4.500L34 10l4.500-1.500z" fill="#fff3bd"/>',
+  statue: '<path d="M9 40h30v5H9z" fill="#cfc5b2"/><path d="M13 30h22v10H13z" fill="#e9e2d3"/><path d="M18 30c-1-8 1-11 3-14l-2-9 4 3h4l4-3-1 9c3 3 5 7 3 14z" fill="#ffc629"/><path d="M25 30c2-6 1-9 0-12l5-2c3 3 5 7 3 14z" fill="#e2950f"/>',
   signal: '<path d="M21 38h6v9h-6z" fill="#3f4252"/><path d="M18 2h12q5 0 5 5v27q0 5-5 5H18q-5 0-5-5V7q0-5 5-5z" fill="#3f4252"/><circle cx="24" cy="10" r="4.6" fill="#ff4b3e"/><circle cx="24" cy="20.500" r="4.6" fill="#ffc629"/><circle cx="24" cy="31" r="4.6" fill="#3fcf6b"/>',
   train: '<path d="M12 4h24q5 0 5 6v24q0 5-5 5H12q-5 0-5-5V10q0-6 5-6z" fill="#d92f36"/><path d="M12 10h24v13H12z" fill="#bfe9f7"/><path d="M7 27h34v4H7z" fill="#ffffff"/><circle cx="14" cy="35" r="2.6" fill="#ffc629"/><circle cx="34" cy="35" r="2.6" fill="#ffc629"/><path d="M14 40l-5 6h5l3-6zM34 40l5 6h-5l-3-6z" fill="#3f4252"/>',
   plane: '<path d="M24 2q4 2 4 10v6l16 11v5l-16-5v9l6 5v3l-10-3-10 3v-3l6-5v-9L4 34v-5l16-11v-6q0-8 4-10z" fill="#ffffff"/><path d="M24 2q4 2 4 10H20q0-8 4-10z" fill="#4fb3dc"/><path d="M4 34v-5l16-11v5zM44 34v-5L28 18v5z" fill="#2f8f5b"/><path d="M20 38l-6 5v3l10-3 10 3v-3l-6-5z" fill="#d92f36"/>',

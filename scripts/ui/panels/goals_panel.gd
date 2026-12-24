@@ -5,7 +5,10 @@ func title() -> String: return Game.t("Goals")
 
 func build() -> Control:
 	var list := Goals.open()
-	if list.is_empty(): return column(8, [paragraph(Game.t("Every goal reached. %s is yours.") % Texts.city_name(), 15, INK)])
+	var spend := text_button(Game.t("What gems are good for"), func():
+		ui.sound("tap")
+		ui.show_panel("gems"))
+	if list.is_empty(): return column(8, [paragraph(Game.t("Every goal reached. %s is yours.") % Texts.city_name(), 15, INK), spend])
 	var rows := column(8, [])
 	for o in list:
 		var bar := ProgressBar.new()
@@ -24,6 +27,7 @@ func build() -> Control:
 		w["qc_%d" % o.i] = b
 		rows.add_child(panel(SAND, 14, 12, 9, [row(10, [wide(column(4, [paragraph(Texts.goal_text(o.q.text), 16, INK), bar, w["qt_%d" % o.i]])), b])]))
 	rows.add_child(paragraph(Game.t("%d of %d goals reached") % [Game.s.quests.size(), Goals.total()]))
+	rows.add_child(spend)
 	return rows
 
 func refresh() -> void:
