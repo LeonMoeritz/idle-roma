@@ -95,6 +95,9 @@ class Person:
 	var left := PackedFloat32Array()     # metres from every corner of the way to its end
 	var hold := false         # stands still until the others are here
 	var meets: Bands.Spot     # where they wait for them
+	# see lifts.gd
+	var ride: Lifts.Ride      # the cabin they wait for or stand in
+	var lost := 0.0           # seconds that took on this visit
 
 class Place:
 	var id := ""
@@ -321,7 +324,7 @@ func drop(p: Person) -> void:
 ## loose: from which point on they may leave the ideal line; this one and the last one stay.
 func go(p: Person, pts: PackedVector4Array, loose := STRAIGHT) -> void:
 	if p.end: crowd.leave(p)
-	p.path = pts; p.leg = 0; p.porch = 0; p.from = Vector3.INF; p.skip = 0; p.hidden = false
+	p.path = pts; p.leg = 0; p.porch = 0; p.from = Vector3.INF; p.skip = 0; p.hidden = false; p.ride = null
 	p.left.clear()
 	p.sway = loose + 1 if loose < pts.size() else STRAIGHT
 
@@ -345,6 +348,7 @@ func spot_at(h: Place, i: int) -> Vector3:
 
 func face(p: Person, h: Place) -> void:
 	p.want = atan2(h.s.lookAt[0] - p.pos.x, h.s.lookAt[1] - p.pos.z) + (randf() - 0.5) * 0.7
+	if p.spot >= map(h).get("ground", 1 << 30): p.want += PI       # up on a platform they look out over the town
 
 ## Of a few good places, the one with the most room around it.
 func choose(h: Place) -> int:
@@ -356,10 +360,12 @@ func choose(h: Place) -> int:
 		if not o or o.place != h or o.spot < 0 or o.spot >= count: continue
 		var q: Array = spots[o.spot]
 		full.append(Vector2(q[0], q[2]))
-	var best := 0
+	var low: int = map(h).get("ground", count)       # where there is a lift, half of them want to go up
+	var up := low < count and randf() < 0.5
+	var best := low if up else 0
 	var most := -1.0
 	for k in 7:
-		var n := randi() % count
+		var n := low + randi() % (count - low) if up else randi() % low
 		var a := Vector2(spots[n][0], spots[n][2])
 		var room := 81.0
 		for b in full: room = minf(room, a.distance_squared_to(b))
@@ -501,6 +507,8 @@ func go_in(t: Tourism.Tourist) -> void:
 	p.slot = -1
 	p.state = "enter"
 	p.spot = choose(h)
+	p.lost = 0.0
+	if t.fast and p.spot >= map(h).get("ground", 1 << 30): p.spot = randi() % int(map(h).ground)       # (the way up only goes from the front)
 	if t.fast:       # past the line to the way out, and in through there
 		pts = _line(h.s.fast)
 		pts.append_array(reversed(points(map(h).leave[p.spot])))
@@ -655,6 +663,9 @@ func _gates(p: Vector3) -> bool:
 
 var kerb_gap := 0.5         # how far from a crossing people wait for the cars
 func step(p: Person, dt: float) -> bool:
+	if p.ride:
+		Lifts.turn(p, time)
+		return false
 	if p.skip > 0:   # behind a wall, on the way to a seat
 		p.moving = false
 		p.skip -= dt
@@ -759,6 +770,9 @@ func step(p: Person, dt: float) -> bool:
 		p.pos = xyz(tgt)
 		p.leg += 1
 		p.from = Vector3.INF
+		if tgt.w > 1.5 and p.leg < p.path.size():
+			Lifts.call_for(p, time)
+			return false
 		if tgt.w > 0.5 and p.leg < p.path.size():
 			var n := p.path[p.leg]
 			p.hidden = true
@@ -793,10 +807,12 @@ var next := 0
 var shapes: Glide
 var turn := 0.0              # whose turn it is
 var clock := 0.0
+var time := 0.0              # the one everything is drawn by
 var kerb := {}               # those on a crossing or about to use one, for traffic.gd
 var local_in := 0.0
 func update(t: float, dt: float) -> void:
 	clock += dt
+	time = t
 	if life:
 		life.update(dt)
 		bands.update(dt)
@@ -1037,6 +1053,7 @@ func _there(p: Person) -> void:
 		"enter":
 			p.state = "look"
 			p.trip.ready = true
+			if p.lost > 0: p.trip.t = maxf(5.0, p.trip.t - 2 * p.lost)      # up and down again is part of the visit
 			face(p, p.place)
 		"out": Game.tourism.outside(p.trip, p.place.id)
 		"to_stop":
@@ -1059,7 +1076,8 @@ func _there(p: Person) -> void:
 func _show(p: Person, t: float, dt: float) -> void:
 	var looks_new := false
 	if crowd:        # those who wait look around, shift their weight, check the time ... (PERSON in lowpoly.gdshaderinc)
-		var idle_ := 1.0 if not p.moving and (p.end or p.asks or p.state == "wait" or p.state == "queue" or p.state == "meet" or p.hold) else 0.0
+		var idle_ := 1.0 if not p.moving and (p.end or p.asks or p.state == "wait" or p.state == "queue" or p.state == "meet" or p.hold or p.ride) else 0.0
+		if p.ride and p.ride.seat >= 0: idle_ = 14.0       # they stand, however fast the cabin goes
 		if p.rest and p.rest.stage == 1 or p.state == "plays" or p.state == "sells": idle_ = p.looks.r
 		elif p.rest and p.rest.cart and p.state == "break" and not p.moving: idle_ = Life.REACH_OUT if p.rest.cart.sold >= Life.SELL and p.rest.cart.who[0] == p else 1.0
 		looks_new = p.restyle or p.looks.r != idle_

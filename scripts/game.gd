@@ -157,6 +157,7 @@ func enter(c: String, travelling := false) -> void:
 	data.merge(read_json("res://data/%s.json" % c), true)
 	data.merge(read_json("res://data/%s_streets.json" % c), true)      # crossings, ways and places to stop (tools/crossings.py)
 	Relief.enter()
+	Lifts.enter()
 	sites.assign(meta(c).order)
 	var fresh := fresh_city(c)
 	w.city = c
