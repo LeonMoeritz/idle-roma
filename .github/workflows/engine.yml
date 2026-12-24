@@ -1,0 +1,48 @@
+name: Build the engine for the web
+
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['tools/engine/options.txt', '.github/workflows/engine.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.8-stable
+  EMSCRIPTEN: 6.0.12
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: small, text: module_text_server_adv_enabled=yes module_text_server_fb_enabled=no }
+          - { name: smallest, text: module_text_server_adv_enabled=no module_text_server_fb_enabled=yes }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/engine
+
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: ${{ env.EMSCRIPTEN }}
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          pip install scons
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/godot-${GODOT_VERSION}.tar.xz" | tar xJ
+          cd "godot-${GODOT_VERSION}"
+          scons -j"$(nproc)" platform=web target=template_release threads=no $(cat ../tools/engine/options.txt) ${{ matrix.text }}
+          ls -la bin
+          cp bin/godot.web.template_release.wasm32.nothreads.zip "$GITHUB_WORKSPACE/web_nothreads_release.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-${{ matrix.name }}
+          path: web_nothreads_release.zip
