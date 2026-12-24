@@ -28,6 +28,7 @@ signal lang_changed
 
 const SHARED := ["gems", "festa", "muted", "seen", "day", "year", "lang"]   # the same in every city; coins stay local
 const OLD_AIRPORT := [250000.0, 5000000.0, 200000000.0, 8000000000.0, 300000000000.0, 10000000000000.0]   # Bad Gastein once sold an airport nobody could see: its price is paid back
+const OLD_BALLOONS := 4e10        # and balloon rides, which are gone from there: paid back as well
 ## For checking (full=1 on the command line, see tools/check_cities.sh): everything built, always the busiest hour, RUSH times the cars and
 ## RUSH_PEOPLE people. Nothing of it is saved.
 var full := false
@@ -176,6 +177,7 @@ func enter(c: String, travelling := false) -> void:
 		_free_falls()
 		for i in int(s.transit.get("airport", 0)): s.coins += OLD_AIRPORT[mini(i, 5)]
 		s.transit.erase("airport")
+	if c == "gastein" and s.projects.erase("balloon"): s.coins += OLD_BALLOONS
 	tours = {}
 	s.stats = Tourism.fresh_stats().merged(s.stats, true)
 	tourism.begin()
