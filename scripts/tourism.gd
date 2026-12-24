@@ -73,6 +73,7 @@ class Tourist:
 	var born := 0.0
 	var came := 0.0                 # when they went into the sight they are in; 0 = before the game began
 	var spent := 0.0
+	var rated := false              # has said how they liked it, see Happiness.rate
 	var ready := false              # stands in their place in the line
 	var body                        # the person in the streets, a People.Person; none in tests
 	var group: Group                # those they came with, or null
@@ -702,7 +703,9 @@ func _next(t: Tourist) -> void:
 	if best.begins_with("h:"): t.room = true
 	t.goal = best
 	t.state = "leave" if best == "" else "walk"
-	if best == "": t.gate = way_out(t, t.here)
+	if best == "":
+		t.gate = way_out(t, t.here)
+		if not t.done.is_empty(): Happiness.rate(t)      # here, where everybody can see the heart over them, not at the station door
 	t.t = _travel(t.here, place(t))
 	if people: people.send(t)
 
