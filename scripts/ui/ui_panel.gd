@@ -16,7 +16,8 @@ func refresh() -> void: pass
 
 func refresh_prices() -> void:
 	for q in prices:
-		if not q[2]: q[0].disabled = Game.coins < q[1]   # gem buttons are goals, checked in goals_panel.gd
+		if not q[2]: q[0].disabled = Game.coins < q[1]
+		elif q[1] > 0: q[0].disabled = Game.gems < q[1]      # (those that give some are goals, see goals_panel.gd)
 
 func price_button(n: String, price: float, action: Callable, gems := false) -> Button:
 	var b := press(cash(w, n, 16, BROWN) if not gems else row(5, [icon("gem", 24), label(n, 16, BROWN, HEAD)]), 42, GOLD, GOLD2, action, 13, 10)

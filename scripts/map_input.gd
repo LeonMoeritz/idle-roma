@@ -72,7 +72,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.keycode == KEY_ESCAPE: main.ui.close()
 		if e.keycode == KEY_Q: camera.aim.az += PI / 4
 		if e.keycode == KEY_E: camera.aim.az -= PI / 4
-		if e.keycode >= KEY_1 and e.keycode <= KEY_5: main.ui.dock_key(e.keycode - KEY_1)
+		if e.keycode >= KEY_1 and e.keycode <= KEY_6: main.ui.dock_key(e.keycode - KEY_1)
 
 ## Drag turns the globe, two fingers or the wheel bring it closer, a tap picks a city.
 func _globe_input(e: InputEvent) -> void:

@@ -196,6 +196,7 @@ func _ready() -> void:
 	Game.service_called.connect(func(): if not CityService.job.is_empty() and CityService.job.state == "open": ui.sound("vip"))
 	Game.service_done.connect(_on_helped)
 	Game.tossed.connect(_on_tossed)
+	Game.splurged.connect(func(t, c): if t.body and not globe.on and not ui.title: ui.float_text(t.body.pos + Vector3(0, 2, 0), "+" + Texts.fmt(c)))
 	Game.collected.connect(_on_collected)
 	_open()
 
@@ -767,6 +768,8 @@ func _gleam(dt: float) -> void:
 	gleam_in = 0.35
 	if people.vip and people.vip.state != "gone":
 		fx.burst(people.vip.pos + Vector3(0, 0.4 + randf() * 1.6, 0), 2, ["#ffc629", "#fff3bd"], {"w": 0.9, "d": 0.9, "speed": 0.7, "up": 0.9, "spread": 0.3, "life": 1.1, "size": 0.11, "g": -0.5})
+	for t in SpecialGuests.in_town():
+		if t.body and not t.body.hidden and Glide.sees(t.body.pos): fx.burst(t.body.pos + Vector3(0, 0.4 + randf() * 1.4, 0), 1, ["#ffc629", "#fff3bd"], {"w": 0.9, "d": 0.9, "speed": 0.7, "up": 0.9, "spread": 0.3, "life": 1.1, "size": 0.1, "g": -0.5})
 	for id in Game.sites:
 		if Economy.site_stars(id) < 5: continue
 		var s: Dictionary = Game.site(id)

@@ -1,0 +1,21 @@
+class_name SpecialGuests extends Object
+## How attractive a city is, and who comes because of that. Every decoration that is up (Gems.DECOR) makes it more attractive, up to 100.
+## The more attractive, the likelier somebody who arrives is a special guest: one who travels alone, looks special
+## (scripts/costumes.gd) and pays far more for everything. They are ordinary tourists of tourism.gd in all other ways.
+
+const KINDS := {"king": "A king", "tycoon": "A tycoon", "star": "A film star", "astronaut": "An astronaut"}
+const SPENDS := 5.0             # times as much as others
+const FEW := 0.005              # share of the arrivals in a city without any decoration ...
+const MANY := 0.06              # ... and in one that has them all
+
+static var always := -1.0       # for pictures: this share instead
+
+static func attractiveness() -> int:
+	return Gems.DECOR.reduce(func(sum, q): return sum + (int(q.points) if Gems.is_up(q.id) else 0), 0)
+
+static func chance() -> float: return always if always >= 0 else lerpf(FEW, MANY, attractiveness() / 100.0)
+
+## "" for nearly everybody.
+static func draw() -> String: return KINDS.keys().pick_random() if randf() < chance() else ""
+
+static func in_town() -> Array: return Game.tourism.all.filter(func(t): return t.guest != "")

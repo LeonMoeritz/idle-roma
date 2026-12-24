@@ -2,6 +2,8 @@
 
 /* Sticker icons: the same shapes drawn twice, first fat and white, then in colour. */
 const ICONS = {
+  staff: '<path d="M29 45V33q0-8 7-8t9 8v12z" fill="#36b08f"/><circle cx="36" cy="17" r="6.500" fill="#c98d5e"/><path d="M29.500 16q0-8 6.500-8t6.500 8q-6-4-13 0z" fill="#3a2a2a"/><path d="M4 45V32q0-9 13-9t13 9v13z" fill="#3a4a7a"/><path d="m12 23 5 6 5-6z" fill="#ffffff"/><path d="m17 27 3 4-3 9-3-9z" fill="#d92f36"/><circle cx="17" cy="13" r="8.500" fill="#f7cfa8"/><path d="M8 13Q7 3 17 3t9 10q-4-5-9-5t-9 5z" fill="#6b4128"/>',
+  crown: '<path d="M6 36 3 13l11 9L24 7l10 15 11-9-3 23z" fill="#ffc629"/><path d="M6 36h36v6H6z" fill="#e2950f"/><circle cx="24" cy="29" r="4" fill="#d92f36"/><circle cx="13" cy="31" r="2.500" fill="#3d8bea"/><circle cx="35" cy="31" r="2.500" fill="#3d8bea"/>',
   banner: '<path d="M8 5h32v5H8z" fill="#3f4252"/><path d="M12 10h24v26L24 44 12 36z" fill="#9c1f33"/><path d="M12 13h24v4H12z" fill="#f2b632"/><path d="m24 20 6 7-6 7-6-7z" fill="#f2b632"/>',
   manager: '<path d="M6 15h36v27H6z" fill="#a5612c"/><path d="M6 15h36v12H6z" fill="#c98a3a"/><path d="M17 15V8h14v7h-4v-3h-6v3z" fill="#5a2806"/><path d="M20 23h8v8h-8z" fill="#ffc629"/>',
   goldcar: '<path d="M4 26l5-3 5-10h18l7 10 5 3v10H4z" fill="#ffc629"/><path d="M4 31h40v5H4z" fill="#e2950f"/><path d="M13 22l4-6h6v6zM26 16h5l4 6h-9z" fill="#8fd3f5"/><circle cx="14" cy="36" r="5.500" fill="#3f4252"/><circle cx="34" cy="36" r="5.500" fill="#3f4252"/><path d="m40 4 1.500 4.500L46 10l-4.500 1.500L40 16l-1.500-4.500L34 10l4.500-1.500z" fill="#fff3bd"/>',
