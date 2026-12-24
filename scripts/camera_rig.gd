@@ -3,7 +3,7 @@ class_name CameraRig extends Node
 ## To move it, change `aim` and call limit(); `now` follows a little with every frame.
 
 const TILT := 0.74
-const NEAREST := 34.0    # closer than this the camera would cut into roofs
+const NEAREST := 23.0    # closer than this the camera would cut into roofs
 const RIM := 50.0        # so far past the border of the town the picture may reach: beyond it the haze and the ends of the models begin
 const BESIDE := 20.0     # so far past the middle of a station or an airport one can look, from any distance
 
@@ -112,7 +112,7 @@ func _behind_house(p: Vector3, solid: Dictionary) -> bool:
 	return false
 
 ## As far away as the camera gets. A phone held upright sees less to the sides, so it may go a little further.
-func farthest() -> float: return 180.0 if tall() else 165.0
+func farthest() -> float: return 225.0 if tall() else 205.0
 
 ## Never past the edge of the map, never too close or too far, and never so that the ends of the models come into the picture:
 ## the further away the camera is, the closer to the middle of the town it has to stay. Only what there is to see can always be
