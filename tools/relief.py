@@ -192,12 +192,12 @@ class Banks:
     """The two sides of the river: a meadow that rolls over and runs down between rocks to a beach of gravel, as gently as there is room. Where a pavement, a house or a bridge comes close they
     begin at the old edge and are steeper, of rock. Every corner of them lies on one surface, up(), so that whatever grows there can be put on it as well."""
     STEP, ROOM = 1.3, 2.7
-    def __init__(self, city, D, h, trails):
-        """trails: the triangles [n, 3, 2] of the garden paths, which are nowhere but in the models: the bank keeps off them as off a pavement, or clip() cuts them away"""
+    def __init__(self, city, D, h):
         import shapely
         r = self.r = D['extras']['river']; self.city, self.h, self.half = city, h, r['half']; self.z = np.linspace(-187.2, 187.2, 289); self.mouth = r.get('mouth') or [1e9, 1e9]; z = self.z
         G = {k: shapely.from_wkt(v) for k, v in json.load(open(f'tools/raw/{city}/shapes.json', encoding='utf-8')).items()}; town = G['town'].buffer(-0.4)
-        near = shapely.unary_union([G[k] for k in ('walk', 'tar', 'built', 'decks', 'square', 'court', 'way')] + [shapely.Polygon(t).buffer(0.01) for t in trails]); out = np.array([p[:2] for q in D['traffic']['paths'] for p in q['pts']]); out = cKDTree(np.concatenate([out[:-1] + (out[1:] - out[:-1]) * t for t in (0, 0.5)])); shapely.prepare(near); shapely.prepare(G['lawn']); self.free, self.shore = {}, {}; self.lawn = lambda x, z: np.where(shapely.contains(G['town'], shapely.points(x, z)), 0.05, -0.08); self.under = lambda x, z: shapely.distance(G['decks'], shapely.points(x, z)) < 1.2
+        near = shapely.unary_union([G[k] for k in ('walk', 'tar', 'built', 'decks', 'square', 'court', 'way', 'trail')])      # also the walk along the river, or clip() cuts it away
+        out = np.array([p[:2] for q in D['traffic']['paths'] for p in q['pts']]); out = cKDTree(np.concatenate([out[:-1] + (out[1:] - out[:-1]) * t for t in (0, 0.5)])); shapely.prepare(near); shapely.prepare(G['lawn']); self.free, self.shore = {}, {}; self.lawn = lambda x, z: np.where(shapely.contains(G['town'], shapely.points(x, z)), 0.05, -0.08); self.under = lambda x, z: shapely.distance(G['decks'], shapely.points(x, z)) < 1.2
         for k in (-1, 1):
             O = np.arange(0.5, self.ROOM + 0.45, 0.1); X = self.mid(z)[:, None] + k * (self.half + O); Z = np.broadcast_to(z[:, None], X.shape); P = shapely.points(X, Z); inside = shapely.contains(town, P)
             ok = np.where(inside, shapely.contains(G['lawn'], P) & (shapely.distance(near, P) > 0.3), out.query(np.stack([X, Z], -1))[0] > 4.6); free = np.where(ok.all(1), len(O), np.argmin(ok, axis=1)) * 0.1 + 0.05
@@ -327,7 +327,7 @@ def raise_(city, folder):
     gone = f[near(new_) | near(old_, 2.8) & (T[f][:, 0, 8] > 0.9)]; T, whose = np.delete(T, gone, 0), np.delete(whose, gone)
     # the river as the models have it is not drawn (scripts/river.gd has a better one), and here it would lie in the banks
     gone = (T[:, :, 1] < -0.7).all(1) & (T[:, :, 10] < 0).all(1) & (T[:, :, 11] < 0.2).all(1) & (off(T) < r['half'] + 0.15).all(1); T, whose = T[~gone], whose[~gone]
-    trail = (np.abs(T[:, :, 1] - 0.075) < 0.003).all(1) & (np.abs(T[:, 0, 6:9] - (0.865, 0.815, 0.67)).max(1) < 0.03) & (off(T) < r['wide'] + 9).any(1); bank_ = Banks(city, D, h, T[trail][:, :, [0, 2]])
+    bank_ = Banks(city, D, h)
     # what belongs together
     key = np.round(T[:, :, :3] * 50).astype(np.int64).reshape(-1, 3); _, v = np.unique(key, axis=0, return_inverse=True); v = v.reshape(-1, 3)
     _, part = connected_components(sparse.csr_matrix((np.ones(2 * len(v)), (np.r_[v[:, 0], v[:, 1]], np.r_[v[:, 1], v[:, 2]])), (v.max() + 1,) * 2), directed=False); part = part[v[:, 0]]; _, part = np.unique(part, return_inverse=True); n = part.max() + 1
