@@ -10,7 +10,7 @@ class_name CityService extends Object
 const MAX := 3
 const COST := 1500000.0                # bank notes for the station ...
 const HEARTS := [0, 300, 1500]         # ... and hearts for its next levels
-const REWARD := [12, 24, 40]           # hearts, by level
+const REWARD := [4, 8, 14]             # hearts, by level
 const RUSH := [60.0, 90.0, 120.0]      # or so many seconds in which guests at that sight pay double
 const EVERY := [150.0, 260.0]          # seconds between two calls
 const PATIENCE := 90.0                 # seconds until it sorts itself out
