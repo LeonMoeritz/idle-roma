@@ -1,9 +1,20 @@
 """Makes sure phones never show an old version: the game file is named after the version, and the page looks for a newer
    one when it opens and whenever somebody comes back to it. It also takes a brake out of Godot's web page, see SWAP.
    And it lets the sound sleep, see QUIET. The font and the film of web/shell.html are put beside it.
-   Every city becomes a file of its own, so that nobody has to wait for cities they do not play, see split().
-   python tools/stamp.py <folder of the web export> <version>"""
-import hashlib, json, os, re, shutil, struct, sys
+   Every city becomes a file of its own, so that nobody has to wait for cities they do not play, see split(). All these files are
+   packed as .xz, see store(): the page unpacks them (web/boot/unpack.js), half as much to download as with what Pages does itself.
+   python tools/stamp.py <folder of the web export> <version>
+   Afterwards tools/shader_list.js writes down which shader programs the game asks for, and this puts the list beside the page:
+   python tools/stamp.py <folder> shaders <list.json>
+   Needs Python 3.14 or the package zstandard."""
+import concurrent.futures, hashlib, json, lzma, os, re, shutil, struct, sys
+
+try:
+    from compression import zstd
+    unzstd = zstd.decompress
+except ImportError:
+    import zstandard
+    unzstd = lambda b: zstandard.ZstdDecompressor().decompressobj().decompress(b)
 
 CHECK = """<script>
 (function () {
@@ -64,6 +75,60 @@ SWAP = 'if(contextAttributes.explicitSwapControl&&!contextAttributes.renderViaOf
 
 CITIES = ['rome', 'paris', 'kyoto', 'cairo', 'gastein']
 
+def moved(d):
+    """An unpacked model begins with four letters more, and the file knows where in it each of its parts lies: four further on
+       (ResourceLoaderBinary::open)."""
+    at = 0
+    def number(kind, size):
+        nonlocal at
+        n, = struct.unpack_from('<' + kind, d, at); at += size
+        return n
+    def text():
+        nonlocal at
+        n = number('I', 4); at += n
+    def shift():
+        n = number('Q', 8)
+        if n: struct.pack_into('<Q', d, at - 8, n + 4)
+    assert number('I', 4) == 0 and number('I', 4) == 0        # not the other way round, no 64 bit numbers
+    at += 8
+    assert number('I', 4) == 6, 'a new version of Godot? unknown kind of resource'
+    text(); shift()
+    flags = number('I', 4); at += 8      # the uid
+    if flags & 8: text()                 # the class of the script
+    at += 44
+    for _ in range(number('I', 4)): text()
+    for _ in range(number('I', 4)):
+        text(); text()
+        if flags & 2: at += 8
+    for _ in range(number('I', 4)):
+        text(); shift()
+    return bytes(d)
+
+def loose(data):
+    """A file of Godot without the compression it has inside: in blocks of 4 KB it saves little, and nothing can press it any further."""
+    if data[:4] == b'RSCC':       # models, fonts (FileAccessCompressed)
+        mode, block, total = struct.unpack_from('<3I', data, 4)
+        assert mode == 2, 'a new version of Godot? not zstd any more'
+        count = total // block + 1
+        sizes = struct.unpack_from(f'<{count}I', data, 16); at = 16 + 4 * count
+        out = bytearray()
+        for n in sizes:
+            out += unzstd(data[at:at + n]); at += n
+        assert len(out) == total and data[at:] == b'RSCC', (len(out), total)
+        return b'RSRC' + moved(out)
+    if data[:4] == b'GDSC' and data[8:12] != bytes(4):      # scripts; 0 = not compressed
+        out = unzstd(data[12:])
+        assert len(out) == struct.unpack_from('<I', data, 8)[0]
+        return data[:8] + bytes(4) + out
+    return data
+
+def store(name, data):
+    """Packs it and puts it into the folder. Named after what is in it: whoever has it already keeps it. -> [name, size, size unpacked]"""
+    small = lzma.compress(data, format=lzma.FORMAT_XZ, check=lzma.CHECK_CRC32, filters=[{'id': lzma.FILTER_LZMA2, 'preset': 9 | lzma.PRESET_EXTREME, 'dict_size': 1 << 24}])
+    file = f'{name}-{hashlib.sha256(data).hexdigest()[:12]}.xz'
+    open(os.path.join(folder, file), 'wb').write(small)
+    return [file, len(small), len(data)]
+
 def read_pack(path):
     """The files of a Godot pack: name -> content."""
     d = open(path, 'rb').read()
@@ -90,42 +155,43 @@ def pack_of(head, files):
     return head + struct.pack('<2Q', 112, 112 + len(body)) + b'\0' * 72 + body + index
 
 def split(path):
-    """Takes the cities out of the pack. Their files are named after what is in them: a new version of the game does not
-       make anybody download a city again that is still the same. Pictures (icons/) stay: the world menu shows all cities."""
+    """Takes the pack apart into one with the game and one for each city. A new version of the game does not make anybody download
+       a city again that is still the same. Pictures (icons/) stay: the world menu shows all cities. -> name: what store() says"""
     head, files = read_pack(path)
+    files = {n: loose(d) for n, d in files.items()}
     made = {}
     for c in CITIES:
         mine = {n for n in files if n.startswith((f'models/{c}/', f'data/{c}.', f'data/{c}_', f'textures/{c}_'))}
         for n in list(mine):          # what Godot has converted lies elsewhere
             if n.endswith(('.import', '.remap')): mine |= {q for q in re.findall(r'"res://([^"]+)"', files[n].decode()) if q in files}
         assert f'data/{c}.json' in mine and f'models/{c}/town.scn' in mine, c
-        data = pack_of(head, {n: files.pop(n) for n in mine})
-        name = f'{c}-{hashlib.sha256(data).hexdigest()[:12]}.pck'
-        open(os.path.join(folder, name), 'wb').write(data)
-        made[c] = [name, len(data)]
+        made[c] = pack_of(head, {n: files.pop(n) for n in mine})
     rest = {n.split('/')[1] for n in files if n.startswith('models/') and n.count('/') > 1}
     assert not rest, f'cities missing in CITIES: {rest}'
-    open(path, 'wb').write(pack_of(head, files))
-    return made
+    made['game'] = pack_of(head, files)
+    os.remove(path)
+    with concurrent.futures.ThreadPoolExecutor() as pool: return dict(zip(made, pool.map(lambda c: store(c, made[c]), made)))
 
 folder, version = sys.argv[1], sys.argv[2][:10]
-page = os.path.join(folder, 'index.html'); s = open(page, encoding='utf-8').read(); pack = f'index-{version}.pck'
+page = os.path.join(folder, 'index.html'); s = open(page, encoding='utf-8').read()
 def swap(a, b):
     global s
     assert s.count(a) == 1, (s.count(a), a); s = s.replace(a, b)
-main = os.path.join(folder, 'index.pck')
-cities = split(main)
-assert len(re.findall(r'"index\.pck":\d+', s)) == 1
-s = re.sub(r'"index\.pck":\d+', ','.join(f'"{n}":{size}' for n, size in [(pack, os.path.getsize(main)), *cities.values()]), s)
-swap('"executable":"index"', f'"executable":"index","mainPack":"{pack}"')
+home = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+if version == 'shaders':
+    swap('window.touristTycoonShaderList = null;', f'window.touristTycoonShaderList = {json.dumps(store("shaders", open(sys.argv[3], "rb").read()))};')
+    open(page, 'w', encoding='utf-8', newline='').write(s)
+    sys.exit()
+packs = split(os.path.join(folder, 'index.pck'))
+for n, p in packs.items(): print('%-8s %5.1f MB, unpacked %5.1f MB' % (n, p[1] / 1e6, p[2] / 1e6))
+s = re.sub(r'"index\.pck":\d+,?', '', s)
 swap('<script src="index.js">', f'<script src="index.js?v={version}">')
-swap('</head>', f'<script>window.touristTycoonPacks = {json.dumps(cities)};</script>\n' + CHECK.replace('VERSION', version) + QUIET + '</head>')
+swap('</head>', f'<script>window.touristTycoonPacks = {json.dumps(packs)}; window.touristTycoonShaderList = null;</script>\n' + CHECK.replace('VERSION', version) + QUIET
+     + '<script>\n' + open(os.path.join(home, 'web/boot/shaders.js'), encoding='utf-8').read() + '</script>\n</head>')
 code = os.path.join(folder, 'index.js'); js = open(code, encoding='utf-8').read()
 assert js.count(SWAP) == 1, 'a new version of Godot? look for renderViaOffscreenBackBuffer in index.js'
 open(code, 'w', encoding='utf-8', newline='').write(js.replace(SWAP, 'contextAttributes.renderViaOffscreenBackBuffer=false;'))
-os.rename(main, os.path.join(folder, pack))
 open(page, 'w', encoding='utf-8', newline='').write(s)
-home = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-for a, b in [('fonts/LilitaOne-Regular.ttf', 'title.ttf'), *[(f'web/title_{s}.{t}', f'title_{s}.{t}') for s in ('wide', 'tall') for t in ('mp4', 'webp')]]: shutil.copyfile(os.path.join(home, a), os.path.join(folder, b))
+for a, b in [('web/boot/unpack.js', 'unpack.js'), ('web/boot/xz.js', 'xz.js'), ('fonts/LilitaOne-Regular.ttf', 'title.ttf'), *[(f'web/title_{s}.{t}', f'title_{s}.{t}') for s in ('wide', 'tall') for t in ('mp4', 'webp')]]: shutil.copyfile(os.path.join(home, a), os.path.join(folder, b))
 open(os.path.join(folder, 'version.txt'), 'w').write(version)
 print('version', version)

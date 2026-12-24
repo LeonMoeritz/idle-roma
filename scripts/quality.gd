@@ -29,6 +29,9 @@ const PLATE := [preload("res://shaders/plate.gdshader"), preload("res://shaders/
 const LATER := [preload("res://shaders/fx.gdshader"), preload("res://shaders/person.gdshader"), preload("res://shaders/ticket.gdshader"), preload("res://shaders/halo.gdshader"), preload("res://shaders/beam.gdshader"),
 	preload("res://shaders/mist.gdshader"), preload("res://shaders/spray.gdshader"), preload("res://shaders/snow.gdshader"), preload("res://shaders/depth.gdshader"), preload("res://shaders/depth_car.gdshader"), preload("res://shaders/depth_person.gdshader"), preload("res://shaders/pet.gdshader"), preload("res://shaders/depth_pet.gdshader"), preload("res://shaders/rain.gdshader"), preload("res://shaders/puddle.gdshader"), preload("res://shaders/searchlight.gdshader"), preload("res://shaders/sparkle.gdshader"),
 	preload("res://shaders/firework.gdshader")]
+const BOTH := [preload("res://shaders/lowpoly.gdshader"), preload("res://shaders/depth.gdshader")]      # used for single things and for many of a kind ...
+const ALONE := [preload("res://shaders/water.gdshader"), preload("res://shaders/searchlight.gdshader")]       # ... only for single ones; all others only for many
+const SPECKS := 1 << 19  # the layer in which they are drawn once, see warm_up()
 static var defined := "" # what these are built with now
 static var full := []    # their code as it is in the files
 var night := false
@@ -129,18 +132,18 @@ func _build() -> void:
 	defined = want
 	for i in full.size(): (CITY + PLATE)[i].code = full[i].replace("#include", want + "#include")
 
+## The web page has ordered the shader programs already (web/boot/shaders.js): the graphics card works on them by itself. Until they are ready
+## nothing of the city is drawn, for that would wait for them and hold up everything.
+static func programs(tree: SceneTree) -> void:
+	var page: JavaScriptObject = JavaScriptBridge.get_interface("touristTycoonShaders") if OS.has_feature("web") else null
+	var until := Time.get_ticks_msec() + 60000
+	while page and int(page.left()) > 0 and Time.get_ticks_msec() < until: await tree.process_frame
+
 ## A shader is built when it is drawn for the first time, and that stops the game: when the camera came to rest, at dusk, with the
-## first confetti. So the loading screen has everything drawn once behind it, each as a speck. Remove what this returns afterwards.
-static func warm_up(town: Node) -> Node3D:
-	var box := Node3D.new()
-	var all := []
-	for s: Shader in CITY + LATER:       # those in PLATE are done by plate.gd
-		if not Sunlight.used and s.resource_path.get_file().begins_with("depth"): continue   # only for the shadows of the OpenGL mode, elsewhere they cannot be built
-		var m := ShaderMaterial.new()
-		m.shader = s
-		all.append(m)
-	for n: GeometryInstance3D in town.find_children("*", "GeometryInstance3D", true, false):
-		if n.material_override is BaseMaterial3D and not all.has(n.material_override): all.append(n.material_override)
+## first confetti. So the loading screen has everything drawn once behind it, each as a speck, and the city only after that.
+## Only a few at a time: if a page stands still for five seconds, browsers ask whether to close it.
+static func warm_up(town: Node, eye: Camera3D) -> void:
+	var tree := town.get_tree()
 	var speck := QuadMesh.new()
 	speck.size = Vector2.ONE * 0.001
 	var many := MultiMesh.new()          # drawn in great numbers they are built once more
@@ -150,17 +153,42 @@ static func warm_up(town: Node) -> Node3D:
 	many.mesh = speck
 	many.instance_count = 1
 	many.set_instance_transform(0, Transform3D())   # it starts out as nothing but zeros, and is not drawn then
-	for m: Material in all:
-		for k in 2:
-			var q: GeometryInstance3D = MultiMeshInstance3D.new() if k else MeshInstance3D.new()
-			if k: q.multimesh = many
+	var all := []        # material, as one of many?
+	for s: Shader in CITY + LATER:       # those in PLATE are done by plate.gd
+		if not Sunlight.used and s.resource_path.get_file().begins_with("depth"): continue   # only for the shadows of the OpenGL mode, elsewhere they cannot be built
+		var m := ShaderMaterial.new()
+		m.shader = s
+		if s in ALONE + BOTH: all.append([m, false])
+		if not s in ALONE: all.append([m, true])
+	var known := []
+	for n: GeometryInstance3D in town.find_children("*", "GeometryInstance3D", true, false):
+		if n.material_override is BaseMaterial3D and not known.has(n.material_override):
+			known.append(n.material_override)
+			all.append([n.material_override, n is MultiMeshInstance3D])
+	var box := Node3D.new()
+	town.add_child(box)
+	var sees := eye.cull_mask
+	eye.cull_mask = SPECKS
+	var some := 1        # so many at a time
+	while not all.is_empty():
+		for i in mini(some, all.size()):
+			var a: Array = all.pop_front()
+			var q: GeometryInstance3D = MultiMeshInstance3D.new() if a[1] else MeshInstance3D.new()
+			if a[1]: q.multimesh = many
 			else: q.mesh = speck
-			q.material_override = m
+			q.material_override = a[0]
+			q.layers = SPECKS
 			q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			q.custom_aabb = AABB(Vector3.ONE * -2000, Vector3.ONE * 4000)   # never out of sight
 			box.add_child(q)
-	town.add_child(box)
-	return box
+		var from := Time.get_ticks_msec()
+		await RenderingServer.frame_post_draw
+		var took := Time.get_ticks_msec() - from
+		some = some * 4 if took < 60 else maxi(1, some / 2)
+		await tree.process_frame
+		for q in box.get_children(): q.queue_free()
+	box.queue_free()
+	eye.cull_mask = sees
 
 func set_night(on: bool) -> void:
 	if on == night: return

@@ -76,6 +76,7 @@ func _init() -> void:
 				if id == "hubs":
 					for h: String in made.hubs:
 						for part in ["site", "0", "1", "2", "3", "4", "5"]: _model(raw + city + "/%s_%s.bin" % [h, part], "res://models/%s/%s_%s.res" % [city, h, part])
+						if h == "airport": for f in ["plane0", "plane1", "plane2", "push"]: _model(raw + city + "/%s.bin" % f, "res://models/%s/%s.res" % [city, f])
 					continue
 				if id == "parking":
 					for s in made.parking.looks.size():

@@ -58,7 +58,7 @@ func weld(m: ArrayMesh) -> ArrayMesh:
 		if m.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES: return null
 		var a := m.surface_get_arrays(s)
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		for i in v.size(): v[i] = v[i].snapped(Vector3.ONE * 0.0005)   # half a millimetre apart is the same corner
+		for i in v.size(): v[i] = v[i].snapped(Vector3.ONE / 2048)   # half a millimetre apart is the same corner (a power of two: such numbers can be packed smaller)
 		before += v.size()
 		var st := SurfaceTool.new()
 		a[Mesh.ARRAY_NORMAL] = null

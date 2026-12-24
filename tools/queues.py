@@ -294,6 +294,7 @@ def build(city):
         said.append(f"{id} {most}{'' if spot else ' (no desk)'}{'' if past else ' BLOCKS THE PAVEMENT'}")
     ok = carts(city, D, ok, near, spread, start, keys)
     raw = raw.copy(); raw[:W * H] = ok.ravel(); raw.tofile(f'data/{city}_walk.bin')
+    D.pop('desks', None)      # this map knows nothing of them yet, see extra()
     open(f'data/{city}.json', 'w', encoding='utf-8', newline='').write(json.dumps(D, ensure_ascii=False, separators=(',', ':')))
     print(city, 'lines:', ', '.join(said))
 
@@ -344,6 +345,15 @@ def extra(city):
     cell = lambda p: (int((p[1] - g['Z0']) // S), int((p[0] - g['X0']) // S))
     def at(p):
         j, i = cell(p); return ok[j, i] if 0 <= i < W and 0 <= j < H else 0
+    # the desks and signs of the last run go first, and give their ground back: else they stood in the way of the new ones, which moved a little with every build until one found no room
+    was = np.fromfile(f'tools/raw/{city}/walk.map', np.uint8)[:W * H].reshape(H, W)
+    for d in D.get('desks', []):
+        j0, i0 = cell((d['x'], d['z'])); n = int(d['r'] / S) + 2
+        for j, i in [(j, i) for j in range(max(0, j0 - n), min(H, j0 + n + 1)) for i in range(max(0, i0 - n), min(W, i0 + n + 1))]:
+            if not ok[j, i] and math.hypot(g['X0'] + (i + 0.5) * S - d['x'], g['Z0'] + (j + 0.5) * S - d['z']) < d['r']: ok[j, i] = was[j, i]
+    for id in D['sites']:
+        for k in ('desk', 'fast'):
+            if os.path.exists(f := f'tools/raw/{city}/{id}_{k}.bin'): os.remove(f)
     # every way anybody takes, as points close to each other
     L = [w for v in D['ways'].values() for w in v] + D['errands']; more = f'data/{city}_streets.json'; T = {}
     if os.path.exists(more): T = json.load(open(more, encoding='utf-8')); L += [w for v in T.get('ways', {}).values() for w in v] + T.get('errands', [])

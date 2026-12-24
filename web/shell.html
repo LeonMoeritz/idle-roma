@@ -96,49 +96,38 @@ $GODOT_HEAD_INCLUDE
 		say.append(document.createElement('br'), b);
 	}
 
-	// Each city is a file of its own. tools/stamp.py lists them here: name -> [address, size]. Without the list everything is in the main file.
+	// The game and each city are a file of their own, packed as .xz. tools/stamp.py lists them here: name -> [address, size, size unpacked].
 	const packs = window.touristTycoonPacks || {};
-	const has = (city) => Object.prototype.hasOwnProperty.call(packs, city);
-	const got = {};
-	async function download(city) {
-		const [url, size] = packs[city], stop = new AbortController();
-		let idle;
-		const alive = () => { clearTimeout(idle); idle = setTimeout(() => stop.abort(), 20000); };   // nothing for so long: try again
-		try {
-			alive();
-			const r = await fetch(url, { signal: stop.signal });
-			if (!r.ok) throw new Error(url + ': ' + r.status);
-			const data = new Uint8Array(size), reader = r.body.getReader();
-			let at = 0;
-			for (;;) {
-				const { done, value } = await reader.read();
-				if (done) break;
-				alive();
-				data.set(value, at);
-				at += value.length;
-				got[city].part = Math.min(0.999, at / size);
+	const has = (city) => city !== 'game' && Object.prototype.hasOwnProperty.call(packs, city);
+	// Fetches and unpacks one beside the page (web/boot/unpack.js). `part` hears how much of it has come, 0 to 1.
+	function bring([url, size, full], part) {
+		const once = () => new Promise((resolve, reject) => {
+			const w = new Worker('unpack.js?v=1');
+			const end = (f, x) => { w.terminate(); f(x); };
+			w.onmessage = ({ data }) => { if (data.data) end(resolve, data.data); else if (data.error) end(reject, new Error(data.error)); else if (part) part(Math.min(0.999, data.at / size)); };
+			w.onerror = (e) => end(reject, new Error(e.message || 'unpack.js'));
+			w.postMessage({ url: new URL(url, location.href).href, size, full });
+		});
+		return (async () => {
+			for (let n = 1; ; n++) {
+				try { return await once(); } catch (e) {
+					console.warn(e);
+					if (n === 3) throw e;
+					await new Promise((r) => setTimeout(r, 1000 * n));
+				}
 			}
-			if (at !== size) throw new Error(url + ': incomplete');
-			return data;
-		} finally { clearTimeout(idle); }
+		})();
 	}
+	const got = {};
 	window.touristTycoonCities = {   // for scripts/game.gd
 		ask(city) {
 			if (got[city] && got[city].part >= 0) return;
 			const g = got[city] = { part: has(city) ? 0 : -1 };
 			if (g.part < 0) return;
-			(async () => {
-				for (let n = 1; ; n++) {
-					try { g.data = await download(city); g.part = 1; return; } catch (e) {
-						console.warn(e);
-						if (n === 3) { g.part = -1; return; }
-						await new Promise((r) => setTimeout(r, 1000 * n));
-					}
-				}
-			})();
+			bring(packs[city], (part) => { g.part = Math.min(part, 0.999); }).then((data) => { g.data = data; g.part = 1; }, () => { g.part = -1; });
 		},
 		state: (city) => got[city] ? got[city].part : -1,
-		take(city) { const d = got[city].data; delete got[city]; return d; },
+		take(city) { const d = got[city].data; delete got[city]; engine.copyToFS('/cities/' + city + '.pck', d); },
 	};
 
 	// The city of the saved game, read from where Godot keeps it in the browser. A wrong guess only costs time: the game asks for the right one.
@@ -171,23 +160,37 @@ $GODOT_HEAD_INCLUDE
 		return;
 	}
 	const config = $GODOT_CONFIG;
-	const main = config.mainPack || config.executable + '.pck';
+	const main = config.executable + '.pck';
+	const parts = {};         // name -> [how much of it is here, how much there is to download]
+	function progress(name, part) {
+		parts[name][0] = Math.min(1, part);
+		let now = 0, all = 0;
+		for (const [p, size] of Object.values(parts)) { now += p * size; all += size; }
+		part = now / all;
+		if (called) return;
+		fill_to(part * DOWNLOAD / 100);
+		say.textContent = part < 0.999 ? words.load + ' ' + Math.floor(part * 100) + ' %' : words.start;
+	}
 	const engine = new Engine(Object.assign({}, config, {
 		args: ['--main-pack', main].concat(config.args || []),
 		onProgress(now, all) {
 			if (now > 0) roll();
-			if (!(all > 0)) return;
-			const part = Math.min(1, now / all);
-			if (called) return;
-			fill_to(part * DOWNLOAD / 100);
-			say.textContent = part < 1 ? words.load + ' ' + Math.floor(part * 100) + ' %' : words.start;
+			if (all > 0) progress('engine', now / all);
 		},
 	}));
 	// Like engine.startGame(), but the city has to be there too before it begins.
+	async function fetched(name, to) {
+		parts[name] = [0, packs[name][1]];
+		const data = await bring(packs[name], (part) => progress(name, part));
+		progress(name, 1);
+		await engine.preloadFile(data, to);
+	}
+	parts.engine = [0, 0.25 * Object.values(config.fileSizes || {}).reduce((a, b) => a + b, 0) || 1e7];      // as Pages packs it
+	if (window.touristTycoonShaderList && window.touristTycoonShaders) bring(window.touristTycoonShaderList).then((data) => window.touristTycoonShaders.begin(at('canvas'), JSON.parse(new TextDecoder().decode(data)))).catch(console.warn);
 	lastCity().then((city) => Promise.all([
 		engine.init(config.executable),
-		engine.preloadFile(main, main),
-		has(city) && engine.preloadFile(packs[city][0], '/cities/' + city + '.pck'),
+		packs.game ? fetched('game', main) : engine.preloadFile(main, main),      // not stamped: Godot's own export
+		has(city) && fetched(city, '/cities/' + city + '.pck'),
 	])).then(() => engine.start()).then(() => setTimeout(() => { if (!called) fade(true); }, 15000), (error) => fail(words.fail, error));
 }());
 </script>
