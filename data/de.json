@@ -12,11 +12,8 @@
     "+%d hearts": "+%d Herzen",
     "Guests there pay double for %d s": "Gäste zahlen dort %d s lang doppelt",
     "Restorers' workshop": "Werkstatt der Restauratoren",
-    "Old stones need care. The restorers come in an Ape, with brushes and plaster.": "Alte Steine brauchen Pflege. Die Restauratoren kommen in einer Ape, mit Pinsel und Gips.",
+    "Old stones need care. The restorers look after them with brushes and plaster.": "Alte Steine brauchen Pflege. Die Restauratoren kümmern sich darum, mit Pinsel und Gips.",
     "Well-kept sights: all guests spend %d%% more.": "Gepflegte Orte: Alle Gäste geben %d%% mehr aus.",
-    "A piece of marble has come loose at %s.": "Ein Stück Marmor hat sich gelöst: %s.",
-    "Mend it with care": "Sorgfältig ausbessern",
-    "Let the guests watch": "Gäste zuschauen lassen",
     "Police station": "Polizeiwache",
     "Pickpockets love long lines. The officers come by bicycle.": "Taschendiebe lieben lange Schlangen. Die Polizei kommt mit dem Fahrrad.",
     "Guests feel safe: waiting in line annoys them %d%% less.": "Gäste fühlen sich sicher: Anstehen stört sie %d%% weniger.",
@@ -748,10 +745,6 @@
         "boats": {
           "name": "Rafting",
           "text": "Schlauchboote fahren auf dem Fluss durch den Ort."
-        },
-        "balloon": {
-          "name": "Ballonfahrten",
-          "text": "Schwebe zwischen den verschneiten Gipfeln."
         }
       },
       "goals": {

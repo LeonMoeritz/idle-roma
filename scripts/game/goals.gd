@@ -10,7 +10,7 @@ const MORE_GOALS := [
 	{"text": "Upgrade waiting lines 8 times", "kind": "lines", "want": 8, "gems": 10}, {"text": "Bring one waiting line to its top level", "kind": "line", "want": 5, "gems": 12},
 	{"text": "Earn 12 stars in this city", "kind": "city_stars", "want": 12, "gems": 15}, {"text": "Have 150 tourists in town at once", "kind": "crowd", "want": 150, "gems": 15},
 	{"text": "Welcome 6,000 visitors", "kind": "visits", "want": 6000, "gems": 20}, {"text": "Improve transport 12 times", "kind": "transport", "want": 12, "gems": 20},
-	{"text": "Finish every city project", "kind": "projects", "want": 7, "gems": 25}, {"text": "Earn 18 stars in this city", "kind": "city_stars", "want": 18, "gems": 30},
+	{"text": "Finish every city project", "kind": "projects", "want": 0, "gems": 25}, {"text": "Earn 18 stars in this city", "kind": "city_stars", "want": 18, "gems": 30},
 	{"text": "Welcome 25,000 visitors", "kind": "visits", "want": 25000, "gems": 40}, {"text": "Raise every attraction to level 100", "kind": "all", "level": 100, "want": 1, "gems": 50},
 	{"text": "Raise every attraction to level 150", "kind": "all", "level": 150, "want": 1, "gems": 80}, {"text": "Welcome 100,000 visitors", "kind": "visits", "want": 100000, "gems": 100},
 	{"text": "Collect 100 hearts", "kind": "hearts", "want": 100, "gems": 10}, {"text": "Open a second ticket desk", "kind": "desks", "want": 1, "gems": 12},
@@ -19,7 +19,12 @@ const MORE_GOALS := [
 
 static func goal(i: int) -> Dictionary: return MORE_GOALS[i - EXTRA] if i >= EXTRA else Game.data.city.goals[i]
 
-static func total() -> int: return Game.data.city.goals.size() + MORE_GOALS.size()
+## Can this goal be reached here? In Rome no crew goes out to help.
+static func possible(i: int) -> bool: return goal(i).kind != "helped" or CityService.calls()
+
+## Whoever claimed one before it was gone keeps it, so it still counts.
+static func total() -> int:
+	return Game.data.city.goals.size() + range(EXTRA, EXTRA + MORE_GOALS.size()).filter(func(i): return possible(i) or Game.s.quests.has(str(i))).size()
 
 static func count(q: Dictionary) -> Array:
 	var have := 0
@@ -27,7 +32,7 @@ static func count(q: Dictionary) -> Array:
 		"level": have = Economy.lv(q.id)
 		"open": have = 1 if Economy.lv(q.id) else 0
 		"best": have = Game.sites.filter(func(id): return Economy.lv(id) >= q.level).size()
-		"projects": have = Game.s.projects.size()
+		"projects": return [Game.s.projects.size(), int(q.want) if q.want else Game.data.city.projects.size()]      # (0: all this city has)
 		"project": have = 1 if Game.s.projects.has(q.id) else 0
 		"guides": have = Game.s.guides.size()
 		"vips": have = int(Game.s.vips)
@@ -53,7 +58,7 @@ static func open() -> Array:
 	var all: Array = range(Game.data.city.goals.size()) + range(EXTRA, EXTRA + MORE_GOALS.size())
 	for i in all:
 		if out.size() >= (4 if i >= EXTRA else 3): continue
-		if Game.s.quests.has(str(i)): continue
+		if Game.s.quests.has(str(i)) or not possible(i): continue
 		var c := count(goal(i))
 		out.append({"i": i, "q": goal(i), "have": mini(c[0], c[1]), "want": c[1], "done": c[0] >= c[1]})
 	return out

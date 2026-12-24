@@ -579,12 +579,26 @@ func travel(c: String) -> void:
 	Game.away = 0
 	get_tree().reload_current_scene()
 
-func _on_built(_id: String) -> void:
+func _on_built(id: String) -> void:
 	_projects()
 	_relight()
 	ui.sound("stage")
-	camera.aim.dist = maxf(camera.aim.dist, 110)
-	camera.limit()
+	camera.visit(_added(id), 24.0 if id == "vespa" else 0.0)
+
+## Where the things of a city project are, y: how high above the ground.
+func _added(id: String) -> Array:
+	var flat := func(x: float, z: float) -> Vector3: return Vector3(x, 0, z)
+	match id:
+		"gelato": return Game.data.life.carts.map(func(q): return flat.call(q[0], q[1]))
+		"lights": return Game.data.cafes.halos.map(func(q): return flat.call(q[0], q[2]))
+		"signals": return signals.posts.map(func(q): return flat.call(q[3][0].x, q[3][0].z))
+		"vespa": return traffic.cars.filter(func(c): return c.kind == "vespa" and not c.segs.is_empty()).map(func(c):      # a little ahead of them, they are quick
+			var p := traffic.at(c.segs[c.si], minf(c.d + 8, c.segs[c.si].length))
+			return flat.call(p.x, p.y))
+		"bus": return buses.stops.map(func(q): return flat.call(q.stand.x, q.stand.y))
+		"boats": return extras.sailing(clock + 3).map(func(p): return flat.call(p.x, p.z))      # the camera gets there first, then they pass by
+		"balloon": return Game.data.extras.balloons.map(func(q): return Vector3(q.x, maxf(0, q.y - Relief.around(q.x, q.z) - Ground.at(q.x, q.z)), q.z))
+	return []
 
 func _on_lined(id: String) -> void:
 	show_line(id)
