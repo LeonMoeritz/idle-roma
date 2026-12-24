@@ -262,7 +262,7 @@ STYLE = {
     'rome': dict(trees=[pine, cypress, pine, round_tree], lawn_things=['ruin', 'fountain', 'rosette', 'seat', 'statue', 'ruin', 'pergola'], hard_things=['scooters', 'table', 'jars', 'well', 'table', 'flower_cart', 'seat', 'jars'], small=[lemon, shrub, bush_bloom, flowers, rock], hedge='#5b8f3c', hard=0.45, stone='#d9c08f', light='#f2e2bd', gravel='#e8c98d', lawn='#93b84e', rim='#ecd9af', clay=['#c46a3c', '#d98a55', '#a9573a'], flower=['#e8475c', '#ff8a3c', '#ffffff', '#e05aa8']),
     'cairo': dict(trees=[palm, palm, palm, round_tree], lawn_things=['well', 'seat', 'fountain', 'camel', 'jars'], hard_things=['tent', 'spices', 'carpets', 'camel', 'jars', 'table', 'well', 'jars'], small=[shrub, pot, bush_bloom, rock], hedge='#6fa045', hard=0.75, stone='#d8b170', light='#f0d9a4', gravel='#edcd93', lawn='#a3ba55', rim='#e9cc93', rock=['#cda56a', '#b98f57', '#dcb87e'], clay=['#c46a3c', '#d98a55', '#e2b071'], cloth=['#b5312f', '#f4e2b8', '#2c8fa8'], flower=['#e8475c', '#ff8a3c', '#e05aa8']),
     'kyoto': dict(trees=[blossom_tree, blossom_tree, bamboo, round_tree, two_ball], lawn_things=['pond', 'lantern', 'tea', 'zen', 'torii', 'lantern', 'rocks'], hard_things=['zen', 'tea', 'lantern', 'bikes', 'zen', 'seat'], small=[shrub, shrub, rock, bush_bloom, bamboo], hedge='#5b9443', hard=0.35, stone='#b4b3aa', light='#d4d2c6', gravel='#e9e3d2', lawn='#86b04e', rim='#c5c3b8', leaf=['#7cb04a', '#d8693c', '#e08a3c', '#5f9f3e'], bloom=['#f7b7cf', '#fbd3e0', '#f29bbd'], flower=['#f29bbd', '#ffffff', '#8a7be0'], pot='#4a6f8c', roof='#4b5560'),
-    'gastein': dict(trees=[fir, fir, birch, round_tree], lawn_things=['rocks', 'trough', 'pond', 'seat', 'hay', 'playground', 'rosette'], hard_things=['table', 'woodpile', 'trough', 'bikes', 'seat', 'flower_cart'], small=[shrub, flowers, flowers, rock, bush_bloom], hedge='#4f8f45', hard=0.3, stone='#a9a89c', light='#d5d3c6', gravel='#d6cdb4', lawn='#86c257', rim='#b9b7aa', wood='#8a5a34', cloth=['#c8322f', '#fbf6ea', '#3f7a4c'], pot='#8a5a34', roof='#6b4630', fish=['#7f8d93', '#b98a5c']),
+    'gastein': dict(soft=True, trees=[fir], leafy=[birch, round_tree], lawn_things=['seat', 'trough', 'seat', 'playground'], hard_things=['seat'], small=[flowers], hedge='#4f8f45', hard=0, stone='#a9a89c', light='#d5d3c6', gravel='#d6cdb4', lawn='#86c257', rim='#b9b7aa', wood='#8a5a34', cloth=['#c8322f', '#fbf6ea', '#3f7a4c'], pot='#8a5a34', roof='#6b4630', fish=['#7f8d93', '#b98a5c']),
 }
 
 # ---------------------------------------------------------------- where there is room
@@ -306,7 +306,7 @@ class Room:
         for j in T['signals']: pts += [(*a[k][:2], 1.3) for a in j['arms'] for k in ('post', 'twin') if a.get(k)]
         for c in T['crossings']: pts += [(c['x'] + c['dx'] * k * (c['half'] + 1), c['z'] + c['dz'] * k * (c['half'] + 1), 2.3) for k in (-1, 1)]
         pts += [(q['x'], q['z'], math.hypot(q['w'], q['d']) / 2 + 1) for q in D['plots'] if 'w' in q]; [self.line([x_, z_, x_, z_], r) for x_, z_, r in pts]
-        self.block |= self.level > np.where(inside, 9, 0.05)                 # out there the pavement is as wide as it is drawn
+        self.block |= self.level > np.where(inside, 0.08 if STYLE[city].get('soft') else 9, 0.05)                 # out there the pavement is as wide as it is drawn; in a town of gardens the lawns end at it
     def px(self, p): return [((x - self.X0) / PX, (z - self.Z0) / PX) for x, z in p]
     def draw(self, t):
         im = Image.new('L', (self.W, self.H)); d = ImageDraw.Draw(im)
@@ -336,6 +336,29 @@ class Room:
         return out
 
 # ---------------------------------------------------------------- what becomes of a gap
+def meadow(room, gap, y, S, K, R, trees, used, count, things):
+    """In the mountains nothing is fenced in: the lawn stays as it is. Trees of one kind stand together in the middle of a garden, flowers grow in one bed along
+    the wall of a house, and only a large garden has something to sit or play on"""
+    town = y > 0; left = gap.buffer(-.35)
+    if left.is_empty: return
+    if town and gap.area > 34:
+        c = shapely.maximum_inscribed_circle(left); n = next((n for n in [str(v) for v in R.permutation(S['lawn_things'])] if things[n][0] < c.length - .2), None)
+        if n and (gap.area > 60 or R.random() < .5):
+            p = c.coords[0]; e = gap.exterior.interpolate(gap.exterior.project(Point(p))); K.put(p[0], y, p[1], math.atan2(p[0] - e.x, p[1] - e.y)); things[n][1](K, S); count[n] = count.get(n, 0) + 1; left = left.difference(Point(p).buffer(things[n][0] + .5)); used.append(Point(p).buffer(things[n][0]))
+    if left.is_empty: return
+    kinds = S['leafy'] if R.random() < .4 else S['trees']; kind = pick(R, kinds); c = shapely.maximum_inscribed_circle(left); heart = np.array(c.coords[0]); most = min(5, int(gap.area / 15)) if town else min(4, int(gap.area / 60)); b = left.bounds; mine = 0
+    for i in range(90):                         # round the widest spot, close to each other
+        if mine >= most: break
+        p = heart + R.normal(0, 1.1 + .02 * i, 2) if i else heart; j, k = int((p[1] - room.Z0) / PX), int((p[0] - room.X0) / PX)
+        if not (0 <= j < room.H and 0 <= k < room.W) or not left.contains(Point(p)) or room.to_high[j, k] < 1.7 or any(math.dist(p, q) < 2.1 for q in trees): continue
+        K.put(p[0], y, p[1], R.uniform(0, 6.28), R.uniform(.8, 1.2)); kind(K, S); trees.append(tuple(p)); mine += 1; count['tree'] = count.get('tree', 0) + 1; used.append(Point(p).buffer(.6))
+    if not town: return
+    ring = left.exterior if left.geom_type == 'Polygon' else max(left.geoms, key=lambda q: q.area).exterior; col = {**S, 'flower': [pick(R, S['flower'])] * 2 + ['#ffffff']}; run = 0
+    for d in np.arange(0, ring.length, .55):
+        q = ring.interpolate(d); j, k = min(room.H - 1, max(0, int((q.y - room.Z0) / PX))), min(room.W - 1, max(0, int((q.x - room.X0) / PX)))
+        if room.to_high[j, k] > 1.5 or run > 9: continue
+        K.put(q.x, y, q.y, R.uniform(0, 6.28), R.uniform(.85, 1.1)); flowers(K, col); run += 1; count['flowers'] = count.get('flowers', 0) + 1
+
 def build(city, dump, picture=None):
     S = {**BASE, **STYLE[city]}; far = 24; room = Room(city, dump, far); R = np.random.default_rng(11); K = Kit(R); hills = Hills(city) if os.path.exists(room.raw + 'town.json') else None
     G = Ground(hills); G.R = R; decks = {'lawn': [], 'hard': []}; count = {}; gone = np.zeros((room.H, room.W), bool); used = []; trees = []
@@ -348,6 +371,7 @@ def build(city, dump, picture=None):
     heading = lambda p, g: (lambda a, b: math.atan2(a.x - b.x, a.y - b.y))(Point(p), g.exterior.interpolate(g.exterior.project(Point(p))))      # its back to the nearest edge
     todo = sorted(room.gaps(), key=lambda q: -q[0].area)
     for gap, y in todo:
+        if S.get('soft'): meadow(room, gap, .055 if y > .05 else y, S, K, R, trees, used, count, THINGS); continue
         town = y > 0.05; pieces = [gap]
         c = shapely.maximum_inscribed_circle(gap); r = c.length; mid = Point(c.coords[0])
         if town and gap.area > 75 and r > 4.0:                     # a park: paths cross in the middle

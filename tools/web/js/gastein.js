@@ -546,8 +546,8 @@ function buildStollen(k, s, out) {
 const SPAN = { a: 18, z: -26, y: 18 };
 /* the mountainside with the gorge below the bridge, as tools/outskirts.py builds it (there with rough rock on top) */
 const spanY = (x, z) => {
-  const t = -6 - z, back = Math.max(0, t - 17), floor = Math.max(-0.4, 0.13 * t + 0.8 * Math.max(0, t - 25)); let side = 16.4 * smooth(1.5, 17.5, t) + 0.5 * Math.min(back, 9) + 0.78 * Math.max(0, back - 9);
-  side += (SPAN.y - side) * (1 - smooth(4.2, 9.5, Math.hypot(Math.abs(x) - SPAN.a - 2, z - SPAN.z))); const wide = Math.max(0.5, 14 - 0.42 * Math.max(0, t - 24)); return floor + (Math.max(side, floor) - floor) * smooth(wide - 4.5, wide + 1.3, Math.abs(x));
+  const t = -6 - z, back = Math.max(0, t - 17), floor = Math.max(-0.4, 0.13 * t + 0.5 * Math.max(0, t - 22)); let side = Math.max(floor, 18 * smooth(-1, 24, t) + 0.55 * back); side = floor + (side - floor) * smooth(4, 21 - 0.2 * Math.max(0, t - 24), Math.abs(x));
+  side += (SPAN.y - side) * (1 - smooth(4.2, 9.5, Math.hypot(Math.abs(x) - SPAN.a - 2, z - SPAN.z))); return side;
 };
 function walker(q, c, pack) {
   for (const e of [-0.11, 0.11]) q.box(e, 0, e, 0.16, 0.46, 0.18, '#3a4460'); q.box(0, 0.42, 0, 0.42, 0.52, 0.28, c); q.ball(0, 1.12, 0, 0.19, '#f3c39b', { detail: 0 }); q.dome(0, 1.14, 0, 0.21, 0.2, 6, pack); q.box(0, 0.5, -0.22, 0.32, 0.4, 0.18, pack);
@@ -708,6 +708,43 @@ function europe(k, w, d) {
   const o = { town: true, fh: 1.45, wall: '#f4e6c2', roof: '#5a4a46', awning: '#8f2f33' }; for (const e of [-1, 1]) k.at(e * w * 0.33, 0, 0, 0, () => grandHotel(k, w * 0.34, d, 7, o)); k.at(0, 0, 0.35, 0, () => grandHotel(k, w * 0.34, d, 8, o));
   const H = 0.4 + 8 * 1.45; k.at(0, 0, 0.35 + d / 2, 0, () => { k.box(0, H - 0.3, 0.08, 2.6, 1.3, 0.3, '#fffaf0'); k.gable(0, H + 1, 0.08, 3, 1.1, 0.34, '#fffaf0'); k.ao = false; k.lit(-1.6, () => { lettering(k, 'EUROPE', 0, H + 0.22, 0.27, 0.095, '#8a2f35'); }); k.ao = true; k.flag(0, H + 2, 0, 1.7, C.red, { stripe: '#ffffff', w: 1, fh: 0.6 }); });
 }
+/* the car park at the waterfall, across the street from the congress centre: decks of bare concrete between long parapets, a stair tower with the blue P.
+   Cars drive straight in below the first deck and are gone in the dark behind it (PARK in parking.js). Every star adds to it: more decks, then larch and green on its front, a roof of solar cells */
+const GARAGE = { w: 11.4, d: 8, ramp: -2.7, half: 2.2, top: 3.4, foot: 0.3, deep: 0, lane: 1.08, door: 4.1, run: 3, house: true }, GARAGE_DECKS = [2, 3, 3, 4, 4, 4];
+function buildGarage(k, s, q) {
+  const { w: W, d: D, ramp: X, half: H, door } = PARK, c = '#bdb9ae', pale = '#cfcbc0', dark = '#8f8c84', night = '#2a2c35', blue = '#2468d8', B = -D / 2 + 0.15, F = 2.7, x0 = -W / 2 + 0.25, x1 = 2.75, tx = (x1 + W / 2 - 0.2) / 2, tw = W / 2 - 0.2 - x1, mx = (x0 + x1) / 2, w = x1 - x0, mz = (B + F) / 2, d = F - B, low = 2, fh = 1.5;
+  const paving = s < 2 ? '#c4beb1' : '#cdc7b9', pad = (a, b, f, g) => k.box((a + b) / 2, -0.15, (f + g) / 2, b - a, 0.25, g - f, paving); parkDrive(k, s, q, paving);
+  pad(-W / 2, X - H, 2.4, D / 2); pad(X + H, W / 2, 2.4, D / 2); if (s < 0) { pad(-W / 2, W / 2, -D / 2, 2.4); k.box(0, 0.1, -0.6, W - 1, 0.3, D - 3, '#b98a55'); for (const x of [-4, -1.4, 1.2, 3.8]) for (const z of [-2.6, 1.4]) { k.box(x, 0.4, z, 0.5, 1.6, 0.5, c); for (const e of [-0.12, 0.12]) k.box(x + e, 2, z, 0.05, 0.5, 0.05, '#7a4a35'); } for (let i = 0; i < 8; i++) k.box(-W / 2 + (i + 0.5) * W / 8, 0.35, 3.3, W / 8 - 0.12, 0.34, 0.1, i % 2 ? C.red : C.white); return; }
+  const n = GARAGE_DECKS[s], top = low + (n - 1) * fh, green = s >= 3, wood = s >= 2, gold = s >= 5, R = rng(17), paint = ['#c9483f', '#f2efe8', '#4f86c6', '#3f4854', '#e2b13c', '#7fa88a', '#b9bec4'];
+  /* the ground floor: open in front of the ramp, dark behind it */
+  k.box(mx, -0.1, mz, w, 0.21, d, '#77746d'); k.box(mx, 0.1, B + 0.1, w, low - 0.1, 0.2, dark); k.box(x0 + 0.1, 0.1, mz, 0.2, low - 0.1, d, c); k.box(x1 - 0.1, 0.1, mz, 0.2, low - 0.1, d, dark);
+  k.box(X, 0.11, B + 0.55, H * 2, low - 0.15, 0.7, night); k.box((X + H + x1) / 2, 0.1, F - 0.12, x1 - X - H, low - 0.1, 0.24, c); if (x0 < X - H - 0.05) k.box((x0 + X - H) / 2, 0.1, F - 0.12, X - H - x0, low - 0.1, 0.24, c);
+  k.box(X, 0.11, F - 0.15, 0.26, low - 0.15, 0.4, pale); for (const e of [-1, 1]) for (const z of [-2.2, 0.2]) k.box(X + e * (H - 0.12), 0.1, z, 0.24, low - 0.15, 0.3, dark);
+  k.lit(-1.6, () => { for (const z of [1.6, -0.6, -2.4]) k.box(X, low - 0.16, z, 3, 0.06, 0.14, '#fff3c9'); for (const [e, col] of [[1, '#37d15f'], [-1, '#ff5a4a']]) k.box(X + e * PARK.lane, low - 0.34, F + 0.08, 1, 0.2, 0.06, col); }); k.mark(X, 1.4, F - 0.4, '#ffe9c0', 1);
+  k.box(X, low - 0.42, F + 0.02, H * 2, 0.34, 0.1, '#e0b43a'); for (let i = 0; i < 7; i++) k.box(X - H + (i + 0.5) * H * 2 / 7, low - 0.42, F + 0.04, 0.24, 0.34, 0.1, '#3a3d45', { rz: 0 });
+  /* the decks: a thin floor, dark in between, a parapet all around, cars that look over it */
+  for (let f = 1; f <= n; f++) {
+    const y = low + (f - 1) * fh, last = f === n; k.box(mx, y, mz, w + 0.1, 0.2, d + 0.1, pale); const col = wood && f % 2 === 0 ? '#b5804e' : pale;
+    for (const [x, z, a, b] of [[mx, F + 0.06, w + 0.24, 0.14], [mx, B - 0.02, w + 0.24, 0.14], [x0 - 0.05, mz, 0.14, d]]) k.box(x, y - 0.06, z, a, 0.68, b, col); k.box(x1 + 0.05, y - 0.06, mz, 0.14, 0.68, d, col);
+    k.box(mx, y + 0.6, F + 0.06, w + 0.34, 0.07, 0.24, gold ? C.goldDark : dark); k.box(x0 - 0.05, y + 0.6, mz, 0.24, 0.07, d, gold ? C.goldDark : dark);
+    if (wood && f % 2 === 0) for (let i = 0; i < 14; i++) k.box(x0 + (i + 0.5) * w / 14, y - 0.03, F + 0.15, 0.09, 0.6, 0.05, '#94643a');
+    if (green && f % 2 && f < n - 1) { k.box(mx, y + 0.5, F + 0.24, w - 0.3, 0.2, 0.26, dark); for (let i = 0; i < 12; i++) { const x = x0 + 0.35 + i * (w - 0.7) / 11; k.wave(0.02, () => { k.ball(x, y + 0.72, F + 0.26, 0.26, i % 3 ? '#5b9a45' : '#76b356', { detail: 0, sy: 0.75 }); if (i % 2) k.ball(x + 0.1, y + 0.42, F + 0.38, 0.16, '#5b9a45', { detail: 0, sy: 1.6 }); }); } }
+    if (!last) { k.box(mx, y + 0.2, B + 0.9, w - 0.6, fh - 0.2, 1.4, night); for (const z of [F - 0.3, B + 0.3]) for (let i = 0; i <= 3; i++) k.box(x0 + 0.2 + i * (w - 0.4) / 3, y + 0.2, z, 0.26, fh - 0.2, 0.26, c); k.lit(-1.5, () => k.box(mx, y + fh - 0.08, 1, w - 1.4, 0.05, 0.12, '#fff3c9')); }
+    for (let i = 0; i < 5; i++) if (R() < 0.8) k.at(x0 + 0.95 + i * (w - 1.9) / 4, y + 0.1, F - 1.15, 0, () => parkedCar(k, 0, 0, i % 2 ? Math.PI : 0, paint[Math.floor(R() * 7)]), 0.92);
+    if (last) { for (let i = 0; i <= 5; i++) k.box(x0 + 0.28 + i * (w - 0.56) / 5, y + 0.2, F - 1.1, 0.07, 0.03, 1.9, C.white); if (!gold) for (const i of [0, 2, 3]) k.at(x0 + 0.95 + i * (w - 1.9) / 4, y + 0.1, B + 1.2, 0, () => parkedCar(k, 0, 0, 0, paint[Math.floor(R() * 7)]), 0.92); }
+  }
+  if (s >= 4) { const y = top + 2.1; for (const x of [x0 + 0.4, mx, x1 - 0.4]) for (const z of [B + 0.4, B + 2.6]) k.box(x, top + 0.2, z, 0.12, z < 0 && z < B + 1 ? 2.1 : 1.7, 0.12, '#4b5562'); k.at(mx, y - 0.2, B + 1.5, 0, () => { k.box(0, 0, 0, w - 0.3, 0.1, 2.9, '#e4e7ea', { rx: 0.17 }); for (let i = 0; i < 6; i++) k.box((i - 2.5) * (w - 0.6) / 6, 0.09, 0, (w - 0.6) / 6 - 0.09, 0.05, 2.6, i % 2 ? '#2f4f86' : '#365c99', { rx: 0.17 }); }); }
+  /* the stair tower with the door for people, a strip of glass and the sign */
+  const th = top + 2.2; k.box(tx, 0, mz + 0.1, tw, th, d - 0.1, c); k.box(tx, th, mz + 0.1, tw + 0.2, 0.16, d + 0.1, gold ? C.goldDark : dark); for (let y = low; y < th - 0.3; y += fh) k.box(tx, y, mz + 0.1, tw + 0.05, 0.05, d - 0.05, dark); k.lit(dusk(0.5, 0.5), () => k.box(tx - tw * 0.32, low + 0.35, F + 0.06, 0.5, th - low - 0.8, 0.08, '#7fa9bd')); for (let y = low + 1; y < th - 0.6; y += 0.75) k.box(tx - tw * 0.32, y, F + 0.1, 0.54, 0.06, 0.06, dark);
+  k.box(door, 0.1, F + 0.05, 1.3, 1.62, 0.12, night); k.lit(-0.2, () => k.box(door, 0.12, F + 0.09, 1.1, 1.5, 0.1, '#8fc3d6')); k.box(door, 0.12, F + 0.13, 0.06, 1.5, 0.08, dark); k.box(door, 1.78, F + 0.5, 1.8, 0.12, 0.95, wood ? '#94643a' : blue); k.mark(door, 1.5, F + 0.7, '#dfeaff', 0.7);
+  k.at(tx + tw * 0.16, 0, F + 0.1, 0, () => signP(k, 0, th - 0.95, 0, 0.66, gold)); k.mark(tx, th - 0.9, F + 0.5, '#9cc2ff', 0.8);
+  k.ao = false; k.lit(-1.6, () => { lettering(k, 'PARKHAUS', mx, top + 0.02, F + 0.19, 0.105, wood && n % 2 === 0 ? '#fff3d6' : '#2f4f86'); if (n > 2) lettering(k, 'WASSERFALL', mx, top - fh + 0.02, F + 0.19, 0.095, (n - 1) % 2 === 0 && wood ? '#fff3d6' : '#2f4f86'); }); k.ao = true;
+  /* the way in: a barrier for each lane, standing open, with the ticket machine between them */
+  const g = PARK.top + 0.15; k.box(X, 0.05, g, 0.4, 0.16, 0.9, '#d9d5ca'); k.box(X, 0.2, g, 0.28, 0.9, 0.3, '#e0b43a'); k.box(X, 0.72, g + 0.17, 0.18, 0.2, 0.04, '#33405a');
+  for (const e of [-1, 1]) { const x = X + e * (H - 0.08); k.box(x, 0.05, g, 0.2, 0.85, 0.26, '#3f4a5a'); for (let i = 0; i < 4; i++) k.box(x, 0.88 + i * 0.4, g, 0.09, 0.4, 0.09, i % 2 ? C.white : C.red); }
+  if (s >= 1) for (const x of [1.1, 2.2]) { k.box(x, 0.08, 3.35, 0.95, 0.42, 0.5, wood ? '#94643a' : dark); k.wave(0.02, () => { for (const e of [-0.26, 0.05, 0.3]) k.ball(x + e, 0.62, 3.35, 0.22, e > 0.1 ? GA.ger : '#5b9a45', { detail: 0 }); }); }
+  if (gold) for (const x of [-W / 2 + 0.25, W / 2 - 0.3]) k.flag(x, 0.06, D / 2 - 0.4, 3.4, blue, { stripe: C.white });
+}
 /* the round terrace of the power house, high over the gorge: a cafe now */
 function terrace(k, r) {
   const n = 18, P = (q) => Array.from({ length: n }, (_, i) => { const a = -i / n * Math.PI * 2; return [Math.cos(a) * q, Math.sin(a) * q]; }); k.ao = false; k.slab(P(r), 0.06, 0.12, '#d9d4c5'); k.slab(P(r * 0.55), 0.19, 0.02, '#c8c2b0'); k.ao = true;
@@ -730,23 +767,16 @@ const GASTEIN_LIGHT = (() => { const N = ['#93a8ff', 0.5, '#7688e0', '#332c5c', 
 /* What fills the open ground, see places.js */
 const HAY = '#e6c566', GASTEIN_SPOTS = [
   /* a beer garden: long tables under a chestnut */
-  { n: 3, w: 6, d: 4.4, gap: 28, tall: true, make(k) { k.box(0, 0.02, 0, 5.8, 0.06, 4.2, '#d3c4a2'); for (const x of [-1.6, 1.6]) for (const z of [-0.2, 1.4]) { k.box(x, 0.62, z, 2, 0.09, 0.6, GA.woodL); for (const e of [-0.8, 0.8]) k.box(x + e, 0.06, z, 0.12, 0.56, 0.5, GA.woodD); for (const e of [-0.5, 0.5]) k.box(x, 0.36, z + e, 2, 0.08, 0.24, GA.wood); k.cyl(x - 0.4, 0.71, z, 0.09, 0.08, 0.2, 6, '#f0b63c'); k.cyl(x + 0.4, 0.71, z + 0.1, 0.09, 0.08, 0.2, 6, '#f0b63c'); } k.tree(0, -1.4, 1.05, 0.06); } },
+  { n: 2, w: 6, d: 4.4, gap: 28, tall: true, make(k) { k.box(0, 0.02, 0, 5.8, 0.06, 4.2, '#d3c4a2'); for (const x of [-1.6, 1.6]) for (const z of [-0.2, 1.4]) { k.box(x, 0.62, z, 2, 0.09, 0.6, GA.woodL); for (const e of [-0.8, 0.8]) k.box(x + e, 0.06, z, 0.12, 0.56, 0.5, GA.woodD); for (const e of [-0.5, 0.5]) k.box(x, 0.36, z + e, 2, 0.08, 0.24, GA.wood); k.cyl(x - 0.4, 0.71, z, 0.09, 0.08, 0.2, 6, '#f0b63c'); k.cyl(x + 0.4, 0.71, z + 0.1, 0.09, 0.08, 0.2, 6, '#f0b63c'); } k.tree(0, -1.4, 1.05, 0.06); } },
   /* a cottage garden with a wooden fence */
-  { n: 9, w: 5, d: 4.2, gap: 15, make(k) { k.box(0, 0.02, 0, 4.7, 0.09, 3.9, '#8a6a4a'); for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) k.ball(-1.9 + j * 0.76, 0.24, -1.35 + i * 0.9, 0.24, ['#6fae3f', GA.ger, '#a4c95a', i % 2 ? '#f0c04a' : '#7db84c'][(i + (i === 1 ? j % 2 : 0)) % 4], { detail: 0, sy: 0.8 }); for (const [a, b, c, d] of [[-2.4, -2, 2.4, -2], [-2.4, 2, -0.6, 2], [0.6, 2, 2.4, 2], [-2.4, -2, -2.4, 2], [2.4, -2, 2.4, 2]]) k.rail(a, b, c, d, 0.02, 0.5, GA.woodL, { gap: 0.6, post: 0.1, cap: 0.08, capW: 0.1 }); } },
+  { n: 6, w: 5, d: 4.2, gap: 15, make(k) { k.box(0, 0.02, 0, 4.7, 0.09, 3.9, '#8a6a4a'); for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) k.ball(-1.9 + j * 0.76, 0.24, -1.35 + i * 0.9, 0.24, ['#6fae3f', GA.ger, '#a4c95a', i % 2 ? '#f0c04a' : '#7db84c'][(i + (i === 1 ? j % 2 : 0)) % 4], { detail: 0, sy: 0.8 }); for (const [a, b, c, d] of [[-2.4, -2, 2.4, -2], [-2.4, 2, -0.6, 2], [0.6, 2, 2.4, 2], [-2.4, -2, -2.4, 2], [2.4, -2, 2.4, 2]]) k.rail(a, b, c, d, 0.02, 0.5, GA.woodL, { gap: 0.6, post: 0.1, cap: 0.08, capW: 0.1 }); } },
   /* a wood pile under a little roof */
-  { n: 6, w: 3.6, d: 1.9, gap: 18, make(k) { for (let y = 0; y < 3; y++) for (let i = 0; i < 6; i++) k.cyl(-1.2 + i * 0.44 + (y % 2) * 0.2, 0.24 + y * 0.36, -0.5, 0.19, 0.19, 1, 6, i % 2 ? '#b98a5a' : '#a5764a', { rx: Math.PI / 2 }); for (const x of [-1.5, 1.6]) k.box(x, 0.02, 0, 0.12, 1.5, 0.12, GA.woodD); k.box(0.05, 1.5, 0, 3.6, 0.1, 1.5, '#8a6a54', { rx: 0.14 }); } },
+  { n: 4, w: 3.6, d: 1.9, gap: 18, make(k) { for (let y = 0; y < 3; y++) for (let i = 0; i < 6; i++) k.cyl(-1.2 + i * 0.44 + (y % 2) * 0.2, 0.24 + y * 0.36, -0.5, 0.19, 0.19, 1, 6, i % 2 ? '#b98a5a' : '#a5764a', { rx: Math.PI / 2 }); for (const x of [-1.5, 1.6]) k.box(x, 0.02, 0, 0.12, 1.5, 0.12, GA.woodD); k.box(0.05, 1.5, 0, 3.6, 0.1, 1.5, '#8a6a54', { rx: 0.14 }); } },
   /* a trough of spring water */
-  { n: 8, w: 3.4, d: 2, gap: 26, make(k) { k.box(0, 0.02, 0, 3.2, 0.05, 1.8, GA.stone); k.box(0, 0.05, 0.1, 2.2, 0.55, 0.8, GA.woodD); k.lit(0.1, () => k.box(0, 0.56, 0.1, 1.95, 0.06, 0.56, '#7fd8ee')); k.box(0, 0.05, -0.5, 0.3, 1.35, 0.3, GA.wood); k.box(0, 1.05, -0.2, 0.1, 0.1, 0.5, GA.stoneD); k.ball(0, 1.5, -0.5, 0.26, GA.ger, { detail: 0 }); for (const x of [-1.35, 1.35]) k.pot(x, 0.05, 0, 0.75, GA.ger); } },
-  /* a meadow in flower with a haystack */
-  { n: 7, w: 5, d: 4, gap: 13, make(k, r) { for (let i = 0; i < 22; i++) { const a = r() * 6.28, q = Math.sqrt(r()) * 1.9; k.cyl(Math.cos(a) * q * 1.15, 0.02, Math.sin(a) * q, 0.05, 0.1, 0.24, 4, '#6ea845'); k.ball(Math.cos(a) * q * 1.15, 0.32, Math.sin(a) * q, 0.12, ['#ffffff', '#f4d24e', '#7a8fe0', C.pink][i % 4], { detail: 0 }); } if (r() < 0.45) { k.cyl(0, 0.02, 0, 0.3, 0.62, 1.1, 8, HAY); k.cyl(0, 1.1, 0, 0, 0.42, 0.5, 8, '#d9b450'); } } },
+  { n: 4, w: 3.4, d: 2, gap: 26, make(k) { k.box(0, 0.02, 0, 3.2, 0.05, 1.8, GA.stone); k.box(0, 0.05, 0.1, 2.2, 0.55, 0.8, GA.woodD); k.lit(0.1, () => k.box(0, 0.56, 0.1, 1.95, 0.06, 0.56, '#7fd8ee')); k.box(0, 0.05, -0.5, 0.3, 1.35, 0.3, GA.wood); k.box(0, 1.05, -0.2, 0.1, 0.1, 0.5, GA.stoneD); k.ball(0, 1.5, -0.5, 0.26, GA.ger, { detail: 0 }); for (const x of [-1.35, 1.35]) k.pot(x, 0.05, 0, 0.75, GA.ger); } },
   /* hives */
-  { n: 6, w: 3.4, d: 1.8, gap: 30, make(k) { k.box(0, 0.02, 0, 3, 0.34, 0.8, GA.woodD); [['#e8b84a'], ['#5f93b8'], ['#c8574a']].forEach(([c], i) => { k.box(-1 + i, 0.36, 0, 0.72, 0.66, 0.66, c); k.box(-1 + i, 1.02, 0, 0.86, 0.1, 0.84, '#f3ead6'); k.box(-1 + i, 0.44, 0.34, 0.36, 0.08, 0.04, GA.woodD); }); } },
-  /* boulders with alpine flowers */
-  { n: 18, w: 3, d: 2.4, gap: 13, make(k) { k.ball(-0.4, 0.25, 0, 0.72, GA.rock, { detail: 0, sy: 0.8 }); k.ball(0.6, 0.15, 0.3, 0.46, GA.rockL, { detail: 0, sy: 0.8 }); for (let i = 0; i < 7; i++) k.ball(-1 + i * 0.33, 0.14, 0.75 - (i % 2) * 0.2, 0.15, ['#ffffff', C.pink, '#7a8fe0'][i % 3], { detail: 0 }); } },
-  /* the mountain shows: ribs of rock with firs on them */
-  { n: 4, w: 6, d: 4.6, gap: 20, tall: true, make(k, r) { for (const [x, z, a, h] of [[-1.4, -0.7, 1.3, 2.5], [0.4, -1, 1.5, 3.3], [1.8, -0.3, 1, 1.7], [-0.4, 0.8, 0.9, 1.1], [1.1, 1.1, 0.6, 0.7]]) k.ball(x, h * 0.18, z, a, r() < 0.5 ? GA.rock : GA.rockL, { detail: 0, sy: h / a * 0.62, ry: r() * 6 }); k.ball(0.4, 2.1, -1, 0.75, GA.moss, { detail: 0, sy: 0.35 }); k.fir(-2.4, 0.6, 0.95); k.fir(2.5, 0.9, 0.75); k.fir(-0.5, -1.7, 1.15); for (let i = 0; i < 5; i++) k.ball(-1.9 + i * 0.9, 0.14, 1.7 - (i % 2) * 0.3, 0.15, ['#ffffff', C.pink, '#7a8fe0'][i % 3], { detail: 0 }); } },
-  { n: 26, w: 2.8, d: 2.8, gap: 6, tall: true, make(k, r) { r() < 0.8 ? k.fir(0, 0, 0.95 + r() * 0.2) : k.tree(0, 0, 1); k.bush(0.95, 0.6, 0.6, 0.02, r() < 0.3 ? C.pink : null); } },
-  SPOT.bed(16, 12, GA.woodL, [GA.ger, '#ffffff', C.gold], (k) => k.bench(0, 0, 0, 0.05))
+  { n: 2, w: 3.4, d: 1.8, gap: 30, make(k) { k.box(0, 0.02, 0, 3, 0.34, 0.8, GA.woodD); [['#e8b84a'], ['#5f93b8'], ['#c8574a']].forEach(([c], i) => { k.box(-1 + i, 0.36, 0, 0.72, 0.66, 0.66, c); k.box(-1 + i, 1.02, 0, 0.86, 0.1, 0.84, '#f3ead6'); k.box(-1 + i, 0.44, 0.34, 0.36, 0.08, 0.04, GA.woodD); }); } },
+  SPOT.bed(5, 24, GA.woodL, [GA.ger, '#ffffff', C.gold], (k) => k.bench(0, 0, 0, 0.05))
 ];
 const GASTEIN_ROOFS = ['#8a6a54', '#a07658', '#74675e', '#97604a', '#b0875f', '#7f5c4c'];
 function townHouse(k, R, w, d, fl, o) {
@@ -761,7 +791,10 @@ function townHouse(k, R, w, d, fl, o) {
 const BANK_GRAVEL = ['#b8b5aa', '#aaa79c', '#c4c1b5', '#9d9b93'], bankLip = (z, s) => 0.4 + 0.2 * Math.sin(z * 2.3 + s), bankFoot = (z, s) => bankLip(z, s) + 1 + 0.45 * Math.sin(z * 0.55 + s * 2) + 0.25 * Math.sin(z * 1.7 + s);
 /* boulders in the river, clear of the bridges, the mouth of the stream and the middle, where the rafts pass */
 const riverRocks = (() => { let L = null; return () => { if (L) return L; const R = rng(5); L = []; for (let i = 0; i < 230; i++) { const z = -70 + R() * 140, e = R() < 0.5 ? -1 : 1, edge = R() < 0.66, o = e * (edge ? RIVER_HALF - 0.4 - R() * 1.3 : 1.6 + R() * 0.8), r = edge ? 0.16 + R() * R() * 0.7 : 0.3 + R() * 0.4, q = R(); if (BRIDGES.some((b) => Math.abs(b.z - z) < 4.6) || inStream(riverX(z) + o, z, 1.6)) continue; L.push({ z, o, r, q }); } return L; }; })();
+/* Where there are trees in the meadows between the houses, and which: small woods of firs and a few orchards, not one of each everywhere */
+const grove = (x, z) => { const a = Math.sin(x * 0.17 + 1.3) * Math.sin(z * 0.19 + 0.4) + 0.5 * Math.sin(x * 0.07 - z * 0.11 + 2); return a > 0.42 ? 'fir' : a < -0.72 ? 'leaf' : null; };
 const GASTEIN_THEME = {
+  grove, garage: { at: [43, -34.8], size: GARAGE, name: 'Waterfall Car Park', text: 'Decks of concrete beside the falls, across from the congress centre.', tall: [2.6, 5.8, 7.4, 7.4, 8.9, 8.9, 9.1], build: buildGarage },
   calm: { trim: '#f0ede4', square: '#c2b8a8' }, round: 1.9, /* the shader lays cobbles where it meets the colours of `tar` and `walk`: cobbles() in shaders/lowpoly.gdshaderinc */ spots: GASTEIN_SPOTS,
   rocks: [GA.rock, GA.rockL, GA.rockD, GA.stone], grass: '#86c257', blobs: ['#97cf66', '#74b34b'], pave: '#d6d3c6', stones: ['#e7e4d9', '#c0bdae', '#dcd9cc'], walk: '#d6cfbd', slabs: ['#d6cfbd', '#d6cfbd'], kerb: '#a39c8e', tar: '#918b82', setts: ['#918b82', '#918b82'], bank: '#9aa0a6', wall: '#c9c7bd', flowers: [GA.ger, '#ffffff', C.pink, C.gold], water: ['#2f9c93', '#3aada2', '#4fbfb2', '#a6e6da', '#eefaf6'], verge: 4.7,
   dense: 0.95, floors: (R, town) => town ? (R() < 0.85 ? 3 : 2) : R() < 0.75 ? 2 : 1, houseMax: 98,
@@ -773,20 +806,20 @@ const GASTEIN_THEME = {
     /* left of the falls, one above the other: the Straubinger at the bridge, the Badeschloss, the tower */
     put(12.4, -37.2, 5.4, 5, -0.2, () => straubinger(k, 5.4, 5)); put(12.3, -45.4, 4.8, 4.6, -0.15, G(4.8, 4.6, 7, '#fbfaf5', { awning: '#5f7f9a', roof: '#4a4f5c' })); put(12.8, -53.4, 5, 5, 0, () => tower(k, 5, 9));
     /* right of them: the Sponfeldner at the edge of the gorge, the hotel that closed long ago, the Europe, and more hotels up the slope */
-    put(27.2, -33.4, 5, 4.4, -0.25, () => sponfeldner(k, 5, 4.4)); put(LOST.x, LOST.z, LOST.w, LOST.d, LOST.ry, () => lostHotel(k)); put(43, -33.8, 10.4, 5.4, 0.05, () => europe(k, 10.4, 5.4));
-    put(31, -41.6, 4.8, 4.6, -0.1, G(4.8, 4.6, 8, '#f3dc9c', { roof: '#7a5548' })); put(38, -42.2, 5.2, 4.4, 0.05, G(5.2, 4.4, 7, '#f0cfb4')); put(31.8, -50, 5.4, 4.6, -0.05, G(5.4, 4.6, 7, '#fbf1dc', { roof: '#4f6b58', tower: true })); put(39.4, -50.2, 5.4, 4.6, 0.05, G(5.4, 4.6, 8, '#f6e3a6', { roof: '#7a5548' }));
+    put(27.2, -33.4, 5, 4.4, -0.25, () => sponfeldner(k, 5, 4.4)); put(LOST.x, LOST.z, LOST.w, LOST.d, LOST.ry, () => lostHotel(k)); put(41, -43.4, 10.4, 5.4, 0.05, () => europe(k, 10.4, 5.4));
+    put(31, -41.6, 4.8, 4.6, -0.1, G(4.8, 4.6, 8, '#f3dc9c', { roof: '#7a5548' })); put(31.8, -50, 5.4, 4.6, -0.05, G(5.4, 4.6, 7, '#fbf1dc', { roof: '#4f6b58', tower: true })); put(39.4, -50.2, 5.4, 4.6, 0.05, G(5.4, 4.6, 8, '#f6e3a6', { roof: '#7a5548' }));
     /* on the tongue of land between the gorge and the lower falls: the Villa Solitude, which really hangs over the water like that */
     put(8.5, -19.5, 4.4, 3.8, 2.6, () => { grandHotel(k, 4.4, 3.8, 3, { town: true, fh: 1.5, wall: '#f3d999', roof: '#7a4a40', awning: '#3f7d5c' }); });
     /* where the park was: hotels in the bend of the street up to the station */
-    put(-44.8, -13.2, 5.4, 4.4, 0.1, G(5.4, 4.4, 5, '#f6e3a6', { roof: '#7a5548' })); put(-51, -8.6, 4.8, 4.4, 0.5, G(4.8, 4.4, 5, '#fbfaf5', { roof: '#4f6b58' })); put(-44, -5.6, 5.6, 4.6, 0.25, G(5.6, 4.6, 6, '#f0cfb4', { tower: true })); put(-37.6, -9.2, 4.6, 4.4, 0.35, G(4.6, 4.4, 4, '#dfe4d2')); put(-48.6, -0.6, 4.8, 4.2, 0.4, G(4.8, 4.2, 4, '#f3dfae', { roof: '#7a5548' }));
+    put(-41.4, -12, 5.4, 4.4, 0.1, G(5.4, 4.4, 5, '#f6e3a6', { roof: '#7a5548' })); put(-48.2, -9, 4.8, 4.4, 0.5, G(4.8, 4.4, 5, '#fbfaf5', { roof: '#4f6b58' })); put(-43.6, -4.1, 5.6, 4.6, 0.25, G(5.6, 4.6, 6, '#f0cfb4', { tower: true })); put(-37, -6.9, 4.6, 4.4, 0.35, G(4.6, 4.4, 4, '#dfe4d2')); put(-43.7, -18, 4.8, 4.2, 0.4, G(4.8, 4.2, 4, '#f3dfae', { roof: '#7a5548' }));
     /* below the bridge: the power house with its round terrace, the congress centre and the long white front of the Haus Austria */
-    put(23, -14.6, 5.2, 4.2, 0.1, () => powerHouse(k)); k.at(18.8, 0, -9.6, 0, () => terrace(k, 3.3)); markDisc(18.8, -9.6, 4); markDisc(21, -11.6, 2.4);
-    put(36.4, -13.8, 10, 7, 0, () => congress(k, 10, 7)); put(37, -4, 11, 4.4, 0, G(11, 4.4, 4, '#fbfaf5', { roof: '#4a4f5c' }));
+    put(22.3, -14.2, 5.2, 4.2, 0.1, () => powerHouse(k)); k.at(18.8, 0, -9.6, 0, () => terrace(k, 3.3)); markDisc(18.8, -9.6, 4); markDisc(21, -11.6, 2.4);
+    put(36.8, -13.8, 9, 6.3, 0, () => congress(k, 9, 6.3)); put(38.2, -4, 10.4, 4.2, 0, G(10.4, 4.2, 4, '#fbfaf5', { roof: '#4a4f5c' }));
     /* in the bend behind the northern bridge */
     put(-11.8, -55.2, 5.2, 4.4, 0.05, G(5.2, 4.4, 5, '#fbf1dc', { roof: '#4f6b58' })); put(-18.8, -54.4, 5.4, 4.6, 0.35, G(5.4, 4.6, 6, '#f0cfb4', { tower: true })); put(-25.4, -51.4, 4.8, 4.4, 0.6, G(4.8, 4.4, 5, '#dfe4d2')); put(-23, -44, 4.8, 4.4, 1.5, G(4.8, 4.4, 4, '#f6e3a6', { roof: '#7a5548' }));
     put(41, 19.5, 5.4, 9.6, 0.5, () => church(k));
     /* the village inn with its terrace */
-    put(19.2, 22, 9.4, 5, Math.PI / 2, () => {
+    put(18.7, 21.1, 9.4, 5, Math.PI / 2, () => {
       k.at(-1.5, 0, -0.2, 0, () => chalet(k, 6, 4.6, 3, { town: true, fh: 1.6, walls: ['#fdf8ee', '#fdf8ee', GA.wood], gable: GA.woodD, roof: '#74675e', rh: 2, over: 1, shutter: '#3f7d5c', flowers: 0.8, door: '#3f7d5c' })); k.box(-1.5, 1.8, 2.24, 3.2, 0.62, 0.12, GA.woodD); k.ao = false; k.lit(-1.6, () => lettering(k, 'GASTHOF', -1.5, 1.9, 2.34, 0.092, '#fff3d6')); k.ao = true;
       k.box(3.2, 0.06, 0.2, 2.8, 0.16, 4.4, GA.woodL); for (const [x, z, c] of [[2.7, -0.9, C.red], [3.6, 1.2, '#3f7d5c']]) { parasol(k, x, z, c, 0.2); k.cyl(x, 0.2, z, 0.5, 0.5, 0.74, 8, GA.wood); for (const a of [0.4, 2.5, 4.6]) k.box(x + Math.cos(a) * 0.85, 0.2, z + Math.sin(a) * 0.85, 0.36, 0.42, 0.36, GA.woodD); } k.rail(4.55, -2, 4.55, 2.4, 0.2, 0.55, GA.woodL, { gap: 0.6, post: 0.1, cap: 0.08, capW: 0.1 });
     });
@@ -804,11 +837,11 @@ const GASTEIN_THEME = {
       for (let z = -54; z < 54; z += 1.2) open(z) ? row.push(z) : lay(); lay();
     }
   },
-  /* once the houses stand: avenue trees and flower beds on the green verge behind the pavements */
+  /* once the houses stand: rows of small trees on the green verge behind the pavements, but no single ones */
   after(k, { free, markDisc, veils, atDoor, town }) {
-    for (const e of town) if (!e.bridge && !e.ring) for (const s of [1, -1]) for (let i = 6, n = 0; i < e.pts.length - 6; i += 5) {
-      const p = e.pts[i], x = p[0] + p[2] * 4.7 * s, z = p[1] + p[3] * 4.7 * s; if (!free(x, z, 1.4, 1.4) || atDoor(x, z)) continue; n++;
-      if (n % 3 === 0) { gardenBed(k, x, z, 1.1, 1.1, 5, [GA.ger, '#ffffff', C.pink]); markDisc(x, z, 1); } else if (veils(x, z, 5)) { k.bush(x, z, 0.7); markDisc(x, z, 0.9); } else { k.at(x, 0.02, z, k.rand() * 6, () => { k.box(0, 0, 0, 0.16, 1.1, 0.16, GA.woodD); k.wave(0.02, () => { k.ball(0, 1.55, 0, 0.78, '#6cb24a', { detail: 0, sy: 1.1 }); k.ball(0.12, 2, 0.05, 0.55, '#83c45c', { detail: 0 }); }); }); markDisc(x, z, 1.2); }
+    for (const e of town) if (!e.bridge && !e.ring) for (const s of [1, -1]) {
+      let row = []; const lay = () => { if (row.length > 2) for (const [x, z] of row) { k.at(x, 0.02, z, k.rand() * 6, () => { k.box(0, 0, 0, 0.16, 1.1, 0.16, GA.woodD); k.wave(0.02, () => { k.ball(0, 1.55, 0, 0.78, '#6cb24a', { detail: 0, sy: 1.1 }); k.ball(0.12, 2, 0.05, 0.55, '#83c45c', { detail: 0 }); }); }); markDisc(x, z, 1.2); } row = []; };
+      for (let i = 6; i < e.pts.length - 6; i += 4) { const p = e.pts[i], x = p[0] + p[2] * 4.7 * s, z = p[1] + p[3] * 4.7 * s; if (!free(x, z, 1.4, 1.4) || atDoor(x, z) || veils(x, z, 5)) lay(); else row.push([x, z]); } lay();
     }
   },
   /* a mountain river: gravel banks, boulders, white water */
@@ -836,9 +869,7 @@ const GASTEIN_THEME = {
   centre(k) { k.cyl(0, 0.5, 0, 0.8, 1, 0.8, 8, GA.rock); stag(k, 0, 1.2, 0, 0.85, C.gold, 0.7); },
   pavilion(k) { k.cyl(0, 0.4, 0, 1.4, 1.45, 0.16, 8, GA.woodL); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; k.box(Math.cos(a) * 1.25, 0.5, Math.sin(a) * 1.25, 0.12, 1.7, 0.12, '#fffaf0'); } k.cyl(0, 2.2, 0, 0.1, 1.75, 1, 8, '#4b7f86'); k.ball(0, 3.3, 0, 0.16, C.gold, { detail: 0 }); },
   parkTree: (k, x, z, i, s) => i % 3 === 0 ? k.tree(x, z, s * 1.1) : k.fir(x, z, s * 1.1),
-  tree(k, x, z, q, s) {
-    if (q < 0.55) k.fir(x, z, s * 1.05); else if (q < 0.72) k.tree(x, z, s); else if (q < 0.8) k.poplar(x, z, s * 0.8, 0.02, '#e0b445'); else if (q < 0.88) { k.ball(x, 0.2, z, 0.62 * s, GA.rock, { detail: 0, sy: 0.75, ry: q * 40 }); k.ball(x + 0.55 * s, 0.12, z + 0.2, 0.36 * s, GA.rockL, { detail: 0 }); } else k.bush(x, z, s * 1.15, 0.02, q > 0.95 ? C.pink : null);
-  },
+tree(k, x, z, q, s) { grove(x, z) === 'fir' ? k.fir(x, z, s * 1.05) : k.tree(x, z, s); },
   boat(q, i) { /* a rafting boat */
     const c = i ? '#ffb52e' : '#e5533f'; for (const d of [-0.72, 0.72]) q.cyl(d, 0.32, -2, 0.34, 0.34, 4, 8, c, { rx: Math.PI / 2 }); for (const e of [-1, 1]) q.cyl(0.75, 0.32, e * 2, 0.34, 0.34, 1.5, 8, c, { rz: Math.PI / 2 }); q.box(0, 0.1, 0, 1.3, 0.12, 4, '#4a5264');
     for (const z of [-1.1, 0.2, 1.3]) for (const x of [-0.55, 0.55]) { q.box(x, 0.55, z, 0.4, 0.5, 0.28, z > 0 ? '#2f7de0' : '#2f9e57'); q.ball(x, 1.24, z, 0.19, '#f3c39b'); q.dome(x, 1.26, z, 0.22, 0.2, 7, '#ffffff'); q.beam([x, 0.8, z + 0.2], [x * 2.6, 0.05, z + 0.5], 0.06, GA.woodL); }
