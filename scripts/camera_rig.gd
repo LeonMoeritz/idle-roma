@@ -12,6 +12,8 @@ var now := {"x": 20.0, "z": -20.0, "dist": 96.0, "az": PI / 4, "lift": 0.0, "sid
 var aim := {"x": 18.0, "z": -21.0, "dist": 68.0, "az": PI / 4, "lift": 0.0, "side": 0.0}   # where it is going
 var tilt := TILT      # flatter from far away where there are mountains to see
 var base := 0.0          # how high the city is around the spot it looks at
+var high := 0.0          # coming down after a journey: 1 = up at the clouds, 0 = there
+var sinking := false
 var moved := true        # has the camera moved since the labels were last put in their places? A finger moves it before the frame begins (snap)
 var placed := {}
 var placed_how := []
@@ -117,6 +119,9 @@ func _blocked(t: float) -> bool:
 ## Every frame: `now` glides towards `aim`, and the camera is put there.
 func place(dt: float) -> void:
 	for k in now: now[k] = aim[k] if absf(aim[k] - now[k]) < 0.0005 else now[k] + (aim[k] - now[k]) * (1 - exp(-dt * 7))
+	if high > 0:
+		if sinking: high = maxf(0, high - dt / 2.0)
+		now.dist = aim.dist * (1 + smoothstep(0, 1, high) * 1.1)
 	# nothing to work out while it stands still
 	var how := [size(), main.flying, main.globe.on, tilt]
 	if now == placed and how == placed_how: return

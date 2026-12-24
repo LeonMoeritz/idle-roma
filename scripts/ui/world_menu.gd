@@ -110,6 +110,9 @@ func close() -> void:
 	ui.labels.visible = true
 	ui.layout()
 
+## Off to another city: only the globe and the plane are to be seen.
+func leave() -> void: if box: box.create_tween().tween_property(box, "modulate:a", 0.0, 0.3)
+
 func pick(c: String, tap := true) -> void:
 	if main.flying: return
 	if tap: ui.sound("tap")
@@ -189,7 +192,7 @@ func update() -> void:
 		var two: bool = sheet == w.list and s.y < 520 and s.x > 640
 		if sheet == w.list: w.lines_grid.columns = 2 if two else 1
 		var bw := minf(x1 - x0, 720.0 if two else minf(400.0, s.x * 0.4) if wide_screen else 400.0)
-		if wide_screen and not two: main.globe.side = minf(bw / 2, s.x * 0.18)
+		if wide_screen and not two and not main.flying: main.globe.side = minf(bw / 2, s.x * 0.18)
 		sheet.custom_minimum_size.x = bw
 		if two: for c in cards: cards[c].node.custom_minimum_size.x = (bw - 24) / 2
 		else: for c in cards: cards[c].node.custom_minimum_size.x = 0

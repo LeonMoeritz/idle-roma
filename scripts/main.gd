@@ -200,6 +200,16 @@ func _open() -> void:
 		for i in 3: await get_tree().process_frame
 		specks.queue_free()
 		if Game.started: ui.sound("stage")   # a browser allows no sound before the first tap
+		if loading.skies:       # out of the clouds and down to the streets
+			camera.high = 1.0
+			loading.parted.connect(func(): camera.sinking = true)
+			hollows.hurry = true    # shade and shadows are taken behind the clouds: in the open they would hold up the flight
+			var quiet := 0.0
+			for i in 60:
+				await get_tree().process_frame
+				quiet = quiet + get_process_delta_time() if hollows.done() else 0.0
+				if quiet > 2 * SLOWLY: break
+			hollows.hurry = false
 		loading.finish()
 	input.set_process_unhandled_input(true)
 	quality.set_process(true)
@@ -539,14 +549,15 @@ func close_world() -> void:
 	camera.eye.current = true
 	quality.cover(false)   # shadows again, if the device can afford them
 
-## Fly over the globe, draw the curtain, and build the other city behind it.
+## Fly over the globe and into the clouds, and build the other city behind it.
 func travel(c: String) -> void:
 	if flying or c == Game.city or not Economy.is_open_city(c): return
 	flying = true
 	ui.sound("fly")
 	Game.ask_city(c)             # the flight is time to download
+	ui.world.leave()
 	globe.fly(Game.city, c, 2.4)
-	await globe.landed
+	await globe.arriving
 	var veil := Loading.open(c, true)
 	await veil.covered()
 	if not await veil.fetch(c):  # stay where we are
@@ -679,7 +690,7 @@ func _process(real: float) -> void:
 	sunlight.update(dt)
 	hollows.update(dt)
 	plate.paint.set_shader_parameter("power", night.power)
-	plate.update(dt, flying or growing or transit.growing, mood.season + [Weather.damp] + night.now)
+	plate.update(dt, flying or growing or transit.growing or camera.high > 0, mood.season + [Weather.damp] + night.now)
 	quality.rests = plate.shown
 	ui.update(dt)
 	camera.moved = false
