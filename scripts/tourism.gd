@@ -344,7 +344,7 @@ func price(id: String, level := -1) -> float:
 func attraction(id: String) -> float:
 	var l := Economy.lv(id)
 	if l <= 0: return 0.0
-	return (1.0 + 0.8 * Economy.stage(id) + 0.65 * Economy.site_stars(id)) * (1.0 + 0.012 * mini(l, 120)) * CityRule.pull(id) * Marketing.pull(id)
+	return (1.0 + 0.8 * Economy.stage(id) + 0.65 * Economy.site_stars(id)) * (1.0 + 0.012 * mini(l, 120)) * CityRule.pull(id) * Marketing.pull(id) * Archaeology.pull(id)
 
 # ---- simulation step ----
 func tick(dt: float) -> void:
@@ -798,7 +798,7 @@ func _pick(t: Tourist) -> String:
 
 ## What a visitor pays here right now, on average: the price, and how much the mood, the hour and the policies make of it.
 func spend(id: String) -> float: return Happiness.spend() * _extras(id)
-func _extras(id: String) -> float: return CityService.care() * CityService.boost(id) * CityRule.spend(id) * Policies.effect("spend") * Policies.hour_effect(Game.hour())
+func _extras(id: String) -> float: return CityService.care() * CityService.boost(id) * CityRule.spend(id) * Archaeology.spend(id) * Policies.effect("spend") * Policies.hour_effect(Game.hour())
 
 ## At the end of the line of the sight they picked, or back where they came from.
 func arrived(t: Tourist) -> void:

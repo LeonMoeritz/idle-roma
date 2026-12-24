@@ -199,6 +199,7 @@ func _ready() -> void:
 	Game.service_done.connect(_on_helped)
 	Game.wish_made.connect(func(_q): ui.sound("vip"))
 	Game.wish_granted.connect(_on_wish)
+	Game.found.connect(func(_c, _q): ui.sound("stage"))
 	Game.tossed.connect(_on_tossed)
 	Game.splurged.connect(func(t, c): if t.body and not globe.on and not ui.title: ui.float_text(t.body.pos + Vector3(0, 2, 0), "+" + Texts.fmt(c)))
 	Game.collected.connect(_on_collected)

@@ -68,7 +68,13 @@ func read_args() -> void:
 		Game.w.marketing = {"level": int(shot.get("campaign", "3")), "city": Game.city, "since": Game.now()}
 		Marketing.show(shot.poster)
 	if shot.has("concierge"): Game.w.concierge = int(shot.concierge)      # concierge=2: hired, at this level; with guests=0.3 there are wishes soon; grant=1: and sees to them, one after the other
-	if shot.has("staff"): main.ui.staff = shot.staff      # with panel=staff: manager, marketing or concierge
+	if shot.has("digs"):      # digs=2: the archaeologist at this level; finds=4: the city has so many, and the last one is new; dig=4: digs for so many hours, dig=0: is back
+		Game.w.archaeologist = int(shot.digs)
+		for q in Archaeology.finds().slice(0, int(shot.get("finds", "0"))):
+			Game.w.dig = {"city": Game.city, "find": q.id, "from": 0, "until": 1}
+			Archaeology.collect()
+		if shot.has("dig"): Game.w.dig = {"city": Game.city, "find": Archaeology.finds()[-1].id, "from": Game.now() - 1800, "until": Game.now() + int(shot.dig) * 3600 - 1800}
+	if shot.has("staff"): main.ui.staff = shot.staff      # with panel=staff: manager, marketing, concierge or digs
 	if shot.has("tab"): main.ui.tab = shot.tab      # which page of Build: projects, transit or policies
 	Game.tourism.begin()      # as many tourists as belong to this hour and these sights
 	for k in main.camera.now:

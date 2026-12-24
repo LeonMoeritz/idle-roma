@@ -25,6 +25,7 @@ signal splurged(t, coins: float)      # this Tourism.Tourist is a special guest 
 signal decorated(id: String)      # a decoration was bought, put up or put away, see game/gems.gd
 signal wish_made(wish: Dictionary)         # a special guest would like something, see game/concierge.gd
 signal wish_granted(wish: Dictionary, thanks: String)
+signal found(city: String, find: Dictionary)      # a dig has ended, see game/archaeology.gd
 signal hotel_built                 # the hotel has opened or won a star, see game/hotel.gd
 signal slept(coins: float)         # a guest has paid for a night there
 signal service_built               # the city service has opened or got better, see game/city_service.gd
@@ -309,6 +310,7 @@ func tick(dt: float) -> void:
 	tourism.tick(dt)
 	CityService.tick(dt)
 	Concierge.tick(dt)
+	Archaeology.tick(dt)
 	if w.festa > 0:
 		w.festa = maxf(0, w.festa - dt)
 		if w.festa == 0: festa_ended.emit()

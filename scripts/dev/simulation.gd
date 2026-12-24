@@ -46,6 +46,7 @@ func run(steps: int, until := Callable()) -> void:
 			Game.tourism.tick(step)
 			CityService.tick(step)
 			Concierge.tick(step)
+			Archaeology.tick(step)
 		if main.shot.has("grant"): for q in Concierge.wishes.duplicate(): if Concierge.grant(q): print("wish: ", q.guest, " ", q.kind, " ", q.what, " ", Concierge.thanks_text(q))
 		var t0 := Time.get_ticks_usec()
 		main.people.update(main.clock, step)
