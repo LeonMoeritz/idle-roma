@@ -3,26 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#cf2b34">
+<meta name="theme-color" content="#2f86de">
 <title>$GODOT_PROJECT_NAME</title>
 <!-- The page around the web version: shows the download. scripts/loading.gd takes over with the same look (colours, places, the bar at 70 %).
-     title.ttf and title.png are put beside this page by tools/stamp.py; without them it still works. -->
+     title.ttf and title.webp are put beside this page by tools/stamp.py; without them it still works. -->
 <style>
 @font-face { font-family: Title; src: url(title.ttf); font-display: swap; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #cf2b34; touch-action: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd3f7; touch-action: none; }
 #canvas { display: block; }
 #canvas:focus { outline: none; }
-#load { position: fixed; inset: 0; background: #cf2b34; color: #ffe9c0; font: 800 15px/1.4 Nunito, system-ui, sans-serif; text-align: center; transition: opacity .25s; user-select: none; -webkit-user-select: none; }
+#load { --letters: clamp(40px, min(9vw, 15vh), 110px); --top: 3vh; --wide: max(100vw, 127.2vh); --high: calc(var(--wide) * .4875);
+	--art: max(100vh - var(--high), var(--top) + var(--letters) * 1.15 + 34px - var(--high) * .07);
+	position: fixed; inset: 0; overflow: hidden; background: linear-gradient(#2f86de, #8fd3f7 50%, #fff1cc); color: #fff; font: 800 15px/1.4 Nunito, system-ui, sans-serif; text-align: center; transition: opacity .25s; user-select: none; -webkit-user-select: none; }
+@media (max-aspect-ratio: 1/1) { #load { --letters: clamp(48px, 20vw, 110px); --top: 7vh; --art: calc(100vh - var(--high)); } }
+@media (min-aspect-ratio: 1/1) and (max-height: 499px) { #load { --art: max(100vh - var(--high), var(--top) - var(--high) * .07); } #load h1 { gap: .9em; } #tag { display: none; } }
 #load.gone { opacity: 0; pointer-events: none; }
-#mid { position: absolute; left: 24px; right: 24px; top: 8px; bottom: calc(7% + 82px); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; }
-#mid img { height: clamp(70px, 26vh, 210px); }
-h1 { margin: 0; font: 400 54px/1.15 Title, system-ui, sans-serif; color: #fff; }
-#mid p { margin: 0; font-size: 18px; }
-#foot { position: absolute; left: 50%; bottom: 7%; width: min(100vw - 48px, 380px); height: 74px; transform: translateX(-50%); }
-#bar { box-sizing: border-box; height: 18px; padding: 3px; border-radius: 9px; background: #7c1520; }
-#fill { box-sizing: border-box; height: 12px; min-width: 12px; width: 0; border-radius: 6px; background: #ffc629; transition: width .2s; }
+#rays { --y: calc(var(--art) + var(--high) * .55); position: absolute; inset: 0; background: repeating-conic-gradient(from 90deg at 50% var(--y), rgba(255,255,255,.32) 0 15deg, transparent 0 30deg); -webkit-mask: radial-gradient(circle 100vmax at 50% var(--y), #000, transparent); mask: radial-gradient(circle 100vmax at 50% var(--y), #000, transparent); }
+#art { position: absolute; left: calc(50% - var(--wide) / 2); top: var(--art); width: var(--wide); height: var(--high); }
+#dark { position: absolute; inset: 70% 0 0; background: linear-gradient(rgba(12,53,36,0), rgba(12,53,36,.8)); }
+#mid { position: absolute; left: 24px; right: 24px; top: var(--top); }
+h1 { filter: drop-shadow(0 .07em 0 rgba(23,58,107,.45)); position: relative; z-index: 0; display: flex; justify-content: center; gap: .25em; margin: 0; font: 400 var(--letters)/1.14 Title, system-ui, sans-serif; }
+@media (max-aspect-ratio: 1/1) { h1 { flex-direction: column; gap: 0; } h1 span + span { margin-top: -.24em; } }
+h1 span { position: relative; }
+h1 span + span { color: #ffc629; }
+h1 span::before { content: attr(data-t); position: absolute; left: 0; right: 0; z-index: -1; color: #173a6b; -webkit-text-stroke: .13em #173a6b; }
+#tag { margin: 4px 0 0; font-size: min(18px, 4.3vw); }
+#tag, #say { text-shadow: 0 0 3px var(--edge), 0 0 3px var(--edge), 0 1px 2px var(--edge), 0 0 6px var(--edge); }
+#tag { --edge: #173a6b; }
+#foot { --edge: #0c3524; position: absolute; left: 50%; bottom: 7%; width: min(100vw - 48px, 380px); height: 74px; transform: translateX(-50%); }
+#bar { position: relative; box-sizing: border-box; height: 22px; padding: 4px; border-radius: 11px; background: rgba(12,53,36,.75); }
+#fill { --done: 0; position: relative; box-sizing: border-box; height: 14px; width: calc(13px + (100% - 26px) * var(--done)); border-radius: 7px; background: #ffc629; transition: width .2s; }
+#plane { position: absolute; top: 50%; left: 100%; width: 34px; height: 34px; margin: -17px; border-radius: 50%; background: #cf2b34; }
+#plane svg { display: block; width: 28px; height: 28px; margin: 3px; transform: rotate(90deg); }
 #say { margin-top: 12px; }
-#say.bad { color: #fff; }
 button { margin-top: 8px; padding: 8px 20px; border: 0; border-radius: 12px; background: #ffc629; color: #5a2806; font: inherit; cursor: pointer; }
 </style>
 $GODOT_HEAD_INCLUDE
@@ -30,8 +43,9 @@ $GODOT_HEAD_INCLUDE
 <body>
 <canvas id="canvas" tabindex="0"></canvas>
 <div id="load">
-	<div id="mid"><img src="title.png" alt="" onerror="this.remove()"><h1>$GODOT_PROJECT_NAME</h1><p id="tag"></p></div>
-	<div id="foot"><div id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div><div id="say" aria-live="polite"></div></div>
+	<div id="rays"></div><img id="art" src="title.webp" alt="" onerror="this.remove()"><div id="dark"></div>
+	<div id="mid"><h1 aria-label="Tourist Tycoon"><span data-t="Tourist">Tourist</span><span data-t="Tycoon">Tycoon</span></h1><p id="tag"></p></div>
+	<div id="foot"><div id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div id="fill"><div id="plane"><svg viewBox="-3 -3 54 54"><g><path d="M24 2q4 2 4 10v6l16 11v5l-16-5v9l6 5v3l-10-3-10 3v-3l6-5v-9L4 34v-5l16-11v-6q0-8 4-10z" fill="#ffffff"/><path d="M24 2q4 2 4 10H20q0-8 4-10z" fill="#4fb3dc"/><path d="M4 34v-5l16-11v5zM44 34v-5L28 18v5z" fill="#2f8f5b"/><path d="M20 38l-6 5v3l10-3 10 3v-3l-6-5z" fill="#d92f36"/></g></svg></div></div></div><div id="say" aria-live="polite"></div></div>
 </div>
 <script src="$GODOT_URL"></script>
 <script>
@@ -54,7 +68,7 @@ $GODOT_HEAD_INCLUDE
 		load.classList.add('gone');
 		setTimeout(() => load.remove(), 400);
 	}
-	window.idleWorldReady = gone;   // the game calls this as soon as its own loading screen has been drawn
+	window.touristTycoonReady = gone;   // the game calls this as soon as its own loading screen has been drawn
 
 	function fail(text, error) {
 		if (over) return;
@@ -68,7 +82,7 @@ $GODOT_HEAD_INCLUDE
 	}
 
 	// Each city is a file of its own. tools/stamp.py lists them here: name -> [address, size]. Without the list everything is in the main file.
-	const packs = window.idleWorldPacks || {};
+	const packs = window.touristTycoonPacks || {};
 	const has = (city) => Object.prototype.hasOwnProperty.call(packs, city);
 	const got = {};
 	async function download(city) {
@@ -93,7 +107,7 @@ $GODOT_HEAD_INCLUDE
 			return data;
 		} finally { clearTimeout(idle); }
 	}
-	window.idleWorldCities = {   // for scripts/game.gd
+	window.touristTycoonCities = {   // for scripts/game.gd
 		ask(city) {
 			if (got[city] && got[city].part >= 0) return;
 			const g = got[city] = { part: has(city) ? 0 : -1 };
@@ -148,7 +162,7 @@ $GODOT_HEAD_INCLUDE
 		onProgress(now, all) {
 			if (!(all > 0)) return;
 			const part = Math.min(1, now / all);
-			fill.style.width = part * DOWNLOAD + '%';
+			fill.style.setProperty('--done', part * DOWNLOAD / 100);
 			bar.setAttribute('aria-valuenow', Math.round(part * DOWNLOAD));
 			say.textContent = part < 1 ? words.load + ' ' + Math.floor(part * 100) + ' %' : words.start;
 		},
