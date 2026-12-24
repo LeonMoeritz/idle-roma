@@ -106,7 +106,7 @@ def cave(m, at, R, high, low, q, deep=11.0, bed=-3.3, front=0.0):
     floor = [at(s * R * 1.7, bed, d) for d in (front, deep + 1) for s in (-1, 1)]
     for t in ((floor[0], floor[1], floor[2]), (floor[1], floor[3], floor[2])): facing(m, t, at(0, high * 4, 0), (0.1, 0.16, 0.18))      # the bed below the water
     # behind the boulders a face of rock spreads out from the edge of the mouth and runs into the mountain: nothing shows of where the ground ends
-    skirt = [[at(s * R * f, low if y <= low else y * (1 + (f - 1) * R / high) + (q.uniform(-0.25, 0.25) if f > 1 else 0), d) for s, y in ring] for f, d in ((0.97, -0.1), (1.35, 0.9), (1.75, 2.6))]
+    skirt = [[at(s * R * f, low if y <= low else y * (1 + (f - 1) * R / high) + (q.uniform(-0.25, 0.25) if f > 1 else 0), d) for s, y in ring] for f, d in ((0.97, -0.1), (1.35, 0.9), (1.75, 2.6), (2.2, 4.4))]
     for A, B in zip(skirt, skirt[1:]):
         for i in range(len(ring) - 1):
             for t in ((A[i], B[i], B[i + 1]), (A[i], B[i + 1], A[i + 1])): facing(m, t, at(0, high * 0.4, -30), stone(*np.mean(t, 0), q.uniform(-0.3, 0.3)))
