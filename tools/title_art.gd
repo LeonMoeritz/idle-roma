@@ -1,4 +1,4 @@
-# Takes the picture of the loading screen, textures/title.webp: sights of all cities in one green valley below the mountains. The sky stays see-through.
+# Takes the picture of the loading screen, textures/title.webp: a few sights of all cities in one valley below the mountains, on a hazy morning. Few and pale colours on purpose, and little that is dark. The sky stays see-through.
 # The light is that of a real day: the picture is taken many times, each time with the sun and a piece of the sky at a slightly different place, and the mean
 # of all is kept. That gives soft shadows, shade in the corners and smooth edges. LOOKS=6 in the environment gives a quick, grainy one, OUT=<file> puts it elsewhere.
 # Run it again when a sight in SIGHTS gets a new look (it needs a screen: xvfb-run will do; tools is not imported, so copy it to models/ first):
@@ -8,16 +8,10 @@ extends SceneTree
 const SIZE := Vector2i(1600, 780)
 # model, how far to the right and to the front, how high its ground lies, turned by so many degrees, how big. The middle 40 % are all that a phone shows
 const SIGHTS := [
-	["paris/eiffel_5", 1, -24, 5, 20, 1.2], ["rome/colosseum_5", -26, 3, 3, 15, 0.82], ["cairo/giza_5", 35, 12, 2.5, -20, 0.78],
-	["kyoto/pagoda_5", -25, -42, 12, 25, 1.3], ["rome/peter_5", 50, -32, 9, -28, 1.1], ["kyoto/castle_5", -66, -36, 17, 25, 1.2],
-	["cairo/citadel_5", 82, -30, 15, -25, 1.1], ["paris/arc_5", -66, 12, 5, 28, 1.0], ["paris/moulin_5", 72, 14, 4, -28, 1.05],
-	["kyoto/inari_5", -93, -12, 10, 30, 1.1], ["rome/pantheon_5", 100, 0, 8, -32, 1.1]]
+	["paris/eiffel_5", 1, -34, 6, 20, 1.12], ["rome/colosseum_5", -27, -4, 3, 15, 0.8],
+	["kyoto/pagoda_5", -29, -58, 14, 25, 1.15], ["rome/peter_5", 57, -40, 9, -28, 1.05], ["cairo/citadel_5", -84, -52, 17, 25, 1.0]]
 const RIVER := [[30, -128], [25, -95], [35, -66], [27, -40], [24, -14], [10, 10], [-4, 27], [-7, 45], [4, 66], [-2, 95], [-22, 130]]
 const ROAD := [[78, 130], [56, 84], [46, 56], [24, 41], [-4, 35], [-27, 32], [-46, 20], [-47, -4], [-42, -28], [-44, -58], [-62, -90]]
-const BALLOONS := [["rome/balloon0", -37, 37, -50, 1.0], ["rome/balloon1", 30, 46, -70, 0.8], ["rome/balloon2", 73, 40, -40, 0.95]]
-const CLOUDS := [["cloud0", -62, 62, -170, 2.0], ["cloud3", 42, 78, -200, 2.0], ["cloud1", 112, 66, -180, 2.3], ["cloud2", -128, 72, -190, 2.0]]
-# how far along the road (0 to 1), which side, how big
-const TRAFFIC := [["bus", 0.40, 1, 1.25], ["car_cinque", 0.31, -1, 1.25], ["car_berlina", 0.545, -1, 1.25], ["vespa1", 0.47, -1, 1.3], ["car_taxi", 0.23, 1, 1.25]]
 const EYE := Vector3(0, 27, 200)
 const TARGET := Vector3(0, 13.5, 0)
 const PART := 55.0           # 32 of the shader below, and nearly twice that because the light has half its strength
@@ -25,7 +19,6 @@ const HALF_ROAD := 2.1
 const LOOK := """shader_type spatial;
 render_mode cull_disabled, ambient_light_disabled, specular_disabled;
 uniform float water = 0.0;
-uniform float hazy = 1.0;
 uniform float soil = 0.0;
 varying vec3 paint;
 varying vec3 at;
@@ -38,8 +31,8 @@ void fragment() {
 	vec3 c = paint, shine = vec3(0.0);
 	if (water > 0.5) {
 		float wave = noise(at.xz * vec2(0.22, 0.5)) * 0.65 + noise(at.xz * vec2(0.9, 2.2) + 7.0) * 0.35;
-		c = mix(vec3(0.05, 0.25, 0.32), vec3(0.08, 0.34, 0.39), smoothstep(0.2, 0.8, wave));
-		shine = vec3(0.10, 0.22, 0.32) * (0.75 + 0.45 * smoothstep(0.4, 0.85, wave));
+		c = mix(vec3(0.09, 0.17, 0.17), vec3(0.13, 0.22, 0.21), smoothstep(0.2, 0.8, wave));
+		shine = vec3(0.27, 0.34, 0.33) * (0.75 + 0.45 * smoothstep(0.4, 0.85, wave));
 	}
 	if (soil > 0.5) {      // the banks of the river, and meadows that are not all of one green
 		float n = noise(at.xz * 0.9) * 0.6 + noise(at.xz * 2.7) * 0.4;
@@ -47,10 +40,13 @@ void fragment() {
 		if (at.z > -120.0) c = mix(c, vec3(0.56, 0.45, 0.25), smoothstep(1.5, 1.0, at.y + (n - 0.5) * 1.2));
 		if (at.z > -120.0) c *= mix(0.62, 1.0, smoothstep(0.45, 0.8, at.y));
 	}
-	float far = hazy * (1.0 - exp(-max(length(VERTEX) - 185.0, 0.0) / 260.0));
+	// the colours of a real morning: far less of them than the models have
+	float grey = dot(c, vec3(0.25, 0.65, 0.10));
+	c = mix(grey * vec3(1.20, 1.04, 0.80), c, 0.45);
+	float far = 1.0 - exp(-max(length(VERTEX) - 170.0, 0.0) / 170.0);
 	ALBEDO = c * (1.0 - far);
 	// light thrown back by the ground; all of it at half strength, so that nothing is cut off
-	EMISSION = 0.5 * (mix(c * vec3(0.13, 0.13, 0.11) + shine, vec3(0.50, 0.74, 0.90), far));
+	EMISSION = 0.5 * (mix(c * vec3(0.13, 0.13, 0.11) + shine, vec3(0.86, 0.90, 0.88), far));
 }
 void light() { DIFFUSE_LIGHT += max(dot(NORMAL, LIGHT), 0.0) * ATTENUATION * LIGHT_COLOR / PI; }"""
 const ADD := """shader_type canvas_item;
@@ -170,9 +166,8 @@ func way() -> Mesh:
 		return Vector3(p.x, deck[i] + up, p.y)
 	for i in road.size() - 1:
 		var strip := func(c: Color, a: float, b: float, up: float): quad(st, c, side.call(i, a, up), side.call(i + 1, a, up), side.call(i + 1, b, up), side.call(i, b, up))
-		strip.call(Color("#d9c9a0"), -HALF_ROAD - 0.45, HALF_ROAD + 0.45, 0.05)
-		strip.call(Color("#7d7c80"), -HALF_ROAD, HALF_ROAD, 0.12)
-		if i % 4 < 2: strip.call(Color("#efe6cf"), -0.09, 0.09, 0.17)
+		strip.call(Color("#a59a70"), -HALF_ROAD - 0.45, HALF_ROAD + 0.45, 0.05)
+		strip.call(Color("#b9a988"), -HALF_ROAD, HALF_ROAD, 0.12)
 		var wet := near(river, road[i])
 		if wet.x > river_half(road[i].y) + 7: continue
 		# the bridge: a wall on both sides, open below in arches
@@ -265,7 +260,7 @@ func trees() -> void:
 
 # Blades of grass, flowers and stones in the meadows in front.
 func tufts() -> void:
-	for q in [[Color("#6a9a3a"), 5200, 0.36, 0.12], [Color("#8dab49"), 1800, 0.45, 0.1], [Color("#f7f1de"), 700, 0.3, 0.13], [Color("#f0cb52"), 500, 0.3, 0.13], [Color("#d8655c"), 300, 0.3, 0.13], [Color("#a5a19a"), 150, 0.5, 0.6]]:
+	for q in [[Color("#6a9a3a"), 5200, 0.36, 0.12], [Color("#8dab49"), 1800, 0.45, 0.1], [Color("#e9e4d0"), 260, 0.3, 0.13], [Color("#d8c27a"), 220, 0.3, 0.13], [Color("#a5a19a"), 150, 0.5, 0.6]]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for i in 5:
@@ -335,23 +330,10 @@ func _initialize() -> void:
 		var mesh: Mesh = load("res://models/%s.res" % q[0])
 		var at := Transform3D(Basis(Vector3.UP, deg_to_rad(q[4])).scaled(Vector3.ONE * q[5]), Vector3(q[1], q[3] - 0.12, q[2]))
 		put(mesh, at)
-		if q[0] == "paris/moulin_5":
-			var hub: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/paris.json")).sites.moulin.stages[5].spin[0]
-			put(load("res://models/paris/moulin_5_spin0.res"), at * Transform3D(Basis(Vector3.BACK, 0.4), Vector3(hub.x, hub.y, hub.z)))
-	for q in TRAFFIC:
-		var i := int(q[1] * (road.size() - 2))
-		var t: Vector2 = (road[i + 1] - road[i - 1]).normalized() * q[2]
-		var p := road[i] + Vector2(-t.y, t.x) * 1.05
-		put(load("res://models/%s.res" % q[0]), Transform3D(Basis(Vector3.UP, atan2(t.x, t.y)).scaled(Vector3.ONE * q[3] * 0.8), Vector3(p.x, deck[i] + 0.12, p.y)))
 	trees()
 	tufts()
-	var clear := mat.duplicate()       # the haze lies in the valley only
-	clear.set_shader_parameter("hazy", 0.45)
-	for q in CLOUDS: put(load("res://models/rome/%s.res" % q[0]), Transform3D(Basis().scaled(Vector3(1, 1.35, 1.2) * q[4]), Vector3(q[1], q[2], q[3])), clear)
-	for b in BALLOONS: put(load("res://models/%s.res" % b[0]), Transform3D(Basis().scaled(Vector3.ONE * b[4]), Vector3(b[1], b[2], b[3])), clear)
-
 	var lights := []
-	for q in [[Color("#ffe3b8"), 1.25], [Color("#bcd8ff"), 0.95]]:      # the sun, and a piece of the sky
+	for q in [[Color("#ffdcae"), 1.2], [Color("#d3dfec"), 1.1]]:      # the sun, and a piece of the sky
 		var l := DirectionalLight3D.new()
 		l.light_color = q[0]
 		l.light_energy = q[1] * 0.5
@@ -384,7 +366,7 @@ func _initialize() -> void:
 		var u := (i + 0.5) / looks
 		var v := fposmod(i * 0.618034, 1.0)
 		var w := fposmod(i * 0.754878, 1.0)
-		lights[0].look_at_from_position(Vector3(-75, 62, 62).normalized() * 100 + Vector3(v - 0.5, w - 0.5, u - 0.5) * 3.5, Vector3.ZERO)
+		lights[0].look_at_from_position(Vector3(-85, 44, 34).normalized() * 100 + Vector3(v - 0.5, w - 0.5, u - 0.5) * 3.5, Vector3.ZERO)
 		var up := 1 - u * 0.95
 		var around := v * TAU
 		lights[1].look_at_from_position(Vector3(cos(around) * sqrt(1 - up * up), up, sin(around) * sqrt(1 - up * up)) * 100, Vector3.ZERO, Vector3(0.01, 0, 1).normalized())

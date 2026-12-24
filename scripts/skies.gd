@@ -3,11 +3,11 @@ class_name Skies extends Control
 ## It is one flight forward: into the clouds, a rest among them while the city is built, and out of them down to the streets.
 
 const LOOKS := {       # sky above, sky below, clouds in the light, clouds in the shade
-	"rome": ["#4478cf", "#ffc9b4", "#fffaf0", "#efb596"], "paris": ["#5f66c2", "#ffc4cc", "#fffafc", "#cfa6d2"],
-	"gastein": ["#2a7cc0", "#c4eaff", "#ffffff", "#98c1e6"], "cairo": ["#c9663a", "#ffdf9c", "#fff6e0", "#e8ad76"],
-	"kyoto": ["#b9507f", "#ffd2d8", "#fff7f8", "#eaa3b9"]}
+	"rome": ["#8fa6bd", "#eedccb", "#f8f3e9", "#dcc6b2"], "paris": ["#9a9fbd", "#ead8d5", "#f8f5f2", "#cabccb"],
+	"gastein": ["#87abbf", "#dae6e9", "#f9fafa", "#b6cad4"], "cairo": ["#c4a788", "#eedfc0", "#f9f3e5", "#dcc4a1"],
+	"kyoto": ["#b796a2", "#ecdbd9", "#f9f5f3", "#d8c0c4"]}      # pale, so that dark words can be read on them
 const PASSING := [[-0.16, 0.1, 0.9], [0.2, -0.06, 0.8], [0.02, 0.24, 1.0], [-0.1, -0.24, 0.7], [0.24, 0.2, 0.85]]     # flown through on the way out: from the middle, how wide
-const NIGHT := ["#121a42", "#4f5fa6", "#a3b0e2", "#46548f"]
+const NIGHT := ["#1b2336", "#566079", "#a7aec2", "#565f79"]
 const LIGHT := Vector3(-0.42, -0.74, 0.52)      # from above on the left; y points down
 const KINDS := 3
 const INTO := 1.0       # seconds
