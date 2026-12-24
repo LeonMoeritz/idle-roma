@@ -9,7 +9,7 @@ var faults: Array[String] = []
 ## Runs the city without drawing it and counts everything that should not happen.
 func run(steps: int, until := Callable()) -> void:
 	var step := float(main.shot.get("step", "0.05"))   # seconds; step=0.0166 runs like a fast device
-	var r := {"trips": 0, "car hits car": 0, "car hits person": 0, "waiting > 40 s": 0, "in": 0, "left": 0, "on road": 0, "held_up": 0, "train hits": 0, "through a line": 0}
+	var r := {"trips": 0, "car hits car": 0, "car hits person": 0, "waiting > 40 s": 0, "in": 0, "left": 0, "on road": 0, "held_up": 0, "train hits": 0, "through a line": 0, "in the air": 0}
 	var was_at := {}
 	var cut := {}
 	var before := {}
@@ -64,6 +64,10 @@ func run(steps: int, until := Callable()) -> void:
 		main.transit.update(step)
 		main.parking.update(step)
 		main.services.update(step)
+		for c in main.traffic.owns:          # vehicles with a node of their own: is it on the ground?
+			if c.told and not c.racers and c.mesh.visible and absf(c.mesh.position.y - Relief.rise(c.mesh.position.x, c.mesh.position.z) - 0.125) > 0.1:
+				r["in the air"] += 1
+				if main.shot.has("where"): print("in the air: ", c.kind, " ", c.mesh.position.snappedf(0.1), " ground ", snappedf(Relief.rise(c.mesh.position.x, c.mesh.position.z), 0.1))
 		_count_greens(green, went)
 		if flow: flow.step(step)
 		part[0] += t1 - t0; part[1] += t2 - t3; part[2] += Time.get_ticks_usec() - t2
@@ -148,7 +152,7 @@ func run(steps: int, until := Callable()) -> void:
 	if main.people.life: print("breaks: %d at a cafe, %d on a bench, %d photos, %d ice creams, %d listened to music, %d at the market, %d out of the rain" % [main.people.life.took[0], main.people.life.took[1], main.people.life.took[2], main.people.life.took[3], main.people.life.took[5], main.people.life.took[6], main.people.life.took[7]], "; %d dogs, pigeons flew %d times; now " % [main.people.scenes.dogs.size(), main.people.scenes.flights], main.people.list.filter(func(q): return q.rest != null).size())
 	if main.people.crowd: print("crowds: ", main.people.crowd.rounds, " went round one, ", main.people.crowd.no_way, " times there was no room; ", r.held_up, " looks at somebody held up in the street")
 	print("simulated ", roundi(steps * step), " s: ", r, " script per frame ", busy / maxi(1, steps), " us (people, traffic, rest: ", part.map(func(v): return v / maxi(1, steps)), "), total ", (Time.get_ticks_usec() - start) / 1000, " ms")
-	for kind in ["train hits", "through a line"]:
+	for kind in ["train hits", "through a line", "in the air"]:
 		if r[kind]: faults.append("%s: %d" % [kind, r[kind]])
 	if main.traffic.gave_up: faults.append("cars that gave up: %d" % main.traffic.gave_up)
 

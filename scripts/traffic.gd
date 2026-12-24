@@ -669,7 +669,8 @@ func send(c: Car, segs: Array[Way], d: float, stop: float) -> void:
 	for s in segs: c.total += s.length
 	segs[0].cars.append(c)
 	c.told = true                 # goes on from where it is now
-	c.msg = Glide.say(c.mesh.position, c.mesh.position, c.ry, c.ry, now, Glide.SCALE, Glide.SCALE, 0, c.own)
+	var at := c.mesh.position - Vector3.UP * Relief.rise(c.mesh.position.x, c.mesh.position.z)      # a message knows only the flat city; with the ground in it as well, the car would jump into the air
+	c.msg = Glide.say(at, at, c.ry, c.ry, now, Glide.SCALE, Glide.SCALE, 0, c.own)
 
 func room_ahead(c: Car, m: float) -> bool:
 	for o in c.segs[c.si].cars:
