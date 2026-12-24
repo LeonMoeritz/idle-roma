@@ -22,7 +22,7 @@
 
 ## Konflikte vermeiden
 
-- **Wer macht was:** steht auf der gemeinsamen Tafel, den [Issues mit dem Label `agent`](https://github.com/leonmoeritz/idle-roma/issues?q=is%3Aissue+label%3Aagent). `doing` heißt: daran arbeitet gerade jemand. Die Agenten tragen sich dort selbst ein (`tools/board.py`, Regeln in [CLAUDE.md](CLAUDE.md)); wer einem etwas mitteilen will, schreibt einen Kommentar an die Aufgabe, der Agent bekommt ihn während der Arbeit.
+- **Wer macht was:** steht auf der gemeinsamen Tafel, den [Issues mit dem Label `agent`](https://github.com/LeonMoeritz/tourist-tycoon/issues?q=is%3Aissue+label%3Aagent). `doing` heißt: daran arbeitet gerade jemand. Die Agenten tragen sich dort selbst ein (`tools/board.py`, Regeln in [CLAUDE.md](CLAUDE.md)); wer einem etwas mitteilen will, schreibt einen Kommentar an die Aufgabe, der Agent bekommt ihn während der Arbeit.
 - **Große Skripte** (`main.gd`, `ui.gd`, `game.gd`) werden von fast allem berührt. Branches kurz halten und regelmäßig `main` hereinholen:
   ```bash
   git fetch origin

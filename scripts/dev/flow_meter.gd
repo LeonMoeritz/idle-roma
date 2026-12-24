@@ -318,16 +318,16 @@ func _look_at_crossing(c: Traffic.Car, now: float, v: float) -> void:
 	elif freed.get(c, 0.0) < 0 and c.why == Traffic.FREE and _why_there(c, z) not in ["red light", "a queue behind it"]: freed[c] = now      # (what counts is the driver, not the red light)
 
 ## (§ 11.1) Measured from where the cars are, not asked of the traffic: is there no place in the street this car wants to leave the
-## roundabout by, with a car standing in it, and does another one stand in the roundabout for it?
-func _exit_full(c: Traffic.Car) -> bool:
+## roundabout by, with a car standing in it (and does another one stand in the roundabout for it)?
+func _exit_full(c: Traffic.Car) -> String:
 	var w: Traffic.Way = null
 	for n in range(3, 24, 2):
 		var x := t.next(c, n)
-		if x == null or x.node == "": return false
+		if x == null or x.node == "": return ""
 		if not x.to.ring:
 			w = x.to
 			break
-	if w == null or not w.cars.any(func(o): return o.v < 0.3): return false
+	if w == null or not w.cars.any(func(o): return o.v < 0.3): return ""
 	var need := c.half * 2
 	var waits := false
 	for o in t.cars:
@@ -341,7 +341,8 @@ func _exit_full(c: Traffic.Car) -> bool:
 				if x == w:
 					need += o.half * 2 + 0.9
 					waits = waits or o.v < 0.3
-	return waits and need > w.length
+	if need <= w.length: return ""
+	return "their exit is full, and somebody waits for it in the roundabout already" if waits else "their exit is jammed, and full with those who are on their way to it"
 
 func _look_at_junction(c: Traffic.Car, dt: float) -> void:
 	var s := c.segs[c.si]
@@ -378,7 +379,7 @@ func _look_at_junction(c: Traffic.Car, dt: float) -> void:
 		elif on and (os == on.to and o.d - o.half < c.half * 2 + 0.9 or os == on and (os == on or on.clash.has(os.i)) or its and its.node == on.node and on.clash.has(its.i) and c.by == o): by = "somebody in the junction behind it"
 		elif o.v > 0.3 and its_way.any(func(w): return w.node != "" and t.holds.get(w.node, []).any(func(q): return q[0] == o and w.clash.has(q[1].i))) and o.pos.distance_to(c.pos) < 12: by = "car"      # (it has been let in, and is about to come)
 		elif its and its.node == nx.node and nx.first.has(its) and t.signals.open(nx.node, os.a) and os.length - o.d - o.half < 2.0: by = "right of way of a car that stands"
-	if by == "" and what == "into the roundabout" and _exit_full(c): by = "their exit is full, and somebody waits for it in the roundabout already"
+	if by == "" and what == "into the roundabout": by = _exit_full(c)
 	if by != "":
 		var g: Dictionary = good.get_or_add(what, {})
 		g[by] = snappedf(g.get(by, 0.0) + dt, 0.01)
@@ -433,7 +434,7 @@ func _enters(c: Traffic.Car, s: Traffic.Way) -> void:
 	elif st == 1:
 		lit.yellow += 1
 		var f: Array = fast.get(c, [0.0, 0.0])
-		if f[0] > f[1] * f[1] / 6.0 + f[1] * 0.3 + 0.3: lit["yellow, could have stopped"] += 1
+		if t.signals.spots[s.node].get("pair", "") != s.from.a and f[0] > f[1] * f[1] / 6.0 + f[1] * 0.3 + 0.3: lit["yellow, could have stopped"] += 1
 	else:
 		lit.red += 1
 		if main.shot.has("where"): print("in at red: %s from %s to %s v %.1f; at yellow it was %s before the line at %s" % [c.kind if "kind" in c else "car", s.from.a, s.to.b, c.v, fast.get(c, ["?"])[0], fast.get(c, [0, "?"])[1]])
