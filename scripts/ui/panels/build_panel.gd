@@ -49,7 +49,7 @@ func _service_card() -> Control:
 func _income(p: Dictionary, done: bool) -> Control:
 	var times := "x%s" % str(p.mult)
 	if done: return facts([fact("cash", "All income", times)])
-	var now := fact("cash", "Per second", " ", " ", INK, "ps_" + p.id)
+	var now := fact("cash", "Per minute", " ", " ", INK, "ps_" + p.id)
 	w["ps_box_" + p.id] = now
 	return facts([fact("cash", "All income", "", times), now])
 

@@ -134,21 +134,19 @@ class Counter:
 	func per_minute() -> int:
 		return roundi(_last.reduce(func(a, b): return a + b, 0) * 60.0 / maxi(LEAST, _last.size()))
 
-## Income per second as the labels show it. Tickets are few and dear, so even the average of the last SPAN seconds jumps
-## with every one that is sold or drops out. It is averaged over SPAN seconds once more, and changes once a second.
+## Income per minute as the labels show it: what came in during the last SPAN seconds, brought up to date once a second.
+## Until so much time has passed it is worked out from what there is. Tickets are few and dear: a shorter time would jump with each of them.
 class Meter:
-	const SPAN := 10
+	const SPAN := 60
+	const LEAST := 10                # so the very first ticket does not count as a rush
 	var shown := 0.0
 	var earned := 0.0                # in the second that is running
 	var _coins: Array[float] = []    # of each of the last seconds
-	var _means: Array[float] = []    # the average as it was in each of them
 	func second() -> void:
-		shown = _mean(_means, _mean(_coins, earned))
+		_coins.append(earned)
+		if _coins.size() > SPAN: _coins.pop_front()
 		earned = 0.0
-	func _mean(last: Array[float], next: float) -> float:
-		last.append(next)
-		if last.size() > SPAN: last.pop_front()
-		return last.reduce(func(a, b): return a + b, 0.0) / SPAN
+		shown = _coins.reduce(func(a, b): return a + b, 0.0) * 60.0 / maxi(LEAST, _coins.size())
 
 var spots := {}
 var all: Array[Tourist] = []
@@ -318,6 +316,7 @@ func more_arrivals(mode: String) -> float:
 func in_city() -> int: return all.size()
 func inside(id: String) -> int: return spots[id].inside.size() if spots.has(id) else 0
 func queue_len(id: String) -> int: return spots[id].queue.size() if spots.has(id) else 0
+## What a sight takes in per minute.
 func site_rate(id: String) -> float: return spots[id].income.shown if spots.has(id) else 0.0
 func visitors_per_minute(id: String) -> int: return spots[id].visits.per_minute() if spots.has(id) else 0
 
