@@ -53,15 +53,25 @@ const BORDERS = {
       bars(k, L, 0.4, (x) => s >= 4 ? k.cyl(x, 0.16, 0, 0.07, 0.12, 0.46, 6, T.stone) : k.box(x, 0.16, 0, 0.16, 0.46, 0.16, T.stone));
     }
   },
+  /* Paris: iron at first, then what suits the sight (`rail` in TONES) */
   paris: {
-    post(k, s, i) {
-      const iron = '#42557a'; if (s < 3) { k.box(0, 0, 0, 0.17, 0.98, 0.17, s === 1 ? '#7b8088' : iron); return k.ball(0, 1.05, 0, 0.13, s === 1 ? '#7b8088' : iron, { detail: 0 }); }
-      k.box(0, 0, 0, 0.46, 0.95, 0.46, s >= 4 ? PA.stoneL : PA.stone); k.box(0, 0.95, 0, 0.58, 0.12, 0.58, PA.stoneD); if (s === 4) k.ball(0, 1.22, 0, 0.18, PA.stoneL, { detail: 0 }); if (s === 5) i % 3 === 1 ? k.pot(0, 1.05, 0, 0.8, i % 2 ? '#b58be0' : C.pink) : k.ball(0, 1.24, 0, 0.2, C.gold, { detail: 0 });
+    post(k, s, i, T) {
+      const iron = '#3d4a48'; if (s < 3) { k.box(0, 0, 0, 0.15, 0.98, 0.15, s === 1 ? '#7b8088' : iron); return k.ball(0, 1.05, 0, 0.11, s === 1 ? '#7b8088' : iron, { detail: 0 }); }
+      if (T.rail === 'rope') { k.cyl(0, 0, 0, 0.18, 0.22, 0.08, 8, '#a8813f'); k.cyl(0, 0.08, 0, 0.05, 0.06, 0.8, 6, '#c9a25a'); return k.ball(0, 0.95, 0, 0.12, '#c9a25a', { detail: 0 }); }
+      if (T.rail === 'chain') { k.cyl(0, 0, 0, 0.17, 0.23, 0.72, 8, PS.arcL); k.cyl(0, 0.72, 0, 0.2, 0.2, 0.08, 8, PS.arcD); return k.dome(0, 0.8, 0, 0.17, 0.14, 8, PS.arcL, { rings: 2 }); }
+      if (T.rail === 'stone') { k.box(0, 0, 0, 0.44, 0.86, 0.44, PS.honeyL); k.box(0, 0.86, 0, 0.54, 0.1, 0.54, PS.honeyD); if (s >= 4 && i % 3 === 1) { k.cyl(0, 0.96, 0, 0.2, 0.09, 0.26, 7, PS.honeyL); if (s === 5) k.wave(0.01, () => k.ball(0, 1.32, 0, 0.2, '#5f9550', { detail: 0 })); } return; }
+      if (T.rail === 'garden') { k.box(0, 0, 0, 0.13, 0.78, 0.13, '#4c6b4c'); return k.ball(0, 0.84, 0, 0.1, '#4c6b4c', { detail: 0 }); }
+      k.box(0, 0, 0, 0.26, 0.98, 0.26, PS.dameD); k.cyl(0, 0.98, 0, 0, 0.2, 0.2, 4, PS.dameL, { ry: Math.PI / 4 });
     },
-    panel(k, L, s) {
-      const iron = s === 1 ? '#8c9098' : '#42557a'; if (s === 1) { for (const y of [0.36, 0.76]) k.box(0, y, 0, L, 0.1, 0.1, iron); return; }
-      const y = s >= 3 ? 0.26 : 0.1; if (s >= 3) k.box(0, 0, 0, L, 0.26, 0.36, s >= 4 ? PA.stoneL : PA.stone); else k.box(0, 0.12, 0, L, 0.1, 0.12, iron);
-      bars(k, L, 0.34, (x) => { k.box(x, y, 0, 0.1, 0.92 - y, 0.1, iron); if (s >= 4) k.cyl(x, 0.92, 0, 0, 0.1, 0.2, 4, s === 5 ? C.gold : iron); }); k.box(0, 0.7, 0, L, 0.1, 0.14, s === 5 ? C.gold : iron);
+    panel(k, L, s, T) {
+      const iron = s === 1 ? '#8c9098' : '#3d4a48'; if (s === 1) { for (const y of [0.36, 0.76]) k.box(0, y, 0, L, 0.1, 0.1, iron); return; }
+      if (s === 2) { for (const y of [0.12, 0.72]) k.box(0, y, 0, L, 0.08, 0.1, iron); bars(k, L, 0.34, (x) => k.box(x, 0.1, 0, 0.07, 0.8, 0.07, iron)); return; }
+      const hang = (y, sag, t, c) => { const n = 4, q = (i) => [-L / 2 + i * L / n, y - Math.sin(i / n * Math.PI) * sag, 0]; for (let i = 0; i < n; i++) k.beam(q(i), q(i + 1), t, c); };
+      if (T.rail === 'rope') return hang(0.84, 0.24, 0.09, '#a51d28');
+      if (T.rail === 'chain') { hang(0.62, 0.18, 0.06, '#3f4252'); if (s >= 4) hang(0.36, 0.12, 0.06, '#3f4252'); return; }
+      if (T.rail === 'stone') { k.box(0, 0, 0, L, 0.14, 0.34, PS.honeyD); k.box(0, 0.64, 0, L, 0.12, 0.3, PS.honeyL); bars(k, L, 0.34, (x) => k.cyl(x, 0.14, 0, 0.06, 0.1, 0.5, 6, PS.honeyL)); return; }
+      if (T.rail === 'garden') { k.wave(0.004, () => k.box(0, 0, 0, L * 1.02, 0.52, 0.3, '#5c8a48')); k.box(0, 0.66, 0, L, 0.06, 0.08, '#4c6b4c'); return; }
+      k.box(0, 0, 0, L, 0.24, 0.24, PS.dameD); k.box(0, 0.74, 0, L, 0.06, 0.08, iron); bars(k, L, 0.24, (x) => { k.box(x, 0.24, 0, 0.05, 0.64, 0.05, iron); k.cyl(x, 0.88, 0, 0, 0.055, 0.14, 4, iron); });
     }
   },
   sand: {
@@ -105,7 +115,7 @@ function buildClosed(k, l) {
   });
 }
 function buildBorder(k, l, s) {
-  const f = fenceOf(l), T = TONES[PLOTS[l.id].tone], B = BORDERS[T.fence ? 'rome' : PLOTS[l.id].tone], Y = 0.11; let n = 0;
+  const f = fenceOf(l), T = TONES[PLOTS[l.id].tone], B = BORDERS[T.fence ? 'rome' : T.rail ? 'paris' : PLOTS[l.id].tone], Y = 0.11; let n = 0;
   for (const q of f.runs) for (let i = 0; i < q.length - 1; i++) {
     if ((l.mount || l.hill) && q[i][1] < -3 && q[i + 1][1] < -3) continue;      // open towards the mountain
     const [ax, az] = q[i], [bx, bz] = q[i + 1], L = Math.hypot(bx - ax, bz - az), ry = -Math.atan2(bz - az, bx - ax);

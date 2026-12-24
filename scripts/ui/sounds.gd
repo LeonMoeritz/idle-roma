@@ -8,10 +8,15 @@ const NOTES := {"coin": [[988, 0.0, 0.09], [1319, 0.06, 0.16]], "up": [[523, 0.0
 	"vip": [[784, 0.0, 0.25], [988, 0.07, 0.25], [1175, 0.14, 0.25], [1568, 0.21, 0.25]]}
 
 var waves := {}
-var muted := false
+var muted := false:
+	set(v):
+		muted = v
+		if v and far: far.stop()
+var far: AudioStreamPlayer   # thunder rolls on while other sounds are played
 
 func play_note(n: String) -> void:
 	if muted: return
+	if n == "thunder": return _thunder()
 	if not waves.has(n):
 		var total := 0.0
 		for q in NOTES[n]: total = maxf(total, q[1] + q[2])
@@ -31,3 +36,32 @@ func play_note(n: String) -> void:
 		waves[n] = s
 	stream = waves[n]
 	play()
+
+## A crack and a long rumble: noise with nearly all of its high tones taken away, a little different every time.
+func _thunder() -> void:
+	if not far:
+		far = AudioStreamPlayer.new()
+		far.stream = _rumble()
+		add_child(far)
+	far.pitch_scale = randf_range(0.8, 1.15)
+	far.volume_db = randf_range(-9, -3)
+	far.play()
+
+func _rumble() -> AudioStreamWAV:
+	const RATE := 11025
+	const LONG := 3.5
+	var data := PackedByteArray()
+	data.resize(int(LONG * RATE) * 2)
+	var low := 0.0
+	var deep := 0.0
+	for i in data.size() / 2:
+		var t := i / float(RATE)
+		low += (randf_range(-1, 1) - low) * 0.12
+		deep += (low - deep) * 0.06
+		var roll := (0.65 + 0.35 * sin(t * 7.0 + 2.0 * sin(t * 2.3))) * minf(1, t * 12) * minf(1, (LONG - t) * 2) * exp(-t * 0.9)
+		data.encode_s16(i * 2, int(clampf(low * 0.9 * minf(1, t * 200) * exp(-t * 7) + deep * 7.0 * roll, -1, 1) * 32767))
+	var s := AudioStreamWAV.new()
+	s.format = AudioStreamWAV.FORMAT_16_BITS
+	s.mix_rate = RATE
+	s.data = data
+	return s

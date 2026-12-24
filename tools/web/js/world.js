@@ -146,7 +146,7 @@ function buildWorld(scene) {
   });
   if (plan.built) for (let i = 0; i < 11; i++) R();      // houses stand there instead (dress() of the theme); the rest of the town keeps its place
   /* a park with a pond and a pavilion; a city can have one of its own (`park` of the theme, js/park.js). It throws the dice as often as the common one, so everything after it keeps its place. */
-  else if (plan.park && T.park) { const dice = k.rand; markDisc(...plan.park, 9.5); for (let i = 0; i < 11; i++) R(); k.rand = rng(66); T.park(k, ...plan.park); k.rand = dice; }
+  else if (plan.park && T.park) { const dice = k.rand; markDisc(...plan.park, 9.5); for (let i = 0; i < 11; i++) R(); k.rand = rng(66); const g = k.glows.length; T.park(k, ...plan.park); k.parkGlows = k.glows.slice(g); k.rand = dice; }
   else if (plan.park) {
     const [px, pz] = plan.park; markDisc(px, pz, 9.5); pool(k, px, pz, 6, 4, 0, PI2, 0.22, 18, 5); rim(k, arcPts(px, pz, 6.2, 4.2, 0, PI2, 18), 0, 0.34, 0.6, T.wall);
     k.at(px, 0, pz, 0, () => { k.cyl(0, 0, 0, 1.6, 1.8, 0.45, 8, C.grassDark); T.pavilion(k); });
@@ -252,7 +252,7 @@ function buildWorld(scene) {
   for (const id in group) { group[id].visible = false; scene.add(group[id]); }
 
   return {
-    carpets, transit, parking, stops, lights, houses, homes, stations, lamps, carts, alley: rows, alleyTree: T.alley ? ak.mesh().geometry : null, ground, land, free, glows, cafeGlows: lk.glows,
+    carpets, transit, parking, stops, lights, houses, homes, stations, lamps, carts, alley: rows, alleyTree: T.alley ? ak.mesh().geometry : null, ground, land, free, glows, parkGlows: k.parkGlows || [], cafeGlows: lk.glows,
     /* for the walking map: crossings as [x, z, nx, nz] and everything that stands in the streets */
     zebras, solid, group,
     show(id, on) { if (group[id]) group[id].visible = on; },

@@ -121,13 +121,13 @@ func update(t: float, focus: Vector3, dist: float, eye: Vector3, night: float, o
 		snow.material_override.set_shader_parameter("strength", fall)
 		snow.material_override.set_shader_parameter("focus", focus)
 		snow.material_override.set_shader_parameter("span", dist * 0.95)
-	for i in gliders.size():                             # wide circles in the warm air over the slopes, banking into the turn
+	for i in gliders.size():                             # wide circles in the warm air over the slopes, banking into the turn; nobody flies in a thunderstorm
 		var g := gliders[i]
 		var a := t * (0.075 + i * 0.012) * (-1 if i == 1 else 1) + i * 2.3
 		var c: Vector3 = [Vector3(-58, 34, -20), Vector3(46, 30, -34), Vector3(-34, 40, 30)][i]
 		var r := 17.0 + i * 3
 		g.position = c + Vector3.UP * Relief.rise(c.x, c.z) + Vector3(cos(a) * r, sin(t * 0.13 + i) * 3, sin(a) * r * 0.8)
 		var ahead := Vector3(-sin(a), 0, cos(a) * 0.8) * (-1 if i == 1 else 1)
-		var size := (1 - smoothstep(0.35, 0.6, night)) * smoothstep(0.33, 0.56, g.position.distance_to(eye) / dist)
+		var size := (1 - smoothstep(0.35, 0.6, night)) * (1 - Weather.storm) * smoothstep(0.33, 0.56, g.position.distance_to(eye) / dist)
 		g.visible = size > 0.02
 		g.basis = Basis(Vector3.UP, atan2(ahead.x, ahead.z)) * Basis(Vector3.BACK, 0.22 * (-1 if i == 1 else 1)) * Basis.from_scale(Vector3.ONE * maxf(0.01, size) * 1.15)

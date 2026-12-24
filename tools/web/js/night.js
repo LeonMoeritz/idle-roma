@@ -56,7 +56,7 @@ function buildNight(root, world, sites, posts, lights) {
   const POWER = [0, 0.2, 0.29, 0.37, 0.44, 0.52];
   /* Work out the light map again: after an attraction or a project has changed. */
   function refresh() {
-    sum.fill(0); const P = [], A = [], add = (x, y, z, color, size) => { pour(x, z, 3.6 + 3.1 * size, color, 0.95 * Math.min(1.25, size)); col.set(color); P.push(x, y, z); A.push(col.r, col.g, col.b, 3.4 * size); };
+    sum.fill(0); const P = [], A = [], add = (x, y, z, color, size, reach) => { pour(x, z, reach ?? 3.6 + 3.1 * size, color, 0.95 * Math.min(1.25, size)); col.set(color); P.push(x, y, z); A.push(col.r, col.g, col.b, 3.4 * size); };
     for (const g of world.glows) add(...g); if (world.group.lights.visible) for (const g of world.cafeGlows) add(...g);
     for (const id in posts) { const p = posts[id]; add(p.q.x + p.n[0] * 3.6, 2.6, p.q.z + p.n[1] * 3.6, SERVICE_LOOK[id].glow, 1.15); }
     for (const id in sites) {

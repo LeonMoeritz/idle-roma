@@ -7,7 +7,7 @@ Object.assign(PLOTS, {
 const PA = { stone: '#efe1c4', stoneD: '#d5c29d', stoneL: '#faf1dc', zinc: '#7f92ab', zincD: '#647891', iron: '#93705a', ironD: '#745644', bleu: '#2c55b8', rouge: '#d4303a', copper: '#6fb7a2' };
 const tricolore = (k, x, y, z, h, w = 1.5, ry = 0) => { k.cyl(x, y, z, 0.05, 0.07, h, 5, C.iron); k.ball(x, y + h, z, 0.12, C.gold, { detail: 0 }); k.at(x, y + h - w * 0.68, z, ry, () => [PA.bleu, '#ffffff', PA.rouge].forEach((c, i) => { const a = i * w / 3, b = (i + 1) * w / 3, f = (q) => 0.02 + q * 0.12; k.quad([a, 0, 0], [b, 0, 0], [b, w * 0.62, 0], [a, w * 0.62, 0], c, f); })); };
 
-/* ---------- 1 Moulin Rouge, 15 x 13 ---------- */
+/* A windmill: of the stage before the theatre, and of the country around the town. */
 function sails(k, R, cloth, spar, bulbs) {
   for (let i = 0; i < 4; i++) k.at(0, 0, 0, 0, () => {
     k.box(0, 0, 0, 0.17, R, 0.14, spar); if (cloth) k.box(0.44, R * 0.24, 0, 0.8, R * 0.74, 0.05, cloth); for (let j = 0; j < 5; j++) k.box(0.44, R * (0.24 + j * 0.18), 0.04, 0.88, 0.08, 0.08, spar); k.box(0.86, R * 0.24, 0.03, 0.08, R * 0.74, 0.08, spar);
@@ -21,168 +21,350 @@ function mill(k, out, x, y, z, h, o) {
   for (const q of [0.2, 0.62]) k.lit(o.lit || 0, () => k.box(x, y + h * q, z + r * (0.9 - q * 0.22), r * 0.42, h * 0.15, 0.16, o.lit ? '#ffd87a' : C.dark));
   if (o.sail !== undefined) spinner(k, out, x, y + h * 0.97, z + r * 1.05, 0, o.speed || 0.5, (q) => sails(q, h * (o.reach || 0.78), o.sail, o.spar, o.bulbs));
 }
-function buildMoulin(k, s, out) {
-  plaza(k, 'moulin', s); const red = s >= 4 ? '#dc2a36' : s >= 3 ? '#cf2f39' : '#b9474a';
-  if (s === 1) {
-    mill(k, out, -1.2, 0.1, -1.8, 4.4, { wall: '#b7a188', trim: '#8d7560', cap: '#7b6655' });
-    k.at(-1.2, 4.3, -0.4, 0, () => { k.box(0, 0, 0, 0.16, 2.8, 0.14, C.woodDark); k.box(0.4, 1, 0, 0.7, 0.07, 0.07, C.woodDark); k.box(0.36, 1.7, 0, 0.6, 0.07, 0.07, C.woodDark); }, 1, 0, 0.5); k.at(-1.2, 4.3, -0.4, 0, () => k.box(0, 0, 0, 0.16, 2, 0.14, C.woodDark), 1, 0, 2.1); k.box(1.6, 0.16, 0.6, 0.16, 0.14, 2.6, C.woodDark, { ry: 1 });
-    k.box(3, 0.1, -2.6, 3.4, 1.7, 2.8, '#c9b394'); k.gable(3, 1.8, -2.6, 3.8, 1.1, 3.1, '#8a6a4f'); k.box(3, 0.1, -1.15, 0.9, 1.2, 0.1, C.woodDark); k.rubble(-4.6, 0.4, 1.6, 8, '#a9977f'); k.bush(5.6, -3.6, 1.3); k.bush(-5, -3.8, 1.5); k.tree(-5.6, -1.6, 0.9); out.h = 7.4; return;
-  }
-  const W = [0, 0, 7, 11, 12.4, 12.8][s], H = [0, 0, 2.6, 3.4, 4.2, 4.4][s], wall = s >= 4 ? '#fbe6c6' : '#f2dcb8', mh = [0, 0, 4, 4.6, 5.2, 5.8][s];
-  k.box(0, 0.1, -2.6, W, H, 5, wall); k.box(0, 0.1, -2.6, W + 0.2, 0.5, 5.2, PA.stoneD);
-  if (s === 2) { k.gable(-2.2, H, -2.6, 2.6, 1, 5.2, PA.zinc); k.gable(2.2, H, -2.6, 2.6, 1, 5.2, PA.zinc); k.box(0, 0.1, -0.05, 1.2, 1.7, 0.16, C.woodDark); windows(k, -2.5, 2.5, 2, 0.9, -0.08, 0.8, 1, { frame: '#e8d3ae' }); k.box(0, 1.95, 0.4, 2, 0.1, 1.1, red, { rx: 0.35 }); }
-  else {
-    /* red show front with the big sign */
-    k.box(0, 0.1, -0.1, W * 0.62, H + 0.5, 0.5, red); k.box(0, H - 1.05, 0.2, W * 0.6, 1.3, 0.16, '#3b121c'); k.lit(0.9, () => lettering(k, 'MOULIN ROUGE', 0, H - 0.85, 0.32, W * 0.58 / 48, s >= 4 ? '#fff0a0' : '#ffdf8e'));
-    k.box(0, H + 0.6, -0.1, W * 0.62 + 0.4, 0.22, 0.8, s >= 5 ? C.gold : '#f7d9a0');
-    for (const x of [-1.3, 0, 1.3]) k.arch(x, 0.12, 0.2, 1.2, 2.1, 0.2, 0.86, 1.7, s >= 5 ? C.gold : '#f7d9a0', { back: '#4a1722', seg: 5 });
-    k.box(0, 2.15, 1, W * 0.6, 0.18, 1.9, red); k.box(0, 2.02, 1.95, W * 0.6 + 0.1, 0.42, 0.12, s >= 4 ? C.gold : '#f7d9a0'); for (const x of [-1, 1]) k.cyl(x * W * 0.27, 0.1, 1.8, 0.08, 0.1, 2, 6, C.gold);
-    if (s >= 4) k.lit(0.95, () => { for (let i = 0; i < 15; i++) k.ball(-W * 0.29 + i * W * 0.58 / 14, 2.23, 2.04, 0.1, '#fff2a8', { detail: 0 }); });
-    for (const d of [-1, 1]) { const x = d * W * 0.405, w = W * 0.19; for (let f = 0; f < (s >= 4 ? 2 : 1); f++) windows(k, x - w * 0.22, x + w * 0.22, 2, 0.9 + f * 1.75, -0.08, 0.5, 1.05, { frame: C.marble, lit: s >= 4 && (f || d > 0) }); mansard(k, x, H + 0.1, -2.6, w + 0.5, 5.4, 1.5, 0.5, PA.zinc, PA.zincD); k.box(x, H + 0.45, -0.15, 0.7, 0.75, 0.6, C.marble); k.box(x, H + 0.55, 0.17, 0.42, 0.5, 0.06, '#ffd87a'); }
-    k.box(0, H + 0.1, -2.8, W * 0.62, 0.5, 4.8, PA.zincD);
-  }
-  const top = s === 2 ? H + 0.1 : H + 0.6; k.cyl(0, top - 0.1, -2.6, mh * 0.34, mh * 0.36, 0.35, 8, s >= 4 ? C.gold : '#e7cfa2', { ry: 0.39 });
-  mill(k, out, 0, top, -2.6, mh, { wall: red, trim: s >= 5 ? C.gold : s >= 3 ? '#f7d9a0' : '#8c3136', sail: s >= 5 ? '#ff5a52' : s >= 4 ? '#ef4a48' : '#f3e2c4', spar: s >= 4 ? '#a81f2d' : C.woodDark, speed: s === 2 ? 0.35 : 0.55, bulbs: s >= 4, lit: s >= 3 ? 0.6 : 0 }); out.h = top + mh * 1.35;
-  if (s >= 3) { k.lamp(-5.6, 3.4); k.lamp(5.6, 3.4); for (const d of [-1, 1]) { k.pot(d * 2.5, 0.12, 2.6, 1.2, C.pink); } }
-  if (s >= 4) { /* poster columns and cafe tables */ for (const d of [-1, 1]) { k.cyl(d * 4.9, 0.1, 1.6, 0.5, 0.55, 2.1, 8, '#2f6b52'); k.cyl(d * 4.9, 0.75, 1.6, 0.54, 0.54, 1, 8, d > 0 ? '#ffd87a' : '#f6b0a0'); k.cyl(d * 4.9, 2.2, 1.6, 0.35, 0.72, 0.25, 8, '#2f6b52'); k.dome(d * 4.9, 2.45, 1.6, 0.36, 0.45, 8, '#2f6b52'); } tricolore(k, -W / 2 + 0.6, H + 1.5, -1, 2, 1.1); tricolore(k, W / 2 - 0.6, H + 1.5, -1, 2, 1.1); }
-  if (s >= 5) { for (const d of [-1, 1]) { k.statue(d * 3.9, 0.12, 3.6, 1, C.gold, { wings: C.gold, pose: 'raise', ry: d * -0.3 }); brazier(k, d * 6.2, 1, out); gardenBed(k, d * 5.2, -5.4, 2.6, 1, 8, [C.pink, '#ffffff', '#ff4f5e']); } k.box(0, 0.13, 3.4, 2, 0.05, 3.2, C.red); }
-}
-
-/* ---------- 2 Arc de Triomphe, 15 x 12 ---------- */
-function buildArc(k, s, out) {
-  plaza(k, 'arc', s); const st = s >= 4 ? '#fdf3de' : s === 3 ? PA.stoneL : PA.stone, tr = s >= 4 ? '#e9d3a8' : PA.stoneD;
-  if (s === 1) {
-    for (const [x, z, h] of [[-2.9, 1.1, 3.4], [2.9, 1.1, 2.2], [-2.9, -1.3, 2.5], [2.9, -1.3, 4]]) { k.box(x, 0.1, z, 2.2, h, 1.7, PA.stone); k.box(x, 0.1, z, 2.5, 0.5, 2, PA.stoneD); k.box(x - 0.5, h + 0.1, z, 0.9, 0.4, 1.3, PA.stoneD); }
-    for (const x of [1.4, 4.4]) for (const z of [-2.8, 0.2]) k.cyl(x, 0.1, z, 0.07, 0.07, 4.8, 5, C.woodDark); for (const y of [1.6, 3.2]) { k.box(2.9, y, -2.6, 3.4, 0.1, 0.8, C.wood); k.box(4.4, y, -1.3, 0.8, 0.1, 3.2, C.wood); } k.beam([1.4, 0.2, -2.8], [4.4, 3.2, -2.8], 0.08, C.woodDark);
-    k.rubble(-0.2, 2.6, 2, 10, PA.stoneD); for (const [x, z] of [[5.6, 2.6], [5.2, 3.6], [6, 3.3]]) k.box(x, 0.1, z, 1, 0.7, 0.8, PA.stoneL, { ry: x }); k.box(5.6, 0.8, 3.1, 1, 0.7, 0.8, PA.stone, { ry: 0.3 }); k.bush(-5.6, -2.8, 1.3); k.bush(-5.4, 2.4, 1); out.h = 5.4; return;
-  }
-  const W = [0, 0, 8.2, 9.2, 9.8, 10][s], D = [0, 0, 3.8, 4.6, 5, 5][s], A = [0, 0, 5.6, 6.8, 7.4, 7.6][s], ow = W * 0.36, pier = (W - ow) / 2, px = ow / 2 + pier / 2;
-  for (const d of [-1, 1]) k.box(d * px, 0.1, 0, pier + 0.5, 0.7, D + 0.5, tr);
-  k.arch(0, 0.1, 0, W, A, D, ow, A * 0.82, st, { seg: 8 }); k.box(0, A + 0.05, 0, W + 0.5, 0.35, D + 0.5, tr); out.h = A + 2;
-  for (const d of [-1, 1]) k.arch(d * (W / 2 + 0.02), 0.8, 0, D * 0.8, A * 0.72, 0.22, D * 0.36, A * 0.52, tr, { ry: d * Math.PI / 2, back: '#8d7a60', seg: 6 });
-  if (s === 2) { k.box(0, A + 0.4, 0, W, 0.5, D, st); k.lamp(-5.8, 3.4); k.lamp(5.8, 3.4); return; }
-  /* frieze, attic and mouldings */
-  k.box(0, A + 0.4, 0, W + 0.1, 0.8, D + 0.1, st); for (const z of [D / 2 + 0.08, -D / 2 - 0.08]) for (let i = 0; i < 12; i++) k.box(-W / 2 + (i + 0.5) * W / 12, A + 0.5, z, 0.34, 0.58, 0.1, tr); k.box(0, A + 1.2, 0, W + 0.9, 0.3, D + 0.9, tr); k.box(0, A + 1.5, 0, W - 0.1, 1.5, D - 0.1, st); k.box(0, A + 3, 0, W + 0.5, 0.3, D + 0.5, tr); out.h = A + 4.6;
-  for (const z of [1, -1]) { k.arch(0, 0.1, z * (D / 2 + 0.04), ow + 0.7, A * 0.87, 0.14, ow, A * 0.82, tr, { seg: 8 }); for (const d of [-1, 1]) { k.box(d * px, A * 0.52, z * D / 2, pier * 0.72, 0.16, 0.2, tr); k.box(d * px, A * 0.6, z * D / 2, pier * 0.72, A * 0.24, 0.14, tr); } }
-  for (let i = 0; i < 10; i++) for (const z of [1, -1]) { const x = -W / 2 + (i + 0.5) * W / 10; k.cyl(x, A + 2.2, z * (D / 2 - 0.05) - (z < 0 ? 0.1 : 0), 0.3, 0.3, 0.12, 8, s >= 5 ? C.gold : tr, { rx: Math.PI / 2 }); }
-  if (s >= 4) { /* sculpture groups, flame, chains */
-    for (const z of [1, -1]) for (const d of [-1, 1]) { const x = d * px, f = z > 0 ? 0 : Math.PI; k.box(x, 0.8, z * (D / 2 + 0.35), pier * 0.8, 0.3, 0.8, tr); k.statue(x, 1.1, z * (D / 2 + 0.4), 1.05, C.marble, { base: false, pose: 'raise', wings: C.marbleShade, ry: f }); for (const e of [-0.65, 0.65]) k.statue(x + e, 1.1, z * (D / 2 + 0.3), 0.72, C.marbleShade, { base: false, ry: f + e }); }
-    k.cyl(0, 0.1, 1, 0.9, 1, 0.14, 12, C.goldDark); k.cyl(0, 0.2, 1, 0.4, 0.5, 0.2, 10, C.iron); out.flames.push([0, 0.55, 1]);
-    for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, x = Math.cos(a) * 6.5, z = Math.sin(a) * 5.1; k.cyl(x, 0.1, z, 0.16, 0.2, 0.7, 6, PA.stoneL); k.ball(x, 0.88, z, 0.17, s >= 5 ? C.gold : PA.stoneD, { detail: 0 }); } for (const d of [-1, 1]) for (const z of [-4, 4]) k.lamp(d * 5, z * 0.95, 2.8);
-  }
-  if (s >= 5) { /* golden four-horse chariot on the roof and a great flag under the vault */
-    const y = A + 3.3; k.box(0, y, 0, 4.4, 0.5, 3.2, C.marble); for (let i = 0; i < 4; i++) k.horse(-1.35 + i * 0.9, y + 0.5, 0.9, 1.05, C.gold, { mane: C.goldDark, rear: i % 3 === 0 }); k.box(0, y + 0.5, -0.9, 1.5, 0.9, 0.9, C.goldDark); k.statue(0, y + 0.9, -0.9, 1.35, C.gold, { base: false, wings: C.gold, pose: 'raise' }); for (const d of [-1, 1]) for (const z of [-1, 1]) k.statue(d * (W / 2 - 0.5), y, z * (D / 2 - 0.5), 0.9, C.gold, { pose: 'raise', ry: d * 0.8 + (z < 0 ? Math.PI : 0) });
-    [PA.bleu, '#ffffff', PA.rouge].forEach((c, i) => { const w = ow * 0.26, x = (i - 1.5) * w; k.quad([x, 1.5, D / 2 - 0.4], [x + w, 1.5, D / 2 - 0.4], [x + w, A * 0.74, D / 2 - 0.4], [x, A * 0.74, D / 2 - 0.4], c, (u, v) => Math.max(0.004, (A * 0.74 - v) * 0.02)); }); for (const z of [1, -1]) k.torus(0, A * 0.9, z * (D / 2 + 0.1), 0.42, 0.12, 10, C.gold, { rx: Math.PI / 2 }); out.h = A + 7.2;
-    gardenBed(k, -5.4, 0, 0.9, 3, 8, [PA.rouge, '#fff', '#6f8fe8']); gardenBed(k, 5.4, 0, 0.9, 3, 8, [PA.rouge, '#fff', '#6f8fe8']);
-  }
-}
-
-/* ---------- 3 Notre-Dame, 14 x 24 ---------- */
-function buildDame(k, s, out) {
-  plaza(k, 'dame', s); const st = s >= 4 ? '#f8ebd0' : s === 3 ? '#f0dfbe' : '#dccbaa', tr = s >= 4 ? '#dcc79e' : '#c4b18e', roof = s >= 5 ? '#5f87a3' : PA.zinc, glow = s >= 4 ? 0.5 : 0;
-  if (s === 1) {
-    k.box(0, 0.1, -3, 9, 0.2, 14, '#c9b896'); [[-4, 5.2], [-1.4, 3.4], [1.2, 4.4], [3.8, 2], [6.4, 1.2]].forEach(([z, h], i) => { k.arch(-3.9, 0.2, z - 5.4, 2.5, h, 0.6, 1.1, h * 0.7, i % 2 ? st : tr, { ry: Math.PI / 2, seg: 4 }); if (i % 4 !== 2) k.arch(3.9, 0.2, z - 5.4, 2.5, h * 0.7, 0.6, 1.1, h * 0.5, i % 2 ? tr : st, { ry: Math.PI / 2, seg: 4 }); });
-    k.box(-2.9, 0.1, 3.2, 2.8, 4.6, 2.8, st); k.box(-3.4, 4.7, 3.5, 1.5, 1, 1.6, tr); k.box(2.9, 0.1, 3.2, 2.8, 2.4, 2.8, tr); k.box(-2.9, 0.1, 4.65, 1, 1.9, 0.12, C.dark); for (const z of [-1, -4, -7]) for (const d of [-1, 1]) k.column(d * 1.8, 0.3, z, 0.28, 1 + k.rand() * 2, PA.stoneL); k.rubble(1.6, 0.6, 2.2, 12, tr); k.bush(5.4, 4, 1.2); k.bush(-5.4, -5.4, 1.4); k.bush(4.6, -9, 1.3); k.tree(-4.6, -9.2, 1.1); out.h = 7; return;
-  }
-  const N = [0, 0, 4.6, 6, 6.8, 7][s], T = [0, 0, 6.6, 9.2, 10.4, 11][s], L = 13.5, zc = -2.6;
-  k.box(0, 0.1, zc, 10, 0.3, L + 2.4, tr);
-  if (s >= 3) { k.box(0, 0.2, zc, 8.8, N * 0.52, L, st); mansard(k, 0, 0.2 + N * 0.52, zc, 9.1, L + 0.2, 1, 1.5, PA.zincD); }
-  k.box(0, 0.2, zc, 5, N, L, st); k.box(0, N + 0.1, zc, 5.4, 0.25, L + 0.3, tr); k.gable(0, N + 0.35, zc, 5.4, 2.5, L + 0.2, roof);
-  /* round choir at the back */
-  k.cyl(0, 0.2, zc - L / 2, 2.5, 2.5, N, 12, st); k.cyl(0, N + 0.2, zc - L / 2, 0, 2.75, 2.5, 12, roof); if (s >= 3) k.cyl(0, 0.2, zc - L / 2, 4.2, 4.3, N * 0.5, 12, st), k.cyl(0, 0.2 + N * 0.5, zc - L / 2, 2.4, 4.45, 0.9, 12, PA.zincD);
-  /* tall side windows */
-  const glass = ['#4f7fd6', '#c84a7a', '#e0a93c', '#4fa98c']; for (const d of [-1, 1]) for (let i = 0; i < 6; i++) { const z = zc + L / 2 - 2.6 - i * 2; k.lit(glow, () => k.box(d * 2.52, N * (s >= 3 ? 0.66 : 0.3), z, 0.12, N * (s >= 3 ? 0.26 : 0.5), 0.75, s >= 3 ? glass[i % 4] : C.dark)); if (s >= 3) k.lit(glow, () => k.box(d * 4.42, 0.9, z, 0.1, N * 0.28, 0.85, glass[(i + 2) % 4])); }
-  /* west front */
-  const fz = zc + L / 2; k.box(0, 0.2, fz + 0.2, 3.6, N + (s >= 3 ? 1.3 : 0.6), 1.2, st);
-  for (const d of [-1, 1]) {
-    const x = d * 2.95; k.box(x, 0.2, fz - 0.4, 2.9, T, 2.9, st); for (const y of s >= 3 ? [N * 0.42, N * 0.78, N + 1.2] : [N * 0.6]) k.box(x, y, fz - 0.4, 3.15, 0.22, 3.15, tr); k.box(x, T + 0.2, fz - 0.4, 3.25, 0.3, 3.25, tr);
-    if (s === 2) { k.box(x, T * 0.62, fz + 1.08, 0.7, 1.6, 0.1, C.dark); k.hip(x, T + 0.5, fz - 0.4, 3.2, 1, 3.201, roof); continue; }
-    for (const [ry, ax, az] of [[0, 0, 1], [Math.PI / 2, 1, 0], [-Math.PI / 2, -1, 0], [Math.PI, 0, -1]]) for (const e of [-0.6, 0.6]) k.arch(x + ax * 1.5 + (az ? e : 0), N + 1.5, fz - 0.4 + az * 1.5 + (ax ? e : 0), 1.05, T - N - 1.5, 0.16, 0.55, T - N - 1.9, tr, { ry, back: '#4c3a3a', seg: 4 });
-    for (const a of [-1, 1]) for (const b of [-1, 1]) { k.box(x + a * 1.35, T + 0.5, fz - 0.4 + b * 1.35, 0.4, 0.7, 0.4, st); k.cyl(x + a * 1.35, T + 1.2, fz - 0.4 + b * 1.35, 0, 0.26, s >= 4 ? 1 : 0.5, 4, s >= 5 ? C.gold : tr); } merlonRow(k, x - 1, fz + 1.1, x + 1, fz + 1.1, T + 0.5, 4, tr);
-  }
-  out.h = T + 2; const pz = fz + 1.1;
-  if (s === 2) { k.arch(0, 0.2, pz - 0.15, 2, 2.6, 0.3, 1.3, 2.1, tr, { back: C.woodDark, seg: 5 }); k.cyl(0, N * 0.78, pz - 0.35, 0.85, 0.85, 0.14, 12, C.dark, { rx: Math.PI / 2 }); k.lamp(-5.4, 8); k.lamp(5.4, 8); k.tree(-5.4, -7, 1); return; }
-  for (const x of [-2.95, 0, 2.95]) { const big = !x; k.arch(x, 0.2, pz + 0.02, 2.3, N * 0.4, 0.5, big ? 1.6 : 1.4, N * 0.35, tr, { seg: 5, back: s >= 5 ? '#b3362f' : C.woodDark }); k.gable(x, 0.2 + N * 0.36, pz + 0.12, 2, 0.7, 0.4, st); if (s >= 5) k.ball(x, 0.2 + N * 0.36 + 0.85, pz + 0.12, 0.14, C.gold, { detail: 0 }); }
-  if (s >= 4) for (let i = 0; i < 13; i++) k.statue(-3.9 + i * 0.65, N * 0.45, pz + 0.12, 0.42, i % 2 ? C.marble : tr, { base: false });
-  /* rose window */
-  const ry = N * 0.82 + 0.2; k.cyl(0, ry, pz - 0.38, 1.35, 1.35, 0.14, 16, tr, { rx: Math.PI / 2 }); k.lit(glow + 0.15, () => { k.cyl(0, ry, pz - 0.3, 1.12, 1.12, 0.12, 16, '#5b74d8', { rx: Math.PI / 2 }); ringDo(10, 0.76, 0.76, (x, z, r, i) => k.cyl(x, ry + z, pz - 0.2, 0.22, 0.22, 0.08, 6, ['#ff7aa5', '#ffd45c'][i % 2], { rx: Math.PI / 2 })); k.cyl(0, ry, pz - 0.2, 0.36, 0.36, 0.1, 8, '#ffd45c', { rx: Math.PI / 2 }); });
-  /* crossing: transept and spire */
-  const cz = zc - 1.4; k.box(0, 0.2, cz, 9.4, N, 3, st); k.at(0, N + 0.3, cz, Math.PI / 2, () => k.gable(0, 0, 0, 3.3, 2.4, 9.6, roof)); for (const d of [-1, 1]) { k.lit(glow, () => k.cyl(d * 4.7, N * 0.72, cz, 0.85, 0.85, 0.1, 12, '#7a68d8', { rz: -d * Math.PI / 2 })); k.arch(d * 4.72, 0.2, cz, 2, N * 0.45, 0.2, 1, N * 0.36, tr, { ry: d * Math.PI / 2, back: C.woodDark, seg: 4 }); }
-  k.lamp(-5.6, 8.6); k.lamp(5.6, 8.6);
-  if (s >= 4) {
-    const sy = N + 2.5; k.cyl(0, sy, cz, 0.7, 0.85, 1.4, 8, PA.zincD); k.cyl(0, sy + 1.4, cz, 0, 0.75, s >= 5 ? 6.4 : 5, 8, s >= 5 ? '#5f87a3' : PA.zincD); k.ball(0, sy + (s >= 5 ? 7.8 : 6.4), cz, 0.2, C.gold, { detail: 0 }); out.h = sy + 8; ringDo(8, 0.85, 0.85, (x, z) => k.cyl(x, sy + 1.2, cz + z, 0, 0.12, 0.9, 4, s >= 5 ? C.gold : PA.zinc));
-    /* flying buttresses */
-    for (const d of [-1, 1]) for (const z of [zc + 4.4, zc + 2.4, zc + 0.5, zc - 3.6, zc - 5.6]) { k.box(d * 5.1, 0.2, z, 0.8, N * 0.72, 0.5, st); k.cyl(d * 5.1, 0.2 + N * 0.72, z, 0, 0.36, 1.1, 4, s >= 5 ? C.gold : tr, { ry: 0.785 }); k.beam([d * 5.1, N * 0.62, z], [d * 2.5, N * 0.95, z], 0.28, tr); k.beam([d * 5.1, N * 0.42, z], [d * 2.5, N * 0.75, z], 0.2, tr); }
-    for (const a of [-1, -0.55, 0.55, 1]) { const x = Math.sin(a) * 5, z = zc - L / 2 - Math.cos(a) * 5; k.box(x, 0.2, z, 0.5, N * 0.6, 0.5, st, { ry: a }); k.beam([x, N * 0.55, z], [x * 0.5, N * 0.9, zc - L / 2 - Math.cos(a) * 2.5], 0.24, tr); k.cyl(x, 0.2 + N * 0.6, z, 0, 0.32, 1, 4, tr); } gardenBed(k, -5.6, 6.2, 1.2, 3, 9, [C.pink, '#fff', '#ffd45c']); gardenBed(k, 5.6, 6.2, 1.2, 3, 9, [C.pink, '#fff', '#ffd45c']);
-  }
-  if (s >= 5) { for (let i = 0; i < 12; i++) k.cyl(0, N + 2.8, zc + L / 2 - 1 - i * 1.1, 0, 0.1, 0.5, 4, C.gold); cross(k, 0, N + 2.7, fz + 0.5, 1.5, C.gold); for (const d of [-1, 1]) { k.statue(d * 1.5, N + 1.5, pz - 0.5, 0.8, C.gold, { base: false, wings: C.gold, pose: 'raise' }); k.blossom(d * 5.2, -11, 0.8); } k.box(0, 0.13, 7.6, 2.2, 0.05, 6, PA.bleu); }
-}
-
-/* ---------- 4 Louvre, 27 x 21 ---------- */
-function glassPyramid(k, x, z, w, h, lit, frame = '#f4fbff') {
-  k.box(x, 0.1, z, w + 0.5, 0.2, w + 0.5, C.marble); k.lit(lit, () => pyramid(k, x, 0.3, z, w, h, lit > 0.4 ? '#ffe9a6' : '#8fd8f2'));
-  const q = w / 2 + 0.02, P = (a, b, t) => [x + a * q * (1 - t), 0.3 + h * t + 0.02, z + b * q * (1 - t)]; for (const [a, b, c, d] of [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]]) { k.beam(P(a, b, 0), P(a, b, 1), 0.09, frame); for (let i = 1; i < 5; i++) { const t = i / 5, L = P(a, b, t), M = P(c, d, t); k.beam(L, M, 0.05, frame); const e = [0, 1, 2].map((n) => P(a, b, 0)[n] * (1 - t) + P(c, d, 0)[n] * t); k.beam(e, M, 0.05, frame); k.beam(e, P(a, b, 1 - t), 0.05, frame); } }
-}
-/* A palace wing: walls, rows of windows on the given sides, slate roof with dormers. */
+/* A plain palace wing, for the chateau in the country: walls, rows of windows on the given sides, slate roof with dormers. */
 function wing(k, x, z, w, d, h, s, o = {}) {
   const st = s >= 4 ? '#fbeed2' : PA.stone, tr = s >= 5 ? '#f1d18a' : PA.stoneD, rh = o.rh || 1.6; k.box(x, 0.1, z, w, h, d, st); k.box(x, 0.1, z, w + 0.24, 0.45, d + 0.24, PA.stoneD); k.box(x, 0.1 + h * 0.5, z, w + 0.2, 0.14, d + 0.2, tr); k.box(x, 0.1 + h, z, w + 0.4, 0.22, d + 0.4, tr); mansard(k, x, 0.32 + h, z, w + 0.2, d + 0.2, rh, 0.75, o.roof || PA.zinc, PA.zincD);
   const face = (ry, len, dep, cx = 0) => k.at(x, 0, z, ry, () => { const n = Math.max(1, Math.round(len / 1.5)); for (let i = 0; i < n; i++) { const wx = -len / 2 + (i + 0.5) * len / n; k.arch(wx, 0.55, dep / 2 + 0.03, 1, h * 0.42, 0.14, 0.62, h * 0.38, st, { back: '#5c5560', seg: 4 }); k.box(wx, 0.1 + h * 0.58, dep / 2 + 0.02, 0.72, h * 0.3 + 0.16, 0.08, C.marble); const L = s >= 4 && (i * 7 + cx) % 3 === 0; k.lit(L ? 0.5 : 0, () => k.box(wx, 0.18 + h * 0.58, dep / 2 + 0.06, 0.5, h * 0.3, 0.08, L ? '#ffd87a' : '#56637c')); if (s >= 3 && i % 2 === 0) { k.box(wx, 0.5 + h, dep / 2 - 0.2, 0.6, 0.8, 0.5, st); k.gable(wx, 1.3 + h, dep / 2 - 0.2, 0.8, 0.35, 0.6, PA.zincD); k.box(wx, 0.62 + h, dep / 2 + 0.07, 0.34, 0.5, 0.05, '#56637c'); } } });
   for (const f of o.faces || ['f']) f === 'f' ? face(0, w, d) : f === 'b' ? face(Math.PI, w, d, 1) : f === 'r' ? face(Math.PI / 2, d, w, 2) : face(-Math.PI / 2, d, w, 3);
   if (s >= 5) for (const a of [-1, 1]) k.box(x, 0.3 + h + rh, z + a * (d / 2 - 0.7), w - 1.3, 0.12, 0.12, C.gold);
 }
+
+/* ---------- what the five sights are made of. Each has a stone, a roof, paving and a fence of its own (`rail`, see border.js), as in the real city ---------- */
+const PS = {
+  arc: '#dcd4c2', arcL: '#ebe5d6', arcD: '#b0a895', dame: '#eadfc3', dameL: '#f7f0dd', dameD: '#c2b594', dameS: '#4a4540', lead: '#8b99a5', leadD: '#6d7b88',
+  honey: '#e2c08a', honeyL: '#f0d9ae', honeyD: '#c39d68', slate: '#4d5a70', slateD: '#3d485c', pane: '#4b5870', brown: '#8a6549', brownD: '#674a37', plaster: '#eadfcb', rouge: '#c4232e', rougeD: '#8e1a24', tile: '#a8483a', bronze: '#5f8a78'
+};
+Object.assign(TONES, {
+  /* dark setts of the boulevard */
+  moulin: { field: ['#99949a', '#8f8b93', '#87838c', '#7f7b85', '#7a7680'], line: ['#a9a4a8', '#b9b2b2', '#c9bfb8'], side: '#6d6a72', top: ['#b7b1b0', '#c9c2bd'], old: ['#a6a1a5', '#85818a', '#96919a'], fine: ['#8d8992', '#726e79', '#837f89'], plain: true, weed: ['#8cc653', '#a3d468'], rail: 'rope' },
+  /* grey granite of the Etoile with its star */
+  arc: { field: ['#bdb8b0', '#b9b5af', '#b2afab', '#aba9a7', '#a8a6a5'], line: ['#cfcac0', '#dad5cb', '#e2ddd3'], side: '#8c8883', top: ['#cdc8bf', '#d9d5cd'], old: ['#c8c3ba', '#a5a099', '#b2ada6'], fine: ['#bbb8b3', '#9c9a98', '#a5a3a1'], plain: true, weed: ['#8cc653', '#a3d468'], rail: 'chain', star: true },
+  /* pale flagstones of the parvis */
+  dame: { field: ['#cfc8ba', '#d3cdc1', '#d8d3c8', '#dcd7cd', '#dfdbd2'], line: ['#bcb5a7', '#aaa498', '#9d978c'], side: '#a29b8d', top: ['#dcd6ca', '#e6e1d7'], old: ['#dcd5c7', '#beb6a6', '#c9c2b3'], fine: ['#e6e2d9', '#ccc6ba', '#d5d0c5'], plain: true, weed: ['#8cc653', '#a3d468'], rail: 'iron' },
+  /* the wide sandy court of the palace */
+  louvre: { field: ['#d9c6a3', '#dcccad', '#dfd1b6', '#e2d6be', '#e4d9c3'], line: ['#c9b389', '#c2a97c', '#b89c6c'], side: '#b39c74', top: ['#eadbbd', '#f1e5cb'], old: ['#e2d1b0', '#c9b48e', '#d4c09b'], fine: ['#ebe0ca', '#d3c4a6', '#dccfb4'], plain: true, weed: ['#8cc653', '#a3d468'], rail: 'stone' },
+  /* gravel and lawns of the Champ de Mars */
+  eiffel: { field: ['#d5c096', '#d8c59e', '#dbc9a5', '#ddcdab', '#dfd0b0'], line: ['#b7a27a', '#a99570', '#a08c68'], side: '#a8946e', top: ['#cfc7b5', '#dad3c3'], old: ['#dfcca5', '#c6b085', '#d0bb90'], fine: ['#e5d7b8', '#d3c09a', '#dccba8'], plain: true, weed: ['#8cc653', '#a3d468'], rail: 'garden' }
+});
+for (const id of ['moulin', 'arc', 'dame', 'louvre', 'eiffel']) PLOTS[id].tone = id;
+
+/* An arch standing on y = 0, from its right foot over the top to its left one: pointed as in a cathedral, or round. */
+function archLine(w, h, pointed, seg = 3) {
+  const r = w / 2, p = [[r, 0]], rise = pointed ? w * 0.866 : r, y = h - rise;
+  if (pointed) { for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI / 3; p.push([-r + Math.cos(a) * w, y + Math.sin(a) * w]); } for (let i = seg - 1; i >= 0; i--) { const a = i / seg * Math.PI / 3; p.push([r - Math.cos(a) * w, y + Math.sin(a) * w]); } } else for (let i = 0; i <= seg * 2; i++) { const a = i / seg / 2 * Math.PI; p.push([Math.cos(a) * r, y + Math.sin(a) * r]); }
+  p.push([-r, 0]); return p;
+}
+/* Glass or a dark opening of that shape: flat, facing +z. */
+function archPane(k, x, y, z, w, h, color, pointed = true, seg = 3) { const p = archLine(w, h, pointed, seg), a = []; for (let i = 0; i < p.length - 1; i++) a.push(x, y, z, x + p[i][0], y + p[i][1], z, x + p[i + 1][0], y + p[i + 1][1], z); return k.raw(a, color); }
+/* The moulding round it: t wide, standing out d from the wall at z. */
+function archBand(k, x, y, z, w, h, t, d, color, pointed = true, seg = 3) {
+  const P = archLine(w, h, pointed, seg), Q = archLine(w + t * 2, h + t, pointed, seg), a = [], f = (p, e) => [x + p[0], y + p[1], z + e], q = (A, B, C, D) => a.push(...A, ...B, ...C, ...A, ...C, ...D);
+  for (let i = 0; i < P.length - 1; i++) { const j = i + 1; q(f(P[i], d), f(Q[i], d), f(Q[j], d), f(P[j], d)); q(f(Q[i], d), f(Q[i], 0), f(Q[j], 0), f(Q[j], d)); q(f(P[i], 0), f(P[i], d), f(P[j], d), f(P[j], 0)); } return k.raw(a, color);
+}
+/* Joints between the stones of a wall that faces +z, drawn by shaders/panes.gdshaderinc. */
+const ashlar = (k, x, y, z, w, h, color) => k.pane(PANE.stone, [x, y + h / 2, z], [w / 2, 0, 0], [0, h / 2, 0], color);
+/* The four sides of something w x d: fn(length of the side, how far it is from the middle, which one). */
+function sides(k, x, z, w, d, fn) { [[0, w, d], [Math.PI / 2, d, w], [Math.PI, w, d], [-Math.PI / 2, d, w]].forEach(([ry, len, dep], i) => k.at(x, 0, z, ry, () => fn(len, dep / 2, i))); }
+/* A stone balustrade along x. */
+function balusters(k, x0, x1, y, z, h, color, gap = 0.34) { const L = x1 - x0, n = Math.max(1, Math.round(L / gap)); for (let i = 0; i < n; i++) k.box(x0 + (i + 0.5) * L / n, y, z, 0.1, h, 0.1, color); k.box((x0 + x1) / 2, y + h, z, L, 0.1, 0.2, color); }
+/* Carved stone: a crowd in low relief on a wall that faces +z. */
+function relief(k, x, y, z, w, h, n, color, back) {
+  k.box(x, y, z, w, h, 0.06, back); for (let i = 0; i < n; i++) { const q = x - w / 2 + (i + 0.5) * w / n, t = h * (0.5 + 0.28 * k.rand()), b = w / n, a = (k.rand() - 0.5) * 0.5; k.box(q, y + 0.03, z + 0.05, b * 0.95, t, 0.12, i % 3 ? color : back, { taper: 0.55, rz: a }); k.box(q - Math.sin(a) * t, y + t * 0.98, z + 0.08, Math.min(0.17, b * 0.5), Math.min(0.17, h * 0.2), 0.12, color); if (b > 0.2 && i % 2) k.box(q - Math.sin(a) * t * 0.7, y + t * 0.7, z + 0.09, 0.07, h * 0.36, 0.08, color, { rz: a > 0 ? -1 : 1 }); }
+}
+/* Flat pieces of paving: corners as [x, z]. */
+function inlay(k, pts, color, y = 0.139) { const a = k.ao, j = k.jitter; k.ao = false; k.jitter = 0.012; k.slab(pts, y, 0, color); k.ao = a; k.jitter = j; }
+/* One of the city's old lamps with two arms. */
+function candelabra(k, x, z, h = 3) { const c = '#33463f'; k.cyl(x, 0.1, z, 0.13, 0.22, 0.5, 6, c); k.cyl(x, 0.6, z, 0.05, 0.08, h - 0.6, 5, c); k.box(x, h - 0.28, z, 0.9, 0.06, 0.06, c); for (const [d, y] of [[-0.42, h - 0.2], [0.42, h - 0.2], [0, h + 0.1]]) { k.lit(0.8, () => k.cyl(x + d, y, z, 0.15, 0.09, 0.28, 6, '#ffe9b8')); k.cyl(x + d, y + 0.28, z, 0.02, 0.18, 0.12, 6, c); } k.mark(x, h + 0.2, z); }
+
+/* ---------- 1 Moulin Rouge, 15 x 13: a low theatre on the boulevard, squeezed in between houses, with the red mill on its roof ---------- */
+function latticeSails(k, R, spar, bulbs) {
+  for (let i = 0; i < 4; i++) k.at(0, 0, 0, 0, () => {
+    k.box(0, 0, 0, 0.15, R, 0.12, spar); for (const x of [-0.42, 0.42]) k.box(x, R * 0.2, 0, 0.06, R * 0.8, 0.06, spar); for (let j = 0; j < 9; j++) k.box(0, R * (0.2 + j * 0.099), 0.02, 0.9, 0.055, 0.06, spar);
+    if (bulbs) k.lit(0.95, () => { for (let j = 0; j < 7; j++) for (const x of [-0.42, 0.42]) k.ball(x, R * (0.24 + j * 0.12), 0.09, 0.065, '#fff2c0', { detail: 0 }); });
+  }, 1, 0, i * Math.PI / 2 + 0.3);
+  k.cyl(0, 0, -0.15, 0.24, 0.3, 0.42, 8, PS.rougeD, { rx: Math.PI / 2 });
+}
+/* The mill itself: boarded, slimmer towards the top, a gallery round its foot and a pointed cap. */
+function redMill(k, out, y, z, h, s) {
+  const r = h * 0.27, n = 8, red = s >= 3 ? PS.rouge : '#a94743', dark = s >= 3 ? PS.rougeD : '#7d3835', trim = '#efe0c6', R = (t) => r * (1 - 0.36 * t);
+  k.cyl(0, y - 0.1, z, r * 1.5, r * 1.5, 0.22, 10, dark); ringDo(12, r * 1.42, r * 1.42, (x, q) => k.box(x, y + 0.12, z + q, 0.07, 0.42, 0.07, trim)); k.torus(0, y + 0.56, z, r * 1.42, 0.05, 12, trim);
+  for (let i = 0; i < n; i++) k.cyl(0, y + 0.1 + (h - 0.1) * i / n, z, R((i + 1) / n), R(i / n) * 1.05, (h - 0.1) / n, 10, i % 2 ? red : s >= 3 ? '#b81f2a' : '#9c403d');
+  k.cyl(0, y + h, z, R(1) * 1.2, R(1) * 1.28, 0.16, 10, trim); k.cyl(0, y + h + 0.16, z, R(1) * 0.5, R(1) * 1.2, h * 0.17, 10, dark); k.cyl(0, y + h * 1.17 + 0.16, z, 0, R(1) * 0.5, h * 0.12, 10, dark);
+  for (const [t, a] of [[0.14, 0.5], [0.14, -0.5], [0.46, 0.62], [0.46, -0.62]]) k.at(0, y + h * t, z, a * 1.3, () => { const q = R(t + 0.08) * 0.97; k.box(0, -0.06, q, 0.46, h * 0.13 + 0.12, 0.12, trim); k.lit(s >= 4 ? 0.5 : -0.05, () => k.box(0, 0, q + 0.05, 0.32, h * 0.13, 0.06, s >= 4 ? '#ffd87a' : PS.pane)); });
+  k.cyl(0, y + h * 0.9, z + R(0.9) * 0.6, 0.16, 0.2, r * 0.75, 6, dark, { rx: Math.PI / 2 }); spinner(k, out, 0, y + h * 0.9, z + R(0.9) * 0.6 + r * 0.75, 0, s === 2 ? 0.35 : 0.5, (q) => latticeSails(q, h * 0.8, s >= 3 ? '#d02a34' : C.woodDark, s >= 4)); out.h = y + h * 1.9;
+}
+/* A house of the boulevard, its front at z: shop below, tall windows, zinc roof. */
+function townhouse(k, x, z, w, d, floors, s, o = {}) {
+  const fh = 1.32, wall = o.wall || PS.plaster, h = 1.5 + floors * fh, zc = z - d / 2, n = o.n || 2; k.box(x, 0.1, zc, w, h, d, wall); k.box(x, 0.1, zc, w + 0.08, 1.4, d + 0.08, o.shop || '#5b2a2e');
+  for (let i = 0; i < n; i++) { const q = x - w / 2 + (i + 0.5) * w / n; k.lit(s >= 4 ? 0.45 : -0.05, () => k.box(q, 0.32, z + 0.03, w / n - 0.26, 0.9, 0.06, s >= 4 ? '#ffcf7a' : PS.pane)); }
+  for (let f = 0; f < floors; f++) { const y = 1.72 + f * fh; k.box(x, y - 0.16, zc, w + 0.14, 0.09, d + 0.14, '#f7efdf'); for (let i = 0; i < n; i++) { const q = x - w / 2 + (i + 0.5) * w / n; k.box(q, y, z, 0.6, 0.98, 0.08, '#f7efdf'); k.lit(dusk(0.02, 0.5), () => k.box(q, y, z + 0.03, 0.4, 0.88, 0.06, PS.pane)); k.pane(PANE.rail, [q, y + 0.16, z + 0.13], [0.3, 0, 0], [0, 0.16, 0], '#3a3f4c'); } }
+  k.box(x, h + 0.1, zc, w + 0.3, 0.14, d + 0.3, '#f7efdf'); mansard(k, x, h + 0.24, zc, w + 0.1, d + 0.1, 1.1, 0.42, '#8794a5', '#75828f'); for (let i = 0; i < n; i++) { const q = x - w / 2 + (i + 0.5) * w / n; k.box(q, h + 0.36, z - 0.26, 0.5, 0.66, 0.5, '#f7efdf'); k.lit(dusk(0.02, 0.5), () => k.box(q, h + 0.44, z + 0.0, 0.3, 0.44, 0.06, PS.pane)); }
+  k.box(x + (o.chimney || 1) * (w / 2 - 0.25), h + 0.3, zc - d * 0.1, 0.36, 1.7, 1.3, '#c98d6c'); for (const q of [-0.4, 0, 0.4]) k.cyl(x + (o.chimney || 1) * (w / 2 - 0.25), h + 2, zc - d * 0.1 + q, 0.08, 0.1, 0.26, 5, C.terra);
+}
+function buildMoulin(k, s, out) {
+  plaza(k, 'moulin', s);
+  if (s === 1) {
+    mill(k, out, -1.2, 0.1, -1.8, 4.4, { wall: '#b7a188', trim: '#8d7560', cap: '#7b6655' });
+    k.at(-1.2, 4.3, -0.4, 0, () => { k.box(0, 0, 0, 0.16, 2.8, 0.14, C.woodDark); k.box(0.4, 1, 0, 0.7, 0.07, 0.07, C.woodDark); k.box(0.36, 1.7, 0, 0.6, 0.07, 0.07, C.woodDark); }, 1, 0, 0.5); k.at(-1.2, 4.3, -0.4, 0, () => k.box(0, 0, 0, 0.16, 2, 0.14, C.woodDark), 1, 0, 2.1); k.box(1.6, 0.16, 0.6, 0.16, 0.14, 2.6, C.woodDark, { ry: 1 });
+    k.box(3, 0.1, -2.6, 3.4, 1.7, 2.8, '#c9b394'); k.gable(3, 1.8, -2.6, 3.8, 1.1, 3.1, '#8a6a4f'); k.box(3, 0.1, -1.15, 0.9, 1.2, 0.1, C.woodDark); k.rubble(-4.6, 0.4, 1.6, 8, '#a9977f'); k.bush(5.6, -3.6, 1.3); k.bush(-5, -3.8, 1.5); k.tree(-5.6, -1.6, 0.9); out.h = 7.4; return;
+  }
+  const W = [0, 0, 7, 11, 12.4, 12.8][s], T = s === 2 ? 6.6 : 7.2, H = s === 2 ? 2.4 : 2.9, wall = s === 2 ? '#c9b196' : PS.rouge, zf = -0.1;
+  /* the theatre: one floor, with a hipped roof of red tiles that carries the mill */
+  k.box(0, 0.1, -2.6, T, H, 5, wall); k.box(0, 0.1 + H, -2.6, T + 0.4, 0.16, 5.4, '#efe0c6'); mansard(k, 0, H + 0.26, -2.6, T + 0.5, 5.5, 1.15, 1.5, s === 2 ? '#8f5546' : PS.tile, s === 2 ? '#7d4a3e' : '#8f3b30');
+  if (s === 2) { k.box(0, 0.1, zf + 0.02, 1.3, 1.7, 0.16, C.woodDark); windows(k, -2.4, 2.4, 2, 0.9, zf - 0.02, 0.9, 1, { frame: '#e8d3ae', glass: PS.pane }); k.box(0, 1.9, 0.4, 2.2, 0.1, 1.1, '#a94743', { rx: 0.35 }); redMill(k, out, H + 1.4, -2.6, 3.8, s); return; }
+  /* doors of glass under a canopy, and the name above it in lights */
+  for (let i = 0; i < 6; i++) { const x = -2.75 + i * 1.1; k.box(x, 0.1, zf, 0.98, 1.72, 0.14, '#e7c27a'); k.lit(s >= 4 ? 0.5 : -0.03, () => k.box(x, 0.2, zf + 0.05, 0.8, 1.5, 0.1, s >= 4 ? '#ffd58a' : '#6b3a3c')); k.box(x, 0.2, zf + 0.09, 0.05, 1.5, 0.06, '#e7c27a'); }
+  k.box(0, 1.95, 0.95, T - 0.3, 0.16, 1.9, PS.rougeD); k.box(0, 1.84, 1.92, T - 0.2, 0.44, 0.1, '#f4ead6'); for (let i = 0; i < 12; i++) k.box(-T / 2 + 0.4 + i * (T - 0.8) / 11, 1.86, 1.98, 0.3, 0.4, 0.04, i % 2 ? PS.rouge : '#f4ead6'); for (const x of [-1, 1]) k.cyl(x * W * 0.27, 0.1, 1.8, 0.06, 0.08, 1.8, 6, '#c9a25a');
+  k.box(0, H - 0.36, 0.5, T + 0.2, 1.5, 0.24, '#f6ecd9'); k.box(0, H - 0.46, 0.5, T + 0.36, 0.12, 0.34, '#c9a25a'); k.box(0, H + 1.12, 0.5, T + 0.36, 0.12, 0.34, '#c9a25a'); for (const x of [-1, 1]) k.beam([x * 2.6, H + 0.6, 0.42], [x * 2.6, H + 0.4, -0.5], 0.1, '#6d5a4a');
+  k.lit(s >= 4 ? 0.6 : 0.2, () => lettering(k, 'MOULIN ROUGE', 0, H - 0.06, 0.68, (T - 0.7) / 48, '#e01f2c'));
+  if (s >= 4) k.lit(0.95, () => { for (let i = 0; i < 17; i++) { const x = -T / 2 + i * T / 16; k.ball(x, 1.78, 1.98, 0.07, '#fff2c0', { detail: 0 }); k.ball(x, H + 1.28, 0.62, 0.07, '#fff2c0', { detail: 0 }); } });
+  redMill(k, out, H + 1.42, -2.6, [0, 0, 0, 4.3, 4.8, 5.1][s], s);
+  /* the neighbours: a tall narrow house on one side, a lower dance hall on the other */
+  const w = (W - T) / 2 - 0.05, x = T / 2 + w / 2 + 0.03; townhouse(k, -x, zf + 0.1, w, 5, 3, s, { n: s === 3 ? 1 : 2, shop: '#2f4a42', chimney: -1 }); townhouse(k, x, zf + 0.1, w, 5, s >= 4 ? 1 : 0, s, { n: s === 3 ? 1 : 2, wall: '#e3cdb0' });
+  k.box(x, 1.42, 0.42, w, 0.07, 0.9, PS.rouge, { rx: 0.35 }); k.box(-x, 1.42, 0.42, w, 0.07, 0.9, '#2f6b52', { rx: 0.35 });
+  candelabra(k, -5.6, 3.4); candelabra(k, 5.6, 3.4);
+  if (s >= 4) for (const d of [-1, 1]) { /* columns with posters */ k.cyl(d * 4.9, 0.1, 1.6, 0.5, 0.55, 2.1, 10, '#2c4f42'); k.cyl(d * 4.9, 0.6, 1.6, 0.53, 0.53, 1.25, 10, d > 0 ? '#f0cf83' : '#e7a08c'); k.box(d * 4.9, 0.8, 2.08, 0.5, 0.8, 0.1, d > 0 ? PS.rouge : '#35549a'); k.cyl(d * 4.9, 2.2, 1.6, 0.62, 0.72, 0.16, 10, '#2c4f42'); k.dome(d * 4.9, 2.36, 1.6, 0.56, 0.6, 10, '#2c4f42', { rings: 3 }); k.cyl(d * 4.9, 2.94, 1.6, 0, 0.09, 0.3, 5, '#2c4f42'); }
+  if (s >= 5) { /* strings of lights from the cap of the mill down to the roofs, carpet on the pavement */
+    const y = out.h - 4.9; for (const d of [-1, 1]) for (const z of [-0.6, -4.6]) { const A = [d * 0.5, y, -2.6], B = [d * (W / 2 - 0.3), d < 0 ? 6.9 : 4.3, z]; let p = A; for (let i = 1; i <= 9; i++) { const t = i / 9, q = A.map((v, j) => v + (B[j] - v) * t - (j === 1 ? Math.sin(t * Math.PI) * 0.7 : 0)); k.beam(p, q, 0.03, '#5a4a45'); k.lit(0.95, () => k.ball(...q, 0.09, i % 2 ? '#fff2c0' : '#ff9a7a', { detail: 0 })); p = q; } }
+    k.box(0, 0.13, 3.1, 2.6, 0.04, 3.8, '#a51d28');
+  }
+}
+
+/* ---------- 2 Arc de Triomphe, 15 x 12: one block of grey limestone, a great vault and two small ones across it, carved all over ---------- */
+/* One of the four groups of figures on the piers. */
+function triumph(k, x, z, w, ry, s) {
+  k.at(x, 0, z, ry, () => { k.box(0, 0.7, 0, w * 0.92, 0.55, 0.62, PS.arcL); k.box(0, 1.25, 0, w, 0.12, 0.74, PS.arcD); k.box(0, 1.37, -0.14, w * 0.8, 1.5, 0.3, PS.arcD, { taper: 0.6 });
+    for (const [a, y, b, q] of [[-0.36, 0, 0.12, 0.72], [0.36, 0, 0.12, 0.72], [0, 0, 0.2, 0.82], [-0.2, 0.55, 0, 0.72], [0.22, 0.6, 0, 0.7]]) k.statue(a * w, 1.37 + y, b, q, a ? PS.arcL : '#ece7dc', { base: false, ry: a * -1.2, pose: y ? 'raise' : '' }); if (s >= 4) k.statue(0, 2.55, 0.02, 0.92, '#ece7dc', { base: false, pose: 'raise', wings: PS.arcL }); });
+}
+function buildArc(k, s, out) {
+  plaza(k, 'arc', s); const st = PS.arc, li = PS.arcL, da = PS.arcD;
+  if (s === 1) {
+    for (const [x, z, h] of [[-2.9, 1.1, 3.4], [2.9, 1.1, 2.2], [-2.9, -1.3, 2.5], [2.9, -1.3, 4]]) { k.box(x, 0.1, z, 2.2, h, 1.7, st); k.box(x, 0.1, z, 2.5, 0.5, 2, da); k.box(x - 0.5, h + 0.1, z, 0.9, 0.4, 1.3, da); }
+    for (const x of [1.4, 4.4]) for (const z of [-2.8, 0.2]) k.cyl(x, 0.1, z, 0.07, 0.07, 4.8, 5, C.woodDark); for (const y of [1.6, 3.2]) { k.box(2.9, y, -2.6, 3.4, 0.1, 0.8, C.wood); k.box(4.4, y, -1.3, 0.8, 0.1, 3.2, C.wood); } k.beam([1.4, 0.2, -2.8], [4.4, 3.2, -2.8], 0.08, C.woodDark);
+    k.rubble(-0.2, 2.6, 2, 10, da); for (const [x, z] of [[5.6, 2.6], [5.2, 3.6], [6, 3.3]]) k.box(x, 0.1, z, 1, 0.7, 0.8, li, { ry: x }); k.box(5.6, 0.8, 3.1, 1, 0.7, 0.8, st, { ry: 0.3 }); k.bush(-5.6, -2.8, 1.3); k.bush(-5.4, 2.4, 1); out.h = 5.4; return;
+  }
+  /* the star in the paving */
+  if (s >= 3) { const E = (a, r) => [Math.cos(a) * 6.1 * r, Math.sin(a) * 4.75 * r]; for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * Math.PI * 2, h = Math.PI / 12; inlay(k, [E(a - h, 0.72), E(a, 1), E(a + h, 0.72), E(a, 0.3)], i % 2 ? '#c9c4bb' : '#d6d1c8'); } }
+  const W = [0, 0, 8.2, 9.2, 9.8, 10][s], D = [0, 0, 3.8, 4.4, 4.7, 4.8][s], A = [0, 0, 5.8, 7, 7.7, 7.9][s], ow = W * 0.35, pier = (W - ow) / 2, px = ow / 2 + pier / 2, spring = A * 0.84 - ow / 2, so = D * 0.4, sh = spring - 0.5;
+  for (const d of [-1, 1]) { k.box(d * px, 0.1, 0, pier + 0.5, 0.35, D + 0.5, da); k.box(d * px, 0.45, 0, pier + 0.28, 0.3, D + 0.28, st);
+    k.arch(d * px, 0.1, 0, D, spring, pier, so, sh, st, { ry: Math.PI / 2, seg: 6 }); k.box(d * px, spring - 0.12, 0, pier + 0.26, 0.24, D + 0.26, li); }      // each pier has a passage through it
+  k.arch(0, 0.1 + spring, 0, W, A - spring, D, ow, ow / 2, st, { seg: 10 }); out.h = A + 2;
+  for (const z of [1, -1]) k.at(0, 0, 0, z > 0 ? 0 : Math.PI, () => { archBand(k, 0, 0.1 + spring, D / 2, ow, ow / 2, 0.34, 0.1, li, false, 5); k.box(0, spring + ow / 2 + 0.02, D / 2 + 0.08, 0.36, 0.62, 0.3, da, { taper: 1.25 }); });
+  for (const d of [-1, 1]) k.at(0, 0, 0, d * Math.PI / 2, () => archBand(k, 0, 0.75, W / 2, so, sh - 0.65, 0.2, 0.08, li, false, 3));
+  if (s === 2) { /* no top yet, and still half in timber */
+    k.box(0, A + 0.1, 0, W + 0.3, 0.3, D + 0.3, li); for (const x of [-W / 2 - 0.35, -W / 4, -1.2]) k.cyl(x, 0.1, -D / 2 - 0.5, 0.06, 0.06, A + 1.6, 5, C.woodDark); for (const y of [2.2, 4.2, 6.1]) k.box(-W / 4 - 0.4, y, -D / 2 - 0.5, W / 2, 0.09, 0.6, C.wood); k.box(2, A + 0.4, 0.2, 1.4, 0.7, 1, st); k.box(-2.4, A + 0.4, -0.4, 1, 0.5, 1.2, da); candelabra(k, -5.8, 3.4); candelabra(k, 5.8, 3.4); return;
+  }
+  /* entablature with its procession, cornice, attic with shields */
+  k.box(0, A + 0.1, 0, W + 0.24, 0.22, D + 0.24, li); k.box(0, A + 0.32, 0, W, 0.78, D, st); k.box(0, A + 1.1, 0, W + 0.5, 0.16, D + 0.5, li); k.box(0, A + 1.26, 0, W + 0.9, 0.2, D + 0.9, li); k.box(0, A + 1.46, 0, W - 0.2, 1.35, D - 0.2, st); k.box(0, A + 2.81, 0, W + 0.24, 0.2, D + 0.24, li); out.h = A + 4.4;
+  sides(k, 0, 0, W, D, (len, q) => {
+    relief(k, 0, A + 0.38, q, len - 0.1, 0.64, Math.round(len * (s >= 4 ? 3 : 2)), li, da); const n = Math.round(len / 0.34); for (let i = 0; i < n; i++) k.box(-len / 2 + (i + 0.5) * len / n, A + 0.98, q + 0.14, 0.16, 0.13, 0.2, da);
+    const m = Math.round(len / 1.02); for (let i = 0; i <= m; i++) k.box(-len / 2 + 0.2 + i * (len - 0.4) / m, A + 1.46, q - 0.06, 0.16, 1.35, 0.12, li); for (let i = 0; i < m; i++) { const x = -len / 2 + 0.2 + (i + 0.5) * (len - 0.4) / m; k.cyl(x, A + 2.12, q - 0.1, 0.27, 0.27, 0.12, 8, li, { rx: Math.PI / 2 }); k.box(x, A + 2.0, q + 0.02, 0.16, 0.24, 0.05, da); }
+    const p = Math.round(len / 0.5); for (let i = 0; i < p; i++) k.box(-len / 2 + (i + 0.5) * len / p, A + 3.01, q, 0.24, 0.24, 0.16, li, { taper: 0.6 }); });
+  k.box(0, A + 3.01, 0, W - 1.6, 0.1, D - 1.6, '#a9adb0');
+  /* battles in stone above the piers, joints between the blocks */
+  for (const z of [1, -1]) k.at(0, 0, 0, z > 0 ? 0 : Math.PI, () => { for (const d of [-1, 1]) { ashlar(k, d * px, 0.75, D / 2 + 0.012, pier - 0.02, spring - 0.9, st); k.box(d * (px + 0.16), spring + 0.3, D / 2, pier - 0.5, 1.4, 0.08, li); relief(k, d * (px + 0.16), spring + 0.4, D / 2 + 0.05, pier - 0.7, 1.2, 7, li, da); k.at(d * ow * 0.44, spring + ow * 0.36, D / 2 + 0.02, 0, () => k.statue(0, 0, 0, 0.62, li, { base: false, wings: st }), 1, 0, d * 0.5); } });
+  for (const d of [-1, 1]) k.at(0, 0, 0, d * Math.PI / 2, () => { k.box(0, spring + 0.3, W / 2, D * 0.62, 1.4, 0.08, li); relief(k, 0, spring + 0.4, W / 2 + 0.05, D * 0.56, 1.2, 7, li, da); });
+  candelabra(k, -5, 3.8, 2.8); candelabra(k, 5, 3.8, 2.8);
+  if (s >= 4) {
+    for (const z of [1, -1]) for (const d of [-1, 1]) triumph(k, d * px, z * (D / 2 + 0.28), pier * 0.84, z > 0 ? 0 : Math.PI, s);
+    /* the flame that never goes out, in its bronze star */
+    k.cyl(0, 0.1, 1, 0.95, 1, 0.08, 16, '#6e6a66'); ringDo(12, 0.62, 0.62, (x, z, ry) => k.box(x, 0.18, 1 + z, 0.12, 0.05, 0.5, '#8a6a3c', { ry })); k.cyl(0, 0.18, 1, 0.26, 0.34, 0.16, 10, C.iron); out.flames.push([0, 0.4, 1]);
+    for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; k.cyl(Math.cos(a) * 6.5, 0.1, Math.sin(a) * 5.1, 0.13, 0.19, 0.62, 7, li); k.dome(Math.cos(a) * 6.5, 0.72, Math.sin(a) * 5.1, 0.15, 0.12, 7, li, { rings: 2 }); } for (const d of [-1, 1]) candelabra(k, d * 5, -3.8, 2.8);
+  }
+  if (s >= 5) { /* the great flag under the vault, roses of stone on its underside, wreaths */
+    [PA.bleu, '#f6f4ee', PA.rouge].forEach((c, i) => { const w = ow * 0.24, x = (i - 1.5) * w; k.quad([x, 2.2, -0.4], [x + w, 2.2, -0.4], [x + w, A * 0.76, -0.4], [x, A * 0.76, -0.4], c, (u, v) => Math.max(0.004, (A * 0.76 - v) * 0.02)); });
+    for (let i = 1; i < 6; i++) { const a = i / 6 * Math.PI, r = ow / 2 - 0.04; for (const z of [-1.7, -0.85, 0, 0.85, 1.7]) k.box(Math.cos(a) * r, 0.1 + spring + Math.sin(a) * r, z, 0.42, 0.06, 0.42, da, { rz: a - Math.PI / 2 }); }
+    for (const d of [-1, 1]) { k.torus(d * 0.56, 0.3, 1.62, 0.17, 0.06, 9, '#4f8a4a', { rx: 0.8 }); k.box(d * 0.56, 0.2, 1.78, 0.16, 0.1, 0.05, d > 0 ? PA.rouge : PA.bleu); gardenBed(k, d * 5.6, 0, 0.7, 3, 10, [PA.rouge, '#fff', '#5f7fd8']); }
+  }
+}
+
+/* ---------- 3 Notre-Dame, 14 x 24: pale limestone and lead, two square towers without spires, flying buttresses, the thin spire over the crossing ---------- */
+function roseWindow(k, x, y, z, r, night) {
+  k.cyl(x, y, z - 0.06, r * 1.2, r * 1.2, 0.14, 18, PS.dameL, { rx: Math.PI / 2 }); k.lit(night, () => k.cyl(x, y, z + 0.03, r, r, 0.08, 18, '#3c4a80', { rx: Math.PI / 2 }));
+  k.lit(night, () => ringDo(12, r * 0.74, r * 0.74, (a, b, q, i) => k.cyl(x + a, y + b, z + 0.06, r * 0.13, r * 0.13, 0.07, 6, i % 2 ? '#8a3f63' : '#5c78b4', { rx: Math.PI / 2 }))); k.cyl(x, y, z + 0.07, r * 0.24, r * 0.24, 0.08, 10, PS.dameL, { rx: Math.PI / 2 }); k.lit(night, () => k.cyl(x, y, z + 0.1, r * 0.15, r * 0.15, 0.07, 8, '#8a3f63', { rx: Math.PI / 2 }));
+  for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * Math.PI * 2; k.beam([x + Math.cos(a) * r * 0.2, y + Math.sin(a) * r * 0.2, z + 0.13], [x + Math.cos(a) * r, y + Math.sin(a) * r, z + 0.13], r * 0.06, PS.dameL); }
+}
+/* A deep portal: arches one inside the other, saints in the reveals, the tympanum over two doors. */
+function portal(k, x, z, w, h, s) {
+  for (let i = 0; i < 3; i++) archBand(k, x, 0.1, z, w - 0.3 - i * 0.3, h - i * 0.15, 0.15, 0.42 - i * 0.12, i % 2 ? PS.dameD : PS.dameL, true, 3);
+  const q = w - 0.9, t = h - 0.3, y = 0.1 + t - q * 0.866; archPane(k, x, 0.1, z + 0.04, q, t, PS.dameD); k.box(x, 0.1, z + 0.03, q - 0.04, y - 0.16, 0.08, s >= 3 ? '#7a3a2c' : C.woodDark); k.box(x, 0.1, z + 0.08, 0.08, y - 0.1, 0.08, PS.dameL); k.box(x, y - 0.1, z + 0.07, q, 0.1, 0.12, PS.dameL); if (s >= 4) { k.box(x, y + 0.04, z + 0.07, 0.14, 0.34, 0.08, PS.dameL); for (const d of [-1, 1]) k.box(x + d * 0.22, y + 0.02, z + 0.07, 0.11, 0.22, 0.08, PS.dameL); }
+}
+function buildDame(k, s, out) {
+  plaza(k, 'dame', s); const st = s === 2 ? '#c9bda6' : s === 3 ? '#d1c6b0' : PS.dame, li = s === 2 ? '#d6ccb8' : PS.dameL, da = PS.dameD, night = s >= 4 ? -1.75 : -1.35, dark = PS.dameS;
+  if (s === 1) {
+    const tr = da; k.box(0, 0.1, -3, 9, 0.2, 14, '#bdb39f'); [[-4, 5.2], [-1.4, 3.4], [1.2, 4.4], [3.8, 2], [6.4, 1.2]].forEach(([z, h], i) => { k.arch(-3.9, 0.2, z - 5.4, 2.5, h, 0.6, 1.1, h * 0.7, i % 2 ? st : tr, { ry: Math.PI / 2, seg: 4 }); if (i % 4 !== 2) k.arch(3.9, 0.2, z - 5.4, 2.5, h * 0.7, 0.6, 1.1, h * 0.5, i % 2 ? tr : st, { ry: Math.PI / 2, seg: 4 }); });
+    k.box(-2.9, 0.1, 3.2, 2.8, 4.6, 2.8, st); k.box(-3.4, 4.7, 3.5, 1.5, 1, 1.6, tr); k.box(2.9, 0.1, 3.2, 2.8, 2.4, 2.8, tr); k.box(-2.9, 0.1, 4.65, 1, 1.9, 0.12, C.dark); for (const z of [-1, -4, -7]) for (const d of [-1, 1]) k.column(d * 1.8, 0.3, z, 0.28, 1 + k.rand() * 2, li); k.rubble(1.6, 0.6, 2.2, 12, tr); k.bush(5.4, 4, 1.2); k.bush(-5.4, -5.4, 1.4); k.bush(4.6, -9, 1.3); k.tree(-4.6, -9.2, 1.1); out.h = 7; return;
+  }
+  const N = [0, 0, 5, 6, 6.6, 6.8][s], G = N + 1.9, T = [0, 0, 7.4, 11.4, 13.2, 13.6][s], L = 12, zc = -1.85, fz = zc + L / 2, pz = fz + 0.95, cz = -4, back = zc - L / 2, a0 = N * 0.46;
+  k.box(0, 0.1, zc, 10, 0.2, L + 2.4, da);
+  /* aisles with their chapels, the high nave, steep roofs of lead */
+  k.box(0, 0.2, zc, 8.8, a0, L, st); k.box(0, 0.2 + a0, zc, 9, 0.14, L + 0.1, li); mansard(k, 0, 0.34 + a0, zc, 8.6, L, 0.75, 1.7, PS.leadD); k.box(0, 0.2, zc, 5, N, L, st); k.box(0, N + 0.12, zc, 5.36, 0.2, L + 0.2, li);
+  k.gable(0, N + 0.32, zc - 0.4, 5.1, 3, L - 0.8, PS.lead); k.box(0, N + 3.26, zc - 0.4, 0.14, 0.2, L - 0.9, PS.leadD);
+  /* the round choir, with its own ring of chapels */
+  const flat = { sz: 0.86 }; k.cyl(0, 0.2, back, 4.3, 4.3, a0, 14, st, flat); k.cyl(0, 0.2 + a0, back, 4.42, 4.42, 0.14, 14, li, flat); k.cyl(0, 0.34 + a0, back, 2.45, 4.25, 0.75, 14, PS.leadD, flat); k.cyl(0, 0.2, back, 2.5, 2.5, N, 14, st); k.cyl(0, N + 0.12, back, 2.68, 2.68, 0.2, 14, li); k.cyl(0, N + 0.32, back, 0, 2.55, 3, 14, PS.lead);
+  const win = (w, h, y, x, z, ry) => k.at(x, 0, z, ry, () => { archBand(k, 0, y, 0, w, h, 0.1, 0.09, li, true, 2); k.lit(night, () => archPane(k, 0, y, 0.03, w, h, s >= 3 ? ['#41558c', '#5a4478', '#3d6f7e'][Math.floor(k.rand() * 3)] : '#3c4152', true, 2)); if (s >= 3) k.box(0, y, 0.05, 0.05, h * 0.86, 0.04, li); });
+  const bays = [1.6, 0.1, -1.4, -6.1, -7.3]; for (const d of [-1, 1]) for (const z of bays) { win(0.72, N * 0.38, N * 0.58, d * 2.5, z, d * Math.PI / 2); win(0.95, a0 * 0.72, 0.2 + a0 * 0.18, d * 4.4, z, d * Math.PI / 2); }
+  for (const a of [-1.1, -0.55, 0, 0.55, 1.1]) { win(0.7, N * 0.38, N * 0.58, Math.sin(a) * 2.44, back - Math.cos(a) * 2.44, Math.PI - a); win(0.9, a0 * 0.7, 0.2 + a0 * 0.2, Math.sin(a) * 4.24, back - Math.cos(a) * 3.64, Math.PI - a); }
+  /* transept: gables to both sides, each with a rose */
+  k.box(0, 0.2, cz, 9.4, N, 3, st); k.box(0, N + 0.12, cz, 9.5, 0.2, 3.2, li); k.at(0, N + 0.32, cz, Math.PI / 2, () => k.gable(0, 0, 0, 3.1, 2.7, 9.2, PS.lead));
+  for (const d of [-1, 1]) k.at(d * 4.7, 0, cz, d * Math.PI / 2, () => { k.gable(0, N + 0.32, -0.06, 3.3, 2.9, 0.24, li); roseWindow(k, 0, N * 0.7, 0.03, 1.02, night); archBand(k, 0, 0.2, 0, 1.1, a0 * 0.8, 0.2, 0.16, li, true, 3); archPane(k, 0, 0.2, 0.04, 1.1, a0 * 0.8, '#6b3a2c'); for (const e of [-1.5, 1.5]) { k.box(e, 0.2, 0, 0.36, N + 0.6, 0.36, li); k.cyl(e, N + 0.8, 0, 0, 0.24, 1, 4, li, { ry: Math.PI / 4 }); } });
+  /* west front: three storeys of one wall, held by four buttresses */
+  k.box(0, 0.2, fz - 0.35, 8.9, s === 2 ? N + 0.6 : G - 0.1, 2.5, st);
+  const g0 = N * (s === 2 ? 0.54 : 0.44), bx = [-4.25, -1.55, 1.55, 4.25]; for (const x of bx) k.box(x, 0.2, fz + 0.72, 0.42, (s === 2 ? N + 0.4 : G) - 0.2, 0.5, st), k.box(x, 0.2, fz + 0.9, 0.46, g0 - 0.3, 0.8, li);
+  for (const [x, w] of [[-2.9, 2.1], [0, 2.4], [2.9, 2.1]]) portal(k, x, fz + 0.9, w, g0 - (x ? 0.3 : 0.1), s);
+  if (s === 2) { k.box(0, g0, fz - 0.3, 9.1, 0.18, 2.8, li); roseWindow(k, 0, N * 0.81, pz - 0.02, 1, night); for (const d of [-1, 1]) { const x = d * 2.9; k.box(x, N + 0.8, fz - 0.4, 2.9, T - N - 0.8, 2.6, st); for (const e of [-0.55, 0.55]) archPane(k, x + e, N + 1.1, fz + 0.92, 0.6, T - N - 1.4, dark); k.hip(x, T, fz - 0.4, 3.1, 0.9, 2.9, PS.leadD); } for (const x of [-4.8, -4.2]) k.cyl(x, 0.1, fz - 1, 0.06, 0.06, T + 0.4, 5, C.woodDark); for (const y of [2.2, 4.4, 6.4]) k.box(-4.75, y, fz - 0.5, 0.7, 0.08, 2.4, C.wood); out.h = T + 2; candelabra(k, -5.4, 8); candelabra(k, 5.4, 8); k.tree(-5.4, -7, 1); return; }
+  /* the gallery of the kings, 28 of them */
+  k.box(0, g0, fz - 0.3, 9.1, 0.12, 2.86, li); k.box(0, g0 + 0.12, fz + 0.92, 8.9, 0.68, 0.06, da); for (let i = 0; i < 28; i++) { const x = -4.05 + i * 0.3; k.box(x, g0 + 0.14, pz + 0.08, 0.15, 0.4, 0.13, li, { taper: 0.75 }); k.box(x, g0 + 0.54, pz + 0.08, 0.1, 0.12, 0.1, '#f1ecdf'); } k.box(0, g0 + 0.76, fz - 0.3, 9.1, 0.14, 2.86, li);
+  /* the rose between two pairs of tall windows */
+  const ry = (g0 + 0.9 + N) / 2 + 0.1; archBand(k, 0, g0 + 0.9, pz - 0.06, 2.6, N - g0 - 0.8, 0.12, 0.1, li, false, 6); roseWindow(k, 0, ry, pz, Math.min(1.14, (N - g0 - 1) / 2), night); for (const d of [-1, 1]) { archBand(k, d * 2.9, g0 + 0.95, pz - 0.05, 1.8, N - g0 - 0.95, 0.1, 0.12, li, true, 4); for (const e of [-0.42, 0.42]) { archBand(k, d * 2.9 + e, g0 + 1, pz - 0.05, 0.6, (N - g0) * 0.6, 0.08, 0.09, li, true, 3); archPane(k, d * 2.9 + e, g0 + 1, pz - 0.02, 0.6, (N - g0) * 0.6, dark); } }
+  /* the open gallery across both towers, and the walk of the gargoyles on top */
+  k.box(0, N, fz - 0.3, 9.1, 0.14, 2.9, li); k.box(0, N + 0.14, pz - 0.04, 8.9, 1.5, 0.05, dark); for (let i = 0; i <= 26; i++) { const x = -4.4 + i * 8.8 / 26; k.cyl(x, N + 0.14, pz + 0.1, 0.05, 0.05, 1.1, 5, li); if (i < 26) archBand(k, x + 0.169, N + 1.05, pz + 0.04, 0.24, 0.36, 0.05, 0.1, li, true, 1); } k.box(0, N + 1.46, pz, 9, 0.24, 0.3, li); k.box(0, G - 0.2, fz - 0.3, 9.16, 0.16, 2.96, li);
+  sides(k, 0, fz - 0.3, 8.9, 2.6, (len, q, i) => { if (i !== 2) balusters(k, -len / 2, len / 2, G - 0.04, q, 0.3, li, 0.26); });
+  /* the towers: two tall openings to every side, flat on top */
+  for (const d of [-1, 1]) {
+    const x = d * 2.9, h = T - G, z = fz - 0.42; k.box(x, G - 0.1, z, 2.42, h, 2.24, st); for (const a of [-1, 1]) for (const b of [-1, 1]) k.box(x + a * 1.17, G - 0.1, z + b * 1.08, 0.42, h + 0.1, 0.42, li);
+    sides(k, x, z, 2.42, 2.24, (len, q) => { for (const e of [-0.46, 0.46]) { archPane(k, e, G + 0.15, q + 0.015, 0.56, h - 0.62, dark); archBand(k, e, G + 0.15, q, 0.56, h - 0.62, 0.13, 0.13, li, true, 3); for (let i = 1; i < 6; i++) k.box(e, G + 0.15 + i * (h - 1.1) / 6, q + 0.05, 0.54, 0.06, 0.08, '#6f675c', { rx: 0.5 }); } });
+    k.box(x, T - 0.1, z, 2.98, 0.2, 2.8, li); sides(k, x, z, 2.8, 2.62, (len, q) => balusters(k, -len / 2, len / 2, T + 0.1, q, 0.32, li, 0.24)); k.box(x, T + 0.1, z, 2.3, 0.14, 2.1, PS.leadD);
+  }
+  out.h = T + 2.4; candelabra(k, -5.6, 8.6); candelabra(k, 5.6, 8.6);
+  if (s < 4) return;
+  /* the spire, with the apostles in green copper climbing up to it */
+  const sy = N + 2.9; k.cyl(0, sy, cz, 0.62, 0.95, 0.7, 8, PS.leadD); ringDo(8, 0.5, 0.5, (x, z) => k.box(x, sy + 0.6, cz + z, 0.12, 1.3, 0.12, PS.lead)); k.cyl(0, sy + 0.6, cz, 0.3, 0.3, 1.3, 6, '#4d5964'); k.cyl(0, sy + 1.9, cz, 0.46, 0.66, 0.22, 8, PS.lead); ringDo(8, 0.42, 0.42, (x, z) => k.box(x, sy + 2.1, cz + z, 0.09, 0.9, 0.09, PS.lead)); k.cyl(0, sy + 2.1, cz, 0.24, 0.24, 0.9, 6, '#4d5964'); k.cyl(0, sy + 3, cz, 0, 0.5, 5, 8, PS.lead); ringDo(8, 0.5, 0.5, (x, z) => k.cyl(x, sy + 2.95, cz + z, 0, 0.1, 0.6, 4, PS.leadD)); for (let i = 1; i < 6; i++) ringDo(4, 0.5 * (1 - i / 6) + 0.05, 0.5 * (1 - i / 6) + 0.05, (x, z) => k.box(x, sy + 3 + i * 0.8, cz + z, 0.1, 0.1, 0.1, PS.leadD));
+  k.box(0, sy + 7.9, cz, 0.05, 0.7, 0.05, C.goldDark); k.box(0, sy + 8.2, cz, 0.36, 0.06, 0.05, C.goldDark); k.ball(0, sy + 8.68, cz, 0.12, C.goldDark, { detail: 0 }); out.h = Math.max(out.h, sy + 9.4);
+  for (const a of [Math.PI / 4, 3 * Math.PI / 4, -Math.PI / 4, -3 * Math.PI / 4]) for (let i = 0; i < 3; i++) { const r = 1 + i * 0.42; k.statue(Math.sin(a) * r, sy - 0.1 - i * 0.62, cz + Math.cos(a) * r, 0.46, PS.bronze, { base: false, ry: a }); }
+  /* flying buttresses: thin arcs of stone from the piers outside to the nave */
+  const fly = (x, z, u, v) => { const q = (t) => [x + (u - x) * t, 0, z + (v - z) * t], B = N * 0.72; k.box(x, 0.2, z, 0.44, B, 0.44, st, { ry: Math.atan2(x - u, z - v) }); k.box(x, B + 0.2, z, 0.56, 0.12, 0.56, li, { ry: Math.atan2(x - u, z - v) }); k.cyl(x, B + 0.32, z, 0, 0.3, 1.15, 4, li, { ry: Math.atan2(x - u, z - v) + Math.PI / 4 }); let p = null; for (let i = 0; i <= 5; i++) { const t = i / 5, c = q(t); c[1] = B * 0.8 + N * 0.27 * Math.sin(t * 1.45); if (p) k.beam(p, c, 0.17, li); p = c; } k.beam([x, B + 0.1, z], [u, N * 1.0, v], 0.15, li); };
+  for (const d of [-1, 1]) for (const z of [2.35, 0.85, -0.65, -2.1, -5.4, -6.7, -7.85]) fly(d * 5.05, z, d * 2.5, z);
+  for (const a of [-1.38, -0.83, -0.28, 0.28, 0.83, 1.38]) { const x = Math.sin(a), z = -Math.cos(a); fly(x * 4.75, back + z * 3.85, x * 2.5, back + z * 2.5); }
+  for (const d of [-1, 1]) { gardenBed(k, d * 5.6, 6.2, 1.2, 3, 9, ['#ffffff', '#e9b3c2', '#cfd8f0']); }
+  if (s >= 5) { /* gargoyles along the towers, the bronze star of kilometre zero */
+    for (const d of [-1, 1]) for (const e of [-1.35, 1.35]) for (const y of [G - 0.05, T]) k.beam([d * 2.9 + e, y, pz], [d * 2.9 + e * 1.15, y - 0.06, pz + 0.5], 0.12, li);
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 0.55 : 0.95; inlay(k, [[0, 8], [Math.cos(a - 0.4) * 0.25, 8 + Math.sin(a - 0.4) * 0.25], [Math.cos(a) * r, 8 + Math.sin(a) * r], [Math.cos(a + 0.4) * 0.25, 8 + Math.sin(a + 0.4) * 0.25]], i % 2 ? '#a9854c' : '#8f6d3a'); }
+  }
+}
+
+/* ---------- 4 Louvre, 27 x 21: honey-coloured palace under steep slate, domed pavilions, and the clear glass pyramid in the court ---------- */
+function pyramidOfGlass(k, x, z, w, h, s, n) {
+  k.box(x, 0.1, z, w + 0.36, 0.14, w + 0.36, '#8d8f93'); const q = w / 2, P = (a, b, u, t) => { const r = q * (1 - t); return [x + a[0] * r + (b[0] - a[0]) * r * u, 0.24 + h * t, z + a[1] * r + (b[1] - a[1]) * r * u]; }, night = s >= 4 ? 0.02 : 0.2;
+  const tint = ['#9fc4d4', '#b4d3de', '#8bb3c7', '#c6dee6', '#a9cbd8'], K = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
+  for (let f = 0; f < 4; f++) {
+    const a = K[f], b = K[(f + 1) % 4], V = (i, j) => P(a, b, j === n ? 0.5 : i / (n - j), j / n), up = (p) => { const o = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return [p[0] + o[0] * 0.03, p[1] + 0.02, p[2] + o[1] * 0.03]; };
+    k.lit(-night, () => { for (let j = 0; j < n; j++) for (let i = 0; i < n - j; i++) { k.raw([...V(i, j), ...V(i + 1, j), ...V(i, j + 1)], tint[Math.floor(k.rand() * 5)]); if (i < n - j - 1) k.raw([...V(i + 1, j), ...V(i + 1, j + 1), ...V(i, j + 1)], tint[Math.floor(k.rand() * 5)]); } });
+    const bar = '#eef3f4'; rod(k, V(0, 0), V(0, n), 0.075, bar); for (let i = 1; i < n; i++) { rod(k, up(V(i, 0)), up(V(0, i)), 0.035, bar); rod(k, up(V(i, 0)), up(V(i, n - i)), 0.035, bar); }
+  }
+}
+/* Water between low granite edges, any three corners. */
+function pondOfThree(k, A, B, D, y = 0.3) {
+  const n = 5, sw = k.sway, gl = k.glow, ao = k.ao, P = (i, j) => { const u = i / n, v = j / n; return [A[0] + (B[0] - A[0]) * u + (D[0] - A[0]) * v, y, A[1] + (B[1] - A[1]) * u + (D[1] - A[1]) * v]; }, tri = (a, b, c, q) => { const up = (c[2] - a[2]) * (b[0] - a[0]) - (c[0] - a[0]) * (b[2] - a[2]); k.raw(up > 0 ? [...a, ...c, ...b] : [...a, ...b, ...c], q); };
+  k.sway = -0.03; k.glow = 0.22; k.ao = false; for (let j = 0; j < n; j++) for (let i = 0; i < n - j; i++) { tri(P(i, j), P(i + 1, j), P(i, j + 1), '#4f9dbb'); if (i < n - j - 1) tri(P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), '#5cabc6'); } k.sway = sw; k.glow = gl; k.ao = ao;
+  rim(k, [A, B, D, A], 0.1, 0.3, 0.22, '#9b9a99', 1.02);
+}
+/* One wing: arcade, entablature, tall windows between pilasters, balustrade, slate with dormers. `tall`: a pavilion, one floor more and a dome. */
+function palace(k, x, z, w, d, h, s, o = {}) {
+  const st = s === 2 ? '#d0b388' : PS.honey, li = s === 2 ? '#dfc79f' : PS.honeyL, da = PS.honeyD, a = h * 0.44, n0 = o.tall ? 1.36 : 1.5, top = h + (o.tall ? 1.35 : 0);
+  k.box(x, 0.1, z, w, top, d, st); k.box(x, 0.1, z, w + 0.2, 0.3, d + 0.2, da); k.box(x, 0.1 + a, z, w + 0.2, 0.16, d + 0.2, li); k.box(x, 0.1 + h, z, w + 0.34, 0.18, d + 0.34, li); if (o.tall) k.box(x, 0.1 + top, z, w + 0.4, 0.2, d + 0.4, li);
+  sides(k, x, z, w, d, (len, q, f) => {
+    if (!(o.faces || [0]).includes(f)) return; const n = Math.max(2, Math.round(len / n0));
+    for (let i = 0; i < n; i++) {
+      const u = -len / 2 + (i + 0.5) * len / n, y = 0.1 + a + 0.34, wh = h - a - 0.72; archPane(k, u, 0.4, q + 0.02, 0.76, a - 0.5, '#5d5147', false, 3); archBand(k, u, 0.4, q, 0.76, a - 0.5, 0.11, 0.08, li, false, 3);
+      k.box(u, y - 0.08, q + 0.02, 0.76, wh + 0.16, 0.1, li); k.lit(dusk(0.02, 0.6), () => k.pane(PANE.window, [u, y + wh / 2, q + 0.085], [0.29, 0, 0], [0, wh / 2, 0], PS.pane)); if (s >= 3) i % 2 ? k.gable(u, y + wh + 0.08, q + 0.06, 0.86, 0.2, 0.2, li) : k.box(u, y + wh + 0.1, q + 0.06, 0.82, 0.1, 0.2, li);
+      if (o.tall) { k.box(u, h + 0.42, q + 0.02, 0.62, 0.84, 0.1, li); k.lit(dusk(0.02, 0.6), () => k.pane(PANE.window, [u, h + 0.84, q + 0.085], [0.24, 0, 0], [0, 0.36, 0], PS.pane)); }
+    }
+    for (let i = 0; i <= n; i++) { const u = Math.max(-len / 2 + 0.12, Math.min(len / 2 - 0.12, -len / 2 + i * len / n)); if (o.tall) for (const [y, e] of [[0.4, a - 0.3], [a + 0.26, h - a - 0.16]]) k.cyl(u, y, q + 0.1, 0.09, 0.11, e, 6, li); else k.box(u, a + 0.26, q + 0.01, 0.16, h - a - 0.16, 0.12, li); }
+    if (o.tall || s < 3) return; balusters(k, -len / 2, len / 2, h + 0.28, q + 0.02, 0.24, li, 0.42); if (s >= 4 && o.men) for (let i = 0; i <= n; i++) k.statue(-len / 2 + 0.2 + i * (len - 0.4) / n, a + 0.26, q + 0.22, 0.52, '#eadfc6', { base: false });      // the great men of France stand on the arcade
+  });
+  /* the roof */
+  const y = 0.3 + top, W = w - 0.1, D = d - 0.1;
+  if (o.tall) { /* a square dome, bulging as they were built under Napoleon III */
+    const H = o.dome || 2.4; let p = [0, 0]; for (const [t, i] of [[0.34, 0.16], [0.66, 0.44], [0.88, 0.82], [1, 1.15]]) { mansard(k, x, y + H * p[0], z, W - p[1] * 2, D - p[1] * 2, H * (t - p[0]), i - p[1], PS.slate, PS.slateD); p = [t, i]; }
+    k.box(x, y + H, z, W - 2.1, 0.14, D - 2.1, '#8a96a3'); sides(k, x, z, W - 2.3, D - 2.3, (len, q) => { const m = Math.max(3, Math.round(len / 0.3)); for (let i = 0; i <= m; i++) k.cyl(-len / 2 + i * len / m, y + H + 0.14, q, 0, 0.06, 0.34, 4, s >= 5 ? '#c9a25a' : '#8a96a3'); });
+    sides(k, x, z, W, D, (len, q, f) => { if (!(o.faces || [0]).includes(f)) return; k.box(0, y - 0.06, q - 0.12, len * 0.4, 1.1, 0.4, st); archPane(k, 0, y + 0.06, q + 0.095, len * 0.2, 0.86, PS.pane, false, 3); k.box(0, y + 1.04, q - 0.1, len * 0.48, 0.14, 0.54, li); k.gable(0, y + 1.18, q - 0.1, len * 0.48, 0.5, 0.5, li); });
+    for (const e of [-1, 1]) k.box(x + e * (W / 2 - 0.62), y + 0.6, z, 0.4, H * 0.86, 0.8, li); return;
+  }
+  const H = 1.55; mansard(k, x, y, z, W, D, H, 0.95, PS.slate, PS.slateD); k.box(x, y + H, z, W > D ? W - 1.9 : 0.16, 0.12, W > D ? 0.16 : D - 1.9, '#8a96a3');
+  sides(k, x, z, W, D, (len, q, f) => { if (!(o.faces || [0]).includes(f)) return; const n = Math.max(1, Math.round(len / 2.1)); for (let i = 0; i < n; i++) { const u = -len / 2 + (i + 0.5) * len / n; if (Math.abs(u) > len / 2 - 0.9) continue; k.box(u, y + 0.12, q - 0.52, 0.56, 0.74, 0.62, li); k.lit(dusk(0.02, 0.5), () => k.box(u, y + 0.24, q - 0.22, 0.32, 0.5, 0.06, PS.pane)); k.gable(u, y + 0.86, q - 0.5, 0.7, 0.28, 0.7, PS.slateD); } });
+  if (s >= 3) for (const e of [-0.3, 0.3]) { const X = W > D; k.box(x + (X ? e * W : 0), y + 0.6, z + (X ? 0 : e * D), X ? 0.4 : 1.1, 1.5, X ? 1.1 : 0.4, st); k.box(x + (X ? e * W : 0), y + 2.1, z + (X ? 0 : e * D), X ? 0.5 : 1.2, 0.12, X ? 1.2 : 0.5, da); }
+}
 function buildLouvre(k, s, out) {
   plaza(k, 'louvre', s);
   if (s === 1) {
-    const st = '#cdbb9a', tr = '#b3a07f'; k.cyl(-6.5, 0.1, -4, 2.4, 2.8, 5.4, 12, st); k.cyl(-6.5, 5.5, -4, 2.75, 2.5, 0.4, 12, tr); merlons(k, 9, 2.5, 5.9, st, -6.5, -4, 0.8, 0.8); k.box(-6.5, 1.6, -1.45, 0.5, 1.1, 0.2, C.dark); k.box(-6.4, 3.5, -1.6, 0.5, 0.9, 0.2, C.dark);
+    const st = '#cdb488', tr = '#ac946c'; k.cyl(-6.5, 0.1, -4, 2.4, 2.8, 5.4, 12, st); k.cyl(-6.5, 5.5, -4, 2.75, 2.5, 0.4, 12, tr); merlons(k, 9, 2.5, 5.9, st, -6.5, -4, 0.8, 0.8); k.box(-6.5, 1.6, -1.45, 0.5, 1.1, 0.2, C.dark); k.box(-6.4, 3.5, -1.6, 0.5, 0.9, 0.2, C.dark);
     [[-2.4, 3.4], [0, 2.8], [2.4, 1.7], [4.8, 2.6], [7.2, 1.1]].forEach(([x, h], i) => k.box(x, 0.1, -4.6, 2.42, h, 1.2, i % 2 ? tr : st)); k.cyl(10, 0.1, -4.4, 1.9, 2.2, 2, 10, st); k.box(-9.6, 0.1, 1.2, 1, 1.5, 4.4, tr); k.rubble(3, -1.6, 3, 14, tr); k.rubble(9, 1.6, 2, 8, st);
     k.cyl(1, 0.1, 3, 0.9, 0.9, 0.7, 10, tr); k.cyl(1, 0.6, 3, 0.7, 0.7, 0.22, 10, C.dark); for (const d of [-0.8, 0.8]) k.box(1 + d, 0.7, 3, 0.12, 1.4, 0.12, C.woodDark); k.gable(1, 2, 3, 2.1, 0.7, 1.4, '#8a6a4f'); for (const [x, z, q] of [[-11, -6, 1.4], [5, -7.4, 1.6], [11, 5, 1.2], [-4, 5.5, 1]]) k.bush(x, z, q); k.tree(8, -7.4, 1.1); out.h = 7.4; return;
   }
-  const H = [0, 0, 3, 3.5, 4.1, 4.3][s], bz = -7; wing(k, 0, bz, s === 2 ? 15 : 22, 4.4, H, s, { faces: ['f', 'b'] }); out.h = H + 3;
-  if (s === 2) { wing(k, 0, bz + 0.5, 5, 5.2, H + 0.7, s, { rh: 2 }); k.box(0, 0.1, -3.82, 1.4, 2, 0.16, C.woodDark); for (const x of [-9.5, 9.5]) { k.tree(x, -6, 1.1); k.bush(x * 1.08, -2, 1.2); } gardenBed(k, -5, 2, 5, 2.4, 14, [C.pink, '#fff']); gardenBed(k, 5, 2, 5, 2.4, 14, [C.pink, '#fff']); k.lamp(-10.5, 5); k.lamp(10.5, 5); return; }
-  for (const d of [-1, 1]) wing(k, d * 10.2, -0.6, 4, 9.2, H, s, { faces: [d > 0 ? 'l' : 'r', d > 0 ? 'r' : 'l', 'f'] });
-  if (s === 3) { glassPyramid(k, 0, 1.6, 5, 3.4, 0.2); for (const x of [-6, 6]) { gardenBed(k, x, 1, 2, 5, 14, [C.pink, '#fff', '#ffd45c']); k.lamp(x, 6); } k.statue(0, 0.1, 7, 1, C.marble); return; }
-  /* pavilions with tall domed roofs on the corners and in the middle */
-  for (const [x, z, w, d, h] of [[0, bz + 0.4, 6, 5.4, H + 1.6], [-10.2, bz, 4.8, 5, H + 1], [10.2, bz, 4.8, 5, H + 1], [-10.2, 3.6, 4.6, 4.2, H + 0.8], [10.2, 3.6, 4.6, 4.2, H + 0.8]]) {
-    wing(k, x, z, w, d, h, s, { rh: 2.2, faces: x ? ['f', x > 0 ? 'l' : 'r', x > 0 ? 'r' : 'l', 'b'] : ['f', 'b'] }); if (x) { mansard(k, x, h + 2.52, z, w - 1.5, d - 1.5, 0.9, 1.1, PA.zinc, s >= 5 ? C.gold : PA.zincD); k.box(x, h + 2.48, z, w - 1.4, 0.14, d - 1.4, s >= 5 ? C.gold : PA.stoneL); } else k.box(0, h + 2.5, z, w - 1.2, 0.3, d - 1.2, s >= 5 ? C.gold : PA.stoneL); if (!x) { mansard(k, 0, h + 2.8, z, w - 1.4, d - 1.4, 1.4, 1.1, PA.zinc, PA.zincD); tricolore(k, 0, h + 4.1, z, 2.2, 1.4); out.h = h + 6.4; } else if (s >= 5) k.statue(x, h + 3.4, z, 0.9, C.gold, { base: false, wings: C.gold, pose: 'raise' });
-  }
-  for (const x of [-2.2, -1.1, 0, 1.1, 2.2]) k.column(x, 0.1, -3.4, 0.2, H * 0.9, C.marble, { cap: s >= 5 ? C.gold : C.marble }); k.box(0, H * 0.9 + 0.1, -3.5, 5.4, 0.35, 0.9, PA.stoneL); k.gable(0, H * 0.9 + 0.45, -3.5, 5.4, 1.1, 0.9, PA.stoneL);
-  glassPyramid(k, 0, 2.2, s >= 5 ? 7.6 : 7, s >= 5 ? 5.4 : 4.8, s >= 5 ? 0.45 : 0.22, s >= 5 ? C.goldDark : '#f4fbff'); for (const [x, z] of [[-5.6, 3.4], [5.6, 3.4]]) { pool(k, x, z, 1.5, 2.6, 0, 6.283, 0.3, 12, 3); rim(k, arcPts(x, z, 1.6, 2.7, 0, 6.283, 12), 0.1, 0.28, 0.3, C.marble); out.jets.push([x, 0.4, z, 0, 0, s >= 5 ? 2 : 1.3, 6]); }
-  k.box(-4, 0.1, 7.6, 1.2, 1, 2, PA.stoneL); k.horse(-4, 1.1, 7.6, 1, s >= 5 ? C.gold : '#8fa39b', { rear: true, mane: s >= 5 ? C.goldDark : '#6f857c' }); k.lamp(-9, 7.6); k.lamp(9, 7.6); for (const x of [4.2, 5.6]) k.cyl(x, 0.1, 7.6, 0, 0.6, 1.9, 8, C.cypress);
-  if (s >= 5) { for (const d of [-1, 1]) { gardenBed(k, d * 6, -2.4, 3.4, 1.2, 12, [PA.rouge, '#fff', '#6f8fe8']); brazier(k, d * 3.4, 8.8, out); } glassPyramid(k, 6.6, -0.4, 1.5, 1.1, 0.45, C.goldDark); glassPyramid(k, -6.6, -0.4, 1.5, 1.1, 0.45, C.goldDark); }
+  const H = [0, 0, 3, 3.5, 3.9, 4][s], bz = -7;
+  if (s === 2) { palace(k, 0, bz, 15, 4.4, H, s, { faces: [0, 2] }); palace(k, 0, bz + 0.5, 4.6, 5.2, H, s, { tall: true, dome: 1.8, faces: [0] }); for (const x of [-9.5, 9.5]) { k.tree(x, -6, 1.1); k.bush(x * 1.08, -2, 1.2); } gardenBed(k, -5, 2, 5, 2.4, 14, [C.pink, '#fff']); gardenBed(k, 5, 2, 5, 2.4, 14, [C.pink, '#fff']); candelabra(k, -10.5, 5); candelabra(k, 10.5, 5); out.h = H + 4.4; return; }
+  const G = s >= 4; if (G) for (const d of [-1, 1]) palace(k, d * 5.6, bz, 6.8, 4.4, H, s, { faces: [0, 2], men: true }); else palace(k, 0, bz, 22, 4.4, H, s, { faces: [0, 2] });
+  for (const d of [-1, 1]) palace(k, d * 10.2, G ? -1.55 : -0.6, 4, G ? 7.9 : 9.2, H, s, { faces: G ? [1, 3] : [0, 1, 3], men: true });      // the rest is inside the pavilions out.h = H + 4;
+  if (s === 3) { palace(k, 0, bz + 0.4, 5.4, 5.4, H, s, { tall: true, dome: 2, faces: [0, 2] }); pyramidOfGlass(k, 0, 1.6, 5, 3, s, 6); for (const x of [-6, 6]) { gardenBed(k, x, 1, 2, 5, 14, ['#ffffff', '#f3d9a0', C.pink]); candelabra(k, x, 6); } k.statue(0, 0.1, 7, 1, '#eadfc6'); out.h = H + 5; return; }
+  /* pavilions: Sully in the middle, Richelieu and Denon in the wings, two more at the back */
+  for (const [x, z, w, d, dome, faces] of [[0, bz + 0.4, 6, 5.4, 3.1, [0, 2]], [-10.2, bz, 4.6, 4.8, 2.2, [0, 2, 3]], [10.2, bz, 4.6, 4.8, 2.2, [0, 1, 2]], [-10.2, 3.6, 4.5, 4.2, 2.4, [0, 1, 3]], [10.2, 3.6, 4.5, 4.2, 2.4, [0, 1, 3]]]) palace(k, x, z, w, d, H + (x ? 0 : 0.5), s, { tall: true, dome, faces });
+  tricolore(k, 0, H + 5, bz + 0.4, 2.2, 1.4); out.h = H + 7.4;
+  k.box(0, 0.1, -3.9, 2, 2.6, 0.3, PS.honeyL); archPane(k, 0, 0.1, -3.74, 1.3, 2.2, '#4a4038', false, 4); archBand(k, 0, 0.1, -3.75, 1.3, 2.2, 0.16, 0.14, '#f5e6c6', false, 4);
+  const pw = s >= 5 ? 7.6 : 7; pyramidOfGlass(k, 0, 2.2, pw, pw * 0.62, s, 8);
+  /* three-cornered pools round it, as Pei drew them */
+  for (const d of [-1, 1]) { const x = d * (pw / 2 + 0.42); pondOfThree(k, [x, 0.7], [x, 6.1], [d * 7, 3.4]); out.jets.push([d * 5.1, 0.35, 3.4, 0, 0, s >= 5 ? 1.7 : 1.1, 6]); }
+  /* the king on his horse, cast in lead */
+  k.box(-4, 0.1, 7.6, 1.1, 0.95, 1.9, '#e9e1d0'); k.box(-4, 1.05, 7.6, 1.24, 0.12, 2.04, '#cfc5af'); k.horse(-4, 1.17, 7.6, 1, '#6f7a80', { rear: true, mane: '#59646a' }); k.box(-4, 2.3, 7.45, 0.34, 0.6, 0.3, '#66727a', { taper: 0.8 }); k.ball(-4, 3.02, 7.45, 0.16, '#6f7a80', { detail: 0 }); candelabra(k, -9, 7.6); candelabra(k, 9, 7.6);
+  if (s >= 5) for (const d of [-1, 1]) { pyramidOfGlass(k, d * 6.6, -0.4, 1.5, 1, s, 3); gardenBed(k, d * 6, -2.4, 3.4, 1.2, 12, ['#ffffff', '#f3d9a0', '#d9a0b0']); }
 }
 
-/* ---------- 5 Eiffel Tower, 23 x 23 ---------- */
+/* ---------- 5 Eiffel Tower, 23 x 23: brown lattice on four curved legs; at night it stands in golden light ---------- */
+/* A bar of the lattice: its two ends are always inside something else, so they are left out. */
+function rod(k, a, b, t, color) { const u = cached('rod', () => new THREE.CylinderGeometry(Math.SQRT1_2, Math.SQRT1_2, 1, 4, 1, true).rotateY(Math.PI / 4).translate(0, 0.5, 0)), d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(); return k.raw(u, color, new THREE.Matrix4().compose(new THREE.Vector3(...a), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.divideScalar(L)), new THREE.Vector3(t, L, t))); }
+/* Half the width of the tower at a height (its corners run in one curve), and how wide a leg is there. */
+const EIFFEL = [[0.9, 7.75, 3.1], [3.6, 6.25, 2.6], [6.7, 4.95, 2.15], [10, 3.8, 1.7], [13.2, 2.95, 1.4], [16, 2.3, 1.22], [18.6, 1.84, 1.08], [22, 1.42], [26, 1.06], [30.6, 0.82]];
+function eiffelAt(y, c = 1) { const E = EIFFEL; let i = 0; while (i < E.length - 2 && E[i + 1][0] < y) i++; const t = (y - E[i][0]) / (E[i + 1][0] - E[i][0]); return E[i][c] + ((E[i + 1][c] ?? E[i][c]) - E[i][c]) * t; }
 function buildEiffel(k, s, out) {
-  plaza(k, 'eiffel', s); const iron = s >= 5 ? '#e2a53a' : s === 4 ? '#a87c5c' : PA.iron, dark = s >= 5 ? '#c08428' : PA.ironD, lv = [[0.9, 7.8, 3.2], [3.6, 6.3, 2.75], [6.6, 4.9, 2.3], [9.6, 3.7, 1.75], [12.4, 2.9, 1.5], [17, 1.75, 1.5], [22, 1.05, 1.05], [26.5, 0.6, 0.6]], top = [0, 0, 2, 4, 7, 7][s];
-  const corner = (sx, sz) => {
-    k.box(sx * 6.4, 0.1, sz * 6.4, 4.2, 0.8, 4.2, '#d9c7a4'); k.box(sx * 6.4, 0.9, sz * 6.4, 3.5, 0.25, 3.5, PA.stoneL); if (s === 1) return;
-    for (let i = 0; i < top; i++) {
-      const [y0, a0, t0] = lv[i], [y1, a1, t1] = lv[i + 1], P = (u, v, e) => e ? [sx * (a1 - u * t1), y1, sz * (a1 - v * t1)] : [sx * (a0 - u * t0), y0, sz * (a0 - v * t0)], th = 0.34 - i * 0.026;
-      for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (i < 5 || !(u + v)) k.beam(P(u, v, 0), P(u, v, 1), th, iron);
-      for (const [a, b] of [[[0, 0], [1, 0]], [[0, 0], [0, 1]], ...(i < 3 ? [[[1, 1], [1, 0]], [[1, 1], [0, 1]]] : [])]) { const m = 0.14; k.beam(P(...a, 0), P(...b, 1), m, dark); k.beam(P(...b, 0), P(...a, 1), m, dark); k.beam(P(...a, 1), P(...b, 1), m, iron); }
-    }
-  };
-  for (const a of [-1, 1]) for (const b of [-1, 1]) corner(a, b);
+  plaza(k, 'eiffel', s); const iron = s >= 5 ? '#a8713c' : s === 4 ? '#94694b' : PS.brown, dark = s >= 5 ? '#85552c' : s === 4 ? '#74513a' : PS.brownD, rail = s >= 5 ? '#b78046' : iron, gold = s >= 5 ? '#c98f3a' : dark, shine = s >= 5 ? -1.6 : s === 4 ? -1.25 : 0;
+  /* lawns between the piers; gravel in the middle, where people walk */
+  if (s >= 2) for (let f = 0; f < 4; f++) { const T = (x, z) => [[x, z], [z, -x], [-x, -z], [-z, x]][f]; if (f) inlay(k, [T(-3.4, 8), T(3.4, 8), T(2.8, 10.2), T(-2.8, 10.2)], '#8fbf5a'); }
+  for (const a of [-1, 1]) for (const b of [-1, 1]) { k.box(a * 6.3, 0.1, b * 6.3, 4.2, 0.55, 4.2, '#cbbf9f'); k.box(a * 6.3, 0.65, b * 6.3, 3.9, 0.35, 3.9, '#ddd3b8', { taper: 0.9 }); if (s > 1) for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.box(a * 6.2 + u * 1.45, 0.95, b * 6.2 + v * 1.45, 0.62, 0.26, 0.62, '#b8ab8a'); }
   if (s === 1) {
-    for (const [a, b, n] of [[-1, 1, 3], [1, 1, 1], [1, -1, 2], [-1, -1, 2]]) for (let i = 0; i < n; i++) { const x = a * (7.4 - (i % 2) * 2), z = b * (7.4 - (i > 1 ? 2 : 0)); k.beam([x, 1.1, z], [x - a * 0.9, 3.6 + i * 0.5, z - b * 0.9], 0.3, iron); if (i) k.beam([x, 1.2, z], [x - a * 2.2, 3.2, z - b * 0.8], 0.14, dark); }
-    for (let i = 0; i < 6; i++) k.box(-0.6, 0.1 + Math.floor(i / 3) * 0.3, -1 + (i % 3) * 0.5, 5, 0.26, 0.3, i % 2 ? iron : dark, { ry: 0.1 + i * 0.02 }); k.cyl(3.4, 0.1, 2.6, 0.7, 0.7, 0.5, 10, C.wood); k.box(0.4, 0.1, 3, 1.6, 0.9, 1, C.ochre); k.box(-3, 0.1, -5, 0.4, 7, 0.4, C.red); k.beam([-5, 6.6, -5], [1.6, 7.4, -5], 0.3, C.red); k.beam([1.2, 7.2, -5], [1.2, 4, -5], 0.06, C.iron); k.beam([0.2, 4, -5], [2.2, 4, -5], 0.3, iron); k.box(-4.8, 5.8, -5, 1, 0.9, 0.9, C.greyDark); k.bush(0, 9, 1.2); k.bush(-9.4, 0, 1.2); out.h = 8; return;
+    for (const [a, b, n] of [[-1, 1, 3], [1, 1, 1], [1, -1, 2], [-1, -1, 2]]) for (let i = 0; i < n; i++) { const x = a * (7.4 - (i % 2) * 2), z = b * (7.4 - (i > 1 ? 2 : 0)); k.beam([x, 1.0, z], [x - a * 0.9, 3.6 + i * 0.5, z - b * 0.9], 0.3, iron); if (i) k.beam([x, 1.1, z], [x - a * 2.2, 3.2, z - b * 0.8], 0.14, dark); }
+    for (let i = 0; i < 6; i++) k.box(-0.6, 0.1 + Math.floor(i / 3) * 0.3, -1 + (i % 3) * 0.5, 5, 0.26, 0.3, i % 2 ? iron : dark, { ry: 0.1 + i * 0.02 }); k.cyl(3.4, 0.1, 2.6, 0.7, 0.7, 0.5, 10, C.wood); k.box(0.4, 0.1, 3, 1.6, 0.9, 1, C.ochre); k.box(-3, 0.1, -5, 0.4, 7, 0.4, C.woodDark); k.beam([-5, 6.6, -5], [1.6, 7.4, -5], 0.3, C.wood); k.beam([1.2, 7.2, -5], [1.2, 4, -5], 0.06, C.iron); k.beam([0.2, 4, -5], [2.2, 4, -5], 0.3, iron); k.box(-4.8, 5.8, -5, 1, 0.9, 0.9, C.greyDark); k.bush(0, 9, 1.2); k.bush(-9.4, 0, 1.2); out.h = 8; return;
   }
-  /* arches between the legs, then the platforms */
-  for (let f = 0; f < 4; f++) k.at(0, 0, 0, f * Math.PI / 2, () => { const N = 9, P = (i, r, z = 6.2) => { const a = Math.PI * i / N, q = Math.sin(a); return [Math.cos(a) * r, 1.6 + q * (r === 4.7 ? 4.4 : 3.8), z - q * 1.3]; }; for (let i = 0; i < N; i++) { k.beam(P(i, 4.7), P(i + 1, 4.7), 0.2, iron); k.beam(P(i, 4.15), P(i + 1, 4.15), 0.16, iron); k.beam(P(i, 4.7), P(i + 1, 4.15), 0.09, dark); } });
-  const deck = (y, w, h, rail) => { k.box(0, y, 0, w, h, w, dark); k.box(0, y + h, 0, w + 0.5, 0.18, w + 0.5, iron); for (let f = 0; f < 4; f++) k.at(0, 0, 0, f * Math.PI / 2, () => { k.rail(-w / 2, w / 2 + 0.1, w / 2, w / 2 + 0.1, y + h + 0.15, 0.45, rail, { gap: 0.8, post: 0.08, cap: 0.08, capW: 0.1 }); const n = Math.round(w / 0.8); for (let i = 0; i < n; i++) k.lit(s >= 4 ? 0.6 : 0, () => k.box(-w / 2 + (i + 0.5) * w / n, y + 0.14, w / 2 + 0.03, 0.42, h - 0.28, 0.06, s >= 4 ? '#ffe08a' : '#5a4136')); }); };
-  deck(6.4, 10.2, 0.8, s >= 5 ? C.gold : iron); out.h = 9; k.box(0, 7.3, 0, 5, 1.1, 5, s >= 4 ? '#8a4a3a' : PA.ironD); k.hip(0, 8.4, 0, 5.6, 0.6, 5.601, dark);
-  if (s === 2) { for (const a of [-1, 1]) for (const b of [-1, 1]) k.beam([a * 3.6, 7.2, b * 3.6], [a * 3.1, 9.6, b * 3.1], 0.22, iron); k.box(3.4, 7.2, 3.4, 0.3, 4.4, 0.3, C.red); k.beam([1.2, 11.2, 3.4], [6, 11.6, 3.4], 0.24, C.red); k.beam([5.6, 11.4, 3.4], [5.6, 9, 3.4], 0.05, C.iron); k.box(5.6, 8.5, 3.4, 1.2, 0.4, 0.4, iron); out.h = 12.4; for (const x of [-9.4, 9.4]) k.lamp(x, 9); k.tree(-9.6, 0, 1.1); k.tree(9.6, -1, 1.1); return; }
-  deck(12.2, 6.2, 0.7, s >= 5 ? C.gold : iron); out.h = 15; for (const d of [-1, 1]) { gardenBed(k, d * 9.4, 2, 1.5, 6, 12, [C.pink, '#fff', '#ffd45c']); k.lamp(d * 9, 9); k.tree(d * 9.4, -4.4, 1.1); k.tree(d * 4, -9.6, 1); }
-  if (s === 3) { for (const a of [-1, 1]) for (const b of [-1, 1]) k.beam([a * 2.6, 13, b * 2.6], [a * 2, 15.6, b * 2], 0.2, iron); tricolore(k, 0, 13, 0, 4, 1.8); out.h = 18; return; }
-  /* upper shaft, cabin, mast */
-  for (let i = 0; i < 9; i++) { const y = 13.4 + i * 1.5, w = 2.6 * (1 - i * 0.087) * 1.12; k.box(0, y, 0, w, 0.12, w, iron); } k.box(0, 26.2, 0, 2.5, 0.35, 2.5, dark); k.lit(0.6, () => k.box(0, 26.55, 0, 1.7, 1, 1.7, '#ffe08a')); k.box(0, 27.5, 0, 2.2, 0.2, 2.2, iron); k.dome(0, 27.7, 0, 0.85, 0.9, 8, iron); k.cyl(0, 28.5, 0, 0.06, 0.16, 2.8, 6, iron); out.h = 31.4;
-  tricolore(k, 0, 30, 0, 2, 1.5);
-  for (const d of [-1, 1]) for (const z of [-1, 1]) k.cyl(d * 2.4, 0.1, z * 8.8, 0, 0.75, 2.2, 8, C.cypress);
-  pool(k, 0, 0, 2.8, 2.8, 0, 6.283, 0.34, 16, 3); rim(k, arcPts(0, 0, 2.95, 2.95, 0, 6.283, 16), 0.1, 0.34, 0.35, C.marble); out.jets.push([0, 0.5, 0, 0, 0, 2.6, 9]);
+  const end = [0, 0, 6.7, 13.2, 31, 31][s];
+  k.lit(shine, () => {
+    /* four legs of four posts each, with crosses on every side */
+    const Y = [0.9, 2.3, 3.6, 5.1, 6.7, 8.3, 10, 11.6, 13.2, 14.6, 16, 17.3, 18.6].filter((y) => y <= end);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) for (let i = 0; i < Y.length - 1; i++) {
+      const P = (u, v, e) => { const y = Y[i + e], w = eiffelAt(y), t = eiffelAt(y, 2); return [a * (w - u * t), y, b * (w - v * t)]; }, th = 0.25 - i * 0.012, m = 0.105 - i * 0.004;
+      for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (i < 9 || !(u && v)) rod(k, P(u, v, 0), P(u, v, 1), u || v ? th * 0.8 : th, iron);
+      for (const [p, q] of [[[0, 0], [1, 0]], [[0, 0], [0, 1]], ...(i < 8 ? [[[1, 1], [1, 0]], [[1, 1], [0, 1]]] : [])]) { rod(k, P(...p, 0), P(...q, 1), m, dark); rod(k, P(...q, 0), P(...p, 1), m, dark); rod(k, P(...p, 1), P(...q, 1), m * 1.1, iron); }
+    }
+    /* the great arches: two bows with a lattice between them, leaning with the legs */
+    for (let f = 0; f < 4; f++) k.at(0, 0, 0, f * Math.PI / 2, () => { const n = 14, P = (i, q) => { const a = Math.PI * i / n, y = 1.9 + Math.sin(a) * (3.95 + q * 0.55), x = -Math.cos(a) * (4.25 + q * 0.45); return [x, y, eiffelAt(y) - 0.02]; }; for (let i = 0; i < n; i++) { rod(k, P(i, 0), P(i + 1, 0), 0.15, rail); rod(k, P(i, 1), P(i + 1, 1), 0.13, iron); rod(k, P(i, 0), P(i + 1, 1), 0.06, dark); rod(k, P(i, 1), P(i + 1, 0), 0.06, dark); } });
+  });
+  /* a platform: a lattice girder all round, an arcade over it, an open middle */
+  const deck = (y, w, h, open) => k.lit(shine, () => { const q = w / 2; sides(k, 0, 0, w, w, () => {
+    const t = (w - open) / 2; k.box(0, y + h - 0.12, q - t / 2, w - 0.02, 0.12, t, dark); k.box(0, y, q - 0.08, w, 0.13, 0.16, iron); k.box(0, y + h - 0.02, q + 0.1, w + 0.4, 0.12, 0.44, rail);
+    k.box(0, y + 0.13, q - 0.14, w - 0.2, h - 0.25, 0.05, '#4f3a2e'); const n = Math.round(w / 0.62); for (let i = 0; i < n; i++) { const a = -q + i * w / n, b = a + w / n; rod(k, [a, y + 0.1, q - 0.05], [b, y + h - 0.1, q - 0.05], 0.055, iron); rod(k, [b, y + 0.1, q - 0.05], [a, y + h - 0.1, q - 0.05], 0.055, iron); }
+    const m = Math.round(w / 0.44), g = 0.62; for (let i = 0; i <= m; i++) k.box(-q - 0.15 + i * (w + 0.3) / m, y + h + 0.1, q + 0.18, 0.055, g, 0.055, iron); k.box(0, y + h + 0.42, q + 0.18, w + 0.4, 0.05, 0.05, iron); k.box(0, y + h + 0.1 + g, q + 0.1, w + 0.5, 0.09, 0.36, rail); }); });
+  deck(6.4, 10.2, 0.85, 4.4); out.h = 9;
+  if (s === 2) { /* half built: wooden cranes climb inside the legs */
+    for (const a of [-1, 1]) for (const b of [-1, 1]) for (const [u, v] of [[0, 0], [1, 0], [0, 1]]) k.beam([a * (4.95 - u * 2.1), 6.7, b * (4.95 - v * 2.1)], [a * (4.4 - u * 1.9), 8.2 + u * 0.8 - v * 0.6, b * (4.4 - v * 1.9)], 0.18, iron); k.box(3.4, 7.2, 3.4, 0.3, 4.4, 0.3, C.woodDark); k.beam([1.2, 11.2, 3.4], [6, 11.6, 3.4], 0.24, C.wood); k.beam([5.6, 11.4, 3.4], [5.6, 9, 3.4], 0.05, C.iron); k.box(5.6, 8.5, 3.4, 1.2, 0.4, 0.4, iron); out.h = 12.4; for (const x of [-9.4, 9.4]) candelabra(k, x, 9); k.tree(-9.6, 0, 1.1); k.tree(9.6, -1, 1.1); return;
+  }
+  /* glass pavilions between the legs of the first floor */
+  for (let f = 0; f < 4; f++) k.at(0, 0, 0, f * Math.PI / 2, () => { k.box(0, 7.25, 3.3, 3.6, 0.9, 1.4, s >= 4 ? '#8a3f35' : dark); k.lit(s >= 4 ? -1.7 : 0, () => k.box(0, 7.4, 4.02, 3.3, 0.6, 0.06, s >= 4 ? '#d8b070' : PS.pane)); k.box(0, 8.15, 3.3, 3.9, 0.1, 1.7, iron); });
+  deck(12.9, 6.1, 0.7, 2.2); out.h = 15.6; for (const d of [-1, 1]) { gardenBed(k, d * 9.4, 2, 1.5, 6, 12, ['#ffffff', '#f3d9a0', C.pink]); candelabra(k, d * 9, 9); k.plane(d * 9.4, -4.4, 1.05); k.plane(d * 4, -9.6, 1); }
+  if (s === 3) { for (const a of [-1, 1]) for (const b of [-1, 1]) for (const [u, v] of [[0, 0], [1, 0], [0, 1]]) k.beam([a * (2.95 - u * 1.4), 13.2, b * (2.95 - v * 1.4)], [a * (2.45 - u * 1.25), 15.2 - u * 0.5, b * (2.45 - v * 1.25)], 0.16, iron); k.box(0.9, 13.6, 0.9, 0.24, 3.6, 0.24, C.woodDark); k.beam([-0.9, 16.9, 0.9], [3, 17.3, 0.9], 0.18, C.wood); k.beam([2.7, 17.2, 0.9], [2.7, 15.4, 0.9], 0.05, C.iron); tricolore(k, -1.6, 13.6, -1.6, 3.4, 1.5); out.h = 18; return; }
+  /* above the second floor the legs grow into one mast of lattice */
+  k.lit(shine, () => {
+    k.box(0, 13.7, 0, 3.2, 0.9, 3.2, dark); k.box(0, 14.6, 0, 3.7, 0.1, 3.7, iron); const Y = [18.6, 20.4, 22.1, 23.7, 25.2, 26.6, 27.9, 29.1, 30.2, 31]; for (let i = 0; i < Y.length - 1; i++) { const a = eiffelAt(Y[i]), b = eiffelAt(Y[i + 1]); sides(k, 0, 0, 0, 0, () => { rod(k, [-a, Y[i], a], [-b, Y[i + 1], b], 0.17 - i * 0.006, iron); rod(k, [-a, Y[i], a], [b, Y[i + 1], b], 0.075, dark); rod(k, [a, Y[i], a], [-b, Y[i + 1], b], 0.075, dark); k.box(0, Y[i + 1] - 0.05, b, b * 2, 0.09, 0.09, iron); if (i < 5) rod(k, [0, Y[i], a], [0, Y[i + 1], b], 0.06, iron); }); }
+    k.box(0, 18.45, 0, 3.9, 0.16, 3.9, iron); k.box(0, 14.7, 0, 0.5, 16, 0.5, dark);      // the lift
+    /* top: gallery, cabin, lantern, aerials */
+    k.box(0, 30.8, 0, 1.9, 0.3, 1.9, dark, { taper: 1.25 }); k.box(0, 31.1, 0, 2.5, 0.12, 2.5, rail); sides(k, 0, 0, 2.4, 2.4, (len, q) => { for (let i = 0; i <= 6; i++) k.box(-len / 2 + i * len / 6, 31.2, q, 0.05, 0.6, 0.05, iron); k.box(0, 31.8, q, len, 0.07, 0.07, iron); });
+    k.box(0, 32.1, 0, 1.9, 0.14, 1.9, iron); k.box(0, 32.24, 0, 1.1, 0.5, 1.1, dark); k.cyl(0, 32.74, 0, 0.62, 0.68, 0.12, 10, rail); k.dome(0, 33.2, 0, 0.5, 0.42, 10, iron, { rings: 3 }); k.cyl(0, 33.5, 0, 0.13, 0.2, 0.9, 6, dark); k.cyl(0, 34.4, 0, 0.05, 0.1, 2.3, 6, iron); for (const [y, r] of [[34.6, 0.34], [35.1, 0.26], [35.6, 0.2]]) for (const a of [0, Math.PI / 2]) k.box(0, y, 0, r * 2, 0.05, 0.05, dark, { ry: a });
+  });
+  k.lit(-1.9, () => { k.box(0, 31.22, 0, 1.6, 0.88, 1.6, '#caa56a'); k.cyl(0, 32.86, 0, 0.42, 0.42, 0.36, 10, '#f2dfae'); }); out.h = 36.8;
+  k.mark(0, 33, 0, '#ffd890', 1.2);
   if (s >= 5) {
-    k.lit(1, () => { for (let i = 0; i < 7; i++) for (const a of [-1, 1]) for (const b of [-1, 1]) for (let j = 0; j < 4; j++) { const [y0, a0] = lv[i], [y1, a1] = lv[i + 1], t = (j + 0.5) / 4, q = a0 + (a1 - a0) * t + 0.12; k.ball(a * q, y0 + (y1 - y0) * t, b * q, 0.16 - i * 0.008, j % 2 ? '#fffbe0' : '#ffe680', { detail: 0 }); } });
-    ringDo(8, 2.1, 2.1, (x, z) => out.jets.push([x, 0.5, z, 0, 0, 1.6, 4])); for (const d of [-1, 1]) { k.statue(d * 3.4, 0.1, 9.4, 1.1, C.gold, { wings: C.gold, pose: 'raise' }); brazier(k, d * 5.6, 9.8, out); k.blossom(d * 8.8, 5.6 + d, 0.9); } k.box(0, 0.13, 8, 2.2, 0.05, 5.6, PA.bleu);
-  }
+    /* the sparkle of every full hour: small bulbs down the edges; the names of the 72 scientists in gold; clipped trees */
+    k.lit(-2.9, () => { for (let y = 1.6; y < 30.4; y += 0.95) { const w = eiffelAt(y) + 0.1; for (const a of [-1, 1]) for (const b of [-1, 1]) k.box(a * w, y, b * w, 0.1, 0.1, 0.1, '#d9c9a0'); } });
+    sides(k, 0, 0, 10.2, 10.2, (len, q) => { for (let i = 0; i < 18; i++) k.box(-len / 2 + (i + 0.5) * len / 18, 6.24, q + 0.0, 0.34, 0.1, 0.05, gold); });
+    for (const d of [-1, 1]) { for (const z of [8.8, -8.8]) { k.box(d * 2.4, 0.1, z, 0.7, 0.3, 0.7, '#cbbf9f'); k.wave(0.01, () => { k.cyl(d * 2.4, 0.4, z, 0, 0.55, 1.9, 8, '#4c7f45'); }); } k.blossom(d * 8.8, 5.6 + d, 0.9); }
+  } else for (const d of [-1, 1]) for (const z of [-1, 1]) k.cyl(d * 2.4, 0.1, z * 8.8, 0, 0.6, 1.8, 8, '#4c7f45');
 }
 
 const PARIS_SITES = onLadder([
