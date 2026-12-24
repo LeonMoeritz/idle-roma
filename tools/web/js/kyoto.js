@@ -225,7 +225,38 @@ const KYOTO_BLOCKS = {
     else { for (const r of [1.6, 1.15]) for (let i = 0; i < 9; i++) { const a = i * 0.698; k.box(Math.cos(a) * r, 0.09, Math.sin(a) * r, 0.08, 0.02, r * 0.7, '#d6d1c2', { ry: -a }); } for (const [x, z, q] of [[0, 0, 0.55], [0.7, 0.35, 0.3]]) k.ball(x, 0.2, z, q, KY.stoneD, { detail: 0, sy: 0.85 }); }
   }
 };
+/* The car park: dark timber, white plaster and curved tiles, a roofed gate over the ramp, a small garden with stone lanterns. See buildCarPark(). */
+const KYOTO_CAR_PARK = {
+  tall: [2.4, 2.6, 4, 4.1, 4.2, 5.7, 5.8], pave: '#bfbbae', tar: '#777a84', stone: KY.stone, stoneD: '#96948a', trim: '#cfccc0', iron: '#3a3130', ticket: KY.woodD, flower: '#ea9db6', pot: '#4f6f8f', car: '#f3efe6',
+  mouth(k, s, L, X, Rr, z0, z1) {
+    const h = 2.25, m = (z0 + z1) / 2, w = Rr - L + 0.7; for (const x of [L, X, Rr]) for (const z of [z0, z1]) k.box(x, 0.63, z, 0.17, h - 0.63, 0.17, KY.woodD); for (const z of [z0, z1]) k.box(X, h - 0.12, z, w - 0.2, 0.16, 0.14, KY.woodD);
+    k.at(X, 0, m, 0, () => pitched(k, boxPlan(w, 1.2), w, 1.2, h + 0.08, 0.55, { color: KY.tile, edge: '#4a5163', ridge: KY.tileD, ridgeW: 0.2, over: 0.35, ends: [0.2, 0.2], curve: true, wall: '#f3ecdc', thick: 0.1 }));
+    if (s >= 4) for (const x of [X - PARK.half / 2, X + PARK.half / 2]) k.lantern(x, h - 0.42, z1 + 0.12, 0.17);
+  },
+  house(k, s, w, d, h, tall) {
+    const B = boxPlan(w, d), F = sidesOf(k, B), wood = '#7a4f35', dark = shadeHex(wood, 0.72), white = '#f3ecdc', edge = '#4a5163', low = 1.7; k.box(0, 0, 0, w + 0.3, 0.12, d + 0.2, KY.stone);
+    for (const n in F) {
+      const V = F[n], l = V.len, front = n === 'front'; V.wall(l / 2, 0.1, h, l, 0, white); V.pane(PANE.boards, l / 2, 0.1, front ? low : 0.95, l, 0.02, wood); if (tall) V.pane(PANE.beams, l / 2, low + 0.1, h, l, 0.03, wood);
+      if (!front) for (const t of [0.28, 0.72]) V.window(l * t, 1, 1.6, 0.75, dark, PANE.paper); else for (const t of [l / 2 - 1.1, l / 2 + 1.1]) k.lit(dusk(0.02, 0.5), () => V.pane(PANE.paper, t, 0.42, 1.45, 0.72, 0.05, dark));
+      if (tall) for (const t of front ? [0.27, 0.73] : [0.5]) k.lit(dusk(), () => V.pane(PANE.paper, l * t, 2.5, 3.3, 1.15, 0.07, dark));
+    }
+    const V = F.front, t = w / 2; k.lit(-0.3, () => V.pane(PANE.paper, t, 0.12, 1.65, 1.25, 0.05, dark)); for (const e of [-1, 0, 1]) V.wall(t + e * 0.42, 1.05, 1.62, 0.39, 0.15, '#2f4f8a'); V.wall(t, 1.22, 1.44, 0.22, 0.16, '#fbf6ea');
+    if (tall) { const y = low + 0.3, a = V.at(-0.15, y - 0.26, 0.62), b = V.at(w + 0.15, y - 0.26, 0.62), c = V.at(w + 0.15, y + 0.14, 0), e = V.at(-0.15, y + 0.14, 0); roofOf(k, PANE.tiles, [a, b, c, e], KY.tile); V.wall(t, y - 0.37, y - 0.26, w + 0.3, 0.62, edge); }
+    pitched(k, B, w, d, h, 0.95, { color: KY.tile, edge, ridge: KY.tileD, ridgeW: 0.24, over: 0.5, ends: [0.4, 0.4], hip: [0, 0], curve: true, wall: wood, gable: PANE.beams, thick: 0.12 });
+    if (s >= 2) for (const e of [-1, 1]) k.lantern(e * 0.85, 1.5, d / 2 + 0.36, 0.14);
+  },
+  first(k, x, z) { k.bush(x, z, 0.5, 0.1, KY.moss); },
+  garden(k, s) {
+    k.at(0.2, 0.1, -1.2, Math.PI / 2, () => { k.box(0, 0.3, 0, 1.5, 0.1, 0.5, KY.wood); for (const e of [-0.6, 0.6]) k.box(e, 0, 0, 0.12, 0.32, 0.42, KY.woodD); });
+    k.slab([[-0.6, -4], [5, -4], [5.2, -3.2], [4.3, -2.3], [2.4, -2.6], [0.6, -2.2], [-0.7, -2.7]], 0.15, 0.05, KY.gravel, KY.stone); maple(k, 0.6, -3.2, 0.72, 0.14); pine(k, 4, -3.2, 0.72, 0.14); stoneLantern(k, 2.3, -3.2, 0.8, 0.14); for (const [x, z, r] of [[1.5, -3.6, 0.3], [2.9, -2.95, 0.22], [3.2, -3.7, 0.26]]) k.ball(x, 0.2, z, r, KY.stoneD, { detail: 0, sy: 0.7 });
+    potted(k, 7.3, 0.1, -0.6, 1.5, '#5f9f4c', this.pot); if (s >= 4) { k.bamboo(7.2, -3.4, 0.72, 0.1); potted(k, 7.3, 0.1, 0.5, 1.3, '#ea9db6', this.pot); }
+  },
+  /* a stone basin, filled from a bamboo pipe */
+  water(k) { k.cyl(0, 0, 0, 0.5, 0.58, 0.5, 7, KY.stone); k.lit(0.1, () => k.cyl(0, 0.5, 0, 0.36, 0.36, 0.03, 7, C.water)); k.cyl(-0.72, 0, 0, 0.06, 0.07, 1.05, 6, '#8ccf5a'); k.beam([-0.76, 0.98, 0], [-0.1, 0.8, 0], 0.09, '#6db548'); for (const [x, z, r] of [[0.7, 0.3, 0.24], [-0.4, 0.62, 0.2], [0.45, -0.6, 0.22]]) k.ball(x, 0.08, z, r, KY.stoneD, { detail: 0, sy: 0.7 }); }
+};
+
 const KYOTO_THEME = {
+  carPark: KYOTO_CAR_PARK,
   blocks: KYOTO_BLOCKS,
   /* a cherry tree for a street: thin trunk, a light cloud of blossom */
   alley(k) {

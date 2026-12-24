@@ -241,7 +241,39 @@ const CAIRO_BLOCKS = {
     else { for (let i = 0; i < 5; i++) { const a = i * 1.3, h = 0.5 + 0.12 * (i % 3); k.cyl(Math.cos(a) * 0.9, 0.09, Math.sin(a) * 0.9, 0.16, 0.24, h, 7, i % 2 ? '#c98a52' : '#b8623c'); } k.bush(0, 0, 0.9, 0.05, '#e87f9c'); }
   }
 };
+/* The car park: sandstone, carved lattices, a parapet and a turquoise dome, cloth against the sun over the ramp. See buildCarPark(). */
+const CAIRO_CAR_PARK = {
+  tall: [2.4, 2.6, 3.6, 3.7, 3.8, 6.4, 6.6], pave: '#dbbd8a', tar: '#8b8078', stone: EG.stone, stoneD: EG.stoneD, trim: EG.stoneL, iron: '#5a4030', ticket: EG.turq, flower: '#e87f9c', pot: '#b8623c', car: '#f3efe6',
+  mouth(k, s, L, X, Rr, z0, z1) {
+    const h = 2.3, n = s >= 4 ? 4 : 3; for (const x of [L, X, Rr]) { k.box(x, 0.63, z0, 0.14, h - 0.4, 0.14, EG.wood); k.box(x, 0.63, z1, 0.14, h - 0.63, 0.14, EG.wood); }
+    k.box(X, h, z1, Rr - L + 0.5, 0.1, 0.1, EG.wood); k.box(X, h + 0.23, z0, Rr - L + 0.5, 0.1, 0.1, EG.wood);
+    for (let i = 0; i < n; i++) { const a = L - 0.2 + i * (Rr - L + 0.4) / n, b = a + (Rr - L + 0.4) / n; k.wave(0.004, () => roofOf(k, PANE.awning, [[a, h + 0.04, z1 + 0.4], [b, h + 0.04, z1 + 0.4], [b, h + 0.42, z0 - 0.3], [a, h + 0.42, z0 - 0.3]], [EG.red, EG.turq, '#e0a23a', EG.blue][i])); }
+  },
+  house(k, s, w, d, h0, tall) {
+    const h = h0 - 0.1, F = sidesOf(k, boxPlan(w, d)), wall = '#efcb92', pale = '#fbeccb', trim = shadeHex(wall, 1.05), wood = CAIRO_WOODS[0]; k.box(0, 0, 0, w + 0.14, 0.2, d + 0.14, EG.stoneD);
+    for (const n in F) {
+      const V = F[n], l = V.len, front = n === 'front'; V.wall(l / 2, 0, h + 0.42, l, 0, wall); V.pane(PANE.stone, l / 2, 0.18, 1.0, l, 0.03, shadeHex(wall, 0.86)); if (tall) V.ledge(l / 2, 2.35, l + 0.02, 0.07, 0.1, pale); V.ledge(l / 2, h + 0.34, l + 0.1, 0.06, 0.1, pale);
+      const p = V.at(l / 2, 0, -0.09); k.box(p[0], h - 0.02, p[2], l, 0.45, 0.16, wall, { ry: V.ry });
+      for (const t of [l * 0.18, l * 0.82]) { if (front && l < 3.2) continue; V.window(t, 0.75, 1.75, 0.6, trim, PANE.lattice, 0.05); }
+      if (tall) { if (!front) for (const t of [0.28, 0.72]) V.window(l * t, 2.7, 3.6, 0.7, trim, PANE.lattice, 0.05); else for (const t of [0.14, 0.86]) V.window(l * t, 2.7, 3.5, 0.6, trim, PANE.lattice, 0.05); }
+    }
+    k.box(0, h - 0.06, 0, w - 0.2, 0.06, d - 0.2, '#d9b27a');
+    F.front.window(w / 2, 0.1, 1.8, 1.25, CAIRO_DOORS[0], PANE.door, 0.09); k.arch(0, 0, d / 2 + 0.05, 1.7, 2.1, 0.24, 1.18, 1.78, pale); for (const e of [-1, 1]) k.box(e * 0.72, 0, d / 2 + 0.18, 0.16, 1.9, 0.06, EG.turq);
+    if (tall) k.at(0, 2.5, d / 2 + 0.24, 0, () => {      // a bay of carved wood
+      const Q = sidesOf(k, boxPlan(1.7, 0.5)); for (const m of ['front', 'start', 'end']) { const V = Q[m]; V.wall(V.len / 2, 0, 1.3, V.len, 0, wood); k.lit(dusk(0.05, 0.6), () => { if (m === 'front') for (const e of [-0.41, 0.41]) V.pane(PANE.lattice, V.len / 2 + e, 0.18, 1.2, 0.76, 0.02, wood); else V.pane(PANE.lattice, V.len / 2, 0.18, 1.2, V.len - 0.08, 0.02, wood); }); } k.box(0, 1.3, 0, 1.86, 0.1, 0.66, shadeHex(wood, 0.8)); k.box(0, -0.1, 0, 1.76, 0.1, 0.56, shadeHex(wood, 0.8)); });
+    if (tall) { const r = 0.95; k.cyl(0, h, -0.1, r, r * 1.03, 0.6, 12, wall); k.cyl(0, h + 0.55, -0.1, r * 1.08, r * 1.08, 0.1, 12, pale); dome(k, 0, h + 0.65, -0.1, r, EG.turq, C.gold); }
+    else if (s >= 2) { potted(k, -w * 0.32, h, 0.7, 1.2, '#8fae4a', this.pot); potted(k, w * 0.32, h, -0.6, 1.2, '#e87f9c', this.pot); }
+  },
+  first(k, x, z) { potted(k, x + 0.1, 0.1, z, 1.7, '#8fae4a', this.pot); },
+  garden(k, s) {
+    stoneBench(k, 0.2, -1.2, EG.stoneL, Math.PI / 2); for (const x of [0.6, 3.7]) k.palm(x, -3.3, 0.72, 0.1); parkBed(k, 2.1, -3, EG.stone, EG.stoneL, '#e87f9c'); for (const [z, a] of [[-0.6, 1.6], [0.1, 1.2]]) potted(k, 7.4, 0.1, z, a, '#8fae4a', this.pot);
+    if (s >= 4) { k.palm(7.1, -3.4, 0.66, 0.1); potted(k, 6.2, 0.1, -3.6, 1.5, '#e87f9c', this.pot); }
+  },
+  water(k) { k.cyl(0, 0, 0, 0.8, 0.84, 0.34, 8, EG.stoneL); k.cyl(0, 0.08, 0, 0.86, 0.86, 0.14, 8, EG.turq); k.cyl(0, 0.34, 0, 0.84, 0.84, 0.07, 8, EG.pale); k.lit(0.1, () => k.cyl(0, 0.4, 0, 0.66, 0.66, 0.04, 8, C.water)); k.cyl(0, 0.4, 0, 0.1, 0.16, 0.6, 8, EG.pale); k.cyl(0, 1, 0, 0.32, 0.1, 0.12, 8, EG.turq); }
+};
+
 const CAIRO_THEME = {
+  carPark: CAIRO_CAR_PARK,
   blocks: CAIRO_BLOCKS,
   /* a date palm for a street: a tall bare trunk, eight bent fronds */
   alley(k) {

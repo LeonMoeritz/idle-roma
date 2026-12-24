@@ -504,7 +504,41 @@ const PARIS_BLOCKS = {
   walls: ['#efe5cf', '#e6d8bb', '#f3ecdc', '#eadfc8', '#f6eedd'], base: ['#d5c29d', '#cbb892', '#d9c9a8', '#4f6478', '#7c3f40'], ridge: PA.zincD, trim: '#fdf8ea', shutters: ['#e4d8c0', '#dcd3c2', '#cfd3d6'], cloth: [PA.rouge, PA.bleu, '#2f6f5b', '#f7efe0'],
   roofs: [['#8294ac', '#7787a0'], ['#6f809b', '#66768f'], ['#93a1b4', '#8896aa'], ['#8a90a8', '#7f859d']], mansard: true, floors: [3, 3, 4], court: '#e6dac3', flat: 0, build: (...a) => parisHouse(...a)
 };
+/* The car park: pale stone, a zinc roof with dormers, green iron and glass over the ramp like an entrance of the Metro. See buildCarPark(). */
+const PARIS_CAR_PARK = {
+  tall: [2.4, 2.6, 4.6, 4.7, 4.8, 6.2, 6.3], pave: '#c8bda9', tar: '#7b7d84', stone: PA.stone, stoneD: PA.stoneD, trim: PA.stoneL, iron: '#2f4f45', ticket: '#2f5a4a', flower: PA.rouge, pot: '#6b7280', car: '#f3efe6',
+  mouth(k, s, L, X, Rr, z0, z1) {
+    const g = this.iron, h = 2.35, n = 5; for (const x of [L, X, Rr]) { k.cyl(x, 0.63, z0, 0.06, 0.09, h - 0.6, 6, g); k.beam([x, h - 0.5, z0], [x, h + 0.42, z1 + 0.45], 0.08, g); }
+    for (let i = 0; i < n; i++) { const a = L - 0.25 + i * (Rr - L + 0.5) / n, b = a + (Rr - L + 0.5) / n; k.lit(-1.15, () => k.quad([a, h + 0.55, z1 + 0.55], [b, h + 0.55, z1 + 0.55], [b, h - 0.1, z0 - 0.15], [a, h - 0.1, z0 - 0.15], i % 2 ? '#b2cfd8' : '#a1c3cf')); }
+    for (let i = 0; i <= n; i++) { const a = L - 0.25 + i * (Rr - L + 0.5) / n; k.beam([a, h - 0.07, z0 - 0.15], [a, h + 0.58, z1 + 0.55], 0.07, g); } k.box(X, h - 0.16, z0 - 0.15, Rr - L + 0.6, 0.12, 0.1, g); k.box(X, h + 0.47, z1 + 0.55, Rr - L + 0.6, 0.16, 0.1, g);
+    // (glass bluer than green, or the shader takes it for a meadow)
+    if (s >= 4) for (const x of [L - 0.1, Rr + 0.1]) { k.cyl(x, 0.63, z1 + 0.3, 0.04, 0.07, 1.5, 6, g); k.lit(0.8, () => k.ball(x, 2.25, z1 + 0.3, 0.17, '#ffb35c', { detail: 0, sy: 1.25 })); k.mark(x, 2.25, z1 + 0.3, '#ffb55e', 0.6); }
+    for (const x of [L - 0.14, Rr + 0.14]) k.pane(PANE.rail, [x, 0.86, 0.5], [0, 0, 3], [0, 0.24, 0], PA.stone);
+  },
+  house(k, s, w, d, h, tall) {
+    const F = sidesOf(k, boxPlan(w, d)), wall = '#eadfc6', trim = '#fdf6e4';
+    for (const n in F) {
+      const V = F[n], l = V.len, front = n === 'front'; V.pane(PANE.stone, l / 2, 0, tall ? 2.3 : h, l, 0, shadeHex(wall, 0.95)); if (tall) { V.wall(l / 2, 2.3, h, l, 0, wall); V.ledge(l / 2, 2.25, l + 0.02, 0.13, 0.13, trim); } V.ledge(l / 2, h - 0.18, l + 0.3, 0.18, 0.2, trim);
+      for (const t of [l * 0.17, l * 0.83]) { if (front && l < 3.2) continue; V.window(t, 0.6, 1.75, front ? 0.55 : 0.68, trim); if (s >= 3) V.flowers(t, 0.6, 0.55, 0.05, PARIS_FLOWERS[0], '#3f4252'); }
+      if (tall) for (const t of front ? [0.2, 0.5, 0.8] : [0.28, 0.72]) { V.window(l * t, 2.55, 3.65, 0.85, '#dfe3e6', PANE.shutters, 0.04); V.pane(PANE.rail, l * t, 2.55, 2.92, 0.62, 0.12, wall); }
+    }
+    F.front.window(w / 2, 0.02, 1.8, 1.25, this.ticket, PANE.door, 0.09); k.arch(0, 0, d / 2 + 0.05, 1.6, 2.02, 0.24, 1.18, 1.78, trim); F.front.awning(w / 2, 2.2, 1.9, 0.6, this.ticket, 0.22);
+    mansard(k, 0, h + 0.02, 0, w + 0.24, d + 0.24, 1.05, 0.5, PA.zinc, PA.zincD);
+    for (const n of ['front', 'start', 'end']) { const V = F[n], m = n === 'front' && w > 3.5 ? 2 : 1; for (let i = 0; i < m; i++) dormer(k, V, (i + 0.5) / m * V.len, h + 0.16, 0.6, 0.62, 0, -0.5, { wall: trim, roof: PA.zincD }); }
+    if (s >= 5) stack(k, w * 0.3, h + 0.8, -0.4, 0, 1, 0.75, wall, trim, C.terra);
+  },
+  first(k, x, z) { k.poplar(x, z, 0.55, 0.1); },
+  garden(k, s) {
+    k.at(0.2, 0.1, -1.2, Math.PI / 2, () => { k.box(0, 0.32, 0, 1.5, 0.08, 0.46, this.ticket); k.box(0, 0.5, -0.24, 1.5, 0.3, 0.06, this.ticket); for (const e of [-0.6, 0.6]) k.box(e, 0, 0, 0.08, 0.34, 0.42, C.iron); });
+    for (const x of [0.6, 3.6]) { k.cyl(x, 0.1, -3.2, 0.07, 0.11, 1.3, 6, C.wood); k.wave(0.015, () => k.box(x, 1.3, -3.2, 1.25, 1.15, 1.25, '#4c9145', { taper: 0.94 })); }
+    parkBed(k, 2.1, -3, PA.stone, PA.stoneL, PA.rouge); potted(k, 7.3, 0.1, -0.6, 1.6, C.leaf, this.pot); if (s >= 4) { k.poplar(7.2, -3.4, 0.65, 0.1); potted(k, 7.3, 0.1, 0.6, 1.4, '#6f8fe8', this.pot); }
+  },
+  /* a Wallace fountain: four pillars of green iron under a small dome */
+  water(k) { const g = this.ticket; k.cyl(0, 0, 0, 0.5, 0.56, 0.14, 8, PA.stoneD); k.cyl(0, 0.14, 0, 0.26, 0.34, 0.6, 8, g); k.cyl(0, 0.74, 0, 0.42, 0.3, 0.1, 8, g); k.lit(0.1, () => k.cyl(0, 0.83, 0, 0.32, 0.32, 0.03, 8, C.water)); for (const x of [-0.24, 0.24]) for (const z of [-0.24, 0.24]) k.cyl(x, 0.84, z, 0.045, 0.06, 0.66, 5, g); k.cyl(0, 1.5, 0, 0.44, 0.44, 0.08, 8, g); k.dome(0, 1.58, 0, 0.38, 0.36, 8, g, { rings: 3 }); k.cyl(0, 1.9, 0, 0.01, 0.07, 0.26, 5, g); }
+};
+
 const PARIS_THEME = {
+  carPark: PARIS_CAR_PARK,
   calm: { trim: '#faf3e4', square: '#c9bba8' }, spots: PARIS_SPOTS, water: ['#3f8fa8', '#4a9bb3', '#58a9bf', '#a2d3dc', '#e6f4f3'],
   grass: '#94ca55', blobs: ['#a4d662', '#83bb48'], pave: '#e6dac3', stones: ['#f2e9d6', '#d5c7ac', '#ebe0ca'], walk: '#f3ead8', slabs: ['#e2d6bf', '#fcf6e9'], kerb: '#bdb29d', tar: '#8b909e', setts: ['#828796', '#979ca9'], bank: '#e0cfae', wall: '#f4e9d2', flowers: [PA.rouge, '#ffffff', '#6f8fe8', C.pink],
   blocks: PARIS_BLOCKS, floors: (R, town) => town && R() < 0.65 ? 3 : 2, houseMax: 96,
