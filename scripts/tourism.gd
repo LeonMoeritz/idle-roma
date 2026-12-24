@@ -28,6 +28,7 @@ const FAST_PRICE := 1.5
 const PARKING_CAPS := [12, 24, 40, 60, 85, 115, 150]   # car guests by parking level (0..6)
 const FILL := 55.0           # seconds an empty town takes to fill up, however many want to come
 const ROOM := 0.35           # with less than this share of the town free, fewer and fewer set out
+const STAYS := 20            # so many visits make the average the panel of a sight shows
 const KEEP := 30             # minutes in the charts
 const MODES := ["car", "train", "plane"]
 
@@ -52,6 +53,7 @@ class Tourist:
 	var patience := 60.0
 	var budget := 1.0
 	var born := 0.0
+	var came := 0.0                 # when they went into the sight they are in; 0 = before the game began
 	var spent := 0.0
 	var ready := false              # stands in their place in the line
 	var body                        # the person in the streets, a People.Person; none in tests
@@ -79,6 +81,8 @@ class Spot:
 	var booked := 0                  # places for the rest of a group whose first ones are here
 	var income := Meter.new()
 	var visits := Counter.new()
+	var let_in := Counter.new()      # those out of the waiting line only, not the fast lane
+	var stays: Array[float] = []     # seconds from the desk until out again, of the last STAYS visitors
 
 ## Visitors per minute, counted over the last SPAN seconds. Until so much time has passed it is worked out from what there is.
 class Counter:
@@ -251,6 +255,13 @@ func queue_len(id: String) -> int: return spots[id].queue.size() if spots.has(id
 func site_rate(id: String) -> float: return spots[id].income.shown if spots.has(id) else 0.0
 func visitors_per_minute(id: String) -> int: return spots[id].visits.per_minute() if spots.has(id) else 0
 
+## How many the waiting line has let in within the last minute.
+func let_in_per_minute(id: String) -> int: return spots[id].let_in.per_minute() if spots.has(id) else 0
+## Seconds a visitor spends in the sight, ways in and out included. Worked out until the first one is out again.
+func avg_visit(id: String) -> float:
+	var last: Array = spots[id].stays if spots.has(id) else []
+	return visit_time(id) + 2 * YARD if last.is_empty() else last.reduce(func(a, b): return a + b, 0.0) / last.size()
+
 func wait_of(id: String) -> float:
 	if not spots.has(id) or not Economy.has_queue(id): return 0.0
 	return spots[id].queue.size() / maxf(0.01, most_visits(id))
@@ -303,6 +314,7 @@ func _step(dt: float) -> void:
 		for id in spots:
 			spots[id].income.second()
 			spots[id].visits.second()
+			spots[id].let_in.second()
 	var st := stats()
 	st.peak = maxi(int(st.peak), all.size())
 	_bucket += dt
@@ -543,6 +555,7 @@ func in_line(t: Tourist) -> void: t.ready = true
 
 func _enter(t: Tourist, id: String) -> void:
 	t.state = "visit"
+	t.came = clock
 	t.ready = false
 	t.t = visit_time(id) * (1.0 if t.group else 0.85 + randf() * 0.3) + (0.0 if people else YARD)
 	spots[id].inside.append(t)
@@ -551,7 +564,11 @@ func _enter(t: Tourist, id: String) -> void:
 
 ## The visitor is out in the street again.
 func outside(t: Tourist, id: String) -> void:
-	spots[id].inside.erase(t)
+	var s: Spot = spots[id]
+	s.inside.erase(t)
+	if t.came > 0:
+		s.stays.append(clock - t.came)
+		if s.stays.size() > STAYS: s.stays.pop_front()
 	t.done.append(id)
 	t.here = "x:" + id
 	if not t.group:
@@ -640,6 +657,7 @@ func _run(id: String, dt: float) -> void:
 	while not s.queue.is_empty() and s.queue[0].sold >= 1.0 and s.inside.size() < cap:
 		var t: Tourist = s.queue.pop_front()
 		s.selling -= 1
+		s.let_in.now += 1
 		_pay(t, id)
 		_enter(t, id)
 	Game.tours[id] = float(s.inside.size()) / maxi(1, cap)

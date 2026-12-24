@@ -228,7 +228,7 @@ func _slide(dt: float, inward: bool) -> void:
 	c.told = false                        # placed from here, not by traffic.gd
 	c.pos = Vector2(p.x, p.z)
 	c.ry = atan2(f.x, f.z)
-	node.transform = Relief.lift(Transform3D(Basis(Vector3.UP, c.ry).scaled(Vector3.ONE * Glide.SCALE), p))
+	node.transform = Relief.ride(Transform3D(Basis(Vector3.UP, c.ry).scaled(Vector3.ONE * Glide.SCALE), p))
 	if inward and out.cum[-1] - at > 4.0 and not c.segs.is_empty(): main.traffic.let_out(c)
 
 ## The crew gets off on the side of the pavement and looks at the sight.

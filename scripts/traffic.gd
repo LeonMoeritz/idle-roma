@@ -669,7 +669,8 @@ func send(c: Car, segs: Array[Way], d: float, stop: float) -> void:
 	for s in segs: c.total += s.length
 	segs[0].cars.append(c)
 	c.told = true                 # goes on from where it is now
-	c.msg = Glide.say(c.mesh.position, c.mesh.position, c.ry, c.ry, now, Glide.SCALE, Glide.SCALE, 0, c.own)
+	var at := Vector3(c.mesh.position.x, 0.125, c.mesh.position.z)      # a message knows only the flat city: with the height of the ground in it the car would jump into the air
+	c.msg = Glide.say(at, at, c.ry, c.ry, now, Glide.SCALE, Glide.SCALE, 0, c.own)
 
 func room_ahead(c: Car, m: float) -> bool:
 	for o in c.segs[c.si].cars:
@@ -937,13 +938,19 @@ func queue(node: String, phase: int, ahead := 1.1) -> bool:
 			return true
 	return false
 
-## Has the first car of one of this phase's streets stood there for so long, and there is room for it behind the junction?
+## Has the first car of one of this phase's streets stood there for so long, and there is room for it behind the junction, or will be in a moment?
 func overdue(node: String, phase: int, secs: float) -> bool:
 	for w: Way in into.get(node, []):
 		if signals.spots[node].from.get(w.a, 0) != phase: continue
 		var c := _head(w)
-		if c and c.still > secs and minf(w.halt, w.length) - c.d - c.half < 1.5 and (c.why != ROOM or _has_place(c)): return true
+		if c and c.still > secs and minf(w.halt, w.length) - c.d - c.half < 1.5 and (c.why != ROOM or _has_place(c) or _soon_empty(c)): return true
 	return false
+
+## Does the queue behind the junction, which leaves no room for this car, have green itself right now? (a bus needs more room than the
+## cars from the other streets, which fill every gap before it: it never got off with a green of five seconds)
+func _soon_empty(c: Car) -> bool:
+	var t := next(c)
+	return t != null and t.node != "" and signals.spots.has(t.to.b) and signals.open(t.to.b, t.to.a)
 
 ## Is one of this phase's streets so full that somebody at the junction before it cannot go on? (as sensors for tailbacks tell in a real city)
 func spills(node: String, phase: int, reach := 13.0) -> bool:
@@ -1707,7 +1714,7 @@ func update(t: float, dt: float, night: float) -> void:
 		if c.racers:
 			c.racers.ride(t)
 			continue
-		c.mesh.transform = Relief.lift(Glide.pose(c.msg, t))
+		c.mesh.transform = Relief.ride(Glide.pose(c.msg, t), maxf(0.35, c.size * 0.65))
 		for i in c.lamp.size(): c.lamp[i].visible = c.side == i + 1 and fmod(t * 1.5 + c.own, 1.0) < 0.5
 		if c.v > 0.5: c.mesh.position.y += absf(sin(t * 9 + c.own * 40)) * 0.018
 

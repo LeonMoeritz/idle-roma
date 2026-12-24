@@ -2,6 +2,8 @@ extends UiPanel
 ## A single sight. What can be bought comes first: the next levels, right under the title, so nobody has to scroll for it.
 ## Then how it is doing, in as few lines as possible, and last its waiting line and its guide.
 
+const GREEN := Color("#2c8a4c")      # better, or done
+
 func title() -> String: return Texts.site_name(ui.land)
 
 func build() -> Control:
@@ -96,33 +98,62 @@ func _faint(t: TextureRect) -> TextureRect:
 ## Money, visitors and opening hours in one box.
 func _numbers(fountain: bool) -> Control:
 	w.tour = label("", 17, INK, HEAD)
-	var stats := row(6, [])
-	for q in [[Game.t("Per coin" if fountain else "Per tourist"), cash(w, "per", 17)], [Game.t("Tourists/min" if fountain else "Tour time"), w.tour], [Game.t("Per second"), cash(w, "ps", 17)]]:
-		stats.add_child(wide(column(-3, [label(q[0], 12, SOFT), q[1]])))
+	var stats := GridContainer.new()
+	stats.columns = 3
+	stats.add_theme_constant_override("h_separation", 6)
+	stats.add_theme_constant_override("v_separation", 4)
+	# the second row is measured, not worked out: how long people really stay, and how many really get in
+	w.visit = label("", 17, INK, HEAD)
+	var cells := [[Game.t("Per coin" if fountain else "Per tourist"), cash(w, "per", 17)], [Game.t("Tourists/min" if fountain else "Tour time"), w.tour], [Game.t("Per second"), cash(w, "ps", 17)], [Game.t("Average visit"), w.visit]]
+	if not fountain:      # a fountain has its visitors per minute in the row above
+		w.let_in = label("", 17, INK, HEAD)
+		cells.append([Game.t("Let in/min" if Economy.has_queue(ui.land) else "Tourists/min"), w.let_in])
+	for q in cells: stats.add_child(wide(column(-3, [label(q[0], 12, SOFT), q[1]])))
 	w.crowd_l = line(label("", 13))
 	w.oh_icon = icon("sun", 18)
 	w.oh = label("", 13, SOFT)
 	return panel(SAND, 14, 11, 6, [column(4, [stats, row(5, [dark(icon("person", 18)), w.crowd_l, w.oh_icon, w.oh])])])
 
+## The waiting line without words: seconds for a ticket and room for how many, each as it is and, in green, after the next step.
 func _line() -> Control:
 	var l := Game.tourism.line_level(ui.land)
-	w.line_l = paragraph("")
-	w.line_l.add_theme_constant_override("line_spacing", -4)
-	var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), HEAD) if l >= Tourism.LINE_MAX else price_button("line_c", Economy.line_cost(ui.land), func(): Economy.upgrade_line(ui.land); ui.refresh())
+	var right: Control = label(Game.t("Max"), 16, GREEN, HEAD) if l >= Tourism.LINE_MAX else price_button("line_c", Economy.line_cost(ui.land), func(): Economy.upgrade_line(ui.land); ui.refresh())
 	var pips: Array = []
 	for i in Tourism.LINE_MAX: pips.append(panel(GOLD2 if i < l else Color("#dcc193"), 3, 5, 3, []))
-	return panel(SAND, 14, 11, 6, [row(9, [icon("ticket", 28), middle(column(2, [label(Game.t("Waiting line"), 16, INK, HEAD), row(3, pips), w.line_l])), middle(right, false)])])
+	var name := _flow(8, [label(Game.t("Waiting line"), 16, INK, HEAD), middle(row(3, pips), false)])
+	var numbers := _flow(10, [_step("clock", "ticket", l), _step("person", "room", l)])
+	return panel(SAND, 14, 11, 6, [row(9, [icon("ticket", 28), middle(column(3, [name, numbers])), middle(right, false)])])
+
+## A picture, the number now, and an arrow to the next one while there is a next one.
+func _step(pic: String, n: String, level: int) -> Control:
+	w[n] = label("", 15, INK, HEAD)
+	var kids: Array = [dark(icon(pic, 16)), w[n]]
+	if level < Tourism.LINE_MAX:
+		var arrow := Control.new()      # drawn, for the fonts have no arrow
+		arrow.custom_minimum_size = Vector2(7, 10)
+		arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		arrow.draw.connect(func(): arrow.draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(7, 5), Vector2(0, 10)]), SOFT))
+		w[n + "_next"] = label("", 15, GREEN, HEAD)
+		kids += [middle(arrow, false), w[n + "_next"]]
+	return row(3, kids)
+
+## A row that goes on below where a phone is too narrow for it.
+func _flow(gap: int, kids: Array) -> Container:
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", gap)
+	f.add_theme_constant_override("v_separation", 1)
+	return fill(f, kids)
 
 ## The second desk, once the line is long enough for it.
 func _desk() -> Control:
 	var has := Economy.has_desk(ui.land)
 	var ready := Game.tourism.line_level(ui.land) >= Economy.DESK_FROM
-	var right: Control = label(Game.t("Open"), 16, Color("#35a05a"), HEAD) if has else price_button("desk_c", Economy.desk_cost(ui.land), func(): Economy.second_desk(ui.land)) if ready else icon("lock", 26)
+	var right: Control = label(Game.t("Open"), 16, GREEN, HEAD) if has else price_button("desk_c", Economy.desk_cost(ui.land), func(): Economy.second_desk(ui.land)) if ready else icon("lock", 26)
 	return _extra("ticket", "Second ticket desk", Game.t("Serves two at a time.") if has or ready else Game.t("From level %d of the waiting line on.") % Economy.DESK_FROM, right)
 
 ## The fast lane, paid with hearts.
 func _fast() -> Control:
-	var right: Control = label(Game.t("Open"), 16, Color("#35a05a"), HEAD)
+	var right: Control = label(Game.t("Open"), 16, GREEN, HEAD)
 	if not Economy.has_fast(ui.land):
 		right = press(row(5, [icon("heart", 24), label(str(Economy.fast_cost()), 16, BROWN, HEAD)]), 42, GOLD, GOLD2, func(): Economy.fast_lane(ui.land), 13, 10)
 		right.custom_minimum_size.x = 104
@@ -172,15 +203,20 @@ func refresh() -> void:
 	w.per.text = Texts.fmt(T.price(ui.land) * T.spend(ui.land))
 	w.tour.text = str(T.visitors_per_minute(ui.land)) if Economy.is_fountain(ui.land) else "%ss" % str(Economy.tour_time(ui.land)).trim_suffix(".0")
 	w.ps.text = Texts.fmt(T.site_rate(ui.land))
+	w.visit.text = "%ds" % roundi(T.avg_visit(ui.land))
+	if w.has("let_in"): w.let_in.text = str(T.let_in_per_minute(ui.land) if Economy.has_queue(ui.land) else T.visitors_per_minute(ui.land))
 	var inside: int = main.people.shown(ui.land)
 	if Economy.has_queue(ui.land): w.crowd_l.text = Game.t("%d/%d inside · %d waiting") % [inside, T.cap_of(ui.land), main.people.waiting(ui.land)]
 	else: w.crowd_l.text = Game.t("%d/%d visitors") % [inside, T.cap_of(ui.land)]
 	var on := Game.is_open(ui.land)
 	w.oh.text = Game.t("always open") if not s.has("hours") else Game.t("open until %s") % Texts.clock_text(s.hours[1]) if on else Game.t("opens at %s") % Texts.clock_text(s.hours[0])
 	w.oh_icon.texture = load("res://icons/%s.svg" % ("sun" if on else "moon"))
-	if w.has("line_l"):
+	if w.has("ticket"):
 		var l := T.line_level(ui.land)
-		var now := "%.1f" % T.ticket_time(ui.land)
-		w.line_l.text = Game.t("Ticket %s s, room for %d") % [now, T.max_queue(ui.land)] if l >= Tourism.LINE_MAX else Game.t("Ticket %s → %s s\nRoom %d → %d") % [now, "%.1f" % T.ticket_time(ui.land, l + 1), T.max_queue(ui.land), T.max_queue(ui.land, l + 1)]
+		w.ticket.text = "%.1f" % T.ticket_time(ui.land) + ("" if w.has("ticket_next") else "s")
+		w.room.text = str(T.max_queue(ui.land))
+		if w.has("ticket_next"):
+			w.ticket_next.text = "%.1fs" % T.ticket_time(ui.land, l + 1)
+			w.room_next.text = str(T.max_queue(ui.land, l + 1))
 	if w.has("fast"): w.fast.disabled = Happiness.hearts() < Economy.fast_cost()
 	if w.has("hire"): w.hire.disabled = Game.coins < s.guide

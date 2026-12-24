@@ -670,7 +670,7 @@ func _process(real: float) -> void:
 		v.node.scale = Vector3(w.x, w.y, w.x)
 		v.mat.set_shader_parameter("squash", Vector4(w.x, w.y, 0, 0))
 	people.facing = camera.eye.global_basis
-	people.solid = 0.0 if globe.on else 1 - smoothstep(ui.FADE.x, ui.FADE.y, camera.now.dist)
+	people.solid = 0.0 if globe.on else 1 - smoothstep(ui.FADE_SMALL.x, ui.FADE_SMALL.y, camera.now.dist)
 	people.update(clock, dt)
 	signals.update(dt)
 	buses.update(dt)

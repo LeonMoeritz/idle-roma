@@ -42,6 +42,15 @@ static func rise(x: float, z: float) -> float:
 static func up(p: Vector3) -> Vector3: return Vector3(p.x, p.y + rise(p.x, p.z), p.z) if on else p
 static func lift(t: Transform3D) -> Transform3D: return Transform3D(t.basis, up(t.origin))
 
+## A vehicle: both axles stand on the road, so many metres in front of its middle and behind it, and it tilts with the slope.
+## For cars in a MultiMesh lowpoly.gdshaderinc does the same (WHEELS).
+static func ride(t: Transform3D, axle := 0.75) -> Transform3D:
+	if not on: return t
+	var f := Vector3(t.basis.z.x, 0, t.basis.z.z).normalized() * axle
+	var fore := rise(t.origin.x + f.x, t.origin.z + f.z)
+	var aft := rise(t.origin.x - f.x, t.origin.z - f.z)
+	return Transform3D(Basis(f.cross(Vector3.UP).normalized(), -atan2(aft - fore, axle * 2)) * t.basis, t.origin + Vector3(0, (fore + aft) / 2, 0))
+
 ## The height of the wider surroundings: does not jerk when the camera travels
 static func around(x: float, z: float) -> float:
 	if not on: return 0.0
