@@ -12,7 +12,8 @@ const STAND := Vector2(-31, 10.6)
 class Place:
 	var id := ""
 	var d: Dictionary
-	var node := Node3D.new()        # stands in the middle of the plot, so it can grow out of the ground
+	var node := Node3D.new()        # stands in the middle of the plot
+	var mat := ShaderMaterial.new() # its own, so it can grow out of the ground
 	var body := MeshInstance3D.new()
 	var look := -2
 	var pop := 1.0
@@ -41,7 +42,7 @@ class Train:
 	var t := 0.0
 
 var main: Main
-var mat: Material
+var mat: ShaderMaterial
 var places := {}
 var trains: Array[Train] = []
 var planes: Array[MeshInstance3D] = []
@@ -53,13 +54,14 @@ var line := {}                     # the line through the town, empty in cities 
 var runs: Array[Through] = []
 var crossing := {}                 # where the tracks of a terminus cross the ring avenue: "from" and "to" metres behind the station, "gates"
 var barriers: Array[Barrier] = []
+var growing := false               # one of the buildings, right now
 var closed := {}                   # crossing -> a train is near
 
 const PACE := 12.0
 const BRAKE := 2.4
 const LONG := 15.4
 
-func setup(material: Material) -> void:
+func setup(material: ShaderMaterial) -> void:
 	mat = material
 	for d in Game.data.get("transit", []):
 		var p := Place.new()
@@ -68,7 +70,8 @@ func setup(material: Material) -> void:
 		p.tr = Transform3D(Basis(Vector3.UP, d.ry), Vector3(d.x, 0, d.z))
 		p.node.position = Vector3(d.cx, Relief.rise(d.x, d.z), d.cz)
 		p.body.position = -Vector3(d.cx, 0, d.cz)
-		p.body.material_override = mat
+		p.mat.shader = mat.shader
+		p.body.material_override = p.mat
 		Plate.still(p.body)
 		p.node.add_child(p.body)
 		add_child(p.node)
@@ -132,14 +135,14 @@ func place_at(from: Vector3, dir: Vector3) -> String:
 	return ""
 
 func update(dt: float) -> void:
+	growing = false
 	for id in places:
 		var p: Place = places[id]
 		if p.pop < 1:
-			main.sunlight.stale = true
+			growing = true
 			p.pop = minf(1, p.pop + dt * 2.2)
-			var u := maxf(0, p.pop)
-			var w := sin(u * PI * 3) * (1 - u) * 0.12
-			p.node.scale = Vector3(1 - w * 0.5, (1 + w) * (0.05 + (p.pop + 0.6) / 0.6 * 0.95 if p.pop < 0 else 1.0), 1 - w * 0.5)
+			var w := Main.wobble(p.pop)
+			p.mat.set_shader_parameter("squash", Vector4(w.x, w.y, p.d.cx, p.d.cz))
 		if p.d.has("line"): _run_line(p, dt)
 		elif p.d.kind == "train": _run_trains(p, dt)
 		elif p.d.kind == "plane": _fly(p, dt)

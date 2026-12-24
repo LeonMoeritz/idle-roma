@@ -21,6 +21,7 @@ global uniform vec3 g_season;                    // how much of winter (snow), a
 uniform vec4 flood = vec4(0.0, 0.0, 0.0, 1.0);   // floodlight colour, and how high it reaches
 uniform float shade = 1.0;                        // 0 = shadows of others do not fall on it
 uniform float shine = 0.0;                        // a band of gold runs over it: the famous guest
+uniform vec4 squash = vec4(1.0, 1.0, 0.0, 0.0);   // a building that wobbles (Main.wobble): how wide, how high, and around which point of the model. Its light and its shadow stay those of the building at rest
 #include "res://shaders/ground.gdshaderinc"
 #include "res://shaders/rise.gdshaderinc"
 varying vec3 at;
@@ -542,6 +543,7 @@ void vertex() {
 #endif
 #else
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	VERTEX = vec3(squash.z, 0.0, squash.w) + (VERTEX - vec3(squash.z, 0.0, squash.w)) * squash.xyx;
 #endif
 	// up the hills with it: people stand straight, cars lean with the road
 	over_ground = at.y - rise(at.xz);
