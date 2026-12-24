@@ -18,7 +18,7 @@ CHECK = """<script>
 			if (/^[0-9a-z]+$/.test(now) && now !== mine && new URLSearchParams(location.search).get('v') !== now) location.replace(location.pathname + '?v=' + now);
 		}).catch(() => {}).finally(() => { busy = false; });
 	}
-	window.idleWorldCheck = check;
+	window.touristTycoonCheck = check;
 	check();
 	document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 	window.addEventListener('pageshow', (e) => { if (e.persisted) check(); });
@@ -119,13 +119,13 @@ assert len(re.findall(r'"index\.pck":\d+', s)) == 1
 s = re.sub(r'"index\.pck":\d+', ','.join(f'"{n}":{size}' for n, size in [(pack, os.path.getsize(main)), *cities.values()]), s)
 swap('"executable":"index"', f'"executable":"index","mainPack":"{pack}"')
 swap('<script src="index.js">', f'<script src="index.js?v={version}">')
-swap('</head>', f'<script>window.idleWorldPacks = {json.dumps(cities)};</script>\n' + CHECK.replace('VERSION', version) + QUIET + '</head>')
+swap('</head>', f'<script>window.touristTycoonPacks = {json.dumps(cities)};</script>\n' + CHECK.replace('VERSION', version) + QUIET + '</head>')
 code = os.path.join(folder, 'index.js'); js = open(code, encoding='utf-8').read()
 assert js.count(SWAP) == 1, 'a new version of Godot? look for renderViaOffscreenBackBuffer in index.js'
 open(code, 'w', encoding='utf-8', newline='').write(js.replace(SWAP, 'contextAttributes.renderViaOffscreenBackBuffer=false;'))
 os.rename(main, os.path.join(folder, pack))
 open(page, 'w', encoding='utf-8', newline='').write(s)
 home = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-for a, b in [('fonts/LilitaOne-Regular.ttf', 'title.ttf'), ('icons/rome_colosseum_5.png', 'title.png')]: shutil.copyfile(os.path.join(home, a), os.path.join(folder, b))
+for a, b in [('fonts/LilitaOne-Regular.ttf', 'title.ttf'), ('textures/title.webp', 'title.webp')]: shutil.copyfile(os.path.join(home, a), os.path.join(folder, b))
 open(os.path.join(folder, 'version.txt'), 'w').write(version)
 print('version', version)

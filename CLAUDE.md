@@ -1,4 +1,4 @@
-# Idle World
+# Tourist Tycoon
 
 Godot 4.8 game. How to work together: CONTRIBUTING.md. How the world is made and what not to touch: PORTING.md (read the part about what you change).
 
