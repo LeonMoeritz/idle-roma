@@ -148,11 +148,11 @@ static func press(content: Control, height: int, color: Color, edge: Color, acti
 static func choice(list: Array, on: String, pick: Callable, height := 36) -> Control:
 	var r := row(4, [])
 	for q in list:
-		var l := label(q[1], 14, RED2 if q[0] == on else INK)
+		var l := label(q[1], 14 if list.size() < 4 else 13, RED2 if q[0] == on else INK)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var c := Color.WHITE if q[0] == on else Color("#ecd5aa")
 		var b := press(wide(l), height, c, c, pick.bind(q[0]), 10, 2)
-		b.size_flags_stretch_ratio = 1
+		b.size_flags_stretch_ratio = 1.0 if list.size() < 4 else 3.0 + q[1].length()      # four have no room to spare on a phone
 		r.add_child(wide(b))
 	return panel(Color("#ecd5aa"), 14, 4, 4, [r])
 

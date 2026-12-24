@@ -419,7 +419,7 @@ func layout() -> void:
 	bar.reset_size()
 	if desk: bar.position = Vector2(a.position.x + 10, maxf(under + 50, (s.y - bar.size.y) / 2))
 	else: bar.position = Vector2((room - bar.size.x) / 2, s.y - low - bar.size.y)
-	for m in dock: dock[m].badge.position = Vector2(dock[m].button.custom_minimum_size.x / 2 + 14, -4)
+	for m in dock: dock[m].badge.position = Vector2(minf(dock[m].button.custom_minimum_size.x / 2 + 14, dock[m].button.custom_minimum_size.x - 23), -4)
 	board_new = 2
 	if not sheet: return
 	var wdt := minf(460, s.x - 20) if narrow else 410.0
