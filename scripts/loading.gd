@@ -1,6 +1,6 @@
 class_name Loading extends CanvasLayer
 ## The loading screen: when the game starts, on the way to another city and when starting over.
-## On the way to a city it is a flight through the clouds (skies.gd), else a small world with the sights of all cities (textures/title.webp, made by tools/title_art.gd).
+## On the way to a city it is a flight through the clouds (skies.gd), else a valley with sights of all cities (textures/title.webp, made by tools/title_art.gd).
 ## It belongs to Game, not to the scene, so it stays up while the scene is built again. main.gd reports how far it is.
 ## The page of the web version (web/shell.html) looks the same, so download and start feel like one.
 
