@@ -1157,6 +1157,7 @@ void fragment() {
 #endif
 		vec3 w = water_face(at.xz / 0.75, g_time);
 		float seen = 1.0 - smoothstep(0.12, 0.5, length(dFdx(VERTEX)) / 0.75), tip = dot(w.xy, vec2(-0.42, 0.55)) * seen;   // from afar the faces would only flicker
+		c = mix(c, g_river_light * 1.25, 0.55);      // the water of one town: ponds, moats and basins take after its river
 		c = tip > 0.0 ? mix(c, vec3(0.62, 0.86, 0.95), tip * 0.3) : c * (1.0 + 0.36 * tip);
 		gleam = smoothstep(0.95, 1.15, tip) * step(0.45, w.z);
 		wn = normalize(vec3(-0.12 * w.x * seen, 1.0, -0.12 * w.y * seen));

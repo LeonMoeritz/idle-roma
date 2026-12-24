@@ -10,7 +10,7 @@ from shapely.geometry import LineString, Point, Polygon
 
 DEEP, LONG, SLANT = 1.36, 2.5, 0.8          # how deep a bay is, how long a place for one car, how the kerb comes back at its ends
 BACK = 1.2                                  # so much stays for people behind it
-CORNER, MOST = 7.8, 84                      # metres to a junction (its crossing and the line to stop at lie before that), places in a town
+CORNER, MOST = 10.4, 84                     # metres to the middle of a junction: its crossings lie about 7 m from it, and nobody may park in the 5 m beside them (StVO § 12); places in a town
 
 def runs(line, d0, d1, a, b, side, step=0.4):
     """The strip beside a street from d0 to d1 metres along it, a to b metres away from its middle"""

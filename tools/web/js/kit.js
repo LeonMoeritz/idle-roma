@@ -71,6 +71,13 @@ function cached(key, make) {
   return geoCache.get(key);
 }
 
+/* roofs of the sights: 7 = tiles, 8 = sheets of zinc (PANE in houses.js), and their colours; true: the flat top of a mansard */
+const ROOFS_OF = {
+  rome: [[7, '#cd6a44'], [7, '#d96b3b'], [7, '#c95d35'], [7, '#b8512b']],
+  kyoto: [[7, '#4d566a'], [7, '#5d6a80'], [7, '#465166'], [7, '#4b6f86'], [7, '#4a6b86'], [7, '#3f6f7a'], [7, '#4f6f8f'], [7, '#62718a'], [7, '#566379'], [7, '#4a5163'], [7, '#c98a24'], [7, '#7a6350'], [7, C.gold]],
+  paris: [[8, '#7f92ab'], [8, '#647891']],
+  gastein: [[7, '#6f5a4c'], [7, '#5d5049'], [7, '#6d5e55'], [7, '#7d6c5c'], [7, '#5a4436'], [7, '#74675e'], [7, '#7a5548'], [7, '#7a4a40'], [7, '#a8352f'], [7, '#b3473a'], [8, '#5f6b80'], [8, '#4a4f5c'], [8, '#4e5462'], [8, '#4f6b58'], [8, '#76829a', true], [8, '#666b75', true]],
+};
 class Kit {
   constructor(seed = 1) {
     this.pos = []; this.col = []; this.fx = []; this.parts = []; this.tags = []; this.homes = []; this.stands = [];
@@ -343,7 +350,7 @@ class Kit {
     return this.at(x, y, z, o.ry || 0, (k) => {
       const up = o.up == null ? 0.32 : o.up, W = w / 2, D = d / 2, rx = o.ridge == null ? Math.max(0, W - D * 0.9) : o.ridge, trim = o.trim || '#4d5566', cl = (v) => Math.max(-rx, Math.min(rx, v));
       const A = [[-W, up, -D], [0, 0, -D], [W, up, -D], [W, 0, 0], [W, up, D], [0, 0, D], [-W, up, D], [-W, 0, 0]], B = A.map(([a, , c], i) => [(a + cl(a)) / 2, h * 0.36 + (i % 2 ? 0 : up * 0.3), c * 0.5]), T = A.map(([a]) => [cl(a), h, 0]);
-      k.box(0, -0.1, 0, w * 0.88, 0.2, d * 0.88, o.under || '#8a3b2c');
+      k.box(0, -0.1, 0, w * 0.88, 0.1, d * 0.88, o.under || '#8a3b2c');
       for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; k.quad(A[i], A[j], B[j], B[i], color); k.quad(B[i], B[j], T[j], T[i], color); k.beam(A[i], A[j], 0.1, trim); if (i % 2 === 0) { k.beam(A[i], B[i], 0.13, trim); k.beam(B[i], T[i], 0.13, trim); } }
       if (rx) { k.box(0, h - 0.05, 0, rx * 2 + 0.3, 0.24, 0.26, trim); for (const e of [-1, 1]) k.box(e * (rx + 0.1), h, 0, 0.18, 0.45, 0.2, o.tip || trim, { rz: e * -0.3 }); }
     });
@@ -434,26 +441,31 @@ class Kit {
     }
   }
 
-  /* Rome: what slopes and has the colour of burnt clay is a roof of tiles, on temples, stations and sights as on the houses (roofOf() in houses.js). */
-  tiled() {
-    const P = this.pos, K = this.col, T = this.tags, at = (v) => { const q = Math.round(v * 50); return [Math.min(511, Math.abs(q)), q > 0 ? 1 : 0]; };
+  /* What slopes and has the colour of a roof is one with tiles or sheets of zinc, on temples, stations and sights as on the houses (roofOf() in houses.js). */
+  roofed(city) {
+    const P = this.pos, K = this.col, T = this.tags, at = (v) => { const q = Math.round(v * 50); return [Math.min(511, Math.abs(q)), q > 0 ? 1 : 0]; }, pure = (r, g, b) => { const q = [r, g, b].map((v) => Math.pow(v, 1 / 2.2)), m = Math.max(...q) || 1; return [...q.map((v) => v / m), m]; };
+    const list = ROOFS_OF[city].map(([kind, hex, level]) => { const c = new THREE.Color(hex); return [kind, ...pure(c.r, c.g, c.b), !!level]; });
     for (let p = 0; p < this.parts.length; p++) {
-      const from = this.parts[p], to = p + 1 < this.parts.length ? this.parts[p + 1] : P.length / 9, planes = [];
+      const from = this.parts[p], to = p + 1 < this.parts.length ? this.parts[p + 1] : P.length / 9, planes = [], [r, g, b, m] = pure(K[from * 9], K[from * 9 + 1], K[from * 9 + 2]);
+      const as = list.find((q) => Math.abs(q[1] - r) < 0.03 && Math.abs(q[2] - g) < 0.03 && Math.abs(q[3] - b) < 0.03 && Math.abs(q[4] / m - 1) < 0.12); if (!as) continue;
       for (let t = from; t < to; t++) {
-        const i = t * 9, [r, g, b] = [K[i], K[i + 1], K[i + 2]].map((q) => Math.pow(q, 1 / 2.2)), hue = 60 * (g - b) / (r - b || 1); if (T[t * 3] || r < 0.55 || (r - b) / r < 0.52 || hue < 12 || hue > 24 || this.fx[t * 6] || this.fx[t * 6 + 1]) continue;
+        const i = t * 9; if (T[t * 3] || this.fx[t * 6] || this.fx[t * 6 + 1]) continue;
         const u = [P[i + 3] - P[i], P[i + 4] - P[i + 1], P[i + 5] - P[i + 2]], v = [P[i + 6] - P[i], P[i + 7] - P[i + 1], P[i + 8] - P[i + 2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n); if (l < 0.4) continue;
-        const s = n[1] < 0 ? -1 / l : 1 / l, N = n.map((q) => q * s); if (N[1] < 0.45 || N[1] > 0.985) continue;
-        const d = N[0] * P[i] + N[1] * P[i + 1] + N[2] * P[i + 2]; let f = planes.find((q) => Math.abs(q.d - d) < 0.01 && q.N[0] * N[0] + q.N[1] * N[1] + q.N[2] * N[2] > 0.999); if (!f) planes.push(f = { d, N, t: [] }); f.t.push(t);
+        const s = n[1] < 0 ? -1 / l : 1 / l, N = n.map((q) => q * s); if (as[5] ? N[1] < 0.997 || P[i + 1] < 3 || l < 3 : N[1] < 0.3 || N[1] > 0.997) continue;
+        const d = N[0] * P[i] + N[1] * P[i + 1] + N[2] * P[i + 2]; let f = planes.find((q) => Math.abs(q.d - d) < 0.01 && q.N[0] * N[0] + q.N[1] * N[1] + q.N[2] * N[2] > 0.999); if (!f) planes.push(f = { d, N, E: u, t: [] }); f.t.push(t);
       }
-      for (const { N, t } of planes) {
-        const h = Math.hypot(N[0], N[2]), R = [N[2] / h, 0, -N[0] / h], U = [-N[0] * N[1] / h, h, -N[2] * N[1] / h]; let lo = null, mid = 0, n = 0;
+      for (const { N, E, t } of planes) {      // R along the eaves, U up the slope; counted from the middle of the eaves
+        const h = Math.hypot(N[0], N[2]), e = Math.hypot(E[0], E[2]), R = as[5] ? [E[0] / e, 0, E[2] / e] : [N[2] / h, 0, -N[0] / h], U = as[5] ? [-R[2], 0, R[0]] : [-N[0] * N[1] / h, h, -N[2] * N[1] / h]; let lo = null, mid = 0, n = 0;
         for (const q of t) for (let i = q * 9; i < q * 9 + 9; i += 3) { if (!lo || P[i + 1] < lo[1]) lo = [P[i], P[i + 1], P[i + 2]]; mid += R[0] * P[i] + R[2] * P[i + 2]; n++; } const x0 = mid / n, y0 = U[0] * lo[0] + U[1] * lo[1] + U[2] * lo[2];
-        for (const q of t) for (let c = 0; c < 3; c++) { const i = q * 9 + c * 3, [a, right] = at(R[0] * P[i] + R[2] * P[i + 2] - x0), [b, up] = at(U[0] * P[i] + U[1] * P[i + 1] + U[2] * P[i + 2] - y0); T[q * 3 + c] = 7 * 1048576 + a * 2048 + b * 4 + right * 2 + up; }
+        const across = (i) => R[0] * P[i] + R[2] * P[i + 2] - x0, above = (i) => U[0] * P[i] + U[1] * P[i + 1] + U[2] * P[i + 2] - y0, wide = t.some((q) => [0, 3, 6].some((c) => Math.abs(across(q * 9 + c)) > 10 || above(q * 9 + c) > 10));
+        for (const q of t) for (let c = 0; c < 3; c++) {      // a tag reaches 10 m: on a bigger roof each triangle counts from a joint near its own middle
+          const i = q * 9 + c * 3, e = q * 9, dx = wide ? Math.round((across(e) + across(e + 3) + across(e + 6)) / 3 / 5.2) * 5.2 : 0, dy = wide ? Math.round((above(e) + above(e + 3) + above(e + 6)) / 3 / 5.72) * 5.72 : 0, [a, right] = at(across(i) - dx), [b, up] = at(above(i) - dy); T[q * 3 + c] = as[0] * 1048576 + a * 2048 + b * 4 + right * 2 + up;
+        }
       }
     }
   }
   geometry() {
-    this.settle(); if (typeof CITY !== 'undefined' && CITY && CITY.id === 'rome') this.tiled(); const g = new THREE.BufferGeometry(); g.userData.homes = this.homes; g.userData.stands = this.stands;
+    this.settle(); if (typeof CITY !== 'undefined' && CITY && ROOFS_OF[CITY.id]) this.roofed(CITY.id); const g = new THREE.BufferGeometry(); g.userData.homes = this.homes; g.userData.stands = this.stands;
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     g.setAttribute('aFx', new THREE.Float32BufferAttribute(this.fx, 2)); g.setAttribute('aTag', new THREE.Float32BufferAttribute(this.tags, 1));
