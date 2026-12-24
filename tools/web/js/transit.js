@@ -90,7 +90,7 @@ function buildScaffold(k, x) { for (const a of [-3, 0, 3]) for (const z of [-1, 
 function buildTermini(k, s) {
   const L = trLook(), G = L.ground;
   k.ao = false;
-  if (G) trGround(k, [[-8, G.back], [8, G.back], [8, 0.7], [-8, 0.7]], 0.098, G.gravel, 1.7, 71, false, 0.03);
+  if (G) trGround(k, [[-8, G.back], [8, G.back], [8, 0.7], [-8, 0.7]], 0.101, G.gravel, 1.7, 71, false, 0.03);
   if (s < 0) {
     if (G) {      // trodden earth that peters out between the stones
       trGround(k, trBlob(0, 4.4, 12.2, 4.9, 22, 41, 0.12, { maxZ: 9.3 }), 0.054, G.earth[0], 1.6, 72, true); trGround(k, trBlob(-0.6, 4.2, 8.6, 3.2, 18, 42, 0.16), 0.07, G.earth[1], 1.5, 73, true);
@@ -111,7 +111,7 @@ function buildTermini(k, s) {
   const H = 3 + Math.min(3, s) * 0.55 + (s > 3 ? 0.6 : 0), W = 15 + Math.min(4, s) * 2.2, gold = s >= 5, metal = gold ? C.gold : TR.steel;
   const long = 14 + s;
   if (G) { const o = [[-G.side, G.back], [-G.side, 0.8], [-G.wide, 1.6]].concat(G.front.slice().reverse(), [[G.wide, 1.6], [G.side, 0.8], [G.side, G.back]]);
-    trGround(k, o, 0.082, G.pave, 2.1, 74, true, 0.045);
+    trGround(k, o, 0.086, G.pave, 2.1, 74, true, 0.045);
   } else {
   /* Shaped travertine forecourt hugging the head house and meeting the street sidewalk cleanly. */
   const pW = W + 3.6;

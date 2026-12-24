@@ -27,6 +27,7 @@ class Through:
 	var dir := 1.0                  # 1 = towards +z
 	var t := 0.0                    # seconds since it set off inside the mountain; below zero = still waiting
 	var dwell := 0.0                # how long it stands at the platform, 0 = runs through
+	var trip: Tourism.Trip          # those who get off here
 
 class Barrier:
 	var arm: MeshInstance3D
@@ -40,6 +41,7 @@ class Train:
 	var x := 0.0
 	var state := "gone"             # gone, in, wait, out
 	var t := 0.0
+	var trip: Tourism.Trip          # those who get off here
 
 var main: Main
 var mat: ShaderMaterial
@@ -48,6 +50,8 @@ var trains: Array[Train] = []
 var planes: Array[MeshInstance3D] = []
 var plane: MeshInstance3D
 var phase := 0
+var trip: Tourism.Trip             # those who get off the plane
+var stairs: MeshInstance3D         # at its door while it stands there
 var clock := 0.0
 var rest := 4.0
 var line := {}                     # the line through the town, empty in cities with a terminus
@@ -92,7 +96,71 @@ func setup(material: ShaderMaterial) -> void:
 			_lay_crossing()
 		elif d.kind == "plane":
 			for i in 3: planes.append(_part("plane%d" % i))
+	for id in places: if places[id].d.kind in ["train", "plane"]: main.people.carriers.append(places[id].d.kind)
 	refresh()
+
+# ---- the tourists on board ----
+const FLOOR := 0.69                # as high as a platform
+
+## The ways from the doors of a train over the platform beside it into the building, in the frame of the station; x and z = the middle of the train,
+## at = where along it the doors are, over = how far to the side the platform is walked on, wall = where the building begins.
+func _off_train(p: Place, doors: Array[Vector3], over: Vector3, wall: Vector3) -> Array[PackedVector4Array]:
+	var out: Array[PackedVector4Array] = []
+	for at in doors:
+		var beside := Vector3(at.x if over.x == INF else over.x, FLOOR, at.z if over.z == INF else over.z)
+		var last := Vector3(beside.x if over.x != INF else wall.x, FLOOR, beside.z if over.z != INF else wall.z)
+		out.append(_ways(p, [at, beside, last, wall]))
+	return out
+
+## The last point is behind the wall: from there on they are indoors, until they come out of the front door (scripts/doors.gd).
+func _ways(p: Place, pts: Array) -> PackedVector4Array:
+	var out := PackedVector4Array()
+	for i in pts.size():
+		var v: Vector3 = p.tr * (pts[i] as Vector3)
+		out.append(Vector4(v.x, pts[i].y, v.z, 1.0 if i == pts.size() - 1 else 0.0))
+	return out
+
+func _busy(q: Tourism.Trip) -> bool: return q != null and main.people.alighting(q)
+
+## Three doors in each train, one in the middle of every car
+func _arrive_terminus(p: Place, q: Train, i: int) -> void:
+	var side := (1.0 if randf() < 0.5 else -1.0) if q.x == 0 else -signf(q.x)
+	var doors: Array[Vector3] = []
+	for k in 3: doors.append(Vector3(q.x + side * 0.7, FLOOR, STOP - 2.4 - 5.1 * k))
+	var beside := q.x + side * 1.75
+	q.trip = Game.tourism.arrive("train", "train%d" % i, _off_train(p, doors, Vector3(beside, 0, INF), Vector3(beside, FLOOR, 0.8)))
+
+## The line through the town: the platform lies between the track and the house
+func _arrive_line(p: Place, q: Through) -> void:
+	var track: float = (p.tr.affine_inverse() * Vector3(q.x, 0, line.stop)).z
+	var doors: Array[Vector3] = []
+	for k in [-1, 0, 1]: doors.append(Vector3(k * 5.1, FLOOR, track + 1.45))
+	q.trip = Game.tourism.arrive("train", "train", _off_train(p, doors, Vector3(INF, 0, track + 2.6), Vector3(Doors._middle(p.d, p.look), FLOOR, 6.3)))
+
+## Down the stairs, across the apron and in at the back of the terminal; it grows with its stars (W in buildAirport(), tools/web/js/transit.js)
+const TERMINAL := [12, 17, 22, 27, 32, 35]
+const HATCH := Vector3(0.65, 1.0, -1.9)       # the door of the plane, seen from its stand
+func _arrive_plane(p: Place) -> void:
+	var door := Vector3(STAND.x, 0, STAND.y) + HATCH
+	var into := Vector3(-TERMINAL[clampi(p.look, 1, 6) - 1] / 2.0 + 2.0, 0.17, 3.6)
+	var ways: Array[PackedVector4Array] = [_ways(p, [door, door + Vector3(1.7, 0.17 - HATCH.y, 0), Vector3(into.x - 2.5, 0.17, 5.6), Vector3(into.x, 0.17, 5.4), into])]
+	trip = Game.tourism.arrive("plane", "plane", ways)
+	if not stairs: _make_stairs()
+	stairs.transform = p.tr * Transform3D(Basis(), door)
+
+func _make_stairs() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 5: main.people._block(st, Vector3(0.1 + i * 0.34, -0.09 - i * 0.17, 0), Vector3(0.36, 0.1, 0.8), Color("#dfe6ec"))
+	for z in [-0.42, 0.42]:
+		for i in 5: main.people._block(st, Vector3(0.1 + i * 0.34, 0.12 - i * 0.17, z), Vector3(0.35, 0.36, 0.05), Color("#f4f7f9") if i % 2 else Color("#e9eef2"))
+	for x in [0.35, 1.2]: main.people._block(st, Vector3(x, -0.5 - x * 0.25, 0), Vector3(0.12, 0.75 - x * 0.45, 0.6), Color("#4a5566"))
+	st.generate_normals()
+	stairs = MeshInstance3D.new()
+	stairs.mesh = st.commit()
+	stairs.material_override = mat
+	Sunlight.moves(stairs)
+	add_child(stairs)
 
 func _part(model: String) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
@@ -219,6 +287,11 @@ func _run_line(p: Place, dt: float) -> void:
 	for i in runs.size():
 		var q := runs[i]
 		if q.t < 0 and q.t + dt >= 0: q.dwell = 6.0 + randf() * 4 if p.look >= 1 else 0.0
+		if q.t >= 0 and q.dwell > 0:
+			var here := _front(q, q.t) == LONG / 2
+			if here and not q.trip: _arrive_line(p, q)
+			elif here and _busy(q.trip): q.dwell += dt
+			elif not here: q.trip = null
 		q.t += dt
 		var s := _front(q, q.t)
 		var end: float = (line.portals[1] - line.stop if q.dir > 0 else line.stop - line.portals[0]) + LONG + 2
@@ -259,6 +332,7 @@ func _run_trains(p: Place, dt: float) -> void:
 	for i in trains.size():
 		var q := trains[i]
 		q.t -= dt
+		if q.t <= 0 and q.state == "wait" and _busy(q.trip): q.t = 0.5       # not before everybody is off
 		if q.t <= 0:
 			match q.state:
 				"gone":
@@ -269,6 +343,7 @@ func _run_trains(p: Place, dt: float) -> void:
 				"in":
 					q.state = "wait"
 					q.t = 7.0 + randf() * 5
+					_arrive_terminus(p, q, i)
 				"wait":
 					q.state = "out"
 					q.t = 9.0
@@ -304,6 +379,7 @@ func _nears(q: Train) -> bool:
 
 # The plane's round: lands, rolls to its stand, waits, turns, rolls back and takes off.
 # [seconds, from, to, nose from, nose to, ease]; nose = angle in the airport's frame, 0 looks along +z
+const PARKED := 4                  # the part of it in which it stands
 const ROUND := [
 	[7.0, Vector3(250, 62, RUNWAY), Vector3(18, 0, RUNWAY), -PI / 2, -PI / 2, "land"],
 	[4.5, Vector3(18, 0, RUNWAY), Vector3(-31, 0, RUNWAY), -PI / 2, -PI / 2, "brake"],
@@ -324,10 +400,12 @@ func _fly(p: Place, dt: float) -> void:
 		plane = planes.pick_random()
 		phase = 0
 		clock = 0
-	clock += dt
+	if phase != PARKED or clock < ROUND[phase][0] - 1.0 or not _busy(trip): clock += dt
 	if clock >= ROUND[phase][0]:
 		clock -= ROUND[phase][0]
 		phase += 1
+		if phase == PARKED: _arrive_plane(p)
+		if stairs: stairs.visible = phase == PARKED
 		if phase == ROUND.size():
 			plane.visible = false
 			plane = null

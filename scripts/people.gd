@@ -382,6 +382,7 @@ func send(t: Tourism.Tourist) -> void:
 		if not p: return          # the streets are full: this one gets there unseen
 		_join(p, t)
 	var fresh := p.state == "new"
+	var trip := Game.tourism.trip if fresh and t.step == 1 else null
 	if p.meets: bands.go_on(p)
 	var to := "g:" + t.gate if t.state == "leave" else "t:" + t.goal
 	var pts := PackedVector4Array()
@@ -393,6 +394,7 @@ func send(t: Tourism.Tourist) -> void:
 	var porch := 0
 	if fresh and t.here.begins_with("g:"):           # they come out of the door
 		pts = Doors.way_out(hubs.get(t.here.substr(2), {}), _hub_look(t.here.substr(2)))
+		if trip and not pts.is_empty(): pts = trip.doors[trip.door(t)] + pts      # off the train or the plane first
 		porch = pts.size()
 	if t.group and t.group.kind == "tour" or not _by_bus(p, t, to, pts):
 		var n := pts.size()
@@ -402,7 +404,7 @@ func send(t: Tourism.Tourist) -> void:
 		go(p, pts, n)
 	p.porch = porch
 	if fresh and not p.path.is_empty(): put_at(p, xyz(p.path[0]))
-	if fresh and bands and t.step == 1: bands.file_out(p, t.here)
+	if fresh and bands and t.step == 1: bands.file_out(p, "%s %d" % [trip.id, trip.door(t)] if trip else t.here)
 
 func _join(p: Person, t: Tourism.Tourist) -> void:
 	p.trip = t
@@ -429,7 +431,7 @@ func meet(t: Tourism.Tourist) -> bool:
 	return t.body != null and bands.meet(t.body, t.here.substr(2))
 
 func _by_bus(p: Person, t: Tourism.Tourist, to: String, pts: PackedVector4Array) -> bool:
-	if not buses.on or (t.group.dice(t.step) if t.group else randf()) < 0.45 or Game.tourism.far(t.here, to) < Tourism.BUS_FROM: return false
+	if not buses.on or (t.group.dice(t.step) if t.group else randf()) < (0.1 if hubs.has(t.here.substr(2)) and t.here != "g:parking" else 0.45) or Game.tourism.far(t.here, to) < Tourism.BUS_FROM: return false
 	var a := buses.near(t.here)
 	var b := buses.near(to)
 	if not a or not b or a == b or not buses._used(a) or not buses._used(b): return false
@@ -449,6 +451,11 @@ func _by_bus(p: Person, t: Tourism.Tourist, to: String, pts: PackedVector4Array)
 	go(p, pts, n)
 	return true
 
+## Is somebody still getting off?
+func alighting(q: Tourism.Trip) -> bool:
+	return q.left > 0 or bands and range(q.doors.size()).any(func(i): return bands.doors.get("%s %d" % [q.id, i], 0.0) > clock)
+
+var carriers: Array[String] = []       # "train", "plane": they bring their tourists themselves (scripts/transit.gd)
 ## Station, airport and car park by the name of their gate.
 var hubs := {}
 func _hub_look(gate: String) -> int: return transit_level.call(hubs[gate].id) if hubs.has(gate) and transit_level.is_valid() else 0
