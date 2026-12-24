@@ -956,7 +956,7 @@ func _pay(t: Tourist, id: String) -> void:
 	_earned += c
 	Economy.take(id, c)
 
-## Something small on the way: a coffee, an ice cream (scripts/life.gd). share = compared with a ticket for the next sight.
+## Something small on the way: from the market, a coin for a musician (scripts/life.gd). share = compared with a ticket for the next sight.
 func treat(t: Tourist, share: float) -> void:
 	var id := t.goal if Game.data.sites.has(t.goal) else t.done[-1] if t.done else ""
 	if id == "": return
