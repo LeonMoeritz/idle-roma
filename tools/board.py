@@ -119,13 +119,16 @@ def hook(event):
 
 
 def wait(secs):
-    """Looks once a minute, with the memory of the hook: nothing is told twice, nothing is lost between two of them"""
-    end = time.time() + secs
+    """Looks once a minute, with the memory of the hook: nothing is told twice, nothing is lost between two of them.
+    That somebody takes a task, or that main moved, is kept until there is something to read"""
+    end = time.time() + secs; kept = []
     while time.time() < end:
         t = subprocess.run([sys.executable, __file__, 'hook', 'wait'], capture_output=True, text=True).stdout.strip()
-        if t: return print(json.loads(t)['hookSpecificOutput']['additionalContext'])
+        if t:
+            head, *new = json.loads(t)['hookSpecificOutput']['additionalContext'].split('\n'); kept += new
+            if any(not re.search(r'I take this\.|^main has|^  changed here', l) for l in new): return print('\n'.join([head] + kept))
         time.sleep(60)
-    print('nothing new on the board')
+    print('\n'.join(['nothing to answer on the board'] + kept))
 
 
 def main(a):
