@@ -67,7 +67,8 @@ func read_args() -> void:
 	if shot.has("poster"):   # poster=trevi: the marketing manager is here (campaign= the level, 3 if left out) and has this sight on the poster; poster=none: hired, no sight chosen yet
 		Game.w.marketing = {"level": int(shot.get("campaign", "3")), "city": Game.city, "since": Game.now()}
 		Marketing.show(shot.poster)
-	if shot.has("staff"): main.ui.staff = shot.staff      # with panel=staff: manager or marketing
+	if shot.has("concierge"): Game.w.concierge = int(shot.concierge)      # concierge=2: hired, at this level; with guests=0.3 there are wishes soon; grant=1: and sees to them, one after the other
+	if shot.has("staff"): main.ui.staff = shot.staff      # with panel=staff: manager, marketing or concierge
 	if shot.has("tab"): main.ui.tab = shot.tab      # which page of Build: projects, transit or policies
 	Game.tourism.begin()      # as many tourists as belong to this hour and these sights
 	for k in main.camera.now:
