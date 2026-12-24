@@ -558,7 +558,8 @@ void vertex() {
 	vec3 hill = ground_at(at.xz);
 #endif
 	at.y += hill.r;
-	VERTEX.y += hill.r / max(MODEL_MATRIX[1].y, 0.01);
+	mat3 stands = mat3(MODEL_MATRIX);        // straight up, whichever way the model is turned: the sails of a mill, the wings of a bird
+	VERTEX += hill.r * vec3(stands[0].y, stands[1].y, stands[2].y) / max(vec3(dot(stands[0], stands[0]), dot(stands[1], stands[1]), dot(stands[2], stands[2])), vec3(1e-6));
 #endif
 #ifndef DEPTH
 	paint = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb)) * tint;

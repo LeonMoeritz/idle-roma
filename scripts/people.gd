@@ -221,6 +221,11 @@ func in_road(x: float, z: float) -> bool:
 		if c < 0 or ok[c] > 0: return false
 	return true
 
+## Off the pavement, be it only by a foot?
+func off_kerb(x: float, z: float) -> bool:
+	var c := cell(x, z)
+	return c >= 0 and ok[c] < 1
+
 func clear(a: Vector2, b: Vector2) -> bool:
 	if cell(a.x, a.y) < 0 or cell(b.x, b.y) < 0: return false
 	var n := maxi(1, ceili(a.distance_to(b) / 0.1))
@@ -683,6 +688,11 @@ func step(p: Person, dt: float) -> bool:
 		return false
 	# At the kerb: wait while the crossing belongs to the cars. Whoever has waited for a moment asks to cross.
 	if low:
+		if crowd and p.asks and not p.on and traffic.taken(p.asks) and not in_road(p.pos.x, p.pos.z) and not off_kerb(p.pos.x, p.pos.z) and crowd.is_swept(p.pos) and crowd.claim(p, p.asks):
+			return false
+		if crowd and p.asks and not p.on and traffic.taken(p.asks) and not in_road(p.pos.x, p.pos.z) and crowd.back(p, p.asks, mv):      # nobody waits with their feet in the gutter, nor where cars cut the corner
+			p.held += dt
+			return false
 		if crowd and p.asks and not p.on and traffic.taken(p.asks) and not crowd.is_swept(p.pos) and not in_road(p.pos.x, p.pos.z):    # found no place, and waits further back
 			p.moving = false
 			p.held += dt

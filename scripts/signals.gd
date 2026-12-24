@@ -152,6 +152,7 @@ const AMBER := 2.0          # yellow
 const CLEAR := 0.8          # red for all: a moment later people have green; with yellow and READY long enough for whoever has just set foot on the crossing
 const READY := 0.5          # red with yellow. People have green already, so that who turns sees them on the road
 const BETWEEN := AMBER + CLEAR + READY
+const MORE := 3.0           # seconds of green more for a street that is jammed
 const LEAST := 5.0          # seconds of green at least
 const WAVE := 5.0           # metres per second: the speed the green waves run at
 
@@ -207,6 +208,8 @@ func _decide(q: Box, dt: float) -> void:
 	# green goes on while cars keep coming, in the time of this stage; when it is the turn of another one, or after a gap, it ends
 	var u := fposmod(clock - q.shift, CYCLE)
 	if used and u >= q.begin[q.at] and u < q.end[q.at]: return
+	# a street that is jammed right back to the junction before it gets a little more, at the cost of the next ones
+	if used and u >= q.end[q.at] and u < q.end[q.at] + MORE and q.t < MORE + 8 and _any(q, q.at, traffic.spills.bind(40.0)): return
 	if used and q.at != 0 and q.t < q.end[q.at] - q.begin[q.at] and not _any(q, 0, traffic.queue.bind(ASK)): return
 	_change(q, next)
 
@@ -337,6 +340,14 @@ func clearing(node: String, from: String) -> bool:
 ## Seconds until yellow turns to red for the cars of this street.
 func yellow_left(node: String, from: String) -> float:
 	return maxf(0, AMBER - spots[node].box.t) if state(node, spots[node].from.get(from, 0)) == 1 else 0.0
+
+## Seconds for which the green light here is sure to last.
+func green_left(node: String) -> float:
+	if not on or not spots.has(node): return INF
+	var q: Box = spots[node].box
+	if q.step != 2: return LEAST if q.step == 3 else 0.0
+	var u := fposmod(clock - q.shift, CYCLE)
+	return maxf(LEAST - q.t, q.end[q.at] - u if u >= q.begin[q.at] else 0.0)
 
 ## Do people have to wait here because the cars of this street have green, or are about to?
 func cars_first(crossing: int) -> bool:

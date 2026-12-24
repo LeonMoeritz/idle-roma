@@ -280,11 +280,13 @@ class Room:
         self.level = np.asarray(im).copy(); road = self.level > 0.115
         self.solid = self.draw(t[(~flat & (lo < 2.0)) | own & (lo < 2.0)]); self.high = self.draw(t[~flat & (hi > 2.0)])
         homes = []                                        # the houses around the town are drawn many times over: known by their places
+        for a in (self.D.get('around') or {}).get('houses', {}).values():
+            for i in range(0, len(a), 7):
+                x_, z_, ry, w, deep = a[i:i + 5]; c, k = math.cos(ry), math.sin(ry); homes.append([(x_ + u * w * c + v * deep * k, z_ - u * w * k + v * deep * c) for u, v in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))])
         for q in self.D['trees']:
             for i in range(0, len(q['at']), 16):
                 a = q['at'][i:i + 16]
-                if q['name'].startswith(('around_house', 'around_far')): homes.append([(a[0] * u + a[8] * v + a[12], a[2] * u + a[10] * v + a[14]) for u, v in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))])
-                elif q['name'].startswith('around'): homes.append([(a[12] + .5 * math.cos(k), a[14] + .5 * math.sin(k)) for k in (0, 2.1, 4.2)])
+                if q['name'].startswith('around'): homes.append([(a[12] + .5 * math.cos(k), a[14] + .5 * math.sin(k)) for k in (0, 2.1, 4.2)])
         for q in homes: self.poly(self.solid, q); self.poly(self.high, q)
         for q in self.P['plots']: self.poly(self.solid, Polygon(q['out']).buffer(.4).exterior.coords)
         off = lambda m_: distance_transform_edt(~m_) * PX; self.off = off

@@ -29,9 +29,10 @@ if step 8 life; then
   cp "data/$c.json" "$raw/before.json"; cp "data/${c}_streets.json" "$raw/before_streets.json"      # so step 9 can run again on its own
 fi
 if step 9 finish; then
-  cp "$raw/before.json" "data/$c.json"; cp "$raw/before_streets.json" "data/${c}_streets.json"
+  cp "$raw/before.json" "data/$c.json"; cp "$raw/before_streets.json" "data/${c}_streets.json"; python3 tools/clear_trees.py "$c"
   cp tools/clean_models.gd models/_c.gd; made+=(_c); OUT="$T/clash" G clash _x -- "$c"; python3 tools/pockets.py "$c" "$T/clash" "$T/gaps.png"
   G build_models _b -- lines; if [ "$c" = gastein ]; then bash tools/relief.sh "$c"; fi
+  OUT="$T/clash" G clash _x -- "$c"; python3 tools/outer.py "$c" "$T/clash" || echo "^ something still stands in a house"
   python3 tools/floor.py "$c"; G tile_models _t -- "$c"
 fi
 echo "== $c is built"

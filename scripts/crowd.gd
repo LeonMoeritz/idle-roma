@@ -149,9 +149,9 @@ func claim(p: People.Person, i: int) -> bool:
 	p.slow = 1
 	return true
 
-## Nobody waits where turning cars pass: a step back from the crossing then. False if they stand well.
+## Nobody waits where turning cars pass, or beside the kerb: a step back from the crossing then. False if they stand well.
 func back(p: People.Person, i: int, mv: float) -> bool:
-	if not is_swept(p.pos): return false
+	if not is_swept(p.pos) and not people.off_kerb(p.pos.x, p.pos.z): return false
 	var at := Vector2(p.pos.x, p.pos.z)
 	var e := ends[i * 2 - 2]
 	if (at - e.mid).dot(e.out) < 0: e = ends[i * 2 - 1]

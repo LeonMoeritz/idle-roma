@@ -14,8 +14,6 @@ const RED := Color("#d8232f")
 const YELLOW := Color("#ffc21a")
 const BLUE := Color("#1f62c4")
 const INK := Color("#22252b")
-const STONE := Color("#dcd8d0")
-const RIB := Color("#f7f5f0")
 
 var arms := {}              # junction -> the two streets of the main road there, by the junction at their other end
 var chains := []            # the main roads: junction after junction
@@ -136,7 +134,8 @@ func lights(are_on: bool) -> void:
 	lit_paint.visible = are_on
 
 ## Where people cross. Without a light: zebra stripes (sign 293) and the blue sign 350 for each direction of the traffic.
-## With one: two broken lines, because there the light says who goes. On both sides a strip of ribbed stones to feel with a stick.
+## With one: two broken lines, because there the light says who goes.
+## Nothing white beyond the kerb: ribbed stones there looked like stripes that run on over the pavement.
 func _crossings(st: Array, ways: Array, poles: Array, ok: Callable) -> void:
 	var over := {}             # crossing -> which ways cars drive over it
 	for w: Traffic.Way in ways:
@@ -151,9 +150,9 @@ func _crossings(st: Array, ways: Array, poles: Array, ok: Callable) -> void:
 		var edge: Array = q.get("kerb", [-q.half, q.half])       # where the carriageway ends on both sides; the stripes stay inside
 		var bars: Array = q.get("bars", [])
 		if not q.has("bars"):
-			var many := int((q.half * 2 - 0.1) / 0.84)
-			for k in many: bars.append([(k - (many - 1) / 2.0) * 0.84, -0.95, 0.95])
-		for b in bars: _stripe(st[3 if q.lit else 2], c + n * b[0] + f * b[1], c + n * b[0] + f * b[2], 0.44, 0.151)
+			var many := int((q.half * 2 - 0.1) / 0.72)
+			for k in many: bars.append([(k - (many - 1) / 2.0) * 0.72, -0.8, 0.8])
+		for b in bars: _stripe(st[3 if q.lit else 2], c + n * b[0] + f * b[1], c + n * b[0] + f * b[2], 0.36, 0.151)
 		if q.lit:
 			var dashes := int((edge[1] - edge[0] - 0.3) / 0.75)
 			for k in dashes:
@@ -161,8 +160,6 @@ func _crossings(st: Array, ways: Array, poles: Array, ok: Callable) -> void:
 				for side in [-0.95, 0.95]: _stripe(st[4], m + f * side - n * 0.22, m + f * side + n * 0.22, 0.12, 0.151)
 		for side in [-1.0, 1.0]:
 			var e: Vector2 = c + n * (edge[1] + 0.45 if side > 0 else edge[0] - 0.45)
-			_stripe(st[2], e - f * 0.95, e + f * 0.95, 0.44, 0.117, STONE)
-			for k in 4: _stripe(st[2], e + n * (k - 1.5) * 0.11 - f * 0.93, e + n * (k - 1.5) * 0.11 + f * 0.93, 0.045, 0.121, RIB)
 			var way: Vector2 = f * side      # traffic that has this side to its right
 			if way.orthogonal().dot(n * side) > 0: way = -way
 			if not over.get(i, []).any(func(d): return d.dot(way) > 0.3): continue

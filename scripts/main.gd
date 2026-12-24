@@ -716,9 +716,15 @@ func _fly() -> void:
 		if i == 0: near = Glide.sees(p)        # one for the whole flock, they keep close together
 		if not near: continue
 		var s: float = 0.8 * maxf(0.001, smoothstep(0.33, 0.56, p.distance_to(camera.eye.position) / camera.now.dist))
-		birds.set_instance_transform(up, Transform3D(Basis(Vector3.UP, -b + (PI if f else 0.0)) * Basis.from_scale(Vector3(s, s * sin(clock * 8 + i * 1.3), s)), p))
+		birds.set_instance_transform(up, Transform3D(Basis(Vector3.UP, -b + (PI if f else 0.0)) * Basis.from_scale(Vector3(s, s * _wings(clock + i * 1.7), s)), p))
 		up += 1
 	birds.visible_instance_count = up
+
+## How high a bird holds its wings: some beats, then it glides for a while. Never exactly level, a model has no thickness then.
+func _wings(t: float) -> float:
+	var beats := smoothstep(-0.3, 0.3, sin(t * 0.9))
+	var y := lerpf(0.4, 0.25 + 0.75 * sin(t * 9.0), beats)
+	return y if absf(y) > 0.05 else 0.05
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]: Game.save()

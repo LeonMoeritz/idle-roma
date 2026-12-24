@@ -7,7 +7,7 @@ to the crossings in data/<city>_streets.json, for scripts/roads.gd."""
 import glob, json, sys
 import numpy as np
 
-STEP, WIDE, HALF = 0.84, 0.44, 0.95          # from stripe to stripe, how wide one is, half as long
+STEP, WIDE, HALF = 0.72, 0.36, 0.8           # from stripe to stripe, how wide one is, half as long: half a metre each, in the scale of people and cars (scripts/glide.gd)
 TAR = (0.1235, 0.1305)                       # height of the carriageway and of the patches on it, see tools/web/js/world.js
 
 def main(city):
@@ -21,7 +21,7 @@ def main(city):
         c, n = np.array([q['x'], q['z']]), np.array([q['dx'], q['dz']]); f = np.array([n[1], -n[0]]); ends = []
         for s in (-1, 1):                    # the narrowest place counts
             far = []
-            for along in (-HALF, 0, HALF):
+            for along in (-0.95, 0, 0.95):
                 on = [d for d in np.arange(0, q['half'] + 1, 0.02) if road(c + f * along + n * s * d)]; d = 0
                 for o in on:
                     if o - d > 0.12: break   # a hairline between two pieces of the street does not end it
