@@ -73,6 +73,7 @@ func frame() -> void:
 	if shot.get("crew", "") == "drive" and shot.n > 2:       # keep up with the vehicle
 		main.camera.aim.x = main.services.node.position.x; main.camera.aim.z = main.services.node.position.z
 		main.camera.now.x = main.camera.aim.x; main.camera.now.z = main.camera.aim.z
+	if shot.has("bare"): main.ui.visible = false      # bare=1: only the city, without menus and labels
 	if shot.n == 2:
 		if shot.has("buy"):   # projects are paid for as in the game
 			Game.coins = 1e12
@@ -184,7 +185,7 @@ func frame() -> void:
 		main.camera.aim.az = shot.who.ry + float(shot.get("turn", "0.4"))
 		for k in main.camera.now: main.camera.now[k] = main.camera.aim[k]
 	if main.flying: return
-	if shot.n == 30: shot.t0 = Time.get_ticks_usec()   # real time: the frame delta stops at 8 physics steps
+	if shot.n == mini(30, int(shot.get("frames", "90")) - 6): shot.t0 = Time.get_ticks_usec()   # real time: the frame delta stops at 8 physics steps
 	if shot.has("storm") and shot.n == 60 and not shot.has("nobolt"):
 		main.weather.lightning.held = true
 		main.weather.strike()

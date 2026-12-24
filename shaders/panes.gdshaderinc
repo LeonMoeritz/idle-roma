@@ -132,9 +132,10 @@ vec3 painted(vec3 c, vec3 wn, vec3 eye, float px, float id, out float glass, out
 		s = mix(0.5, clamp(0.5 + every(p.x, 0.5) * 0.0 + (abs(every(p.x, 0.5)) - 0.125) / px, 0.0, 1.0), seen_by(0.5, px));
 		return mix(c, vec3(0.88, 0.82, 0.7), s) * (1.0 - 0.18 * rule(p.y + h.y - 0.13, 0.012, px));
 	}
-	if (kind == 14) {       // beams in white plaster
-		float n = max(1.0, floor(h.x * 2.0 / 0.9 + 0.5)), w = h.x * 2.0 / n, x = every(p.x + h.x, w), k = abs(fract((p.x + h.x) / w) - 0.5) * w * 2.0;
-		return mix(vec3(0.82, 0.77, 0.66), c, max(max(rule(x, 0.055, px), rule(q.y - h.y + 0.05, 0.055, px)), rule((k / w - (p.y + h.y) / (2.0 * h.y)) * 0.6 * w, 0.04, px)));
+	if (kind == 14) {       // a wall of Kyoto: white plaster between upright posts and level rails, nothing slants
+		float n = max(1.0, floor(h.x * 2.0 / 0.9 + 0.5)), w = h.x * 2.0 / n;
+		float bars = max(max(rule(every(p.x + h.x, w), 0.05, px), rule(q.y - h.y + 0.05, 0.055, px)), rule(p.y - h.y * 0.3, 0.032, px));
+		return mix(vec3(0.82, 0.77, 0.66) * mix(1.0, 0.9, smoothstep(0.35, 0.0, h.y - p.y)), c, bars);      // the eaves shade the top
 	}
 	// ---- the ground (tools/town_ground.py): facets like those of the water, and what years of wheels, feet and rain have left on them ----
 	if ((kind == 21 || kind == 22) && g_floor_box.z > 0.0) {

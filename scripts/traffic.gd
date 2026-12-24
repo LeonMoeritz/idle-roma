@@ -236,6 +236,9 @@ func setup() -> void:
 	for w in ways:
 		if w.node != "" or not signals.spots.has(w.b): continue
 		for k in w.zebras: if signals.arm_of.get(int(k[0])) == [w.b, signals.spots[w.b].from.get(w.a, -1)]: w.halt = k[1] - 1.7
+	for j in Game.data.signals: for a in j.arms: if a.has("line") and lanes.has(a.from + ">" + j.node):      # the light stands where the corner begins, so does the line (tools/posts.py)
+		var w: Way = lanes[a.from + ">" + j.node]
+		w.halt = minf(w.halt, w.length - a.line)
 	roads.find(lanes, deg)
 	var moved := _spread()
 	for w in ways:

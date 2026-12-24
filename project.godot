@@ -123,7 +123,7 @@ g_old={
 }
 g_ways={
 "type": "vec4",
-"value": Vector4(8, 3, 3, 0)
+"value": Vector4(8, 3, 3, 9)
 }
 g_season={
 "type": "vec3",
