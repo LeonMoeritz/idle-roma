@@ -633,8 +633,9 @@ func _below_bar(node: Control) -> bool:
 	node.visible = not w.top.get_rect().intersects(node.get_rect())
 	return node.visible
 
-const FADE := Vector2(118, 138)
-## Zoomed far out, the labels and pop-ups over the city fade away.
+const FADE := Vector2(185, 215)        # the labels: past CameraRig.farthest(), so only a journey through the clouds hides them
+const FADE_SMALL := Vector2(118, 138)  # rising numbers and the rings over the people: only clutter from farther away
+## High above the city the labels fade away, the small pop-ups sooner.
 func update(dt: float) -> void:
 	_sheet_glide(dt)
 	_fade_bars(dt)
@@ -650,14 +651,15 @@ func update(dt: float) -> void:
 	dots = get_window().content_scale_factor
 	if main.camera.moved or tidy: _place_labels()
 	tidy = false
+	var small := 1 - smoothstep(FADE_SMALL.x, FADE_SMALL.y, main.camera.now.dist)
 	for f in floats:
 		f.t += dt
 		if f.t > 1.3:
 			f.node.visible = false
 			continue
 		_put(f.node, f.at + Vector3.UP * f.t * 2.2, Vector2(0.5, 0.5), true)
-		f.node.visible = f.node.visible and labels.modulate.a > 0
-		f.node.modulate.a = (1.3 - f.t) / 0.4 if f.t > 0.9 else 1.0
+		f.node.visible = f.node.visible and labels.modulate.a > 0 and small > 0
+		f.node.modulate.a = ((1.3 - f.t) / 0.4 if f.t > 0.9 else 1.0) * small
 	_talk(dt)
 	world.update()
 	_teach(dt)

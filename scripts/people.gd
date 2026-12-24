@@ -885,7 +885,7 @@ func _turn(p: Person, t: float) -> void:
 ## The pie chart over whoever is being served.
 var pies := MultiMesh.new()
 var facing := Basis()        # of the camera
-var solid := 1.0             # fades away with the labels when the camera is far out
+var solid := 1.0             # the rings fade away when the camera is far out (GameUI.FADE_SMALL)
 func _setup_tickets() -> void:
 	pies.transform_format = MultiMesh.TRANSFORM_3D
 	pies.use_custom_data = true

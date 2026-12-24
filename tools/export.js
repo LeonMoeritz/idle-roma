@@ -98,6 +98,11 @@ async function exportSights(ids) {
     if (ids && !ids.includes(l.id)) continue; D[l.id] = [];
     for (let q = 0; q <= 5; q++) { const st = await exportLook(P, l, q); if (q) { await lightSight(P, l, q, st); await exportPicture(P, l, q); } delete st.glows; D[l.id].push(st); }
   }
+  const t = view.world.parking;      // the car park as well, when asked for: `sights <city> parking`
+  if (t && ids && ids.includes('parking')) {
+    const { blank, pour, halo, cut } = lampLight(P); D.parking = { at: [t.x, t.z, t.ry], tall: t.tall, looks: [] };
+    for (let q = -1; q <= 5; q++) { const k = new Kit(92), sum = blank(); k.at(t.x, 0, t.z, t.ry, () => t.build(k, q, {})); await X.mesh(`${P}/parking_${q < 0 ? 'site' : q}`, [[k.geometry(), null]]); for (const e of k.glows) pour(sum, e[0], e[2], e[4], e[3]); D.parking.looks.push({ patch: await cut(sum, `lamps_parking_${q + 1}`), halos: k.glows.map(halo) }); }
+  }
   await X.send(`tools/raw/${P}/sights.json`, JSON.stringify(D)); return Object.keys(D);
 }
 async function exportPicture(P, l, q) { UI.makeThumb(l, q); const b = await (await fetch(UI.thumbs[l.id + q])).blob(); await X.send(`icons/${P}_${l.id}_${q}.png`, b); }

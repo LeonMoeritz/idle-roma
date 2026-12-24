@@ -4,6 +4,10 @@ import json, pathlib, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LOOK = ("h", "jets", "flames", "spin", "move", "chariots", "fighters", "beacon", "sparks", "patch", "halos")
 city = sys.argv[1]; f = ROOT / "data" / f"{city}.json"; D = json.loads(f.read_text("utf-8")); new = json.loads((ROOT / "tools/raw" / city / "sights.json").read_text("utf-8"))
+park = new.pop("parking", None)          # the car park, if asked for: only its looks, the ramp and the lane stay
+if park:
+    t = next(t for t in D["transit"] if t["id"] == "parking"); assert all(abs(a - t[k]) < 0.01 for a, k in zip(park["at"], ("x", "z", "ry"))), "the car park stands somewhere else now: build the whole city"
+    t["looks"], t["tall"] = park["looks"], park["tall"]; print(city, "parking")
 for id, looks in new.items():
     for old, st in zip(D["sites"][id]["stages"], looks, strict=True):
         for k in LOOK:
