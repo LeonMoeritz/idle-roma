@@ -77,7 +77,7 @@ func open() -> void:
 		back.pressed.connect(pick.bind(c))
 		var line := panel(SAND, 14, 8, 5, [])
 		line.add_child(back)
-		line.add_child(row(8, [picture("res://icons/%s_%s_5.png" % [c, Game.meta(c).hero], Vector2(54, 44)), wide(column(-1, [title_l, info])), go]))
+		line.add_child(row(8, [picture("res://icons/%s_%s_5.png" % [c, Game.meta(c).hero], Vector2(54, 44)), wide(column(-1, [row(6, [title_l, picture(icon_file("cash", c), Vector2(26, 22))]), info])), go]))
 		lines.add_child(line)
 		cards[c] = {"node": line, "title": title_l, "info": info, "go": go, "go_l": go_l}
 	w.lines_grid = lines
@@ -166,6 +166,7 @@ func refresh() -> void:
 	card.go_l.text = _city_button(on)
 	card.go.disabled = not Economy.is_open_city(on)
 	card.go_c.visible = Economy.is_open_city(on) and Economy.waiting_in(on) >= 1
+	w.wc.get_parent().get_child(0).texture = load(icon_file("cash", on))      # the money waiting there is that city's
 	w.wc.text = "+" + Texts.fmt(Economy.waiting_in(on))
 
 ## Every frame while the globe is open: buttons, card and list in place, and the names over the cities kept apart.
