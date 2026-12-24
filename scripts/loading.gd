@@ -92,8 +92,8 @@ func _build(c: String) -> void:
 		dark.set_anchors_preset(Control.PRESET_FULL_RECT)
 		dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		dark.draw.connect(func():
-			_fade(dark, 0, dark.size.y * 0.42, Color(SHADE, 0.62), Color(SHADE, 0))
-			_fade(dark, dark.size.y * 0.66, dark.size.y, Color(SHADE, 0), Color(SHADE, 0.72)))
+			for q in [[0.0, 0.24, 0.72, 0.56], [0.24, 0.46, 0.56, 0.0], [0.6, 0.82, 0.0, 0.62], [0.82, 1.0, 0.62, 0.75]]:      # from, to, how dark at both
+				_fade(dark, dark.size.y * q[0], dark.size.y * q[1], Color(SHADE, q[2]), Color(SHADE, q[3])))
 		veil.add_child(dark)
 	if not skies or skies.night: ink = PAPER
 	var title: Control
