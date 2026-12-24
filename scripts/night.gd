@@ -67,8 +67,11 @@ func _swap(id: String, at: Array, name: String, rects: Array[Rect2i]) -> void:
 	if old and old.name == name: return   # the same light as before: nothing to add up again
 	if old: rects.append(old.r); patches.erase(id)
 	if name == "": return
-	var r := Rect2i(int(at[0]), int(at[1]), int(at[2]), int(at[3]))
-	patches[id] = {"r": r, "img": Game.res(name), "name": name}; rects.append(r)
+	var light: Image = Game.res(name)
+	# The size is that of the picture: a release build reads past its end without a word, and that is coloured squares all over the street.
+	var r := Rect2i(Vector2i(int(at[0]), int(at[1])), light.get_size())
+	if r.size != Vector2i(int(at[2]), int(at[3])): push_error("lamp light %s does not fit: %s in the data, %s in the picture" % [name, at, r.size])
+	patches[id] = {"r": r, "img": light, "name": name}; rects.append(r)
 
 func _mix(a: Array, b: Array, t: float) -> Color: return Color(a[0], a[1], a[2]).lerp(Color(b[0], b[1], b[2]), t)
 func _vec(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b)

@@ -438,6 +438,11 @@ func layout() -> void:
 	main.camera.aim.lift = maxf(0, (s.y / 2 - (80 + sheet.position.y) / 2) / s.y * 2 * tan(main.camera.fov() / 2) / sin(main.camera.tilt)) if narrow and not alone else 0.0
 
 # ---- labels over the attractions ----
+const EMPTY := Color("#58b947")
+const HALF := Color("#ffc629")
+const FULL := Color("#e8392f")
+## A pie of how full the sight is, from green to red, and its stars. Before it is unlocked its price, while it is closed a moon
+## and when it opens. A fountain also shows the coins in the water.
 func _make_tag(id: String) -> void:
 	var pie := Control.new()
 	pie.custom_minimum_size = Vector2(26, 26)
@@ -446,48 +451,31 @@ func _make_tag(id: String) -> void:
 		var c := Vector2(13, 13)
 		pie.draw_circle(c, 13, Color("#2a121d"), true, -1, true)
 		pie.draw_circle(c, 10, Color("#6b5060"), true, -1, true)
-		var p: float = minf(1.0, float(main.people.shown(id)) / maxi(1, Game.tourism.cap_of(id)))
-		if p > 0.01:
+		var p := clampf(float(main.people.shown(id)) / maxi(1, Game.tourism.cap_of(id)), 0.0, 1.0)
+		var color := EMPTY.lerp(HALF, p * 2) if p < 0.5 else HALF.lerp(FULL, p * 2 - 1)
+		if p > 0.99: pie.draw_circle(c, 10, color, true, -1, true)
+		elif p > 0.01:
 			var pts := PackedVector2Array([c])
 			for i in 25: pts.append(c + Vector2.from_angle(-PI / 2 + TAU * p * i / 24) * 10)
-			pie.draw_colored_polygon(pts, UiKit.GOLD))
+			pie.draw_colored_polygon(pts, color))
 	var n := UiKit.label("", 16, Color.WHITE, UiKit.HEAD)
-	var who := UiKit.icon("person", 18)
-	var up := UiKit.icon("up", 22)
-	var r := UiKit.row(5, [pie, who, n, up])
-	var stars: Array[TextureRect] = []
-	for i in 5: stars.append(UiKit.icon("star", 13))
-	var line := UiKit.row(1, stars)
-	line.alignment = BoxContainer.ALIGNMENT_CENTER
-	var b := Button.new()
-	b.flat = true
-	b.focus_mode = Control.FOCUS_NONE
-	b.pressed.connect(func(): tap_site(id))
-	var p := UiKit.panel(UiKit.NIGHT, 17, 8, 4, [UiKit.column(0, [r, line])])
-	p.add_child(b)
-	_afloat(p)
-	tags[id] = {"node": p, "pie": pie, "who": who, "n": n, "up": up, "stars": stars, "line": line, "state": ""}
+	var who := UiKit.icon("lock", 18)
+	var stars := _star_count()
+	var p := _tap_label(UiKit.panel(UiKit.NIGHT, 17, 8, 4, [UiKit.row(6, [pie, who, n, stars])]), func(): tap_site(id))
+	tags[id] = {"node": p, "pie": pie, "who": who, "n": n, "stars": stars, "state": ""}
+
+## One star and how many there are.
+func _star_count() -> Container:
+	return UiKit.row(3, [UiKit.icon("star", 18), UiKit.label("", 16, Color.WHITE, UiKit.HEAD)])
 
 ## The labels of the station and the airport: what it is, then its price or its stars.
 var hubs := {}
 func _make_hub(t: Dictionary) -> void:
 	var n := UiKit.label("", 16, Color.WHITE, UiKit.HEAD)
 	var lock := UiKit.icon("lock", 18)
-	var up := UiKit.icon("up", 22)
-	var stars: Array[TextureRect] = []
-	for i in 5: stars.append(UiKit.icon("star", 13))
-	var line := UiKit.row(1, stars)
-	line.alignment = BoxContainer.ALIGNMENT_CENTER
-	var top := UiKit.row(5, [UiKit.icon(t.kind, 26), lock, n, up])
-	top.alignment = BoxContainer.ALIGNMENT_CENTER
-	var b := Button.new()
-	b.flat = true
-	b.focus_mode = Control.FOCUS_NONE
-	b.pressed.connect(func(): open_transit(t.id))
-	var p := UiKit.panel(UiKit.NIGHT, 17, 8, 4, [UiKit.column(0, [top, line])])
-	p.add_child(b)
-	_afloat(p)
-	hubs[t.id] = {"node": p, "lock": lock, "n": n, "up": up, "stars": stars, "line": line, "state": "", "d": t}
+	var stars := _star_count()
+	var p := _tap_label(UiKit.panel(UiKit.NIGHT, 17, 8, 4, [UiKit.row(6, [UiKit.icon(t.kind, 26), lock, n, stars])]), func(): open_transit(t.id))
+	hubs[t.id] = {"node": p, "lock": lock, "n": n, "stars": stars, "state": "", "d": t}
 
 func _refresh_hub(id: String) -> void:
 	var h: Dictionary = hubs[id]
@@ -500,29 +488,26 @@ func _refresh_hub(id: String) -> void:
 	h.n.visible = l == 0
 	h.n.text = Texts.fmt(Economy.transit_cost(id))
 	h.n.add_theme_color_override("font_color", Color("#6b2f05") if can else Color.WHITE)
-	h.up.visible = l > 0 and can
-	h.line.visible = l > 0
-	for i in 5: h.stars[i].modulate = Color.WHITE if i < l - 1 else Color(1, 1, 1, 0.22)
+	h.stars.visible = l > 0
+	h.stars.get_child(1).text = str(maxi(0, l - 1))
 	h.node.add_theme_stylebox_override("panel", UiKit.style(UiKit.GOLD if l == 0 and can else UiKit.NIGHT, 17, 8, 4))
 
 func _refresh_tag(id: String) -> void:
 	var t: Dictionary = tags[id]
 	var lv := Economy.lv(id)
 	var s: Dictionary = Game.site(id)
-	var can: bool = Game.coins >= (Economy.cost(id) if lv else float(s.unlock))
+	var can: bool = Game.coins >= float(s.unlock)
 	var coins := Economy.is_fountain(id) and lv > 0 and not Game.guides.has(id)   # the counter shows the coins in the water
 	var state := ("can" if can else "locked") if not lv else "closed" if not Game.is_open(id) else "coins" if coins else "open"
-	t.pie.visible = lv > 0 and not Economy.is_fountain(id)
-	t.up.visible = lv > 0 and can
-	t.n.text = Texts.fmt(s.unlock) if not lv else Texts.clock_text(s.hours[0]) if state == "closed" else Texts.fmt(Economy.pot(id)) if coins else "%d/%d" % [main.people.shown(id), Game.tourism.cap_of(id)]
-	var st := Economy.site_stars(id)
-	t.line.visible = lv > 0
-	state += str(st)
+	t.n.text = Texts.fmt(s.unlock) if not lv else Texts.clock_text(s.hours[0]) if state == "closed" else Texts.fmt(Economy.pot(id)) if coins else ""
+	t.stars.get_child(1).text = str(Economy.site_stars(id))
 	if t.state == state: return
 	t.state = state
-	for i in 5: t.stars[i].modulate = Color.WHITE if i < st else Color(1, 1, 1, 0.22)
-	state = state.left(-1)
-	t.who.texture = load(UiKit.icon_file({"can": "lock", "locked": "lock", "open": "person", "closed": "moon", "coins": "cash"}[state]))
+	t.pie.visible = state in ["open", "coins"]
+	t.who.visible = state != "open"
+	t.n.visible = state != "open"
+	t.stars.visible = lv > 0
+	if state != "open": t.who.texture = load(UiKit.icon_file({"can": "lock", "locked": "lock", "closed": "moon", "coins": "cash"}[state]))
 	t.n.add_theme_color_override("font_color", Color("#6b2f05") if state == "can" else Color.WHITE)
 	t.node.add_theme_stylebox_override("panel", UiKit.style(UiKit.GOLD if state == "can" else Color("#2b2a52e6") if state == "closed" else UiKit.NIGHT, 17, 8, 4))
 
@@ -530,14 +515,13 @@ func _refresh_tag(id: String) -> void:
 var service := {}
 func _make_service() -> void:
 	var n := UiKit.label("", 16, Color.WHITE, UiKit.HEAD)
-	var up := UiKit.icon("up", 22)
 	var pips: Array = []
 	for i in CityService.MAX: pips.append(UiKit.panel(UiKit.GOLD, 3, 7, 2, []))
 	var line := UiKit.row(3, pips)
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
-	var top := UiKit.row(5, [UiKit.icon(CityService.info().icon, 26), n, up])
+	var top := UiKit.row(5, [UiKit.icon(CityService.info().icon, 26), n])
 	top.alignment = BoxContainer.ALIGNMENT_CENTER
-	service = {"n": n, "up": up, "pips": pips, "line": line, "node": _tap_label(UiKit.panel(UiKit.NIGHT, 17, 8, 4, [UiKit.column(2, [top, line])]), open_service),
+	service = {"n": n, "pips": pips, "line": line, "node": _tap_label(UiKit.panel(UiKit.NIGHT, 17, 8, 4, [UiKit.column(2, [top, line])]), open_service),
 		"mark": _tap_label(UiKit.panel(UiKit.GOLD, 24, 7, 7, [UiKit.icon(CityService.info().icon, 34)]), open_call), "state": ""}
 
 func _tap_label(p: PanelContainer, action: Callable) -> PanelContainer:
@@ -568,7 +552,6 @@ func _refresh_service() -> void:
 	service.n.visible = l == 0
 	service.n.text = Texts.fmt(CityService.COST)
 	service.n.add_theme_color_override("font_color", Color("#6b2f05") if can else Color.WHITE)
-	service.up.visible = l > 0 and can
 	service.line.visible = l > 0
 	for i in CityService.MAX: service.pips[i].modulate = Color.WHITE if i < l else Color(1, 1, 1, 0.22)
 	service.node.add_theme_stylebox_override("panel", UiKit.style(UiKit.GOLD if l == 0 and can else UiKit.NIGHT, 17, 8, 4))
