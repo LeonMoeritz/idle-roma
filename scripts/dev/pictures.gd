@@ -55,6 +55,7 @@ func read_args() -> void:
 		Game.s.hearts = int(shot.hearts)
 		Game.s.policies = {"water": 2, "luxury": 1, "night": 1}
 		Game.s.active = ["water", "luxury"]
+	if shot.has("hotel"): Game.s.hotel = int(shot.hotel)      # hotel=3: the hotel with so many stars; panel=hotel opens its panel
 	if shot.has("service"):  # service=2: the station at this level; call=arc: something happens there; send=hearts or rush: the crew is on its way
 		Game.s.service = int(shot.service)
 	if shot.has("call"):

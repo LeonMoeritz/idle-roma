@@ -15,6 +15,7 @@ const PANELS := {
 	"settings": preload("res://scripts/ui/panels/settings_panel.gd"),
 	"away": preload("res://scripts/ui/panels/away_panel.gd"),
 	"service": preload("res://scripts/ui/panels/service_panel.gd"),
+	"hotel": preload("res://scripts/ui/panels/hotel_panel.gd"),
 }
 
 var main: Main
@@ -103,6 +104,7 @@ func _ready() -> void:
 	for id in Game.sites: _make_tag(id)
 	for t in Game.data.get("transit", []): _make_hub(t)
 	if CityService.exists(): _make_service()
+	if Hotel.exists(): _make_hotel()
 	_make_top()
 	add_child(sounds)
 	sounds.muted = Game.w.muted
@@ -522,6 +524,34 @@ func _refresh_tag(id: String) -> void:
 		box.set_border_width_all(2)
 	t.node.add_theme_stylebox_override("panel", box)
 
+## The label of the hotel: its price, then its stars.
+var inn := {}
+func _make_hotel() -> void:
+	var n := UiKit.label("", 16, Color.WHITE, UiKit.HEAD)
+	var lock := UiKit.icon("lock", 18)
+	var stars := _star_count()
+	inn = {"lock": lock, "n": n, "stars": stars, "state": "", "node": _tap_label(UiKit.panel(UiKit.NIGHT, 17, 8, 4, [UiKit.row(6, [UiKit.icon("hotel", 26), lock, n, stars])]), open_hotel)}
+
+func _refresh_hotel() -> void:
+	if inn.is_empty(): return
+	var l := Hotel.level()
+	var can := l == 0 and Hotel.can_improve()
+	var state := str(l) + str(can)
+	if inn.state == state: return
+	inn.state = state
+	inn.lock.visible = l == 0
+	inn.n.visible = l == 0
+	inn.n.text = Texts.fmt(Hotel.cost())
+	inn.n.add_theme_color_override("font_color", Color("#6b2f05") if can else Color.WHITE)
+	inn.stars.visible = l > 0
+	inn.stars.get_child(1).text = str(l)
+	inn.node.add_theme_stylebox_override("panel", UiKit.style(UiKit.GOLD if can else UiKit.NIGHT, 17, 8, 4))
+
+func open_hotel() -> void:
+	sound("tap")
+	main.camera.focus(Hotel.id())
+	show_panel("hotel")
+
 ## The label of the station, and the mark over the sight where the crew is needed.
 var service := {}
 func _make_service() -> void:
@@ -667,6 +697,10 @@ func _place_labels() -> void:
 		if _put(tags[id].node, Vector3(s.x, main.height(id) + 0.6, s.z), Vector2(0.5, 1.1)) and _below_bar(tags[id].node): tags[id].pie.queue_redraw()
 	for id in hubs:
 		if _put(hubs[id].node, Vector3(hubs[id].d.cx, main.transit.height(id) + 0.6, hubs[id].d.cz), Vector2(0.5, 1.1)): _below_bar(hubs[id].node)
+	if not inn.is_empty():
+		inn.node.visible = Hotel.level() > 0 or Game.coins >= Hotel.cost() * 0.25      # not before it is within reach
+		var q: Dictionary = Game.data.hotel
+		if inn.node.visible and _put(inn.node, Vector3(q.x, main.height(q.id) + 0.6, q.z), Vector2(0.5, 1.1)): _below_bar(inn.node)
 	if service.is_empty(): return
 	service.node.visible = CityService.level() > 0 or Game.coins >= CityService.COST * 0.25      # not before it is within reach
 	if service.node.visible and _put(service.node, Vector3(main.services.tr.origin.x, 0, main.services.tr.origin.z) + Vector3.UP * (main.services.height() + 0.4), Vector2(0.5, 1.1)): _below_bar(service.node)
@@ -758,7 +792,7 @@ func show_panel(m: String) -> void:
 
 func _key() -> String:
 	var s := Game.s
-	var k: String = mode + tab + str([s.levels.size(), s.projects.values(), s.quests.size(), s.transit.values(), s.policies.values(), s.active, Policies.slots(), s.service, CityService.job.get("state", ""), CityService.job.get("site", "")])
+	var k: String = mode + tab + str([s.levels.size(), s.projects.values(), s.quests.size(), s.transit.values(), s.policies.values(), s.active, Policies.slots(), s.hotel, s.service, CityService.job.get("state", ""), CityService.job.get("site", "")])
 	return k + (land + str(Economy.stage(land)) + str(Game.guides.has(land)) + str(Game.tourism.line_level(land)) + str([s.desks.size(), s.fast.size()]) if land else "")
 
 func render() -> void:
@@ -847,6 +881,7 @@ func refresh(all := true) -> void:
 	for id in tags: _refresh_tag(id)
 	for id in hubs: _refresh_hub(id)
 	_refresh_service()
+	_refresh_hotel()
 	w.party.visible = Game.w.festa > 0 and not main.globe.on
 	w.party_t.text = "2x " + Texts.fmt_time(Game.w.festa)
 	for m in dock:
@@ -867,7 +902,7 @@ func refresh(all := true) -> void:
 func _refresh_badges() -> void:
 	var badges := {
 		"list": Game.sites.filter(func(id): return not Economy.lv(id) and Game.coins >= Game.site(id).unlock).size(),
-		"projects": Game.data.city.projects.filter(func(p): return p.id != "bus" and not Economy.has_project(p.id) and Game.coins >= p.cost).size() + (1 if Economy.can_improve_bus() else 0) + Economy.transit_list().filter(func(t): return Economy.transit_level(t.id) < Economy.TRANSIT_MAX and Game.coins >= Economy.transit_cost(t.id)).size() + (1 if Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Happiness.hearts() >= Policies.cost(id)) else 0),
+		"projects": Game.data.city.projects.filter(func(p): return p.id != "bus" and not Economy.has_project(p.id) and Game.coins >= p.cost).size() + (1 if Economy.can_improve_bus() else 0) + (1 if Hotel.can_improve() else 0) + Economy.transit_list().filter(func(t): return Economy.transit_level(t.id) < Economy.TRANSIT_MAX and Game.coins >= Economy.transit_cost(t.id)).size() + (1 if Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Happiness.hearts() >= Policies.cost(id)) else 0),
 		"world": Game.cities.keys().filter(func(c): return not Game.w.cities.has(c) and Economy.is_open_city(c)).size(),
 		"goals": Goals.open().filter(func(o): return o.done).size()}
 	for m in badges:

@@ -22,6 +22,8 @@ signal collected(id: String, coins: float)
 signal hearts_left(t, n: int)       # this Tourism.Tourist sets off home happy
 signal policy_changed(id: String)
 signal decorated(id: String)      # a decoration was bought, put up or put away, see game/gems.gd
+signal hotel_built                 # the hotel has opened or won a star, see game/hotel.gd
+signal slept(coins: float)         # a guest has paid for a night there
 signal service_built               # the city service has opened or got better, see game/city_service.gd
 signal service_called              # something has happened, or it is over
 signal service_done(site: String, choice: String)
@@ -81,7 +83,8 @@ func _ready() -> void:
 
 func read_json(path: String) -> Dictionary: return JSON.parse_string(FileAccess.get_file_as_string(path))
 func now() -> float: return Time.get_unix_time_from_system()
-func site(id: String) -> Dictionary: return data.sites[id]
+## A sight of the city on screen, or its hotel, which has the same shape.
+func site(id: String) -> Dictionary: return data.hotel if id == data.hotel.get("id", "") else data.sites[id]
 ## A model of the city on screen.
 func res(name: String) -> Resource: return load("res://models/%s/%s.res" % [city, name])
 func has_res(name: String) -> bool: return ResourceLoader.exists("res://models/%s/%s.res" % [city, name])
@@ -112,7 +115,7 @@ func city_part(c: String) -> float: return float(page.state(c)) if page else -1.
 
 # ---- saving ----
 func fresh_world() -> Dictionary: return {"v": 2, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "de" if OS.get_locale_language() == "de" else "en", "tutorial": 0, "manager": 0, "cities": {}}
-func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "stats": {}, "mood": Happiness.START, "hearts": 0, "service": 0, "helped": 0, "policies": {}, "active": [], "desks": {}, "fast": {}, "quests": {}, "vips": 0, "decor": {}, "pots": {}, "last": now()}
+func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "stats": {}, "mood": Happiness.START, "hearts": 0, "hotel": 0, "service": 0, "helped": 0, "policies": {}, "active": [], "desks": {}, "fast": {}, "quests": {}, "vips": 0, "decor": {}, "pots": {}, "last": now()}
 
 func _load() -> void:
 	w = fresh_world()
@@ -143,6 +146,18 @@ func _free_falls() -> void:
 		s.guides.erase("falls")
 	if int(s.transit.get("falls", 0)) < 1: s.transit.falls = 1 + (Economy.stars_of(l) if l else 0)
 
+## Haus Hirt was a sight with tickets. Now it is the hotel, as grand as it was; what its upgrades have cost is paid back.
+func _from_sight(id: String) -> void:
+	var l := int(s.levels[id])
+	var g: float = data.hotel.growth
+	s.hotel = maxi(int(s.hotel), mini(Economy.stage_of(l), Hotel.MAX))
+	if l > 0: s.coins += data.hotel.unlock + data.hotel.cost * (pow(g, l - 1) - 1) / (g - 1)
+	if s.guides.has(id): s.coins += data.hotel.guide
+	for i in int(s.lines.get(id, 0)): s.coins += data.hotel.cost * Economy.LINE_COSTS[mini(i, Economy.LINE_COSTS.size() - 1)]
+	if s.desks.has(id): s.coins += Economy.desk_cost(id)
+	if s.fast.has(id): s.hearts = int(s.hearts) + Economy.FAST_COST * s.fast.size()      # each one costs more than the one before: this was the last
+	for k in ["levels", "guides", "lines", "desks", "fast", "pots"]: s[k].erase(id)
+
 func reset() -> void:
 	started = false
 	var keep := {}
@@ -162,6 +177,13 @@ func enter(c: String, travelling := false) -> void:
 	var parks := "res://data/%s_parks.json" % c                      # the park and the door of the hotel (tools/parks.py)
 	data.parks = read_json(parks) if FileAccess.file_exists(parks) else {}
 	if data.has("ways"): data.ways.merge(data.parks.get("ways", {}))
+	var inn := "res://data/%s_hotel.json" % c                        # the hotel and the ways to it (tools/hotels.py)
+	data.hotel = read_json(inn) if FileAccess.file_exists(inn) else {}
+	if data.parks.has("hotel"):                                      # Haus Hirt is modelled with the sights, but it is none
+		data.hotel = data.sites[data.parks.hotel.site]
+		data.hotel.way = data.parks.hotel.way
+		data.sites.erase(data.hotel.id)
+	elif data.has("ways"): data.ways.merge(data.hotel.get("ways", {}))
 	for t in data.get("transit", []):      # only where the cars turn in and out is new there: how it looks may have changed since (tools/sights.py)
 		for b in built: if b.id == t.id: t.merge({"looks": b.looks, "tall": b.tall}, true)
 	Relief.enter()
@@ -182,6 +204,7 @@ func enter(c: String, travelling := false) -> void:
 		for i in int(s.transit.get("airport", 0)): s.coins += OLD_AIRPORT[mini(i, 5)]
 		s.transit.erase("airport")
 	if c == "gastein" and s.projects.erase("balloon"): s.coins += OLD_BALLOONS
+	if s.levels.has(data.hotel.get("id", "")): _from_sight(data.hotel.id)
 	tours = {}
 	s.stats = Tourism.fresh_stats().merged(s.stats, true)
 	tourism.begin()
@@ -201,6 +224,7 @@ func _fill(q: Dictionary) -> void:
 			if Economy.can_fast(id): q.fast[id] = 1
 	for p in data.city.projects: if p.id != "signals": q.projects[p.id] = 1      # (lights: look=5)
 	q.projects["bus"] = Economy.TRANSIT_MAX
+	q.hotel = Hotel.MAX
 	for t in data.get("transit", []): q.transit[t.id] = Economy.TRANSIT_MAX
 	for i in data.city.goals.size(): q.quests[str(i)] = 1
 	for i in Goals.MORE_GOALS.size(): q.quests[str(Goals.EXTRA + i)] = 1

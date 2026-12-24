@@ -12,6 +12,7 @@ func build() -> Control:
 	if ui.tab == "projects":
 		for t in Economy.transit_list():
 			if t.kind == "falls": rows.add_child(_hub_card(t))
+		if Hotel.exists(): rows.add_child(hotel_card())
 		var shown := not CityService.exists() or not CityService.calls()      # the city service stands among them by its price; Rome's workshop is only on the map
 		for p in Game.data.city.projects:
 			if p.id == "bus": continue      # stands with the transport

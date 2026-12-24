@@ -141,6 +141,9 @@ func _tap(p: Vector2) -> void:
 		if hit != null and (hit as Vector3).distance_to(inv * from) < near:
 			near = (hit as Vector3).distance_to(inv * from)
 			best = id
+	if Hotel.exists() and main.hotel_at(from, dir) < near:
+		main.ui.open_hotel()
+		return
 	if best == "" or main.ui.mode == "":      # somebody walking there? They are small, so the nearest within a finger's width
 		var who: People.Person = null
 		var least := 30.0 * get_window().content_scale_factor * (1.0 if best == "" else 0.6)

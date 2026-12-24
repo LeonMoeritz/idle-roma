@@ -1,5 +1,18 @@
 {
   "ui": {
+    "Hotel": "Hotel",
+    "Guests stay the night and see more the next day.": "Gäste bleiben über Nacht und sehen am nächsten Tag mehr.",
+    "Room for %d guests at night.": "Platz für %d Gäste in der Nacht.",
+    "Opening: %d beds.": "Eröffnung: %d Betten.",
+    "Next star: %d beds.": "Nächster Stern: %d Betten.",
+    "Tonight": "Heute Nacht",
+    "%d of %d beds taken": "%d von %d Betten belegt",
+    "A night costs about %s.": "Eine Nacht kostet etwa %s.",
+    "Nights so far: %d": "Übernachtungen bisher: %d",
+    "Without a hotel everybody goes home in the evening.": "Ohne Hotel fahren am Abend alle heim.",
+    "Open the hotel": "Eröffne das Hotel",
+    "Let 100 guests stay the night": "Lass 100 Gäste übernachten",
+    "Give the hotel 5 stars": "Gib dem Hotel 5 Sterne",
     "Street clocks": "Straßenuhren",
     "Fine old clocks at the roadside. They tell the time of the city.": "Schöne alte Uhren am Straßenrand. Sie zeigen die Uhrzeit der Stadt.",
     "Golden car": "Goldenes Auto",
@@ -478,6 +491,10 @@
         "Foto, bitte?"
       ],
       "sites": {
+        "hotel": {
+          "name": "Hotel Aurora",
+          "fact": "Der Schlüssel ist so schwer wie das Frühstück spät."
+        },
         "trevi": {
           "name": "Trevibrunnen",
           "fact": "Wirf eine Münze hinein und komm nach Rom zurück."
@@ -613,6 +630,10 @@
         "Foto, bitte?"
       ],
       "sites": {
+        "hotel": {
+          "name": "Hôtel Étoile",
+          "fact": "In den Aufzug passen anderthalb Gäste."
+        },
         "moulin": {
           "name": "Moulin Rouge",
           "fact": "Die Flügel mahlen schon lange kein Mehl mehr."
@@ -791,10 +812,10 @@
         "Finish 4 city projects": "Schließe 4 Stadtprojekte ab",
         "Open the Ski Slope": "Eröffne die Skipiste",
         "Raise the Rock Spa to level 100": "Bringe die Felsentherme auf Stufe 100",
-        "Raise Haus Hirt to level 50": "Bringe das Haus Hirt auf Stufe 50",
+        "Give Haus Hirt 5 stars": "Gib dem Haus Hirt 5 Sterne",
         "Raise the Ski Slope to level 50": "Bringe die Skipiste auf Stufe 50",
         "Make 3 attractions Imperial": "Mache 3 Attraktionen kaiserlich",
-        "Raise Haus Hirt to level 25": "Bringe das Haus Hirt auf Stufe 25",
+        "Give Haus Hirt 3 stars": "Gib dem Haus Hirt 3 Sterne",
         "Give the Gastein Waterfall 5 stars": "Gib dem Gasteiner Wasserfall 5 Sterne",
         "Open the Healing Tunnel": "Eröffne den Heilstollen",
         "Raise the Healing Tunnel to level 25": "Bringe den Heilstollen auf Stufe 25",
@@ -854,6 +875,10 @@
         "Foto, bitte?"
       ],
       "sites": {
+        "hotel": {
+          "name": "Ryokan Tsuki",
+          "fact": "Schuhe bleiben an der Tür, Sorgen auch."
+        },
         "inari": {
           "name": "Torii-Tore",
           "fact": "Zehntausend Tore, plus minus ein Fuchs."
@@ -974,6 +999,10 @@
         "Foto, bitte?"
       ],
       "sites": {
+        "hotel": {
+          "name": "Nilpalast",
+          "fact": "Der Minztee ist vor dem Koffer da."
+        },
         "sphinx": {
           "name": "Große Sphinx",
           "fact": "Niemand verrät, was mit der Nase passiert ist."

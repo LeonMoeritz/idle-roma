@@ -410,7 +410,7 @@ func send(t: Tourism.Tourist) -> void:
 		if trip and not pts.is_empty(): pts = trip.doors[trip.door(t)] + pts      # off the train or the plane first
 		porch = pts.size()
 	elif fresh and t.woke:                           # or of their hotel, in the morning
-		pts = reversed(points3(Game.data.parks.hotel.way))
+		pts = reversed(points3(Game.data.hotel.way))
 		porch = pts.size()
 	if t.group and t.group.kind == "tour" or not _by_bus(p, t, to, pts):
 		var n := pts.size()
@@ -545,13 +545,13 @@ func go_out(t: Tourism.Tourist) -> void:
 	p.hop = 0
 	go(p, points(map(p.place).leave[p.spot]))
 
-## From the end of the line at their hotel past it to the door, for the night.
+## From the street to the door of their hotel, for the night.
 func to_bed(t: Tourism.Tourist) -> void:
 	var p: Person = t.body
 	if not p: return
 	p.state = "inn"
-	var pts := _line(Game.site(Game.data.parks.hotel.site).fast)
-	pts.append_array(points3(Game.data.parks.hotel.way))
+	var pts := _line(Game.data.hotel.get("fast", []))
+	pts.append_array(points3(Game.data.hotel.way))
 	go(p, pts)
 
 func home(t: Tourism.Tourist) -> void:

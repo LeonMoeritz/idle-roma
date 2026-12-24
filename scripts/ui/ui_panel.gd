@@ -35,3 +35,21 @@ func steps_choice() -> Control:
 	c.custom_minimum_size.x = 126
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return c
+
+## The hotel in one card: its stars, its beds, the button for the next star. In the panels Build and Hotel.
+func hotel_card() -> Control:
+	var l := Hotel.level()
+	var full := l >= Hotel.MAX
+	var lines: Array[String] = [Game.t("Room for %d guests at night.") % Hotel.beds() if l else Game.t("Guests stay the night and see more the next day.")]
+	if not full: lines.append((Game.t("Next star: %d beds.") if l else Game.t("Opening: %d beds.")) % Hotel.beds(l + 1))
+	var body := column(4, [])
+	if l:
+		var stars := row(2, [])
+		for i in Hotel.MAX:
+			var st := icon("star", 18)
+			st.modulate = Color.WHITE if i < l else Color(0.5, 0.4, 0.35, 0.3)
+			stars.add_child(st)
+		body.add_child(stars)
+	body.add_child(paragraph("\n".join(lines)))
+	var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), HEAD) if full else price_button("hotel_c", Hotel.cost(), Hotel.improve)
+	return item("hotel", Texts.site_name(Hotel.id()), body, right)

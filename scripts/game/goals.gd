@@ -15,12 +15,14 @@ const MORE_GOALS := [
 	{"text": "Raise every attraction to level 150", "kind": "all", "level": 150, "want": 1, "gems": 80}, {"text": "Welcome 100,000 visitors", "kind": "visits", "want": 100000, "gems": 100},
 	{"text": "Collect 100 hearts", "kind": "hearts", "want": 100, "gems": 10}, {"text": "Open a second ticket desk", "kind": "desks", "want": 1, "gems": 12},
 	{"text": "Open 2 fast lanes", "kind": "fast", "want": 2, "gems": 20}, {"text": "Bring a policy to level 3", "kind": "policy", "want": 3, "gems": 30},
-	{"text": "Open the station of the city service", "kind": "service", "want": 1, "gems": 10}, {"text": "Let the crew help 10 times", "kind": "helped", "want": 10, "gems": 20}]
+	{"text": "Open the station of the city service", "kind": "service", "want": 1, "gems": 10}, {"text": "Let the crew help 10 times", "kind": "helped", "want": 10, "gems": 20},
+	{"text": "Open the hotel", "kind": "hotel", "want": 1, "gems": 8}, {"text": "Let 100 guests stay the night", "kind": "nights", "want": 100, "gems": 15},
+	{"text": "Give the hotel 5 stars", "kind": "hotel", "want": 5, "gems": 40}]
 
 static func goal(i: int) -> Dictionary: return MORE_GOALS[i - EXTRA] if i >= EXTRA else Game.data.city.goals[i]
 
-## Can this goal be reached here? In Rome no crew goes out to help.
-static func possible(i: int) -> bool: return goal(i).kind != "helped" or CityService.calls()
+## Can this goal be reached here? In Rome no crew goes out to help, and a new city may have no hotel yet.
+static func possible(i: int) -> bool: return CityService.calls() if goal(i).kind == "helped" else Hotel.exists() if goal(i).kind in ["hotel", "nights"] else true
 
 ## Whoever claimed one before it was gone keeps it, so it still counts.
 static func total() -> int:
@@ -47,6 +49,8 @@ static func count(q: Dictionary) -> Array:
 		"line": for id in Game.s.lines: have = maxi(have, int(Game.s.lines[id]))
 		"hearts": have = int(Game.s.get("hearts_ever", 0))
 		"service": have = CityService.level()
+		"hotel": have = Hotel.level()
+		"nights": have = int(Game.s.stats.get("nights", 0))
 		"helped": have = int(Game.s.get("helped", 0))
 		"desks": have = Game.s.desks.size()
 		"fast": have = Game.s.fast.size()
