@@ -54,6 +54,8 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 
 - The sights of Rome look like antiquity, each with materials and paving of its own (`RO` and `TONES` in landmarks.js, fences in border.js): Trevi pale stone and turquoise mosaic, Spanish Steps rose plaster and gardens, Pantheon brick, granite and bronze tiles, Forum painted marble on basalt, Colosseum honey travertine and linen sails, Castel Sant'Angelo becomes the tomb of Hadrian, Circus red earth and timber, St Peter's grey stone and lead. No flags, red carpets, street lamps, bright gold or red-and-white stripes there.
 
+- The sights of Paris follow the real buildings, each with stone, roof, paving and fence of its own (`PS` and `TONES` in paris.js, `rail` in border.js): Moulin Rouge red boards and tiles on dark setts between two houses, Arc de Triomphe grey limestone on a star of granite, Notre-Dame pale limestone and lead, Louvre honey stone and dark slate round a clear glass pyramid, Eiffel Tower brown iron over gravel, golden only at night. No gold statues or chariots, no mosaic borders there.
+
 ## Godot-only rules
 - Stars: a sight has 0 stars when it opens and earns one at levels 10, 25, 50, 100 and 200 (economy.gd STAR_LEVELS). Looks still change at the web's stage levels.
 - Fountains (economy.gd FOUNTAINS, export.js OPEN_SITES): exported without fence, no queue. Coins pile up in the water (up to POT_SECONDS of income) until collected with the button in the panel (or a tap on the fountain while the panel is open), or a hired keeper collects them.
