@@ -214,9 +214,9 @@ const ROME_THEME = {
   },
   gate() {},   // streets simply run on into the country
   blocks: true, carPark: ROME_CAR_PARK,
-  /* the angels at the ends stand on the last pillars of the parapet, which stand at the wall of the quay: `end()` in tools/waterside.py, with the same numbers */
+  /* the angels at the ends, and the lamps of the other bridges, stand on the last pillars of the parapet, which stand at the wall of the quay: `end()` in tools/waterside.py, with the same numbers */
   bridge(k, n, len) { const b = BRIDGES[n], u = [Math.cos(b.ry), -Math.sin(b.ry)], end = (e, d) => { let s = RIVER_HALF; for (let i = 0; i < 30; i++) { const x = b.x + u[0] * e * s - u[1] * d * 3.27, z = b.z + u[1] * e * s + u[0] * d * 3.27; s -= 0.7 * e * (x - riverX(z) - e * RIVER_HALF) / u[0]; } return s + 0.1; };
-    if (!n) for (const e of [-1, 0, 1]) for (const d of [-1, 1]) k.statue(e && e * end(e, d), e ? 0.8 : 0.5, d * (e ? 3.27 : 3.25), 0.85, C.marble, { wings: C.marbleShade, ry: d < 0 ? 0 : Math.PI, pose: 'raise' }); else for (const d of [-1, 1]) for (const x of [-len / 2 + 1, len / 2 - 1]) k.lamp(x, d * 3.2, 2.4, 0.4); },
+    if (!n) for (const e of [-1, 0, 1]) for (const d of [-1, 1]) k.statue(e && e * end(e, d), e ? 0.8 : 0.5, d * (e ? 3.27 : 3.25), 0.85, C.marble, { wings: C.marbleShade, ry: d < 0 ? 0 : Math.PI, pose: 'raise' }); else for (const d of [-1, 1]) for (const e of [-1, 1]) k.lamp(e * end(e, d), d * 3.27, 1.7, 1.04); },
   centre: (k) => obelisk(k, 0, 0.6, 0, 3.6, C.salmon, C.gold),
   /* an umbrella pine for a street: a bare trunk that forks high up, and a crown no wider than the pavement */
   alley(k) {

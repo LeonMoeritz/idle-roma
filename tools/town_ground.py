@@ -237,8 +237,9 @@ def main(city):
             if k.startswith('gate'): a, b = l.coords[i], l.coords[1 if i == 0 else -2]; d = math.dist(a, b); ends.append((*a, ((b[0] - a[0]) / d, (b[1] - a[1]) / d)))
     decks = unary_union([l.buffer(3.4, cap_style='flat') for e, l in lines if e['bridge']]); dry = land.union(decks)
     near = town.buffer(1.2); water = Waterside(g, T, S['river'], lambda x, z: near.contains(Point(x, z)), fit=city == 'rome') if channel else None
-    # parapets, pillars and walls at the river, and 0.2 m: nobody walks there. With 0.25 the pavement of a bridge loses a row of cells and gets too narrow for a crossing (tools/crossings.py)
-    stone = unary_union([water.solid(), river.buffer(WALL + 0.06).difference(unary_union([l.buffer(3.15, cap_style='square') for e, l in lines if e['bridge']]))]).buffer(0.2, quad_segs=2) if channel else Polygon()
+    # parapets and pillars with 0.2 m to spare, and the walls of the quays: nobody walks there. With more the pavements lose a row of cells and get too narrow for the crossings
+    # at Ponte Sant'Angelo (tools/crossings.py): the way to the Castel became 120 m longer
+    stone = water.solid().buffer(0.2, quad_segs=2).union(river.buffer(WALL + 0.09).difference(unary_union([l.buffer(3.15, cap_style='square') for e, l in lines if e['bridge']]))) if channel else Polygon()
     first = cap(LANE); tar = closed(first, ROUND)
     tar = unary_union([Polygon(q.exterior, [h for h in q.interiors if Polygon(h).area > 14]) for q in areas(tar)]); tar = opened(tar, 1.0).union(first).simplify(0.01)
     if channel and water.fit: tar = opened(tar.difference(water.solid().buffer(0.85)), 0.5).union(first).simplify(0.01)      # the rounding of a corner leaves a way past the last pillar of a parapet
