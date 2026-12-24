@@ -240,6 +240,11 @@ function buildTrain(k) {   // three cars, the front at z = 0 pointing to +z
     k.box(0, 0.45, 2.5, 1.7, 1.1, 0.5, band, { taper: 0.8 }); k.box(0, 1.35, 2.42, 1.5, 0.7, 0.16, TR.dark); k.lit(-2, () => { for (const x of [-0.55, 0.55]) k.box(x, 0.75, 2.75, 0.24, 0.18, 0.06, '#fff2c4'); });
   });
 }
+/* The number at the end of a runway, 2.6 m high, made of bars; to = which way (along x) the plane goes that reads it. */
+function runwayNumber(k, text, x, to) {
+  const on = { 0: 'abcdef', 2: 'abged', 7: 'abc', 9: 'abcdfg' }, bars = { a: [1.15, 0, 1], d: [-1.15, 0, 1], g: [0, 0, 1], b: [0.575, 0.5, 0], c: [-0.575, 0.5, 0], e: [-0.575, -0.5, 0], f: [0.575, -0.5, 0] };
+  [...text].forEach((n, i) => { for (const q of on[n]) { const [up, side, flat] = bars[q]; k.box(x + to * up, 0.12, 27 + to * ((i - 0.5) * 1.9 + side), flat ? 0.3 : 1.45, 0.04, flat ? 1.3 : 0.3, C.white); } });
+}
 /* the frame sits in the middle of the terminal; the apron lies behind it, then the taxiway and the runway at z = 27 */
 function buildAirport(k, s) {
   const L = trLook();
@@ -283,7 +288,10 @@ function buildAirport(k, s) {
   }
   k.ao = true;
   k.cyl(24, 0, 20, 0.07, 0.1, 3.2, 5, C.white); k.wave(0.05, () => k.cyl(24.8, 3, 20, 0.12, 0.32, 1.5, 7, '#ff8a3c', { rz: Math.PI / 2 }));
-  for (let x = -46; x <= 16; x += 6) k.box(x, 0.12, 27, 3, 0.04, 0.36, C.white); for (const x of [-52, 22]) for (let i = 0; i < 6; i++) k.box(x, 0.12, 24.2 + i * 1.12, 2.6, 0.04, 0.5, C.white); for (let x = -52; x <= 23; x += 7.5) for (const z of [22.4, 31.6]) { k.cyl(x, 0.04, z, 0.09, 0.13, 0.14, 6, TR.dark); k.lit(-2.2, () => k.dome(x, 0.17, z, 0.1, 0.13, 6, '#ffe9a3', { rings: 2 })); } for (let x = -30; x <= 20; x += 5) k.box(x, 0.12, 15.6, 2.4, 0.04, 0.16, C.gold);
+  /* white lines along both edges, long bars in two groups at the thresholds, then the number: seen on its own, its end looked like a street with a zebra crossing */
+  for (let x = -39; x <= 9; x += 6) k.box(x, 0.12, 27, 3, 0.04, 0.36, C.white); for (const d of [-1, 1]) { k.box(-15, 0.12, 27 + d * 3.85, 77, 0.04, 0.2, C.white); for (const x of [-50.4, 20.4]) for (let i = 0; i < 4; i++) k.box(x, 0.12, 27 + d * (0.75 + i * 0.78), 4.6, 0.04, 0.4, C.white); }
+  runwayNumber(k, '09', -45.4, 1); runwayNumber(k, '27', 15.4, -1);
+  for (let x = -52; x <= 23; x += 7.5) for (const z of [22.4, 31.6]) { k.cyl(x, 0.04, z, 0.09, 0.13, 0.14, 6, TR.dark); k.lit(-2.2, () => k.dome(x, 0.17, z, 0.1, 0.13, 6, '#ffe9a3', { rings: 2 })); } for (let x = -30; x <= 20; x += 5) k.box(x, 0.12, 15.6, 2.4, 0.04, 0.16, C.gold);
   /* terminal: longer and higher with every star */
   const W = [12, 17, 22, 27, 32, 35][s], H = [2.8, 3.1, 3.5, 3.9, 4.4, 4.8][s], gold = s >= 5, trim = gold ? C.gold : L.main, n = Math.round(W / 1.6), N = 14;
   k.slab(trChamfer(0, -0.7, W + 2.8, 13.4, 1.8, true, true), 0.1, 0.08, L.court[0], L.court[1]);

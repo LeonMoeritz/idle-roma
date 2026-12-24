@@ -39,5 +39,5 @@ if [ "$n" -le 9 ]; then      # the park and the door of the hotel, after everyth
   OUT="$T/near.bin" G park_near _n -- "$c" $(python3 tools/parks.py where "$c"); NEAR="$T/near.bin" python3 tools/parks.py "$c"
   if [ "$c" != gastein ]; then python3 tools/hotels.py "$c"; cp tools/clean_models.gd models/_c.gd; made+=(_c); G build_models _b -- hotel; G hotels _p -- "$c"; fi      # the hotel on its plot; Haus Hirt is made with the sights
 fi
-if [ "$n" -le 9 ]; then python3 tools/bars.py "$c"; python3 tools/stripes.py "$c" || echo "^ a crossing is in the wrong place"; python3 tools/lanes_on_road.py "$c" || echo "^ cars drive where there is no road"; fi      # the stripes of the crossings, no further than the kerb
+if [ "$n" -le 9 ]; then python3 tools/bars.py "$c"; python3 tools/stripes.py "$c" || echo "^ a crossing is in the wrong place"; python3 tools/lanes_on_road.py "$c" || echo "^ cars drive where there is no road"; python3 tools/one_line.py "$c" || echo "^ streets that lie in each other, or road without a street"; fi      # the stripes of the crossings, no further than the kerb
 echo "== $c is built"
