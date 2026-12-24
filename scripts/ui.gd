@@ -709,7 +709,7 @@ func ask(p: People.Person) -> void:
 	var text := Game.t("I live here.")
 	if p.trip:
 		var t: Tourism.Tourist = p.trip
-		var next := Game.t("Now I am going home.") if t.state == "leave" else Game.t("I am waiting for %s.") % Texts.site_name(t.goal) if t.state == "queue" else Game.t("I am visiting %s.") % Texts.site_name(t.goal) if t.state in ["visit", "out"] else Game.t("My next stop: %s.") % Texts.site_name(t.goal)
+		var next := Game.t("Now I am going home.") if t.state == "leave" else Game.t("I am waiting for %s.") % Texts.site_name(t.goal) if t.state == "queue" else Game.t("I am visiting %s.") % Texts.site_name(t.goal) if t.state in ["visit", "out"] else Game.t("A walk in the park, how nice!") if t.goal.begins_with("p:") else Game.t("Off to bed. I am staying until tomorrow.") if t.goal.begins_with("h:") else Game.t("My next stop: %s.") % Texts.site_name(t.goal)
 		if t.state == "meet" or p.hold: next = Game.t("I am waiting for the others.")
 		elif t.group and t.group.kind == "tour" and t.group.members[0] == t: next = Game.t("Follow me, please!")
 		if p.rest: next = Game.t(["A coffee in the shade!", "My feet need a rest.", "Smile!", "", "Cheese!"][p.rest.seat.kind] if p.rest.seat else "Which flavour should I take?")

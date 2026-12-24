@@ -38,9 +38,10 @@ func run(steps: int, until := Callable()) -> void:
 				var kinds := {}
 				for c in main.traffic.cars: if not c.segs.is_empty(): kinds[c.kind] = kinds.get(c.kind, 0) + 1
 				var all := main.people.list
-				print("%02d:00  cars %d %s, tourists %d, locals %d, in cafes %d, on benches %d, visits %d" % [hour_, kinds.values().reduce(func(a, b): return a + b, 0), kinds, Game.tourism.all.size(),
+				print("%02d:00  cars %d %s, tourists %d, locals %d, in cafes %d, on benches %d, visits %d, in the park %d, asleep %d, earned %.0f, eff %.2f" % [hour_, kinds.values().reduce(func(a, b): return a + b, 0), kinds, Game.tourism.all.size(),
 					all.filter(func(q): return q.kind == "local").size(), all.filter(func(q): return q.rest and q.rest.seat and q.rest.seat.kind == Life.CAFE).size(),
-					all.filter(func(q): return q.rest and q.rest.seat and q.rest.seat.kind == Life.BENCH).size(), int(Game.s.stats.total_visits)])
+					all.filter(func(q): return q.rest and q.rest.seat and q.rest.seat.kind == Life.BENCH).size(), int(Game.s.stats.total_visits),
+					all.filter(func(q): return q.state == "park" or q.rest and q.rest.back == "park").size(), Game.tourism.all.filter(func(t): return t.state == "sleep").size(), Game.s.total, Game.s.stats.eff])
 		else:
 			Game.tourism.tick(step)
 			CityService.tick(step)
@@ -133,7 +134,7 @@ func run(steps: int, until := Callable()) -> void:
 	var tour := Game.tourism
 	var by := {}
 	for q in main.people.list: by[q.kind + q.state] = by.get(q.kind + q.state, 0) + 1
-	print("people: ", by, " in town ", tour.in_city(), " of ", tour.city_cap(), ", visits ", tour.stats().visits, " skipped ", tour.stats().skipped, " gave up ", tour.stats().gave_up, " left ", tour.stats().left, ", sights each %.1f, stay %.0f s" % [tour.avg_sights(), tour.avg_stay()])
+	print("people: ", by, " in town ", tour.in_city(), " of ", tour.city_cap(), ", visits ", tour.stats().visits, " skipped ", tour.stats().skipped, " gave up ", tour.stats().gave_up, " left ", tour.stats().left, ", sights each %.1f of %.1f they had in mind, stay %.0f s" % [tour.avg_sights(), tour.stats().wanted / maxf(1, tour.stats().left), tour.avg_stay()])
 	if main.buses.on: print("bus: got on ", main.buses.rode, ", got off ", main.buses.came, ", waiting ", main.buses.stops.map(func(s): return "%s %d" % [s.id, s.waiting.size()]))
 	if not main.parking.d.is_empty(): print("parking: ", main.parking.came, " came back, ", main.parking.guests.map(func(g): return g.state))
 	if main.services.look > 0: print("service: %d trips, %d times helped, %s" % [main.services.trips, Game.s.helped, main.services.state])
