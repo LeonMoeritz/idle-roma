@@ -30,6 +30,11 @@ static func project_name(p: Dictionary) -> String:
 static func project_text(p: Dictionary) -> String:
 	return str(_words().get("projects", {}).get(p.id, {}).get("text", p.text))
 
+## What a project is good for: the bus service works by itself, only the others raise all income (mult in tools/web/js/data.js).
+static func project_use(p: Dictionary) -> String:
+	if p.id == "bus": return Game.t("Long ways take less time, and more tourists fit into town.")
+	return Game.t("All income x%s.") % str(p.mult)
+
 static func transit_name(t: Dictionary) -> String: return str(_words().get("transit", {}).get(t.id, {}).get("name", t.name))
 
 static func transit_text(t: Dictionary) -> String: return str(_words().get("transit", {}).get(t.id, {}).get("text", t.text))
