@@ -67,6 +67,9 @@ func _settings_dev() -> Control:
 			Game.year = int(v) + 0.02
 			ui.sound("tap")
 			ui.render()))
+	if Weather.stormy_season(): look.append(link(Game.t("Brew up a thunderstorm"), func():
+		main.weather.brew()
+		ui.sound("tap"), "+"))
 	var streets := []
 	if Game.city == "gastein": streets.append(link(Game.t("Send the racing cyclists"), func():
 		main.traffic.send_racers()
