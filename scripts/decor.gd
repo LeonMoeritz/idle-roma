@@ -98,7 +98,7 @@ func _blob(st: SurfaceTool, c: Vector3, r: Vector3, color: Color) -> void:
 		for up: float in [r.y, -r.y]: _tri(st, c + a, c + b, c + Vector3(0, up, 0), c, color)
 
 ## A triangle that looks away from a spot behind it
-func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, behind: Vector3, color: Color, glow := 0.0) -> void:
+static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, behind: Vector3, color: Color, glow := 0.0) -> void:
 	var n := (c - a).cross(b - a).normalized()
 	if n.dot((a + b + c) / 3 - behind) < 0:
 		var t := b
@@ -110,7 +110,7 @@ func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, behind: Vector3, 
 		st.set_normal(n)
 		st.add_vertex(v)
 
-func _box(st: SurfaceTool, c: Vector3, size: Vector3, color: Color) -> void:
+static func _box(st: SurfaceTool, c: Vector3, size: Vector3, color: Color) -> void:
 	for axis in 3: for side: float in [-0.5, 0.5]:
 		var n := Vector3.ZERO; n[axis] = side
 		var u := Vector3.ZERO; u[(axis + 1) % 3] = 0.5
@@ -224,7 +224,7 @@ func update(t: float, dt: float) -> void:
 func _places() -> Dictionary: return Game.read_json("res://data/decor.json").get(Game.city, {"statue": [0, 0], "clocks": []})
 
 ## A shape of Godot's own, painted in one colour
-func _shape(st: SurfaceTool, m: PrimitiveMesh, at: Transform3D, color: Color, glow := 0.0) -> void:
+static func _shape(st: SurfaceTool, m: PrimitiveMesh, at: Transform3D, color: Color, glow := 0.0) -> void:
 	var a := m.get_mesh_arrays()
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
@@ -234,20 +234,20 @@ func _shape(st: SurfaceTool, m: PrimitiveMesh, at: Transform3D, color: Color, gl
 		var r := at * v[ix[i + 2]]
 		if (q - p).cross(r - p).length_squared() > 1e-12: _tri(st, p, q, r, at.origin, color, glow)
 
-func _ball(st: SurfaceTool, c: Vector3, size: Vector3, color: Color, turned := Vector3.ZERO) -> void:
+static func _ball(st: SurfaceTool, c: Vector3, size: Vector3, color: Color, turned := Vector3.ZERO) -> void:
 	var m := SphereMesh.new()
 	m.radius = 1; m.height = 2; m.radial_segments = 9; m.rings = 5
 	_shape(st, m, Transform3D(Basis.from_euler(turned) * Basis.from_scale(size), c), color)
 
 ## A round bar from a to b, thinner or thicker at its end
-func _bar(st: SurfaceTool, a: Vector3, b: Vector3, r: float, end: float, color: Color, sides := 7, glow := 0.0) -> void:
+static func _bar(st: SurfaceTool, a: Vector3, b: Vector3, r: float, end: float, color: Color, sides := 7, glow := 0.0) -> void:
 	var m := CylinderMesh.new()
 	m.bottom_radius = r; m.top_radius = end; m.height = a.distance_to(b); m.radial_segments = sides; m.rings = 0
 	var up := (b - a).normalized()
 	var side := up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.UP).normalized()
 	_shape(st, m, Transform3D(Basis(side, up, side.cross(up)), (a + b) / 2), color, glow)
 
-func _begin() -> SurfaceTool:
+static func _begin() -> SurfaceTool:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	return st

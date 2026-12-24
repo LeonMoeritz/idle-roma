@@ -410,7 +410,7 @@ func send(t: Tourism.Tourist) -> void:
 		if trip and not pts.is_empty(): pts = trip.doors[trip.door(t)] + pts      # off the train or the plane first
 		porch = pts.size()
 	elif fresh and t.woke:                           # or of their hotel, in the morning
-		pts = reversed(points3(Game.data.parks.hotel.way))
+		pts = reversed(points3(Game.data.hotel.way))
 		porch = pts.size()
 	if t.group and t.group.kind == "tour" or not _by_bus(p, t, to, pts):
 		var n := pts.size()
@@ -426,6 +426,15 @@ func _join(p: Person, t: Tourism.Tourist) -> void:
 	p.trip = t
 	t.body = p
 	if t.group: bands.join(p, t.group)
+	if t.guest: _dress_up(p, t.guest)
+
+## A special guest: a little taller than the others, in a costume.
+func _dress_up(p: Person, kind: String) -> void:
+	var q: Array = Costumes.WEARS[kind]
+	p.size = 1.28
+	p.brolly = -1
+	dress(p, q[0], q[1], q[2], q[3], -1, -1, q[4])
+	p.robe = _carry(Costumes.of(kind))
 
 ## They stand near the beginning of this way: straight on to its next corner if they can.
 func shortcut(p: Person, pts: PackedVector4Array) -> PackedVector4Array:
@@ -545,13 +554,13 @@ func go_out(t: Tourism.Tourist) -> void:
 	p.hop = 0
 	go(p, points(map(p.place).leave[p.spot]))
 
-## From the end of the line at their hotel past it to the door, for the night.
+## From the street to the door of their hotel, for the night.
 func to_bed(t: Tourism.Tourist) -> void:
 	var p: Person = t.body
 	if not p: return
 	p.state = "inn"
-	var pts := _line(Game.site(Game.data.parks.hotel.site).fast)
-	pts.append_array(points3(Game.data.parks.hotel.way))
+	var pts := _line(Game.data.hotel.get("fast", []))
+	pts.append_array(points3(Game.data.hotel.way))
 	go(p, pts)
 
 func home(t: Tourism.Tourist) -> void:
@@ -1169,6 +1178,7 @@ func _show(p: Person, t: float, dt: float) -> void:
 		if p.rest and p.rest.stage == 1 or p.state == "plays" or p.state == "sells": idle_ = p.looks.r
 		elif p.rest and p.rest.cart and p.state == "break" and not p.moving: idle_ = Life.REACH_OUT if p.rest.cart.sold >= Life.SELL and p.rest.cart.who[0] == p else 1.0
 		looks_new = p.restyle or p.looks.r != idle_
+		if p.trip and p.trip.guest: idle_ = 0.0       # a crown does not turn with the head
 		if (Weather.rain > 0 or p.opened > 0) and _brolly(p, dt): looks_new = true
 		p.looks.r = idle_
 		p.restyle = false
@@ -1256,7 +1266,7 @@ func pose(p: Person, t: float) -> Transform3D:
 	var far := p.msg.basis.y - p.msg.basis.x
 	var pace := Vector2(far.x, far.z).length() * 1000 / maxf(1, p.msg.origin.z)
 	var walks := smoothstep(0.2, 1.1, pace * (1 - smoothstep(0.05, 0.35, t - p.msg.basis.z.z - floorf(p.msg.origin.z) * 0.001)))      # as in the shader
-	var gait := t * (8.8 + 3.8 * p.own) + p.own * 40
+	var gait := t * (10.6 + 4.4 * p.own) + p.own * 40
 	var size := x.basis.get_scale().x
 	var up := lerpf(sin(t * 2 + p.own * 40) * 0.012, absf(cos(gait)) * 0.07, walks)
 	return Transform3D(x.basis * Basis(Vector3.BACK, sin(gait) * 0.05 * walks), x.origin + Vector3.UP * (0.42 + up) * size)
