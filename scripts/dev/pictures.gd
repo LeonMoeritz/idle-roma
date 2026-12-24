@@ -41,6 +41,7 @@ func read_args() -> void:
 		for t in Game.data.get("transit", []): Game.s.transit[t.id] = int(shot.transit)
 	if shot.has("open"):
 		for i in Game.sites.size(): Game.levels[Game.sites[i]] = [30, 26, 12, 10, 8, 5, 3, 1][i]
+		if shot.has("level"): Game.levels[shot.open] = int(shot.level)      # level=120: that of the sight whose panel is open
 	if shot.has("lines"):
 		for id in Game.sites: if Economy.has_queue(id): Game.s.lines[id] = int(shot.lines)
 	if shot.has("desks"):    # desks=1: second desks and fast lanes everywhere
