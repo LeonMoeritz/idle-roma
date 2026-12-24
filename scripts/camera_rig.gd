@@ -35,7 +35,7 @@ func start() -> void:
 ## The title screen looks at the city from further away and circles slowly around it, then the camera comes down.
 func title_view(on: bool) -> void:
 	if on:
-		aim.dist = farthest() if tall() else 120.0
+		aim.dist = 145.0 if tall() else 120.0
 		now.dist = aim.dist
 		return
 	aim.az = now.az + angle_difference(now.az, PI / 4)
@@ -68,7 +68,7 @@ func focus_transit(id: String) -> void:
 	look(d.cx, d.cz, 95.0 if tall() else 75.0)
 
 ## As far away as the camera gets. A phone held upright sees less to the sides, so it may go a little further.
-func farthest() -> float: return 145.0 if tall() else 130.0
+func farthest() -> float: return 180.0 if tall() else 165.0
 
 ## Never past the edge of the map, never too close or too far, and never so that the ends of the models come into the picture:
 ## the further away the camera is, the closer to the middle of the town it has to stay.
