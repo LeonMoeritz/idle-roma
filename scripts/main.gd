@@ -3,6 +3,8 @@ class_name Main extends Node3D
 ## The camera is in camera_rig.gd, touch and mouse in map_input.gd, pictures and simulations for checking in dev/.
 
 const SUN := Vector3(-0.46, 1, 0.62)
+## What streets, pavements and yards are made of, as tiles of tools/detail.py: 1 cobbles, 2 setts, 3 slabs, 8 sand, 9 asphalt
+const WAYS := {"rome": Vector4(1, 2, 2, 0), "paris": Vector4(9, 3, 2, 0), "cairo": Vector4(9, 3, 8, 0), "kyoto": Vector4(9, 3, 8, 0), "gastein": Vector4(1, 2, 2, 0)}
 const DUST := ["#fff3dc", "#e9cfa2", "#d9bf92"]
 const CONFETTI := ["#d92f36", "#ffc629", "#ffffff", "#7d2f86", "#35b89a", "#ff6fa3"]
 
@@ -293,6 +295,8 @@ func _build_town() -> void:
 	River.build(self)
 	await _built(0.2)
 	# Around the centre lies the rest of the city: simple houses that dissolve into the haze (see tools/outskirts.py).
+	RenderingServer.global_shader_parameter_set("g_detail", load("res://textures/detail.png"))
+	RenderingServer.global_shader_parameter_set("g_ways", WAYS.get(Game.city, WAYS.rome))
 	RenderingServer.global_shader_parameter_set("g_edge", load("res://textures/%s_edge.png" % Game.city))
 	if not ResourceLoader.exists(town_at): Plate.still(mesh("around_ground", self, false))   # else it is among the squares
 	if Game.data.has("slope"):

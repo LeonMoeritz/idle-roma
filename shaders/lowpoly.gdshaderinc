@@ -18,6 +18,8 @@ global uniform vec3 g_river_deep;                 // its two colours in linear l
 global uniform vec3 g_river_light;
 global uniform float g_wet;                       // the ground in the rain (scripts/weather.gd)
 global uniform vec3 g_season;                    // how much of winter (snow), autumn and spring there is
+global uniform sampler2DArray g_detail : filter_linear_mipmap, repeat_enable;   // what surfaces are made of, tools/detail.py: colour times twice this
+global uniform vec4 g_ways;                      // and what the streets, the pavements and the yards of this city are made of (Main.WAYS)
 uniform vec4 flood = vec4(0.0, 0.0, 0.0, 1.0);   // floodlight colour, and how high it reaches
 uniform float shade = 1.0;                        // 0 = shadows of others do not fall on it
 uniform float shine = 0.0;                        // a band of gold runs over it: the famous guest
@@ -27,8 +29,10 @@ uniform vec4 squash = vec4(1.0, 1.0, 0.0, 0.0);   // a building that wobbles (Ma
 varying vec3 at;
 varying float over_ground;                             // how high over the ground
 varying float glow;
-varying flat float lamp_on;   // is this window lit?
-varying flat float lamp_hue;  // which light: 0..0.8 from orange to warm white, above that a television
+varying flat vec3 lamp_;      // three numbers in one, as there may only be so many varyings
+#define lamp_on lamp_.x       // is this window lit?
+#define lamp_hue lamp_.y      // which light: 0..0.8 from orange to warm white, above that a television
+#define made lamp_.z          // what the face is made of, see made_of()
 varying float leafy;          // it sways: a tree or a bush
 varying float wet;            // water: the sun glints on the ripples; between 0 and 0.5 it is a calm pond, which does not glint
 varying vec3 paint;           // the colour of the model in linear light
@@ -68,6 +72,9 @@ varying flat uint side;              // which way the face looks. The two highes
 
 #if defined(LITE) && defined(READY)   // where the processor draws, every "if" costs both ways: scripts/quality.gd builds the shaders without what a slow device does not need
 #define ONLY_READY
+#endif
+#if !defined(ONLY_READY) && !defined(DEPTH) && !defined(BACKDROP) && !defined(GLIDE) && !defined(FX) && !defined(WATER)
+#define STUFF
 #endif
 #ifdef LITE
 #define SIMPLE true
@@ -143,26 +150,55 @@ bool turf(vec3 s, float up) { return s.g > s.r * 1.15 && s.g > s.b && (up > 0.85
 float cobbled(vec3 s0) {
 	return max(step(distance(s0, vec3(0.5627, 0.5451, 0.5059)), 0.003), 2.0 * step(distance(s0, vec3(0.8353, 0.8118, 0.7412)), 0.003));
 }
-// The pavement: small square setts in straight rows, each a little different, with fine joints; from afar only their tone is left.
-// The carriageway: worn asphalt with a fine grain. Nothing bends here: joints in waves looked as if the street itself was wavy.
-vec3 cobbles(vec3 c, float kind, out float gap) {
-	gap = 0.0;
-	float px = length(vec2(length(dFdx(at.xz)), length(dFdy(at.xz))));   // metres one pixel covers
-	float broad = 0.5 + 0.5 * sin(at.x * 0.31 + 1.7 * sin(at.z * 0.23)) * sin(at.z * 0.37 + at.x * 0.11);
-	if (kind < 1.5) {
-		vec2 g = floor(at.xz * 9.0);
-		float grain = fract(sin(dot(g, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-		return c * mix(0.95, 1.05, broad) * (1.0 + 0.09 * grain * (1.0 - smoothstep(0.05, 0.13, px)));
+
+#ifdef STUFF
+// The tiles of tools/detail.py, and how many metres each of them covers
+const int COBBLES = 1, SETTS = 2, SLABS = 3, ROCK = 4, PLASTER = 5, WOOD = 6, LEAVES = 7, SAND = 8, ASPHALT = 9, SNOW = 10;
+const float WIDE[11] = {1.0, 4.8, 4.8, 4.8, 11.0, 6.0, 2.4, 3.2, 5.0, 5.0, 7.0};
+
+// What is a face made of? The models only have a colour, a kind (panes.gdshaderinc) and a place, and that is enough to tell. Worked out once per face, at the
+// corner that belongs to it alone. s = colour of the model, wn = which way it looks. The result: number of the tile + 16 * from where it is laid on (0 above, 1 and 2 from the side)
+float made_of(vec3 s, int kind, float sways, vec3 wn) {
+	if (g_border == 0.0 || wet > 0.0 || glow != 0.0) return 0.0;
+	float up = abs(wn.y), light = dot(s, vec3(0.3, 0.6, 0.1)), high = max(s.r, max(s.g, s.b)), grey = high - min(s.r, min(s.g, s.b));
+	bool green = s.g > s.r * 1.05 && s.g > s.b * 1.1;
+	int k = PLASTER;
+#ifdef TREE
+	k = green || s.r > 0.8 && s.b > 0.5 ? LEAVES : WOOD;
+#else
+	if (leafy > 0.5) k = LEAVES;
+	else if (sways > 0.0) return 0.0;                      // flags, blades of grass
+	else if (kind == 21 || kind == 22) {                    // the ground, by its height (PORTING.md: heights)
+		float stones = cobbled(s);
+		if (stones > 0.5) k = int(stones < 1.5 ? g_ways.x : g_ways.y);
+		else if (green) return 0.0;
+		else if (over_ground < -0.05) k = SAND;
+		else k = int(over_ground > 0.105 && light < 0.58 ? g_ways.x : over_ground < 0.075 ? g_ways.z : g_ways.y);
 	}
-	vec2 q = at.xz / vec2(0.44, 0.33);
-	float row = floor(q.y);
-	q.x += 0.5 * mod(row, 2.0);
-	float w = px / 0.33, near = 1.0 - smoothstep(0.3, 0.8, w);
-	vec2 cell = floor(q), f = abs(fract(q) - 0.5);
-	float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-	gap = smoothstep(0.42 - 0.5 * w, 0.49 + 0.5 * w, max(f.x + 0.02, f.y));
-	return c * mix(0.96, 1.04, broad) * (1.0 + ((h - 0.5) * 0.13 + 0.03 - 0.2 * gap) * near);
+	else if (kind == 12) k = WOOD;
+	else if (kind > 0 && kind < 6 || kind > 8 && kind < 14) return 0.0;        // glass, railings, flowers: they are drawn already
+	else if (kind == 0) {
+		if (turf(s, up)) return 0.0;
+		if (green) k = LEAVES;                                                    // firs, hedges
+		else if (s.b > s.r && light > 0.87 && up > 0.2) k = SNOW;
+		else if (up > 0.97 && over_ground < -0.03) k = SAND;
+		else if (grey < 0.16 && light > 0.36 && light < 0.76 && up > 0.03 && up < 0.97 && (g_rise.w > 0.0 || over_ground < 1.5)) k = ROCK;
+		else if (s.r > s.b * 1.45 && light < 0.52) k = WOOD;
+	}
+#endif
+	if (g_season.x > 0.5 && up > 0.35 && (over_ground > 0.35 || k == SAND || k == ROCK)) k = SNOW;
+	return float(k + 16 * (up > 0.6 ? 0 : abs(wn.z) > abs(wn.x) * 1.02 ? 1 : 2));
 }
+// How much lighter or darker it is right here, per colour (1 = as it is); a = a joint
+vec4 detail() {
+	int k = int(made + 0.5);
+	if (k == 0) return vec4(1.0, 1.0, 1.0, 0.0);
+	vec2 p = k < 16 ? at.xz : k < 32 ? vec2(at.x, -at.y) : vec2(at.z, -at.y);
+	k = k % 16;
+	vec4 t = texture(g_detail, vec3(p / WIDE[k], float(k - 1)));
+	return vec4(t.rgb * 2.0, (1.0 - t.a) * 1.11);
+}
+#endif
 
 float dice(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 // A tuft: a fan of blades. x = is there one here, y = how far up the blade, 0 to 1. p in metres, one in a field of `size` metres, in `many` of them.
@@ -230,13 +266,10 @@ vec3 fringe(vec3 c, inout vec3 s0, float gap) {
 }
 #endif
 
-vec3 meadow(vec3 c, inout vec3 s0, vec3 wn) {
-	float stones = cobbled(s0), gap = 0.0;
-	if (stones > 0.5 && wn.y > 0.7) c = cobbles(c, stones, gap);
+vec3 meadow(vec3 c, inout vec3 s0, vec3 wn, float gap) {
 #ifdef PANES
 	if (pane.z > 21.5 && pane.z < 22.5) return fringe(c, s0, gap);
 #endif
-	if (stones > 0.5) return c;
 	if (turf(s0, wn.y)) {
 		float m = patch_(at.xz);
 		c = mown(c, m);
@@ -265,6 +298,22 @@ vec3 in_season(vec3 c, vec3 s0, vec3 wn) {
 	}
 	if (g_wet > 0.0 && wn.y > 0.5 && wet < 0.2) c = mix(c, c * vec3(0.62, 0.66, 0.72), g_wet * (over_ground < 0.4 ? 1.0 : 0.5));      // wet stone is darker
 	return c;
+}
+#endif
+
+#ifndef PERSON
+// All that lies on a face: its material, grass, the season. s0 = the colour of the model, wn = which way it looks
+vec3 dressed(vec3 c, vec3 s0, vec3 wn) {
+#ifdef STUFF
+	vec4 d = detail();
+	bool snow = int(made + 0.5) % 16 == SNOW;
+	d.rgb *= d.rgb;                      // it was made for the screen, and this is linear light
+	if (!snow) c *= d.rgb;
+	c = in_season(meadow(c, s0, wn, d.a), s0, wn);
+	return snow ? c * d.rgb : c;
+#else
+	return in_season(meadow(c, s0, wn, 0.0), s0, wn);
+#endif
 }
 #endif
 
@@ -457,8 +506,7 @@ void vertex() {
 	wet = UV.x < 0.0 ? (UV.x > -0.025 ? 0.4 : 1.0) : 0.0;
 	leafy = UV.x > 0.0 && UV.x < 0.05 ? 1.0 : 0.0;   // grass sways more
 	// Up to two thirds of the shops are lit and a quarter to a half of the windows. Each has its own number (UV.y); a third of them change their mind now and then.
-	lamp_on = 0.0;
-	lamp_hue = 0.0;
+	lamp_ = vec3(0.0);
 	if (UV.y < 0.0 && UV.y > -1.0) {
 		float id = floor(-UV.y * 4096.0 + 0.5)
 #ifdef TINTED
@@ -655,6 +703,13 @@ void vertex() {
 	paint = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb)) * tint;
 #ifdef WATER
 	paint = tone;
+#endif
+#endif
+#ifdef STUFF
+#ifdef PANES
+	made = made_of(COLOR.rgb, int(pane.z), UV.x, normalize(mat3(MODEL_MATRIX) * NORMAL));
+#else
+	made = made_of(COLOR.rgb, 0, UV.x, normalize(mat3(MODEL_MATRIX) * NORMAL));
 #endif
 #endif
 #if defined(OPENGL) && !defined(DEPTH)
@@ -898,10 +953,14 @@ void fragment() {
 #ifdef PANES
 			if (pane.z > 0.5) c = painted(c, wn, CAMERA_POSITION_WORLD, px, glow * 4096.0, glass, lit);
 #endif
-			vec3 s0 = COLOR.rgb; c = meadow(c, s0, wn); c = in_season(c, s0, wn);
+			c = dressed(c, COLOR.rgb, wn);
 			if (glow < 0.0 && glow > -1.0005) c = sky_glass(c, (1.0 - lamp_on) * glass);
 			seen *= 2.0 * encode(c);
 		}
+#ifdef STUFF
+		vec3 grain = plain ? detail().rgb : vec3(1.0);      // the colours of a plain face are ready for the screen
+		seen *= grain;
+#endif
 #ifdef HOLLOW
 		seen *= hollow(wn);
 #endif
@@ -914,6 +973,9 @@ void fragment() {
 				vec3 b = unpack(ready.z), more = a + t * (b - a) + 0.5 * t * (t - 1.0) * (a - 2.0 * b + d);
 				if (open < 1.0) more = max((more + low) * pow(vec3(open), log((a + low) / (d + low)) / log(CLOUD)) - low, vec3(0.0));   // the soft edge of a shadow
 				if (!plain) more = to_screen(c * more);
+#ifdef STUFF
+				else more = max((more + 0.055) * grain - 0.055, vec3(0.0));
+#endif
 				if (mist > 0.0) more = max((more + 0.055) * pow(1.0 - mist, 0.416666667) - 0.055, vec3(0.0));
 				seen += more;
 			}
@@ -971,10 +1033,10 @@ void fragment() {
 #ifdef PANES
 		if (pane.z > 0.5) c = painted(c, wn, CAMERA_POSITION_WORLD, px, glow * 4096.0, glass, lit);
 #endif
-		vec3 s0 = COLOR.rgb; c = meadow(c, s0, wn); c = in_season(c, s0, wn);
+		c = dressed(c, COLOR.rgb, wn);
 	}
 #else
-	vec3 s0 = COLOR.rgb; c = meadow(c, s0, wn);
+	vec3 s0 = COLOR.rgb; c = meadow(c, s0, wn, 0.0);
 #endif
 	vec3 f = sky_light(wn);
 #ifdef HOLLOW
