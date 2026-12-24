@@ -25,27 +25,15 @@ static func is_open_city(c: String) -> bool: return Game.w.openAll or Game.w.cit
 static func fame(c := Game.city) -> float: return 1 + Game.world.starBonus * (stars() - stars_in(c))
 
 # ---- who would like to come ----
-## How many people want to visit the city; how many it has room for is Tourism.city_cap().
+## How strong the stream of people is who set out for the city. Only its stars count; transport carries them (Tourism.rate)
+## and makes room for them (Tourism.city_cap). How many would like to be in town at once is Tourism.wanted().
 ## The public interest the player sees is how happy the guests are, see happiness.gd.
 const BASE_INTEREST := 35.0
 const STAR_INTEREST := 3.0
-const TRANSIT_INTEREST := 4.0
-
-static func transport_interest(c := Game.city) -> float:
-	var q := Game.saved(c)
-	if q.is_empty(): return 0.0
-	var tr: Dictionary = q.get("transit", {})
-	var n := 0
-	for id in tr:
-		var l := int(tr[id])
-		n += maxi(0, l - 1) if id in ["parking", "falls"] else l
-	var b := int(q.get("projects", {}).get("bus", 0))
-	var bus := 6.0 + (b - 1) * TRANSIT_INTEREST if b else 0.0
-	return n * TRANSIT_INTEREST + bus
 
 static func transit_mult(_c := Game.city) -> float: return 1.0   # transport brings real tourist streams now (tourism.gd)
 
-static func pull(c := Game.city) -> float: return BASE_INTEREST + stars_in(c) * STAR_INTEREST + transport_interest(c)
+static func pull(c := Game.city) -> float: return BASE_INTEREST + stars_in(c) * STAR_INTEREST
 
 # ---- levels of a sight ----
 static func lv(id: String) -> int: return int(Game.s.levels.get(id, 0))
@@ -114,7 +102,7 @@ static func efficiency(c := Game.city) -> float:
 
 static func waiting_in(c: String) -> float:
 	if not Game.w.cities.has(c) or c == Game.city: return 0
-	return income_in(c) * efficiency(c) * minf(Game.now() - float(Game.w.cities[c].last), Game.data.offline.hours * 3600) * Game.data.offline.rate
+	return income_in(c) * efficiency(c) * Gems.worth(Game.now() - float(Game.w.cities[c].last))
 
 # ---- money ----
 static func spend(c: float) -> bool:

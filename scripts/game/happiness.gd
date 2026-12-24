@@ -48,7 +48,9 @@ static func rate(t: Tourism.Tourist) -> void:
 	Game.s.mood = lerpf(mood(), r, 1.0 / SLOW)
 	var why: Dictionary = Game.s.stats.get_or_add("why", {})
 	for k in parts: why[k] = lerpf(float(why.get(k, parts[k])), parts[k], 1.0 / SLOW)
-	if t.done.is_empty() or randf() >= chance(r): return      # (who has seen nothing has nothing to thank for)
+	var likely := 0.0 if t.done.is_empty() else chance(r)      # (who has seen nothing has nothing to thank for)
+	Game.s.stats.love = lerpf(float(Game.s.stats.get("love", likely)), likely, 1.0 / SLOW)
+	if randf() >= likely: return
 	var more := Policies.effect("hearts")
 	var n := int(more) + (1 if randf() < fmod(more, 1.0) else 0)
 	Game.s.hearts = hearts() + n
@@ -59,6 +61,13 @@ static func rate(t: Tourism.Tourist) -> void:
 static func spend(own := -1.0) -> float:
 	var m := mood()
 	return lerpf(SPEND[0], SPEND[1], m if own < 0 else (m + own) / 2)
+
+## Hearts per minute to be expected: so many guests go home in a minute, and so many hearts each of them leaves on average.
+## Worked out, not counted: hearts are few, and a count over the last minute would jump about. Below 0 before anybody went home.
+static func per_minute() -> float:
+	if not int(Game.s.stats.get("left", 0)): return -1.0
+	var each := float(Game.s.stats.get("love", chance(mood())))
+	return 60.0 * Game.tourism.in_city() / maxf(1.0, Game.tourism.avg_stay()) * each * Policies.effect("hearts")
 
 static func hearts() -> int: return int(Game.s.get("hearts", 0))
 

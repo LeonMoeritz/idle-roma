@@ -43,6 +43,7 @@ var signals := Signals.new()
 var buses := Buses.new()
 var fx := Fx.new()
 var extras := Extras.new()
+var decor := Decor.new()          # what gems buy to look at
 var wildlife := Wildlife.new()      # on the mountains around a town, if it has any
 var mood := Mood.new()
 var weather := Weather.new()
@@ -116,7 +117,7 @@ func _ready() -> void:
 	pictures.main = self
 	pictures.simulation.main = self
 	await _build_town()
-	for n in [night, people, traffic, signals, fx, extras, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, plate, blend]: add_child(n)
+	for n in [night, people, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, plate, blend]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	wildlife.setup()
@@ -168,6 +169,8 @@ func _ready() -> void:
 	services.setup(mat)
 	await _built(0.85)
 	fx.setup()
+	decor.main = self
+	decor.setup()
 	_projects()
 	ui.main = self
 	add_child(ui)
@@ -188,6 +191,7 @@ func _ready() -> void:
 	Game.built.connect(_on_built)
 	Game.transit_built.connect(_on_transit)
 	Game.festa_started.connect(_on_festa)
+	Game.decorated.connect(_on_decorated)
 	Game.service_built.connect(_on_service)
 	Game.service_called.connect(func(): if not CityService.job.is_empty() and CityService.job.state == "open": ui.sound("vip"))
 	Game.service_done.connect(_on_helped)
@@ -443,6 +447,7 @@ func _collect_jets() -> void:
 		if sites[k].dark: continue
 		jets.append_array(st.jets)
 		flames.append_array(st.flames)
+	jets.append_array(River.sprays())
 
 func _relight() -> void:
 	var looks := {}
@@ -605,6 +610,12 @@ func _on_built(id: String) -> void:
 	ui.sound("stage")
 	camera.visit(_added(id), 24.0 if id == "vespa" else 0.0)
 
+## A decoration is up: show it. Fireworks begin with a salute, whatever the hour is.
+func _on_decorated(id: String) -> void:
+	if not Gems.is_up(id): return
+	if id == "fireworks": decor.salute = 5
+	camera.visit(decor.spots(id))
+
 ## Where the things of a city project are, y: how high above the ground.
 func _added(id: String) -> Array:
 	var flat := func(x: float, z: float) -> Vector3: return Vector3(x, 0, z)
@@ -694,6 +705,7 @@ func _process(real: float) -> void:
 		if globe.on: night.update(12)
 		else: night.update()
 		quality.set_night(night.night > 0)
+		if not globe.on: Look.update(Game.hour(), night.night, sun)
 	var growing := false
 	for id in Game.sites:
 		var v: Site = sites[id]
@@ -722,6 +734,7 @@ func _process(real: float) -> void:
 	fx.update(clock, jets, flames)
 	wildlife.update(clock)
 	extras.update(clock, dt, camera.now.dist, camera.eye.position, stage)
+	decor.update(clock, dt)
 	mood.update(clock, Vector3(camera.now.x, 0, camera.now.z), camera.now.dist, camera.eye.position, night.night, not globe.on)
 	weather.update(Vector3(camera.now.x, 0, camera.now.z), camera.now.dist, not globe.on)
 	_gleam(dt)

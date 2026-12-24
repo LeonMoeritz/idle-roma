@@ -19,6 +19,8 @@ func read_args() -> void:
 	Game.saving = false
 	seed(int(shot.get("seed", "7")))
 	Plate.on = not shot.has("noplate")                    # noplate=1: the real city also while the camera stands still, as when it moves (scripts/plate.gd)
+	Look.on = not shot.has("nolook")                      # nolook=1: without mist, mirrored light and colour grading (scripts/look.gd)
+	Look.force = float(shot.get("mist", -1))              # mist=0.04: so thick, whatever the hour
 	Game.away = 0
 	Game.day = float(shot.get("hour", "12")) * 30
 	main.preview = int(shot.get("look", "0"))
@@ -229,7 +231,7 @@ func frame() -> void:
 			for i in v.size(): main.camera.aim[["x", "z", "dist", "az"][i]] = v[i]
 			if shot.has("within"): main.camera.limit()      # within=1: only as far as a player gets
 			for i in main.camera.now: main.camera.now[i] = main.camera.aim[i]
-			shot.n = int(shot.get("frames", "90")) - 6      # until everything is drawn at the new place
+			shot.n = int(shot.get("frames", "90")) - int(shot.get("rest", "6"))      # until everything is drawn at the new place; rest=30: until the city is shown as one picture (Plate)
 			return
 		main.get_tree().quit()
 		return
