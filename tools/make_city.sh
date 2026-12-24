@@ -33,7 +33,7 @@ if step 9 finish; then
   cp tools/clean_models.gd models/_c.gd; made+=(_c); OUT="$T/clash" G clash _x -- "$c"; python3 tools/pockets.py "$c" "$T/clash" "$T/gaps.png"
   G build_models _b -- lines; if [ "$c" = gastein ]; then bash tools/relief.sh "$c"; fi
   OUT="$T/clash" G clash _x -- "$c"; python3 tools/outer.py "$c" "$T/clash" || echo "^ something still stands in a house"
-  python3 tools/floor.py "$c"; G tile_models _t -- "$c"
+  python3 tools/floor.py "$c"; G tile_models _t -- "$c"; G crowns _k -- "$c"
 fi
 if [ "$n" -le 9 ]; then python3 tools/bars.py "$c"; python3 tools/stripes.py "$c" || echo "^ a crossing is in the wrong place"; fi      # the stripes of the crossings, no further than the kerb
 echo "== $c is built"

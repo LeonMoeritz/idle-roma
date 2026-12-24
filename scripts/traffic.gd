@@ -937,6 +937,14 @@ func queue(node: String, phase: int, ahead := 1.1) -> bool:
 			return true
 	return false
 
+## Has the first car of one of this phase's streets stood there for so long, and there is room for it behind the junction?
+func overdue(node: String, phase: int, secs: float) -> bool:
+	for w: Way in into.get(node, []):
+		if signals.spots[node].from.get(w.a, 0) != phase: continue
+		var c := _head(w)
+		if c and c.still > secs and minf(w.halt, w.length) - c.d - c.half < 1.5 and (c.why != ROOM or _has_place(c)): return true
+	return false
+
 ## Is one of this phase's streets so full that somebody at the junction before it cannot go on? (as sensors for tailbacks tell in a real city)
 func spills(node: String, phase: int, reach := 13.0) -> bool:
 	for w: Way in into.get(node, []):

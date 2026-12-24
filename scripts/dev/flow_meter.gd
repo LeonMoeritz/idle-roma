@@ -310,12 +310,13 @@ func _look_at_crossing(c: Traffic.Car, now: float, v: float) -> void:
 		if not _people_at(z[3]) and c.v > 1.5: passed[1] += 1
 	if c.v > 0.3:
 		if freed.has(c) and freed[c] > 0: onward.append(now - freed[c])
+		if main.shot.has("where") and freed.get(c, 0.0) > 0 and now - freed[c] > 1.0: print("slow to go on, %.1f s: %s crossing %d" % [now - freed[c], _tell(c), z[3]])
 		freed.erase(c)
 		return
 	if c.v > 0.1: return
 	var busy: bool = t._in_way(z[0], z[2], c, z[1]) or t._asked(z[0])
 	if busy: freed[c] = -1.0
-	elif freed.get(c, 0.0) < 0 and c.why == Traffic.FREE and _why_there(c, z) not in ["red light", "a queue behind it"]: freed[c] = now      # (what counts is the driver, not the red light)
+	elif freed.get(c, 0.0) < 0 and c.why == Traffic.FREE and _why_there(c, z) not in ["red light", "a queue behind it", "bus stop"]: freed[c] = now      # (what counts is the driver, not the red light)
 
 ## (§ 11.1) Measured from where the cars are, not asked of the traffic: is there no place in the street this car wants to leave the
 ## roundabout by, with a car standing in it (and does another one stand in the roundabout for it)?

@@ -36,7 +36,7 @@ varying flat vec3 lamp_;      // three numbers in one, as there may only be so m
 #define lamp_on lamp_.x       // is this window lit?
 #define lamp_hue lamp_.y      // which light: 0..0.8 from orange to warm white, above that a television
 #define made lamp_.z          // what the face is made of, see made_of()
-varying float leafy;          // it sways: a tree or a bush
+varying float leafy;          // it sways: a tree or a bush. 1 + a number between 0 and 1 of its own, the same for its whole crown (tools/crowns.gd)
 varying float wet;            // water: the sun glints on the ripples; between 0 and 0.5 it is a calm pond, which does not glint
 varying vec3 paint;           // the colour of the model in linear light
 
@@ -320,12 +320,12 @@ vec3 meadow(vec3 c, inout vec3 s0, vec3 wn, float gap) {
 vec3 in_season(vec3 c, vec3 s0, vec3 wn) {
 	if (g_season.x + g_season.y + g_season.z > 0.0 && wet < 0.2 && glow <= 0.0) {
 		vec3 s = s0;
-		float green = step(s.r * 1.05, s.g) * step(s.b * 1.25, s.g) * step(s.r * -1.0 + s.g * 0.48, 0.0), h = fract(sin(dot(floor(at.xz * 0.32), vec2(12.9898, 78.233))) * 43758.5453);
-		float leaf = green * leafy;   // crowns of the round trees and bushes; firs stay green
+		float green = step(s.r * 1.05, s.g) * step(s.b * 1.25, s.g) * step(s.r * -1.0 + s.g * 0.48, 0.0), h = leafy - 1.0, crown = step(0.5, leafy);
+		float leaf = green * crown;   // crowns of the round trees and bushes; firs stay green
 		c = mix(c, mix(h < 0.4 ? vec3(0.80, 0.27, 0.03) : h < 0.75 ? vec3(0.86, 0.45, 0.04) : vec3(0.62, 0.12, 0.04), c, 0.18), leaf * g_season.y);
-		c = mix(c, c * vec3(1.75, 0.95, 0.75), green * (1.0 - leafy) * g_season.y * 0.6);
+		c = mix(c, c * vec3(1.75, 0.95, 0.75), green * (1.0 - crown) * g_season.y * 0.6);
 		c = mix(c, h < 0.42 ? vec3(0.90, 0.45, 0.58) : c * vec3(1.25, 1.25, 0.9), leaf * g_season.z);
-		c = mix(c, c * vec3(1.12, 1.14, 0.8), green * (1.0 - leafy) * g_season.z);
+		c = mix(c, c * vec3(1.12, 1.14, 0.8), green * (1.0 - crown) * g_season.z);
 		// snow lies on whatever faces the sky; the wheels keep the streets half clear
 		float road = step(over_ground, 0.3) * max(step(s.r, s.b - 0.02) * step(s.r, 0.66), 1.0 - step(0.5, abs(cobbled(s) - 1.0))), drift = 0.5 + 0.25 * sin(at.x * 0.9 + sin(at.z * 0.7) * 1.6) + 0.25 * sin(at.z * 1.1 + at.x * 0.35);
 		float cover = smoothstep(0.2, 0.5, wn.y) * mix(0.93, 0.22 + 0.34 * drift, road) * smoothstep(drift * 0.7, drift * 0.7 + 0.3, g_season.x);
@@ -586,7 +586,13 @@ void vertex() {
 #ifndef DEPTH   // shadows need none of this, and those of trees hold still
 	glow = UV.y;
 	wet = UV.x < 0.0 ? (UV.x > -0.025 ? 0.4 : 1.0) : 0.0;
-	leafy = UV.x > 0.0 && UV.x < 0.05 ? 1.0 : 0.0;   // grass sways more
+	leafy = 0.0;
+	if (UV.x > 0.0 && UV.x < 0.05) {   // grass sways more
+		leafy = 1.0 + fract(sin(dot(MODEL_MATRIX[3].xz, vec2(12.9898, 78.233))) * 437.5453);
+#ifndef TREE
+		if (UV2.x > 0.0) leafy = 1.0 + UV2.x;     // the trees of the town are one model; what stands on its own goes by its place
+#endif
+	}
 	// Up to two thirds of the shops are lit and a quarter to a half of the windows. Each has its own number (UV.y); a third of them change their mind now and then.
 	lamp_ = vec3(0.0);
 	if (UV.y < 0.0 && UV.y > -1.0) {

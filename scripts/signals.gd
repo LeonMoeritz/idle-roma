@@ -154,6 +154,7 @@ const READY := 0.5          # red with yellow. People have green already, so tha
 const LATE := 5.0            # ... and so much longer at most for whoever is between two junctions with one control
 const BETWEEN := AMBER + CLEAR + READY
 const MORE := 3.0           # seconds of green more for a street that is jammed
+const EXTRA := 7.0          # ... and for a car that has waited too long already
 const LEAST := 5.0          # seconds of green at least
 const WAVE := 5.0           # metres per second: the speed the green waves run at
 
@@ -196,6 +197,8 @@ func _decide(q: Box, dt: float) -> void:
 		q.at = q.next
 		return
 	if q.t < LEAST: return
+	# who has waited for a whole red light and still has to let people or oncoming cars pass gets off with this green, not the next one
+	if q.t < LEAST + EXTRA and _any(q, q.at, traffic.overdue.bind(CYCLE * 0.6)): return
 	# who asks for another stage? A car is seen a moment before it gets to the line, so that it need not stop if nobody else comes.
 	var next := -1
 	var button := q.stages[q.at].filter(func(e): return traffic.people_wait(e[0], e[1]))      # what people wait for to turn red
