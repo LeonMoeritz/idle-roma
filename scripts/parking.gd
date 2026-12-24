@@ -288,9 +288,10 @@ func blocked(x: float, z: float) -> bool:
 	for g in guests: if g.free or g.waits > ASKS: return true
 	return false
 
+## Who stands still right beside it waits for the car: if the car waited for them as well, nobody would ever go.
 func _clear() -> bool:
 	for o in people.list:
-		if o.state != "gone" and not o.hidden and _on_drive(o.pos.x, o.pos.z, 0.15): return false
+		if o.state != "gone" and not o.hidden and _on_drive(o.pos.x, o.pos.z, 0.15 if o.moving else 0.0): return false
 	return true
 
 ## A round through some other street and back to the ramp.
