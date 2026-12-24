@@ -13,6 +13,7 @@ const ICONS = {
   goals: '<path d="M9 8h30v36H9z" fill="#c98a3a"/><path d="M13 13h22v27H13z" fill="#fffaf0"/><path d="M17 4h14v8H17z" fill="#77757c"/><path d="m16 20 2 2 4-4M16 28l2 2 4-4" stroke="#d92f36" stroke-width="2.6" fill="none"/><path d="M25 19h8v2.4h-8zM25 27h8v2.4h-8zM17 34h16v2.4H17z" fill="#b9aeb8"/>',
   gear: '<path d="M20 4h8l1 6 4 2 6-3 5 7-5 4v5l5 4-5 7-6-3-4 2-1 6h-8l-1-6-4-2-6 3-5-7 5-4v-5l-5-4 5-7 6 3 4-2z" fill="#8f86a3"/><circle cx="24" cy="23" r="7" fill="#fff"/>',
   lock: '<path d="M14 22v-6a10 10 0 0 1 20 0v6" stroke="#8f86a3" stroke-width="5" fill="none"/><path d="M9 21h30v22H9z" fill="#ffc629"/><path d="M22 28h4v9h-4z" fill="#8a5a0a"/>',
+  clock: '<circle cx="24" cy="24" r="19" fill="#fff"/><path d="M24 13v11l7 5" fill="none" stroke="#3b1d2a" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/>',
   guide: '<path d="M10 45c0-10 5-15 14-15s14 5 14 15z" fill="#d92f36"/><path d="M15 15h18v15H15z" fill="#f3c39b"/><path d="M6 15h36v4H6z" fill="#f2d18c"/><path d="M14 6h20v9H14z" fill="#ffe3a0"/><path d="M14 12h20v3H14z" fill="#d92f36"/><path d="M19 22h2.500v4H19zM27 22h2.500v4H27z" fill="#3a2a2a"/>',
   person: '<circle cx="24" cy="15" r="9" fill="#fff"/><path d="M8 43c0-11 6-16 16-16s16 5 16 16z" fill="#fff"/>',
   gelato: '<path d="M14 24h20L24 45z" fill="#e0913c"/><circle cx="17" cy="19" r="8" fill="#ff8fc0"/><circle cx="31" cy="19" r="8" fill="#8ee0b0"/><circle cx="24" cy="11" r="8" fill="#fff0c2"/>',
