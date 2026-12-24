@@ -76,10 +76,10 @@ class Kit {
     this.pos = []; this.col = []; this.fx = []; this.parts = []; this.tags = []; this.homes = [];
     this.m = new THREE.Matrix4(); this.stack = [];
     this.rand = rng(seed); this.jitter = 0.035; this.sway = 0; this.glow = 0; this.ao = true;
-    this.inner = 0; this.glows = [];   // glow of arched recesses; lamps as [x, y, z, colour, size] for the night
+    this.inner = 0; this.glows = [];   // glow of arched recesses; lamps as [x, y, z, colour, size] for the night, and how many metres their light reaches if that does not follow from the size
   }
   /* Remember a source of light for after dark. */
-  mark(x, y, z, color = '#ffb55e', size = 1) { const e = this.m.elements; this.glows.push([e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14], color, size]); return this; }
+  mark(x, y, z, color = '#ffb55e', size = 1, ...reach) { const e = this.m.elements; this.glows.push([e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14], color, size, ...reach]); return this; }
   /* Run fn inside a moved/rotated/scaled frame. */
   at(x, y, z, ry, fn, s = 1, rx = 0, rz = 0) {
     this.stack.push(this.m.clone());

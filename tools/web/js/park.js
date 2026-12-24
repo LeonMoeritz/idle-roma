@@ -59,4 +59,35 @@ function romePark(k, px, pz) {
   [[0.75, 0.55], [1.15, 0.5], [2.0, 0.55], [3.25, 0.5], [5.45, 0.6], [6.15, 0.45], [1.5, 0.62]].forEach(([a, t], g) => { for (let i = 0; i < 9; i++) put(a + (r() - 0.5) * 0.24, t + (r() - 0.5) * 0.16, () => k.wave(0.06, () => { k.ball(0, 0.16 + r() * 0.06, 0, 0.075, petals[(g + (i % 3 ? 0 : 1)) % 4], { detail: 0 }); k.cyl(0, 0, 0, 0.01, 0.07, 0.2, 3, '#6b9a3f'); })); });
   /* ---- benches beside the walk, looking at the water ---- */
   for (const a of [0.78, 1.85, 5.2]) { const [x0, z0] = spot(a, 0), [x1, z1] = spot(a, 0.33); put(a, 0.33, () => k.bench(0, 0, 0, 0.02), Math.atan2(x0 - x1, z0 - z1)); }
+  parkLights(k, put, afloat);
+}
+
+/* After dark: lamps along the walk, a fire bowl in the temple, small spots at the foot of the trees, candles on the water, fairy lights in
+   the willow and fireflies. A mark smaller than 0.2 is a firefly, which drifts about (shaders/halo.gdshader). The light
+   reaches less far than that of a street lamp, so that it stays dark between the lamps. */
+function parkLights(k, put, afloat) {
+  const PI2 = Math.PI * 2, r = k.rand, warm = '#ffb55e';
+  for (const [a, t] of [[0.36, 0.34], [1.36, 0.34], [2.3, 0.34], [3.36, 0.34], [4.78, 0.34], [5.62, 0.34]]) put(a, t, () => {
+    k.cyl(0, -0.05, 0, 0.07, 0.17, 0.35, 6, C.iron); k.cyl(0, 0, 0, 0.04, 0.06, 2, 6, C.iron); k.cyl(0, 2, 0, 0.17, 0.05, 0.1, 6, C.iron);
+    k.lit(0.8, () => k.cyl(0, 2.1, 0, 0.19, 0.13, 0.34, 6, '#ffe9a3')); k.cyl(0, 2.44, 0, 0.03, 0.26, 0.2, 6, C.iron); k.mark(0, 2.25, 0, warm, 0.7, 4);
+  });
+  /* the temple: a bronze bowl with a fire, seen between the columns */
+  put(4.12, 0.1, () => {
+    k.cyl(0, 0.3, 0, 0.12, 0.26, 0.6, 6, C.bronze); k.cyl(0, 0.88, 0, 0.42, 0.16, 0.24, 8, C.bronze);
+    k.wave(0.04, () => { k.lit(0.9, () => k.cyl(0, 1.08, 0, 0.02, 0.27, 0.62, 5, '#ff9a3c')); k.lit(1.1, () => k.cyl(0.05, 1.08, 0.12, 0.01, 0.16, 0.4, 5, '#ffe08a')); });
+    k.mark(0, 1.4, 0, '#ff9a4a', 1.05, 3.6);
+  }, 0, 0.92);
+  /* spots in the grass: cool ones at the cypresses, warm ones at the big trees */
+  for (const [a, t, c] of [[3.8, 0.31, '#8fd0b8'], [4.52, 0.35, '#8fd0b8'], [5.06, 0.56, '#ffd08a'], [2.98, 0.58, '#ffd08a'], [1.78, 0.7, '#ffd08a'], [0.56, 0.64, '#ffd08a'], [5.84, 0.52, '#ffd08a']])
+    put(a, t, () => { k.cyl(0, -0.05, 0, 0.13, 0.15, 0.2, 6, C.iron); k.lit(0.7, () => k.cyl(0, 0.15, 0, 0.1, 0.1, 0.03, 6, c)); k.mark(0, 0.3, 0, c, 0.4, 2.6); });
+  /* candles in paper cups drift on the pond */
+  for (const [x, z] of [[-1.5, 0.9], [-3.1, 0.8], [2.4, -0.7], [3.9, 0], [-0.8, -0.7], [2, 2.1], [0, 2.2]]) afloat(x, z, () => {
+    k.cyl(0, 0, 0, 0.19, 0.16, 0.04, 7, '#8a6a44'); k.lit(-1.9, () => k.cyl(0, 0.04, 0, 0.13, 0.1, 0.21, 7, '#ffd9a0')); k.mark(0, 0.2, 0, '#ff9f4a', 0.36, 1.7);
+  }, r() * 6);
+  /* fairy lights in the willow */
+  put(2.68, 0.33, () => k.wave(0.04, () => k.lit(-3, () => { for (let i = 0; i < 27; i++) {
+    const a = i / 9 * PI2 + 0.2 * (i % 3), y = 2.35 - 0.42 * Math.floor(i / 9) - 0.12 * (i % 3); k.ball(-0.1 + Math.cos(a) * 1.42, y, Math.sin(a) * 1.42, 0.05, '#ffe2a0', { detail: 0 });
+  } })), 0.5, 0.95);
+  for (const [a, t, y] of [[0.2, 0.1, 0.9], [0.55, 0.5, 1.1], [1.05, 0.62, 0.8], [1.2, 0.3, 1.2], [1.95, 0.55, 0.9], [2.45, 0.12, 1], [2.75, 0.7, 1.3], [3.25, 0.5, 0.8], [3.5, 0.12, 1.1], [4.75, 0.6, 1], [5.35, 0.08, 0.9], [5.4, 0.55, 1.2], [5.95, 0.4, 0.8], [6.15, 0.6, 1.1]])
+    put(a, t, () => k.mark(0, y, 0, '#c8f06a', 0.14, 0));
 }
