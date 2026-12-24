@@ -778,7 +778,15 @@ void vertex() {
 	here.y += rise(here.xz);
 	at = here + turned * (VERTEX * size);
 #elif defined(GLIDE)
+#ifdef WHEELS   // both axles on the road, as Relief.ride() does it for vehicles that are nodes
+	vec2 axle = turn[2].xz * 0.75;
+	float fore = rise(here.xz + axle), aft = rise(here.xz - axle);
+	here.y += (fore + aft) * 0.5;
+	vec3 along = normalize(vec3(axle.x * 2.0, fore - aft, axle.y * 2.0));
+	turn = mat3(turn[0], cross(along, turn[0]), along);
+#else
 	here.y += rise(here.xz);
+#endif
 #ifdef PERSON
 	float lean = swing * 0.05 + sways, up = 0.42 + rises + mix(sin(g_time * 2.0 + own * 40.0) * 0.012, abs(cos(gait)) * 0.07, walks);
 	mat3 turned = turn * mat3(vec3(cos(lean), sin(lean), 0.0), vec3(-sin(lean), cos(lean), 0.0), vec3(0.0, 0.0, 1.0));
