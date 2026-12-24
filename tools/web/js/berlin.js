@@ -491,7 +491,7 @@ const BERLIN_THEME = {
   pavilion(k) { ringDo(8, 1.2, 1.2, (x, z) => k.cyl(x, 0.45, z, 0.06, 0.08, 1.9, 6, '#f6f1e6')); k.cyl(0, 2.3, 0, 1.45, 1.45, 0.16, 8, '#f6f1e6'); k.cyl(0, 2.45, 0, 0.25, 1.65, 0.9, 8, BLN.copper); k.ball(0, 3.4, 0, 0.16, C.gold, { detail: 0 }); },
   parkTree: (k, x, z, i, s) => i % 4 === 1 ? k.poplar(x, z, s) : i % 4 === 3 ? k.bush(x, z, s * 1.2, 0.02) : berlinTree(k, x, z, s * 1.15),
   /* a lime tree for the avenue that is named after them */
-  alley(k) { k.plane(0, 0, 1, 0, ['#7dbb4a', '#5f9f3f']); },
+  alley(k) { k.plane(0, 0, 1, 0, ['#84a04a', '#6b8a3f']); },
   tree(k, x, z, q, s) { if (q < 0.4) berlinTree(k, x, z, s * 1.1); else if (q < 0.55) k.poplar(x, z, s); else if (q < 0.75) k.fir(x, z, s, 0.02); else k.bush(x, z, s * 1.2, 0.02, q > 0.93 ? '#e8c94a' : null); },
   /* the flat white boats that go round the museums */
   boat(q, i) { const c = i ? BLN.red : '#2f6f8a'; q.box(0, 0, 0, 2.3, 0.62, 6, C.white, { taper: 1.08 }); q.cyl(0, 0, 3.2, 1.25, 1.1, 0.62, 4, C.white); q.box(0, 0.62, 0, 2.46, 0.12, 6.4, c); q.lit(0.2, () => q.box(0, 0.74, 1, 1.9, 0.7, 2.4, '#a9d8ea', { taper: 0.94 })); q.box(0, 1.44, 1, 2, 0.1, 2.6, C.white); for (let j = 0; j < 8; j++) { const x = j % 2 ? 0.55 : -0.55, z = -2.5 + Math.floor(j / 2) * 0.66; q.box(x, 0.74, z, 0.34, 0.45, 0.24, [C.blue, C.pink, C.gold, C.leaf][j % 4]); q.ball(x, 1.36, z, 0.19, ['#f3c39b', '#d9a27a', '#8f5f42'][j % 3]); } berlinFlag(q, 0, 0.7, -3.05, 1.8, 0.9); },
