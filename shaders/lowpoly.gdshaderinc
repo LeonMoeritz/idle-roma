@@ -801,7 +801,7 @@ void vertex() {
 #ifdef STUFF
 #ifdef PANES
 	vec3 looks = normalize(mat3(MODEL_MATRIX) * NORMAL);
-	made = made_of(COLOR.rgb, int(pane.z), UV.x, looks) + (ground_face(COLOR.rgb, int(pane.z), looks) ? 64.0 : 0.0);
+	made = made_of(COLOR.rgb, int(pane.z), UV.x, looks) + ((int(pane.z) == 21 || UV.x <= 0.0) && ground_face(COLOR.rgb, int(pane.z), looks) ? 64.0 : 0.0);      // the lowest boughs of a fir are no ground
 #else
 	made = made_of(COLOR.rgb, 0, UV.x, normalize(mat3(MODEL_MATRIX) * NORMAL));
 #endif
