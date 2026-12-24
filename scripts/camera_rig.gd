@@ -5,6 +5,7 @@ class_name CameraRig extends Node
 const TILT := 0.74
 const NEAREST := 34.0    # closer than this the camera would cut into roofs
 const RIM := 50.0        # so far past the border of the town the picture may reach: beyond it the haze and the ends of the models begin
+const BESIDE := 20.0     # so far past the middle of a station or an airport one can look, from any distance
 
 var main: Main
 var eye := Camera3D.new()
@@ -65,6 +66,10 @@ func focus(id: String) -> void:
 
 func focus_transit(id: String) -> void:
 	var d: Dictionary = Economy.transit_info(id)
+	if id == "airport":      # with the planes in front of it and the runway
+		var out := Vector2(sin(d.ry), cos(d.ry)) * Transit.RUNWAY / 2
+		look(d.cx + out.x, d.cz + out.y, 130.0 if tall() else 105.0)
+		return
 	look(d.cx, d.cz, 95.0 if tall() else 75.0)
 
 ## Glide to the nearest of these spots that nothing hides, y: how high above the ground, more: so much further away.
@@ -110,15 +115,41 @@ func _behind_house(p: Vector3, solid: Dictionary) -> bool:
 func farthest() -> float: return 180.0 if tall() else 165.0
 
 ## Never past the edge of the map, never too close or too far, and never so that the ends of the models come into the picture:
-## the further away the camera is, the closer to the middle of the town it has to stay.
+## the further away the camera is, the closer to the middle of the town it has to stay. Only what there is to see can always be
+## looked at, and whatever lies between: at the edge the picture slides along that line, it never jumps.
 func limit() -> void:
 	var m: Dictionary = Game.data.map
 	aim.dist = clampf(aim.dist, NEAREST, farthest())
 	var west: float = m.x - m.a + 8
 	for id in Game.data.sites: west = minf(west, Game.site(id).get("view", {}).get("x", west + 14) - 14)   # a sight up in the mountains
 	var seen := _reach()
-	aim.x = _within(aim.x, west, m.x + m.a - 8, m.x - m.a - RIM - seen.position.x, m.x + m.a + RIM - seen.end.x)
-	aim.z = _within(aim.z, m.z - m.b + 6, m.z + m.b - 6, m.z - m.b - RIM - seen.position.y, m.z + m.b + RIM - seen.end.y)
+	var to := Vector2(aim.x, aim.z)
+	var free := func(p: Vector2) -> Vector2: return Vector2(
+		_within(p.x, west, m.x + m.a - 8, m.x - m.a - RIM - seen.position.x, m.x + m.a + RIM - seen.end.x),
+		_within(p.y, m.z - m.b + 6, m.z + m.b - 6, m.z - m.b - RIM - seen.position.y, m.z + m.b + RIM - seen.end.y))
+	var best: Vector2 = free.call(to)
+	if best != to and not Game.data.get("valley", false):
+		var spots := _places()
+		for q: Vector2 in [Vector2(-999, -999), Vector2(999, -999), Vector2(999, 999), Vector2(-999, 999)]: spots.append(free.call(q))
+		var line := Geometry2D.convex_hull(spots)
+		best = to
+		if not Geometry2D.is_point_in_polygon(to, line):
+			var least := INF
+			for i in line.size() - 1:      # its last point is the first one again
+				var q := Geometry2D.get_closest_point_to_segment(to, line[i], line[i + 1])
+				if q.distance_squared_to(to) < least:
+					least = q.distance_squared_to(to)
+					best = q
+	aim.x = best.x
+	aim.z = best.y
+
+## Everything there is to see: the sights, and the ground around the station and the airport.
+func _places() -> PackedVector2Array:
+	var all := PackedVector2Array()
+	for id in Game.data.sites: all.append(Vector2(Game.site(id).x, Game.site(id).z))
+	for d in Game.data.get("transit", []):
+		for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]: all.append(Vector2(d.cx, d.cz) + q * BESIDE)
+	return all
 
 ## Between low and high, and between from and to as well. Is there no room, in the middle.
 func _within(v: float, low: float, high_: float, from: float, to: float) -> float:
