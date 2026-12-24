@@ -219,6 +219,12 @@ class Banks:
                     v = i / (len(T_) - 1); o_ = self.half - np.interp(v, [0, 0.25, 1], [0, 1, 0]) * lip - np.clip((v - 0.25) / 0.75, 0, 1) * foot; y_ = np.where(v < 0.25, top - 0.34 * v / 0.25, top - 0.34 + (w - 0.3 - top + 0.34) * (v - 0.25) / 0.75)      # at the mouth of the stream: like its own banks (streamBanks() in tools/web/js/world.js)
                     P[:, i] = np.c_[self.mid(zz) + k * (o * end + o_ * (1 - end)), y * end + y_ * (1 - end), zz]
                 P[:, 0, 1] += self.lawn(P[:, 0, 0], P[:, 0, 2])
+                lap = P[:, 0] + np.array([k * 0.7, 0, 0]); lap[:, 1] = np.minimum(P[:, 0, 1] - 0.15, rise(self.h, lap[:, 0], lap[:, 2]) - 0.3)      # it goes on under the meadow, which ends a few centimetres above it: through that crack the sky shone as a white line along the river
+                for j in range(n - 1):
+                    for t in ((P[j, 0], P[j + 1, 0], lap[j + 1]), (P[j, 0], lap[j + 1], lap[j])):
+                        nn = np.cross(t[1] - t[0], t[2] - t[0]); nn /= max(np.linalg.norm(nn), 1e-9)
+                        if nn[1] < 0: nn = -nn; t = (t[0], t[2], t[1])
+                        f = np.tile(like, (3, 1)); f[:, :3] = t; f[:, 3:6] = nn; f[:, 6:9] = LAWN[0]; out.append(f)
                 for j in range(n - 1):
                     for i in range(len(T_) - 1):
                         a_, b_, c_, d_ = P[j, i], P[j + 1, i], P[j + 1, i + 1], P[j, i + 1]

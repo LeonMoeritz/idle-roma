@@ -1303,7 +1303,7 @@ def build(city):
             if outside_(z): wisp(z, q_.uniform(-2.4, 2.4), q_.uniform(1.3, 3), q_.uniform(0.04, 0.09), q_.choice(('#8fdcd2', '#a6e6dd', '#7fd2c8')))
         for i in range(first_, len(g.v)): p = g.v[i]; g.v[i] = (*p[:6], -0.05, 0.18, *p[8:])      # it ripples, and shines like the water in town
         for k in (-1, 1):
-            strip(river, k * 5.3, k * 9.3, -0.05, rgb(S['ground']), -17); strip(river, k * 9.3, k * 9.6, -0.05, rgb(S['ground']), -17, y1=-0.3)      # its outer edge goes down into the ground: as an open edge 7 cm above it, it shone as a white line across the meadow
+            strip(river, k * 5.3, k * 9.5, -0.05, rgb(S['ground']), -17)
             lip = lambda z: k * r['half']      # the walls below are made by tools/relief.py: walls()
             for i in range(-399, 398):
                 if not -17 < dist(at_river(i, 0, 0)[0], i) < reach: continue
