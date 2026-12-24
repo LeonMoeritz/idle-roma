@@ -40,8 +40,8 @@ func read_args() -> void:
 		Game.coins = 20
 		Game.w.tutorial = int(shot.tutorial)
 	if shot.has("transit"):
-		for t in Game.data.get("transit", []): Game.s.transit[t.id] = int(shot.transit)
-	if shot.has("buses"): Game.s.projects["bus"] = int(shot.buses)      # buses=6: the bus service with all its stars
+		for t in Game.data.get("transit", []): Game.s.transit[t.id] = mini(int(shot.transit), Economy.transit_max(t.id))      # transit=6: every star everywhere
+	if shot.has("buses"): Game.s.projects["bus"] = int(shot.buses)      # buses=5: the bus service with all its stars
 	if shot.has("open"):
 		for i in Game.sites.size(): Game.levels[Game.sites[i]] = [30, 26, 12, 10, 8, 5, 3, 1][i]
 		if shot.has("level"): Game.levels[shot.open] = int(shot.level)      # level=120: that of the sight whose panel is open

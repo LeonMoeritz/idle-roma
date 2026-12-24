@@ -226,7 +226,7 @@ function buildAirport(k, s) {
   k.mark(0, 2.4, -6, '#ffd08a', 1.5); k.mark(-6, 3, 9, '#fff0cc', 2); k.mark(9, 3, 9, '#fff0cc', 1.8);
 }
 /* x, z, ry = middle of the plot and the way it is turned; box = the ground it takes: middle in the own frame, width, depth;
-   costs = opening, then each of the five stars; node = the street node where its passengers appear */
+   costs = opening, then each of the five stars (of station and airport only the opening counts, see HUB_STAR_COSTS in economy.gd); node = the street node where its passengers appear */
 const TRANSIT = { rome: [
   { id: 'termini', name: 'Roma Termini', kind: 'train', x: 108.7, z: -13, ry: -Math.PI / 2, box: [0, -0.4, 27, 21], tall: [3, 6, 6.6, 7.2, 7.8, 8.6, 9.6], node: 'termini', glow: '#ffd9a0', costs: [5e3, 6e4, 1.5e6, 6e7, 3e9, 1.5e11],
     text: 'Trains bring guests from all over Italy.', build: buildTermini },
