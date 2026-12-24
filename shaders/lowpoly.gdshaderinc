@@ -354,7 +354,13 @@ vec3 mingled(vec3 c, inout vec3 s0, float light, float up) {
 	vec3 o = clamp(s0 + (m.rgb - s0) / max(m.a, 0.25), vec3(0.0), vec3(1.0));      // the other one: what is left of the mean without this one
 	int laid = int(made + 0.5) % 64 / 16;
 	vec2 p = laid == 0 ? at.xz : laid == 1 ? vec2(at.x, -at.y) : vec2(at.z, -at.y);
-	float px = max(length(vec2(length(dFdx(p)), length(dFdy(p)))), 0.0001), near = clamp(0.3 / px - 0.7, 0.0, 1.0), n = facet(p, near);
+	float px = max(length(vec2(length(dFdx(p)), length(dFdy(p)))), 0.0001), near = clamp(0.3 / px - 0.7, 0.0, 1.0);
+	if (near <= 0.0) {                    // too far away for facets: what follows comes to the same
+		float t = smoothstep(-0.18, 0.18, m.a - 0.5);
+		if (t > 0.5) s0 = o;
+		return mix(c, to_light(o) * light, t);
+	}
+	float n = facet(p, near);
 	bool dark = dot(s0 - o, vec3(1.0)) < 0.0;
 	float t = smoothstep(-0.18, 0.18, m.a - (dark ? n : 1.0 - n));
 	// The lighter of the two lies on top: a bright rim towards the sun, a little shade behind it
@@ -640,6 +646,8 @@ void vertex() {
 	else if (part == 6) { tint = hats[(b / 12) % 8]; show = (wear & 2) > 0; }
 	else if (part == 7) { tint = packs[b / 96]; show = (wear & 4) > 0; }
 	else show = (wear & (part == 8 ? 8 : part == 9 ? 32 : 64 + 128 + 256)) > 0;
+	if (UV2.y > 0.5) tint = skin[a % 6];                                          // hands
+	if ((part == 4 || part == 5) && (wear & 2) > 0) VERTEX.y = min(VERTEX.y, 0.34);      // under a hat the hair lies flat
 	bool sits = does_ == 2;
 	if (part == 2 && abs(VERTEX.z) < 0.1 && ((wear & 896) > 0 || does_ > 2 && does_ != 4)) {      // arms that hold something, from the shoulder
 		float sip = sits ? smoothstep(0.75, 0.85, fract(g_time * 0.11 + own * 7.0)) * (1.0 - smoothstep(0.93, 1.0, fract(g_time * 0.11 + own * 7.0))) : 1.0;
