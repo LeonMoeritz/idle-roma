@@ -292,17 +292,24 @@ func visit_time(id: String) -> float: return Economy.tour_time(id) * Policies.ef
 
 ## Tourists per second arriving by each transport mode, driven by its level, the stars of the city and time of day.
 func demand() -> float: return 0.0 if opened().is_empty() else (Economy.pull() / 40.0) * Game.busy()
-func rate(mode: String, demand := demand()) -> float:
+## more: with so many stars more than there are.
+func rate(mode: String, demand := demand(), more := 0) -> float:
 	match mode:
 		"car":
-			return (0.40 + 0.24 * (parking_level() - 1)) * demand
+			return (0.40 + 0.24 * (parking_level() + more - 1)) * demand
 		"train":
-			var l := Economy.transit_level("termini")
+			var l := Economy.transit_level("termini") + more
 			return 0.0 if l < 1 else (0.57 + 0.25 * (l - 1)) * demand
 		"plane":
-			var l := Economy.transit_level("airport")
+			var l := Economy.transit_level("airport") + more
 			return 0.0 if l < 1 else (0.55 + 0.27 * (l - 1)) * demand
 	return 0.0
+
+## How many more would arrive in the city, by all ways together, with one more star for this one: 0.2 = a fifth more.
+func more_arrivals(mode: String) -> float:
+	var sum := 0.0
+	for m in MODES: sum += rate(m, 1.0)
+	return (rate(mode, 1.0, 1) - rate(mode, 1.0)) / sum
 
 func in_city() -> int: return all.size()
 func inside(id: String) -> int: return spots[id].inside.size() if spots.has(id) else 0

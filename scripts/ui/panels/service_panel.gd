@@ -17,13 +17,9 @@ func build() -> Control:
 		right.custom_minimum_size.x = 104
 		w.more = right
 	var body := column(5, [row(3, pips), paragraph(Game.t(q.text))])
-	if l: body.add_child(paragraph(CityService.guard_text(l), 14, INK))
+	body.add_child(service_facts())
+	if l == CityService.MAX - 1 and CityService.calls(): body.add_child(paragraph(Game.t("At the next level the crew also sets off by itself.")))
 	kids.append(item(q.icon, Game.t("Station"), body, right))
-	if l < CityService.MAX:
-		var gain := CityService.guard_text(l + 1)
-		if CityService.calls(): gain += "\n" + Game.t("Per call: %d hearts, or %d s of double income.") % [CityService.REWARD[l], roundi(CityService.RUSH[l])]
-		if CityService.calls() and l == CityService.MAX - 1: gain += "\n" + Game.t("The crew also sets off by itself.")
-		kids.append(item("up", Game.t("Next level") if l else Game.t("With a station"), paragraph(gain), Control.new()))
 	if l and CityService.calls(): kids.append(paragraph(Game.t("Helped so far: %d") % int(Game.s.get("helped", 0)), 14))
 	return column(8, kids)
 
