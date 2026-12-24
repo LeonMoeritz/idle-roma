@@ -158,6 +158,9 @@ func enter(c: String, travelling := false) -> void:
 	data.merge(read_json("res://data/%s.json" % c), true)
 	var built: Array = data.get("transit", [])
 	data.merge(read_json("res://data/%s_streets.json" % c), true)      # crossings, ways and places to stop (tools/crossings.py)
+	var parks := "res://data/%s_parks.json" % c                      # the park and the door of the hotel (tools/parks.py)
+	data.parks = read_json(parks) if FileAccess.file_exists(parks) else {}
+	data.ways.merge(data.parks.get("ways", {}))
 	for t in data.get("transit", []):      # only where the cars turn in and out is new there: how it looks may have changed since (tools/sights.py)
 		for b in built: if b.id == t.id: t.merge({"looks": b.looks, "tall": b.tall}, true)
 	Relief.enter()

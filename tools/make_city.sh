@@ -35,5 +35,8 @@ if step 9 finish; then
   OUT="$T/clash" G clash _x -- "$c"; python3 tools/outer.py "$c" "$T/clash" || echo "^ something still stands in a house"
   python3 tools/floor.py "$c"; G tile_models _t -- "$c"; G crowns _k -- "$c"
 fi
+if [ "$n" -le 9 ]; then      # the park and the door of the hotel, after everything around them stands
+  OUT="$T/near.bin" G park_near _n -- "$c" $(python3 tools/parks.py where "$c"); NEAR="$T/near.bin" python3 tools/parks.py "$c"
+fi
 if [ "$n" -le 9 ]; then python3 tools/bars.py "$c"; python3 tools/stripes.py "$c" || echo "^ a crossing is in the wrong place"; fi      # the stripes of the crossings, no further than the kerb
 echo "== $c is built"

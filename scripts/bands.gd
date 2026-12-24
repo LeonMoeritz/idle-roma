@@ -7,7 +7,7 @@ class_name Bands extends RefCounted
 const ROW := 0.78              # metres from one row to the next
 const PACE := 0.7             # seconds between two looks at who is where
 const PATIENCE := 25.0        # nobody waits longer than that
-const WALKS := ["walk", "leave", "errand"]
+const WALKS := ["walk", "leave", "errand", "park"]
 
 class Band:
 	var kind := ""            # couple, family, tour
@@ -139,12 +139,13 @@ func _keep(b: Band) -> void:
 		if s == step: those.append(p)
 	for p in b.people: p.hold = false
 	if those.is_empty(): return
+	var base := b.base * (Stroll.EASY if those[0].state == "park" else 1.0)
 	if away:                                    # some still finish their coffee
 		b.held += PACE
 		for p in those: p.hold = b.held < PATIENCE * 2 and _may_wait(p)
 		return
 	if those.size() < 2:
-		those[0].speed = b.base
+		those[0].speed = base
 		return
 	var first := those[0]
 	var to_go := _to_go(first)
@@ -153,9 +154,9 @@ func _keep(b: Band) -> void:
 		var p := those[i]
 		p.file = maxf(0, p.file - PACE)
 		var ahead := to_go + (b.row(b.people.find(p)) + (1.0 if p.file > 0 else 0.0)) * ROW - _to_go(p)
-		p.speed = b.base * clampf(1 - ahead * 0.3, 0.55, 1.35)
+		p.speed = base * clampf(1 - ahead * 0.3, 0.55, 1.35)
 		if p.skip <= 0: last = maxf(last, -ahead)
-	first.speed = b.base * (1 - clampf((last - 1.5) * 0.2, 0, 0.45))
+	first.speed = base * (1 - clampf((last - 1.5) * 0.2, 0, 0.45))
 	if last < 5: b.held = maxf(0, b.held - PACE)
 	elif b.held < PATIENCE:
 		b.held += PACE

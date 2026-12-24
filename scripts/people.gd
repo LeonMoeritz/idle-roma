@@ -95,6 +95,9 @@ class Person:
 	var left := PackedFloat32Array()     # metres from every corner of the way to its end
 	var hold := false         # stands still until the others are here
 	var meets: Bands.Spot     # where they wait for them
+	# see stroll.gd
+	var brisk := 0.0          # their pace in the streets, while they stroll
+	var stops: Array = []     # [leg, bench or -1] where they may stop in the park
 	# see lifts.gd
 	var ride: Lifts.Ride      # the cabin they wait for or stand in
 	var lost := 0.0           # seconds that took on this visit
@@ -141,6 +144,7 @@ func setup() -> void:
 	life = Life.new(self)
 	bands = Bands.new(self)
 	scenes = Scenes.new(self, life)
+	stroll = Stroll.new(self)
 	tops = scenes.many(Scenes.umbrella(), 600)
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
@@ -266,6 +270,8 @@ func _sway(p: Person) -> void:
 const STRAIGHT := 1 << 30
 var transit_level := Callable()
 
+func has_way(a: String, b: String) -> bool: return Game.data.ways.has(a + ">" + b) or Game.data.ways.has(b + ">" + a)
+
 ## The way from one place to another, by their names in the list of ways; empty when there is none.
 func way(a: String, b: String) -> PackedVector4Array:
 	var ways: Dictionary = Game.data.ways
@@ -276,6 +282,12 @@ func way(a: String, b: String) -> PackedVector4Array:
 func _line(a: Array) -> PackedVector4Array:
 	var out := PackedVector4Array()
 	for i in range(0, a.size(), 2): out.append(Vector4(a[i], 0.12, a[i + 1], 0))
+	return out
+
+## The same with the height in between: x, y, z, x, y, z ...
+func points3(a: Array) -> PackedVector4Array:
+	var out := PackedVector4Array()
+	for i in range(0, a.size(), 3): out.append(Vector4(a[i], a[i + 1], a[i + 2], 0))
 	return out
 
 func reversed(a: PackedVector4Array) -> PackedVector4Array:
@@ -384,7 +396,7 @@ func send(t: Tourism.Tourist) -> void:
 	var fresh := p.state == "new"
 	var trip := Game.tourism.trip if fresh and t.step == 1 else null
 	if p.meets: bands.go_on(p)
-	var to := "g:" + t.gate if t.state == "leave" else "t:" + t.goal
+	var to := Tourism.place(t)
 	var pts := PackedVector4Array()
 	if p.state == "queue" and p.slot >= 0:           # out of the line, back past the others
 		for n in range(_line_at(p), p.place.slots.size()): pts.append(Vector4(p.place.slots[n].x, 0.12, p.place.slots[n].y, 0))
@@ -396,6 +408,9 @@ func send(t: Tourism.Tourist) -> void:
 		pts = Doors.way_out(hubs.get(t.here.substr(2), {}), _hub_look(t.here.substr(2)))
 		if trip and not pts.is_empty(): pts = trip.doors[trip.door(t)] + pts      # off the train or the plane first
 		porch = pts.size()
+	elif fresh and t.woke:                           # or of their hotel, in the morning
+		pts = reversed(points3(Game.data.parks.hotel.way))
+		porch = pts.size()
 	if t.group and t.group.kind == "tour" or not _by_bus(p, t, to, pts):
 		var n := pts.size()
 		pts.append_array(bands.way(t, to) if t.group else way(t.here, to))
@@ -404,7 +419,7 @@ func send(t: Tourism.Tourist) -> void:
 		go(p, pts, n)
 	p.porch = porch
 	if fresh and not p.path.is_empty(): put_at(p, xyz(p.path[0]))
-	if fresh and bands and t.step == 1: bands.file_out(p, "%s %d" % [trip.id, trip.door(t)] if trip else t.here)
+	if fresh and bands and (t.step == 1 or t.woke): bands.file_out(p, "%s %d" % [trip.id, trip.door(t)] if trip else t.here)
 
 func _join(p: Person, t: Tourism.Tourist) -> void:
 	p.trip = t
@@ -473,7 +488,7 @@ func _walk_in(p: Person) -> bool:
 ## The bus has brought them to their stop, or they have waited long enough and walk after all (steps = the way out of the bus).
 func from_bus(p: Person, steps: PackedVector4Array, wait := 0.0) -> void:
 	var t: Tourism.Tourist = p.trip
-	var to := "g:" + t.gate if t.state == "leave" else "t:" + t.goal
+	var to := Tourism.place(t)
 	var pts := steps.duplicate()
 	var w := way("s:" + p.next.id, to)
 	if w.is_empty():         # no bus came: the stop only knows the way to its own sight, so back there and on from there
@@ -529,12 +544,23 @@ func go_out(t: Tourism.Tourist) -> void:
 	p.hop = 0
 	go(p, points(map(p.place).leave[p.spot]))
 
+## From the end of the line at their hotel past it to the door, for the night.
+func to_bed(t: Tourism.Tourist) -> void:
+	var p: Person = t.body
+	if not p: return
+	p.state = "inn"
+	var pts := _line(Game.site(Game.data.parks.hotel.site).fast)
+	pts.append_array(points3(Game.data.parks.hotel.way))
+	go(p, pts)
+
 func home(t: Tourism.Tourist) -> void:
 	if t.body: t.body.state = "gone"
 	t.body = null
 
 ## Puts a tourist where the trip has got to.
 func _embody(t: Tourism.Tourist) -> void:
+	if t.state == "sleep": return
+	if t.state in ["park", "inn"]: t.state = "walk"
 	var p := make(t.state)
 	if not p: return
 	_join(p, t)
@@ -750,7 +776,7 @@ func step(p: Person, dt: float) -> bool:
 			return step(p, dt)
 	p.held = 0
 	p.asks = 0
-	if p.minds and low and d > 0.05 and p.state in OUTSIDE:
+	if p.minds and low and d > 0.05 and p.state in OUTSIDE and not (p.rest and p.rest.back == "park"):
 		p.aware_in -= dt
 		if p.aware_in <= 0 and d > 0.4: crowd.look_ahead(p, dx / d, dz / d, d)
 		p.look_in -= dt
@@ -804,6 +830,7 @@ var crowd: Crowd
 var life: Life
 var bands: Bands
 var scenes: Scenes
+var stroll: Stroll
 const OUTSIDE := ["walk", "leave", "to_stop", "errand", "to_break", "meet"]       # on the way through the streets, not on the grounds of a sight
 
 const TURN := 0.1            # seconds from one turn of a person to the next; the graphics card fills in the way between
@@ -1042,6 +1069,7 @@ func _think(p: Person, t: float, dt: float) -> void:
 				p.moving = false
 				return
 			if life and p.state in ["walk", "leave", "errand"] and life.tempt(p, dt): return
+			if p.state == "park" and stroll.turn(p): return
 			if step(p, dt): _there(p)
 
 ## The end of the way.
@@ -1049,7 +1077,10 @@ func _there(p: Person) -> void:
 	match p.state:
 		"walk": Game.tourism.arrived(p.trip)
 		"leave": if not _walk_in(p): Game.tourism.arrived(p.trip)
-		"go_home":
+		"park":
+			stroll.leave(p)
+			Game.tourism.arrived(p.trip)
+		"go_home", "inn":
 			p.show = 0                        # indoors: nothing is left to fade away
 			p.hidden = true
 			Game.tourism.arrived(p.trip)
