@@ -25,6 +25,10 @@ const TR_LOOK = {
       k.jroof(0, H + 0.44, 3.6, 7.4, 7.2, 1, KY.tile); k.box(0, H + 1.2, 3.6, 3.6, 1.1, 3.2, KY.plaster); k.jroof(0, H + 2.2, 3.6, 5.6, 5.2, 1.4, s >= 5 ? C.gold : KY.tile); if (s >= 2) for (const x of [-2.1, 2.1]) k.lantern(x, 2.6, 6.7, 0.32);
       if (s >= 3) k.torii(0, 8.9, 5.4, 4, KY.red); } }
 };
+/* Rome: the ground of the station is that of the town (trGround): paving from the street up to the doors and along the hall, gravel under the tracks up to the ring avenue.
+   front = where the forecourt meets the pavement of the street; it reaches a little over it, past the line of grass that lies between the two. The other cities keep their slabs. */
+TR_LOOK.rome = { ...TR_ROME, ground: { pave: '#d8bd92', gravel: '#b3a294', earth: ['#cdaa74', '#c39d69'], back: -18.9, side: 10.2, wide: 12.6,
+  front: [[12.6, 8.4], [9.4, 9], [7.4, 9.5], [5.7, 10.2], [4.5, 12.2], [3.4, 11.5], [2.4, 10.9], [1.2, 10.3], [0, 10], [-1.2, 10.1], [-2.4, 10.5], [-6, 12.2], [-9.4, 13.6], [-10.2, 12.2], [-11.2, 10.2], [-12.6, 9.2]] } };
 const trLook = () => TR_LOOK[CITY.id] || TR_ROME;
 /* Flat, empty ground for railways and airports, as points: hills, fields and woods stay away from them */
 function transitKeep() {
@@ -54,6 +58,17 @@ function trBlob(cx, cz, rx, rz, n, seed, wob = 0.22, clip = null) {
   return pts;
 }
 
+/* Flat ground in facets of about `size` metres, cut along the outline pts; paved = it gets the stones, the soft shade and the soft edges of the ground in town (kind 21, tools/town_ground.py). */
+function trGround(k, pts, y, color, size, seed, paved, jitter = 0.035) {
+  const r = rng(seed), own = [k.rand, k.jitter], from = k.tags.length, xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]), x0 = Math.min(...xs) - size, z0 = Math.min(...zs) - size, n = Math.ceil((Math.max(...xs) - x0) / size) + 1, m = Math.ceil((Math.max(...zs) - z0) / size) + 1;
+  const at = []; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) at.push([x0 + (i + (r() - 0.5) * 0.6) * size, z0 + (j + (r() - 0.5) * 0.6) * size]);
+  const cut = (list, a, b) => { const out = [], s = (p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]); list.forEach((p, i) => { const q = list[(i + 1) % list.length], u = s(p), v = s(q); if (u >= 0) out.push(p); if (u >= 0 !== v >= 0) out.push([p[0] + (q[0] - p[0]) * u / (u - v), p[1] + (q[1] - p[1]) * u / (u - v)]); }); return out; };
+  const face = (a, b, c) => { let q = pts; for (const [e, f] of [[a, b], [b, c], [c, a]]) if (q.length) q = cut(q, e, f); if (q.length > 2 && Math.abs(q.reduce((t, p, i) => { const o = q[(i + 1) % q.length]; return t + p[0] * o[1] - o[0] * p[1]; }, 0)) > 0.004) k.slab(q, y, 0, color); };
+  k.rand = r; k.jitter = jitter;
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = at[j * (n + 1) + i], b = at[j * (n + 1) + i + 1], c = at[(j + 1) * (n + 1) + i + 1], d = at[(j + 1) * (n + 1) + i]; if (r() < 0.5) { face(a, b, c); face(a, c, d); } else { face(a, b, d); face(b, c, d); } }
+  if (paved) for (let i = from; i < k.tags.length; i++) k.tags[i] = 21 * 1048576;
+  [k.rand, k.jitter] = own;
+}
 /* embankment and three tracks, running out to the horizon */
 function buildRails(k) {
   const far = -300, start = 0.6;
@@ -73,14 +88,19 @@ function buildRails(k) {
 }
 function buildScaffold(k, x) { for (const a of [-3, 0, 3]) for (const z of [-1, 1]) k.cyl(x + a, 0, z, 0.08, 0.08, 3.4, 5, C.wood); for (const y of [1.2, 2.4]) k.box(x, y, 0, 6.6, 0.12, 2.4, C.ochre); }
 function buildTermini(k, s) {
-  const L = trLook();
+  const L = trLook(), G = L.ground;
   k.ao = false;
+  if (G) trGround(k, [[-8, G.back], [8, G.back], [8, 0.7], [-8, 0.7]], 0.101, G.gravel, 1.7, 71, false, 0.03);
   if (s < 0) {
+    if (G) {      // trodden earth that peters out between the stones
+      trGround(k, trBlob(0, 4.4, 12.2, 4.9, 22, 41, 0.12, { maxZ: 9.3 }), 0.054, G.earth[0], 1.6, 72, true); trGround(k, trBlob(-0.6, 4.2, 8.6, 3.2, 18, 42, 0.16), 0.07, G.earth[1], 1.5, 73, true);
+    } else {
     /* Organic construction clearing flush along the street fence, layered above city paving (0.048) and below ballast (0.06). */
     k.slab(trBlob(0, 2.6, 12.6, 7.6, 16, 41, 0.16, { maxZ: 9.6 }), 0.049, 0, '#bc9059');
     k.slab(trBlob(-1.5, 2.4, 9.2, 5.4, 14, 42, 0.2, { maxZ: 9.2 }), 0.053, 0, '#ae824d');
     k.slab(trBlob(-5.5, 4.8, 3.4, 2.2, 9, 43, 0.22), 0.056, 0, '#d6bc8e');
     k.slab(trBlob(6.2, 3.8, 2.8, 2.1, 8, 44, 0.22), 0.056, 0, '#cfb282');
+    }
     k.ao = true;
     /* rubble and scaffold stand in the clearing between the street fence and where the tracks begin (z < 0.6) */
     k.rubble(-7, 5.4, 2.6, 9, C.trav); k.rubble(7, 5, 2.4, 8, C.travDark); k.at(0, 0, 5.2, 0, () => buildScaffold(k, 0));
@@ -90,6 +110,9 @@ function buildTermini(k, s) {
   }
   const H = 3 + Math.min(3, s) * 0.55 + (s > 3 ? 0.6 : 0), W = 15 + Math.min(4, s) * 2.2, gold = s >= 5, metal = gold ? C.gold : TR.steel;
   const long = 14 + s;
+  if (G) { const o = [[-G.side, G.back], [-G.side, 0.8], [-G.wide, 1.6]].concat(G.front.slice().reverse(), [[G.wide, 1.6], [G.side, 0.8], [G.side, G.back]]);
+    trGround(k, o, 0.086, G.pave, 2.1, 74, true, 0.045);
+  } else {
   /* Shaped travertine forecourt hugging the head house and meeting the street sidewalk cleanly. */
   const pW = W + 3.6;
   k.slab(trChamfer(0, 5.5, pW, 8.2, 2.2, false, true), 0.052, 0.05, L.court[0], L.court[1]);
@@ -97,6 +120,7 @@ function buildTermini(k, s) {
   for (let i = -3; i <= 3; i++) k.slab(trBlob(i * (pW / 8.5), 7.6 + (i % 2) * 0.45, 1.2, 0.65, 6, 60 + i, 0.2), 0.064, 0, i % 2 ? L.court[0] : '#fbf6ea');
   /* Narrow travertine footing beside the track platforms so meadow grass meets the station edge naturally. */
   k.slab(trChamfer(0, 1.2 - long / 2, 19.6, long + 1.2, 1.4, false, true), 0.044, 0.04, '#c8b8a2', L.edge);
+  }
   k.ao = true;
   /* head house: a travertine front with a clock in the middle */
   k.box(0, 0.04, 3.4, W, H, 5, L.stone); k.box(0, 0.04, 3.4, W + 0.2, 0.5, 5.2, L.base); k.box(0, H, 3.4, W + 0.6, 0.35, 5.6, gold ? C.gold : TR.trim); const n = Math.round(W / 1.9);

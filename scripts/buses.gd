@@ -3,8 +3,10 @@ class_name Buses extends RefCounted
 ## who waits there and who gets off. Passengers are tourists on their way (people.gd).
 
 const ROOM := 5                                  # people at a stop
+const HUB_ROOM := 16                             # and before a station or an airport, where a whole train wants to go on
 const SIDE := [0.0, 0.6, -0.6, 1.2, -1.2]      # where they stand, along the kerb
 const INSIDE := 0.9                             # under the roof of the shelter, so far behind that: the pavement in front stays free
+const BESIDE := [Vector2(1.9, 1), Vector2(-1.9, 1), Vector2(2.5, 1), Vector2(-2.5, 1), Vector2(1.9, 0.4), Vector2(-1.9, 0.4), Vector2(3.1, 1), Vector2(-3.1, 1), Vector2(2.5, 0.4), Vector2(-2.5, 0.4), Vector2(3.7, 1), Vector2(-3.7, 1), Vector2(4.3, 1), Vector2(-4.3, 1)]
 const SEATS := [0.0, 0.5, -0.5, 1.0, -1.0]
 
 class Stop:
@@ -111,12 +113,19 @@ func ready(s: Stop) -> bool:
 
 ## Somebody would like to take the bus: returns the spot to stand on, or INF when the stop is full.
 func join(s: Stop, p: People.Person) -> Vector4:
-	if s.waiting.size() >= ROOM: return Vector4.INF
+	if s.waiting.size() >= (ROOM if s.hub == "" else HUB_ROOM): return Vector4.INF
 	if people.crowd:
 		var in_ := (s.stand - s.door).normalized() * INSIDE
 		for o in SEATS:
 			var at: Vector2 = s.stand + s.along * o + in_
 			if s.waiting.any(func(q): return Vector2(q.path[-1].x, q.path[-1].z).distance_to(at) < 0.4): continue
+			s.waiting.append(p)
+			p.stop = s
+			return Vector4(at.x, 0.12, at.y, 0)
+		if s.hub == "": return Vector4.INF
+		for q: Vector2 in BESIDE:                    # beside the shelter and behind it, wherever there is pavement
+			var at: Vector2 = s.stand + s.along * q.x + in_ * q.y
+			if not people.stands(at.x, at.y) or not people.crowd._free(at) or s.waiting.any(func(o): return Vector2(o.path[-1].x, o.path[-1].z).distance_to(at) < 0.45): continue
 			s.waiting.append(p)
 			p.stop = s
 			return Vector4(at.x, 0.12, at.y, 0)
