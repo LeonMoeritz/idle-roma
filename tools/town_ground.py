@@ -197,7 +197,7 @@ def fence(g, shore, paths, free, verge, green):
 
 def promenade(raw, to):
     """The walk along the river that the plan of the city draws (tools/web/js/gastein.js): out of the models, and as a shape that goes on until it meets the pavement (to)"""
-    kept = raw + 'promenade.bin'
+    kept = raw + 'promenade.old'
     if not os.path.exists(kept):
         found = [np.zeros((0, 3, 9), np.float32)]
         for f in sorted(os.listdir(raw)):
