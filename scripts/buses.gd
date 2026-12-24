@@ -30,6 +30,8 @@ var clock := 0.0
 var every := 30.0            # seconds between two buses when they are evenly spread
 var rode := 0
 var came := 0
+var fullest := 0            # the most seats ever taken in one bus
+var aboard := {}            # Person -> the bus they are in or getting into
 
 func setup(p: People, traffic: Traffic) -> void:
 	people = p
@@ -76,8 +78,15 @@ func _steps(at: Transform3D, z: float) -> PackedVector4Array:
 		out.append(Vector4(p.x, q.y, p.z, 0))
 	return out
 
-## A bus has pulled up, standing at `at`: people get off, then others get on. Returns how long it stays at least.
-func pull_up(s: Stop, at: Transform3D) -> float:
+## How many seats of this bus are taken.
+func taken(bus: Traffic.Car) -> int:
+	for p: People.Person in aboard.keys():
+		if p.state not in ["board", "ride"]: aboard.erase(p)      # they gave up and walk
+	return aboard.values().count(bus)
+
+## A bus has pulled up, standing at `at`: people get off, then others get on, as many as there are seats. The others wait for the
+## next one. Returns how long it stays at least.
+func pull_up(s: Stop, at: Transform3D, bus: Traffic.Car) -> float:
 	s.doors.clear()
 	var off := 0
 	var down := _steps(at, OUT)
@@ -85,6 +94,7 @@ func pull_up(s: Stop, at: Transform3D) -> float:
 	for p in s.riders.duplicate():
 		if p.t > 0: continue
 		s.riders.erase(p)
+		aboard.erase(p)
 		people.from_bus(p, down, off * EACH)
 		s.doors.append(p)
 		off += 1
@@ -94,14 +104,16 @@ func pull_up(s: Stop, at: Transform3D) -> float:
 	var door := _steps(at, IN)
 	var first := Vector2(door[0].x, door[0].z)
 	line.sort_custom(func(a, b): return Vector2(a.pos.x, a.pos.z).distance_to(first) < Vector2(b.pos.x, b.pos.z).distance_to(first))
-	for p in line:
+	for p in line.slice(0, maxi(0, Economy.bus_seats() - taken(bus))):
 		p.state = "board"
+		aboard[p] = bus
 		people.go(p, door)
 		p.t = 0.3 + (off + n) * EACH
 		s.waiting.erase(p)
 		s.doors.append(p)
 		n += 1
 		rode += 1
+	fullest = maxi(fullest, taken(bus))
 	var early := clamp((every - (clock - s.last)) * 0.4, 0, 6) as float   # wait a little when the bus in front is close
 	s.last = clock
 	return 2.6 + early
@@ -143,6 +155,7 @@ func join(s: Stop, p: People.Person) -> Vector4:
 func update(dt: float) -> void: clock += dt
 
 func reset() -> void:
+	aboard.clear()
 	for s in stops:
 		s.waiting.clear()
 		s.riders.clear()

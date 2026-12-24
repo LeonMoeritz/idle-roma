@@ -200,6 +200,7 @@ func _fill(q: Dictionary) -> void:
 			q.desks[id] = 1
 			if Economy.can_fast(id): q.fast[id] = 1
 	for p in data.city.projects: if p.id != "signals": q.projects[p.id] = 1      # (lights: look=5)
+	q.projects["bus"] = Economy.TRANSIT_MAX
 	for t in data.get("transit", []): q.transit[t.id] = Economy.TRANSIT_MAX
 	for i in data.city.goals.size(): q.quests[str(i)] = 1
 	for i in Goals.MORE_GOALS.size(): q.quests[str(Goals.EXTRA + i)] = 1

@@ -169,7 +169,7 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - Junctions have no discs: tools/town_ground.py joins the streets as areas and rounds every corner.
 - `tools/web/js/stops.js` places bus stops (one per sight, station and airport) and light posts before the houses, so they keep clear of exits, garages and crossings. On bridges posts stand on the parapet: on the pavement they would cut the walking map in two.
 - `export.js` writes `bus` (shortest round through all stops) and `signals` (which streets are green together) into `data/<city>.json`.
-- `scripts/buses.gd` knows the stops and passengers, `scripts/signals.gd` the phases; `traffic.gd` and `people.gd` ask them. Both are ordinary city projects (`bus`, `signals`) without levels.
+- `scripts/buses.gd` knows the stops and passengers, `scripts/signals.gd` the phases; `traffic.gd` and `people.gd` ask them. Both are city projects (`bus`, `signals`) in data and save. The buses stand under Transport and have five stars: `projects.bus` in the save is their level, every star puts more seats into each bus (`Economy.BUS_SEATS`; who finds no seat waits for the next one) and makes room for more tourists. `buses=6` in a picture or simulation sets the level.
 - Checks: `buy=signals,bus` pays for projects, `bus=1` looks at a bus, `off=bus,signals` leaves them out with `look=5`, `where=1` prints every touch between car and person.
 
 ### Rules of the road (scripts/traffic.gd)

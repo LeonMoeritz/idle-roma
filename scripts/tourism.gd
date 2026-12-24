@@ -24,6 +24,7 @@ const TICKET := 2.0          # the pace of the whole game: what a ticket costs c
 const TICKET_TIME := 8.0     # seconds to sell one, without any upgrade
 const LINE_FASTER := 0.79    # every level of the line takes this much of the time before
 const LINE_MAX := 5
+const BUS_ROOM := 14         # and for so many with the bus service, before its first star
 const HUB_ROOM := 6          # room for so many more in town with each step of the station, the airport or the car park
 const FAST_EVERY := 20.0     # seconds between two people in the fast lane
 const FAST_SHARE := 0.35     # so many would pay for it
@@ -242,7 +243,7 @@ func city_cap() -> int:
 	if Game.stress.people: return Game.stress.people
 	if Game.full: return 420
 	# (a fifth more than places at the sights call for: at any time some of them sit at a cafe, wait for their family or listen to music)
-	return roundi(minf(300, 1.2 * (6 + 6 * n + 3 * Economy.stars_in(Game.city) + HUB_ROOM * tr + (14 if Economy.has_project("bus") else 0))) * Policies.effect("room"))
+	return roundi(minf(300, 1.2 * (6 + 6 * n + 3 * Economy.stars_in(Game.city) + HUB_ROOM * tr + (BUS_ROOM + HUB_ROOM * (Economy.bus_level() - 1) if Economy.bus_level() else 0))) * Policies.effect("room"))
 
 func garage_slots(level := -1) -> int:
 	var l := parking_level() if level < 0 else level
