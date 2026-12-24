@@ -83,7 +83,7 @@ func refresh() -> void:
 	for id in Game.sites:
 		seen += main.people.shown(id)
 		lined += main.people.waiting(id)
-	w.st_live.text = Game.t("%d sightseeing · %d in queues · %d moving (%s)") % [seen, lined, maxi(0, T.in_city() - seen - lined), move_mode]
+	w.st_live.text = Game.t("%d would like to come, there is room for %d.") % [T.wanted(), T.city_cap()] + "\n" + Game.t("%d sightseeing · %d in queues · %d moving (%s)") % [seen, lined, maxi(0, T.in_city() - seen - lined), move_mode]
 	var arr := 0
 	for m in Tourism.MODES: arr += int(st.arrived[m])
 	for m in Tourism.MODES:
