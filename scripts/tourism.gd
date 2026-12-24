@@ -671,7 +671,7 @@ func sleepers() -> int: return all.reduce(func(n, t): return n + (1 if t.room or
 func _evening(t: Tourist, many: int) -> String:
 	if t.room: return "h:" + hotel()
 	if t.nights or not t.booked and (t.stay + t.began > 24 or sleepers() + many > beds() or randf() > 0.7): return ""
-	var longer := maxf(0.0, 19.5 + randf() * 2.5 - Game.hour())       # nobody has to go home now: they have the evening as well
+	var longer := 0.0 if Game.hour() < 6 else maxf(0.0, 19.5 + randf() * 2.5 - Game.hour())       # nobody has to go home now: they have the evening as well
 	for m: Tourist in t.group.members if t.group else [t]:
 		m.room = true
 		m.stay += longer
@@ -748,8 +748,8 @@ func _pick(t: Tourist) -> String:
 	var st := stats()
 	var best := ""
 	var left := time_left(t)
-	if left < LAST: return _evening(t, many)
 	if t.invited and Game.is_open(t.invited) and t.invited not in t.done: return t.invited
+	if left < LAST: return _evening(t, many)
 	if t.parks > 0 and not t.done.is_empty() and not _in_park(t) and left > _park_hours() + 1 and (t.done.size() >= t.wants or randf() < 0.55): best = _park(t)
 	if best != "": return best
 	if t.done.size() >= t.wants and left < INF and left > sight_hours() * 1.2: t.wants += 1      # still time for one more
@@ -793,7 +793,7 @@ func _pick(t: Tourist) -> String:
 					break
 	# everything they still want to see is full or closed just now: a walk in the park, and then they look again
 	if best == "" and t.done.size() < mini(t.wants, opened().size()) and t.again < 2 and left < INF and left > _park_hours() + 2 and not _in_park(t): best = _park(t)
-	if best == "" and left < INF and (t.room or Game.hour() > 17): return _evening(t, many)      # seen it all: home, or to bed
+	if best == "" and left < INF and (t.room or t.booked or Game.hour() > 17): return _evening(t, many)      # seen it all: home, or to bed
 	return best
 
 ## What a visitor pays here right now, on average: the price, and how much the mood, the hour and the policies make of it.

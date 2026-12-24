@@ -19,7 +19,7 @@ const SECONDS := 15.0                      # of the income of the city
 const HEARTS := 4.0
 const FAME := 0.02                         # public interest
 
-const ICONS := {"tour": "guide", "line": "ticket", "room": "hotel", "decor": "star"}
+const ICONS := {"tour": "guide", "line": "ticket", "room": "bed"}      # a photo has that of its decoration
 
 ## {t = the guest, guest = which kind, kind = tour, line, room or decor, what = sight or decoration}, the oldest first.
 static var wishes: Array[Dictionary] = []
@@ -53,7 +53,7 @@ static func _ideas(t: Tourism.Tourist) -> Array:
 	for id in _sights(t):
 		all.append(["tour", id])
 		if Economy.can_fast(id): all.append(["line", id])
-	if Hotel.exists() and Daily.on() and not t.room and t.nights == 0 and Game.hour() >= 12 and Game.hour() < 21: all.append(["room", ""])
+	if Hotel.exists() and Daily.on() and not t.room and t.nights == 0 and Game.hour() >= 14 and Game.hour() < 22: all.append(["room", ""])
 	for q in Gems.DECOR: all.append(["decor", q.id])
 	return all
 
@@ -104,6 +104,7 @@ static func grant(q: Dictionary) -> bool:
 	wishes.erase(q)
 	job = {"wish": q, "t": TIME[level() - 1]}
 	if q.kind == "room": _book(q.t)         # nobody else gets that bed
+	elif q.kind in ["tour", "line"]: q.t.invited = q.what      # there they go next, even if they were about to leave, see Tourism._pick
 	return true
 
 static func _book(t: Tourism.Tourist) -> void:
@@ -130,7 +131,6 @@ static func tick(dt: float) -> void:
 static func _done() -> void:
 	var q: Dictionary = job.wish
 	job = {}
-	if q.kind in ["tour", "line"] and _stands(q): q.t.invited = q.what      # there they go next, see Tourism._pick
 	var n := thanks(q)
 	match GIVES[q.guest]:
 		"gem": Game.w.gems += int(n)

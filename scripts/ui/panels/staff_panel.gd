@@ -104,8 +104,7 @@ func _concierge() -> Array:
 	var each := func(list: Array, say: Callable) -> Array: return [say.call(list[l - 1]) if l else "", say.call(list[l]) if l < most else ""]
 	var time: Array = each.call(Concierge.TIME, func(x): return "%ds" % x)
 	var thanks: Array = each.call(Concierge.THANKS, func(x): return "x" + decimal(x))
-	var guests: Array = each.call(Concierge.SURE, func(x): return Texts.fmt_time(x))
-	guests = guests.map(func(x): return x.trim_suffix(" 00s"))
+	var guests: Array = each.call(Concierge.SURE, func(x): return "%ds" % x)
 	var body := column(5, [row(3, pips), paragraph(Game.t("Sees to the wishes of special guests, one at a time, in whichever city you are.")),
 		facts([fact("clock", "Per wish", time[0], time[1]), fact("gem", "Thanks", thanks[0], thanks[1]), fact("crown", "A guest at least every", guests[0], guests[1])])])
 	var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), HEAD) if l >= most else price_button(str(Concierge.COSTS[l]), Concierge.COSTS[l], func():
@@ -148,4 +147,4 @@ func _wish(q: Dictionary, busy: bool) -> Control:
 		right = b
 	var lines: Array = [label(Game.t(SpecialGuests.KINDS[q.guest]), 16, INK, HEAD), paragraph(Concierge.text(q), 13, INK)]
 	if lacks: lines.append(paragraph(lacks, 13, RED2))
-	return panel(Color("#ffe39a") if busy else SAND, 14, 11, 7, [row(9, [icon(Concierge.ICONS[q.kind], 32), middle(column(0, lines)), middle(right, false)])])
+	return panel(Color("#ffe39a") if busy else SAND, 14, 11, 7, [row(9, [icon(Gems.decor(q.what).icon if q.kind == "decor" else Concierge.ICONS[q.kind], 32), middle(column(0, lines)), middle(right, false)])])
