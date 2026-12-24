@@ -1,11 +1,12 @@
 /* The underground car park in the middle of each city. Like the station it opens first and then wins five stars.
    Own frame: the street lies at +z. Cars come from +x, so they go down on the right half of the ramp and up on the left. */
 const PARK = { w: 16, d: 8.8, ramp: -4.3, half: 2.6, top: 3.9, foot: -2.7, deep: 2.75, lane: 1.3, door: 4.4, run: 3.3 }, PARK_BELOW = { ...PARK };
-/* A city can have a building above the ground instead: `garage` in its theme says where (`at`), how large (`size`, as PARK), what it is called and how it is built. */
+/* A city can build the same plot in its own style: `carPark` in its theme (`build`, `tall`); the ramp and the drive stay as they are, the cars follow them (scripts/parking.gd).
+   A city can have a building above the ground instead: `garage` in its theme says where (`at`), how large (`size`, as PARK), what it is called and how it is built. */
 
 /* Close to the middle of town, at a calm piece of street, open towards the camera. */
 function placeParking(free, markBox, veils, zebras) {
-  const own = CITY.theme.garage; Object.assign(PARK, PARK_BELOW, own ? own.size : null);
+  const own = CITY.theme.garage, style = own || CITY.theme.carPark; Object.assign(PARK, PARK_BELOW, own ? own.size : null);
   const mid = own ? own.at : PIAZZA ? [PIAZZA.x, PIAZZA.z] : [MAP.x, MAP.z], list = [];
   for (const e of Streets.edges) {
     if (e.outer || e.ring || e.bridge || (e.a + e.b).includes('gate')) continue; const n = e.pts.length - 1;
@@ -19,7 +20,7 @@ function placeParking(free, markBox, veils, zebras) {
   }
   const q = list.sort((a, b) => a.score - b.score)[0]; if (!q) { console.warn('no place for the car park'); return null; }
   markBox(q.x, q.z, PARK.w + 0.4, PARK.d + 0.4, q.ry);
-  return Object.assign(q, { id: 'parking', name: own ? own.name : 'Underground parking', kind: 'parking', box: [0, 0, PARK.w, PARK.d], tall: own ? own.tall : [2.4, 3.2, 4.2, 4.6, 5, 5.4, 6.2], node: 'parking', glow: '#dfeaff', costs: [5e4, 8e5, 2.5e7, 1e9, 5e10, 2.5e12], text: own ? own.text : 'Guests leave their cars below the city.', build: (k, s) => (own ? own.build : buildParking)(k, s, q),
+  return Object.assign(q, { id: 'parking', name: own ? own.name : 'Underground parking', kind: 'parking', box: [0, 0, PARK.w, PARK.d], tall: style ? style.tall : [2.4, 3.2, 4.2, 4.6, 5, 5.4, 6.2], node: 'parking', glow: '#dfeaff', costs: [5e4, 8e5, 2.5e7, 1e9, 5e10, 2.5e12], text: own ? own.text : 'Guests leave their cars below the city.', build: (k, s) => (style ? style.build : buildParking)(k, s, q),
     stand: q.at(PARK.door, PARK.d / 2 + 1.05), grid: parkGrid(q) });
 }
 /* The ground between the plot and the road, in the frame of the plot. Its outer edge follows the street, also in a bend:
@@ -65,12 +66,26 @@ function signP(k, x, y, z, r, gold) {
 function parkedCar(k, x, z, ry, color) { k.at(x, 0.1, z, ry, () => { k.box(0, 0.28, 0, 1.3, 0.46, 2.6, color, { taper: 0.96 }); k.box(0, 0.74, -0.12, 1.16, 0.46, 1.5, color, { taper: 0.78 }); glass(k, 0.77, -0.12, 1.19, 0.3, 1.54, 0.85); wheels(k, 0.66, 0.85, 0.28); }, 0.8); }   // 2.08 m long like the berlina on the road: 2.89 m times Glide.SCALE
 
 /* paving and drive up to the road, with a flat kerb stone along both sides of the drive */
-function parkDrive(k, s, q, floor) {
+function parkDrive(k, s, q, floor, tar = CITY.theme.tar, laid = (fn) => fn()) {
   const { d: D, ramp: X, half: H, top } = PARK, L = X - H, Rr = X + H, th = CITY.theme, ao = k.ao, up = (p, c) => k.quad(p[3], p[2], p[1], p[0], c);
   const jitter = k.jitter, low = (p) => p.map(([x, y, z]) => [x, y - 0.06, z]); k.ao = false; k.jitter = 0;   // the lower copy closes hairline gaps
-  for (const [list, c] of [[q.grid.walk, s < 0 ? th.pave : floor], [q.grid.drive, th.tar]]) for (const p of list) { up(p, c); up(low(p), c); } if (s >= 0) up([[L, 0.1, top], [Rr, 0.1, top], [Rr, 0.1, D / 2], [L, 0.1, D / 2]], th.tar); up([[L, 0.05, top + 0.1], [Rr, 0.05, top + 0.1], [Rr, 0.05, D / 2 + 0.25], [L, 0.05, D / 2 + 0.25]], th.tar);
+  for (const [list, c] of [[q.grid.walk, s < 0 ? th.pave : floor], [q.grid.drive, tar]]) for (const p of list) { list === q.grid.walk ? laid(() => up(p, c)) : up(p, c); up(low(p), c); } if (s >= 0) up([[L, 0.1, top], [Rr, 0.1, top], [Rr, 0.1, D / 2], [L, 0.1, D / 2]], tar); up([[L, 0.05, top + 0.1], [Rr, 0.05, top + 0.1], [Rr, 0.05, D / 2 + 0.25], [L, 0.05, D / 2 + 0.25]], tar);
   for (const [a, b] of q.grid.edges) { const w = 0.22 * a[3], e = [[a[0], a[1] + 0.03, a[2]], [a[0] + w, a[1] + 0.03, a[2]], [b[0] + w, b[1] + 0.03, b[2]], [b[0], b[1] + 0.03, b[2]]]; a[3] > 0 ? up(e, th.kerb) : up([e[1], e[0], e[3], e[2]], th.kerb); }
   k.ao = ao; k.jitter = jitter;
+}
+/* the ramp: two lanes down to a dark hall */
+function parkRamp(k, tar) {
+  const { d: D, ramp: X, half: H, top, foot, deep } = PARK, L = X - H, Rr = X + H;
+  const from = k.tags.length, slope = (x0, x1, up, col) => k.quad([x0, up, top], [x1, up, top], [x1, up - deep, foot], [x0, up - deep, foot], col); slope(L, Rr, 0.1, tar);
+  const on = (x, z, up = 0.03) => [x, 0.1 - deep * (top - z) / (top - foot) + up, z], paint = '#fff3d6', flat = (x0, x1, z0, z1, c, h) => k.quad(on(x0, z1, h), on(x1, z1, h), on(x1, z0, h), on(x0, z0, h), c);
+  /* grip strips, edge lines and an arrow for each direction */
+  for (let i = 0; i < 9; i++) for (const x of [X - PARK.lane, X + PARK.lane]) flat(x - 0.95, x + 0.95, foot + 0.35 + i * 0.68, foot + 0.47 + i * 0.68, '#77717c', 0.02);
+  for (const x of [L + 0.16, Rr - 0.16]) flat(x - 0.06, x + 0.06, foot, top, paint, 0.035);
+  for (const [x, d] of [[X + PARK.lane, -1], [X - PARK.lane, 1]]) { const z = 2.1; flat(x - 0.13, x + 0.13, Math.min(z - d * 0.85, z + d * 0.1), Math.max(z - d * 0.85, z + d * 0.1), paint, 0.08); const a = on(x - 0.48, z + d * 0.1, 0.08), b = on(x + 0.48, z + d * 0.1, 0.08), c = on(x, z + d * 0.95, 0.08); k.raw(d > 0 ? [...a, ...c, ...b] : [...a, ...b, ...c], paint); }      // well above the strips: Kit.settle bends what lies closer
+  k.box(X - PARK.lane, 0.08, D / 2 - 0.15, H - 0.7, 0.05, 0.2, paint);
+  for (let i = 0; i < 5; i++) { const z = foot + 0.5 + i * 1.25; flat(X - 0.07, X + 0.07, z, z + 0.7, paint, 0.035); }
+  for (let i = from; i < k.tags.length; i++) k.tags[i] = PANE.plain * 1048576;      // or the shader takes the slope for rock and blends the markings with the ground around
+  k.quad([L, -deep - 0.02, foot - 1.2], [Rr, -deep - 0.02, foot - 1.2], [Rr, 0, foot - 1.2], [L, 0, foot - 1.2], '#262833'); k.quad([L, -deep + 0.02, foot], [Rr, -deep + 0.02, foot], [Rr, -deep + 0.02, foot - 1.2], [L, -deep + 0.02, foot - 1.2], '#4b4954');
 }
 function buildParking(k, s, q) {
   const { w: W, d: D, ramp: X, half: H, top, foot, deep } = PARK, L = X - H, Rr = X + H, th = CITY.theme, gold = s >= 5, floor = ['#c9c2b8', '#d8cdb9', '#e4d5b8', '#ead9b8', '#efdfbf', '#f3e4c4'][Math.max(0, s)];
@@ -84,16 +99,7 @@ function buildParking(k, s, q) {
   /* plaza around the ramp */
   const pad = (x0, x1, z0, z1) => k.box((x0 + x1) / 2, -0.15, (z0 + z1) / 2, x1 - x0, 0.25, z1 - z0, floor); pad(Rr, W / 2, -D / 2, D / 2); pad(-W / 2, L, -D / 2, D / 2); pad(L, Rr, -D / 2, foot); 
   if (s >= 2) for (const [x, z, w, d] of [[2.4, 1, 1.9, 1.2], [0.3, -2.6, 1.5, 1.1], [7, 0.4, 1.3, 1.8], [4.6, -0.4, 1.6, 1], [0.4, 2.9, 1.4, 1]]) k.box(x, 0.08, z, w, 0.045, d, gold ? '#ffe3a1' : '#f7ecd6');
-  /* the ramp: two lanes down to a dark hall */
-  const slope = (x0, x1, up, col) => k.quad([x0, up, top], [x1, up, top], [x1, up - deep, foot], [x0, up - deep, foot], col); slope(L, Rr, 0.1, th.tar);
-  const on = (x, z, up = 0.03) => [x, 0.1 - deep * (top - z) / (top - foot) + up, z], paint = '#fff3d6', flat = (x0, x1, z0, z1, c, h) => k.quad(on(x0, z1, h), on(x1, z1, h), on(x1, z0, h), on(x0, z0, h), c);
-  /* grip strips, edge lines and an arrow for each direction */
-  for (let i = 0; i < 9; i++) for (const x of [X - PARK.lane, X + PARK.lane]) flat(x - 0.95, x + 0.95, foot + 0.35 + i * 0.68, foot + 0.47 + i * 0.68, '#77717c', 0.02);
-  for (const x of [L + 0.16, Rr - 0.16]) flat(x - 0.06, x + 0.06, foot, top, paint, 0.035);
-  for (const [x, d] of [[X + PARK.lane, -1], [X - PARK.lane, 1]]) { const z = 2.1; flat(x - 0.13, x + 0.13, Math.min(z - d * 0.85, z + d * 0.1), Math.max(z - d * 0.85, z + d * 0.1), paint, 0.05); const a = on(x - 0.48, z + d * 0.1, 0.05), b = on(x + 0.48, z + d * 0.1, 0.05), c = on(x, z + d * 0.95, 0.05); k.raw(d > 0 ? [...a, ...c, ...b] : [...a, ...b, ...c], paint); }
-  k.box(X - PARK.lane, 0.08, D / 2 - 0.15, H - 0.7, 0.05, 0.2, paint);
-  for (let i = 0; i < 5; i++) { const z = foot + 0.5 + i * 1.25; flat(X - 0.07, X + 0.07, z, z + 0.7, paint, 0.035); }
-  k.quad([L, -deep - 0.02, foot - 1.2], [Rr, -deep - 0.02, foot - 1.2], [Rr, 0, foot - 1.2], [L, 0, foot - 1.2], '#262833'); k.quad([L, -deep + 0.02, foot], [Rr, -deep + 0.02, foot], [Rr, -deep + 0.02, foot - 1.2], [L, -deep + 0.02, foot - 1.2], '#4b4954');
+  parkRamp(k, th.tar);
   for (const x of [L - 0.14, Rr + 0.14]) { k.box(x, -deep - 0.1, (top + foot) / 2 - 0.6, 0.28, deep + 0.1 + (s ? 0.62 : 0.5), top - foot + 1.2, wall); k.box(x, s ? 0.6 : 0.5, (top + foot) / 2, 0.4, 0.1, top - foot + 0.2, gold ? C.gold : s >= 2 ? C.white : '#b5aca0'); }
   k.box(X, -0.34, foot - 0.1, H * 2 + 0.5, 1.1, 0.34, wall); k.box(X, 0.72, foot - 0.1, H * 2 + 0.7, 0.12, 0.5, gold ? C.gold : '#2468d8'); k.lit(-1.6, () => { k.box(X, -0.2, foot + 0.1, 3.6, 0.16, 0.06, '#fff3c9'); for (const [x, c] of [[X + PARK.lane, '#37d15f'], [X - PARK.lane, '#ff5a4a']]) k.box(x, 0.3, foot + 0.1, 1.1, 0.24, 0.06, c); });
   k.mark(X, 0.4, foot + 1.2, '#dfeaff', 1.1);

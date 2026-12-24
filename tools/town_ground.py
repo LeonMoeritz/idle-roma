@@ -241,7 +241,9 @@ def main(city):
     core = tar.buffer(0.02)                      # under the kerb, and over the ends of the roads outside: no gap
     if even: g.fill(core, TAR_Y, C['tar'], FACETS)
     else: g.facets(core, TAR_Y, C['tar'], 2.2, 0.03)
-    g.fill(land.buffer(0.3), -0.04, C['under'])      # where facets meet there can be a pinhole: nobody shall see the sky through it
+    shaft = unary_union([Polygon([(t['x'] + a * math.cos(t['ry']) + b * math.sin(t['ry']), t['z'] - a * math.sin(t['ry']) + b * math.cos(t['ry'])) for a, b in ((p['ramp'] - p['half'], p['foot'] - 1.2), (p['ramp'] + p['half'], p['foot'] - 1.2), (p['ramp'] + p['half'], p['top']), (p['ramp'] - p['half'], p['top']))])
+        for t in json.load(open(f'{ROOT}/data/{city}.json')).get('transit', []) if t['kind'] == 'parking' for p in [t['ramp']] if p['deep'] > 0])      # the ramp of the car park goes down through it
+    g.fill(land.buffer(0.3).difference(shaft), -0.04, C['under'])      # where facets meet there can be a pinhole: nobody shall see the sky through it
     def strip(line, round_, a, b, y, col, kind, inside=None):
         """A ribbon beside the kerb line, a to b metres away from the carriageway; the pattern runs along it"""
         P = np.array(line); n = len(P); nxt = np.roll(P, -1, 0) - P; prv = P - np.roll(P, 1, 0)

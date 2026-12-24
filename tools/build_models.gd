@@ -54,6 +54,13 @@ func _init() -> void:
 			var sites: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % city)).sites
 			var made: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(raw + city + "/sights.json"))
 			for id: String in made:
+				if id == "parking":
+					for s in made.parking.looks.size():
+						var part := "parking_%s" % ("site" if s == 0 else str(s - 1))
+						_model(raw + city + "/" + part + ".bin", "res://models/%s/%s.res" % [city, part])
+						var q: Array = made.parking.looks[s].patch
+						_lamps(raw + city + "/lamps_parking_%d.f32" % s, "res://models/%s/lamps_parking_%d.res" % [city, s], int(q[2]), int(q[3]))
+					continue
 				for s in sites[id].stages.size():
 					var name := "%s_%d" % [id, s]
 					for f in DirAccess.get_files_at(raw + city + "/"):
