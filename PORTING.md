@@ -74,12 +74,12 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - One special rule per city: city_rule.gd. A new city needs a line in `TEXTS`.
 - Second desk (`Economy.second_desk`, from line level `DESK_FROM` on): the first two in line are served at once. Fast lane: past the line and in through the way out, along `"fast"` of the sight. Both models and that way come from `python3 tools/queues.py extra` (run it last, once, on fresh data), then `_b.gd -- lines`. Without `"fast"` there is no way on foot (three sights in Bad Gastein lie across the road from the end of their line) and no fast lane is offered.
 - City service: one per city (Rome restorers, Paris police, Cairo medics, Kyoto fire brigade, Bad Gastein mountain rescue). Rules in scripts/game/city_service.gd, station, vehicle and crew in scripts/services.gd, menu in ui/panels/service_panel.gd.
-  - The station eases one trouble of its city all the time (`guard`). Now and then there is a call at a sight, more often the harder the city is run (`strain`); the player picks hearts or a while of double takings. An ignored call costs nothing. No calls without a station or while away.
+  - The station eases one trouble of its city all the time (`guard`). Now and then there is a call at a sight, more often the harder the city is run (`strain`); the player picks hearts or a while of double takings. An ignored call costs nothing. No calls without a station or while away. Rome has none at all (`CityService.calls()`: no `"call"` in its line of `ALL`): its workshop only raises what guests spend (`CARE`), and its Ape stays parked.
   - The variable is `CityService.job`, not `call`: that name belongs to Godot's own Object.call.
   - The vehicle is a guest in the traffic like the cars of parking.gd. The lane it uses and where it stops for each sight are worked out at the start.
   - Models: `python3 tools/stations.py`, then `_b.gd -- service`. It stands on one of the old `"plots"` (`"service"` in data/<city>.json); after a fresh export also run tools/clear_plot.gd, which takes the houses off that plot, and then tools/tile_models.gd. The clinic has a green cross on purpose: the red cross is a protected emblem.
   - Order after new streets: queues.py extra, crossings.py, routes.gd with streets:<city>, life.py, then tools/clear_life.py. The last one takes away waiting places and carts where a second desk stands (`"desks"` in data/<city>.json).
-  - Pictures: `service=2 call=arc send=hearts crew=1` (at work), `crew=drive` (on the road).
+  - Pictures: `service=2 call=louvre send=hearts crew=1` (at work), `crew=drive` (on the road).
 - Pictures: `desks=1` opens all of them, `hearts=300`, `panel=projects tab=policies`, `panel=interest`.
 
 ## Tourists, tickets and waiting lines

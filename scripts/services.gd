@@ -1,6 +1,6 @@
 class_name Services extends Node3D
 ## The station of the city service on the map, its vehicle and its crew. When and why they are called is in
-## game/city_service.gd; the models come from tools/stations.py. In the traffic the vehicle is a guest like the cars of the
+## game/city_service.gd (never in Rome, where the vehicle stays in front of the workshop); the models come from tools/stations.py. In the traffic the vehicle is a guest like the cars of the
 ## car park (parking.gd): it waits for a gap, keeps to every rule, and backs into its garage in the end.
 
 const DOOR := -2.2           # where the vehicle stands, in the frame of the plot
@@ -11,8 +11,8 @@ const HALF := 1.5 * Glide.SCALE            # half its length
 const CREW := Vector3.ONE * 0.86          # the crew is modelled 1.65 m tall, people are 1.4 m
 const WORK := 7.0            # seconds the crew needs
 const PACE := 2.6            # over the pavement
-const SMOKE := {"kyoto": ["#8b8790", "#a9a5ad", "#6f6b75"], "rome": ["#efe6d6", "#d9c9a8"], "cairo": ["#ffd27a", "#ffb35c"], "paris": ["#ffe27a", "#ffffff"], "gastein": ["#ffffff", "#ffb35c"]}
-const HELP := {"kyoto": ["#8fd3f5", "#dff6ff", "#5fb4e0"], "rome": ["#ffffff", "#ffe9a8"], "cairo": ["#8fd3f5", "#dff6ff", "#ffffff"], "paris": ["#5a9cff", "#ffffff", "#ffc629"], "gastein": ["#f08a24", "#ffffff", "#ffc629"]}
+const SMOKE := {"kyoto": ["#8b8790", "#a9a5ad", "#6f6b75"], "cairo": ["#ffd27a", "#ffb35c"], "paris": ["#ffe27a", "#ffffff"], "gastein": ["#ffffff", "#ffb35c"]}
+const HELP := {"kyoto": ["#8fd3f5", "#dff6ff", "#5fb4e0"], "cairo": ["#8fd3f5", "#dff6ff", "#ffffff"], "paris": ["#5a9cff", "#ffffff", "#ffc629"], "gastein": ["#f08a24", "#ffffff", "#ffc629"]}
 
 var main: Main
 var d := {}
@@ -252,7 +252,7 @@ func _trouble(dt: float) -> void:
 		at = Vector3(crew.position.x, 1.3, crew.position.z)
 		var to := (Vector3(h.x, 1.6, h.z) - at).limit_length(5.0)
 		for i in 5: main.fx.throw(at, at + to + Vector3(randf() - 0.5, randf() - 0.2, randf() - 0.5) * 1.2, HELP[k][i % HELP[k].size()], 0.7, 0.17)
-	else: main.fx.burst(at, 5, SMOKE[k], {"w": 1.6, "speed": 1.2, "up": 1.6, "spread": 0.3, "life": 2.2, "size": 0.5 if k == "kyoto" else 0.24, "g": -0.5, "puff": k in ["kyoto", "rome"]})
+	else: main.fx.burst(at, 5, SMOKE[k], {"w": 1.6, "speed": 1.2, "up": 1.6, "spread": 0.3, "life": 2.2, "size": 0.5 if k == "kyoto" else 0.24, "g": -0.5, "puff": k == "kyoto"})
 
 func show_legs(clock: float) -> void:
 	if legs.is_empty(): return

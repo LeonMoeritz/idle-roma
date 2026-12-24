@@ -7,7 +7,7 @@ func build() -> Control:
 	var q := CityService.info()
 	var l := CityService.level()
 	var kids := []
-	if l: kids.append(_now(q))
+	if l and CityService.calls(): kids.append(_now(q))
 	var pips: Array = []
 	for i in CityService.MAX: pips.append(panel(GOLD2 if i < l else Color("#dcc193"), 3, 14, 3, []))
 	var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), HEAD)
@@ -20,10 +20,11 @@ func build() -> Control:
 	if l: body.add_child(paragraph(CityService.guard_text(l), 14, INK))
 	kids.append(item(q.icon, Game.t("Station"), body, right))
 	if l < CityService.MAX:
-		var gain := CityService.guard_text(l + 1) + "\n" + Game.t("When the crew helps: %d hearts, or %d s of double takings.") % [CityService.REWARD[l], roundi(CityService.RUSH[l])]
-		if l == CityService.MAX - 1: gain += "\n" + Game.t("The crew also sets off by itself if you do not choose.")
+		var gain := CityService.guard_text(l + 1)
+		if CityService.calls(): gain += "\n" + Game.t("When the crew helps: %d hearts, or %d s of double takings.") % [CityService.REWARD[l], roundi(CityService.RUSH[l])]
+		if CityService.calls() and l == CityService.MAX - 1: gain += "\n" + Game.t("The crew also sets off by itself if you do not choose.")
 		kids.append(item("up", Game.t("Next level") if l else Game.t("With a station"), paragraph(gain), Control.new()))
-	if l: kids.append(paragraph(Game.t("Helped so far: %d") % int(Game.s.get("helped", 0)), 14))
+	if l and CityService.calls(): kids.append(paragraph(Game.t("Helped so far: %d") % int(Game.s.get("helped", 0)), 14))
 	return column(8, kids)
 
 ## What has happened, and the two ways to deal with it.
