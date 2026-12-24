@@ -143,6 +143,8 @@ class Net:
                 big = lambda j: kinds[j][0] < self.big
                 crossing = kind is not LANE and self.dist(*c) < 75 and L > 9 and not (big(i) and not any(big(j) and kinds[j][0] != kinds[i][0] for j in others))
                 body = unary_union([net[j].buffer(kinds[j][1][0], cap_style='flat') for j in others]); s = widest + 0.9; hit = None
+                # not two side by side: neither across streets that part at a sharp angle nor where two junctions are close to each other; a little further out there may be room
+                beside = lambda r, v, k: any(r.distance(o[4]) < (1.7 if o[6] == k else 5) or o[6] == k and o[5][0] * v[0] + o[5][1] * v[1] > 0.64 for o in self.zebras)
                 while crossing and s < min(13, L / 2 - 0.8):      # only where the road has its own two kerbs: from one to the other, no further
                     p = q.interpolate(turn(s)); u = heading(q, turn(s)); w = kind[0]; across = []
                     for a in (-.6, 0, .6):
@@ -151,10 +153,8 @@ class Net:
                         across.append(sorted((x - c_[0]) * -u[1] + (z - c_[1]) * u[0] for x, z in (on[0].coords[0], on[0].coords[-1])))
                     if len(across) == 3:
                         lo, hi = max(t[0] for t in across), min(t[1] for t in across); r = Polygon([(p.x + u[0] * a - u[1] * b, p.y + u[1] * a + u[0] * b) for a, b in ((-.6, lo), (.6, lo), (.6, hi), (-.6, hi))])
-                        if max(t[1] - t[0] for t in across) < 2 * w + 0.5 and hi - lo > 2 * w - 0.5 and r.distance(body) > 0.45: hit = (p, u, lo, hi, r, tuple(k * (1 if e == 0 else -1) for k in u), key(c)); break
+                        if max(t[1] - t[0] for t in across) < 2 * w + 0.5 and hi - lo > 2 * w - 0.5 and r.distance(body) > 0.45 and not beside(r, v_ := tuple(k * (1 if e == 0 else -1) for k in u), key(c)): hit = (p, u, lo, hi, r, v_, key(c)); break
                     s += 0.15
-                # not two side by side: neither across streets that part at a sharp angle nor where two junctions are close to each other
-                if hit and any(hit[4].distance(o[4]) < (0.8 if o[6] == hit[6] else 5) or o[6] == hit[6] and o[5][0] * hit[5][0] + o[5][1] * hit[5][1] > 0.64 for o in self.zebras): hit = None
                 if crossing and hit: self.zebras.append(hit); free[e] = turn(s + 1.35)
                 else: free[e] = turn(widest + 1.6)
             if free[1] <= free[0]: continue

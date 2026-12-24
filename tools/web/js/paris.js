@@ -506,7 +506,7 @@ const PARIS_BLOCKS = {
 };
 /* The car park: pale stone, a zinc roof with dormers, green iron and glass over the ramp like an entrance of the Metro. See buildCarPark(). */
 const PARIS_CAR_PARK = {
-  tall: [2.4, 2.6, 4.6, 4.7, 4.8, 6.2, 6.3], pave: '#c8bda9', tar: '#7b7d84', stone: PA.stone, stoneD: PA.stoneD, trim: PA.stoneL, iron: '#2f4f45', ticket: '#2f5a4a', flower: PA.rouge, pot: '#6b7280', car: '#f3efe6',
+  tall: [2.4, 2.6, 4.6, 4.7, 4.8, 6.2, 6.3], pave: '#c8bda9', tar: '#7c7e80', stone: PA.stone, stoneD: PA.stoneD, trim: PA.stoneL, iron: '#2f4f45', ticket: '#2f5a4a', flower: PA.rouge, pot: '#6b7280', car: '#f3efe6',
   mouth(k, s, L, X, Rr, z0, z1) {
     const g = this.iron, h = 2.35, n = 5; for (const x of [L, X, Rr]) { k.cyl(x, 0.63, z0, 0.06, 0.09, h - 0.6, 6, g); k.beam([x, h - 0.5, z0], [x, h + 0.42, z1 + 0.45], 0.08, g); }
     for (let i = 0; i < n; i++) { const a = L - 0.25 + i * (Rr - L + 0.5) / n, b = a + (Rr - L + 0.5) / n; k.lit(-1.15, () => k.quad([a, h + 0.55, z1 + 0.55], [b, h + 0.55, z1 + 0.55], [b, h - 0.1, z0 - 0.15], [a, h - 0.1, z0 - 0.15], i % 2 ? '#b2cfd8' : '#a1c3cf')); }

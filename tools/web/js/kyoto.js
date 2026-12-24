@@ -227,7 +227,7 @@ const KYOTO_BLOCKS = {
 };
 /* The car park: dark timber, white plaster and curved tiles, a roofed gate over the ramp, a small garden with stone lanterns. See buildCarPark(). */
 const KYOTO_CAR_PARK = {
-  tall: [2.4, 2.6, 4, 4.1, 4.2, 5.7, 5.8], pave: '#bfbbae', tar: '#777a84', stone: KY.stone, stoneD: '#96948a', trim: '#cfccc0', iron: '#3a3130', ticket: KY.woodD, flower: '#ea9db6', pot: '#4f6f8f', car: '#f3efe6',
+  tall: [2.4, 2.6, 4, 4.1, 4.2, 5.7, 5.8], pave: '#bfbbae', tar: '#797b7d', stone: KY.stone, stoneD: '#96948a', trim: '#cfccc0', iron: '#3a3130', ticket: KY.woodD, flower: '#ea9db6', pot: '#4f6f8f', car: '#f3efe6',
   mouth(k, s, L, X, Rr, z0, z1) {
     const h = 2.25, m = (z0 + z1) / 2, w = Rr - L + 0.7; for (const x of [L, X, Rr]) for (const z of [z0, z1]) k.box(x, 0.63, z, 0.17, h - 0.63, 0.17, KY.woodD); for (const z of [z0, z1]) k.box(X, h - 0.12, z, w - 0.2, 0.16, 0.14, KY.woodD);
     k.at(X, 0, m, 0, () => pitched(k, boxPlan(w, 1.2), w, 1.2, h + 0.08, 0.55, { color: KY.tile, edge: '#4a5163', ridge: KY.tileD, ridgeW: 0.2, over: 0.35, ends: [0.2, 0.2], curve: true, wall: '#f3ecdc', thick: 0.1 }));

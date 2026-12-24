@@ -124,7 +124,7 @@ async function exportCity(to) {
   const D = { id: P, sites: {}, statics: [], trees: [] }, planes = [], kids = view.root.children, probe = new THREE.Group(); buildWorld(probe); const n = probe.children.length, W = view.world, carpets = Object.values(W.carpets);
   /* ---- the town and the country ---- */
   const own = kids.slice(1, 1 + n), solidMeshes = own.filter((m) => m.isMesh && !m.isInstancedMesh && !carpets.includes(m) && m.material === MAT && !m.userData.transit), birds = solidMeshes.splice(-9);
-  for (let i = 0; i < solidMeshes.length; i++) { if (!solidMeshes[i].geometry.attributes.position.count) continue; await mesh(M('static' + i), [[solidMeshes[i].geometry, solidMeshes[i].matrixWorld]]); if ((solidMeshes[i].geometry.userData.homes || []).length) await send(`tools/raw/${P}/static${i}.homes`, new Float32Array(solidMeshes[i].geometry.userData.homes)); D.statics.push({ name: 'static' + i, cast: solidMeshes[i].castShadow }); }
+  for (let i = 0; i < solidMeshes.length; i++) { if (!solidMeshes[i].geometry.attributes.position.count) continue; await mesh(M('static' + i), [[solidMeshes[i].geometry, solidMeshes[i].matrixWorld]]); if ((solidMeshes[i].geometry.userData.homes || []).length) await send(`tools/raw/${P}/static${i}.homes`, new Float32Array(solidMeshes[i].geometry.userData.homes)); await send(`tools/raw/${P}/static${i}.stands`, new Float32Array(solidMeshes[i].geometry.userData.stands || [])); D.statics.push({ name: 'static' + i, cast: solidMeshes[i].castShadow }); }
   /* the plan of the town in numbers, for tools/town_ground.py, which makes the streets, pavements, squares and gardens from it */
   await send(`tools/raw/${P}/town.json`, JSON.stringify({ map: MAP, river: { ...RIVER, half: RIVER_HALF, y: WATER_Y }, nodes: NODES, rings: RINGS, piazza: PIAZZA || null, park: CITY.plan().park || null, hills: CITY.plan().hills || [], ground: solidMeshes.indexOf(own.find((m) => m.geometry && m.geometry === W.ground.geometry)),
     edges: Streets.edges.filter((e) => !e.outer).map((e) => ({ a: e.a, b: e.b, ring: e.ring || null, bridge: !!e.bridge, pave: e.pave || 0, rank: e.rank || 2, pts: round(e.pts) })), hole: W.parking ? W.parking.grid.cut : null,
@@ -135,8 +135,8 @@ async function exportCity(to) {
   /* ---- city projects: hidden until bought ---- */
   /* for scripts/river.gd: where the river ends, its two colours, and how wide it is if not RIVER_HALF; `mouth`: where a stream runs into it */
   const RIVER_LOOK = {
-    rome: { ends: [-244, 264], water: ['#2f9fa6', '#46b7ba'] }, paris: { ends: [-244, 264], water: ['#3f8fa8', '#58a9bf'] }, kyoto: { ends: [-244, 264], water: ['#48a394', '#63bcab'] },
-    cairo: { ends: [-244, 264], water: ['#2a7fae', '#429ac4'] }, gastein: { wide: 3.9, ends: [-400, 400], water: ['#2f9c93', '#4fbfb2'] } };
+    rome: { ends: [-244, 264], water: ['#2b8a84', '#4ba89c'] }, paris: { ends: [-244, 264], water: ['#357f8c', '#569caa'] }, kyoto: { ends: [-244, 264], water: ['#3d9380', '#5db09b'] },
+    cairo: { ends: [-244, 264], water: ['#2a789a', '#4696b4'] }, gastein: { wide: 3.9, ends: [-400, 400], water: ['#2f9c93', '#4fbfb2'] } };
   const G = W.group; D.extras = {};
   await mesh(M('gelato'), G.gelato.children.map((m) => [m.geometry, m.matrixWorld])); await mesh(M('cafes'), G.lights.children.map((m) => [m.geometry, m.matrixWorld]));
   for (let i = 0; i < G.boats.children.length; i++) await mesh(M('boat' + i), [[G.boats.children[i].geometry, null]]);

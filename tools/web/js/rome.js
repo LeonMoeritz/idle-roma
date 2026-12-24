@@ -174,7 +174,7 @@ const ROME_SPOTS = [
 const ROME_OLIVE = (k, x, z, s) => { k.cyl(x, 0.1, z, 0.09 * s, 0.16 * s, 0.9 * s, 5, '#8a7358'); k.wave(0.02, () => { k.ball(x, 1.35 * s, z, 0.75 * s, '#9db27a', { detail: 0, sy: 0.8 }); k.ball(x + 0.35 * s, 1.1 * s, z + 0.2 * s, 0.5 * s, '#8aa268', { detail: 0, sy: 0.8 }); }); };
 /* The car park in the middle of town, built like the houses around it: plaster, shutters and tiles over the stairs, travertine round the ramp, a pergola above its mouth. See buildCarPark(). */
 const ROME_CAR_PARK = {
-  tall: [2.4, 2.6, 4, 4.2, 4.4, 5.8, 6], pave: '#d8bd92', tar: '#827c80', stone: C.trav, stoneD: C.travDark, trim: C.travLight, iron: '#39443f', ticket: '#3f7a5c', flower: C.pink,
+  tall: [2.4, 2.6, 4, 4.2, 4.4, 5.8, 6], pave: '#d8bd92', tar: '#827d78', stone: C.trav, stoneD: C.travDark, trim: C.travLight, iron: '#39443f', ticket: '#3f7a5c', flower: C.pink,
   mouth(k, s, L, X, Rr, z0, z1) {
     const h = 2.5, H = X - L; for (const x of [L, X, Rr]) for (const z of [z0, z1]) k.box(x, 0.63, z, 0.16, h - 0.63, 0.16, C.wood);
     for (const z of [z0, z1]) k.box(X, h, z, H * 2 + 0.7, 0.13, 0.13, C.woodDark); for (let i = 0; i <= 8; i++) k.box(L - 0.1 + i * (H * 2 + 0.2) / 8, h + 0.13, (z0 + z1) / 2, 0.1, 0.1, 1.6, C.wood);

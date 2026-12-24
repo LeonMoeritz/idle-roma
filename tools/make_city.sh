@@ -18,7 +18,7 @@ if step 4 plots; then
   python3 tools/plots.py room "$c"
 fi
 if step 5 outskirts; then python3 tools/outskirts.py "$c" && python3 tools/plots.py room "$c" && python3 tools/verge.py "$c"; fi
-if step 6 models; then cp tools/clean_models.gd models/_c.gd; made+=(_c); G build_models _b -- "$c"; G build_models _b -- service; G river_bed _q -- "$c"; fi
+if step 6 models; then cp tools/clean_models.gd models/_c.gd; made+=(_c); G build_models _b -- "$c"; if [ "$c" != gastein ]; then node tools/browser.js outer "$c"; G build_models _b -- outer "$c"; fi; G build_models _b -- service; G river_bed _q -- "$c"; fi
 if step 7 streets; then
   python3 tools/queues.py extra "$c"; for f in models/$c/*_desk.res models/$c/*_fast.res; do [ -f "$raw/$(basename "$f" .res).bin" ] || rm -f "$f"; done      # those of the last plan
   cp tools/clean_models.gd models/_c.gd; made+=(_c); G build_models _b -- lines
@@ -38,5 +38,5 @@ fi
 if [ "$n" -le 9 ]; then      # the park and the door of the hotel, after everything around them stands
   OUT="$T/near.bin" G park_near _n -- "$c" $(python3 tools/parks.py where "$c"); NEAR="$T/near.bin" python3 tools/parks.py "$c"
 fi
-if [ "$n" -le 9 ]; then python3 tools/bars.py "$c"; python3 tools/stripes.py "$c" || echo "^ a crossing is in the wrong place"; fi      # the stripes of the crossings, no further than the kerb
+if [ "$n" -le 9 ]; then python3 tools/bars.py "$c"; python3 tools/stripes.py "$c" || echo "^ a crossing is in the wrong place"; python3 tools/lanes_on_road.py "$c" || echo "^ cars drive where there is no road"; fi      # the stripes of the crossings, no further than the kerb
 echo "== $c is built"

@@ -85,9 +85,9 @@ class Hills:
                         c = np.array(w.exterior.coords)[:3] - p[i, 0]; a = (c[:, 0] * f[i, 1] - c[:, 1] * f[i, 0]) / area[i]; b = (e[i, 0] * c[:, 1] - e[i, 1] * c[:, 0]) / area[i]; n = v[i, 0] + a[:, None] * (v[i, 1] - v[i, 0]) + b[:, None] * (v[i, 2] - v[i, 0]); n[:, 8] = v[i, 0, 8]; out.append(n)
         return np.concatenate(out).astype(np.float32)
     def settle(self, path, streets):
-        """Houses stand upright: what is above their feet is moved up or down as a whole, only the feet follow the ground. path: static<n>.bin with its .homes"""
-        if not os.path.exists(path + '.homes') or not os.path.exists(path + '.bin'): return 0
-        homes = np.fromfile(path + '.homes', np.float32).reshape(-1, 4)
+        """Houses stand upright: what is above their feet is moved up or down as a whole, only the feet follow the ground. path: static<n>.bin with its .homes and .stands (temples and the like)"""
+        homes = np.concatenate([np.fromfile(path + e, np.float32).reshape(-1, 4) for e in ('.homes', '.stands') if os.path.exists(path + e)] or [np.zeros((0, 4), np.float32)])
+        if not len(homes) or not os.path.exists(path + '.bin'): return 0
         flat = path + '.flat'; flat = flat if os.path.exists(flat) else shutil.copy(path + '.bin', flat); a = np.fromfile(flat, np.float32); v = a[1:].reshape(-1, 9); n = 0
         for i, j, x, z in homes:
             q = v[int(i) * 3:int(j) * 3]; low = q[:, 1] < 0.35

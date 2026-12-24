@@ -73,7 +73,7 @@ function cached(key, make) {
 
 class Kit {
   constructor(seed = 1) {
-    this.pos = []; this.col = []; this.fx = []; this.parts = []; this.tags = []; this.homes = [];
+    this.pos = []; this.col = []; this.fx = []; this.parts = []; this.tags = []; this.homes = []; this.stands = [];
     this.m = new THREE.Matrix4(); this.stack = [];
     this.rand = rng(seed); this.jitter = 0.035; this.sway = 0; this.glow = 0; this.ao = true;
     this.inner = 0; this.glows = [];   // glow of arched recesses; lamps as [x, y, z, colour, size] for the night, and how many metres their light reaches if that does not follow from the size
@@ -90,6 +90,8 @@ class Kit {
   }
   /* A house at x, z: fn builds it. Remembers which triangles are its own (exportTown in tools/export.js). */
   home(x, z, fn) { const from = this.tags.length / 3; fn(this); this.homes.push(from, this.tags.length / 3, x, z); return this; }
+  /* Something else that stands upright on a slope, as a house does, but is none: a temple, a mosque (settle() in tools/heights.py). */
+  upright(x, z, fn) { const from = this.tags.length / 3; fn(this); this.stands.push(from, this.tags.length / 3, x, z); return this; }
   /* Set glow/sway for the parts added inside fn. */
   lit(g, fn) { const o = this.glow; this.glow = g; fn(this); this.glow = o; return this; }
   wave(w, fn) { const o = this.sway; this.sway = w; fn(this); this.sway = o; return this; }
@@ -433,7 +435,7 @@ class Kit {
   }
 
   geometry() {
-    this.settle(); const g = new THREE.BufferGeometry(); g.userData.homes = this.homes;
+    this.settle(); const g = new THREE.BufferGeometry(); g.userData.homes = this.homes; g.userData.stands = this.stands;
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     g.setAttribute('aFx', new THREE.Float32BufferAttribute(this.fx, 2)); g.setAttribute('aTag', new THREE.Float32BufferAttribute(this.tags, 1));

@@ -24,7 +24,7 @@ SEEN = 150                   # nothing is left to see this far behind the border
 PAD = {'rome': 7, 'paris': 11, 'cairo': 11, 'kyoto': 11, 'gastein': 11}   # from the edge of town to the border
 STYLE = {   # colours of the ground as in the centre; roofs are tints; high = height of the walls
     'rome': dict(setts=['#8d858a', '#9b9397'], slabs=['#ead6b0', '#fdf3dd'], ground='#ecd3a4', kerb='#f6e8ca', tar='#958d92', edge='#c9ae86', near=['#d97a52', '#cd6845', '#e29a63', '#c96248'], lane='#b3a596', grass='#93c553', roofs=['#dc8253', '#cd6a44', '#e7a96a', '#c9654c', '#e39a72'], water='#3fb0b4', walls=['#ecd9b4', '#e2b98a', '#d99a78'], park=0.09, high=(3.4, 6.0), trees=[0, 0, 2]),
-    'paris': dict(ground='#c8bda9', kerb='#c8bda9', tar='#7b7d84', edge='#e3dccc', near=['#93a5be', '#8799b5', '#a0aec4'], lane='#aeaba6', grass='#8fc256', roofs=['#8294ac', '#6f809b', '#93a1b4', '#8a90a8', '#a3adb8'], water='#4f9fb6', walls=['#e8decd', '#ded2bf', '#efe7da'], park=0.10, high=(4.2, 5.8), trees=[0, 0, 1]),
+    'paris': dict(ground='#c8bda9', kerb='#c8bda9', tar='#7c7e80', edge='#e3dccc', near=['#93a5be', '#8799b5', '#a0aec4'], lane='#aeaba6', grass='#8fc256', roofs=['#8294ac', '#6f809b', '#93a1b4', '#8a90a8', '#a3adb8'], water='#4f9fb6', walls=['#e8decd', '#ded2bf', '#efe7da'], park=0.10, high=(4.2, 5.8), trees=[0, 0, 1]),
     'cairo': dict(setts=['#97887f', '#ab9c95'], slabs=['#ecd2a0', '#fdf2d8'], ground='#f0d7a6', kerb='#f8e6c2', tar='#a1928c', edge='#c79f68', lane='#c4ad8a', grass='#dcc18c', dry=True, roofs=['#f6e6c2', '#ead2a4', '#e2bf98', '#f1dcb6', '#d8bd98'], water='#3a90bc', walls=['#e3c493', '#b9795a', '#efdcb4'], park=0.03, high=(3.0, 6.2), trees=[0, 0, 0]),
     'kyoto': dict(setts=['#7d7f8b', '#94969f'], slabs=['#d2cec0', '#f3f1ea'], ground='#e6e3d8', kerb='#e0dccf', tar='#878994', edge='#a5a294', near=['#5d6b85', '#69788f', '#667470'], lane='#aeada6', grass='#86bb55', roofs=['#62718a', '#74829a', '#6a7c7c', '#83786e', '#566379'], water='#5ab5a5', walls=['#f3ecdc', '#8d6a4c', '#e9dfc8'], park=0.17, high=(2.9, 3.9), trees=[0, 0, 1]),
     'gastein': dict(ground='#86c257', kerb='#d6cfbd', edge='#a39c8e', tar='#918b82', lane='#c9c4b0', grass='#7ab84e', roofs=['#8a6a54', '#a07658', '#74675e', '#97604a', '#b0875f'], walls=['#f3ead6', '#a8754a', '#8a5a38'], park=0, high=(3.4, 5.2), trees=[0], shore='#a9adb0', water='#3aada2'),
@@ -209,6 +209,13 @@ def border(city, m, places, n=OUT // 4):
         r = 9; qx, qz = in_place(q, x, z); qx, qz = qx - 5 + r, qz - 5 + r
         e = np.hypot(np.maximum(qx, 0), np.maximum(qz, 0)) + np.minimum(np.maximum(qx, qz), 0) - r
         k = 16; h = np.maximum(k - np.abs(d - e), 0) / k; d = np.minimum(d, e) - h * h * k / 4   # flows into the round border
+    shapes = f'tools/raw/{city}/shapes.json'
+    if city not in ALPINE and os.path.exists(shapes):      # a street of the town that leaves its round (tools/town_ground.py): the border keeps its distance from it
+        t = np.linspace(0, math.tau, 181)[:-1]; round_ = Polygon(np.c_[m['x'] + m['a'] * np.sign(np.cos(t)) * np.abs(np.cos(t)) ** (2 / p), m['z'] + m['b'] * np.sign(np.sin(t)) * np.abs(np.sin(t)) ** (2 / p)])
+        more = shapely.from_wkt(json.load(open(shapes))['town']).difference(round_.buffer(0.1))
+        if more.area > 5:
+            c = (np.arange(n) + 0.5) / n * 2 * HALF - HALF; X, Z = np.meshgrid(c, c); P = shapely.points(X, Z); e = shapely.distance(more, P) - PAD[city]; e = big(e)
+            k = 8; h = np.maximum(k - np.abs(d - e), 0) / k; d = np.minimum(d, e) - h * h * k / 4
     return d
 
 def fir(snow):
@@ -301,6 +308,22 @@ def box(a, b, col, turn=0.0, at=(0, 0, 0)):
     for f in ((0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5)): m.quad(*[P[i] for i in f], col)
     m.outward(np.array([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2])); c, s = math.cos(turn), math.sin(turn)
     m.v = [(p[0] * c + p[2] * s + at[0], p[1] + at[1], p[2] * c - p[0] * s + at[2], *p[3:]) for p in m.v]; return m.v
+
+def street_lamp(city):
+    """The lamp of the town (lamp() in tools/web/js/kit.js, that of Kyoto in kyoto.js), without the faces nobody sees"""
+    v = []
+    def drum(y0, y1, r0, r1, n, col, glow=0.0, lid=False, turn=0.0):
+        m = Mesh(); P = [(math.cos(turn + i / n * math.tau), math.sin(turn + i / n * math.tau)) for i in range(n)]
+        for (a, b), (c, d) in zip(P, P[1:] + P[:1]):
+            m.quad((a * r0, y0, b * r0), (c * r0, y0, d * r0), (c * r1, y1, d * r1), (a * r1, y1, b * r1), col, glow)
+            if lid: m.tri((0, y1, 0), (a * r1, y1, b * r1), (c * r1, y1, d * r1), col, glow)
+        m.outward(np.array([0, (y0 + y1) / 2, 0])); v.extend(q for i in range(0, len(m.v), 3) for q in m.v[i:i + 3] if len({tuple(np.round(p[:3], 4)) for p in m.v[i:i + 3]}) == 3)
+    if city == 'kyoto':
+        wood, lit = rgb('#5f3d2c'), rgb('#ffe3a0'); R = math.sqrt(0.5)
+        drum(0, 2.1, 0.07, 0.05, 5, wood); drum(1.5, 2.05, 0.36 * R, 0.36 * R, 4, lit, 0.7, False, math.pi / 4); drum(2.05, 2.13, 0.5 * R, 0.5 * R, 4, wood, 0, True, math.pi / 4); drum(2.12, 2.34, 0.4, 0.05, 4, rgb('#e0452f'), 0, True, math.pi / 4)
+    else:
+        iron = rgb('#3f4252'); drum(0, 0.45, 0.2, 0.08, 6, iron, 0, True); drum(0.3, 2.7, 0.07, 0.05, 5, iron); drum(2.7, 3.08, 0.13, 0.2, 6, rgb('#ffe9a3'), 0.8); drum(3.06, 3.26, 0.26, 0.03, 6, iron, 0, True)
+    return v
 
 def railway(D, raw, centre):
     """The line through the valley: one track, its crossings with barriers, a wire on masts and a tunnel at each end.
@@ -1221,8 +1244,8 @@ def build(city):
                 if not isinstance(q, tuple): continue
                 x, z = mid[w][:, [0, 2]].mean(0)
                 if near[w].min() > -20 and near[w].mean() > -17 and abs(bed(x, z)) > 12 and not inside(x, z, 6) and not any(abs(mid[w][:, 0] - a) .min() < 5 and abs(mid[w][:, 2] - b).min() < 5 for r_ in exits for a, b in r_): what[w] = 0
-            if os.path.exists(f[:-4] + '.homes'):       # but the houses of the town stay: without them only their outline lay on the ground
-                for a, b in np.fromfile(f[:-4] + '.homes', np.float32).reshape(-1, 4)[:, :2].astype(int): what[a:b] = was[a:b]
+            for own in filter(os.path.exists, (f[:-4] + '.homes', f[:-4] + '.stands')):       # but the houses of the town stay: without them only their outline lay on the ground
+                for a, b in np.fromfile(own, np.float32).reshape(-1, 4)[:, :2].astype(int): what[a:b] = was[a:b]
             solid &= what == 1
             c = v[:, 0, 3:6]; lawn = (what == 1) & (hi < 0.06) & (lo > -0.05) & (near > -75) & (c[:, 1] > c[:, 0] * 1.05) & (c[:, 1] > c[:, 2] * 1.4)
             what[lawn] = 2
@@ -1615,8 +1638,8 @@ def build(city):
     # ---- trees and lamps: those of the centre, and new ones out here
     for t, more in zip(D['trees'], trees): a = t['at']; t['at'] = [v for i in range(0, len(a), 16) if dist(a[i + 12], a[i + 14]) < -2.2 and not (wild and abs(a[i + 12] - D['transit'][0]['line']['x']) < 5) and not (wild and (lambda q: -30 < q[0] < 21 and -6 < q[1] < 84)(ski(a[i + 12], a[i + 14]))) and not near_built(a[i + 12], a[i + 14]) and not (wild and buried(a[i + 12], a[i + 14])) for v in a[i:i + 16]] + more
     D['halos'] = [h for h in D['halos'] if dist(h[0], h[2]) < 0]
-    def post(x, z):
-        for a_, b_, c_ in (((-.07, -.1, -.07), (.07, 2.6, .07), '#2b3350'), ((-.17, 2.6, -.17), (.17, 2.95, .17), '#ffe9b0'), ((-.23, 2.95, -.23), (.23, 3.06, .23), '#2b3350')): g.v.extend(box(a_, b_, rgb(c_), at=(x, 0, z)))
+    lamp = street_lamp(city)
+    def post(x, z): g.v.extend((q[0] + x, q[1], q[2] + z, *q[3:]) for q in lamp)
     for x, z in posts if quays else []: k = 1 - dist(x, z) / 110; D['halos'].append([round(v, 3) for v in (x, 2.8, z, k, 0.462 * k, 0.112 * k, 3.0)]); post(x, z)
     for pts, o in [(avenue, -3.2 * out_)] + [(q, 2.6) for q in roads]:
         gone = 0

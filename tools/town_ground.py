@@ -23,13 +23,13 @@ TAR_Y, KERB_Y, WALK_Y, SQUARE_Y, BASE_Y = 0.124, 0.13, 0.1, 0.1, 0.055
 PLAIN, FACETS = 0, 21
 STYLE = {
     # tar: the streets; pave: the pavement; foot: the band round the houses; base: courtyards; square: around the sights
-    'paris': dict(tar='#7b7d84', under='#958d82', kerb='#e3dccc', pave='#c8bda9', base='#cfb68c', square='#d2c2a2', trim='#e9dfca', lawn='#7fb548', path='#e2cda0',
+    'paris': dict(tar='#7c7e80', under='#958d82', kerb='#e3dccc', pave='#c8bda9', base='#ccb998', square='#d2c2a2', trim='#e9dfca', lawn='#7fb548', path='#e2cda0',
                   river=dict(stone='#cdbd9f', cap='#eadfc8', moss='#75785a'), foot='#b3a78f'),
     'cairo': dict(tar='#8b8078', under='#a8906e', kerb='#f0dcb4', pave='#dbbd8a', base='#e2bf84', square='#e4c691', trim='#f6e4bd', lawn='#cdb676', path='#edd19a',
                   river=dict(stone='#dcbd88', cap='#f2dcae', moss='#7d7a55'), foot='#c9a673'),
-    'kyoto': dict(tar='#777a84', under='#8b8b84', kerb='#dcd9cd', pave='#bfbbae', base='#d3cebd', square='#cdc8b8', trim='#e9e6da', lawn='#7cb152', path='#ddd6c2',
+    'kyoto': dict(tar='#797b7d', under='#8b8b84', kerb='#dcd9cd', pave='#bfbbae', base='#d3cebd', square='#cdc8b8', trim='#e9e6da', lawn='#7cb152', path='#ddd6c2',
                   river=dict(stone='#a9a89c', cap='#d6d3c6', moss='#6c7a58'), foot='#aaa698'),
-    'rome': dict(tar='#827c80', under='#9c8a74', kerb='#ecdcbc', pave='#d2b88f', base='#dcb883', square='#dcbf91', trim='#f2e2c2', lawn='#86b548', path='#e6cc98',
+    'rome': dict(tar='#827d78', under='#9c8a74', kerb='#ecdcbc', pave='#d2b88f', base='#dcb883', square='#dcbf91', trim='#f2e2c2', lawn='#86b548', path='#e6cc98',
                  river=dict(stone='#d8bd92', cap='#f0ddb6', moss='#7b7a55'), foot='#bd9c74'),
 }
 # the shader lays cobbles where a face has exactly the colour of `tar` or `pave` (cobbles() in shaders/lowpoly.gdshaderinc): there every face keeps its shade
@@ -220,8 +220,11 @@ def main(city):
     raw = f'{ROOT}/tools/raw/{city}/'; T = json.load(open(raw + 'town.json')); S = STYLE[city]; hills = Hills(city) if T.get('hills') else None; hills and hills.save(); g = Ground(hills); even = S.get('cobbled'); C = {k: rgb(v) for k, v in S.items() if isinstance(v, str)}
     m, rv = T['map'], T['river']; channel = rv.get('y', -0.85) < -1; p = m.get('p', 2.8); river_x = lambda z: rv['x'] + rv['amp'] * math.sin(rv['freq'] * (z + rv['phase']))
     town = Polygon([(m['x'] + m['a'] * math.copysign(abs(math.cos(t)) ** (2 / p), math.cos(t)), m['z'] + m['b'] * math.copysign(abs(math.sin(t)) ** (2 / p), math.sin(t))) for t in np.linspace(0, math.tau, 181)[:-1]])
+    for e in T['edges']:                        # a street that leaves the round of the town takes it along, with its kerbs and pavements
+        q = np.array([v[:2] for v in e['pts']]); q = q[(np.abs(q[:, 0] - m['x']) / m['a']) ** p + (np.abs(q[:, 1] - m['z']) / m['b']) ** p > 1.12] if not (e['a'] + e['b']).count('gate') else q[:0]
+        if len(q) > 3: town = closed(town.union(LineString(q).buffer(8)), 12)
     zs = np.arange(-m['b'] - 4, m['b'] + 4.1, 1.0) + m['z']; river = Polygon([(river_x(z) - rv['half'], z) for z in zs] + [(river_x(z) + rv['half'], z) for z in zs[::-1]])
-    land = town.difference(river)
+    land = town.difference(river.buffer(0.05) if channel else river)      # the paving ends inside the wall of the quay, or slivers of it stick out on the water
     brook = Polygon()
     if even: brook = stream(raw, T, land); land = land.difference(brook)
     lines = [(e, LineString([q[:2] for q in e['pts']])) for e in T['edges']]
@@ -243,7 +246,7 @@ def main(city):
     else: g.facets(core, TAR_Y, C['tar'], 2.2, 0.03)
     shaft = unary_union([Polygon([(t['x'] + a * math.cos(t['ry']) + b * math.sin(t['ry']), t['z'] - a * math.sin(t['ry']) + b * math.cos(t['ry'])) for a, b in ((p['ramp'] - p['half'], p['foot'] - 1.2), (p['ramp'] + p['half'], p['foot'] - 1.2), (p['ramp'] + p['half'], p['top']), (p['ramp'] - p['half'], p['top']))])
         for t in json.load(open(f'{ROOT}/data/{city}.json')).get('transit', []) if t['kind'] == 'parking' for p in [t['ramp']] if p['deep'] > 0])      # the ramp of the car park goes down through it
-    g.fill(land.buffer(0.3).difference(shaft), -0.04, C['under'])      # where facets meet there can be a pinhole: nobody shall see the sky through it
+    g.fill(land.buffer(0.3).difference(unary_union([shaft, *([river.buffer(0.02).difference(decks)] if channel else [])])), -0.04, C['under'])      # where facets meet there can be a pinhole: nobody shall see the sky through it
     def strip(line, round_, a, b, y, col, kind, inside=None):
         """A ribbon beside the kerb line, a to b metres away from the carriageway; the pattern runs along it"""
         P = np.array(line); n = len(P); nxt = np.roll(P, -1, 0) - P; prv = P - np.roll(P, 1, 0)

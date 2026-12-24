@@ -20,12 +20,12 @@ function buildBlocks(o) {
 
   /* ---- a few temples and little squares first, each beside a street and well apart ---- */
   const special = [], spots = []; for (const e of town) { if (e.bridge || e.ring) continue; for (let i = 7; i < e.pts.length - 7; i += 2) for (const s of [1, -1]) spots.push([e, i, s, R()]); } spots.sort((a, b) => a[3] - b[3]);
-  const claim = (n, w, d, gap, make) => { for (const [e, i, s] of spots) { if (!n) return; const p = e.pts[i], q = s * (FRONT + d / 2), x = p[0] + p[2] * q, z = p[1] + p[3] * q, ry = Math.atan2(-p[2] * s, -p[3] * s); if (Math.sin(ry) + Math.cos(ry) < -0.2 || special.some(([a, b]) => Math.hypot(a - x, b - z) < gap) || !free(x, z, w + 0.6, d + 0.4, ry) || veils(x, z, 7)) continue; special.push([x, z]); markBox(x, z, w + 0.5, d + 0.5, ry); kitAt(x, z).at(x, 0, z, ry, (k) => make(k, n)); n--; } };
-  if (L.shrine) claim(4, ...L.shrine);
+  const claim = (n, w, d, gap, make, stands) => { for (const [e, i, s] of spots) { if (!n) return; const p = e.pts[i], q = s * (FRONT + d / 2), x = p[0] + p[2] * q, z = p[1] + p[3] * q, ry = Math.atan2(-p[2] * s, -p[3] * s); if (Math.sin(ry) + Math.cos(ry) < -0.2 || special.some(([a, b]) => Math.hypot(a - x, b - z) < gap) || !free(x, z, w + 0.6, d + 0.4, ry) || veils(x, z, 7)) continue; special.push([x, z]); markBox(x, z, w + 0.5, d + 0.5, ry); kitAt(x, z).at(x, 0, z, ry, (k) => stands ? k.upright(x, z, () => make(k, n)) : make(k, n)); n--; } };
+  if (L.shrine) claim(4, ...L.shrine, true);
   else if (!L.mansard) claim(4, 7.4, 9.4, 38, (k, n) => {
     k.box(0, 0.02, 0, 7.2, 0.35, 9.2, C.travDark); k.box(0, 0.37, 0, 6.6, 0.35, 8.6, C.trav); k.box(0, 0.7, -1.2, 4.6, 3.2, 5.6, ['#fff6e4', '#fdeed0'][n % 2]); for (const x of [-2.4, -0.8, 0.8, 2.4]) k.column(x, 0.7, 3.4, 0.27, 3.2, C.marble, { seg: 7 }); for (const z of [1.6, -0.4, -2.4]) for (const x of [-2.75, 2.75]) k.column(x, 0.7, z, 0.24, 3.2, C.marble, { seg: 6 });
     k.box(0, 3.9, -0.3, 6.4, 0.4, 8, C.travLight); k.gable(0, 4.3, -0.3, 6.4, 1.4, 7.8, C.marbleShade); for (const s of [-1, 1]) k.box(s * 1.7, 4.92, -0.3, 3.75, 0.16, 8.2, C.terra, { rz: -s * 0.413 }); k.box(0, 0.7, 1.62, 1.4, 2.3, 0.1, C.bronzeDark); k.ball(0, 5.85, 3.6, 0.22, C.gold, { detail: 0 });
-  });
+  }, true);
   claim(6, 8, 7.5, 34, L.square || ((k, n) => {
     k.box(0, 0.02, 0, 8, 0.1, 7.5, L.court || '#f3dfb8'); k.cyl(0, 0.1, 0, 1.55, 1.65, 0.5, 12, C.travLight); k.lit(0.1, () => k.cyl(0, 0.56, 0, 1.35, 1.35, 0.07, 12, C.water)); k.cyl(0, 0.5, 0, 0.22, 0.32, 1.1, 7, C.trav); k.cyl(0, 1.6, 0, 0.7, 0.25, 0.22, 9, C.travLight); k.ball(0, 1.95, 0, 0.2, C.gold, { detail: 0 });
     for (const x of [-3, 3]) n % 2 && !L.mansard ? k.umbrellaPine(x, -2.6, 0.85, 0.1) : k.tree(x, -2.6, 0.95, 0.1, L.mansard ? null : C.gold); k.bench(-2.9, 0.8, Math.PI / 2, 0.1); k.bench(2.9, 0.8, -Math.PI / 2, 0.1);
