@@ -35,6 +35,8 @@ def main(city):
     green = flat([q for q in areas(flat(poly[grass | trim]).difference(cover).buffer(-0.02).buffer(0.02)) if q.area > 0.6]); shapely.prepare(green)
     slope = (of == 1) & ~level & (up > 0.5) & (what > 0) & (np.abs(c - C['pave']).max(1) < 0.02) & (y.max(1) < 0.12) & (y.min(1) > -0.2); near = np.zeros(len(v), bool); near[slope] = shapely.dwithin(poly[slope], green, 0.05); v[near, :, 3:6] = C['lawn'].astype('f4')      # the outer side of a pavement beside a meadow
     green = unary_union([green, flat(poly[near])]).simplify(0.04); shapely.prepare(green); wide = town.buffer(SEEN, quad_segs=2)
+    D = json.load(open(f'data/{city}.json', encoding='utf-8')); q = D.get('tunnel')      # along a road into a tunnel all the way: where the soft edge ended the pavement looked suddenly wider
+    if q: wide = unary_union([wide, *(shapely.LineString([p[:2] for p in o['pts'] if p[1] > q['z'] - 9]).buffer(9) for o in D['traffic']['paths'] if o.get('outer'))])
     stone = level & ~grass & ~trim & (y.mean(1) > -0.13) & (y.mean(1) < 0.11) & ((kind == 21) | like('pave')) & ~like('tar', 0.05) & ~like('foot', 0.02); at = np.flatnonzero(stone); band = green.intersection(wide).buffer(REACH, quad_segs=2).simplify(0.08); shapely.prepare(band)
     at = at[shapely.intersects(band, poly[at])]; new, src = [], []; hue = [int(np.abs(np.array([rgb(g) for g in GREENS]) - (C['lawn'] if o == 0 or not STYLE[city].get('cobbled') else rgb('#86c257'))).sum(1).argmin()) for o in (0, 1)]
     inner = shapely.intersection(poly[at], band.difference(green.buffer(-0.4))); hid = shapely.intersection(poly[at], green.buffer(-0.4).intersection(band)); rest = shapely.difference(poly[at], band)
