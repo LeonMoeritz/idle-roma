@@ -58,7 +58,7 @@ def places(r, step, lo_street, hi_street, worth, many, apart):
     print(city, int(good.sum()), 'cells,', took); return took
 statue = places(0.9, 0.7, 3.5, 14, lambda x, z, j, i: near(x, z) + 0.35 * np.hypot(x - m['x'], z - m['z']) - 2 * min(3, room[j, i]), 1, 1)
 if statue: room = np.minimum(room, np.hypot(gx - statue[0][0], gz - statue[0][1]) - 5)
-clocks = places(0.3, 0.35, 2.9, 5.5, lambda x, z, j, i: near(x, z) + 0.5 * np.hypot(x - m['x'], z - m['z']), 5, 24)
+clocks = places(0.6, 0.35, 2.9, 5.5, lambda x, z, j, i: near(x, z) + 0.5 * np.hypot(x - m['x'], z - m['z']), 5, 24)
 F = 'data/decor.json'; J = json.load(open(F)) if os.path.exists(F) else {}
 J[city] = {'statue': statue[0] if statue else [], 'clocks': clocks}
 open(F, 'w').write('{\n' + ',\n'.join(f' {json.dumps(k)}: {json.dumps(v)}' for k, v in J.items()) + '\n}\n')

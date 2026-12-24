@@ -27,21 +27,18 @@ var shells: Array[ShaderMaterial] = []
 var turn := 0
 var rocket_in := 0.0
 var salute := 0                        # rockets still to come whatever the hour is, just after they were bought
-var asked: PackedStringArray           # for pictures
 
 func setup() -> void:
-	asked = main.shot.get("decor", "").split(",", false)
+	if main.shot.has("decor"): for q in Gems.DECOR: if main.shot.decor == "all" or q.id in main.shot.decor.split(","): Game.s.decor[q.id] = 1
 	refresh()
 	Game.decorated.connect(func(_id): refresh())
 
-func is_up(id: String) -> bool: return Gems.is_up(id) or id in asked or "all" in asked
-
 func refresh() -> void:
 	for q in Gems.DECOR:
-		var up := is_up(q.id)
+		var up := Gems.is_up(q.id)
 		if up and not parts.has(q.id): parts[q.id] = call("_make_" + q.id)
 		for n: Node3D in parts.get(q.id, []): n.visible = up
-	main.traffic.show_kind("gold", is_up("gold"))
+	main.traffic.show_kind("gold", Gems.is_up("gold"))
 	main.sunlight.stale = true
 
 ## Where to look when something new is there, for the camera.
@@ -199,7 +196,7 @@ func _rocket(t: float) -> void:
 	var view: Dictionary = main.camera.now
 	var far := clampf(view.dist, 30.0, 130.0)
 	var side := Vector2(cos(view.az), -sin(view.az)) * randf_range(-0.34, 0.34) * far
-	var back := Vector2(sin(view.az), cos(view.az)) * randf_range(-0.3, 0.02) * far
+	var back := Vector2(sin(view.az), cos(view.az)) * randf_range(0.0, 0.3) * far
 	var p := Vector3(view.x + side.x + back.x, 0, view.z + side.y + back.y)
 	p.y = Relief.around(p.x, p.z)
 	var m := shells[turn % SHELLS]
@@ -214,7 +211,7 @@ func _rocket(t: float) -> void:
 func update(t: float, dt: float) -> void:
 	_tell_time()
 	_glitter(dt)
-	if shells.is_empty() or not is_up("fireworks") or main.globe.on: return
+	if shells.is_empty() or not Gems.is_up("fireworks") or main.globe.on: return
 	rocket_in -= dt
 	if rocket_in > 0: return
 	var h := Game.hour()
@@ -309,7 +306,7 @@ func _make_clocks() -> Array:
 
 var hands := []                        # [the short one, the long one] of every face
 func _tell_time() -> void:
-	if hands.is_empty() or not is_up("clocks"): return
+	if hands.is_empty() or not Gems.is_up("clocks"): return
 	var h := Game.hour()
 	for q in hands:
 		q[0].rotation.z = -TAU * h / 12.0
@@ -434,14 +431,14 @@ func _make_gold() -> Array:
 			if part.y > 0.5 and part.y < 2.5: continue           # its lamps for turning: traffic.gd has others for a car with a model of its own
 			var n := (v[ix[i + 2]] - v[ix[i]]).cross(v[ix[i + 1]] - v[ix[i]]).normalized()
 			for k in 3:
-				st.set_color(GOLD if part.x > 0.5 else a[Mesh.ARRAY_COLOR][ix[i + k]])
+				st.set_color(Color("#ffc420") if part.x > 0.5 else a[Mesh.ARRAY_COLOR][ix[i + k]])
 				st.set_uv(a[Mesh.ARRAY_TEX_UV][ix[i + k]])
 				st.set_uv2(Vector2.ZERO)
 				st.set_normal(n)
 				st.add_vertex(v[ix[i + k]])
 	var c: Traffic.Car = main.traffic.cars[main.traffic.cars.find_custom(func(q): return q.kind == "gold")]
 	c.mesh.mesh = st.commit()
-	c.mesh.material_override = _golden(0.3)
+	c.mesh.material_override = _golden(0.16)
 	return []
 
 var glitters: Node3D                   # the statue
@@ -452,8 +449,8 @@ func _glitter(dt: float) -> void:
 	if glitter_in > 0 or main.globe.on: return
 	glitter_in = 0.45
 	const SPARK := ["#ffc629", "#fff3bd"]
-	if glitters and is_up("statue"): main.fx.burst(glitters.position + Vector3(0, 1.3 + randf() * 1.3, 0), 1, SPARK, {"w": 1.1, "d": 1.1, "speed": 0.6, "up": 0.9, "spread": 0.3, "life": 1.2, "size": 0.11, "g": -0.4})
-	if not is_up("gold"): return
+	if glitters and Gems.is_up("statue"): main.fx.burst(glitters.position + Vector3(0, 1.3 + randf() * 1.3, 0), 1, SPARK, {"w": 1.1, "d": 1.1, "speed": 0.6, "up": 0.9, "spread": 0.3, "life": 1.2, "size": 0.11, "g": -0.4})
+	if not Gems.is_up("gold"): return
 	for c in main.traffic.owns: if c.kind == "gold" and c.mesh.visible and c.pos != Vector2.INF:
 		if main.shot.has("follow"):
 			main.camera.aim.x = c.pos.x; main.camera.aim.z = c.pos.y
