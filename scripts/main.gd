@@ -347,13 +347,14 @@ func _build_town() -> void:
 		add_child(v.node)
 		v.body.material_override = v.mat
 		Plate.still(v.body)
-		v.node.add_child(v.body)
+		v.body.transform = v.node.transform      # beside the node, which wobbles: the shader does that for the building
+		add_child(v.body)
 		sites[id] = v
 		if not v.s.full:
 			v.body.mesh = load("res://models/%s_0.res" % id)
 			continue
 		if Economy.has_queue(id): v.line = mesh(id + "_line0")
-		if v.s.has("hours"): v.closed = mesh(id + "_closed", v.node)
+		if v.s.has("hours"): v.closed = mesh(id + "_closed", v.body)
 		if Game.has_res(id + "_desk"): v.desk = mesh(id + "_desk")
 		if Game.has_res(id + "_fast"): v.fast = mesh(id + "_fast")
 		for n in [v.line, v.desk, v.fast]: if n: n.position.y = v.node.position.y
@@ -612,6 +613,12 @@ func select(id: String) -> void:
 	frame.rotation.y = v.s.ry
 
 # ---- every frame ----
+## How wide and how high a building is while it wobbles after an upgrade (0 to 1) or grows out of the ground (from -0.6 to 0).
+static func wobble(pop: float) -> Vector2:
+	var p := maxf(0, pop)
+	var w := sin(p * PI * 3) * (1 - p) * 0.12
+	return Vector2(1 - w * 0.5, (1 + w) * (0.05 + (pop + 0.6) / 0.6 * 0.95 if pop < 0 else 1.0))
+
 const SLOWLY := 0.1      # seconds between two looks at what changes slowly: the light, the season, closing times
 var slow_in := 0.0
 var was_globe := false
@@ -632,14 +639,15 @@ func _process(real: float) -> void:
 		if globe.on: night.update(12)
 		else: night.update()
 		quality.set_night(night.night > 0)
+	var growing := false
 	for id in Game.sites:
 		var v: Site = sites[id]
 		if v.pop >= 1: continue
-		sunlight.stale = true
+		growing = true
 		v.pop = minf(1, v.pop + dt * 2.2)
-		var p := maxf(0, v.pop)
-		var w := sin(p * PI * 3) * (1 - p) * 0.12
-		v.node.scale = Vector3(1 - w * 0.5, (1 + w) * (0.05 + (v.pop + 0.6) / 0.6 * 0.95 if v.pop < 0 else 1.0), 1 - w * 0.5)
+		var w := wobble(v.pop)
+		v.node.scale = Vector3(w.x, w.y, w.x)
+		v.mat.set_shader_parameter("squash", Vector4(w.x, w.y, 0, 0))
 	people.facing = camera.eye.global_basis
 	people.solid = 0.0 if globe.on else 1 - smoothstep(ui.FADE.x, ui.FADE.y, camera.now.dist)
 	people.update(clock, dt)
@@ -671,7 +679,7 @@ func _process(real: float) -> void:
 	sunlight.update(dt)
 	hollows.update(dt)
 	plate.paint.set_shader_parameter("power", night.power)
-	plate.update(dt, flying, mood.season + [Weather.damp] + night.now)
+	plate.update(dt, flying or growing or transit.growing, mood.season + [Weather.damp] + night.now)
 	quality.rests = plate.shown
 	ui.update(dt)
 	camera.moved = false
