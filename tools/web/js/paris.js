@@ -188,7 +188,7 @@ function buildEiffel(k, s, out) {
 const PARIS_SITES = onLadder([
   { id: 'moulin', name: 'Moulin Rouge', the: 'the Moulin Rouge', build: buildMoulin, x: 59.5, z: 10, w: 15, d: 13, ry: 1.5, gate: [0, 6.5], q: [0, 1], exit: 4, road: 'moulin', glow: '#ff6a72', guideName: 'Colette', fact: 'The sails have not ground flour for a long time.',
     spot: (s, r) => [(r() - 0.5) * 9.5, 0.14, 2.6 + r() * 2.8], look: [0, -2] },
-  { id: 'arc', name: 'Arc de Triomphe', the: 'the Arc de Triomphe', build: buildArc, x: 45, z: -49, w: 15, d: 12, ry: 0.9, gate: [0, 6], q: [0, 1], exit: 4.4, road: 'arc', glow: '#ffcf8c', hours: [8, 24], inRing: true, guideName: 'Armand', fact: 'Twelve avenues meet here. Nobody has right of way.',
+  { id: 'arc', name: 'Arc de Triomphe', the: 'the Arc de Triomphe', build: buildArc, x: 49, z: -57, w: 15, d: 12, ry: 0.9, gate: [0, 6], q: [0, 1], exit: 4.4, road: 'arc', glow: '#ffcf8c', hours: [8, 24], inRing: true, guideName: 'Armand', fact: 'Twelve avenues meet here. Nobody has right of way.',
     spot: (s, r) => r() < 0.75 ? [(r() - 0.5) * 9, 0.14, 3.7 + r() * 1.2] : [(r() - 0.5) * 2, 0.14, -1.6 + r() * 1.4], look: [0, 0] },
   { id: 'dame', name: 'Notre-Dame', the: 'Notre-Dame', build: buildDame, x: 1.2, z: 53.9, w: 14, d: 24, ry: 1.0, gate: [0, 12], q: [0, 1], exit: 4.4, road: 'dame', glow: '#ffd6a0', hours: [7, 22], guideName: 'Lucie', fact: 'The gargoyles are drain pipes with ambition.',
     spot: (s, r) => [(r() - 0.5) * 8, 0.14, 6.4 + r() * 4.4], look: [0, 0] },
@@ -203,15 +203,15 @@ const PARIS_SITES = onLadder([
    junctions lie so far apart that a queue does not reach from one to the next. */
 /* How high the town lies: [x, z, half as long, half as wide, turned, metres]. Montmartre in the north, the Chaillot hill under the Arc de Triomphe,
    Belleville in the east, the hill of Sainte-Genevieve and Montparnasse on the left bank. */
-const PARIS_HILLS = [[66, -4, 62, 52, 0, 13], [40, -62, 60, 44, 0, 7], [66, 56, 46, 30, 0, 8], [-60, 44, 62, 60, 0.4, 11], [-78, -40, 60, 60, 0, 8]];
+const PARIS_HILLS = [[66, -4, 62, 52, 0, 13], [44, -70, 60, 44, 0, 7], [66, 56, 46, 30, 0, 8], [-60, 44, 62, 60, 0.4, 11], [-78, -40, 60, 60, 0, 8]];
 function parisPlan() {
-  const river = { x: -16, amp: 25, freq: 0.029, phase: 77, half: 5.4, level: -1.5 }, { bridges, east, west, end } = riverPoints(river, [-58, -14, 32, 65]), E = { x: 45, z: -49, r: 15 }, G = (d) => ringPoint(d, 92, 80);
+  const river = { x: -16, amp: 25, freq: 0.029, phase: 77, half: 5.4, level: -1.5 }, { bridges, east, west, end } = riverPoints(river, [-58, -14, 32, 65]), E = { x: 49, z: -57, r: 15 }, G = (d) => { const [x, z] = ringPoint(d, 92, 85); return [x, z - 5]; };
   const X = (z) => river.x + river.amp * Math.sin(river.freq * (z + river.phase)), L = (z) => river.amp * river.freq * Math.cos(river.freq * (z + river.phase)), quay = (z, side) => [X(z) + side * (river.half + 3.8) * Math.hypot(1, L(z)), z], N = (z) => quay(z, 1), S = (z) => quay(z, -1);
   const head = end(1, 1), P = { x: head[0] + 9, z: head[1], r: 9 }, ring = (d) => ringAt(P, d);
   return {
-    map: { x: 0, z: 0, a: 92, b: 80, p: 2.8 }, river, bridges, piazza: P, rings: [E], boats: [[9, 11.5, 0.1], [-36, 11, 0.08]], park: [-64, 14], hills: PARIS_HILLS, balloons: [[62, 24, -24], [-50, 26, -46], [24, 23, 44]],
+    map: { x: 0, z: -5, a: 92, b: 85, p: 2.8 }, river, bridges, piazza: P, rings: [E], boats: [[9, 11.5, 0.1], [-36, 11, 0.08]], park: [-64, 14], hills: PARIS_HILLS, balloons: [[62, 24, -24], [-50, 26, -46], [24, 23, 44]],
     nodes: {
-      gateW: G(-70), gateNW: G(-45), gateNE: G(46), gateSE: [N(79)[0], 79], gateIv: [S(77)[0], 77], gateSO: G(186), gateSW: G(-137), gateQs: [S(-76)[0], -76], gateQn: [N(-79)[0], -79],
+      gateW: G(-70), gateNW: G(-45), gateNE: G(46), gateSE: [N(79)[0], 79], gateIv: [S(77)[0], 77], gateSO: G(186), gateSW: G(-137), gateQs: [S(-86)[0], -86], gateQn: [N(-88)[0], -88],
       /* Place de la Concorde and the Etoile, both in driving order */
       cE: ring(62), cN: ring(4), cW: ring(-56), cQw: ring(-118), cS: head, cQe: ring(122),
       eNW: ringAt(E, -20), eW: ringAt(E, -95), eS: ringAt(E, 195), eSE: ringAt(E, 122), eE: ringAt(E, 66), arc: ringAt(E, 36),
@@ -223,16 +223,16 @@ function parisPlan() {
       { name: 'Avenue des Champs-Élysées', rank: 1, pave: 10, pts: ['cW', 'eSE'] },
       { name: 'Avenue de la Grande Armée', rank: 1, pave: 9, pts: ['eNW', 'gateNW'] },
       { name: 'Avenue Foch', pave: 9, pts: ['eW', 'gateW'] },
-      { name: 'Avenue Kléber', pave: 9, pts: ['eS', [15, -59.5], 'bE1'] },
-      { name: 'Grands Boulevards', rank: 1, pave: 10, pts: ['eE', [65, -23], 'clichy', 'moulin', [76, 21], 'termini', [75, 45], 'gateNE'] },
+      { name: 'Avenue Kléber', pave: 9, pts: ['eS', [18, -62], 'bE1'] },
+      { name: 'Grands Boulevards', rank: 1, pave: 10, pts: ['eE', [67, -26], 'clichy', 'moulin', [76, 21], 'termini', [75, 45], 'gateNE'] },
       { name: 'Rue Royale', pave: 10, pts: ['cN', [48, -12], 'clichy'] },
       { name: 'Rue de Rivoli', rank: 1, pave: 10, pts: ['cE', [37.5, 6], 'louvre', [40.5, 30], 'chatelet', 'dame', 'bastille'] },
       { name: 'Boulevard de Sébastopol', rank: 1, pave: 10, pts: ['bE3', [8, 38], 'chatelet', [54, 41], 'termini'] },
       { name: 'Boulevard Henri IV', pave: 9, pts: ['bE4', [-9, 70], 'bastille'] },
       { name: 'Avenue Gambetta', pave: 9, pts: ['bastille', [24, 72], 'airport', [51, 66], 'gateNE'] },
-      { name: 'Voie Georges Pompidou', rank: 1, pave: 8, pts: ['gateQn', N(-69), 'bE1', N(-48), N(-38), N(-29), 'cQw'] },
+      { name: 'Voie Georges Pompidou', rank: 1, pave: 8, pts: ['gateQn', N(-78), N(-69), 'bE1', N(-48), N(-38), N(-29), 'cQw'] },
       { name: 'Quai du Louvre', rank: 1, pave: 8, pts: ['cQe', N(3), N(12), N(22), 'bE3', N(43), N(54), 'bE4', 'gateSE'] },
-      { name: 'Quai d’Orsay', rank: 1, pave: 8, pts: ['gateQs', S(-67), 'bW1', S(-48), S(-38), 'alma', S(-20), 'bW2', S(-3), S(8), S(20), 'bW3', S(43), S(54), 'bW4', 'gateIv'] },
+      { name: 'Quai d’Orsay', rank: 1, pave: 8, pts: ['gateQs', S(-76), S(-67), 'bW1', S(-48), S(-38), 'alma', S(-20), 'bW2', S(-3), S(8), S(20), 'bW3', S(43), S(54), 'bW4', 'gateIv'] },
       { name: 'Boulevard Saint-Germain', rank: 1, pave: 9, pts: ['bW2', [-14, -10], 'bac', 'odeon', [-52.5, 26], 'michel'] },
       { name: 'Boulevard Saint-Michel', rank: 1, pave: 9, pts: ['bW3', [-39, 28.5], 'michel', [-69, 37], 'royal'] },
       { name: 'Rue de Grenelle', pave: 9, pts: ['bac', [-34, -12], 'ecole'] },

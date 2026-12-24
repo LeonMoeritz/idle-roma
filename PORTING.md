@@ -16,6 +16,7 @@ tools/export.js runs in that page and sends exact meshes, streets, walking maps 
 9. finish: tools/pockets.py (gaps between things), tools/relief.sh (mountain of Bad Gastein), tools/floor.py (light and dirt on the ground), tools/tile_models.gd (tiles of 32 m, models/<city>/town.scn).
 
 Good to know:
+- The plan decides about the traffic, more than its rules do. Two roundabouts need some 20 m of lane between them: with 9 m and a crossing in it (Paris, Concorde and Étoile), one car waiting for people stood with its tail in one of them, and both were blocked for minutes at full load. Check a new plan with `shot=none city=<city> full=1 flow=1 where=1 run=150 seed=<n>` over eight or more seeds, one run says nothing: times differ by a factor of two.
 - Waiting lines keep the pavement free: queues.py takes a shape past which people still get, and says `BLOCKS THE PAVEMENT` if there is none. `NO DESK` / `NO SIGN` / `NO WAY`: no room for the second desk, the sign or the way of the fast lane.
 - Walls come from tools/raw/<city>/*.homes (one row per house). The band of stone at the foot of the houses, its shade and the distance of traffic lights to walls depend on them.
 - In Bad Gastein `plots.py apart` makes houses smaller until their eaves are clear of each other.
