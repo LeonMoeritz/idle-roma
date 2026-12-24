@@ -19,7 +19,12 @@ const MORE_GOALS := [
 
 static func goal(i: int) -> Dictionary: return MORE_GOALS[i - EXTRA] if i >= EXTRA else Game.data.city.goals[i]
 
-static func total() -> int: return Game.data.city.goals.size() + MORE_GOALS.size()
+## Can this goal be reached here? In Rome no crew goes out to help.
+static func possible(i: int) -> bool: return goal(i).kind != "helped" or CityService.calls()
+
+## Whoever claimed one before it was gone keeps it, so it still counts.
+static func total() -> int:
+	return Game.data.city.goals.size() + range(EXTRA, EXTRA + MORE_GOALS.size()).filter(func(i): return possible(i) or Game.s.quests.has(str(i))).size()
 
 static func count(q: Dictionary) -> Array:
 	var have := 0
@@ -53,7 +58,7 @@ static func open() -> Array:
 	var all: Array = range(Game.data.city.goals.size()) + range(EXTRA, EXTRA + MORE_GOALS.size())
 	for i in all:
 		if out.size() >= (4 if i >= EXTRA else 3): continue
-		if Game.s.quests.has(str(i)): continue
+		if Game.s.quests.has(str(i)) or not possible(i): continue
 		var c := count(goal(i))
 		out.append({"i": i, "q": goal(i), "have": mini(c[0], c[1]), "want": c[1], "done": c[0] >= c[1]})
 	return out
