@@ -264,7 +264,7 @@ function buildWorld(scene) {
         const [mid, half, w] = plan.boats[1 - i], z = mid + half * Math.sin(t * w), turn = Math.min(1, Math.max(0, Math.cos(t * w) * 2.5 + 0.5));
         m.position.set(riverX(z), WATER_Y - 0.2 + Math.sin(t * 2 + i) * 0.05, z); m.rotation.y = riverTilt(z) + Math.PI * (1 - turn);
       });
-      if (group.balloon.visible) for (const m of balloons) { const u = m.userData; m.position.set(u.x + Math.sin(t * 0.1 + u.i * 2) * 5, u.y + Math.sin(t * 0.5 + u.i) * 0.7, u.z + Math.cos(t * 0.08 + u.i) * 4); m.rotation.y = t * 0.1; m.scale.setScalar(room(m)); }
+      if (group.balloon?.visible) for (const m of balloons) { const u = m.userData; m.position.set(u.x + Math.sin(t * 0.1 + u.i * 2) * 5, u.y + Math.sin(t * 0.5 + u.i) * 0.7, u.z + Math.cos(t * 0.08 + u.i) * 4); m.rotation.y = t * 0.1; m.scale.setScalar(room(m)); }
     }
   };
 }
