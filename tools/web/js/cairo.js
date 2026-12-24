@@ -205,7 +205,7 @@ const CAIRO_SPOTS = [
   /* camels resting beside a tent */
   { n: 5, w: 7, d: 5, gap: 34, make(k, r) { const c = CLOTH[Math.floor(r() * 5)]; k.box(-1.5, 0.02, -0.6, 3.2, 0.06, 2.6, '#c8503c'); k.box(-1.5, 0.05, -0.6, 2.6, 0.06, 2, '#e8b25a'); for (const a of [-2.9, -0.1]) for (const b of [-1.7, 0.5]) k.cyl(a, 0.05, b, 0.05, 0.05, b > 0 ? 1.7 : 2, 5, EG.wood); for (let i = 0; i < 6; i++) k.box(-2.9 + (i + 0.5) * 0.5, 1.9, -0.6, 0.5, 0.07, 2.5, i % 2 ? '#fff3dc' : c, { rx: 0.13 }); camel(k, 1.9, -0.1, -0.8, 0.85, 0.5, c); camel(k, 2.2, -0.1, 1.3, 0.8, -0.4, CLOTH[2]); k.cyl(-1.5, 0.1, -0.6, 0.45, 0.45, 0.25, 8, '#d9a441'); } },
   /* a palm garden with a water basin */
-  { n: 12, w: 6.2, d: 5.4, gap: 20, tall: true, make(k, r) { BED(k, 6.2, 5.4, '#a3c258', '#e9c88e'); k.box(0, 0.08, 0, 2.6, 0.26, 1.7, EG.stoneL); k.lit(0.1, () => k.box(0, 0.32, 0, 2.2, 0.06, 1.3, '#3fa9c4')); for (const [x, z] of [[-2, -1.5], [2.1, -1.4], [-2.1, 1.4]]) k.palm(x, z, 0.75 + r() * 0.15, 0.1); k.bush(2, 1.4, 0.8, 0.1, '#e87f9c'); } },
+  { n: 12, w: 6.2, d: 5.4, gap: 20, tall: true, make(k, r) { BED(k, 6.2, 5.4, '#dcc18c', '#e9c88e'); k.box(0, 0.08, 0, 2.6, 0.26, 1.7, EG.stoneL); k.lit(0.1, () => k.box(0, 0.32, 0, 2.2, 0.06, 1.3, '#3fa9c4')); for (const [x, z] of [[-2, -1.5], [2.1, -1.4], [-2.1, 1.4]]) k.palm(x, z, 0.75 + r() * 0.15, 0.1); k.bush(2, 1.4, 0.8, 0.1, '#e87f9c'); } },
   SPOT.market(14, 18, ['#cf4a33', '#2fa8b8', '#8a4a96', '#e0962e'], ['#e0962e', '#c8402e', '#f0cf5a', '#7f9f4a']),
   SPOT.tables(14, 17, '#d2a06a', ['#2f8f9e', '#cf4a33', '#fff3dc', '#e0a23a'], { top: '#e8c47a', pot: '#e87f9c' }),
   /* green beds along little channels */
@@ -257,8 +257,14 @@ const CAIRO_THEME = {
   bridge(k, n, len) { for (const d of [-1, 1]) for (const x of [-len / 2 + 1, len / 2 - 1]) { k.box(x, -1.2, d * 3.55, n ? 1.2 : 1.9, 1.25, 1.1, EG.stoneL); n ? needle(k, x, d * 3.55, 2.6, EG.stoneL, C.gold, 0.04) : miniSphinx(k, x, 0.04, d * 3.5, 0.66, '#c58a4a', x > 0 ? 1.57 : -1.57); } if (!n) for (const d of [-1, 1]) for (const x of [-3, 3]) k.lamp(x, d * 3.2, 2.2, 0.4); },
   centre(k) { k.box(0, 0.6, 0, 1.8, 0.5, 1.8, EG.stoneL); k.box(0, 1.1, 0, 1.1, 0.5, 1.1, EG.stoneD); k.box(0, 1.6, 0, 0.8, 5, 0.8, '#e8ae78', { taper: 0.62 }); for (let i = 0; i < 4; i++) for (const r of [0, 1.57, 3.14, 4.71]) k.at(0, 2 + i * 1.1, 0, r, () => k.box(0, 0, 0.4 - i * 0.034, 0.24, 0.7, 0.04, '#c98c58')); pyramid(k, 0, 6.6, 0, 0.5, 0.7, C.gold); },
   pavilion(k) { for (const a of [-1, 1]) for (const b of [-1, 1]) lotus(k, a * 0.95, 0.45, b * 0.95, 0.17, 1.9, EG.pale, EG.turq); k.box(0, 2.35, 0, 2.6, 0.24, 2.6, EG.stoneL); k.box(0, 2.59, 0, 2.9, 0.14, 2.9, EG.turq); pyramid(k, 0, 2.73, 0, 1.5, 0.8, C.gold); },
-  parkTree: (k, x, z, i, s) => i % 4 === 3 ? k.bush(x, z, s * 1.4, 0.02, '#e87f9c') : k.palm(x, z, s * 1.15),
-  tree(k, x, z, q, s) { if (q < 0.6) k.palm(x, z, s); else if (q < 0.74) k.tree(x, z, s * 0.9, 0.02, C.gold); else if (q < 0.86) k.bush(x, z, s, 0.02, '#8fae4a'); else if (q < 0.94) { k.wave(0, () => { k.cyl(x, 0, z, 0.2, 0.24, 1.5 * s, 7, '#5fa050'); k.cyl(x + 0.4, 0.7, z, 0.12, 0.14, 0.6, 6, '#5fa050'); k.box(x + 0.2, 0.65, z, 0.4, 0.2, 0.2, '#5fa050'); }); } else k.ball(x, 0.1, z, 0.6 * s, EG.rock, { detail: 0, sy: 0.7 }); },
+  parkTree: (k, x, z, i, s) => i % 4 === 3 ? k.bush(x, z, s * 1.1, 0.02, '#e87f9c') : i % 4 === 1 ? k.ball(x, 0.1, z, 0.55 * s, EG.rock, { detail: 0, sy: 0.65 }) : k.palm(x, z, s * 1.15),
+  tree(k, x, z, q, s) {
+    if (q < 0.2) k.palm(x, z, s);
+    else if (q < 0.3) { k.cyl(x, 0, z, 0.07, 0.11, 1.4 * s, 5, '#8a6a4a'); k.wave(0.03, () => { k.ball(x, 1.75 * s, z, 1.05 * s, '#8f9f55', { detail: 0, sy: 0.3 }); k.ball(x + 0.6 * s, 1.6 * s, z + 0.3, 0.6 * s, '#9dab60', { detail: 0, sy: 0.32 }); }); }
+    else if (q < 0.55) k.bush(x, z, s * 0.6, 0.02, '#a8a862');
+    else if (q < 0.72) { k.ball(x, 0.08, z, 0.5 * s, EG.rock, { detail: 0, sy: 0.6 }); k.ball(x + 0.5 * s, 0.05, z + 0.25, 0.28 * s, EG.rockD, { detail: 0, sy: 0.6 }); }
+    else if (q < 0.8) { k.cyl(x, 0, z, 0.2, 0.3, 0.5 * s, 8, '#c8764a'); k.cyl(x, 0.5 * s, z, 0.14, 0.2, 0.16, 8, '#d98d5a'); k.cyl(x + 0.55, 0, z + 0.1, 0.16, 0.24, 0.4 * s, 8, '#b8623c'); }
+  },
   boat(q, i) { const c = i ? '#2f8f9e' : '#fff8ea'; q.box(0, 0, 0, 1.5, 0.55, 4.2, c, { taper: 1.25 }); q.cyl(0, 0, 2.3, 0.94, 0.75, 0.6, 4, c); q.cyl(0, 0, -2.2, 0.9, 0.75, 0.55, 4, c); q.box(0, 0.5, 0, 1.4, 0.08, 3.8, EG.wood); q.cyl(0, 0.5, 0.9, 0.06, 0.09, 4, 6, EG.wood); q.beam([0, 1.4, 2.6], [0, 6.6, -0.8], 0.09, EG.wood); q.raw([0, 1.5, 2.5, 0, 6.5, -0.75, 0, 1.2, -2.3], i ? '#ffe2a6' : '#fffaf0', null, (x, y) => 0.02 + (6.5 - y) * 0.012); for (const z of [-1.4, -0.4]) { q.box(0.3 * (z < -1 ? 1 : -1), 0.6, z, 0.4, 0.5, 0.28, z < -1 ? '#fff' : EG.red); q.ball(0.3 * (z < -1 ? 1 : -1), 1.3, z, 0.2, '#b9805a'); } },
   land: {
     haze: '#f4e3c4', hill: 9, peak: 22, seed: 37, road: '#d9b67c', shore: '#c9ae6a', banks: ['#8cc04c', '#9fce5a'], woods: 0.01,

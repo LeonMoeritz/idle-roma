@@ -179,11 +179,16 @@ func _take(all: bool) -> void:
 		mats[m].set_shader_parameter("flood", m.get_shader_parameter("flood"))
 		mats[m].set_shader_parameter("reach", eye.far)
 	paint.set_shader_parameter("reach", eye.far)
+	var anew := false          # new buffers: the first picture in them can come out black, so it is taken a second time before anybody sees it
 	for v in pics:
 		if v == pics[2] and not all: continue
-		if v.size != _size(): v.size = _size()
+		if v.size != _size():
+			v.size = _size()
+			anew = true
 		var smooth := eye.get_viewport().msaa_3d if v != pics[2] else Viewport.MSAA_DISABLED   # distances cannot be blended
-		if v.msaa_3d != smooth: v.msaa_3d = smooth
+		if v.msaa_3d != smooth:
+			v.msaa_3d = smooth
+			anew = true
 		var c: Camera3D = v.get_child(0)
 		c.projection = eye.projection
 		c.near = eye.near
@@ -192,6 +197,7 @@ func _take(all: bool) -> void:
 		c.frustum_offset = eye.frustum_offset
 		c.global_transform = eye.global_transform
 		due.append(v)
+	if anew: due.append_array(due.duplicate())
 
 # ---- what sways ----
 ## Trees are not part of the city, but some of its pieces have grass, flags or water in them. A few of them in each frame.

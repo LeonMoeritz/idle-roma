@@ -136,8 +136,9 @@ function buildWorld(scene) {
     for (const d of [-1, 1]) { for (let i = 0; i < spans; i++) k.arch((i - (spans - 1) / 2) * sp, -2.3, d * 3.2, sp, 2, 0.5, sp * 0.68, 1.75, T.bank); if (T.rail) T.rail(k, d, open); else k.rail(-open / 2, d * 3.2, open / 2, d * 3.2, 0.06, 0.5, C.marble, { gap: 0.6 }); } T.bridge(k, n, open);
   }));
   /* city gates where visitors and traffic arrive, each turned to face its street */
+  const otherStreet = (e, x, z) => town.some((q) => q !== e && q.pts.some((s) => Math.hypot(s[0] - x, s[1] - z) < 4.6));      // where two streets leave through one gate, a tower would stand on the other
   for (const id in NODES) if (id.startsWith('gate')) {
-    const e = town.find((q) => q.a === id || q.b === id), p = e.a === id ? e.pts[0] : e.pts.at(-1); markDisc(p[0], p[1], 7.4); k.at(p[0], 0, p[1], Math.atan2(p[3], -p[2]), () => T.gate(k));
+    const e = town.find((q) => q.a === id || q.b === id), p = e.a === id ? e.pts[0] : e.pts.at(-1); markDisc(p[0], p[1], 7.4); if (Math.abs(p[0] - riverX(p[1])) * Math.cos(riverTilt(p[1])) > RIVER_HALF + 8.5 && ![-5.5, 5.5].some((d) => otherStreet(e, p[0] + p[2] * d, p[1] + p[3] * d))) k.at(p[0], 0, p[1], Math.atan2(p[3], -p[2]), () => T.gate(k)); /* none on a quay: half of it would stand in the river */
   }
   /* a round garden with a fountain in the middle of the roundabout */
   if (PIAZZA) k.at(PIAZZA.x, 0, PIAZZA.z, 0, () => {

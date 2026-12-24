@@ -127,9 +127,15 @@ const float CLOUD = 0.65;            // no cloud takes more of the sun, see clou
 float glow_now(float g, float night) { return g > 0.0 ? g * mix(1.0, g < 0.195 ? 0.3 : g < 0.3 ? 3.0 : 1.5, night) : g < -1.0005 ? (-g - 1.0) * night : 0.0; }
 uint pack(vec3 v) { uvec3 q = uvec3(clamp(v, vec3(0.0), vec3(1.0)) * 1023.0 + 0.5); return q.r | (q.g << 10u) | (q.b << 20u); }
 vec3 unpack(uint q) { return vec3(float(q & 1023u), float((q >> 10u) & 1023u), float((q >> 20u) & 1023u)) / 1023.0; }
+#endif
+#if !defined(DEPTH) && !defined(BACKDROP) && !defined(FX) && !defined(PERSON)
+#define FOOT
 // A wall is darker where it stands on the ground: the two belong together. tools/floor.py does the same to the ground
 float foot(vec3 wn) { return wn.y < 0.5 ? mix(0.72, 1.0, smoothstep(0.0, 0.8, abs(over_ground - 0.05))) : 1.0; }
 #endif
+
+// Is this grass? Flat ground of any green, and the slopes too, but not the firs: those are a deeper green. s = the colour of the model, up = how level it is
+bool turf(vec3 s, float up) { return s.g > s.r * 1.15 && s.g > s.b && (up > 0.85 || up > 0.6 && s.g < s.r * 1.64 && s.g > s.b * 1.5); }
 
 // The old streets of Bad Gastein: 1 = the carriageway, 2 = the pavement, known by their colours (GASTEIN_THEME in tools/web/js/gastein.js).
 // These are the values the finished models hold: each step of the export rounds down a little.
@@ -137,27 +143,99 @@ float cobbled(vec3 s0) {
 	return max(step(distance(s0, vec3(0.5627, 0.5451, 0.5059)), 0.003), 2.0 * step(distance(s0, vec3(0.8353, 0.8118, 0.7412)), 0.003));
 }
 // Rows of rounded stones, each a little different, with dark joints; from afar only their tones are left.
-vec3 cobbles(vec3 c, float kind) {
+vec3 cobbles(vec3 c, float kind, out float gap) {
 	vec2 p = at.xz + 0.16 * sin(at.zx * 1.1 + 0.5 * at.xz), size = kind > 1.5 ? vec2(0.82, 0.6) : vec2(0.56, 0.42), q = p / size;
 	float px = length(vec2(length(dFdx(at.xz)), length(dFdy(at.xz)))) / size.y;   // how much of a stone one pixel covers
 	float row = floor(q.y);
 	q.x += 0.5 * mod(row, 2.0) + 0.3 * sin(row * 5.3);
 	vec2 cell = floor(q), f = abs(fract(q) - 0.5);
 	float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-	float gap = smoothstep(0.36 - 0.5 * px, 0.47 + 0.5 * px, max(f.x + 0.04, f.y) + 0.35 * max(0.0, f.x + f.y - 0.72)), near = 1.0 - smoothstep(0.35, 0.9, px);
+	gap = smoothstep(0.36 - 0.5 * px, 0.47 + 0.5 * px, max(f.x + 0.04, f.y) + 0.35 * max(0.0, f.x + f.y - 0.72));
+	float near = 1.0 - smoothstep(0.35, 0.9, px);
 	float broad = 0.5 + 0.5 * sin(at.x * 0.31 + 1.7 * sin(at.z * 0.23)) * sin(at.z * 0.37 + at.x * 0.11);
 	vec3 stone = c * mix(vec3(0.90, 0.92, 0.96), vec3(1.10, 1.06, 0.98), broad) * (1.0 + (h - 0.5) * (kind > 1.5 ? 0.26 : 0.5) * (0.35 + 0.65 * near));
 	return stone * mix(0.9, 1.06 - (kind > 1.5 ? 0.34 : 0.5) * gap, near);
 }
 
+float dice(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+// A tuft: a fan of blades. x = is there one here, y = how far up the blade, 0 to 1. p in metres, one in a field of `size` metres, in `many` of them.
+// The camera always looks north-west (camera_rig.gd: az), so they stand upright on the screen
+vec2 tuft(vec2 p, float size, float many, float px) {
+	vec2 q = p / size; q.x += 0.5 * mod(floor(q.y), 2.0);
+	vec2 k = floor(q); float h = dice(k + 1.7);
+	if (h > many) return vec2(0.0);
+	float g = fract(h * 13.7), long_ = 0.3 + 0.2 * g;
+	vec2 o = (q - k - vec2(0.38 + 0.24 * g, 0.62 + 0.12 * fract(h * 31.0))) * size; o = vec2(o.x - o.y, -o.x - o.y) * 0.7071;
+	float l = length(o) / long_, a = atan(o.x, o.y) + 0.5 * o.x / long_, blade = abs(fract(a * 2.6 + 0.5 * step(0.5, g)) - 0.5) * 2.0;
+	return vec2(step(abs(a), 0.95) * (1.0 - smoothstep(1.0 - l - px * 2.0, 1.0 - l + px * 2.0, blade * 0.9 - 0.02)) * step(l, 1.0), l);
+}
+// Grass as rich as the paving beside it: facets like those of the water in a few greens, clover, tufts of blades and here and there flowers.
+// p = where on the ground in metres; m = the broad patch it lies in, -1 to 1. What gets smaller than a pixel fades into its mean.
+vec3 grass(vec3 c, vec2 p, float m) {
+	float px = max(length(vec2(length(dFdx(p)), length(dFdy(p)))), 0.0001);
+	vec2 q = (p + 0.35 * sin(p.yx * vec2(1.1, 0.8))) / 1.5, s = vec2(q.x - 0.5 * q.y, q.y), k = floor(s), f = s - k;
+	float near = clamp(0.6 / px - 0.6, 0.0, 1.0), fine = clamp(0.13 / px - 0.7, 0.0, 1.0), h = dice(k + 0.37 * step(1.0, f.x + f.y));
+	c *= mix(vec3(1.0), mix(vec3(0.80, 0.87, 0.86), vec3(1.18, 1.11, 1.0), h), near);
+	if (fine <= 0.0) return c;
+	// clover: darker, rounder spots in the lush patches
+	q = p / 0.9; k = floor(q); h = dice(k + 5.1);
+	vec2 o = q - k - 0.5 - 0.28 * (vec2(h, fract(h * 7.3)) - 0.5);
+	float r = length(o) * (1.0 + 0.07 * sin(atan(o.y, o.x) * 3.0 + h * 40.0));
+	c *= 1.0 - 0.17 * fine * step(0.62 + 0.3 * m, h) * (1.0 - smoothstep(0.27, 0.27 + px, r));
+	q = tuft(p, 0.62, 0.62, px);
+	c = mix(c, c * mix(vec3(0.62, 0.74, 0.66), fract(k.x * 0.37 + k.y * 0.61) < 0.5 ? vec3(1.42, 1.28, 1.05) : vec3(1.15, 1.17, 0.96), smoothstep(0.05, 0.75, q.y)), q.x * fine);
+	// flowers stand together, and not in every season
+	q = p / 0.34; k = floor(q); h = dice(k + 9.3);
+	float many = 0.07 + 0.2 * smoothstep(0.1, 0.8, sin(p.x * 0.41 + 1.3 * sin(p.y * 0.33)) * sin(p.y * 0.47 + 0.9));
+	if (h < many * (1.0 - g_season.x) * (1.0 - 0.8 * g_season.y) * (1.0 + 0.8 * g_season.z)) {
+		o = (q - k - 0.3 - 0.4 * vec2(fract(h * 91.0), fract(h * 57.0))) * 0.34; h = dice(floor(p / 2.6) + 3.0); r = length(o);
+		vec3 bloom = h < 0.45 ? vec3(0.92, 0.9, 0.82) : h < 0.8 ? vec3(0.95, 0.66, 0.06) : vec3(0.78, 0.32, 0.55);
+		c = mix(c, c * 0.72, fine * (1.0 - smoothstep(0.075, 0.075 + px, length(o - 0.022))));      // their own little shade
+		c = mix(c, r < 0.022 && h < 0.45 ? vec3(0.9, 0.6, 0.05) : bloom, fine * (1.0 - smoothstep(0.055, 0.055 + px, r)));
+	}
+	return c;
+}
+
 // Meadows are never one green: on flat grass, broad patches a little lighter or darker, a little yellower or lusher.
-vec3 meadow(vec3 c, vec3 s0, vec3 wn) {
-	float stones = cobbled(s0);
-	if (stones > 0.5 && wn.y > 0.7) return cobbles(c, stones);
-	if (wn.y > 0.85 && s0.g > s0.r * 1.15 && s0.g > s0.b) {
-		vec2 q = at.xz / 9.0;
-		float m = sin(q.x + 0.6 * sin(q.y * 0.7)) * sin(q.y * 0.83 + 0.5 * sin(q.x * 0.9 + 1.0));
-		c *= mix(vec3(1.0), m > 0.0 ? vec3(1.12, 1.08, 0.84) : vec3(0.88, 0.93, 0.92), abs(m));
+float patch_(vec2 p) { vec2 q = p / 9.0; return sin(q.x + 0.6 * sin(q.y * 0.7)) * sin(q.y * 0.83 + 0.5 * sin(q.x * 0.9 + 1.0)); }
+vec3 mown(vec3 c, float m) { return c * mix(vec3(1.0), m > 0.0 ? vec3(1.12, 1.08, 0.84) : vec3(0.88, 0.93, 0.92), abs(m)); }
+
+#ifdef PANES
+// Stones beside grass (tools/verge.py): spot.x = metres from there, spot.y = which green. The grass grows in between them, first in the joints, then over
+// them, and there is no line where one ends and the other begins. s0 becomes green where grass is, so that the seasons treat it as such.
+vec3 fringe(vec3 c, inout vec3 s0, float gap) {
+	const vec3 GREENS[6] = {vec3(0.498, 0.733, 0.314), vec3(0.525, 0.761, 0.341), vec3(0.498, 0.710, 0.282), vec3(0.486, 0.694, 0.322), vec3(0.525, 0.710, 0.282), vec3(0.804, 0.714, 0.463)};
+	vec2 p = at.xz; float px = max(length(vec2(length(dFdx(p)), length(dFdy(p)))), 0.0001), d = spot.x, m = patch_(p);
+	int hue = clamp(int(-spot.y * 50.0 + 0.5), 0, 5);
+	float n = 0.5 + 0.5 * sin(p.x * 3.1 + 1.9 * sin(p.y * 2.3)) * sin(p.y * 3.7 + 1.6 * sin(p.x * 1.9 + 0.7)), fine = clamp(0.13 / px - 0.7, 0.0, 1.0);
+	vec2 q = vec2(p.x - p.y, p.x + p.y) * 0.7071 / vec2(0.07, 0.2);
+	float creep = 0.13 + 0.36 * n + fine * 0.15 * (dice(floor(q)) - 0.5);                    // ragged like the tips of blades
+	float grown = 1.0 - smoothstep(-0.05 - 0.5 * px, 0.05 + 0.5 * px, d - creep);
+	grown = max(grown, 0.85 * gap * (1.0 - smoothstep(creep + 0.05, creep + 0.42, d)));      // in the joints it gets further
+	float bush = 0.0; vec2 t = vec2(0.0);
+	if (fine > 0.0 && hue < 5) { t = tuft(p + 0.17, 0.5, 0.75 * (1.0 - smoothstep(creep - 0.05, creep + 0.3, d)), px); bush = t.x * fine; }
+	s0 = grown + bush > 0.5 ? GREENS[hue] : s0;
+	vec3 g = pow((GREENS[hue] + 0.055) / 1.055, vec3(2.4));
+	c *= mix(vec3(1.0), hue < 5 ? vec3(0.80, 0.93, 0.68) : vec3(1.0, 0.95, 0.85), (0.35 + 0.5 * n) * (1.0 - smoothstep(creep, 0.95, d)));      // moss, or sand
+	vec3 lush = hue < 5 ? grass(mown(g, m), p, m) : g;
+	c = mix(c, lush, grown);
+	return mix(c, g * mix(vec3(0.6, 0.72, 0.62), vec3(1.25, 1.2, 0.98), smoothstep(0.05, 0.75, t.y)), bush);
+}
+#endif
+
+vec3 meadow(vec3 c, inout vec3 s0, vec3 wn) {
+	float stones = cobbled(s0), gap = 0.0;
+	if (stones > 0.5 && wn.y > 0.7) c = cobbles(c, stones, gap);
+#ifdef PANES
+	if (pane.z > 21.5 && pane.z < 22.5) return fringe(c, s0, gap);
+#endif
+	if (stones > 0.5) return c;
+	if (turf(s0, wn.y)) {
+		float m = patch_(at.xz);
+		c = mown(c, m);
+#if !defined(TREE) && !defined(PERSON) && !defined(GLIDE) && !defined(TINTED)
+		if (leafy < 0.5) c = grass(c, at.xz, m);
+#endif
 	}
 	return c;
 }
@@ -383,6 +461,7 @@ void vertex() {
 		lamp_on = step(fract(a * 7.31 + b * 3.17 + (b < 0.34 ? fract(when * 0.38197) : 0.0)), g_win * mix(0.68, 0.24, -UV.y));
 		lamp_hue = fract(a * 3.71 + b * 5.13);
 	}
+	vec3 rest = VERTEX;            // where a leaf is without wind: its shadow holds still, so that is where to look it up
 #ifndef WATER
 	if (UV.x > 0.0) {
 		float w = sin(g_time * 2.4 + VERTEX.x * 0.9 + VERTEX.y * 1.1 + VERTEX.z * 0.7) * UV.x;
@@ -540,8 +619,10 @@ void vertex() {
 	mat3 turned = turn;
 	at = here + vec3(0.0, abs(sin(g_time * 9.0 + own * 40.0)) * 0.018 * step(0.5, pace), 0.0) + turned * VERTEX * size;
 #endif
-#else
+#elif defined(DEPTH)
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#else
+	at = (MODEL_MATRIX * vec4(UV.x > 0.0 ? rest : VERTEX, 1.0)).xyz;
 #endif
 	// up the hills with it: people stand straight, cars lean with the road
 	over_ground = at.y - rise(at.xz);
@@ -552,7 +633,7 @@ void vertex() {
 #endif
 	at.y += hill.r;
 #elif !defined(WATER)
-#ifdef TINTED
+#if defined(TINTED) || defined(UPRIGHT)
 	vec3 hill = ground_at(over_ground < 0.35 ? at.xz : MODEL_MATRIX[3].xz);      // houses stand upright, only their feet follow the ground
 #else
 	vec3 hill = ground_at(at.xz);
@@ -590,9 +671,12 @@ void vertex() {
 #if !defined(GLIDE) && !defined(FX) && !defined(WATER)
 		if (over_ground < 0.35 && wn.y > 0.95) wn = normalize(vec3(-1.8 * hill.g, 1.0, -1.8 * hill.b));      // a little steeper than it is, so that the hills can be seen
 #endif
-		bool green = COLOR.g > COLOR.r * 1.15 && COLOR.g > COLOR.b, plain = COLOR.a < 0.25 && !(wn.y > 0.85 && green) && cobbled(COLOR.rgb) < 0.5;
+		bool green = COLOR.g > COLOR.r * 1.15 && COLOR.g > COLOR.b, plain = COLOR.a < 0.25 && !turf(COLOR.rgb, wn.y) && cobbled(COLOR.rgb) < 0.5;
 #ifdef TREE
 		plain = plain && !green;   // lighter towards the top
+#endif
+#ifdef PANES
+		plain = plain && pane.z < 0.5;   // what is painted differs from pixel to pixel: the ground, too (tools/floor.py)
 #endif
 #ifdef NIGHT
 		plain = false;
@@ -627,7 +711,7 @@ void vertex() {
 			l_plain = plain ? 1.0 : 0.0;
 			l_pane = UV.y < 0.0 && UV.y > -1.0005 ? (1.0 - g_night) * (1.0 - lamp_on) : 0.0;
 			l_map = (g_sun_map * vec4(at, 1.0)).xyz * vec3(g_shadow.x, g_shadow.x, 1.0) - vec3(0.0, 0.0, g_shadow.z + 2.0);
-			l_off = mat3(g_sun_map) * wn * (1.0 - max(0.0, facing)) * g_shadow.y * vec3(g_shadow.x, g_shadow.x, 1.0);
+			l_off = mat3(g_sun_map) * wn * sqrt(1.0 - facing * facing) * g_shadow.y * vec3(g_shadow.x, g_shadow.x, 1.0);
 #endif
 		}
 	}
@@ -658,9 +742,11 @@ vec3 sky_glass(vec3 c, float dark) {
 float depth_in(vec4 q) { return q.a < 0.5 ? 2.0 : q.r + q.g / 255.0; }
 
 // How much of the sun gets here past everything else: 0 = in the shadow. wn = which way the surface faces.
+// A pixel of the shadow picture is up to 1.42 pixels away from here, so on a slanting wall it is that much times the tangent nearer to the sun: a step
+// off the wall of 1.42 times the sine makes up for it at every angle.
 float sun_shadow(vec3 wn, float far) {
 	if (g_shadow.x == 0.0 || shade == 0.0 || far > g_shadow.w) return 1.0;
-	vec3 q = (g_sun_map * vec4(at + wn * (1.0 - max(0.0, dot(wn, g_sun))) * g_shadow.y, 1.0)).xyz;
+	vec3 q = (g_sun_map * vec4(at + wn * length(cross(wn, g_sun)) * g_shadow.y, 1.0)).xyz;
 	if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return 1.0;
 	float z = q.z - g_shadow.z;
 	if (SIMPLE) {   // one look instead of four
@@ -803,7 +889,7 @@ void fragment() {
 #ifdef PANES
 			if (pane.z > 0.5) c = painted(c, wn, CAMERA_POSITION_WORLD, px, glow * 4096.0, glass, lit);
 #endif
-			c = in_season(meadow(c, COLOR.rgb, wn), COLOR.rgb, wn);
+			vec3 s0 = COLOR.rgb; c = meadow(c, s0, wn); c = in_season(c, s0, wn);
 			if (glow < 0.0 && glow > -1.0005) c = sky_glass(c, (1.0 - lamp_on) * glass);
 			seen *= 2.0 * encode(c);
 		}
@@ -843,6 +929,9 @@ void fragment() {
 	NORMAL = n;
 #endif
 	vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
+#ifdef FOOT
+	if (over_ground < 0.35 && wn.y > 0.95) wn = normalize(vec3(1.8 * wn.x, wn.y, 1.8 * wn.z));      // hills a little steeper than they are, as above
+#endif
 	vec3 c = paint;
 	float gleam = 0.0;   // this face of the water throws the light right back
 #ifndef PERSON
@@ -873,15 +962,14 @@ void fragment() {
 #ifdef PANES
 		if (pane.z > 0.5) c = painted(c, wn, CAMERA_POSITION_WORLD, px, glow * 4096.0, glass, lit);
 #endif
-		c = in_season(meadow(c, COLOR.rgb, wn), COLOR.rgb, wn);
+		vec3 s0 = COLOR.rgb; c = meadow(c, s0, wn); c = in_season(c, s0, wn);
 	}
 #else
-	c = meadow(c, COLOR.rgb, wn);
+	vec3 s0 = COLOR.rgb; c = meadow(c, s0, wn);
 #endif
 	vec3 f = sky_light(wn);
 #ifdef HOLLOW
 	float shady = hollow(wn);
-	f *= pow(shady, 2.2);
 #endif
 	vec3 add = vec3(0.0);
 	if (glow > 0.0) f += glow * mix(1.0, glow < 0.195 ? 0.3 : glow < 0.3 ? 3.0 : 1.5, g_night);
@@ -899,27 +987,32 @@ void fragment() {
 	if (g_night > 0.0) {
 		vec3 lamp = texture(g_lamps, (at.xz - g_box.xy) * g_box.zw).rgb * (1.0 - smoothstep(2.6, 8.5, over_ground));
 		vec3 wash = flood.rgb * (0.22 + 0.9 * exp(-max(0.0, over_ground) / flood.w)) * (0.8 + 0.28 * dot(wn, vec3(-0.6, 0.0, 0.8)) - 0.4 * max(0.0, wn.y));
-#ifdef HOLLOW
-		lamp *= shady;
-#endif
 		f += (lamp * (0.8 + 0.2 * wn.y) * (1.0 + 0.2 * dot(wn.xz, BRIGHT)) + max(vec3(0.0), wash)) * g_night;
 		if (wet > 0.5) add += lamp * (0.7 * gleam + glitter(at.xz + 31.0, g_time * 1.3) * 0.4) * g_night;   // street lights twinkle on the water
 	}
 	float mist = haze_at(-VERTEX.z);
 #ifdef OPENGL
-	vec3 dim = encode(f), seen = encode(c) * dim;
+	// shade in the corners takes from the sky, not from the sun: the same sums as in "ready", or the city would change its look as soon as the camera rests
+	vec3 bare = encode(f), dim = bare;
+#ifdef HOLLOW
+	dim *= shady;
+#endif
+#ifdef FOOT
+	dim *= foot(wn);
+#endif
+	vec3 seen = encode(c) * dim;
 	if (add.r + add.g + add.b > 0.0) seen += encode(add);
 	if (mist > 0.0) seen = to_screen(mix(to_light(seen), haze, mist));
 	float facing = dot(wn, g_sun);
 #ifdef PLATE
 	if (stirs > 0.0) discard;
 	float share = facing > 0.0 && mist < 1.0 ? sun_shadow(wn, -VERTEX.z) : 0.0;
-	ALBEDO = plate(CAMERA_VISIBLE_LAYERS, -VERTEX.z, seen, share > 0.0 ? to_screen(c * (encode(f + facing * share * g_sun_color * 0.25) - dim) * (1.0 - mist)) : vec3(0.0));
+	ALBEDO = plate(CAMERA_VISIBLE_LAYERS, -VERTEX.z, seen, share > 0.0 ? to_screen(c * (encode(f + facing * share * g_sun_color * 0.25) - bare) * (1.0 - mist)) : vec3(0.0));
 #else
 	if (facing > 0.0 && mist < 1.0) {
 		float open = sun_shadow(wn, -VERTEX.z);
 		if (open > 0.0) {
-			vec3 sun = open * cloud_shade() * g_sun_color, more = c * (encode(f + facing * sun * 0.25) - dim);   // the sun arrives about four times stronger here (measured)
+			vec3 sun = open * cloud_shade() * g_sun_color, more = c * (encode(f + facing * sun * 0.25) - bare);   // the sun arrives about four times stronger here (measured)
 			// glitter on water, thickest where it mirrors the sun
 			if (wet > 0.5) more += (0.3 * gleam + glitter(at.xz, g_time) * 0.4) * PI * pow(max(0.0, dot(n, normalize((VIEW_MATRIX * vec4(g_sun, 0.0)).xyz + VIEW))), 6.0) * sun;
 			if (g_border == 0.0) seen = to_screen(to_light(seen) + more);   // the globe has no shadows, and Godot adds light without shadows up differently
@@ -929,6 +1022,9 @@ void fragment() {
 	ALBEDO = min(seen, vec3(1.0));
 #endif
 #else
+#ifdef HOLLOW
+	f *= pow(shady, 2.2);
+#endif
 	ALBEDO = c;
 	EMISSION = c * f + add;
 	FOG = vec4(g_haze, mist);

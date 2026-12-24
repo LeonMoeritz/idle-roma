@@ -41,6 +41,7 @@ var place := []              # from where the camera looked last time
 var age := 0.0
 var twins := {}              # what throws a shadow -> its double, seen by the sun only
 var flat := ShaderMaterial.new()
+var flat_house := ShaderMaterial.new()
 var flat_person := ShaderMaterial.new()
 var flat_car := ShaderMaterial.new()
 var flat_pet := ShaderMaterial.new()
@@ -57,6 +58,7 @@ func setup(light: DirectionalLight3D, camera: Camera3D) -> void:
 	sun.visible = false
 	eye.cull_mask &= ~(STILL | MOVES)
 	flat.shader = preload("res://shaders/depth.gdshader")
+	flat_house.shader = preload("res://shaders/depth_house.gdshader")
 	flat_person.shader = preload("res://shaders/depth_person.gdshader")
 	flat_pet.shader = preload("res://shaders/depth_pet.gdshader")
 	flat_car.shader = preload("res://shaders/depth_car.gdshader")
@@ -111,7 +113,7 @@ func _sort(n: Node) -> void:
 	t.extra_cull_margin = n.extra_cull_margin
 	t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var shader: Shader = n.material_override.shader if n.material_override is ShaderMaterial else null
-	t.material_override = flat_person if shader == People.SHADER else flat_car if shader == Traffic.SHADER else flat_pet if shader == Scenes.SHADER else flat
+	t.material_override = flat_person if shader == People.SHADER else flat_car if shader == Traffic.SHADER else flat_pet if shader == Scenes.SHADER else flat_house if shader == preload("res://shaders/tinted.gdshader") else flat
 	t.layers = MOVES if n.has_meta("moves") else STILL
 	twins[n] = t
 	n.tree_exiting.connect(func(): twins.erase(n))
@@ -158,7 +160,7 @@ func update(dt: float) -> void:
 		if step < 4: _quarter()
 		else: _finish()                                             # the last quarter was taken in the frame before
 	elif stale or age > EVERY or held.size.x > side * 1.7 or not held.encloses(_soon(want)): _begin(want, side)
-	RenderingServer.global_shader_parameter_set("g_shadow", Vector4(SIZE, held.size.x / SIZE * 1.2, 0.05 / (2 * _depth()), far))
+	RenderingServer.global_shader_parameter_set("g_shadow", Vector4(SIZE, held.size.x / SIZE * 1.5, 0.05 / (2 * _depth()), far))
 
 func _depth(side := held.size.x) -> float: return side * 1.5 + REACH
 
