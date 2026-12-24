@@ -56,6 +56,7 @@ class Tourist:
 	var hot := 0.0                  # how much of that was in the midday heat of Cairo
 	var lines := 0                  # how many lines they stood in
 	var full := 0                   # sights that had no room for them
+	var let_down := false           # one of them was the one on the poster, see Marketing
 	var sold := 0.0                 # how far their ticket is, 0 to 1
 	var fast := false               # goes in by the fast lane
 	func heat() -> float: return 1.0 + (hot / waits * CityService.guard("cairo") if waits > 0 else 0.0)      # waits in the heat count twice
@@ -331,7 +332,7 @@ func price(id: String, level := -1) -> float:
 func attraction(id: String) -> float:
 	var l := Economy.lv(id)
 	if l <= 0: return 0.0
-	return (1.0 + 0.8 * Economy.stage(id) + 0.65 * Economy.site_stars(id)) * (1.0 + 0.012 * mini(l, 120)) * CityRule.pull(id)
+	return (1.0 + 0.8 * Economy.stage(id) + 0.65 * Economy.site_stars(id)) * (1.0 + 0.012 * mini(l, 120)) * CityRule.pull(id) * Marketing.pull(id)
 
 # ---- simulation step ----
 func tick(dt: float) -> void:
@@ -751,14 +752,14 @@ func _pick(t: Tourist) -> String:
 				if sp.inside.size() + sp.booked + many > maxi(cap_of(id), many):
 					t.turned[id] = true
 					st.skipped[id] = int(st.skipped.get(id, 0)) + 1
-					t.full += 1
+					_no_room(t, id)
 					continue
 			else:
 				var wait := wait_of(id)
 				if sp.queue.size() + sp.booked + many > max_queue(id) or wait > t.patience:
 					t.turned[id] = true
 					st.skipped[id] = int(st.skipped.get(id, 0)) + 1
-					t.full += 1
+					_no_room(t, id)
 					continue
 			var way := way_time(t.here, "t:" + id)
 			var home := way_time("x:" + id, "g:" + way_out(t, "x:" + id)) - way_time(t.here, "g:" + way_out(t, t.here))      # so much further from home
@@ -831,7 +832,7 @@ func arrived(t: Tourist) -> void:
 		var st := stats()
 		if full:
 			st.skipped[id] = int(st.skipped.get(id, 0)) + 1
-			t.full += 1
+			_no_room(t, id)
 		t.turned[id] = true
 		_next(t)
 	elif _takes_fast(t, id):
@@ -848,6 +849,11 @@ func arrived(t: Tourist) -> void:
 		s.queue.append(t)
 		if people: people.line_up(t)
 	else: _enter(t, id)
+
+## This sight is too full for them.
+func _no_room(t: Tourist, id: String) -> void:
+	t.full += 1
+	if id == Marketing.poster(): t.let_down = true
 
 ## Does this one walk past the line, and is there room? Groups stay together in the line.
 func _takes_fast(t: Tourist, id: String) -> bool:
@@ -949,7 +955,7 @@ func _run(id: String, dt: float) -> void:
 		if i > 0 and t.sold == 0 and t.waited > t.patience * 1.7 and not t.group:
 			s.queue.remove_at(i)
 			t.turned[id] = true
-			t.full += 1
+			_no_room(t, id)
 			var st := stats()
 			st.gave_up[id] = int(st.gave_up.get(id, 0)) + 1
 			_next(t)

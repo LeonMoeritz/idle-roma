@@ -238,11 +238,12 @@ func travel(c: String) -> void:
 ## Time away from a city, or with the app closed, pays out at a reduced rate.
 func _welcome_back(travelling: bool) -> void:
 	var gap := maxf(0, now() - float(s.last))
+	var worth := Gems.worth(gap) + Marketing.extra(city)
 	s.last = now()
 	if not travelling: w.day = fmod(w.day + gap, data.day.seconds); w.year = fmod(year + gap / data.day.seconds, 4.0)
 	if gap < (1.0 if travelling else float(data.offline.min)) or not w.seen: return
 	if not travelling: w.festa = maxf(0, w.festa - gap)   # the party clock already ran in the other city
-	var c: float = Economy.income_in(city) * Economy.efficiency() * Gems.worth(gap)
+	var c: float = Economy.income_in(city) * Economy.efficiency() * worth
 	if c > 0:
 		Economy.earn(c)
 		away = c

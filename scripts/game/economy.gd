@@ -102,7 +102,7 @@ static func efficiency(c := Game.city) -> float:
 
 static func waiting_in(c: String) -> float:
 	if not Game.w.cities.has(c) or c == Game.city: return 0
-	return income_in(c) * efficiency(c) * Gems.worth(Game.now() - float(Game.w.cities[c].last))
+	return income_in(c) * efficiency(c) * (Gems.worth(Game.now() - float(Game.w.cities[c].last)) + Marketing.extra(c))
 
 # ---- money ----
 static func spend(c: float) -> bool:
