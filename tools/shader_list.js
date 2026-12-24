@@ -41,7 +41,7 @@ async function look(browser, url, card, fine) {
 	await page.goto(url);
 	for (;;) {
 		await new Promise((r) => setTimeout(r, 1000));
-		const [still, up] = await page.evaluate(() => [performance.now() - window.shaderList.last, document.getElementById('load').classList.contains('gone')]);
+		const [still, up] = await page.evaluate(() => { const l = document.getElementById('load'); return [performance.now() - window.shaderList.last, !l || l.classList.contains('gone')]; });
 		if (up && still > QUIET) { console.log(`up after ${Math.round((Date.now() - start) / 1000)} s`); break; }
 		if (Date.now() - start > LONGEST) { if (!up) throw new Error('the game does not start'); break; }
 	}
