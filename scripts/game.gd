@@ -19,7 +19,7 @@ signal entered(city: String)
 signal tossed(id: String, coins: float)   # a visitor threw a coin into a fountain
 signal rose_sold
 signal collected(id: String, coins: float)
-signal hearts_left(n: int)          # somebody went home happy
+signal hearts_left(t, n: int)       # this Tourism.Tourist sets off home happy
 signal policy_changed(id: String)
 signal service_built               # the city service has opened or got better, see game/city_service.gd
 signal service_called              # something has happened, or it is over
