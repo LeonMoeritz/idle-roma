@@ -126,6 +126,7 @@ def infill(city, data, all_, tris):
     small = lambda h, k: (h[0] * np.array([k, k, k] + [1] * 6, np.float32), h[1] * k, h[2] * k, h[3] * k); fine = [h for h in all_ if h[1] <= 8.3 and h[2] <= 7.4 and h[3] < 8 and h[1] / h[2] > 0.7]
     roads = np.array(roads); kinds = fine + [small(h, k) for k in (0.82, 0.72) for h in fine if h[3] < 6.2]; made = []; near_ = lambda x, z: np.hypot(roads[:, 0] - x, roads[:, 1] - z)
     spots = [(x, z) for x in np.arange(-74, 73, 0.5) for z in np.arange(-60, 69, 1.0)]; gone = []; far_ = {p: min(near_(*p).min() - 7, abs(p[0] - x) - 14) for p in spots}; spots.sort(key=lambda p: far_[p] + R.random() * 5); used = {}; last = None
+    north, south = data['transit'][0]['line']['portals']; inside = []      # behind the mouths of the railway tunnel is the mountain: a house there looks out of the rock with its roof only
     for px_, pz in spots:
         if len(made) >= MORE[city]: break
         cafe = len(made) % 4 == 1; order = sorted(range(len(kinds)), key=lambda i: used.get(i, 0) * 3 + (i == last) * 5 + (i >= len(fine)) * 2 + R.random() * 3)[:14]; e = near_(px_, pz); to = roads[e.argmin()]
@@ -141,8 +142,10 @@ def infill(city, data, all_, tris):
                 x_, z_ = np.meshgrid(np.linspace(q[2][0], q[3][0], 5) - px_, np.linspace(q[2][1], q[3][1], 5) - pz)
                 if ((abs(x_ * c - z_ * s) < w / 2 + .5) & (abs(x_ * s + z_ * c) < d / 2 + .5)).any(): gone.append(q); soft = [o for o in soft if o is not q]
             if cafe: tris.append(place(terrace(w - 0.6, 3.2, R.choice(('#e2475c', '#2f9e8f', '#f0a52e'))), plot, 0, d / 2 - 3.3))
+            if abs(px_ - x) < 22 and not north - 2 < pz < south + 2: inside.append(plot); del tris[-2 if cafe else -1:]      # chosen, but not built: so all the others stay where they are
             q = Image.fromarray(busy); ImageDraw.Draw(q).polygon([px(px_ + a * c + b * s, pz - a * s + b * c) for a, b in ((-w / 2 - 1, -d / 2 - .8), (w / 2 + 1, -d / 2 - .8), (w / 2 + 1, d / 2 + .8), (-w / 2 - 1, d / 2 + .8))], fill=1); busy = np.array(q)
             break
+    made = [p for p in made if p not in inside]
     for f in glob.glob(f'tools/raw/{city}/static*.bin'): np.array([i for q in gone if q[0] == f for i in q[1]], np.int32).tofile(f[:-4] + '.gone')
     print(city, len(gone), 'small things make room; more houses', len(made), [(p['x'], p['z'], p['more']) for p in made]); data['plots'] += made
     for q in data['trees']:                             # their trees make room
