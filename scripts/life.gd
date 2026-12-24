@@ -41,6 +41,7 @@ class Seat:
 	var ry := 0.0
 	var door := Vector2.ZERO           # where they leave the pavement
 	var way := PackedVector4Array()    # from there to the seat
+	var y := 0.12                      # how high the ground is there
 	var who: People.Person
 
 class Cart:
@@ -57,6 +58,7 @@ class Rest:
 	var cart: Cart
 	var back := ""                     # the state they go on with
 	var from := Vector2.ZERO           # where they left their way
+	var y := 0.12                      # and how high the ground is there
 	var door := Vector2.ZERO           # where they went first: the place on the pavement in front of a seat, the end of a line
 	var path := PackedVector4Array()   # and what is left of it
 	var sway := 0
@@ -120,9 +122,10 @@ static func is_open(kind: int) -> bool:
 # ---- there and back ----
 ## Whoever walks through the streets and has not had a break for a while: is there something here? True if they go there.
 func tempt(p: People.Person, dt: float) -> bool:
-	p.fresh -= dt
+	p.fresh -= dt * (Daily.share(Daily.TIRED) if p.trip else 1.0)
 	if p.fresh > 0 or p.on or p.into or p.asks or p.end or p.grow < 1 or p.hidden or p.leg <= p.porch or p.leg >= p.path.size() - 1 or p.pos.y > 0.2: return false
 	p.fresh = 0.3
+	if p.trip and p.state == "leave" and Game.tourism.time_left(p.trip) < 0: return false      # it is late, and they want to get home
 	var all = near.get(Vector2i(floori(p.pos.x / 3), floori(p.pos.z / 3)))
 	if all == null: return false
 	if p.band and p.band.people.size() > 1: return _together(p, all)
@@ -153,6 +156,7 @@ func _set_off(p: People.Person, to_: RefCounted, time: float, road := PackedVect
 	var r := Rest.new()
 	r.back = p.state
 	r.from = Vector2(p.pos.x, p.pos.z)
+	r.y = maxf(0.12, p.pos.y) if r.back != "park" else p.pos.y
 	r.path = p.path.slice(p.leg)
 	r.sway = p.sway - p.leg if p.sway < People.STRAIGHT else People.STRAIGHT
 	r.seat = to_ as Seat
@@ -166,7 +170,7 @@ func _set_off(p: People.Person, to_: RefCounted, time: float, road := PackedVect
 	else: r.cart.who.append(p)
 	r.road = road
 	r.door = to
-	people.go(p, road.duplicate() if road else PackedVector4Array([Vector4(to.x, 0.12, to.y, 0)]))
+	people.go(p, road.duplicate() if road else PackedVector4Array([Vector4(to.x, r.seat.y if r.seat else 0.12, to.y, 0)]))
 
 ## Those who belong together only stop where there is room for all of them: at one table, on one bench, in one line, or
 ## one of them takes a photo of the others.
@@ -343,9 +347,9 @@ func _rise(p: People.Person) -> void:
 	var r := p.rest
 	r.stage = 2
 	p.looks.r = 0
-	p.pos.y = 0.12
+	p.pos.y = r.seat.y
 	var pts := people.reversed(r.seat.way)
-	pts.append(Vector4(r.seat.door.x, 0.12, r.seat.door.y, 0))
+	pts.append(Vector4(r.seat.door.x, r.seat.y, r.seat.door.y, 0))
 	people.go(p, pts)
 
 ## Everybody in line at a cart moves up; the first one is served.
@@ -402,8 +406,8 @@ func _go_on(p: People.Person) -> void:
 			r.path = r.path.slice(k)
 			if r.sway < People.STRAIGHT: r.sway = maxi(r.sway - k, 0)
 		else:
-			if not _free(at, r.from) and not r.road: pts.append(Vector4(r.door.x, 0.12, r.door.y, 0))
-			pts.append(Vector4(r.from.x, 0.12, r.from.y, 0))
+			if not _free(at, r.from) and not r.road: pts.append(Vector4(r.door.x, r.seat.y if r.seat else 0.12, r.door.y, 0))
+			pts.append(Vector4(r.from.x, r.y, r.from.y, 0))
 	var more := pts.size()
 	pts.append_array(r.path)
 	people.go(p, pts)

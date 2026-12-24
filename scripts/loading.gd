@@ -18,7 +18,7 @@ const DOWNLOAD := 0.7          # so much of the bar the web page has filled alre
 const TIPS := ["Every star a sight earns brings more tourists to town.", "Tap a tourist to hear where they are going.",
 	"Hire guides: their tours run twice as fast.", "Longer waiting lines sell tickets faster.",
 	"Look for a golden shimmer: a famous guest leaves a big tip.", "Your sights keep earning while you are away.",
-	"Some sights close at night. The busiest hours are in the afternoon.", "Stars in one city raise the income in all the others."]
+	"Some sights close at night. The busiest hours are in the afternoon.", "Tourists come in the morning and go home in the evening. Only hotel guests stay overnight.", "Stars in one city raise the income in all the others."]
 static var page := true        # the web page still shows its own loading screen
 static var first := true       # nothing has been loaded yet since the game was opened
 
