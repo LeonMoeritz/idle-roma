@@ -55,7 +55,13 @@ static func paragraph(t: String, size := 13, color := SOFT, font: Font = null) -
 static func named(title: String) -> Label: return paragraph(title, 17, INK, HEAD)
 
 static func icon(n: String, size := 24) -> TextureRect:
-	return picture("res://icons/%s.svg" % n, Vector2(size, size))
+	return picture(icon_file(n), Vector2(size, size))
+
+## Every city has its own bank note, for its money is only good there: "cash" is that of the city on screen, or of the one named.
+## icons/cash.svg is Rome's, and that of a city without one.
+static func icon_file(n: String, city := Game.city) -> String:
+	var own := "res://icons/cash_%s.svg" % city
+	return own if n == "cash" and ResourceLoader.exists(own) else "res://icons/%s.svg" % n
 
 static func picture(path: String, size: Vector2) -> TextureRect:
 	var t := TextureRect.new()
