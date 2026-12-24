@@ -20,7 +20,7 @@ func build() -> Control:
 				rows.add_child(_service_card())
 			var done := Economy.has_project(p.id)
 			var right: Control = label(Game.t("Built"), 16, Color("#35a05a"), HEAD) if done else price_button("pc_" + p.id, p.cost, func(): Economy.build(p.id))
-			rows.add_child(item(p.icon, Texts.project_name(p), paragraph(Texts.project_text(p) + " " + Texts.project_use(p)), right))
+			rows.add_child(item(p.icon, Texts.project_name(p), paragraph(Texts.project_use(p)), right))
 		return rows
 	if ui.tab == "transit":
 		for t in Economy.transit_list():
@@ -85,10 +85,8 @@ func _bus_card() -> Control:
 	var p := Economy.project("bus")
 	var l := Economy.bus_level()
 	var full := l >= Economy.TRANSIT_MAX
-	var txt := Texts.project_text(p)
-	if not l: txt += " " + Texts.project_use(p)
-	else: txt += " " + Game.t("Each bus has %d seats.") % Economy.bus_seats() + " " + Game.t("Now room for %d more tourists in town.") % (Tourism.BUS_ROOM + (l - 1) * Tourism.HUB_ROOM)
-	if not full: txt += "\n" + (Game.t("Next star: %d seats per bus and room for %d more tourists.") if l else Game.t("Opening: %d seats per bus and room for %d more tourists.")) % [Economy.bus_seats(l + 1), Tourism.HUB_ROOM if l else Tourism.BUS_ROOM]
+	var txt := Texts.project_use(p) if not l else Game.t("%d seats per bus.") % Economy.bus_seats() + " " + Game.t("Room for +%d tourists.") % (Tourism.BUS_ROOM + (l - 1) * Tourism.HUB_ROOM)
+	if not full: txt += "\n" + (Game.t("Next star: %d seats, +%d tourists.") if l else Game.t("Opening: %d seats, +%d tourists.")) % [Economy.bus_seats(l + 1), Tourism.HUB_ROOM if l else Tourism.BUS_ROOM]
 	var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), HEAD) if full else price_button("bus_c", Economy.bus_cost(), Economy.improve_bus)
 	return item(p.icon, Texts.project_name(p), column(3, [_stars(l), paragraph(txt)] if l else [paragraph(txt)]), right)
 
@@ -97,18 +95,18 @@ func _hub_card(t: Dictionary) -> Control:
 	var l := Economy.transit_level(t.id)
 	var full := l >= Economy.TRANSIT_MAX
 	var gain := Tourism.HUB_ROOM
-	var txt := ""
+	var room := Game.t("Room for +%d tourists.")
+	var lines: Array[String] = []      # what it does now, what the next star adds
 	if t.kind == "falls":
-		txt = Texts.transit_text(t)
-		if l > 1: txt += " " + (Game.t("Now room for %d more tourists in town.") % ((l - 1) * gain))
-		if not full: txt += "\n" + (Game.t("Next star: room for %d more tourists.") % gain)
+		if l > 1: lines.append(room % ((l - 1) * gain))
+		if not full: lines.append(Game.t("Next star: +%d tourists.") % gain)
 	elif t.kind == "parking":
-		txt = Game.t("Cars bring the first tourists. Holds %d cars.") % Game.tourism.garage_slots(l)
-		if l > 1: txt += " " + (Game.t("Now room for %d more tourists in town.") % ((l - 1) * gain))
-		if not full: txt += "\n" + (Game.t("Next star: %d cars and room for %d more tourists.") % [Game.tourism.garage_slots(l + 1), gain])
+		lines.append(Game.t("Holds %d cars.") % Game.tourism.garage_slots(l) + (" " + room % ((l - 1) * gain) if l > 1 else ""))
+		if not full: lines.append(Game.t("Next star: %d cars, +%d tourists.") % [Game.tourism.garage_slots(l + 1), gain])
 	else:
-		txt = Game.t("Room for %d more tourists in town, and a stream of them.") % (l * gain) if l else Texts.transit_text(t)
-		if not full: txt += "\n" + (Game.t("Next star: room for %d more, a bigger stream.") if l else Game.t("Opening: room for %d more tourists, and a stream of them.")) % gain
+		if l: lines.append(Game.t("More arrivals, room for +%d tourists.") % (l * gain))
+		if not full: lines.append((Game.t("Next star: +%d tourists.") if l else Game.t("Opening: more arrivals, +%d tourists.")) % gain)
+	var txt := "\n".join(lines)
 	var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), HEAD) if full else price_button("tc_" + t.id, Economy.transit_cost(t.id), func(): Economy.build_transit(t.id))
 	var body := column(3, [_stars(l), paragraph(txt)] if l else [paragraph(txt)])
 	return item(t.kind, Texts.transit_name(t), body, right)

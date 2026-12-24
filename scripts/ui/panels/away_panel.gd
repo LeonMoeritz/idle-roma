@@ -4,7 +4,7 @@ extends UiPanel
 func title() -> String: return Game.t("Welcome back")
 
 func build() -> Control:
-	var t := label(Game.t("The ticket booths kept working at a much slower pace while you were away."), 16)
+	var t := label(Game.t("Earned while you were away, at a slower pace."), 16)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var c := cash(w, "earned", 30, Color("#7d2f86"))
 	w.earned.text = "+" + Texts.fmt(Game.away)

@@ -4,11 +4,11 @@ class_name CityRule extends Object
 ## Kyoto: it should be quiet. Bad Gastein: every season has its favourite sight.
 
 const TEXTS := {
-	"rome": ["temple", "Street life", "Whoever stops at the Trevi Fountain or the Spanish Steps goes home happier."],
-	"paris": ["moon", "City of Light", "From 18:00 on guests spend 35% more, before noon 15% less."],
-	"cairo": ["sun", "Midday heat", "From 11:00 to 16:00 waiting in line is twice as bad. Shade helps."],
-	"kyoto": ["spring", "Quiet, please", "Guests are happiest while the town is at most 60% full. A crowded town spoils the mood."],
-	"gastein": ["winter", "Four seasons", "Every season has a favourite sight. It draws more guests, and they pay 50% more there."],
+	"rome": ["temple", "Street life", "The Trevi Fountain and the Spanish Steps make guests happier."],
+	"paris": ["moon", "City of Light", "Guests spend 35% more from 18:00, 15% less before noon."],
+	"cairo": ["sun", "Midday heat", "11:00 to 16:00: waiting is twice as bad."],
+	"kyoto": ["spring", "Quiet, please", "Guests are happiest while the town is at most 60% full."],
+	"gastein": ["winter", "Four seasons", "Each season's favourite sight draws more guests, who pay 50% more."],
 }
 const SQUARES := ["trevi", "steps"]
 const STREET := 0.06         # what a square adds to a rating

@@ -21,8 +21,8 @@ func build() -> Control:
 	kids.append(item(q.icon, Game.t("Station"), body, right))
 	if l < CityService.MAX:
 		var gain := CityService.guard_text(l + 1)
-		if CityService.calls(): gain += "\n" + Game.t("When the crew helps: %d hearts, or %d s of double takings.") % [CityService.REWARD[l], roundi(CityService.RUSH[l])]
-		if CityService.calls() and l == CityService.MAX - 1: gain += "\n" + Game.t("The crew also sets off by itself if you do not choose.")
+		if CityService.calls(): gain += "\n" + Game.t("Per call: %d hearts, or %d s of double income.") % [CityService.REWARD[l], roundi(CityService.RUSH[l])]
+		if CityService.calls() and l == CityService.MAX - 1: gain += "\n" + Game.t("The crew also sets off by itself.")
 		kids.append(item("up", Game.t("Next level") if l else Game.t("With a station"), paragraph(gain), Control.new()))
 	if l and CityService.calls(): kids.append(paragraph(Game.t("Helped so far: %d") % int(Game.s.get("helped", 0)), 14))
 	return column(8, kids)
@@ -30,11 +30,11 @@ func build() -> Control:
 ## What has happened, and the two ways to deal with it.
 func _now(q: Dictionary) -> Control:
 	var c := CityService.job
-	if c.is_empty(): return panel(SAND, 14, 12, 9, [paragraph(Game.t("All is quiet. When something happens, you hear from us."), 14)])
+	if c.is_empty(): return panel(SAND, 14, 12, 9, [paragraph(Game.t("All is quiet."), 14)])
 	var rows := [label(Game.t("We are needed!") if c.state == "open" else Game.t("The crew is on its way."), 19, INK, HEAD), paragraph(Game.t(q["call"]) % Texts.site_name(c.site), 15, INK)]
 	if c.state == "open":
 		rows.append(_way("heart", q.hearts, Game.t("+%d hearts") % CityService.reward(), "hearts"))
-		rows.append(_way("cash", q.rush, Game.t("Guests there pay double for %d s") % roundi(CityService.rush_time()), "rush"))
+		rows.append(_way("cash", q.rush, Game.t("Double pay there for %d s") % roundi(CityService.rush_time()), "rush"))
 	return panel(Color("#ffe3b0"), 14, 12, 9, [column(7, rows)])
 
 func _way(pic: String, name: String, gain: String, what: String) -> Control:
