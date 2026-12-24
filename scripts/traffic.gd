@@ -1708,7 +1708,7 @@ func update(t: float, dt: float, night: float) -> void:
 		if c.racers:
 			c.racers.ride(t)
 			continue
-		c.mesh.transform = Relief.lift(Glide.pose(c.msg, t))
+		c.mesh.transform = Relief.ride(Glide.pose(c.msg, t), maxf(0.35, c.size * 0.65))
 		for i in c.lamp.size(): c.lamp[i].visible = c.side == i + 1 and fmod(t * 1.5 + c.own, 1.0) < 0.5
 		if c.v > 0.5: c.mesh.position.y += absf(sin(t * 9 + c.own * 40)) * 0.018
 

@@ -6,4 +6,5 @@ render_mode cull_disabled, ambient_light_disabled, specular_disabled, skip_verte
 #endif
 #define TINTED
 #define GLIDE
+#define WHEELS
 #include "res://shaders/lowpoly.gdshaderinc"

@@ -416,7 +416,7 @@ func _place(g: Guest, w: Track, out := true) -> void:
 	var t := Transform3D(Basis.looking_at(-f).scaled(Vector3.ONE * Glide.SCALE), p)
 	var at := inv * p
 	if house and absf(at.x) < q.w / 2 and absf(at.z) < q.top: t.origin.y += floor_y      # the decks are level, whatever the hill does
-	else: t = Relief.lift(t)
+	else: t = Relief.ride(t)
 	g.node.transform = t
 	g.c.pos = Vector2(p.x, p.z) if not house or p.y < 0.5 and at.z > 1.8 else Vector2.INF      # nobody on the ground minds a car on a deck, nor one at the back of the hall
 	if out or g.s >= REACH: g.c.ry = atan2(f.x, f.z)
