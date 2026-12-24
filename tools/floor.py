@@ -61,7 +61,7 @@ def main(city):
     ways = gaussian_filter(np.minimum(ways, 12) / 12, 0.35 / PX); worn = np.minimum(1, ways * 3); shade += 0.07 * worn * ~tar
     moss = np.clip(0.9 * near(M['built'], 0.5) * ~M['built'] + 0.7 * feet + 0.5 * near(M['lawn'], 0.5) + 0.35 * M['court'], 0, 1) * np.clip(0.35 + 0.9 * noise(R, h, w, 9) + 0.5 * noise(R, h, w, 3.5), 0, 1) * (1 - worn) * ~tar * ~M['river']
     # ---- on the water: the shade of its walls (the dark under the bridges: scripts/river.gd) ----
-    land = ~M['river']; water = np.where(M['decks'], shade, 1 - 0.32 * near(land, 0.8)); shade = np.where(M['river'], water, shade); moss[M['river']] = 0
+    land = ~M['river']; water = np.where(M['decks'], shade, 1 - (0.05 if 'brook' in G else 0.32) * near(land, 0.8))      # Bad Gastein has no walls there but banks; shade = np.where(M['river'], water, shade); moss[M['river']] = 0
     edge = np.minimum.reduce(np.meshgrid(np.minimum(np.arange(w), w - 1 - np.arange(w)), np.minimum(np.arange(h), h - 1 - np.arange(h)))) * PX; k = np.clip(edge / 3 - 0.2, 0, 1); shade = 1 + (shade - 1) * k
     im = np.zeros((h, w, 3), np.uint8); im[:, :, 0] = np.clip(shade * 204, 40, 255); im[:, :, 1] = np.clip(moss * k * 255, 0, 255); im[:, :, 2] = im[:, :, 0]; out = io.BytesIO(); Image.fromarray(im).save(out, 'WEBP', quality=82, method=6)
     with open(f'{ROOT}/data/{city}_floor.bin', 'wb') as f: f.write(struct.pack('<4f', x0, z0, w * PX, h * PX)); f.write(out.getvalue())

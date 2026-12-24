@@ -11,6 +11,19 @@ const GA = {
 const clamp01 = (v) => Math.max(0, Math.min(1, v)), mix = (a, b, t) => a + (b - a) * t;
 /* Things that travel along a line inside a sight: skiers, chairs, falling water, steam. mode: ski, chair, fall or puff.
    The game moves them, portraits show them standing along the way. */
+/* Water for shaders/cascade.gdshader. rows: across the current, from the top down. A corner holds how far it has come (or, in foam, 0 where the water lands to 1 where the foam ends) and where it is
+   between the two edges (-1 to 1); the colour holds how wide the ribbon is, a number of its own, and whether it is foam. */
+function ribbon(out, rows, wide, own, foam = false) {
+  const n = rows.length - 1, m = rows[0].length - 1, far = [0]; for (let i = 1; i <= n; i++) { const [a, b] = [rows[i - 1], rows[i]].map((r) => r[m >> 1]); far.push(far[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])); }
+  const hex = (v) => Math.round(v).toString(16).padStart(2, '0'), color = '#' + hex(wide * 20) + hex(own * 20) + (foam ? 'ff' : '00');
+  out.move.push({ mode: 'water', n: 1, sec: 1, off: 0, pts: [[0, 0, 0], [0, 0, 0]], fn: (q) => {
+    q.ao = false; q.jitter = 0; const of = new Map(); rows.forEach((r, i) => r.forEach((p, j) => of.set(p.map((v) => v.toFixed(4)).join(), [foam ? i / n : far[i], j / m * 2 - 1])));
+    const tell = (x, y, z) => { const [a, b] = of.get([x, y, z].map((v) => v.toFixed(4)).join()); q.glow = b; return a; };
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) q.quad(rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1], color, tell);
+  } });
+}
+/* fine spray that rises from there and thins out: shaders/spray.gdshader */
+function spray(out, pts, n, sec, size) { out.move.push({ mode: 'spray', n, sec, off: 0, pts, fn: (q) => { q.ao = false; q.quad([-size, -size, 0], [size, -size, 0], [size, size, 0], [-size, size, 0], '#ffffff'); } }); }
 function mover(k, out, o, fn) {
   if (out.move) { out.move.push(Object.assign({ fn }, o)); return; } if (o.mode === 'puff') return;
   const cum = [0]; for (let i = 1; i < o.pts.length; i++) cum.push(cum[i - 1] + Math.hypot(...[0, 1, 2].map((q) => o.pts[i][q] - o.pts[i - 1][q])));
@@ -188,19 +201,27 @@ function buildFalls(k, look, out = {}) {
   const P = (i, j, up) => { const z = zs[i], u = j / nu * 2 - 1, r = Math.sin(i * 12.9 + j * 78.2) * 43758.5, q = (r - Math.floor(r) - 0.5) * (i && i < 21 ? 1 : 0); return [fallX(z) + (u + q * 0.05) * fallHalf(s, z), fallBed(s, u, z) + up + (up ? 0 : q * 0.08), z + (up ? 0.26 : 0)]; }, ao = k.ao;
   for (let i = 0; i < 21; i++) for (let j = 0; j < nu; j += 2) k.quad(P(i + 1, j, 0), P(i, j, 0), P(i, j + 2, 0), P(i + 1, j + 2, 0), wetRock[(i * 3 + j) % 4]);
   k.ao = false; k.glow = s >= 4 ? 0.2 : 0.12;
-  for (let i = 0; i < 21; i++) for (let j = 0; j < nu; j++) {
-    const u = (j + 0.5) / nu * 2 - 1, z = (zs[i] + zs[i + 1]) / 2; if (!fallWet(s, u, z)) continue;
-    const steep = (fallBed(s, u, zs[i + 1]) - fallBed(s, u, zs[i])) / (zs[i] - zs[i + 1]) > 1; k.quad(P(i + 1, j, 0.26), P(i, j, 0.26), P(i, j + 1, 0.26), P(i + 1, j + 1, 0.26), steep ? ((j * 7 + (i >> 2)) % 3 ? '#ffffff' : GA.fall) : (j + i) % 3 ? '#eaf8fe' : '#c4ecf9');      // still: ripples would tear the steps apart
+  if (!out.move) for (let i = 0; i < 21; i++) for (let j = 0; j < nu; j++) {      // on its own, without the game: still strands
+    const u = (j + 0.5) / nu * 2 - 1, z = (zs[i] + zs[i + 1]) / 2; if (fallWet(s, u, z)) k.quad(P(i + 1, j, 0.26), P(i, j, 0.26), P(i, j + 1, 0.26), P(i + 1, j + 1, 0.26), (j + i) % 3 ? '#eaf8fe' : '#c4ecf9');
   }
   k.glow = 0; k.ao = ao;
-  for (let i = 0; i < 13; i++) { const u = i / 6 - 1; if (Math.abs(u - 0.62) > 0.1) k.ball(fallX(FALL_END) + u * w, FALL_BASE + 0.22, FALL_END + 0.1 + (i % 2) * 0.28, 0.32 + (i % 3) * 0.1, '#ffffff', { detail: 0, sy: 0.6 }); }
-  /* foam that rides the water all the way down, and on through the town */
+  /* The water: ribbons that shaders/cascade.gdshader lets flow. The rock parts the fan in three, less with every star; foam spreads where it lands, and fine spray hangs over it. */
   if (out.move) {
-    const c = Math.cos(FALLS.ry), n = Math.sin(FALLS.ry), stream = STREAM.slice(1).map(([x, z, , y]) => { const dx = x - FALLS.x, dz = z - FALLS.z; return [c * dx - n * dz, y + 0.08, n * dx + c * dz]; });
-    [-0.72, -0.4, -0.06, 0.3, 0.86].forEach((u, i) => mover(k, out, { mode: 'fall', n: (i ? 9 : 16) + s * 2, sec: (i ? 10 : 22) + i * 0.9, off: i * 0.013, pts: [...zs.slice().reverse().map((z) => [fallX(z) + u * fallHalf(s, z), fallBed(s, u, z) + 0.36, z + 0.14]), ...stream.slice(0, 1).map(([x, y, z]) => [x + u * 1.3, y - 0.25, z])] }, (q) => { q.ao = false; q.glow = 0.22; q.ball(0, 0, 0, 0.15, '#ffffff', { detail: 0, sx: 0.9, sy: 1.5 }); q.ball(0.2, 0.05, 0.05, 0.1, GA.fall, { detail: 0 }); q.glow = 0; q.ao = true; }));
-    /* the lower falls, from the bridge into the gorge */
-    { const at = (x, y, z) => { const dx = x - FALLS.x, dz = z - FALLS.z; return [c * dx - n * dz, y, n * dx + c * dz]; }; for (let i = 0; i < 5; i++) { const u = (i - 2) * 0.72, p = (t, y) => at(15.5 - t * 0.77 + u * 0.64, y, -18.2 + t * 0.64 + u * 0.77); mover(k, out, { mode: 'fall', n: 5 + s, sec: 1.7 + i * 0.13, off: i * 0.21, pts: [p(-0.3, -0.1), p(0.5, -0.2), p(1, -3), p(1.5, -6.7)] }, (q) => { q.ao = false; q.glow = 0.22; q.ball(0, 0, 0, 0.17, '#ffffff', { detail: 0, sx: 0.9, sy: 1.9 }); q.ball(0.22, 0.1, 0.05, 0.11, GA.fall, { detail: 0 }); q.glow = 0; q.ao = true; }); } }
-    out.jets = [-1, 0, 1].map((i) => [fallX(-1.3) + i * w * 0.62, 0, -0.8, i * 0.5, 0.7, 0.4 + s * 0.09, 6 + s]);
+    const top = -7.1, foot = FALL_END + 0.1, n = 46, open = 1 - s * 0.12, bed = (u, z) => [-0.3, 0, 0.3].reduce((a, d) => a + fallBed(s, u, Math.min(foot, z + d)) / 3, 0);
+    [[-1, -0.56, 0.1], [-0.5, 0.5, 0], [0.68, 1, 0.16]].forEach(([a, b, thin], i) => {
+      const edge = (e, v, k) => { const t = smooth(0.1, 0.55, v), mid = (a + b) / 2; return mix([[-1, -0.45], [-0.45, 0.58], [0.58, 1]][i][k], mid + (e - mid) * (1 - thin * open * t), t * (0.35 + 0.65 * open)) + 0.05 * Math.sin(v * 9 + i * 2 + k * 3) * t; };
+      const rows = Array.from({ length: n + 1 }, (_, r) => { const z = mix(top, foot, r / n), v = fallV(z), A = edge(a, v, 0), B = edge(b, v, 1), m = Math.max(3, Math.round((b - a) * 9)); return Array.from({ length: m + 1 }, (_, j) => { const u = mix(A, B, j / m), h = fallHalf(s, z); return [fallX(z) + u * h, Math.max(-0.42, bed(u, z) + 0.2 + 0.1 * Math.sin(Math.PI * j / m)), z + 0.28]; }); });
+      ribbon(out, rows, (b - a) * w, i);
+    });
+    ribbon(out, Array.from({ length: 7 }, (_, r) => Array.from({ length: 13 }, (_, j) => { const u = j / 6 - 1, t = r / 6; return [fallX(foot) + u * (w + 0.25 * t), -0.3 - 0.05 * t, foot + 0.05 + t * (2.1 - 0.7 * u * u)]; })), w * 2, 3, true);
+    spray(out, [[fallX(foot) - w * 0.6, 0.1, foot + 0.5], [fallX(foot) + w * 0.65, 1.7, foot + 1]], 6 + s, 5.5, 1.2);
+    /* the lower falls, from the bridge down to the river: tools/relief.py has pulled the drop of the stream that high */
+    const c = Math.cos(FALLS.ry), q = Math.sin(FALLS.ry), at = (t, y, o) => { const dx = 15.5 - t * 0.77 + o * 0.64 - FALLS.x, dz = -18.2 + t * 0.64 + o * 0.77 - FALLS.z; return [c * dx - q * dz, y, q * dx + c * dz]; };
+    const drop = [[-0.5, -0.5], [0.1, -0.58], [0.45, -0.78], [0.75, -1.25], [1, -1.95], [1.2, -2.75], [1.38, -3.65], [1.53, -4.55], [1.66, -5.4]], L = []; for (let i = 0; i < drop.length - 1; i++) for (let e = 0; e < 3; e++) L.push([0, 1].map((k) => mix(drop[i][k], drop[i + 1][k], e / 3))); L.push(drop.at(-1));
+    ribbon(out, L.map(([t, y], r) => Array.from({ length: 11 }, (_, j) => { const u = j / 5 - 1, v = r / (L.length - 1); return at(t - 0.16 * u * u * v + 0.06 * Math.sin(j * 2.4), y, u * mix(2.05, 1.85, v)); })), 4, 5);
+    ribbon(out, Array.from({ length: 7 }, (_, r) => Array.from({ length: 11 }, (_, j) => { const u = j / 5 - 1, t = r / 6; return at(1.45 + t * (2.2 - 0.8 * u * u), -5.02 - 0.06 * t, u * (1.9 + 0.3 * t)); })), 4, 7, true);
+    spray(out, [at(1.9, -4.8, -1.2), at(2.3, -3.3, 1.3)], 5 + s, 4.5, 1);
+    out.jets = [];
   }
   /* the big mossy boulder in front of the fan, and smaller ones in the pool and on its banks */
   k.ball(2.5, 0.1, 0.7, 1.15, GA.rock, { detail: 0, sx: 1.25, sy: 0.85, ry: 0.5, rz: 0.25 }); k.ball(2.75, 0.72, 0.5, 0.75, GA.moss, { detail: 0, sx: 1.2, sy: 0.4, ry: 0.5 });
@@ -635,7 +656,7 @@ function gasteinPlan() {
   const river = { x: 4, amp: 8, freq: 0.04, phase: 10, half: 3.6 }, { bridges, end } = riverPoints(river, [-48, -2, 38]), P = { x: 28, z: 8, r: 6.5 };
   return {
 /* the lower falls: right behind the bridge the water drops from -0.36 to the height of the river. That is little, but tools/relief.py lifts what is higher than -0.32 onto
-       the hill and leaves what is lower than -0.62 where it is, down in the gorge: six metres.
+       the hill and leaves what is lower than -0.62 as low as the river, down in the gorge: five metres.
        middle, half width and height of the water. Up to `neck` it is a brook with water of its own; there it runs into the mouth,
        which is filled by the river (scripts/river.gd). `mouth`: where along the river its two banks run into those of the river, `reach` metres wide */
     stream: [[-1.6, 3.9, -0.33], [0.4, 3.7, -0.35], [2.6, 3.2, -0.36], [4.6, 2.6, -0.38], [6, 2.2, -0.36], [9.5, 2.05, -0.35], [10.1, 2.05, -0.34], [18, 2.1, -0.34]].map(([z, w, y]) => [FALLS.x + 0.1 + Math.sin(FALLS.ry) * z, FALLS.z + Math.cos(FALLS.ry) * z, w, y]).concat([[15.2, -17.95, 2.2, -0.36], [14.3, -17.2, 2.3, -0.84], [12.3, -15.8, 2.2, -0.84], [10.4, -14.3, 2.15, -0.84], [8.8, -13, 3.1, -0.85], [7.2, -11.8, 4.6, -0.85]]),
