@@ -63,6 +63,7 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 
 ## Godot-only rules
 - Stars: a sight has 0 stars when it opens and earns one at levels 10, 25, 50, 100 and 200 (economy.gd STAR_LEVELS). Looks still change at the web's stage levels.
+- City projects: what is of use by itself gives no "all income x" (`mult` 1 in data.js: carts and cafes, where tourists spend money, and the bus service). Scooters, boats, balloons and traffic lights do nothing for the player otherwise (with lights more cars stand and visits take longer), so they keep it. `Texts.project_use()` says which is which.
 - Fountains (economy.gd FOUNTAINS, export.js OPEN_SITES): exported without fence, no queue. Coins pile up in the water (up to POT_SECONDS of income) until collected with the button in the panel (or a tap on the fountain while the panel is open), or a hired keeper collects them.
 - Station and airport (tools/web/js/transit.js, scripts/transit.gd): 0 = empty site, 1 = open, 6 = five stars. Each step makes room for HUB_ROOM more tourists (tourism.gd) and brings a bigger stream of them (`Economy.pull()`). Costs are in transit.js.
 
