@@ -4,7 +4,6 @@ extends UiPanel
 func title() -> String: return Game.t("Public interest")
 
 func build() -> Control:
-	w.pct = label("", 34, INK, HEAD)
 	var bar := ProgressBar.new()
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(0, 14)
@@ -13,13 +12,12 @@ func build() -> Control:
 	bar.add_theme_stylebox_override("background", style(Color("#ecd5aa"), 7))
 	bar.add_theme_stylebox_override("fill", style(Color("#ee4a5f"), 7, 0, 0, Color("#c92c48"), 4))
 	w.bar = bar
-	w.spend = paragraph("", 15, INK)
 	w.hearts = label("", 26, INK, HEAD)
 	var rule: Array = CityRule.TEXTS[CityRule.id()]
 	w.rule_l = paragraph("", 13, INK)
 	var rows := [
-		row(10, [icon("heart", 40), wide(column(-2, [label(Texts.city_name(), 18, INK, HEAD), paragraph(Game.t("How happy your guests are when they go home."), 13, SOFT)])), w.pct]),
-		bar, w.spend,
+		row(8, [_cell("rate", "heart", "Hearts per minute"), _cell("spend", "cash", "Of the normal price")]),
+		bar,
 		label(Game.t("What spoils their day"), 19, INK, HEAD),
 		_why("wait", "ticket", "Waiting in line", "A better line, a second desk or a fast lane helps."),
 		_why("skip", "guide", "Too full", "Sights they walked past because the line or the place was full."),
@@ -36,15 +34,19 @@ func build() -> Control:
 	]
 	return column(8, rows)
 
+func _cell(k: String, pic: String, text: String) -> Control:
+	w[k] = label("", 26, INK, HEAD)
+	return wide(panel(SAND, 14, 10, 8, [row(8, [icon(pic, 36), wide(column(-2, [w[k], paragraph(Game.t(text), 12)]))])]))
+
 func _why(k: String, pic: String, name: String, text: String) -> Control:
 	w["why_" + k] = label("", 18, INK, HEAD)
 	return item(pic, Game.t(name), paragraph(Game.t(text)), w["why_" + k])
 
 func refresh() -> void:
-	var m := Happiness.mood()
-	w.pct.text = "%d%%" % roundi(m * 100)
-	w.bar.value = m
-	w.spend.text = Game.t("Guests now spend %d%% of the normal price. The happier they are, the more it gets: up to %d%%.") % [roundi(Happiness.spend() * 100), roundi(Happiness.SPEND[1] * 100)]
+	w.bar.value = Happiness.mood()
+	var rate := Happiness.per_minute()
+	w.rate.text = "+" + Texts.fmt(rate) if rate >= 0 else "-"
+	w.spend.text = "%d%%" % roundi(Happiness.spend() * 100)
 	w.hearts.text = Texts.fmt(Happiness.hearts())
 	var why: Dictionary = Game.s.stats.get("why", {})
 	for k in ["wait", "skip", "unseen"]:
