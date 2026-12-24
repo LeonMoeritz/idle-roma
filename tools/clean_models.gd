@@ -15,7 +15,7 @@ func _init() -> void:
 	for path in files:
 		var m = load(path)
 		if not (m is ArrayMesh) or m.get_surface_count() != 1: continue
-		var r := clean(m)
+		var r := clean(m, path.ends_with("person.res"))
 		if r.flicker.size() > 0:
 			flicker += r.flicker.size()
 			print("no more flicker: ", path, " ", r.flicker.size(), " e.g. ", r.flicker[0])
@@ -26,7 +26,8 @@ func _init() -> void:
 	print("removed %d triangles, %d of them flickered against another" % [gone, flicker])
 	quit()
 
-static func clean(m: ArrayMesh) -> Dictionary:
+# `parts`: the model has parts that take turns (UV2.x: short hair or long hair), so only what is double within one of them goes
+static func clean(m: ArrayMesh, parts := false) -> Dictionary:
 	var a := m.surface_get_arrays(0)
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var col = a[Mesh.ARRAY_COLOR]
@@ -41,7 +42,7 @@ static func clean(m: ArrayMesh) -> Dictionary:
 			continue
 		var k := p.map(func(q): return q.snapped(Vector3.ONE * 0.0005))
 		k.sort()
-		shapes.append(str(k))
+		shapes.append(str(k) + (str(int(a[Mesh.ARRAY_TEX_UV2][idx[t]].x + 0.5)) if parts else ""))
 		last[shapes[-1]] = t
 	var flicker := []
 	for t in range(0, idx.size(), 3):
