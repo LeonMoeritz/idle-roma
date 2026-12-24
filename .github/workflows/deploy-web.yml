@@ -82,14 +82,25 @@ jobs:
           godot --headless --path . --script res://models/_l.gd
           rm -f models/_l.gd models/_l.gd.uid
           ls models/*/live_none.res
-          godot --headless --path . --export-release "Web" "$PWD/build/web/index.html"
           python3 -m pip install --quiet --target "$RUNNER_TEMP/python" zstandard
-          export PYTHONPATH="$RUNNER_TEMP/python"
-          python3 tools/stamp.py "$PWD/build/web" "$GITHUB_SHA"
-          # which shader programs the page can order in advance. Without the list the game only starts slower
           npm install --silent --no-save --prefix "$RUNNER_TEMP/node" playwright-core
-          NODE_PATH="$RUNNER_TEMP/node/node_modules" node tools/shader_list.js "$PWD/build/web" "$RUNNER_TEMP/shaders.json" "$(command -v google-chrome)" \
-            && python3 tools/stamp.py "$PWD/build/web" shaders "$RUNNER_TEMP/shaders.json" || echo "::warning::no list of shader programs"
+          export PYTHONPATH="$RUNNER_TEMP/python" NODE_PATH="$RUNNER_TEMP/node/node_modules"
+          page() {
+            rm -rf build/web; mkdir -p build/web
+            godot --headless --path . --export-release "Web" "$PWD/build/web/index.html"
+            python3 tools/stamp.py "$PWD/build/web" "$GITHUB_SHA"
+          }
+          # Runs the game in a browser: does it start, and which shader programs can the page order in advance? Ends with 2 if a script is broken
+          try() { timeout 900 node tools/shader_list.js "$PWD/build/web" "$RUNNER_TEMP/shaders.json" "$(command -v google-chrome)"; }
+          page; try && ran=0 || ran=$?
+          if [ $ran = 2 ]; then
+            echo "::warning::the game does not run on our small engine, see above (tools/engine/README.md). Published with the big one of Godot, which takes longer to load"
+            sed -i 's|^custom_template/release=.*|custom_template/release=""|' export_presets.cfg
+            page; try && ran=0 || ran=$?
+            if [ $ran = 2 ]; then echo "::error::the game has a broken script in the browser, nothing is published"; exit 1; fi
+          fi
+          if [ $ran = 0 ]; then python3 tools/stamp.py "$PWD/build/web" shaders "$RUNNER_TEMP/shaders.json"
+          else echo "::warning::no list of shader programs, the game starts slower"; fi
           touch "$PWD/build/web/.nojekyll"
           test -f "$PWD/build/web/index.html"
           ls -lh "$PWD/build/web"

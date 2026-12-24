@@ -2,6 +2,7 @@
 // so that the page can give them to the graphics card at once, while the game is being downloaded (web/boot/shaders.js).
 // Four lists: with a graphics card and without, drawn as fine as the screen and less fine (Quality.PIXELS): the shaders differ.
 // The page must have been through tools/stamp.py, which afterwards puts the list beside it.
+// It is also the test that the game runs in a browser: it ends with 2 if a script is broken there, as when our small engine lacks a class (tools/engine).
 // node tools/shader_list.js <folder of the page> <list.json> [path of Chrome]      needs playwright or playwright-core
 const { chromium } = (() => { try { return require('playwright'); } catch (e) { return require('playwright-core'); } })();
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -30,16 +31,18 @@ function record(card) {     // runs in the page, before anything else
 	if (card) P.getParameter = function (k) { return k === 0x9246 || k === this.RENDERER ? 'a graphics card' : ask.call(this, k); };
 }
 
+let broken = false;
 async function look(browser, url, card, fine) {
-	const page = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: fine ? 1 : 3.5 });
+	const page = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: fine ? 1 : 3.5, reducedMotion: 'reduce' });       // no film
 	page.on('pageerror', (e) => console.log(String(e).slice(0, 300)));
+	page.on('console', (m) => { if (/SCRIPT ERROR|is disabled|Unknown class/.test(m.text())) { broken = true; console.log(m.text().slice(0, 300)); } });
 	await page.addInitScript(record, card);
 	const start = Date.now();
 	await page.goto(url);
 	for (;;) {
 		await new Promise((r) => setTimeout(r, 1000));
 		const [still, up] = await page.evaluate(() => [performance.now() - window.shaderList.last, document.getElementById('load').classList.contains('gone')]);
-		if (up && still > QUIET) break;
+		if (up && still > QUIET) { console.log(`up after ${Math.round((Date.now() - start) / 1000)} s`); break; }
 		if (Date.now() - start > LONGEST) { if (!up) throw new Error('the game does not start'); break; }
 	}
 	const found = await page.evaluate(() => window.shaderList);
@@ -57,6 +60,7 @@ async function look(browser, url, card, fine) {
 	const all = { context: null, texts: [], programs: {} };
 	for (const kind of ['card fine', 'card', 'none fine', 'none']) {
 		const { context, texts, programs } = await look(browser, `http://127.0.0.1:${server.address().port}/`, kind.startsWith('card'), kind.endsWith('fine'));
+		if (broken) process.exit(2);     // it does not even run: nothing to publish
 		if (!context || programs.length < 40) throw new Error(`only ${programs.length} programs`);
 		all.context = context;
 		all.programs[kind] = programs.map((p) => p.map((i) => { const t = texts[i]; return all.texts.includes(t) ? all.texts.indexOf(t) : all.texts.push(t) - 1; }));

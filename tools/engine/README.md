@@ -8,3 +8,4 @@ changes or by hand, and commits it here as `web_nothreads_release.zip`, on the s
 
 A new version of Godot: change GODOT_VERSION in both workflows and EMSCRIPTEN here in engine.yml (the browser's console names it at the start of the game), and the new zip comes by itself.
 Does the game suddenly need something that was left out, the console says `Class ... is disabled` or `Unknown class`: take it out of without.build or options.txt.
+Until then the workflow notices it by itself (tools/shader_list.js runs the game in a browser) and publishes with Godot's own big one.
