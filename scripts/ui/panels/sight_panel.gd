@@ -2,8 +2,6 @@ extends UiPanel
 ## A single sight. What can be bought comes first: the next levels, right under the title, so nobody has to scroll for it.
 ## Then how it is doing, in as few lines as possible, and last its waiting line and its guide.
 
-const GREEN := Color("#2c8a4c")      # better, or done
-
 func title() -> String: return Texts.site_name(ui.land)
 
 func build() -> Control:
@@ -104,7 +102,7 @@ func _numbers(fountain: bool) -> Control:
 	stats.add_theme_constant_override("v_separation", 4)
 	# the second row is measured, not worked out: how long people really stay, and how many really get in
 	w.visit = label("", 17, INK, HEAD)
-	var cells := [[Game.t("Per coin" if fountain else "Per tourist"), cash(w, "per", 17)], [Game.t("Tourists/min" if fountain else "Tour time"), w.tour], [Game.t("Per second"), cash(w, "ps", 17)], [Game.t("Average visit"), w.visit]]
+	var cells := [[Game.t("Per coin" if fountain else "Per tourist"), cash(w, "per", 17)], [Game.t("Tourists/min" if fountain else "Tour time"), w.tour], [Game.t("Per minute"), cash(w, "ps", 17)], [Game.t("Average visit"), w.visit]]
 	if not fountain:      # a fountain has its visitors per minute in the row above
 		w.let_in = label("", 17, INK, HEAD)
 		cells.append([Game.t("Let in/min" if Economy.has_queue(ui.land) else "Tourists/min"), w.let_in])
@@ -120,29 +118,13 @@ func _line() -> Control:
 	var right: Control = label(Game.t("Max"), 16, GREEN, HEAD) if l >= Tourism.LINE_MAX else price_button("line_c", Economy.line_cost(ui.land), func(): Economy.upgrade_line(ui.land); ui.refresh())
 	var pips: Array = []
 	for i in Tourism.LINE_MAX: pips.append(panel(GOLD2 if i < l else Color("#dcc193"), 3, 5, 3, []))
-	var name := _flow(8, [label(Game.t("Waiting line"), 16, INK, HEAD), middle(row(3, pips), false)])
-	var numbers := _flow(10, [_step("clock", "ticket", l), _step("person", "room", l)])
+	var name := flow(8, [label(Game.t("Waiting line"), 16, INK, HEAD), middle(row(3, pips), false)])
+	var numbers := flow(10, [_step("clock", "ticket", l), _step("person", "room", l)])
 	return panel(SAND, 14, 11, 6, [row(9, [icon("ticket", 28), middle(column(3, [name, numbers])), middle(right, false)])])
 
 ## A picture, the number now, and an arrow to the next one while there is a next one.
 func _step(pic: String, n: String, level: int) -> Control:
-	w[n] = label("", 15, INK, HEAD)
-	var kids: Array = [dark(icon(pic, 16)), w[n]]
-	if level < Tourism.LINE_MAX:
-		var arrow := Control.new()      # drawn, for the fonts have no arrow
-		arrow.custom_minimum_size = Vector2(7, 10)
-		arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		arrow.draw.connect(func(): arrow.draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(7, 5), Vector2(0, 10)]), SOFT))
-		w[n + "_next"] = label("", 15, GREEN, HEAD)
-		kids += [middle(arrow, false), w[n + "_next"]]
-	return row(3, kids)
-
-## A row that goes on below where a phone is too narrow for it.
-func _flow(gap: int, kids: Array) -> Container:
-	var f := HFlowContainer.new()
-	f.add_theme_constant_override("h_separation", gap)
-	f.add_theme_constant_override("v_separation", 1)
-	return fill(f, kids)
+	return change(n, pic, "", " " if level < Tourism.LINE_MAX else "")
 
 ## The second desk, once the line is long enough for it.
 func _desk() -> Control:

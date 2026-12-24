@@ -38,7 +38,7 @@ async function look(browser, url, card, fine) {
 	await page.goto(url);
 	for (;;) {
 		await new Promise((r) => setTimeout(r, 1000));
-		const [still, up] = await page.evaluate(() => [performance.now() - window.shaderList.last, !document.getElementById('load')]);
+		const [still, up] = await page.evaluate(() => [performance.now() - window.shaderList.last, document.getElementById('load').classList.contains('gone')]);
 		if (up && still > QUIET) break;
 		if (Date.now() - start > LONGEST) { if (!up) throw new Error('the game does not start'); break; }
 	}

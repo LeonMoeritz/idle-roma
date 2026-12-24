@@ -12,6 +12,7 @@ const PAPER := Color("#fff8ea")
 const SAND := Color("#fbe7c0")
 const SOFT := Color("#8a6a62")
 const BROWN := Color("#5a2806")
+const GREEN := Color("#2c8a4c")      # better, or done
 const HEAD: Font = preload("res://fonts/LilitaOne-Regular.ttf")   # headings and numbers
 
 static var blocked_until := 0       # buttons do nothing before this moment (Time.get_ticks_msec): the touch was a swipe
@@ -84,6 +85,17 @@ static func cash(widgets: Dictionary, name: String, size := 18, color := INK) ->
 	widgets[name] = l
 	return row(5, [icon("cash", size + 8), l])
 
+## From the number now to the next one. Drawn, for the fonts have no arrow.
+static func arrow() -> Control:
+	var a := Control.new()
+	a.custom_minimum_size = Vector2(7, 10)
+	a.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	a.draw.connect(func(): a.draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(7, 5), Vector2(0, 10)]), SOFT))
+	return middle(a, false)
+
+## 0.12 as "+12%", -0.35 as "-35%".
+static func percent(x: float) -> String: return "%+d%%" % roundi(x * 100)
+
 # ---- boxes ----
 static func fill(box: Container, kids: Array) -> Container:
 	for k in kids: box.add_child(k)
@@ -100,6 +112,13 @@ static func column(gap: int, kids: Array) -> Container:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", gap)
 	return fill(v, kids)
+
+## A row that goes on below where a phone is too narrow for it.
+static func flow(gap: int, kids: Array, line_gap := 1) -> Container:
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", gap)
+	f.add_theme_constant_override("v_separation", line_gap)
+	return fill(f, kids)
 
 static func panel(color: Color, radius: int, x: int, y: int, kids: Array) -> PanelContainer:
 	var p := PanelContainer.new()

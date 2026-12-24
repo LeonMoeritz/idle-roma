@@ -1,6 +1,6 @@
 """Makes sure phones never show an old version: the game file is named after the version, and the page looks for a newer
    one when it opens and whenever somebody comes back to it. It also takes a brake out of Godot's web page, see SWAP.
-   And it lets the sound sleep, see QUIET. The font and the picture of web/shell.html are put beside it.
+   And it lets the sound sleep, see QUIET. The font and the film of web/shell.html are put beside it.
    Every city becomes a file of its own, so that nobody has to wait for cities they do not play, see split(). All these files are
    packed as .xz, see store(): the page unpacks them (web/boot/unpack.js), half as much to download as with what Pages does itself.
    python tools/stamp.py <folder of the web export> <version>
@@ -192,6 +192,6 @@ code = os.path.join(folder, 'index.js'); js = open(code, encoding='utf-8').read(
 assert js.count(SWAP) == 1, 'a new version of Godot? look for renderViaOffscreenBackBuffer in index.js'
 open(code, 'w', encoding='utf-8', newline='').write(js.replace(SWAP, 'contextAttributes.renderViaOffscreenBackBuffer=false;'))
 open(page, 'w', encoding='utf-8', newline='').write(s)
-for a, b in [('web/boot/unpack.js', 'unpack.js'), ('web/boot/xz.js', 'xz.js'), ('fonts/LilitaOne-Regular.ttf', 'title.ttf'), ('textures/title.webp', 'title.webp')]: shutil.copyfile(os.path.join(home, a), os.path.join(folder, b))
+for a, b in [('web/boot/unpack.js', 'unpack.js'), ('web/boot/xz.js', 'xz.js'), ('fonts/LilitaOne-Regular.ttf', 'title.ttf'), *[(f'web/title_{s}.{t}', f'title_{s}.{t}') for s in ('wide', 'tall') for t in ('mp4', 'webp')]]: shutil.copyfile(os.path.join(home, a), os.path.join(folder, b))
 open(os.path.join(folder, 'version.txt'), 'w').write(version)
 print('version', version)

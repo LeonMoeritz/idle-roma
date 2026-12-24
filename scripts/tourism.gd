@@ -26,9 +26,10 @@ const LINE_FASTER := 0.79    # every level of the line takes this much of the ti
 const LINE_MAX := 5
 const TOWN_ROOM := 7         # so many tourists fit into a town without anything ...
 const SIGHT_ROOM := 7        # ... and so many more with each open sight, whatever its stars
-const HUB_ROOM := 12         # room for so many more with each step of the station, the airport, the bus service or the waterfall
+const HUB_ROOM := 12         # room for so many more with each further star of the station, the airport, the bus service or the waterfall
+const HUB_FIRST := 24        # the first star of the station or the airport, which opens it, makes room for more
 const PARKING_ROOM := 6      # and with each star of the car park, which is no public transport
-const BUS_ROOM := 17         # and with the bus service, before its first star
+const BUS_FIRST := 29        # and that of the bus service
 const MOST := 300            # more than that no town holds
 const WANT := 20             # so many would like to be in a town without a star ...
 const WANT_STAR := 11        # ... and so many more with each star of its sights
@@ -56,6 +57,7 @@ class Tourist:
 	var hot := 0.0                  # how much of that was in the midday heat of Cairo
 	var lines := 0                  # how many lines they stood in
 	var full := 0                   # sights that had no room for them
+	var let_down := false           # one of them was the one on the poster, see Marketing
 	var sold := 0.0                 # how far their ticket is, 0 to 1
 	var fast := false               # goes in by the fast lane
 	func heat() -> float: return 1.0 + (hot / waits * CityService.guard("cairo") if waits > 0 else 0.0)      # waits in the heat count twice
@@ -129,21 +131,19 @@ class Counter:
 	func per_minute() -> int:
 		return roundi(_last.reduce(func(a, b): return a + b, 0) * 60.0 / maxi(LEAST, _last.size()))
 
-## Income per second as the labels show it. Tickets are few and dear, so even the average of the last SPAN seconds jumps
-## with every one that is sold or drops out. It is averaged over SPAN seconds once more, and changes once a second.
+## Income per minute as the labels show it: what came in during the last SPAN seconds, brought up to date once a second.
+## Until so much time has passed it is worked out from what there is. Tickets are few and dear: a shorter time would jump with each of them.
 class Meter:
-	const SPAN := 10
+	const SPAN := 60
+	const LEAST := 10                # so the very first ticket does not count as a rush
 	var shown := 0.0
 	var earned := 0.0                # in the second that is running
 	var _coins: Array[float] = []    # of each of the last seconds
-	var _means: Array[float] = []    # the average as it was in each of them
 	func second() -> void:
-		shown = _mean(_means, _mean(_coins, earned))
+		_coins.append(earned)
+		if _coins.size() > SPAN: _coins.pop_front()
 		earned = 0.0
-	func _mean(last: Array[float], next: float) -> float:
-		last.append(next)
-		if last.size() > SPAN: last.pop_front()
-		return last.reduce(func(a, b): return a + b, 0.0) / SPAN
+		shown = _coins.reduce(func(a, b): return a + b, 0.0) * 60.0 / maxi(LEAST, _coins.size())
 
 var spots := {}
 var all: Array[Tourist] = []
@@ -247,9 +247,11 @@ func city_cap() -> int:
 	var n := 0
 	for id in Game.sites:
 		if Economy.lv(id): n += 1
-	var hubs := Economy.transit_level("termini") + Economy.transit_level("airport") + maxi(0, Economy.transit_level("falls") - 1)
-	var bus := BUS_ROOM + HUB_ROOM * (Economy.bus_level() - 1) if Economy.bus_level() else 0
-	return roundi(mini(MOST, TOWN_ROOM + SIGHT_ROOM * n + HUB_ROOM * hubs + PARKING_ROOM * (parking_level() - 1) + bus) * Policies.effect("room"))
+	var hubs := hub_room(Economy.transit_level("termini")) + hub_room(Economy.transit_level("airport")) + HUB_ROOM * Economy.transit_stars("falls")
+	return roundi(mini(MOST, TOWN_ROOM + SIGHT_ROOM * n + hubs + PARKING_ROOM * (parking_level() - 1) + hub_room(Economy.bus_level(), BUS_FIRST)) * Policies.effect("room"))
+
+## The room a station, an airport or the bus service makes with so many stars.
+static func hub_room(stars: int, first := HUB_FIRST) -> int: return first + HUB_ROOM * (stars - 1) if stars else 0
 
 ## How many would like to be in town by day: a matter of the stars of its sights.
 func wanted() -> int: return WANT + WANT_STAR * Economy.stars_in(Game.city)
@@ -289,21 +291,29 @@ func visit_time(id: String) -> float: return Economy.tour_time(id) * Policies.ef
 
 ## Tourists per second arriving by each transport mode, driven by its level, the stars of the city and time of day.
 func demand() -> float: return 0.0 if opened().is_empty() else (Economy.pull() / 40.0) * Game.busy()
-func rate(mode: String, demand := demand()) -> float:
+## more: with so many stars more than there are.
+func rate(mode: String, demand := demand(), more := 0) -> float:
 	match mode:
 		"car":
-			return (0.40 + 0.24 * (parking_level() - 1)) * demand
+			return (0.40 + 0.24 * (parking_level() + more - 1)) * demand
 		"train":
-			var l := Economy.transit_level("termini")
-			return 0.0 if l < 1 else (0.32 + 0.25 * (l - 1)) * demand
+			var l := Economy.transit_level("termini") + more
+			return 0.0 if l < 1 else (0.57 + 0.25 * (l - 1)) * demand
 		"plane":
-			var l := Economy.transit_level("airport")
-			return 0.0 if l < 1 else (0.28 + 0.27 * (l - 1)) * demand
+			var l := Economy.transit_level("airport") + more
+			return 0.0 if l < 1 else (0.55 + 0.27 * (l - 1)) * demand
 	return 0.0
+
+## How many more would arrive in the city, by all ways together, with one more star for this one: 0.2 = a fifth more.
+func more_arrivals(mode: String) -> float:
+	var sum := 0.0
+	for m in MODES: sum += rate(m, 1.0)
+	return (rate(mode, 1.0, 1) - rate(mode, 1.0)) / sum
 
 func in_city() -> int: return all.size()
 func inside(id: String) -> int: return spots[id].inside.size() if spots.has(id) else 0
 func queue_len(id: String) -> int: return spots[id].queue.size() if spots.has(id) else 0
+## What a sight takes in per minute.
 func site_rate(id: String) -> float: return spots[id].income.shown if spots.has(id) else 0.0
 func visitors_per_minute(id: String) -> int: return spots[id].visits.per_minute() if spots.has(id) else 0
 
@@ -331,7 +341,7 @@ func price(id: String, level := -1) -> float:
 func attraction(id: String) -> float:
 	var l := Economy.lv(id)
 	if l <= 0: return 0.0
-	return (1.0 + 0.8 * Economy.stage(id) + 0.65 * Economy.site_stars(id)) * (1.0 + 0.012 * mini(l, 120)) * CityRule.pull(id)
+	return (1.0 + 0.8 * Economy.stage(id) + 0.65 * Economy.site_stars(id)) * (1.0 + 0.012 * mini(l, 120)) * CityRule.pull(id) * Marketing.pull(id)
 
 # ---- simulation step ----
 func tick(dt: float) -> void:
@@ -751,14 +761,14 @@ func _pick(t: Tourist) -> String:
 				if sp.inside.size() + sp.booked + many > maxi(cap_of(id), many):
 					t.turned[id] = true
 					st.skipped[id] = int(st.skipped.get(id, 0)) + 1
-					t.full += 1
+					_no_room(t, id)
 					continue
 			else:
 				var wait := wait_of(id)
 				if sp.queue.size() + sp.booked + many > max_queue(id) or wait > t.patience:
 					t.turned[id] = true
 					st.skipped[id] = int(st.skipped.get(id, 0)) + 1
-					t.full += 1
+					_no_room(t, id)
 					continue
 			var way := way_time(t.here, "t:" + id)
 			var home := way_time("x:" + id, "g:" + way_out(t, "x:" + id)) - way_time(t.here, "g:" + way_out(t, t.here))      # so much further from home
@@ -831,7 +841,7 @@ func arrived(t: Tourist) -> void:
 		var st := stats()
 		if full:
 			st.skipped[id] = int(st.skipped.get(id, 0)) + 1
-			t.full += 1
+			_no_room(t, id)
 		t.turned[id] = true
 		_next(t)
 	elif _takes_fast(t, id):
@@ -848,6 +858,11 @@ func arrived(t: Tourist) -> void:
 		s.queue.append(t)
 		if people: people.line_up(t)
 	else: _enter(t, id)
+
+## This sight is too full for them.
+func _no_room(t: Tourist, id: String) -> void:
+	t.full += 1
+	if id == Marketing.poster(): t.let_down = true
 
 ## Does this one walk past the line, and is there room? Groups stay together in the line.
 func _takes_fast(t: Tourist, id: String) -> bool:
@@ -949,7 +964,7 @@ func _run(id: String, dt: float) -> void:
 		if i > 0 and t.sold == 0 and t.waited > t.patience * 1.7 and not t.group:
 			s.queue.remove_at(i)
 			t.turned[id] = true
-			t.full += 1
+			_no_room(t, id)
 			var st := stats()
 			st.gave_up[id] = int(st.gave_up.get(id, 0)) + 1
 			_next(t)
