@@ -140,9 +140,10 @@ async function exportCity(to) {
   const G = W.group; D.extras = {};
   await mesh(M('gelato'), G.gelato.children.map((m) => [m.geometry, m.matrixWorld])); await mesh(M('cafes'), G.lights.children.map((m) => [m.geometry, m.matrixWorld]));
   for (let i = 0; i < G.boats.children.length; i++) await mesh(M('boat' + i), [[G.boats.children[i].geometry, null]]);
-  for (let i = 0; i < G.balloon.children.length; i++) await mesh(M('balloon' + i), [[G.balloon.children[i].geometry, null]]);
+  const balloons = G.balloon ? G.balloon.children : [];      /* not every city has them */
+  for (let i = 0; i < balloons.length; i++) await mesh(M('balloon' + i), [[balloons[i].geometry, null]]);
   if (P === 'gastein') { const { x, z, ry, seat: [a, b] } = LOST, q = ry + 0.5, u = a + 0.15 * Math.sin(0.5), v = b + 0.15 * Math.cos(0.5); await mesh(M('pair'), [[lostPair().geometry(), null]]); D.extras.pair = [x + u * Math.cos(ry) + v * Math.sin(ry), LOST_SEAT, z - u * Math.sin(ry) + v * Math.cos(ry), q].map(r3); }
-  const plan = CITY.plan(); D.extras.boats = plan.boats; D.extras.balloons = G.balloon.children.map((m) => m.userData); D.extras.river = { x: RIVER.x, amp: RIVER.amp, freq: RIVER.freq, phase: RIVER.phase, half: RIVER_HALF, y: WATER_Y, ...(plan.river.level != null ? { spans: BRIDGES.map((b) => [b.x, b.z, Math.cos(b.ry), -Math.sin(b.ry)].map(X.r3)) } : {}), ...RIVER_LOOK[P], ...(MOUTH ? { mouth: [...MOUTH.z, MOUTH.reach] } : {}) };
+  const plan = CITY.plan(); D.extras.boats = plan.boats; D.extras.balloons = balloons.map((m) => m.userData); D.extras.river = { x: RIVER.x, amp: RIVER.amp, freq: RIVER.freq, phase: RIVER.phase, half: RIVER_HALF, y: WATER_Y, ...(plan.river.level != null ? { spans: BRIDGES.map((b) => [b.x, b.z, Math.cos(b.ry), -Math.sin(b.ry)].map(X.r3)) } : {}), ...RIVER_LOOK[P], ...(MOUTH ? { mouth: [...MOUTH.z, MOUTH.reach] } : {}) };
   /* ---- bus stops, the round that joins them in the shortest order, and the traffic lights ---- */
   await mesh(M('bus_stops'), G.bus.children.map((m) => [m.geometry, m.matrixWorld])); await mesh(M('lights'), G.signals.children.map((m) => [m.geometry, m.matrixWorld])); await mesh('bus', [[busMesh().geometry, null]]);
   { const T = view.traffic, S = W.stops.map((q) => { const [a, b] = q.s > 0 ? [q.e.a, q.e.b] : [q.e.b, q.e.a]; return { a, b, d: T.nearest(T.lane(a, b), ...q.mid) }; }), n = S.length, way = S.map((p, i) => S.map((q, j) => i === j ? null : T.plan(p, q))), cost = way.map((r, i) => r.map((s, j) => s ? s.reduce((a, q) => a + q.len, 0) - S[i].d - T.lane(S[j].a, S[j].b).len + S[j].d : 1e9));

@@ -180,6 +180,7 @@ func frame() -> void:
 		for k in main.camera.now: main.camera.now[k] = main.camera.aim[k]
 	if shot.has("cabin"):     # so much time has passed that the city has moved the camera
 		for k in main.camera.now: if shot.has(k): main.camera.now[k] = float(shot[k]); main.camera.aim[k] = main.camera.now[k]
+	if shot.has("nohud"): main.ui.visible = false         # nohud=1: only the city, without buttons and labels
 	if shot.has("who"):
 		for k in ["x", "z"]: main.camera.aim[k] = shot.who.pos[k]
 		main.camera.aim.az = shot.who.ry + float(shot.get("turn", "0.4"))
