@@ -280,6 +280,15 @@ func _tiled(m: Mesh, xforms: Array, extra: Array, material: Material, cast: bool
 		made.append(node)
 	return made
 
+## The houses next to the town are of the same kind as those in it (exportOuter() in tools/export.js): eight looks, every other one a floor
+## lower. t = place and size of a house that is a metre in every direction.
+func _outer(t: Transform3D, homes: Dictionary) -> void:
+	var size := t.basis.get_scale()
+	var tall := size.y > 4.0
+	var i := (homes.size() * 3 + absi(roundi(t.origin.x * 7 + t.origin.z * 11))) % 4 * 2 + int(tall)      # not the same look side by side
+	var high := 3.25 if Game.city == "kyoto" else 4.9 if tall else 3.35
+	homes.get_or_add(i, []).append(Transform3D(t.basis.orthonormalized() * Basis.from_scale(Vector3(size.x / 6.5, clampf(size.y / high, 0.94, 1.14), size.z / 5.85)), t.origin))
+
 func _build_town() -> void:
 	Ground.open(Game.city)
 	# The still city in squares (tools/tile_models.gd): only what the camera or the sun can see is drawn.
@@ -313,6 +322,7 @@ func _build_town() -> void:
 	var tinted := ShaderMaterial.new()
 	tinted.shader = preload("res://shaders/tinted.gdshader")
 	var roofs: Array = Game.data.around.roofs.map(func(c): return Color(c).srgb_to_linear())
+	var homes := {}
 	for name in Game.data.around.houses:
 		var q: Array = Game.data.around.houses[name]
 		var xforms := []
@@ -321,7 +331,11 @@ func _build_town() -> void:
 			var o := i * 7
 			xforms.append(Transform3D(Basis(Vector3.UP, q[o + 2]) * Basis.from_scale(Vector3(q[o + 3], q[o + 5], q[o + 4])), Vector3(q[o], -0.12, q[o + 1])))
 			tints.append(roofs[int(q[o + 6])])
-		for n in _tiled(Game.res(name), xforms, tints, tinted, not name.begins_with("around_far")): Plate.still(n)
+		if name.begins_with("around_far") or not ResourceLoader.exists("res://models/%s/outer0.res" % Game.city):
+			for n in _tiled(Game.res(name), xforms, tints, tinted, not name.begins_with("around_far")): Plate.still(n)
+			continue
+		for t: Transform3D in xforms: _outer(t, homes)
+	for i in homes: for n in _tiled(Game.res("outer%d" % i), homes[i], [], mat, true): Plate.still(n)
 	await _built(0.35)
 	# a sheet under it all, so that the haze never ends
 	var sheet := MeshInstance3D.new()

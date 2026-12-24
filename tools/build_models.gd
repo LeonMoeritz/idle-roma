@@ -34,6 +34,13 @@ func _init() -> void:
 				if f.ends_with(".bin") and (f.contains("_line") or f.ends_with("_desk.bin") or f.ends_with("_fast.bin") or f == "pockets.bin"): _model(raw + city + "/" + f, "res://models/%s/%s.res" % [city, f.get_basename()])
 		quit()
 		return
+	if only.has("outer"):   # just the houses around the town, from exportOuter() in tools/export.js
+		for city: String in world.cities:
+			if not only.has(city): continue
+			for f in DirAccess.get_files_at(raw + city + "/"):
+				if f.begins_with("outer") and f.ends_with(".bin"): _model(raw + city + "/" + f, "res://models/%s/%s.res" % [city, f.get_basename()])
+		quit()
+		return
 	if only.has("service"):   # just what tools/stations.py makes
 		for city: String in world.cities:
 			for f in DirAccess.get_files_at(raw + city + "/"):

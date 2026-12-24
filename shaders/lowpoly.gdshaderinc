@@ -617,13 +617,9 @@ void vertex() {
 #endif
 	}
 	// Up to two thirds of the shops are lit and a quarter to a half of the windows. Each has its own number (UV.y); a third of them change their mind now and then.
-	lamp_ = vec3(0.0);
+	lamp_ = vec3(0.0);      // INSTANCE_ID: the same house stands in many places
 	if (UV.y < 0.0 && UV.y > -1.0) {
-		float id = floor(-UV.y * 4096.0 + 0.5)
-#ifdef TINTED
-			+ float(INSTANCE_ID % 512) * 13.0   // the same house stands in many places
-#endif
-			, a = fract(id * 0.61803), b = fract(id * 0.75488), when = floor(g_time / (22.0 + 50.0 * b) + a * 9.0);
+		float id = floor(-UV.y * 4096.0 + 0.5) + float(INSTANCE_ID % 512) * 13.0, a = fract(id * 0.61803), b = fract(id * 0.75488), when = floor(g_time / (22.0 + 50.0 * b) + a * 9.0);
 		lamp_on = step(fract(a * 7.31 + b * 3.17 + (b < 0.34 ? fract(when * 0.38197) : 0.0)), g_win * mix(0.68, 0.24, -UV.y));
 		lamp_hue = fract(a * 3.71 + b * 5.13);
 	}

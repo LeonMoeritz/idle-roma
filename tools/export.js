@@ -44,6 +44,14 @@ const EXTRA = {
 /* Switch to that city at once (no flight over the globe), even if the save has not opened it yet; the save of the page is never touched. */
 async function openCity(to) { Game.save = () => {}; if (!to || to === CITY.id) return; Game.travel(to); view.enterCity(); if (CITY.id !== to) throw new Error('could not open ' + to); await X.wait(1500); }
 async function exportPlots(to, plots, service) { await openCity(to); const g = plotHouses(plots, service).geometry(); await X.mesh(`${CITY.id}/plots`, [[g, new THREE.Matrix4()]]); await X.send(`tools/raw/${CITY.id}/plots.homes`, new Float32Array(g.userData.homes)); return g.attributes.position.count / 3; }
+/* The houses around the town, of the same kind as those in it: OUTER of them, 6.5 x 5.85 m, every other one a floor lower. scripts/main.gd puts them
+   where data/<city>.json has its "around_house", a little wider or taller each. */
+const OUTER = 8, FLOORS = { rome: [2, 3], paris: [2, 3], cairo: [2, 3], kyoto: [2, 2], gastein: [2, 3] };
+async function exportOuter(to) {
+  await openCity(to); const n = [];
+  for (let i = 0; i < OUTER; i++) { const k = new Kit(300 + i), x = 400 + i * 37, z = 400 + i * 53; k.at(x, 0, z, 0, () => anyHouse(k, 6.5, 5.85, FLOORS[CITY.id][i % 2])); const g = k.geometry(); n.push(g.attributes.position.count / 3); await X.mesh(`${CITY.id}/outer${i}`, [[g, new THREE.Matrix4().makeTranslation(-x, 0, -z)]]); }
+  return n;
+}
 async function exportTown(to, plots, service) {
   await openCity(to);
   const probe = new THREE.Group(); buildWorld(probe); probe.updateMatrixWorld(true); const carpets = Object.values(view.world.carpets).map((m) => view.root.children.indexOf(m) - 1);
