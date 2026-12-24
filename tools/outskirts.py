@@ -22,13 +22,14 @@ from heights import Hills
 ROAD = (3.0, 2.1, 1.92)       # half widths of a street in town: pavement, kerb, carriageway (tools/web/js/streets.js)
 HALF, OUT = 400.0, 1024      # all of this covers 800 x 800 metres
 SEEN = 150                   # nothing is left to see this far behind the border
-PAD = {'rome': 7, 'paris': 11, 'cairo': 11, 'kyoto': 11, 'gastein': 11}   # from the edge of town to the border
+PAD = {'rome': 7, 'paris': 11, 'cairo': 11, 'kyoto': 11, 'gastein': 11, 'berlin': 11}   # from the edge of town to the border
 STYLE = {   # colours of the ground as in the centre; roofs are tints; high = height of the walls
     'rome': dict(setts=['#8d858a', '#9b9397'], slabs=['#ead6b0', '#fdf3dd'], ground='#ecd3a4', kerb='#f6e8ca', tar='#958d92', edge='#c9ae86', near=['#d97a52', '#cd6845', '#e29a63', '#c96248'], lane='#b3a596', grass='#93c553', roofs=['#dc8253', '#cd6a44', '#e7a96a', '#c9654c', '#e39a72'], water='#3fb0b4', walls=['#ecd9b4', '#e2b98a', '#d99a78'], park=0.09, high=(3.4, 6.0), trees=[0, 0, 2]),
     'paris': dict(ground='#c8bda9', kerb='#c8bda9', tar='#7c7e80', edge='#e3dccc', near=['#93a5be', '#8799b5', '#a0aec4'], lane='#aeaba6', grass='#8fc256', roofs=['#8294ac', '#6f809b', '#93a1b4', '#8a90a8', '#a3adb8'], water='#4f9fb6', walls=['#e8decd', '#ded2bf', '#efe7da'], park=0.10, high=(4.2, 5.8), trees=[0, 0, 1]),
     'cairo': dict(setts=['#97887f', '#ab9c95'], slabs=['#ecd2a0', '#fdf2d8'], ground='#f0d7a6', kerb='#f8e6c2', tar='#a1928c', edge='#c79f68', lane='#c4ad8a', grass='#dcc18c', dry=True, roofs=['#f6e6c2', '#ead2a4', '#e2bf98', '#f1dcb6', '#d8bd98'], water='#3a90bc', walls=['#e3c493', '#b9795a', '#efdcb4'], park=0.03, high=(3.0, 6.2), trees=[0, 0, 0]),
     'kyoto': dict(setts=['#7d7f8b', '#94969f'], slabs=['#d2cec0', '#f3f1ea'], ground='#e6e3d8', kerb='#e0dccf', tar='#878994', edge='#a5a294', near=['#5d6b85', '#69788f', '#667470'], lane='#aeada6', grass='#86bb55', roofs=['#62718a', '#74829a', '#6a7c7c', '#83786e', '#566379'], water='#5ab5a5', walls=['#f3ecdc', '#8d6a4c', '#e9dfc8'], park=0.17, high=(2.9, 3.9), trees=[0, 0, 1]),
     'gastein': dict(ground='#86c257', kerb='#d6cfbd', edge='#a39c8e', tar='#918b82', lane='#c9c4b0', grass='#7ab84e', roofs=['#8a6a54', '#a07658', '#74675e', '#97604a', '#b0875f'], walls=['#f3ead6', '#a8754a', '#8a5a38'], park=0, high=(3.4, 5.2), trees=[0], shore='#a9adb0', water='#3aada2'),
+    'berlin': dict(setts=['#85868e', '#979aa0'], slabs=['#dcd4c2', '#f7f2e6'], ground='#dfd6c2', kerb='#ece6d6', tar='#8a8c93', edge='#b9b09c', near=['#c96a4a', '#b95c42', '#d57e58', '#a9543f'], lane='#b0aba0', grass='#8bc154', roofs=['#c4664a', '#b55a44', '#d28260', '#8f949c', '#a64f3e'], water='#4f938f', walls=['#f0dcae', '#e6b99a', '#dfe3dc'], park=0.13, high=(4.4, 6.0), trees=[0, 0, 1]),
 }
 ALPINE = {'gastein': 0.2}        # mountains instead of more city; how fast they fade compared with the city
 SHORE, WATER = '#d8cba6', '#38c0f0'
@@ -112,6 +113,11 @@ def house(city, S, wall, windows):
                 for x in (-.47, .47):
                     for z in (-.505, .505): m.quad((x - .034, 0, z), (x + .034, 0, z), (x + .034, 1, z), (x - .034, 1, z), rgb('#cdbfa6'))
                     for z in (-.47, .47): q = .505 if x > 0 else -.505; m.quad((q, 0, z - .034), (q, 0, z + .034), (q, 1, z + .034), (q, 1, z - .034), rgb('#cdbfa6'))
+    elif city == 'berlin' and wall == 2:        # a slab of the fifties and later: a flat roof with a rim, the lift on it, a stripe of colour up the stairs
+        m.quad((-.47, .97, -.47), (.47, .97, -.47), (.47, .97, .47), (-.47, .97, .47), rgb('#b9b6ae'))
+        for x0, z0, x1, z1 in ((-.51, -.51, .51, -.47), (-.51, .47, .51, .51), (-.51, -.47, -.47, .47), (.47, -.47, .51, .47)): m.quad((x0, 1.02, z0), (x1, 1.02, z0), (x1, 1.02, z1), (x0, 1.02, z1), W, 0.0, 1.0)
+        box(0.51, 0.51, 0.93, 1.02, col=W, tag=1.0)
+        if windows: bit(-.2, 0, .13, .16, .97, 1.17, rgb('#d5d3ca')); bit(.26, -.2, .008, .008, .97, 1.4, rgb('#8d9096')); [m.quad((x - .05, .1, z), (x + .05, .1, z), (x + .05, .93, z), (x - .05, .93, z), rgb('#e0a03c')) for x, z in ((-.5 + .06, .506), (.5 - .06, -.506))]
     elif city == 'paris':
         box(0.53, 0.53, 1, 1.3, 0.45, 0.41, (0.94, 0.95, 0.97), 1.0)      # steep below, almost level on top, as in town
         m.quad(*box(0.45, 0.41, 1.3, 1.39, 0.3, 0.06, W, 1.0), W, 0.0, 1.0)
@@ -135,7 +141,7 @@ def house(city, S, wall, windows):
         else: m.tri(b, d, q, W, 0.0, 1.0); m.tri(a, f, p, W, 0.0, 1.0)
         m.quad(a, b, d, f, (0.45, 0.42, 0.42))
     if windows:                                 # the near ones: a plinth, a door, chimneys and dormers, like the houses in town
-        frame = rgb({'rome': '#fdf3df', 'paris': '#fdf8ea', 'cairo': '#fdf1d8'}.get(city, '#7a5540')); foot = rgb({'rome': '#b07a5a', 'paris': '#cbb892', 'cairo': '#cf9a5a'}.get(city, '#a9a89c'))
+        frame = rgb({'rome': '#fdf3df', 'berlin': '#fdf8ec', 'paris': '#fdf8ea', 'cairo': '#fdf1d8'}.get(city, '#7a5540')); foot = rgb({'rome': '#b07a5a', 'berlin': '#b5a58c', 'paris': '#cbb892', 'cairo': '#cf9a5a'}.get(city, '#a9a89c'))
         for i in range(4): p, q = [(-.503, -.503), (.503, -.503), (.503, .503), (-.503, .503)][i], [(.503, -.503), (.503, .503), (-.503, .503), (-.503, -.503)][i]; m.quad((p[0], 0, p[1]), (q[0], 0, q[1]), (q[0], .1, q[1]), (p[0], .1, p[1]), foot)
         for a, b, y, col in ((.085, .511, .36, frame), (.06, .515, .32, rgb('#5b3d2c'))): m.quad((-a, 0, b), (a, 0, b), (a, y, b), (-a, y, b), col)
         if city == 'kyoto':                     # a townhouse: dark timber in front of the plaster, a lattice, curtains over the door, a lantern, a second small roof
@@ -156,7 +162,7 @@ def house(city, S, wall, windows):
             for i in range(6): a, b = i * math.pi / 3, (i + 1) * math.pi / 3; q.quad(*[(.13 + .022 * math.cos(t), y, .59 + .028 * math.sin(t)) for t, y in ((a, .27), (b, .27), (b, .38), (a, .38))], rgb('#ee5a44'), -0.8)
             own.v += q.outward(np.array([.13, .32, .59])).v; bit(0, 0, .59, .03, 1.58, 1.65, rgb('#3f4a5e'))
         elif wall != 1 and city != 'gastein':   # an awning over the shop
-            col = rgb({'rome': ('#c8362f', '#3d7f8a'), 'paris': ('#d4303a', '#2c55b8'), 'cairo': ('#cf4a33', '#2fa8b8')}.get(city, ('#5d6a80', '#8a5a3c'))[wall // 2]); m.quad((-.44, .5, .505), (-.14, .5, .505), (-.14, .42, .62), (-.44, .42, .62), col); m.quad((.14, .5, .505), (.44, .5, .505), (.44, .42, .62), (.14, .42, .62), col)
+            col = rgb({'rome': ('#c8362f', '#3d7f8a'), 'berlin': ('#d43a30', '#e8b230'), 'paris': ('#d4303a', '#2c55b8'), 'cairo': ('#cf4a33', '#2fa8b8')}.get(city, ('#5d6a80', '#8a5a3c'))[wall // 2]); m.quad((-.44, .5, .505), (-.14, .5, .505), (-.14, .42, .62), (-.44, .42, .62), col); m.quad((.14, .5, .505), (.44, .5, .505), (.44, .42, .62), (.14, .42, .62), col)
         if city == 'paris':
             for z in (-.47, .47):
                 for x in (-.27, .0, .27): bit(x, z * 0.93, .055, .045, 1.02, 1.25, frame); q = z * 0.93 + (.047 if z > 0 else -.047); m.quad((x - .035, 1.06, q), (x + .035, 1.06, q), (x + .035, 1.2, q), (x - .035, 1.2, q), dark, -0.5)
@@ -1121,9 +1127,9 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
 def town_tag():
     return town_ground.Ground.tag
 
-BAND = {'rome': 34, 'paris': 31, 'cairo': 31, 'kyoto': 31, 'gastein': 31}    # this far inside the border the open country is built over
+BAND = {'rome': 34, 'paris': 31, 'cairo': 31, 'kyoto': 31, 'gastein': 31, 'berlin': 31}    # this far inside the border the open country is built over
 
-QUAYS = {'rome': (-74, 70), 'paris': (-70, 70), 'cairo': (-66, 66), 'kyoto': (-68, 68)}
+QUAYS = {'rome': (-74, 70), 'paris': (-70, 70), 'cairo': (-66, 66), 'kyoto': (-68, 68), 'berlin': (-68, 68)}
 
 class Quays:
     """The walled river of a city between the last bridge of the town and the haze. Everything here follows the banks themselves, and ends

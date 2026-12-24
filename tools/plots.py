@@ -251,4 +251,4 @@ if __name__ == '__main__':
     if sys.argv[1:2] == ['apart']: [apart(c) for c in sys.argv[2:]]
     elif sys.argv[1:2] == ['room']: [room(c) for c in sys.argv[2:]]      # once all houses stand (exportPlots)
     else:
-        for c in sys.argv[1:] or ['rome', 'paris', 'gastein', 'cairo', 'kyoto']: build(c)
+        for c in sys.argv[1:] or ['rome', 'paris', 'gastein', 'cairo', 'kyoto', 'berlin']: build(c)

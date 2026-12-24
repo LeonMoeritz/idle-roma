@@ -4,7 +4,7 @@ class_name Main extends Node3D
 
 const SUN := Vector3(-0.46, 1, 0.62)
 ## What streets, pavements and yards are made of, as tiles of tools/detail.py: 1 cobbles, 2 setts, 3 slabs, 7 sand, 8 asphalt; last: browns with more green than this are rock (Abu Simbel) or iron (Eiffel Tower) instead of wood
-const WAYS := {"rome": Vector4(8, 3, 3, 9), "paris": Vector4(8, 3, 7, 0.62), "cairo": Vector4(8, 3, 7, 0.635), "kyoto": Vector4(8, 3, 7, 9), "gastein": Vector4(8, 2, 2, 9)}
+const WAYS := {"rome": Vector4(8, 3, 3, 9), "paris": Vector4(8, 3, 7, 0.62), "cairo": Vector4(8, 3, 7, 0.635), "kyoto": Vector4(8, 3, 7, 9), "gastein": Vector4(8, 2, 2, 9), "berlin": Vector4(8, 3, 3, 9)}
 const OLD := {"gastein": Vector3(3, -22, 31)}      # only the mountain town has cobbled streets, and only around its bridge and the waterfall: x, z, how far
 const DUST := ["#fff3dc", "#e9cfa2", "#d9bf92"]
 const CONFETTI := ["#d92f36", "#ffc629", "#ffffff", "#7d2f86", "#35b89a", "#ff6fa3"]

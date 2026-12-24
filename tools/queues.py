@@ -402,4 +402,4 @@ def extra(city):
 
 if __name__ == '__main__':
     todo = extra if 'extra' in sys.argv else join if 'join' in sys.argv else build
-    for c in [a for a in sys.argv[1:] if a not in ('join', 'extra')] or ['rome', 'paris', 'cairo', 'kyoto', 'gastein']: todo(c)
+    for c in [a for a in sys.argv[1:] if a not in ('join', 'extra')] or ['rome', 'paris', 'cairo', 'kyoto', 'gastein', 'berlin']: todo(c)

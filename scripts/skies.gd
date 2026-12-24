@@ -5,7 +5,7 @@ class_name Skies extends Control
 const LOOKS := {       # sky above, sky below, clouds in the light, clouds in the shade
 	"rome": ["#8fa6bd", "#eedccb", "#f8f3e9", "#dcc6b2"], "paris": ["#9a9fbd", "#ead8d5", "#f8f5f2", "#cabccb"],
 	"gastein": ["#87abbf", "#dae6e9", "#f9fafa", "#b6cad4"], "cairo": ["#c4a788", "#eedfc0", "#f9f3e5", "#dcc4a1"],
-	"kyoto": ["#b796a2", "#ecdbd9", "#f9f5f3", "#d8c0c4"]}      # pale, so that dark words can be read on them
+	"kyoto": ["#b796a2", "#ecdbd9", "#f9f5f3", "#d8c0c4"], "berlin": ["#8c9fb8", "#e6e0da", "#f8f6f3", "#c2c3cd"]}      # pale, so that dark words can be read on them
 const PASSING := [[-0.16, 0.1, 0.9], [0.2, -0.06, 0.8], [0.02, 0.24, 1.0], [-0.1, -0.24, 0.7], [0.24, 0.2, 0.85]]     # flown through on the way out: from the middle, how wide
 const NIGHT := ["#1b2336", "#566079", "#a7aec2", "#565f79"]
 const LIGHT := Vector3(-0.42, -0.74, 0.52)      # from above on the left; y points down

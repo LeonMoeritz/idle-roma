@@ -8,7 +8,7 @@ import numpy as np
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 SCALE = 0.72                                # as Glide.SCALE: one scale for all that moves
-KINDS = {'rome': ['cinque', 'cinque', 'berlina', 'ape'], 'paris': ['berlina', 'berlina', 'cinque', 'van'], 'cairo': ['berlina', 'berlina', 'van'], 'kyoto': ['cinque', 'cinque', 'van', 'berlina']}
+KINDS = {'rome': ['cinque', 'cinque', 'berlina', 'ape'], 'paris': ['berlina', 'berlina', 'cinque', 'van'], 'cairo': ['berlina', 'berlina', 'van'], 'kyoto': ['cinque', 'cinque', 'van', 'berlina'], 'berlin': ['berlina', 'berlina', 'cinque', 'van']}
 
 def main(city):
     data = f'{ROOT}/data/{city}.json'; D = json.load(open(data, encoding='utf-8')); cars = json.load(open(f'{ROOT}/data/world.json', encoding='utf-8'))['cars']; place = f'{ROOT}/tools/raw/{city}/bays.json'

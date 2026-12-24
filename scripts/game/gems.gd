@@ -15,7 +15,7 @@ const DECOR := [
 	{"id": "fireworks", "cost": 200, "icon": "festa", "name": "Fireworks", "text": "Every evening from 21:00 to 23:00."},
 	{"id": "statue", "cost": 300, "icon": "statue", "name": "Golden statue", "text": "%s in gold, on a pedestal of marble."},
 ]
-const STATUES := {"rome": "The she-wolf", "paris": "The proud rooster", "cairo": "The cat of the pharaohs", "kyoto": "The fox of the shrines", "gastein": "The ibex"}
+const STATUES := {"rome": "The she-wolf", "paris": "The proud rooster", "cairo": "The cat of the pharaohs", "kyoto": "The fox of the shrines", "gastein": "The ibex", "berlin": "The Berlin bear"}
 
 static func text(q: Dictionary) -> String: return Game.t(q.text) % Game.t(STATUES[Game.city]) if q.id == "statue" else Game.t(q.text)
 

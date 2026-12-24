@@ -62,7 +62,7 @@ QUIET = """<script>
 # work. The browser shows a picture only when it is complete anyway, so the detour is not needed.
 SWAP = 'if(contextAttributes.explicitSwapControl&&!contextAttributes.renderViaOffscreenBackBuffer){contextAttributes.renderViaOffscreenBackBuffer=true}'
 
-CITIES = ['rome', 'paris', 'kyoto', 'cairo', 'gastein']
+CITIES = ['rome', 'paris', 'kyoto', 'cairo', 'gastein', 'berlin']
 
 def read_pack(path):
     """The files of a Godot pack: name -> content."""

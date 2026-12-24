@@ -5,7 +5,7 @@
 # cp tools/river_bed.gd models/_q.gd && godot --headless --path . --script res://models/_q.gd [city ...] ; rm models/_q.gd*
 extends SceneTree
 
-const CITIES := ["rome", "paris", "cairo", "kyoto"]
+const CITIES := ["rome", "paris", "cairo", "kyoto", "berlin"]
 const STEP := 2.0         # length of a piece of quay, as in tools/outskirts.py
 
 var r: Dictionary

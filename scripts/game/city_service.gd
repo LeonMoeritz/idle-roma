@@ -1,6 +1,7 @@
 class_name CityService extends Object
 ## The one city service of each city: Rome restores its old stones, Paris catches pickpockets, Cairo looks after people in the
-## heat, Kyoto watches over fire, Bad Gastein brings people down from the mountain.
+## heat, Kyoto watches over fire, Bad Gastein brings people down from the mountain, Berlin sweeps up
+## after its long nights.
 ## The station helps all the time (guard). Now and then something happens at a sight, more often the harder the city is run,
 ## and the player chooses between hearts and good business. Whoever does not look misses that reward, never more.
 ## Rome has no such calls: its workshop only makes guests spend more (care).
@@ -33,6 +34,9 @@ const ALL := {
 	"gastein": {"icon": "rescue", "name": "Mountain rescue", "text": "Brings lost hikers down safely.",
 		"guard": "Missed sights spoil the day %d%% less.",
 		"call": "Somebody is stuck on the way to %s.", "hearts": "Bring them down safely", "rush": "Let the dog say hello"},
+	"berlin": {"icon": "broom", "name": "Street sweepers", "text": "Sweep up after long nights.",
+		"guard": "Mornings are %d%% less grumpy.",
+		"call": "Confetti everywhere at %s.", "hearts": "Sweep it up", "rush": "Let the party go on"},
 }
 
 ## What is going on: {site, t = seconds since the call, state = "open" or "sent", choice = "hearts" or "rush"}, or empty.
@@ -83,6 +87,7 @@ static func strain() -> float:
 			for id in open: sum += minf(1.0, float(T.queue_len(id)) / maxi(1, T.max_queue(id)))
 			return clampf(1.5 * sum / maxi(1, open.size()), 0, 1)
 		"cairo": return 1.0 if CityRule.hot() else 0.1
+		"berlin": return 1.0 if Game.hour() >= CityRule.NIGHT[0] or Game.hour() < CityRule.MORNING[1] else 0.4
 		"gastein": return 1.0 if int(Game.year) % 4 == 3 else 0.5
 	return full
 

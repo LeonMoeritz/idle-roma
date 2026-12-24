@@ -11,8 +11,8 @@ const HALF := 1.5 * Glide.SCALE            # half its length
 const CREW := Vector3.ONE * 0.86          # the crew is modelled 1.65 m tall, people are 1.4 m
 const WORK := 7.0            # seconds the crew needs
 const PACE := 2.6            # over the pavement
-const SMOKE := {"kyoto": ["#8b8790", "#a9a5ad", "#6f6b75"], "cairo": ["#ffd27a", "#ffb35c"], "paris": ["#ffe27a", "#ffffff"], "gastein": ["#ffffff", "#ffb35c"]}
-const HELP := {"kyoto": ["#8fd3f5", "#dff6ff", "#5fb4e0"], "cairo": ["#8fd3f5", "#dff6ff", "#ffffff"], "paris": ["#5a9cff", "#ffffff", "#ffc629"], "gastein": ["#f08a24", "#ffffff", "#ffc629"]}
+const SMOKE := {"kyoto": ["#8b8790", "#a9a5ad", "#6f6b75"], "cairo": ["#ffd27a", "#ffb35c"], "paris": ["#ffe27a", "#ffffff"], "gastein": ["#ffffff", "#ffb35c"], "berlin": ["#ff5f8f", "#ffc629", "#4fb8e8"]}
+const HELP := {"kyoto": ["#8fd3f5", "#dff6ff", "#5fb4e0"], "cairo": ["#8fd3f5", "#dff6ff", "#ffffff"], "paris": ["#5a9cff", "#ffffff", "#ffc629"], "gastein": ["#f08a24", "#ffffff", "#ffc629"], "berlin": ["#f4831f", "#ffffff", "#ffd98a"]}
 
 var main: Main
 var d := {}

@@ -34,6 +34,8 @@ STYLE = {
                  river=dict(stone='#d8bd92', cap='#f0ddb6', moss='#7b7a55'), foot='#bd9c74'),
 }
 # the shader lays cobbles where a face has exactly the colour of `tar` or `pave` (cobbles() in shaders/lowpoly.gdshaderinc): there every face keeps its shade
+STYLE['berlin'] = dict(tar='#7b7d82', under='#928c82', kerb='#dedacd', pave='#c6bfb0', base='#d0c4ad', square='#d3c7ae', trim='#ebe5d6', lawn='#7fb44c', path='#e0d2aa',
+                       river=dict(stone='#c4bba6', cap='#e6dfcd', moss='#70775c'), foot='#aca394')
 STYLE['gastein'] = dict(tar='#918b82', under='#8a8576', kerb='#a39c8e', pave='#d6cfbd', base='#cfc6b2', square='#c2b8a8', trim='#b7b0a0', lawn='#7fbb50', path='#cdbf9c', foot='#b0a695', stone='#b9b5aa', cobbled=True)
 rgb = lambda h: tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
 def areas(g): return [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > 1e-3]

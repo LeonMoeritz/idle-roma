@@ -1,5 +1,6 @@
 """The city service: one station per city, in the style of that city, with its vehicle and its crew.
-     Rome restorers, Paris police on bicycles, Cairo medics, Kyoto fire brigade, Bad Gastein mountain rescue.
+     Rome restorers, Paris police on bicycles, Cairo medics, Kyoto fire brigade, Bad Gastein mountain rescue,
+     Berlin the street sweepers.
    python tools/stations.py [city ...]     writes to tools/raw/<city>/
      service_0.bin          the building site, service_1..3.bin the station: each level adds something
      service_car.bin        the vehicle, front to +z (Bad Gastein: service_car_snow.bin for the winter;
@@ -43,7 +44,7 @@ class Plot(At):
 
 def site(city, col):
     """Before it is built: a plot with a fence, a heap of what it will be made of, and a sign"""
-    s = Plot(); s.floor(col); stuff = {'rome': '#efe6d6', 'paris': '#e6d7b8', 'cairo': '#e2bf8c', 'kyoto': '#a98060', 'gastein': '#8a5a38'}[city]; c = rgb(stuff)
+    s = Plot(); s.floor(col); stuff = {'rome': '#efe6d6', 'paris': '#e6d7b8', 'cairo': '#e2bf8c', 'kyoto': '#a98060', 'gastein': '#8a5a38', 'berlin': '#b4553f'}[city]; c = rgb(stuff)
     for x in np.arange(-3.9, 4.0, 1.3): s.box(x, 2.75, 0.1, 0.1, G, G + 0.75, WOOD); s.box(x, -2.75, 0.1, 0.1, G, G + 0.75, WOOD)
     for z in (2.75, -2.75):
         for y in (0.35, 0.62): s.bar((-3.9, G + y, z), (3.9, G + y, z), 0.05, 0.1, WOOD)
@@ -157,6 +158,43 @@ def cairo(l):
             t = i * math.tau / 7; c, d = math.cos(t), math.sin(t); y = G + 2.7; s.bar((x + 0.28, y, z), (x + 0.28 + c * 0.65, y + 0.2, z + d * 0.65), 0.24, 0.05, rgb('#5f9a48')); s.bar((x + 0.28 + c * 0.65, y + 0.2, z + d * 0.65), (x + 0.28 + c * 1.15, y - 0.25, z + d * 1.15), 0.18, 0.05, rgb('#4f8a3f'))
     return s
 
+# ---- Berlin: the street sweepers, a depot of red brick with everything else in orange ----
+ORANGE = rgb('#f4831f')
+def berlin(l):
+    s = Plot(); s.floor('#cdc6b8'); B, BD, S, Z = rgb('#b9583f'), rgb('#94432f'), rgb('#ead9b8'), rgb('#7f8791'); H = 2.7 if l == 1 else 4.1
+    s.box(DOOR, -0.7, 3.0, 3.6, G, G + 0.03, rgb('#a29d94')); s.box(DOOR, -2.5, 3.2, 0.14, G, 2.5, B)                                     # the garage: an orange door rolled up under the lintel
+    for q in (-1, 1): s.box(DOOR + q * 1.5, -0.75, 0.2, 3.6, G, 2.5, B); s.box(DOOR + q * 1.46, 1.02, 0.36, 0.2, G, 2.5, BD); s.box(DOOR + q * 1.46, 1.05, 0.4, 0.22, 1.2, 1.32, S)
+    s.box(DOOR, 1.02, 3.28, 0.2, 2.12, 2.5, B)
+    for i in range(3): s.box(DOOR, 0.92, 2.56, 0.08, 1.88 + i * 0.09, 1.96 + i * 0.09, shade(ORANGE, 1.0 if i % 2 else 0.86))
+    s.box(DOOR, -0.75, 3.5, 3.9, 2.5, 2.64, S); s.box(DOOR, -0.75, 3.3, 3.7, 2.64, 2.86, B)
+    for i in range(7): s.box(DOOR - 1.5 + i * 0.5, 1.02, 0.28, 0.22, 2.86, 3.08, B); s.box(DOOR - 1.5 + i * 0.5, 1.02, 0.32, 0.26, 3.08, 3.14, S)
+    s.box(DOOR, 1.15, 1.5, 0.04, 2.2, 2.44, ORANGE); [s.box(DOOR - 0.5 + i * 0.25, 1.18, 0.14, 0.02, 2.27, 2.37, WHITE) for i in range(5)]
+    s.box(1.65, -0.8, 4.3, 3.7, G, H, B); s.box(1.65, -0.8, 4.4, 3.8, G, 0.45, BD)
+    for y in ([H - 0.42] if l == 1 else [2.3, H - 0.42]): s.box(1.65, -0.8, 4.38, 3.78, y, y + 0.12, S)
+    for x in (-0.42, 3.72): s.box(x, 1.05, 0.3, 0.16, G, H, BD)
+    s.box(1.65, -0.8, 4.6, 4.0, H, H + 0.14, S); s.box(1.65, -0.8, 4.3, 3.7, H + 0.14, H + 0.95, Z, 2.6, 2.0)
+    for x in (0.55, 2.75):
+        s.window(x, 1.08, 0.75, 0.75, 1.62, WHITE); s.box(x, 1.12, 0.95, 0.12, 0.62, 0.69, S); s.box(x, 1.1, 0.95, 0.06, 1.7, 1.8, S)
+        if l > 1: s.window(x, 1.08, 0.75, 2.65, 3.4, WHITE); s.box(x, 1.12, 0.95, 0.12, 2.52, 2.59, S)
+    if l > 1: s.window(1.65, 1.08, 0.6, 2.65, 3.4, WHITE)
+    s.box(1.65, 1.08, 0.94, 0.1, G, 1.85, S); s.box(1.65, 1.14, 0.7, 0.06, G, 1.65, ORANGE); s.box(1.65, 1.18, 0.4, 0.03, 0.95, 1.5, GLASS, glow=lit()); s.box(1.65, 1.5, 1.2, 0.7, G, G + 0.09, S)
+    for x in (1.05, 2.25): s.box(x, 1.2, 0.05, 0.26, 1.78, 1.83, DARK); s.lamp(x, 1.68, 1.3, 0.13, rgb('#ffc46a'))
+    for i, c in enumerate((ORANGE, rgb('#3f7f5a'), rgb('#e8b83a'))):                          # the bins
+        x = 2.55 + i * 0.52; s.box(x, 1.85, 0.36, 0.38, G + 0.06, G + 0.72, c, 0.42, 0.44); s.box(x, 1.85, 0.46, 0.48, G + 0.72, G + 0.8, shade(c, 0.8)); s.box(x, 2.05, 0.3, 0.06, G, G + 0.12, BLACK)
+    for x in (-0.28, -0.08, 0.12): s.bar((x, G + 0.35, 1.75), (x, 1.75, 1.22), 0.05, 0.05, WOOD); s.box(x, 1.8, 0.16, 0.12, G, G + 0.38, rgb('#e0b35a'), 0.07, 0.07)       # brooms
+    if l > 1:                                                                         # a clock in the middle of the roof
+        s.box(1.65, 0.85, 1.1, 0.4, H + 0.1, H + 1.0, B); s.box(1.65, 0.85, 1.25, 0.5, H + 1.0, H + 1.12, S); s.gable(1.65, 0.85, 1.25, 0.5, H + 1.12, 0.4, Z, 'z')
+        s.box(1.65, 1.07, 0.66, 0.05, H + 0.22, H + 0.88, S); s.box(1.65, 1.1, 0.54, 0.04, H + 0.28, H + 0.82, WHITE, glow=NIGHT); s.box(1.65, 1.13, 0.05, 0.02, H + 0.53, H + 0.76, BLACK); s.box(1.73, 1.13, 0.18, 0.02, H + 0.52, H + 0.57, BLACK)
+    if l > 2:                                                                         # a round tower as at the bridge, and a broom as tall as a house on it
+        x, z = 3.45, -0.1; s.post(x, z, 0.72, G, H + 1.4, B, None, 10); s.post(x, z, 0.84, H + 1.4, H + 1.56, S, None, 10); s.post(x, z, 0.76, 0.12, 0.45, BD, None, 10)
+        for y in (2.3, H - 0.1): s.post(x, z, 0.76, y, y + 0.12, S, None, 10)
+        for i in range(8): a = i * math.tau / 8 + 0.39; s.box(x + math.cos(a) * 0.68, z + math.sin(a) * 0.68, 0.2, 0.2, H + 1.56, H + 1.8, B)
+        s.post(x, z, 0.62, H + 1.56, H + 2.9, rgb('#5f9f86'), 0.05, 10)
+        s.bar((x, H + 2.8, z), (x, H + 4.3, z), 0.08, 0.08, WOOD); s.post(x, z, 0.13, H + 4.2, H + 4.34, ORANGE, 0.17, 8); s.post(x, z, 0.16, H + 4.34, H + 4.95, rgb('#e0b35a'), 0.36, 8)
+        for y in (0.9, 3.0): s.window(x, z + 0.7, 0.36, y, y + 0.8, WHITE)
+        s.pot(-0.3, 2.35, '#5f9a48', '#f4831f'); s.pot(0.55, 2.35, '#5f9a48', '#f4831f')
+    return s
+
 # ---- Bad Gastein: mountain rescue, a timber hut on a stone foot with a winch and a mast ----
 def gastein(l):
     s = Plot(); s.floor('#c9c4b8'); ST, OR, SH = rgb('#a9a59c'), rgb('#f08a24'), rgb('#6f5548')
@@ -255,6 +293,16 @@ def ambulance():                         # an old van in the colour of the sand
     s.box(0, -0.4, 0.9, 1.5, 1.8, 1.86, D); [s.post(q, -0.75, 0.15, 1.86, 2.2, rgb('#4aa3c9'), None, 8) for q in (-0.28, 0.08)]; s.box(0.0, -0.1, 0.8, 0.4, 1.86, 2.06, WHITE); beacon(s, 0, 1.8, 0.6, rgb('#3fa0ff'))
     [s.post(q * 0.4, 1.4, 0.13, 0.6, 0.86, rgb('#fff3c0'), None, 8) for q in (-1, 1)]; s.box(0, 1.47, 1.25, 0.1, 0.34, 0.46, GREY); s.box(0, -1.5, 0.5, 0.14, 0.6, 1.1, BLACK)
     return s
+def sweeper():                           # orange, two round brushes in front and a tank behind
+    s = Plot(); O = ORANGE
+    for z in (-0.8, 0.75):
+        for x in (-0.55, 0.55): wheel(s, x, z, 0.28)
+    s.box(0, -0.05, 1.12, 2.5, 0.32, 0.62, rgb('#4a4d55')); s.box(0, -0.62, 1.2, 1.45, 0.62, 1.5, O, 1.1, 1.3); s.box(0, -0.62, 1.22, 1.47, 0.84, 0.96, WHITE, 1.2, 1.45); s.box(0, -0.62, 0.9, 1.1, 1.5, 1.58, shade(O, 0.8))
+    s.box(0, 0.68, 1.12, 1.0, 0.5, 0.9, O); s.box(0, 0.66, 1.08, 0.94, 0.9, 1.62, O, 0.94, 0.74); s.box(0, 0.64, 1.0, 0.8, 1.62, 1.7, WHITE)
+    s.box(0, 1.1, 0.88, 0.1, 0.96, 1.54, GLASS, 0.8); [s.box(q * 0.52, 0.68, 0.06, 0.6, 0.98, 1.52, GLASS) for q in (-1, 1)]
+    for q in (-1, 1): s.post(q * 0.42, 1.18, 0.09, 0.66, 0.82, rgb('#fff3c0'), None, 8); s.bar((q * 0.3, 0.5, 1.1), (q * 0.42, 0.34, 1.5), 0.07, 0.07, GREY); s.post(q * 0.42, 1.52, 0.4, 0.02, 0.16, rgb('#e0b35a'), 0.26, 9); s.post(q * 0.42, 1.52, 0.2, 0.16, 0.26, BLACK, None, 8)
+    s.bar((0.5, 1.4, -1.38), (0.5, 0.3, -1.38), 0.14, 0.14, BLACK); s.bar((-0.3, 0.7, -1.4), (-0.3, 2.0, -1.4), 0.05, 0.05, WOOD); s.box(-0.3, -1.4, 0.3, 0.12, 1.95, 2.25, rgb('#e0b35a'), 0.4); beacon(s, 0, 1.7, 0.62, rgb('#ffa02c'))
+    return s
 def offroader(snow=False):
     s = Plot(); O = rgb('#f08a24')
     if snow:                             # on tracks and skis
@@ -319,6 +367,10 @@ def crew(city):
     elif city == 'cairo':
         for x in (a, b): person(s, x, 0, WHITE, rgb('#2f9c94'), rgb('#2f9c94'), 'cap'); s.box(x, 0.0, 0.46, 0.3, 0.5, 0.95, WHITE); s.box(x + 0.1, 0.16, 0.14, 0.03, 1.02, 1.08, GREEN); s.box(x + 0.1, 0.16, 0.05, 0.03, 0.98, 1.12, GREEN)
         s.box(a + 0.28, 0.34, 0.34, 0.16, 0.5, 0.78, WHITE); s.box(a + 0.28, 0.43, 0.2, 0.02, 0.61, 0.67, GREEN); s.post(b + 0.28, 0.32, 0.06, 0.8, 1.08, rgb('#4aa3c9'), 0.03, 7)
+    elif city == 'berlin':               # orange from head to foot, with brooms
+        for x in (a, b):
+            person(s, x, 0, ORANGE, ORANGE, ORANGE, 'cap'); s.box(x, 0, 0.45, 0.29, 0.92, 0.98, WHITE); [s.box(x + q * 0.1, 0, 0.17, 0.2, 0.26, 0.32, WHITE) for q in (-1, 1)]
+            s.k.beam((x + 0.28, 1.35, 0.14), (x + 0.3, 0.26, 0.52), 0.05, 0.05, WOOD); s.box(x + 0.3, 0.56, 0.36, 0.14, 0.0, 0.28, rgb('#e0b35a'), 0.22, 0.09)
     elif city == 'gastein':              # and their dog
         for x, c in ((a, rgb('#f08a24')), (b, RED)): person(s, x, 0, c, rgb('#33507f'), WHITE, 'helmet'); s.box(x, -0.22, 0.36, 0.2, 0.75, 1.25, rgb('#2f6fd0')); s.k.beam((x - 0.2, 1.22, 0.14), (x + 0.18, 0.78, 0.16), 0.06, 0.05, GOLD)
         W, BR = rgb('#fbf6ea'), rgb('#a8643a'); s.box(0, 0.45, 0.28, 0.66, 0.28, 0.58, W); s.box(0, 0.35, 0.3, 0.32, 0.36, 0.6, BR); [s.box(p, q, 0.09, 0.1, 0, 0.3, W) for p in (-0.09, 0.09) for q in (0.2, 0.7)]; s.box(0, 0.88, 0.24, 0.26, 0.5, 0.78, BR); s.box(0, 1.03, 0.14, 0.18, 0.5, 0.64, W); s.box(0, 1.13, 0.06, 0.04, 0.58, 0.64, BLACK); [s.box(p, 0.84, 0.05, 0.14, 0.52, 0.76, shade(BR, 0.7)) for p in (-0.14, 0.14)]; s.post(0, 0.8, 0.09, 0.34, 0.5, RED); s.k.beam((0, 0.55, 0.14), (0, 0.75, -0.08), 0.07, 0.07, W)
@@ -327,9 +379,9 @@ def crew(city):
         s.k.beam((a + 0.28, 0.84, 0.24), (a + 0.32, 1.15, 0.5), 0.05, 0.05, WOOD); s.box(a + 0.32, 0.52, 0.14, 0.1, 1.1, 1.24, GREY); s.k.beam((b + 0.28, 0.84, 0.24), (b + 0.28, 1.05, 0.55), 0.04, 0.04, WOOD); s.box(b + 0.28, 0.6, 0.12, 0.06, 1.02, 1.12, rgb('#e8c98a')); s.post(0, 0.3, 0.14, 0.0, 0.26, rgb('#d8452f'), 0.17, 8)
     return s
 
-PLOT = {'rome': 3, 'paris': 1, 'cairo': 2, 'kyoto': 2, 'gastein': 0}     # those that face the camera, near a sight that opens early
-STATION = {'rome': (rome, '#e6d2aa'), 'paris': (paris, '#d8d0be'), 'cairo': (cairo, '#ead2a4'), 'kyoto': (kyoto, '#d9d6cc'), 'gastein': (gastein, '#c9c4b8')}
-CAR = {'rome': ape, 'paris': bicycles, 'cairo': ambulance, 'kyoto': fire_engine, 'gastein': offroader}
+PLOT = {'rome': 3, 'paris': 1, 'cairo': 2, 'kyoto': 2, 'gastein': 0, 'berlin': 1}     # those that face the camera, near a sight that opens early
+STATION = {'rome': (rome, '#e6d2aa'), 'paris': (paris, '#d8d0be'), 'cairo': (cairo, '#ead2a4'), 'kyoto': (kyoto, '#d9d6cc'), 'gastein': (gastein, '#c9c4b8'), 'berlin': (berlin, '#cdc6b8')}
+CAR = {'rome': ape, 'paris': bicycles, 'cairo': ambulance, 'kyoto': fire_engine, 'gastein': offroader, 'berlin': sweeper}
 if __name__ == '__main__':
     for c in sys.argv[1:] or list(STATION):
         to = f'tools/raw/{c}/'; os.makedirs(to, exist_ok=True); make, col = STATION[c]; made = {'service_0': site(c, col), 'service_car': CAR[c](), 'service_crew': crew(c)}
