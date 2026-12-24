@@ -109,9 +109,21 @@ g_detail={
 "type": "sampler2DArray",
 "value": ""
 }
+g_blend={
+"type": "sampler2D",
+"value": ""
+}
+g_blend_box={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+g_old={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
 g_ways={
 "type": "vec4",
-"value": Vector4(9, 3, 2, 0)
+"value": Vector4(8, 3, 3, 0)
 }
 g_season={
 "type": "vec3",

@@ -42,7 +42,7 @@ func setup(camera: Camera3D, s: Sunlight) -> void:
 	sunlight = s
 	if not Sunlight.used: return
 	for n in get_parent().find_children("*", "GeometryInstance3D", true, false): if n.has_meta("town"): _add(n)
-	eye.cull_mask &= ~(DIM | SUN | DEEP | LIVE)
+	eye.cull_mask &= ~(DIM | SUN | DEEP | LIVE | Blend.BELOW)
 	paint.shader = preload("res://shaders/backdrop.gdshader")
 	var q := QuadMesh.new()
 	sheet.mesh = q
@@ -105,7 +105,7 @@ func _add(n: GeometryInstance3D) -> void:
 	t.material_override = mats[from]
 	t.custom_aabb = n.custom_aabb
 	t.extra_cull_margin = n.extra_cull_margin
-	t.layers = DIM | SUN | DEEP
+	t.layers = DIM | SUN | DEEP | Blend.BELOW
 	t.set_meta("twin", true)
 	t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(t)

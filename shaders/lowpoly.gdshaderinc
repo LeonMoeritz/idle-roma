@@ -19,7 +19,10 @@ global uniform vec3 g_river_light;
 global uniform float g_wet;                       // the ground in the rain (scripts/weather.gd)
 global uniform vec3 g_season;                    // how much of winter (snow), autumn and spring there is
 global uniform sampler2DArray g_detail : filter_linear_mipmap, repeat_enable;   // what surfaces are made of, tools/detail.py: colour times twice this
+global uniform vec3 g_old;                       // the old part of a mountain town, where the streets are cobbled: x, z, how far around
 global uniform vec4 g_ways;                      // and what the streets, the pavements and the yards of this city are made of (Main.WAYS)
+global uniform sampler2D g_blend : filter_linear, repeat_disable;     // what lies around each spot of the ground: its colour, alpha = how much of it is something else (scripts/blend.gd)
+global uniform vec4 g_blend_box;                 // from where in the city, and 1 / its size; 0 = none
 uniform vec4 flood = vec4(0.0, 0.0, 0.0, 1.0);   // floodlight colour, and how high it reaches
 uniform float shade = 1.0;                        // 0 = shadows of others do not fall on it
 uniform float shine = 0.0;                        // a band of gold runs over it: the famous guest
@@ -88,6 +91,7 @@ varying flat uint side;              // which way the face looks. The two highes
 #endif
 
 #ifdef PLATE
+const uint BELOW = 256u;             // the layer of the camera in scripts/blend.gd
 uniform float reach = 500.0;         // how far away the deepest spot of the picture is
 varying float stirs;                 // sways or ripples: that is not still
 #endif
@@ -151,10 +155,11 @@ float cobbled(vec3 s0) {
 	return max(step(distance(s0, vec3(0.5627, 0.5451, 0.5059)), 0.003), 2.0 * step(distance(s0, vec3(0.8353, 0.8118, 0.7412)), 0.003));
 }
 
+float dice(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 #ifdef STUFF
 // The tiles of tools/detail.py, and how many metres each of them covers
-const int COBBLES = 1, SETTS = 2, SLABS = 3, ROCK = 4, PLASTER = 5, WOOD = 6, LEAVES = 7, SAND = 8, ASPHALT = 9, SNOW = 10;
-const float WIDE[11] = {1.0, 4.8, 4.8, 4.8, 11.0, 6.0, 2.4, 3.2, 5.0, 5.0, 7.0};
+const int COBBLES = 1, SETTS = 2, SLABS = 3, ROCK = 4, PLASTER = 5, WOOD = 6, SAND = 7, ASPHALT = 8, SNOW = 9;
+const float WIDE[10] = {1.0, 4.8, 4.8, 4.8, 11.0, 6.0, 2.4, 5.0, 4.8, 7.0};
 
 // What is a face made of? The models only have a colour, a kind (panes.gdshaderinc) and a place, and that is enough to tell. Worked out once per face, at the
 // corner that belongs to it alone. s = colour of the model, wn = which way it looks. The result: number of the tile + 16 * from where it is laid on (0 above, 1 and 2 from the side)
@@ -164,10 +169,10 @@ float made_of(vec3 s, int kind, float sways, vec3 wn) {
 	bool green = s.g > s.r * 1.05 && s.g > s.b * 1.1;
 	int k = PLASTER;
 #ifdef TREE
-	k = green || s.r > 0.8 && s.b > 0.5 ? LEAVES : WOOD;
+	if (green || s.r < s.b * 1.45) return 0.0;             // crowns and blossoms keep their plain faces
+	k = WOOD;
 #else
-	if (leafy > 0.5) k = LEAVES;
-	else if (sways > 0.0) return 0.0;                      // flags, blades of grass
+	if (sways > 0.0) return 0.0;                            // bushes, flags, blades of grass
 	else if (kind == 21 || kind == 22) {                    // the ground, by its height (PORTING.md: heights)
 		float stones = cobbled(s);
 		if (stones > 0.5) k = int(stones < 1.5 ? g_ways.x : g_ways.y);
@@ -178,9 +183,8 @@ float made_of(vec3 s, int kind, float sways, vec3 wn) {
 	else if (kind == 12) k = WOOD;
 	else if (kind > 0 && kind < 6 || kind > 8 && kind < 14) return 0.0;        // glass, railings, flowers: they are drawn already
 	else if (kind == 0) {
-		if (turf(s, up)) return 0.0;
-		if (green) k = LEAVES;                                                    // firs, hedges
-		else if (s.b > s.r && light > 0.87 && up > 0.2) k = SNOW;
+		if (green) return 0.0;                                  // meadows, firs, hedges
+		if (s.b > s.r && light > 0.87 && up > 0.2) k = SNOW;
 		else if (up > 0.97 && over_ground < -0.03) k = SAND;
 		else if (grey < 0.16 && light > 0.36 && light < 0.76 && up > 0.03 && up < 0.97 && (g_rise.w > 0.0 || over_ground < 1.5)) k = ROCK;
 		else if (s.r > s.b * 1.45 && light < 0.52) k = WOOD;
@@ -189,18 +193,21 @@ float made_of(vec3 s, int kind, float sways, vec3 wn) {
 	if (g_season.x > 0.5 && up > 0.35 && (over_ground > 0.35 || k == SAND || k == ROCK)) k = SNOW;
 	return float(k + 16 * (up > 0.6 ? 0 : abs(wn.z) > abs(wn.x) * 1.02 ? 1 : 2));
 }
+bool natural(vec3 s, float up) { return turf(s, up) || s.b >= s.r && dot(s, vec3(0.3, 0.6, 0.1)) > 0.36 || max(s.r, max(s.g, s.b)) - min(s.r, min(s.g, s.b)) < 0.1 && up < 0.97 && s.g < 0.76; }      // meadow, snow, rock
+// Does this face belong to the ground, where one material goes over into the next (mingled())? Kerbs, lids and markings lie on top and stay as they are
+bool ground_face(vec3 s, int kind, vec3 wn) { return g_border > 0.0 && wet == 0.0 && glow == 0.0 && (kind == 21 || kind == 0 && abs(wn.y) > 0.3 && over_ground > -0.6 && (over_ground < 0.04 || g_rise.w > 0.0 && over_ground < 1.2 && natural(s, abs(wn.y)))); }
 // How much lighter or darker it is right here, per colour (1 = as it is); a = a joint
 vec4 detail() {
-	int k = int(made + 0.5);
+	int k = int(made + 0.5) % 64;
 	if (k == 0) return vec4(1.0, 1.0, 1.0, 0.0);
 	vec2 p = k < 16 ? at.xz : k < 32 ? vec2(at.x, -at.y) : vec2(at.z, -at.y);
 	k = k % 16;
+	if (k == ASPHALT && g_old.z > 0.0 && length(p - g_old.xy) + 2.4 * dice(floor(vec2(p.x + p.y, p.x - p.y) * 1.3)) < g_old.z) k = COBBLES;      // stone by stone the one ends in the other
 	vec4 t = texture(g_detail, vec3(p / WIDE[k], float(k - 1)));
 	return vec4(t.rgb * 2.0, (1.0 - t.a) * 1.11);
 }
 #endif
 
-float dice(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 // A tuft: a fan of blades. x = is there one here, y = how far up the blade, 0 to 1. p in metres, one in a field of `size` metres, in `many` of them.
 // The camera always looks north-west (camera_rig.gd: az), so they stand upright on the screen
 vec2 tuft(vec2 p, float size, float many, float px) {
@@ -246,8 +253,8 @@ vec3 mown(vec3 c, float m) { return c * mix(vec3(1.0), m > 0.0 ? vec3(1.12, 1.08
 #ifdef PANES
 // Stones beside grass (tools/verge.py): spot.x = metres from there, spot.y = which green. The grass grows in between them, first in the joints, then over
 // them, and there is no line where one ends and the other begins. s0 becomes green where grass is, so that the seasons treat it as such.
+const vec3 GREENS[6] = {vec3(0.498, 0.733, 0.314), vec3(0.525, 0.761, 0.341), vec3(0.498, 0.710, 0.282), vec3(0.486, 0.694, 0.322), vec3(0.525, 0.710, 0.282), vec3(0.804, 0.714, 0.463)};
 vec3 fringe(vec3 c, inout vec3 s0, float gap) {
-	const vec3 GREENS[6] = {vec3(0.498, 0.733, 0.314), vec3(0.525, 0.761, 0.341), vec3(0.498, 0.710, 0.282), vec3(0.486, 0.694, 0.322), vec3(0.525, 0.710, 0.282), vec3(0.804, 0.714, 0.463)};
 	vec2 p = at.xz; float px = max(length(vec2(length(dFdx(p)), length(dFdy(p)))), 0.0001), d = spot.x, m = patch_(p);
 	int hue = clamp(int(-spot.y * 50.0 + 0.5), 0, 5);
 	float n = 0.5 + 0.5 * sin(p.x * 3.1 + 1.9 * sin(p.y * 2.3)) * sin(p.y * 3.7 + 1.6 * sin(p.x * 1.9 + 0.7)), fine = clamp(0.13 / px - 0.7, 0.0, 1.0);
@@ -260,6 +267,7 @@ vec3 fringe(vec3 c, inout vec3 s0, float gap) {
 	s0 = grown + bush > 0.5 ? GREENS[hue] : s0;
 	vec3 g = pow((GREENS[hue] + 0.055) / 1.055, vec3(2.4));
 	c *= mix(vec3(1.0), hue < 5 ? vec3(0.80, 0.93, 0.68) : vec3(1.0, 0.95, 0.85), (0.35 + 0.5 * n) * (1.0 - smoothstep(creep, 0.95, d)));      // moss, or sand
+	c *= 1.0 - (hue < 5 ? 0.32 : 0.14) * fine * (1.0 - smoothstep(0.0, 0.11, d - creep));      // the blades stand higher than the stone: a little shade at their foot
 	vec3 lush = hue < 5 ? grass(mown(g, m), p, m) : g;
 	c = mix(c, lush, grown);
 	return mix(c, g * mix(vec3(0.6, 0.72, 0.62), vec3(1.25, 1.2, 0.98), smoothstep(0.05, 0.75, t.y)), bush);
@@ -301,6 +309,35 @@ vec3 in_season(vec3 c, vec3 s0, vec3 wn) {
 }
 #endif
 
+#if defined(STUFF) && defined(PANES) && defined(OPENGL)
+// Near a line between two materials small facets of the one lie among those of the other, more of them the nearer it gets, half and half on the line itself.
+// Both sides come to the same facets there: the darker one takes a facet where its number is below the share, the lighter one where it is above.
+// The facets lie on the face itself, not on its picture from above: on a steep one (the banks of a river) that would be stripes from top to bottom.
+// There what lies above hangs over the edge a little, less and less further down.
+const vec2 FROM_SUN = vec2(-0.55, -0.83);          // where the light comes from, as in the tiles
+float facet(vec2 p, float near) {
+	vec2 q = (p + 0.12 * sin(p.yx * vec2(3.1, 2.7))) / 0.34, s = vec2(q.x - 0.5 * q.y, q.y), k = floor(s), f = s - k;
+	return mix(0.5, mix(0.25, 0.75, dice(k + 0.37 * step(1.0, f.x + f.y))), near);
+}
+// c = how it looks so far, s0 = the colour of the model, light = how much light the picture of tools/floor.py leaves
+vec3 mingled(vec3 c, inout vec3 s0, float light, float up) {
+	vec4 m = textureLod(g_blend, (at.xz - g_blend_box.xy) * g_blend_box.zw, 0.0);
+	m.a *= mix(smoothstep(-1.5, 0.0, over_ground), 1.0, smoothstep(0.5, 0.8, up));
+	if (m.a < 0.03 || g_blend_box.z == 0.0) return c;
+	vec3 o = clamp(s0 + (m.rgb - s0) / max(m.a, 0.25), vec3(0.0), vec3(1.0));      // the other one: what is left of the mean without this one
+	int laid = int(made + 0.5) % 64 / 16;
+	vec2 p = laid == 0 ? at.xz : laid == 1 ? vec2(at.x, -at.y) : vec2(at.z, -at.y);
+	float px = max(length(vec2(length(dFdx(p)), length(dFdy(p)))), 0.0001), near = clamp(0.3 / px - 0.7, 0.0, 1.0), n = facet(p, near);
+	bool dark = dot(s0 - o, vec3(1.0)) < 0.0;
+	float t = smoothstep(-0.18, 0.18, m.a - (dark ? n : 1.0 - n));
+	// The lighter of the two lies on top: a bright rim towards the sun, a little shade behind it
+	float n2 = facet(p + FROM_SUN * 0.07, near), t2 = smoothstep(-0.18, 0.18, m.a - (dark ? n2 : 1.0 - n2)), step_ = dark ? t2 - t : t - t2;
+	step_ *= near * min(1.0, 2.5 * length(s0 - o));
+	if (t > 0.5) s0 = o;
+	return mix(c, to_light(o) * light * (0.88 + 0.24 * n), t) * (1.0 - 0.34 * max(step_, 0.0) + 0.16 * max(-step_, 0.0));
+}
+#endif
+
 #ifndef PERSON
 // All that lies on a face: its material, grass, the season. s0 = the colour of the model, wn = which way it looks
 vec3 dressed(vec3 c, vec3 s0, vec3 wn) {
@@ -308,8 +345,13 @@ vec3 dressed(vec3 c, vec3 s0, vec3 wn) {
 	vec4 d = detail();
 	bool snow = int(made + 0.5) % 16 == SNOW;
 	d.rgb *= d.rgb;                      // it was made for the screen, and this is linear light
+	float light = c.g / max(paint.g, 0.001);
 	if (!snow) c *= d.rgb;
-	c = in_season(meadow(c, s0, wn, d.a), s0, wn);
+	c = meadow(c, s0, wn, d.a);
+#if defined(PANES) && defined(OPENGL)
+	if (made > 63.5) c = mingled(c, s0, light, wn.y);
+#endif
+	c = in_season(c, s0, wn);
 	return snow ? c * d.rgb : c;
 #else
 	return in_season(meadow(c, s0, wn, 0.0), s0, wn);
@@ -707,7 +749,8 @@ void vertex() {
 #endif
 #ifdef STUFF
 #ifdef PANES
-	made = made_of(COLOR.rgb, int(pane.z), UV.x, normalize(mat3(MODEL_MATRIX) * NORMAL));
+	vec3 looks = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	made = made_of(COLOR.rgb, int(pane.z), UV.x, looks) + (ground_face(COLOR.rgb, int(pane.z), looks) ? 64.0 : 0.0);
 #else
 	made = made_of(COLOR.rgb, 0, UV.x, normalize(mat3(MODEL_MATRIX) * NORMAL));
 #endif
@@ -740,7 +783,7 @@ void vertex() {
 		plain = plain && !green;   // lighter towards the top
 #endif
 #ifdef PANES
-		plain = plain && pane.z < 0.5;   // what is painted differs from pixel to pixel: the ground, too (tools/floor.py)
+		plain = plain && pane.z < 0.5 && !(over_ground < (g_rise.w > 0.0 ? 1.2 : 0.04) && wn.y > 0.3);   // what is painted differs from pixel to pixel: the ground, too (tools/floor.py)
 #endif
 #ifdef NIGHT
 		plain = false;
@@ -1077,8 +1120,19 @@ void fragment() {
 	float facing = dot(wn, g_sun);
 #ifdef PLATE
 	if (stirs > 0.0) discard;
+#if defined(STUFF) && defined(PANES)
+	if (CAMERA_VISIBLE_LAYERS == BELOW) {      // for scripts/blend.gd: the plain colours of the ground. Where the lawn creeps in between the stones it is lawn already
+		bool hem = pane.z > 21.5 && pane.z < 22.5;
+		bool kerb = made < 63.5 && !hem;
+		if (kerb && !(pane.z < 0.5 && wn.y > 0.9 && over_ground > 0.05 && over_ground < 0.45)) discard;
+		ALBEDO = kerb ? vec3(1.0, 0.0, 1.0) : exactly(hem && spot.x < 0.4 ? GREENS[clamp(int(-spot.y * 50.0 + 0.5), 0, 5)] : COLOR.rgb);
+	} else {
+#else
+	{
+#endif
 	float share = facing > 0.0 && mist < 1.0 ? sun_shadow(wn, -VERTEX.z) : 0.0;
 	ALBEDO = plate(CAMERA_VISIBLE_LAYERS, -VERTEX.z, seen, share > 0.0 ? to_screen(c * (encode(f + facing * share * g_sun_color * 0.25) - bare) * (1.0 - mist)) : vec3(0.0));
+	}
 #else
 	if (facing > 0.0 && mist < 1.0) {
 		float open = sun_shadow(wn, -VERTEX.z);

@@ -18,6 +18,7 @@ func read_args() -> void:
 		return
 	Game.saving = false
 	seed(int(shot.get("seed", "7")))
+	Plate.on = not shot.has("noplate")                    # noplate=1: the real city also while the camera stands still, as when it moves (scripts/plate.gd)
 	Game.away = 0
 	Game.day = float(shot.get("hour", "12")) * 30
 	main.preview = int(shot.get("look", "0"))

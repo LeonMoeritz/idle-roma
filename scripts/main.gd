@@ -3,8 +3,9 @@ class_name Main extends Node3D
 ## The camera is in camera_rig.gd, touch and mouse in map_input.gd, pictures and simulations for checking in dev/.
 
 const SUN := Vector3(-0.46, 1, 0.62)
-## What streets, pavements and yards are made of, as tiles of tools/detail.py: 1 cobbles, 2 setts, 3 slabs, 8 sand, 9 asphalt
-const WAYS := {"rome": Vector4(1, 2, 2, 0), "paris": Vector4(9, 3, 2, 0), "cairo": Vector4(9, 3, 8, 0), "kyoto": Vector4(9, 3, 8, 0), "gastein": Vector4(1, 2, 2, 0)}
+## What streets, pavements and yards are made of, as tiles of tools/detail.py: 1 cobbles, 2 setts, 3 slabs, 7 sand, 8 asphalt
+const WAYS := {"rome": Vector4(8, 3, 3, 0), "paris": Vector4(8, 3, 7, 0), "cairo": Vector4(8, 3, 7, 0), "kyoto": Vector4(8, 3, 7, 0), "gastein": Vector4(8, 2, 2, 0)}
+const OLD := {"gastein": Vector3(3, -22, 31)}      # only the mountain town has cobbled streets, and only around its bridge and the waterfall: x, z, how far
 const DUST := ["#fff3dc", "#e9cfa2", "#d9bf92"]
 const CONFETTI := ["#d92f36", "#ffc629", "#ffffff", "#7d2f86", "#35b89a", "#ff6fa3"]
 
@@ -34,6 +35,7 @@ var night := Night.new()
 var quality := Quality.new()
 var sunlight := Sunlight.new()
 var hollows := Hollows.new()
+var blend := Blend.new()
 var plate := Plate.new()
 var people := People.new()
 var traffic := Traffic.new()
@@ -113,7 +115,7 @@ func _ready() -> void:
 	pictures.main = self
 	pictures.simulation.main = self
 	await _build_town()
-	for n in [night, people, traffic, signals, fx, extras, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, plate]: add_child(n)
+	for n in [night, people, traffic, signals, fx, extras, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, plate, blend]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	mood.setup(mat)
@@ -174,6 +176,7 @@ func _ready() -> void:
 	sunlight.setup(sun, camera.eye)
 	hollows.setup(sunlight)
 	plate.setup(camera.eye, sunlight)
+	blend.setup(plate, hollows.box, not quality.lame or not shot.is_empty())
 	Game.upgraded.connect(_on_upgrade)
 	Game.stage_reached.connect(_on_grow)
 	Game.unlocked.connect(_on_grow)
@@ -209,7 +212,7 @@ func _open() -> void:
 			var quiet := 0.0
 			for i in 60:
 				await get_tree().process_frame
-				quiet = quiet + get_process_delta_time() if hollows.done() else 0.0
+				quiet = quiet + get_process_delta_time() if hollows.done() and blend.done() else 0.0
 				if quiet > 2 * SLOWLY: break
 			hollows.hurry = false
 		loading.finish()
@@ -297,6 +300,7 @@ func _build_town() -> void:
 	# Around the centre lies the rest of the city: simple houses that dissolve into the haze (see tools/outskirts.py).
 	RenderingServer.global_shader_parameter_set("g_detail", load("res://textures/detail.png"))
 	RenderingServer.global_shader_parameter_set("g_ways", WAYS.get(Game.city, WAYS.rome))
+	RenderingServer.global_shader_parameter_set("g_old", OLD.get(Game.city, Vector3.ZERO))
 	RenderingServer.global_shader_parameter_set("g_edge", load("res://textures/%s_edge.png" % Game.city))
 	if not ResourceLoader.exists(town_at): Plate.still(mesh("around_ground", self, false))   # else it is among the squares
 	if Game.data.has("slope"):
@@ -693,6 +697,7 @@ func _process(real: float) -> void:
 		RenderingServer.global_shader_parameter_set("g_fog", Vector2(900, 1000))
 	sunlight.update(dt)
 	hollows.update(dt)
+	blend.update()
 	plate.paint.set_shader_parameter("power", night.power)
 	plate.update(dt, flying or growing or transit.growing or camera.high > 0, mood.season + [Weather.damp] + night.now)
 	quality.rests = plate.shown
