@@ -19,7 +19,7 @@ func build() -> Control:
 				rows.add_child(_service_card())
 			var done := Economy.has_project(p.id)
 			var right: Control = label(Game.t("Built"), 16, Color("#35a05a"), HEAD) if done else price_button("pc_" + p.id, p.cost, func(): Economy.build(p.id))
-			rows.add_child(item(p.icon, Texts.project_name(p), paragraph(Game.t("%s All income x%s.") % [Texts.project_text(p), str(p.mult)]), right))
+			rows.add_child(item(p.icon, Texts.project_name(p), paragraph(Texts.project_text(p) + " " + Texts.project_use(p)), right))
 		return rows
 	if ui.tab == "transit":
 		rows.add_child(paragraph(Game.t("Cars bring the first tourists via the parking garage. Later trains and planes bring even more, up to the number of tourists the city holds.")))

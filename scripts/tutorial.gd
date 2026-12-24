@@ -128,7 +128,7 @@ func words() -> Array:
 			for k in Game.sites: if not Economy.lv(k): return [Game.t("More sights"), Game.t("Next: %s, for %s bank notes. Each new sight earns far more than the one before.") % [Texts.site_name(k), Texts.fmt(Game.site(k).unlock)]]
 			return [Game.t("More sights"), Game.t("Every sight here is open. Tap one to go there.")]
 		8: return [Game.t("Build up the city"), Game.t("Sights are not everything. Tap here to build.")]
-		9: return [Game.t("Build up the city"), Game.t("Projects raise the income of every sight. Under Transport you bring more tourists into town.")]
+		9: return [Game.t("Build up the city"), Game.t("Some projects serve your guests, others raise the income of every sight. Under Transport you bring more tourists into town.")]
 		10: return [Game.t("Goals and gems"), Game.t("Tap here if you wonder what to do next.")]
 		11: return [Game.t("Goals and gems"), Game.t("Goals earn you gems. Spend them on a Festa: a street party that doubles the income.")]
 	return [Game.t("The city is yours"), Game.t("Your sights keep earning while you are away, and with enough stars you can travel to new cities on the globe. Have fun!")]
