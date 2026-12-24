@@ -999,9 +999,9 @@ func ranking() -> Array[String]:
 ## One sentence on what holds the city back right now.
 func advice() -> String:
 	var st := stats()
-	if int(st.total_visits) < 3: return Game.t("The first tourists are still on their way. Numbers appear here soon.")
+	if int(st.total_visits) < 3: return Game.t("The first tourists are on their way.")
 	if parked >= garage_slots() and int(st.turned.car) > 5 and all.size() < city_cap() * 0.85:
-		return Game.t("The parking garage is full and cars are turned away. Upgrade it under Build, Transport.")
+		return Game.t("The parking garage is full. Upgrade it under Build, Transport.")
 	var worst := ""
 	var most := 0
 	for id in Game.sites:
@@ -1012,9 +1012,9 @@ func advice() -> String:
 			most = n
 			worst = id
 	if worst != "" and (queue_len(worst) >= maxi(4, cap_of(worst) / 2) or most >= 10):
-		return Game.t("Long line at %s: tourists walk past or give up. Upgrade its line, add a second desk, or the sight so more fit in.") % Texts.site_name(worst)
+		return Game.t("Long line at %s. Upgrade the line or the sight.") % Texts.site_name(worst)
 	if all.size() >= city_cap() * 0.85:
-		if not Economy.has_project("bus"): return Game.t("The town is full of tourists. Unlock the bus service so they finish faster and make room for new ones.")
-		return Game.t("The town is full of tourists. Guides, new sights and stars make room for more.")
-	if not Economy.has_project("bus") and avg_stay() > 80.0: return Game.t("Tourists spend a lot of their stay walking. A bus service gets them through town faster.")
-	return Game.t("Things run smoothly. Happy guests spend more: keep the lines short.")
+		if not Economy.has_project("bus"): return Game.t("The town is full. The bus service makes room.")
+		return Game.t("The town is full. Guides, sights and stars make room.")
+	if not Economy.has_project("bus") and avg_stay() > 80.0: return Game.t("Tourists walk a lot. A bus service helps.")
+	return Game.t("Things run smoothly. Keep the lines short.")
