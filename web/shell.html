@@ -59,8 +59,7 @@ $GODOT_HEAD_INCLUDE
 	const roll = () => {      // called once the downloads of the game are on their way: they come first
 		if (film.src) return;
 		if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !(navigator.connection && navigator.connection.saveData)) {
-			film.onerror = () => { film.onerror = null; film.src = kind + '.mp4'; play(); };
-			film.src = kind + (film.canPlayType('video/webm; codecs="vp9"') ? '.webm' : '.mp4');   // the first is smaller, the second plays everywhere
+			film.src = kind + '.mp4';
 		}
 		play();
 	};

@@ -126,6 +126,6 @@ open(code, 'w', encoding='utf-8', newline='').write(js.replace(SWAP, 'contextAtt
 os.rename(main, os.path.join(folder, pack))
 open(page, 'w', encoding='utf-8', newline='').write(s)
 home = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-for a, b in [('fonts/LilitaOne-Regular.ttf', 'title.ttf'), *[(f'web/title_{s}.{t}', f'title_{s}.{t}') for s in ('wide', 'tall') for t in ('webm', 'mp4', 'webp')]]: shutil.copyfile(os.path.join(home, a), os.path.join(folder, b))
+for a, b in [('fonts/LilitaOne-Regular.ttf', 'title.ttf'), *[(f'web/title_{s}.{t}', f'title_{s}.{t}') for s in ('wide', 'tall') for t in ('mp4', 'webp')]]: shutil.copyfile(os.path.join(home, a), os.path.join(folder, b))
 open(os.path.join(folder, 'version.txt'), 'w').write(version)
 print('version', version)

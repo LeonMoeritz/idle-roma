@@ -1,6 +1,6 @@
 """Films the loading screen: records scenes of the running game and cuts them together. Run it again when the cities look different.
    python3 tools/title_film.py [scenes]     records everything, or only the scenes named (the others from the last time are used again), then cuts
-   It needs godot, xvfb-run and ffmpeg (with libx264, libvpx, libtheora and libwebp); without a graphics card about half an hour. NOW=0: only cut.
+   It needs godot, xvfb-run and ffmpeg (with libx264, libtheora and libwebp); without a graphics card about half an hour. NOW=0: only cut.
    Makes web/title_wide.* and web/title_tall.* (a phone held upright gets a film of its own) with a first picture each, and
    textures/title.ogv for where there is no web page. Recordings stay in the folder FILM (/tmp/title_film)."""
 import os, shutil, subprocess, sys
@@ -54,12 +54,10 @@ def cut(shape):
     page = os.path.join(HOME, 'web', f'title_{shape}')
     parts = [x for name, *_ in SCENES for x in ('-framerate', 30, '-i', f'{ROOM}/{name}_{shape}/f_%04d.jpg')]
     join = ''.join(f'[{i}:v]' for i in range(len(SCENES))) + f'concat=n={len(SCENES)}:v=1,format=yuv420p[v]'
-    # every cut starts with a whole picture, otherwise the first moments of a scene are mush
-    ffmpeg(*parts, '-filter_complex', join, '-map', '[v]', '-c:v', 'libx264', '-preset', 'veryslow', '-crf', 33, '-profile:v', 'high', '-tune', 'animation',
-        '-movflags', '+faststart', '-an', page + '.mp4')
-    ffmpeg(*parts, '-filter_complex', join, '-map', '[v]', '-c:v', 'libvpx-vp9', '-crf', 47, '-b:v', 0, '-row-mt', 1, '-deadline', 'good', '-cpu-used', 1, '-g', 300, '-an', page + '.webm')
-    ffmpeg('-i', f'{ROOM}/{SCENES[0][0]}_{shape}/f_0000.jpg', '-quality', 72, page + '.webp')
-    if shape == 'wide': ffmpeg(*parts, '-filter_complex', join, '-map', '[v]', '-c:v', 'libtheora', '-q:v', 6, '-an', os.path.join(HOME, 'textures/title.ogv'))
+    ffmpeg(*parts, '-filter_complex', join.replace('format', 'hqdn3d=1.5:1.5:3:3,format'), '-map', '[v]', '-c:v', 'libx264', '-preset', 'veryslow', '-crf', 36, '-profile:v', 'high',
+        '-x264-params', 'ref=5:bframes=8:keyint=300', '-movflags', '+faststart', '-an', page + '.mp4')      # nobody shall wait for it: below 3 MB
+    ffmpeg('-i', f'{ROOM}/{SCENES[0][0]}_{shape}/f_0000.jpg', '-quality', 45, page + '.webp')
+    if shape == 'wide': ffmpeg(*parts, '-filter_complex', join.replace('format', 'scale=854:480,format'), '-map', '[v]', '-c:v', 'libtheora', '-b:v', '1500k', '-an', os.path.join(HOME, 'textures/title.ogv'))
 
 if __name__ == '__main__':
     only = sys.argv[1:]
