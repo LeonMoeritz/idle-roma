@@ -56,12 +56,15 @@ $GODOT_HEAD_INCLUDE
 	const film = at('film'), kind = 'title_' + (innerHeight > innerWidth ? 'tall' : 'wide');
 	film.muted = true;   // the attribute alone is not enough for every browser
 	film.poster = kind + '.webp';
-	if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !(navigator.connection && navigator.connection.saveData)) {
-		film.onerror = () => { film.onerror = null; film.src = kind + '.mp4'; play(); };
-		film.src = kind + (film.canPlayType('video/webm; codecs="vp9"') ? '.webm' : '.mp4');   // the first is smaller, the second plays everywhere
-	}
+	const roll = () => {      // called once the downloads of the game are on their way: they come first
+		if (film.src) return;
+		if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !(navigator.connection && navigator.connection.saveData)) {
+			film.onerror = () => { film.onerror = null; film.src = kind + '.mp4'; play(); };
+			film.src = kind + (film.canPlayType('video/webm; codecs="vp9"') ? '.webm' : '.mp4');   // the first is smaller, the second plays everywhere
+		}
+		play();
+	};
 	const play = () => { if (film.src) film.play().catch(() => {}); };   // not allowed: the first picture stays
-	play();
 
 	let over = false, called = false, limit;
 	function fade(done) {
@@ -76,7 +79,7 @@ $GODOT_HEAD_INCLUDE
 		bar.setAttribute('aria-valuenow', Math.round(part * 100));
 	}
 	window.touristTycoonLoading = {   // for scripts/loading.gd
-		show() { called = true; if (over) { fill_to(0); fade(false); } },   // also when starting over
+		show() { called = true; roll(); if (over) { fill_to(0); fade(false); } },   // also when starting over
 		step(part) { called = true; fill_to(part); },
 		say(text) { say.textContent = text; },
 		done() { fade(true); },
@@ -172,6 +175,7 @@ $GODOT_HEAD_INCLUDE
 	const engine = new Engine(Object.assign({}, config, {
 		args: ['--main-pack', main].concat(config.args || []),
 		onProgress(now, all) {
+			if (now > 0) roll();
 			if (!(all > 0)) return;
 			const part = Math.min(1, now / all);
 			if (called) return;
