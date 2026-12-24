@@ -9,12 +9,14 @@ const PANELS := {
 	"projects": preload("res://scripts/ui/panels/build_panel.gd"),
 	"festa": preload("res://scripts/ui/panels/festa_panel.gd"),
 	"goals": preload("res://scripts/ui/panels/goals_panel.gd"),
+	"staff": preload("res://scripts/ui/panels/staff_panel.gd"),
 	"gems": preload("res://scripts/ui/panels/gems_panel.gd"),
 	"interest": preload("res://scripts/ui/panels/interest_panel.gd"),
 	"stats": preload("res://scripts/ui/panels/stats_panel.gd"),
 	"settings": preload("res://scripts/ui/panels/settings_panel.gd"),
 	"away": preload("res://scripts/ui/panels/away_panel.gd"),
 	"service": preload("res://scripts/ui/panels/service_panel.gd"),
+	"hotel": preload("res://scripts/ui/panels/hotel_panel.gd"),
 }
 
 var main: Main
@@ -30,7 +32,8 @@ var sheet: PanelContainer          # the open panel with its frame, or null
 var current: UiPanel               # what is inside it
 var mode := ""                     # which one is open, a key of PANELS
 var land := ""                     # the sight it is about
-var tab := "projects"              # which page of Build is open: projects, transit or policies
+var tab := "projects"              # which page of Build is open: projects, transit, policies or decor
+var staff := "manager"             # and which page of Staff
 var page := "game"                 # which page of the settings is open: game or dev
 var key := ""
 var buy := "1"
@@ -70,7 +73,7 @@ func desktop() -> bool:
 	var s: Vector2 = main.camera.size()
 	return not touch() and s.x >= 900 and s.y >= 520
 
-## The keys 1 to 5 press the buttons of the menu bar.
+## The keys 1 to 6 press the buttons of the menu bar.
 func dock_key(i: int) -> void:
 	if i < DOCK.size() and w.dock.visible and not title: dock[DOCK[i][0]].button.pressed.emit()
 
@@ -103,6 +106,7 @@ func _ready() -> void:
 	for id in Game.sites: _make_tag(id)
 	for t in Game.data.get("transit", []): _make_hub(t)
 	if CityService.exists(): _make_service()
+	if Hotel.exists(): _make_hotel()
 	_make_top()
 	add_child(sounds)
 	sounds.muted = Game.w.muted
@@ -230,7 +234,8 @@ func _make_top() -> void:
 	_make_dock()
 
 # ---- bottom bar ----
-const DOCK := [["list", "temple", "Sights"], ["projects", "crane", "Build"], ["world", "globe", "World"], ["festa", "festa", "Festa"], ["goals", "goals", "Goals"]]
+const DOCK := [["list", "temple", "Sights"], ["projects", "crane", "Build"], ["staff", "staff", "Staff"], ["world", "globe", "World"], ["festa", "festa", "Festa"], ["goals", "goals", "Goals"]]
+const HIGH := 82.0          # of a button; less on a low window, see layout()
 var dock := {}
 
 func _dock_text(id: String, fallback: String) -> String:
@@ -257,7 +262,7 @@ func _make_dock() -> void:
 		var b := Button.new()
 		for s in ["normal", "hover", "pressed", "focus", "disabled"]: b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(78, 82)
+		b.custom_minimum_size = Vector2(78, HIGH)
 		b.add_child(c)
 		var n := UiKit.label("", 15, Color.WHITE, UiKit.HEAD)
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -404,15 +409,19 @@ func layout() -> void:
 	for m in dock: dock[m].button.custom_minimum_size.x = bw
 	var bar: BoxContainer = w.dock
 	bar.vertical = desk   # on a computer a rail down the left side, on a phone a bar along the bottom
+	var room := s.x - (430.0 if sheet and not narrow else 0.0)
+	var each := clampf((s.y - under - 76) / DOCK.size(), 62, HIGH) if desk else HIGH
+	for m in dock:
+		dock[m].button.custom_minimum_size.y = each
+		dock[m].pic.custom_minimum_size.y = each - 24
 	if desk:
 		for m in dock: dock[m].button.custom_minimum_size.x = 84
-		bar.add_theme_constant_override("separation", int(clampf((s.y - 160) / DOCK.size() - 82, 0, 6)))
-	else: bar.add_theme_constant_override("separation", 0 if s.x < 560 else int(clampf(s.x * 0.04, 8, 26)))
+		bar.add_theme_constant_override("separation", int(clampf((s.y - 160) / DOCK.size() - HIGH, 0, 6)))
+	else: bar.add_theme_constant_override("separation", 0 if s.x < 560 else int(clampf((room - 12) / DOCK.size() - bw, 0, 26)))
 	bar.reset_size()
-	var room := s.x - (430.0 if sheet and not narrow else 0.0)
 	if desk: bar.position = Vector2(a.position.x + 10, maxf(under + 50, (s.y - bar.size.y) / 2))
 	else: bar.position = Vector2((room - bar.size.x) / 2, s.y - low - bar.size.y)
-	for m in dock: dock[m].badge.position = Vector2(dock[m].button.custom_minimum_size.x / 2 + 14, -4)
+	for m in dock: dock[m].badge.position = Vector2(minf(dock[m].button.custom_minimum_size.x / 2 + 14, dock[m].button.custom_minimum_size.x - 23), -4)
 	board_new = 2
 	if not sheet: return
 	var wdt := minf(460, s.x - 20) if narrow else 410.0
@@ -521,6 +530,34 @@ func _refresh_tag(id: String) -> void:
 		box.border_color = Color("#fff3b8")
 		box.set_border_width_all(2)
 	t.node.add_theme_stylebox_override("panel", box)
+
+## The label of the hotel: its price, then its stars.
+var inn := {}
+func _make_hotel() -> void:
+	var n := UiKit.label("", 16, Color.WHITE, UiKit.HEAD)
+	var lock := UiKit.icon("lock", 18)
+	var stars := _star_count()
+	inn = {"lock": lock, "n": n, "stars": stars, "state": "", "node": _tap_label(UiKit.panel(UiKit.NIGHT, 17, 8, 4, [UiKit.row(6, [UiKit.icon("hotel", 26), lock, n, stars])]), open_hotel)}
+
+func _refresh_hotel() -> void:
+	if inn.is_empty(): return
+	var l := Hotel.level()
+	var can := l == 0 and Hotel.can_improve()
+	var state := str(l) + str(can)
+	if inn.state == state: return
+	inn.state = state
+	inn.lock.visible = l == 0
+	inn.n.visible = l == 0
+	inn.n.text = Texts.fmt(Hotel.cost())
+	inn.n.add_theme_color_override("font_color", Color("#6b2f05") if can else Color.WHITE)
+	inn.stars.visible = l > 0
+	inn.stars.get_child(1).text = str(l)
+	inn.node.add_theme_stylebox_override("panel", UiKit.style(UiKit.GOLD if can else UiKit.NIGHT, 17, 8, 4))
+
+func open_hotel() -> void:
+	sound("tap")
+	main.camera.focus(Hotel.id())
+	show_panel("hotel")
 
 ## The label of the station, and the mark over the sight where the crew is needed.
 var service := {}
@@ -667,6 +704,10 @@ func _place_labels() -> void:
 		if _put(tags[id].node, Vector3(s.x, main.height(id) + 0.6, s.z), Vector2(0.5, 1.1)) and _below_bar(tags[id].node): tags[id].pie.queue_redraw()
 	for id in hubs:
 		if _put(hubs[id].node, Vector3(hubs[id].d.cx, main.transit.height(id) + 0.6, hubs[id].d.cz), Vector2(0.5, 1.1)): _below_bar(hubs[id].node)
+	if not inn.is_empty():
+		inn.node.visible = Hotel.level() > 0 or Game.coins >= Hotel.cost() * 0.25      # not before it is within reach
+		var q: Dictionary = Game.data.hotel
+		if inn.node.visible and _put(inn.node, Vector3(q.x, main.height(q.id) + 0.6, q.z), Vector2(0.5, 1.1)): _below_bar(inn.node)
 	if service.is_empty(): return
 	service.node.visible = CityService.level() > 0 or Game.coins >= CityService.COST * 0.25      # not before it is within reach
 	if service.node.visible and _put(service.node, Vector3(main.services.tr.origin.x, 0, main.services.tr.origin.z) + Vector3.UP * (main.services.height() + 0.4), Vector2(0.5, 1.1)): _below_bar(service.node)
@@ -715,7 +756,7 @@ func ask(p: People.Person) -> void:
 		elif t.group and t.group.kind == "tour" and t.group.members[0] == t: next = Game.t("Follow me, please!")
 		if p.rest: next = Game.t(["A coffee in the shade!", "My feet need a rest.", "Smile!", "", "Cheese!"][p.rest.seat.kind] if p.rest.seat else "Which flavour should I take?")
 		elif int(p.looks.a) & Life.ICE: next = Game.t("Best ice cream ever!")
-		text = Game.t("Tourist") + ": " + next + ("\n" + (Game.t("1 sight so far") if t.done.size() == 1 else Game.t("%d sights so far") % t.done.size()) if t.done else "")
+		text = Game.t(SpecialGuests.KINDS[t.guest] if t.guest else "Tourist") + ": " + next + ("\n" + (Game.t("1 sight so far") if t.done.size() == 1 else Game.t("%d sights so far") % t.done.size()) if t.done else "")
 	for b in bubbles:
 		b.p = null
 		b.node.visible = false
@@ -758,7 +799,7 @@ func show_panel(m: String) -> void:
 
 func _key() -> String:
 	var s := Game.s
-	var k: String = mode + tab + str([s.levels.size(), s.projects.values(), s.quests.size(), s.transit.values(), s.policies.values(), s.active, Policies.slots(), s.service, CityService.job.get("state", ""), CityService.job.get("site", "")])
+	var k: String = mode + tab + str([s.levels.size(), s.projects.values(), s.quests.size(), s.transit.values(), s.policies.values(), s.active, Policies.slots(), s.hotel, s.service, CityService.job.get("state", ""), CityService.job.get("site", "")])
 	return k + (land + str(Economy.stage(land)) + str(Game.guides.has(land)) + str(Game.tourism.line_level(land)) + str([s.desks.size(), s.fast.size()]) if land else "")
 
 func render() -> void:
@@ -847,6 +888,7 @@ func refresh(all := true) -> void:
 	for id in tags: _refresh_tag(id)
 	for id in hubs: _refresh_hub(id)
 	_refresh_service()
+	_refresh_hotel()
 	w.party.visible = Game.w.festa > 0 and not main.globe.on
 	w.party_t.text = "2x " + Texts.fmt_time(Game.w.festa)
 	for m in dock:
@@ -867,7 +909,8 @@ func refresh(all := true) -> void:
 func _refresh_badges() -> void:
 	var badges := {
 		"list": Game.sites.filter(func(id): return not Economy.lv(id) and Game.coins >= Game.site(id).unlock).size(),
-		"projects": Game.data.city.projects.filter(func(p): return p.id != "bus" and not Economy.has_project(p.id) and Game.coins >= p.cost).size() + (1 if Economy.can_improve_bus() else 0) + Economy.transit_list().filter(func(t): return Economy.transit_level(t.id) < Economy.TRANSIT_MAX and Game.coins >= Economy.transit_cost(t.id)).size() + (1 if Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Happiness.hearts() >= Policies.cost(id)) else 0),
+		"projects": Game.data.city.projects.filter(func(p): return p.id != "bus" and not Economy.has_project(p.id) and Game.coins >= p.cost).size() + (1 if Economy.can_improve_bus() else 0) + (1 if Hotel.can_improve() else 0) + Economy.transit_list().filter(func(t): return Economy.transit_level(t.id) < Economy.TRANSIT_MAX and Game.coins >= Economy.transit_cost(t.id)).size() + (1 if Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Happiness.hearts() >= Policies.cost(id)) else 0),
+		"staff": 1 if Gems.can_promote() else 0,
 		"world": Game.cities.keys().filter(func(c): return not Game.w.cities.has(c) and Economy.is_open_city(c)).size(),
 		"goals": Goals.open().filter(func(o): return o.done).size()}
 	for m in badges:

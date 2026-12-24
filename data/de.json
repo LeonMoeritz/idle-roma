@@ -1,5 +1,33 @@
 {
   "ui": {
+    "Hotel": "Hotel",
+    "Guests stay the night and see more the next day.": "Gäste bleiben über Nacht und sehen am nächsten Tag mehr.",
+    "Room for %d guests at night.": "Platz für %d Gäste in der Nacht.",
+    "Opening: %d beds.": "Eröffnung: %d Betten.",
+    "Next star: %d beds.": "Nächster Stern: %d Betten.",
+    "Tonight": "Heute Nacht",
+    "%d of %d beds taken": "%d von %d Betten belegt",
+    "A night costs about %s.": "Eine Nacht kostet etwa %s.",
+    "Nights so far: %d": "Übernachtungen bisher: %d",
+    "Without a hotel everybody goes home in the evening.": "Ohne Hotel fahren am Abend alle heim.",
+    "Open the hotel": "Eröffne das Hotel",
+    "Let 100 guests stay the night": "Lass 100 Gäste übernachten",
+    "Give the hotel 5 stars": "Gib dem Hotel 5 Sterne",
+    "Staff": "Mitarbeiter",
+    "Decorations": "Dekoration",
+    "Decor": "Dekoration",
+    "They count in every city.": "Sie gelten in jeder Stadt.",
+    "Earn some with goals": "Mit Zielen verdienen",
+    "Looks after all your cities while you are away.": "Kümmert sich um alle deine Städte, während du weg bist.",
+    "Attractiveness": "Attraktivität",
+    "+%d attractiveness": "+%d Attraktivität",
+    "%s%% of the arrivals are special guests. They pay %d times as much.": "%s %% der Ankommenden sind besondere Gäste. Sie zahlen %d-mal so viel.",
+    "In town now: %d": "Gerade in der Stadt: %d",
+    "Find": "Finden",
+    "A king": "Ein König",
+    "A tycoon": "Ein Tycoon",
+    "A film star": "Ein Filmstar",
+    "An astronaut": "Ein Astronaut",
     "Street clocks": "Straßenuhren",
     "Fine old clocks at the roadside. They tell the time of the city.": "Schöne alte Uhren am Straßenrand. Sie zeigen die Uhrzeit der Stadt.",
     "Golden car": "Goldenes Auto",
@@ -12,12 +40,7 @@
     "The fox of the shrines": "Der Fuchs der Schreine",
     "The ibex": "Der Steinbock",
     "Gems": "Edelsteine",
-    "They count in every city. Goals bring the most of them.": "Sie gelten in jeder Stadt. Die meisten bekommst du für Ziele.",
-    "For all cities": "Für alle Städte",
-    "Decorations for %s": "Schmuck für %s",
-    "Decorations earn nothing. They are there to be looked at.": "Schmuck bringt keine Einnahmen. Er ist einfach schön.",
     "Town manager": "Stadtverwalter",
-    "Looks after your cities while you are away.": "Kümmert sich um deine Städte, während du weg bist.",
     "Now: %d%% of the income, for up to %d hours.": "Jetzt: %d%% der Einnahmen, bis zu %d Stunden lang.",
     "Next level: %d%%, for up to %d hours.": "Nächste Stufe: %d%%, bis zu %d Stunden lang.",
     "On show": "Aufgestellt",
@@ -182,6 +205,7 @@
     "The parking garage brings more guests with every star.": "Das Parkhaus bringt mit jedem Stern mehr Gäste.",
     "dock_list": "Orte",
     "dock_projects": "Bauen",
+    "dock_staff": "Team",
     "dock_world": "Welt",
     "dock_festa": "Festa",
     "dock_goals": "Ziele",
@@ -480,6 +504,10 @@
         "Foto, bitte?"
       ],
       "sites": {
+        "hotel": {
+          "name": "Hotel Aurora",
+          "fact": "Der Schlüssel ist so schwer wie das Frühstück spät."
+        },
         "trevi": {
           "name": "Trevibrunnen",
           "fact": "Wirf eine Münze hinein und komm nach Rom zurück."
@@ -615,6 +643,10 @@
         "Foto, bitte?"
       ],
       "sites": {
+        "hotel": {
+          "name": "Hôtel Étoile",
+          "fact": "In den Aufzug passen anderthalb Gäste."
+        },
         "moulin": {
           "name": "Moulin Rouge",
           "fact": "Die Flügel mahlen schon lange kein Mehl mehr."
@@ -793,10 +825,10 @@
         "Finish 4 city projects": "Schließe 4 Stadtprojekte ab",
         "Open the Ski Slope": "Eröffne die Skipiste",
         "Raise the Rock Spa to level 100": "Bringe die Felsentherme auf Stufe 100",
-        "Raise Haus Hirt to level 50": "Bringe das Haus Hirt auf Stufe 50",
+        "Give Haus Hirt 5 stars": "Gib dem Haus Hirt 5 Sterne",
         "Raise the Ski Slope to level 50": "Bringe die Skipiste auf Stufe 50",
         "Make 3 attractions Imperial": "Mache 3 Attraktionen kaiserlich",
-        "Raise Haus Hirt to level 25": "Bringe das Haus Hirt auf Stufe 25",
+        "Give Haus Hirt 3 stars": "Gib dem Haus Hirt 3 Sterne",
         "Give the Gastein Waterfall 5 stars": "Gib dem Gasteiner Wasserfall 5 Sterne",
         "Open the Healing Tunnel": "Eröffne den Heilstollen",
         "Raise the Healing Tunnel to level 25": "Bringe den Heilstollen auf Stufe 25",
@@ -856,6 +888,10 @@
         "Foto, bitte?"
       ],
       "sites": {
+        "hotel": {
+          "name": "Ryokan Tsuki",
+          "fact": "Schuhe bleiben an der Tür, Sorgen auch."
+        },
         "inari": {
           "name": "Torii-Tore",
           "fact": "Zehntausend Tore, plus minus ein Fuchs."
@@ -976,6 +1012,10 @@
         "Foto, bitte?"
       ],
       "sites": {
+        "hotel": {
+          "name": "Nilpalast",
+          "fact": "Der Minztee ist vor dem Koffer da."
+        },
         "sphinx": {
           "name": "Große Sphinx",
           "fact": "Niemand verrät, was mit der Nase passiert ist."

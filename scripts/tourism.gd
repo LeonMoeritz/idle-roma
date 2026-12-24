@@ -3,7 +3,7 @@ class_name Tourism extends RefCounted
 ## visit a handful of sights and go home the way they came. All the money comes from them.
 ## Their day: most come in the morning, with a list of what they want to see that fits into the hours they have. In between they
 ## sit down (life.gd) and walk through the park (stroll.gd). Is everything full, they try again later. In the evening they go
-## home; where there is a hotel, some sleep there and stay for a second day. Nobody else is in town at night but a few night owls.
+## home; where there is a hotel (scripts/game/hotel.gd), some sleep there and stay for a second day. Nobody else is in town at night but a few night owls.
 ##
 ## Every sight that sells tickets has a waiting line. Only the first in line is served; when the ticket is sold they pay and
 ## go in, and everybody moves up. While the sight is full nobody is served and the line stands still. Upgrading the line
@@ -43,8 +43,6 @@ const KEEP := 30             # minutes in the charts
 const TAXI := 1.5             # they leave by the nearest edge of town if their own door is this much further
 const NEAR := 2.2             # how much they like to go on to a sight nearby
 const REST := 55.0            # seconds for the line and the breaks, on top of the way to a sight and the visit
-const BEDS := [0, 0, 8, 14, 20, 28]        # guests of a hotel, by its look; the first one is a ruin
-const ROOM_PRICE := 2.0      # a night there, compared with a visit
 const MODES := ["car", "train", "plane"]
 
 class Tourist:
@@ -76,6 +74,7 @@ class Tourist:
 	var wants := 3
 	var patience := 60.0
 	var budget := 1.0
+	var guest := ""                 # a special one: which kind, see SpecialGuests.KINDS
 	var born := 0.0
 	var came := 0.0                 # when they went into the sight they are in; 0 = before the game began
 	var spent := 0.0
@@ -167,7 +166,7 @@ var _turn := 0
 
 static func fresh_stats() -> Dictionary:
 	return {"visits": {}, "income": {}, "skipped": {}, "gave_up": {}, "arrived": {"car": 0, "train": 0, "plane": 0}, "turned": {"car": 0, "train": 0, "plane": 0},
-		"left": 0, "stay": 0.0, "sights": 0, "wanted": 0, "spent": 0.0, "peak": 0, "longest": 0.0, "eff": 0.75, "hours": [], "hist_inc": [], "hist_tou": [], "minutes": 0.0, "total_visits": 0}
+		"left": 0, "stay": 0.0, "sights": 0, "wanted": 0, "spent": 0.0, "peak": 0, "longest": 0.0, "eff": 0.75, "hours": [], "hist_inc": [], "hist_tou": [], "minutes": 0.0, "total_visits": 0, "nights": 0}
 
 func stats() -> Dictionary: return Game.s.stats
 
@@ -501,13 +500,18 @@ func _spawn(mode: String, count_arrival := true) -> Tourist:
 			t.wants = 3 + randi() % 4
 			t.patience = 60.0 + randf() * 50.0
 			t.budget = 1.25 + randf() * 0.5
+	t.guest = SpecialGuests.draw()
+	if t.guest:
+		t.budget *= SpecialGuests.SPENDS
+		t.wants += 2
+		t.patience *= 1.5
 	t.gate = _gate_of(mode)
 	_plan(t)
 	t.here = "g:" + t.gate
 	if mode == "car": parked += 1
 	all.append(t)
 	if count_arrival: stats().arrived[mode] = int(stats().arrived[mode]) + 1
-	_join_in(t)
+	if t.guest == "": _join_in(t)
 	_next(t)
 	if t.group: for m in t.group.members: if m != t: _next(m)
 	return t
@@ -644,9 +648,10 @@ func _park(t: Tourist) -> String:
 			best = "p:%d" % i
 	return best
 
-## The sight that is a hotel, if there is one, and how many can sleep there.
-func hotel() -> String: return Game.data.parks.hotel.site if Game.data.parks.has("hotel") else ""
-func beds() -> int: return BEDS[mini(Economy.stage(hotel()), BEDS.size() - 1)] if hotel() != "" else 0
+## The hotel, if there is one, and how many can sleep there.
+func hotel() -> String: return Hotel.id()
+func beds() -> int: return Hotel.beds()
+## So many of them have a room for tonight.
 func sleepers() -> int: return all.reduce(func(n, t): return n + (1 if t.room else 0), 0)
 
 ## The day is over: to a room, if there is one left, or home.
@@ -664,11 +669,12 @@ func _sleep(t: Tourist) -> void:
 	t.state = "sleep"
 	t.nights += 1
 	if t.group: t.up = 7.0 + t.group.dice(-1) * 2.5
-	var c := price(hotel()) * t.budget * ROOM_PRICE
+	var c := Hotel.price() * t.budget
 	t.spent += c
 	_earned += c
-	spots[hotel()].income.earned += c
+	stats().nights = int(stats().nights) + 1
 	Economy.earn(c)
+	Game.slept.emit(c)
 	if people: people.home(t)
 
 func _morning(t: Tourist) -> bool: return not Daily.on() or Game.hour() >= t.up and Game.hour() < 17
@@ -739,7 +745,7 @@ func _pick(t: Tourist) -> String:
 		var picks: Array = []
 		var weights: Array = []
 		for id in opened():
-			if id in t.done or t.turned.has(id) or t.nights and id == hotel(): continue
+			if id in t.done or t.turned.has(id): continue
 			var sp: Spot = spots[id]
 			if not Economy.has_queue(id):
 				if sp.inside.size() + sp.booked + many > maxi(cap_of(id), many):
@@ -972,6 +978,7 @@ func _pay(t: Tourist, id: String) -> void:
 	spots[id].visits.now += 1
 	_earned += c
 	Economy.take(id, c)
+	if t.guest: Game.splurged.emit(t, c)
 
 ## Something small on the way: from the market, a coin for a musician (scripts/life.gd). share = compared with a ticket for the next sight.
 func treat(t: Tourist, share: float) -> void:
