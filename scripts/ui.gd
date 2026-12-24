@@ -9,6 +9,7 @@ const PANELS := {
 	"projects": preload("res://scripts/ui/panels/build_panel.gd"),
 	"festa": preload("res://scripts/ui/panels/festa_panel.gd"),
 	"goals": preload("res://scripts/ui/panels/goals_panel.gd"),
+	"gems": preload("res://scripts/ui/panels/gems_panel.gd"),
 	"interest": preload("res://scripts/ui/panels/interest_panel.gd"),
 	"stats": preload("res://scripts/ui/panels/stats_panel.gd"),
 	"settings": preload("res://scripts/ui/panels/settings_panel.gd"),
@@ -211,7 +212,7 @@ func _make_top() -> void:
 	w.facts.add_child(w.season)
 	w.facts.move_child(w.season, 1)
 	w.first = UiKit.row(5, [UiKit.wide(_purse(money, "stats")), _purse(UiKit.row(5, [w.purse_i[1], w.hearts]), "interest"),
-		_purse(UiKit.row(5, [w.purse_i[2], w.gems]), "goals"), w.split, gear])
+		_purse(UiKit.row(5, [w.purse_i[2], w.gems]), "gems"), w.split, gear])
 	w.lines = UiKit.column(3, [w.first, w.facts])
 	w.top = UiKit.panel(Color(UiKit.NIGHT, 0.96), 20, 6, 5, [w.lines])
 	w.top.mouse_filter = Control.MOUSE_FILTER_STOP
