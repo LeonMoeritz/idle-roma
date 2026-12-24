@@ -101,10 +101,16 @@ func _numbers(fountain: bool) -> Control:
 	var stats := row(6, [])
 	for q in [[Game.t("Per coin" if fountain else "Per tourist"), cash(w, "per", 17)], [Game.t("Tourists/min" if fountain else "Tour time"), w.tour], [Game.t("Per second"), cash(w, "ps", 17)]]:
 		stats.add_child(wide(column(-3, [label(q[0], 12, SOFT), q[1]])))
+	# measured, not worked out: how long people really stay, and how many really get in
+	w.visit = label("", 17, INK, HEAD)
+	var real := row(6, [wide(column(-3, [label(Game.t("Average visit"), 12, SOFT), w.visit]))])
+	if not fountain:      # a fountain has its visitors per minute in the row above
+		w.let_in = label("", 17, INK, HEAD)
+		real.add_child(wide(column(-3, [label(Game.t("Let in/min" if Economy.has_queue(ui.land) else "Tourists/min"), 12, SOFT), w.let_in])))
 	w.crowd_l = line(label("", 13))
 	w.oh_icon = icon("sun", 18)
 	w.oh = label("", 13, SOFT)
-	return panel(SAND, 14, 11, 6, [column(4, [stats, row(5, [dark(icon("person", 18)), w.crowd_l, w.oh_icon, w.oh])])])
+	return panel(SAND, 14, 11, 6, [column(4, [stats, real, row(5, [dark(icon("person", 18)), w.crowd_l, w.oh_icon, w.oh])])])
 
 ## The waiting line without words: seconds for a ticket and room for how many, each as it is and, in green, after the next step.
 func _line() -> Control:
@@ -195,6 +201,8 @@ func refresh() -> void:
 	w.per.text = Texts.fmt(T.price(ui.land) * T.spend(ui.land))
 	w.tour.text = str(T.visitors_per_minute(ui.land)) if Economy.is_fountain(ui.land) else "%ss" % str(Economy.tour_time(ui.land)).trim_suffix(".0")
 	w.ps.text = Texts.fmt(T.site_rate(ui.land))
+	w.visit.text = "%ds" % roundi(T.avg_visit(ui.land))
+	if w.has("let_in"): w.let_in.text = str(T.let_in_per_minute(ui.land) if Economy.has_queue(ui.land) else T.visitors_per_minute(ui.land))
 	var inside: int = main.people.shown(ui.land)
 	if Economy.has_queue(ui.land): w.crowd_l.text = Game.t("%d/%d inside · %d waiting") % [inside, T.cap_of(ui.land), main.people.waiting(ui.land)]
 	else: w.crowd_l.text = Game.t("%d/%d visitors") % [inside, T.cap_of(ui.land)]
