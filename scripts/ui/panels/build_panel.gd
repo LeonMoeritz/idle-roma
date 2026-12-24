@@ -23,7 +23,6 @@ func build() -> Control:
 			rows.add_child(item(p.icon, Texts.project_name(p), paragraph(Texts.project_text(p) + " " + Texts.project_use(p)), right))
 		return rows
 	if ui.tab == "transit":
-		rows.add_child(paragraph(Game.t("Cars bring the first tourists via the parking garage. Later trains and planes bring even more, up to the number of tourists the city holds.")))
 		for t in Economy.transit_list():
 			if t.kind != "falls": rows.add_child(_hub_card(t))
 			if t.kind == "parking": rows.add_child(_bus_card())
@@ -31,8 +30,6 @@ func build() -> Control:
 	w.hearts = label("", 24, INK, HEAD)
 	w.places = paragraph("", 14, INK)
 	rows.add_child(row(8, [icon("heart", 32), w.hearts, w.places]))
-	var next: Array = Policies.SLOTS.filter(func(n): return n > Economy.stars_in(Game.city))
-	rows.add_child(paragraph(Game.t("Every policy has a price, so choose what suits this city. Changing them is free.") + (" " + Game.t("Another place opens at %d stars in this city.") % next[0] if next else "")))
 	for id in Policies.ALL: rows.add_child(_policy_card(id))
 	return rows
 
