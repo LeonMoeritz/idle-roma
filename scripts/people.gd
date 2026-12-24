@@ -214,6 +214,13 @@ func stands(x: float, z: float) -> bool:
 		if c < 0 or ok[c] < 1 or ok[c] > 2: return false
 	return true
 
+## In the road already, a good step from the kerb?
+func in_road(x: float, z: float) -> bool:
+	for v in [Vector2.ZERO, Vector2(0.25, 0), Vector2(-0.25, 0), Vector2(0, 0.25), Vector2(0, -0.25)]:
+		var c := cell(x + v.x, z + v.y)
+		if c < 0 or ok[c] > 0: return false
+	return true
+
 func clear(a: Vector2, b: Vector2) -> bool:
 	if cell(a.x, a.y) < 0 or cell(b.x, b.y) < 0: return false
 	var n := maxi(1, ceili(a.distance_to(b) / 0.1))
@@ -676,7 +683,7 @@ func step(p: Person, dt: float) -> bool:
 		return false
 	# At the kerb: wait while the crossing belongs to the cars. Whoever has waited for a moment asks to cross.
 	if low:
-		if crowd and p.asks and not p.on and traffic.taken(p.asks) and not crowd.is_swept(p.pos):    # found no place, and waits further back
+		if crowd and p.asks and not p.on and traffic.taken(p.asks) and not crowd.is_swept(p.pos) and not in_road(p.pos.x, p.pos.z):    # found no place, and waits further back
 			p.moving = false
 			p.held += dt
 			crowd.step(p, dx / maxf(d, 0.001), dz / maxf(d, 0.001), 0, dt, Vector2(tgt.x, tgt.z))
@@ -693,12 +700,12 @@ func step(p: Person, dt: float) -> bool:
 		var j := 0
 		if crowd and not i and not p.on and crowd.by_crossing(p):       # in time, so that they do not walk into those who wait already
 			j = _crossing_ahead(p, tgt, dx, dz, d, 2.7)
-			if j and traffic.taken(j):
+			if j and traffic.taken(j) and not in_road(p.pos.x, p.pos.z):
 				if crowd.claim(p, j): return false
 				if not crowd.is_swept(p.pos):      # no place left: a few steps back, but not on the road
 					i = j
 					p.into = j
-		if p.into and traffic.taken(i):
+		if p.into and traffic.taken(i) and not (crowd and in_road(p.pos.x, p.pos.z)):      # (who is in the road beside the crossing goes on, § 25, 3)
 			if crowd and i != j and crowd.claim(p, i): return false
 			p.into = 0
 			p.moving = false

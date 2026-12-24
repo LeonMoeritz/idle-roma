@@ -334,6 +334,10 @@ func clearing(node: String, from: String) -> bool:
 	if not on or not spots.has(node) or state(node, spots[node].from.get(from, 0)) != 1: return false
 	return spots[node].box.t < AMBER - 0.4      # in time for its front to be over the line before it is red
 
+## Seconds until yellow turns to red for the cars of this street.
+func yellow_left(node: String, from: String) -> float:
+	return maxf(0, AMBER - spots[node].box.t) if state(node, spots[node].from.get(from, 0)) == 1 else 0.0
+
 ## Do people have to wait here because the cars of this street have green, or are about to?
 func cars_first(crossing: int) -> bool:
 	if not on or not arm_of.has(crossing): return false

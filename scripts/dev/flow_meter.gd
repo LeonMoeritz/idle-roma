@@ -315,7 +315,7 @@ func _look_at_crossing(c: Traffic.Car, now: float, v: float) -> void:
 	if c.v > 0.1: return
 	var busy: bool = t._in_way(z[0], z[2], c, z[1]) or t._asked(z[0])
 	if busy: freed[c] = -1.0
-	elif freed.get(c, 0.0) < 0 and c.why == Traffic.FREE: freed[c] = now
+	elif freed.get(c, 0.0) < 0 and c.why == Traffic.FREE and _why_there(c, z) not in ["red light", "a queue behind it"]: freed[c] = now      # (what counts is the driver, not the red light)
 
 func _look_at_junction(c: Traffic.Car, dt: float) -> void:
 	var s := c.segs[c.si]
