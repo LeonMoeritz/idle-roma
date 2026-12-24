@@ -4,6 +4,7 @@ class_name CameraRig extends Node
 
 const TILT := 0.74
 const NEAREST := 34.0    # closer than this the camera would cut into roofs
+const RIM := 50.0        # so far past the border of the town the picture may reach: beyond it the haze and the ends of the models begin
 
 var main: Main
 var eye := Camera3D.new()
@@ -34,7 +35,7 @@ func start() -> void:
 ## The title screen looks at the city from further away and circles slowly around it, then the camera comes down.
 func title_view(on: bool) -> void:
 	if on:
-		aim.dist = 150.0 if tall() else 120.0
+		aim.dist = farthest() if tall() else 120.0
 		now.dist = aim.dist
 		return
 	aim.az = now.az + angle_difference(now.az, PI / 4)
@@ -66,14 +67,39 @@ func focus_transit(id: String) -> void:
 	var d: Dictionary = Economy.transit_info(id)
 	look(d.cx, d.cz, 95.0 if tall() else 75.0)
 
-## Never past the edge of the map, never too close or too far.
+## As far away as the camera gets. A phone held upright sees less to the sides, so it may go a little further.
+func farthest() -> float: return 145.0 if tall() else 130.0
+
+## Never past the edge of the map, never too close or too far, and never so that the ends of the models come into the picture:
+## the further away the camera is, the closer to the middle of the town it has to stay.
 func limit() -> void:
 	var m: Dictionary = Game.data.map
+	aim.dist = clampf(aim.dist, NEAREST, farthest())
 	var west: float = m.x - m.a + 8
 	for id in Game.data.sites: west = minf(west, Game.site(id).get("view", {}).get("x", west + 14) - 14)   # a sight up in the mountains
-	aim.x = clampf(aim.x, west, m.x + m.a - 8)
-	aim.z = clampf(aim.z, m.z - m.b + 6, m.z + m.b - 6)
-	aim.dist = clampf(aim.dist, NEAREST, maxf(225, m.a * 2.3))
+	var seen := _reach()
+	aim.x = _within(aim.x, west, m.x + m.a - 8, m.x - m.a - RIM - seen.position.x, m.x + m.a + RIM - seen.end.x)
+	aim.z = _within(aim.z, m.z - m.b + 6, m.z + m.b - 6, m.z - m.b - RIM - seen.position.y, m.z + m.b + RIM - seen.end.y)
+
+## Between low and high, and between from and to as well. Is there no room, in the middle.
+func _within(v: float, low: float, high_: float, from: float, to: float) -> float:
+	low = maxf(low, from)
+	high_ = minf(high_, to)
+	return clampf(v, low, high_) if low < high_ else (from + to) / 2
+
+## How far around the spot it looks at the picture reaches, on the ground. In a valley the slopes close the picture at the back;
+## there it is the camera itself that must not get behind the ridge, or it sees the mountains from outside.
+func _reach() -> Rect2:
+	var out := Vector2(sin(aim.az), cos(aim.az))
+	var all := Rect2(Vector2.ZERO, Vector2.ZERO)
+	if Game.data.get("valley", false): return all.expand(out * cos(TILT) * aim.dist)
+	var half := fov() / 2
+	for t: float in [TILT - half, TILT + half]:       # upper and lower edge of the picture
+		var ray: float = sin(TILT) * aim.dist / sin(t)
+		var wide := ray * sin(half) * size().x / size().y
+		var mid: Vector2 = out * (cos(TILT) * aim.dist - ray * cos(t))
+		all = all.expand(mid + out.orthogonal() * wide).expand(mid - out.orthogonal() * wide)
+	return all
 
 ## Is the screen higher than wide, like a phone?
 func tall() -> bool: return size().x < size().y
@@ -142,8 +168,8 @@ func place(dt: float) -> void:
 	# Slide the picture sideways so an open side panel never covers the attraction.
 	eye.frustum_offset = Vector2(now.side / size().y * eye.size, 0)
 	main.sun.directional_shadow_max_distance = now.dist * 1.7
-	RenderingServer.global_shader_parameter_set("g_fog", Vector2(now.dist + 30, now.dist + 340))
+	RenderingServer.global_shader_parameter_set("g_fog", Vector2(now.dist + 20, now.dist + 170))
 	# Past the end of the haze everything has the haze's colour anyway: nothing there needs drawing.
-	eye.far = now.dist + 360 if not main.flying else 700.0
+	eye.far = now.dist + 180 if not main.flying else 700.0
 	Glide.dist = now.dist
 	Glide.look(eye, size(), base)

@@ -202,6 +202,7 @@ func frame() -> void:
 		if shot.taken < all.size():
 			var v := all[shot.taken].split_floats(",")
 			for i in v.size(): main.camera.aim[["x", "z", "dist", "az"][i]] = v[i]
+			if shot.has("within"): main.camera.limit()      # within=1: only as far as a player gets
 			for i in main.camera.now: main.camera.now[i] = main.camera.aim[i]
 			shot.n = int(shot.get("frames", "90")) - 6      # until everything is drawn at the new place
 			return
