@@ -20,6 +20,18 @@ static func rise(z: float) -> float:
 	for q: Array in fall: y += q[2] * (1.0 - smoothstep(q[0], q[1], z))
 	return y
 
+## Drops that jump up where the current runs against the piers of the bridges (foam() in lowpoly.gdshaderinc does the rest), as jets for scripts/fx.gd
+static func sprays() -> Array:
+	var r: Dictionary = Game.data.extras.river
+	var side: float = 0.1923 * (2 * r.half - 1.7) + 0.425
+	var all := []
+	for b: Array in r.get("spans", []):
+		var along := Vector2(-b[3], b[2])
+		for d in [-1, 1]:
+			var p: Vector2 = Vector2(b[0], b[1]) + Vector2(b[2], b[3]) * d * side - along * 4.0
+			all.append([p.x, r.y + 0.1, p.y, -along.x * 0.35, -along.y * 0.35, 0.16, 4, 0.62, r.y - 0.35])
+	return all
+
 static func build(parent: Node3D) -> ShaderMaterial:
 	var r: Dictionary = Game.data.extras.river
 	RenderingServer.global_shader_parameter_set("g_river", Vector4(r.x, r.amp, r.freq, r.phase))
