@@ -39,7 +39,8 @@ static func transport_interest(c := Game.city) -> float:
 	for id in tr:
 		var l := int(tr[id])
 		n += maxi(0, l - 1) if id in ["parking", "falls"] else l
-	var bus := 6.0 if q.get("projects", {}).has("bus") else 0.0
+	var b := int(q.get("projects", {}).get("bus", 0))
+	var bus := 6.0 + (b - 1) * TRANSIT_INTEREST if b else 0.0
 	return n * TRANSIT_INTEREST + bus
 
 static func transit_mult(_c := Game.city) -> float: return 1.0   # transport brings real tourist streams now (tourism.gd)
@@ -267,6 +268,27 @@ static func build_transit(id: String) -> bool:
 	if transit_level(id) >= TRANSIT_MAX or not spend(transit_cost(id)): return false
 	Game.s.transit[id] = transit_level(id) + 1
 	Game.transit_built.emit(id)
+	return true
+
+# ---- the bus service ----
+## A project in the data and in the save, where its number is the level: 1 = open, 6 = five stars. In the game it stands with the transport.
+const BUS_STAR_COSTS := [40000.0, 1000000.0, 40000000.0, 2000000000.0, 100000000000.0]
+const BUS_SEATS := [6, 9, 12, 16, 20, 24]      # in each bus, per level (more would not get through the doors within Buses.HOLD)
+
+static func bus_level() -> int: return int(Game.s.projects.get("bus", 0))
+
+static func bus_seats(level := -1) -> int: return BUS_SEATS[clampi((bus_level() if level < 0 else level) - 1, 0, BUS_SEATS.size() - 1)]
+
+static func bus_cost() -> float:
+	var l := bus_level()
+	return project("bus").cost if l < 1 else BUS_STAR_COSTS[mini(l, BUS_STAR_COSTS.size()) - 1]
+
+static func can_improve_bus() -> bool: return bus_level() < TRANSIT_MAX and Game.coins >= bus_cost()
+
+static func improve_bus() -> bool:
+	if bus_level() >= TRANSIT_MAX or not spend(bus_cost()): return false
+	Game.s.projects["bus"] = bus_level() + 1
+	Game.built.emit("bus")
 	return true
 
 # ---- parties and famous guests ----

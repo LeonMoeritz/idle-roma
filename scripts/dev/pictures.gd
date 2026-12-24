@@ -39,6 +39,7 @@ func read_args() -> void:
 		Game.w.tutorial = int(shot.tutorial)
 	if shot.has("transit"):
 		for t in Game.data.get("transit", []): Game.s.transit[t.id] = int(shot.transit)
+	if shot.has("buses"): Game.s.projects["bus"] = int(shot.buses)      # buses=6: the bus service with all its stars
 	if shot.has("open"):
 		for i in Game.sites.size(): Game.levels[Game.sites[i]] = [30, 26, 12, 10, 8, 5, 3, 1][i]
 		if shot.has("level"): Game.levels[shot.open] = int(shot.level)      # level=120: that of the sight whose panel is open
