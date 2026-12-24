@@ -10,7 +10,7 @@ class_name CityService extends Object
 const MAX := 3
 const COST := 1500000.0                # bank notes for the station ...
 const HEARTS := [0, 300, 1500]         # ... and hearts for its next levels
-const REWARD := [12, 24, 40]           # hearts, by level
+const REWARD := [4, 8, 14]             # hearts, by level
 const RUSH := [60.0, 90.0, 120.0]      # or so many seconds in which guests at that sight pay double
 const EVERY := [150.0, 260.0]          # seconds between two calls
 const PATIENCE := 90.0                 # seconds until it sorts itself out
@@ -19,19 +19,19 @@ const GUARD := [0.2, 0.35, 0.5]        # how much of a trouble the station takes
 const CARE := [1.04, 1.07, 1.1]        # Rome: what well-kept sights bring
 
 const ALL := {
-	"rome": {"icon": "restore", "name": "Restorers' workshop", "text": "Old stones need care. The restorers look after them with brushes and plaster.",
-		"guard": "Well-kept sights: all guests spend %d%% more."},
-	"paris": {"icon": "police", "name": "Police station", "text": "Pickpockets love long lines. The officers come by bicycle.",
-		"guard": "Guests feel safe: waiting in line annoys them %d%% less.",
+	"rome": {"icon": "restore", "name": "Restorers' workshop", "text": "Restorers look after the old stones.",
+		"guard": "Guests spend %d%% more."},
+	"paris": {"icon": "police", "name": "Police station", "text": "Keeps pickpockets out of the lines.",
+		"guard": "Waiting annoys guests %d%% less.",
 		"call": "A pickpocket is about at %s.", "hearts": "Bring the wallets back", "rush": "A chase as a show"},
-	"cairo": {"icon": "medic", "name": "Clinic", "text": "The heat gets to people who stand in line. The medics bring water and shade.",
-		"guard": "Help is near: the midday heat is %d%% less of a burden.",
+	"cairo": {"icon": "medic", "name": "Clinic", "text": "Medics help guests in the heat.",
+		"guard": "Midday heat is %d%% less of a burden.",
 		"call": "Somebody feels faint in the heat at %s.", "hearts": "Look after everybody", "rush": "Cold drinks for all"},
-	"kyoto": {"icon": "fire", "name": "Fire brigade", "text": "Wooden temples and glowing incense: the more people, the more often it smokes.",
-		"guard": "A calm eye on the crowd: a full town spoils the mood %d%% less.",
+	"kyoto": {"icon": "fire", "name": "Fire brigade", "text": "Guards the wooden temples.",
+		"guard": "A full town spoils the mood %d%% less.",
 		"call": "Incense is smouldering at %s.", "hearts": "Put it out quietly", "rush": "Show the old fire drill"},
-	"gastein": {"icon": "rescue", "name": "Mountain rescue", "text": "Somebody always misses the way down. In winter the crew comes by snowmobile.",
-		"guard": "Everybody gets around safely: sights not seen spoil the day %d%% less.",
+	"gastein": {"icon": "rescue", "name": "Mountain rescue", "text": "Brings lost hikers down safely.",
+		"guard": "Missed sights spoil the day %d%% less.",
 		"call": "Somebody is stuck on the way to %s.", "hearts": "Bring them down safely", "rush": "Let the dog say hello"},
 }
 

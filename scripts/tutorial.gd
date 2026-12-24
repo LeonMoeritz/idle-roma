@@ -115,23 +115,23 @@ func end() -> void:
 func words() -> Array:
 	var name := Texts.site_name(id)
 	match n:
-		0: return [Game.t("Welcome to %s!") % Texts.city_name(), Game.t("The famous sights here have fallen into ruin. Restore them, and tourists will come from all over the world.")]
+		0: return [Game.t("Welcome to %s!") % Texts.city_name(), Game.t("Restore the ruined sights and tourists will come.")]
 		1: return [Game.t("Look around"), Game.t("Drag to move the map, pinch to zoom." if DisplayServer.is_touchscreen_available() else "Drag to move the map, scroll to zoom.")]
 		2:
 			if _coins_wait(): return [Game.t("Collect your first coins"), Game.t("%s: visitors toss coins into the water. Tap it, then collect them with the button.") % name]
-			return [Game.t("Visit a sight"), Game.t("Tap this sight to see how it is doing: %s.") % name]
-		3: return [Game.t("Upgrade it"), Game.t("Put the money to work. With every level, each visitor pays more.")]
-		4: return [Game.t("Reach for the stars"), Game.t("The first star comes at level %d, along with a new look. Every star brings more tourists to town.") % Economy.STAR_LEVELS[0]]
-		5: return [Game.t("Your city at a glance"), Game.t("Money, hearts, gems, time of day, season and tourists in town. Tap any of them to learn more.")]
-		6: return [Game.t("More sights"), Game.t("Tap here to see what else there is to restore.")]
+			return [Game.t("Visit a sight"), Game.t("Tap this sight: %s.") % name]
+		3: return [Game.t("Upgrade it"), Game.t("With every level, each visitor pays more.")]
+		4: return [Game.t("Reach for the stars"), Game.t("The first star comes at level %d. Stars bring more tourists.") % Economy.STAR_LEVELS[0]]
+		5: return [Game.t("Your city at a glance"), Game.t("Tap any of these to learn more.")]
+		6: return [Game.t("More sights"), Game.t("Tap here to see all sights.")]
 		7:
-			for k in Game.sites: if not Economy.lv(k): return [Game.t("More sights"), Game.t("Next: %s, for %s bank notes. Each new sight earns far more than the one before.") % [Texts.site_name(k), Texts.fmt(Game.site(k).unlock)]]
+			for k in Game.sites: if not Economy.lv(k): return [Game.t("More sights"), Game.t("Next: %s, for %s bank notes. New sights earn far more.") % [Texts.site_name(k), Texts.fmt(Game.site(k).unlock)]]
 			return [Game.t("More sights"), Game.t("Every sight here is open. Tap one to go there.")]
-		8: return [Game.t("Build up the city"), Game.t("Sights are not everything. Tap here to build.")]
-		9: return [Game.t("Build up the city"), Game.t("Projects raise the income of every sight. Under Transport you bring more tourists into town.")]
-		10: return [Game.t("Goals and gems"), Game.t("Tap here if you wonder what to do next.")]
-		11: return [Game.t("Goals and gems"), Game.t("Goals earn you gems. Spend them on a Festa: a street party that doubles the income.")]
-	return [Game.t("The city is yours"), Game.t("Your sights keep earning while you are away, and with enough stars you can travel to new cities on the globe. Have fun!")]
+		8: return [Game.t("Build up the city"), Game.t("Tap here to build.")]
+		9: return [Game.t("Build up the city"), Game.t("Projects raise all income. Transport brings more tourists.")]
+		10: return [Game.t("Goals and gems"), Game.t("Tap here to see what to do next.")]
+		11: return [Game.t("Goals and gems"), Game.t("Goals earn gems. Spend them on a Festa for double income.")]
+	return [Game.t("The city is yours"), Game.t("Sights earn while you are away. Stars open new cities. Have fun!")]
 
 func _make_card() -> void:
 	if card: card.queue_free()

@@ -174,6 +174,7 @@ static func switch(t: String, on: bool, action: Callable) -> Button:
 	var knob := Control.new()
 	knob.custom_minimum_size = Vector2(46, 26)
 	knob.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	knob.mouse_filter = Control.MOUSE_FILTER_IGNORE     # a tap on it goes to the line below, which is the button
 	knob.draw.connect(func():
 		var c := Color("#5fae4a") if on else Color("#c9b48c")
 		for x: float in [13.0, 33.0]: knob.draw_circle(Vector2(x, 13), 13, c, true, -1, true)

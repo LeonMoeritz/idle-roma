@@ -32,7 +32,7 @@ static func count(q: Dictionary) -> Array:
 		"level": have = Economy.lv(q.id)
 		"open": have = 1 if Economy.lv(q.id) else 0
 		"best": have = Game.sites.filter(func(id): return Economy.lv(id) >= q.level).size()
-		"projects": return [Game.s.projects.size(), int(q.want) if q.want else Game.data.city.projects.size()]      # (0: all this city has)
+		"projects": return [Game.s.projects.keys().filter(func(id): return id != "bus").size(), int(q.want) if q.want else Game.data.city.projects.filter(func(p): return p.id != "bus").size()]      # (0: all this city has; the buses count as transport)
 		"project": have = 1 if Game.s.projects.has(q.id) else 0
 		"guides": have = Game.s.guides.size()
 		"vips": have = int(Game.s.vips)
@@ -40,7 +40,9 @@ static func count(q: Dictionary) -> Array:
 		"city_stars": have = Economy.stars_in(Game.city)
 		"visits": have = int(Game.s.stats.total_visits)
 		"crowd": have = int(Game.s.stats.peak)
-		"transport": for id in Game.s.transit: have += int(Game.s.transit[id]) - (1 if id in ["parking", "falls"] else 0)
+		"transport":
+			have = Economy.bus_level()
+			for id in Game.s.transit: have += int(Game.s.transit[id]) - (1 if id in ["parking", "falls"] else 0)
 		"lines": for id in Game.s.lines: have += int(Game.s.lines[id])
 		"line": for id in Game.s.lines: have = maxi(have, int(Game.s.lines[id]))
 		"hearts": have = int(Game.s.get("hearts_ever", 0))

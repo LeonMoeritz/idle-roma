@@ -302,6 +302,7 @@ func setup() -> void:
 	var counts: Dictionary = Game.data.traffic.counts
 	var colors := [["#55c7b0", "#d92f36"], ["#d92f36", "#ffffff"], ["#ffc629", "#2f62c9"], ["#7aa7ff", "#ffc629"], ["#ffffff", "#d92f36"], ["#f58ab0", "#ffffff"]]
 	for i in mini(int(counts.get("vespa", 0)), 6): _own("vespa", "res://models/vespa%d.res" % i, 0.65 * Glide.SCALE, 6.6 + randf())
+	_own("gold", "res://models/car_cinque.res", Game.data.cars.cinque.len / 2 * Glide.SCALE, 5.2)      # a player buys it with gems (scripts/decor.gd)
 	for i in int(Game.data.bus.count):
 		var c := _own("bus", "res://models/bus.res", 2.35 * Glide.SCALE, 4.6)
 		c.loop = true
@@ -334,7 +335,7 @@ func _own(kind: String, model: String, half: float, top: float) -> Car:
 	add_child(m)
 	m.visible = false
 	c.mesh = m
-	if smart: _add_indicators(c, 0.84 if kind == "bus" else 0.2, 0.75 if kind == "bus" else 0.62, half / Glide.SCALE)
+	if smart: _add_indicators(c, 0.84 if kind == "bus" else 0.46 if kind == "gold" else 0.2, 0.75 if kind == "bus" else 0.4 if kind == "gold" else 0.62, half / Glide.SCALE)
 	cars.append(c)
 	owns.append(c)
 	return c
@@ -2141,7 +2142,7 @@ func _to_stop(c: Car, dt: float) -> float:
 		if s == c.served or s.d < c.d - 0.3 or not buses.wanted(s): continue
 		if c.d >= s.d - 0.08:
 			c.served = s
-			c.dwell = buses.pull_up(s, Transform3D(Basis(Vector3.UP, c.ry), Vector3(c.pos.x, 0, c.pos.y)))
+			c.dwell = buses.pull_up(s, Transform3D(Basis(Vector3.UP, c.ry), Vector3(c.pos.x, 0, c.pos.y)), c)
 			return 0.0
 		return sqrt((s.d - c.d) * 7) + 0.12
 	return INF

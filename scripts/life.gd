@@ -14,7 +14,7 @@ const RUN := 5.0             # metres to a shelter
 const POSE := 4               # in front of somebody with a camera
 const PROJECTS := {CAFE: "lights", CART: "gelato"}      # what has to be built before anybody can go there
 const REACH := 2.8            # metres from their way to the place
-const SHARE := {CAFE: 0.35, CART: 0.15, STALL: 0.2, LISTEN: 0.05}                 # what they spend, compared with a ticket for the next sight
+const SHARE := {STALL: 0.2, LISTEN: 0.05}      # what they spend, compared with a ticket for the next sight; cafes and carts raise all income instead (Economy.city_mult)
 const SELL := 4.0             # seconds for one ice cream
 const EAT := 26.0             # and to eat it
 const ICE := 128              # in what they wear, see people.gd
@@ -329,7 +329,6 @@ func _act(p: People.Person) -> void:
 		"up": p.pos = r.feet
 		"cup":
 			p.looks.a = int(p.looks.a) | CUP
-			_pay(p, CAFE)
 		"rain": if Weather.wet(): r.acts = [[0.7 + randf() * 2, 1, 0, "rain"]]       # they wait until it stops
 		"tip":
 			var s := people.scenes.stages[r.seat.group]
@@ -429,7 +428,7 @@ func release(p: People.Person) -> void:
 	p.rest = null
 
 func _pay(p: People.Person, kind: int) -> void:
-	if p.trip: Game.tourism.treat(p.trip, SHARE[kind])
+	if p.trip and SHARE.has(kind): Game.tourism.treat(p.trip, SHARE[kind])
 
 ## It has begun to rain: those on a bench get up, and whoever has no umbrella looks for a dry place.
 func _get_wet() -> void:

@@ -41,6 +41,7 @@ func read_args() -> void:
 		Game.w.tutorial = int(shot.tutorial)
 	if shot.has("transit"):
 		for t in Game.data.get("transit", []): Game.s.transit[t.id] = int(shot.transit)
+	if shot.has("buses"): Game.s.projects["bus"] = int(shot.buses)      # buses=6: the bus service with all its stars
 	if shot.has("open"):
 		for i in Game.sites.size(): Game.levels[Game.sites[i]] = [30, 26, 12, 10, 8, 5, 3, 1][i]
 		if shot.has("level"): Game.levels[shot.open] = int(shot.level)      # level=120: that of the sight whose panel is open
@@ -82,6 +83,9 @@ func frame() -> void:
 			for id in shot.buy.split(","): print("built ", id, " ", Economy.build(id), ", again ", Economy.build(id), ", income x", snappedf(Economy.city_mult(), 0.01))
 			for k in main.camera.now:   # building moves the camera to the new thing: keep the picture that was asked for
 				if shot.has(k): main.camera.aim[k] = float(shot[k]); main.camera.now[k] = main.camera.aim[k]
+		if shot.has("improve"):   # improve=1: buys every star of the bus service
+			Game.coins = 1e15
+			for i in 7: print("bus service ", Economy.improve_bus(), ", level ", Economy.bus_level(), ", seats ", Economy.bus_seats(), ", room in town ", Game.tourism.city_cap(), ", transport ", Goals.count({"kind": "transport", "want": 5}), ", projects ", Goals.count({"kind": "projects", "want": 0}))
 		if shot.has("stars"):   # stars=parking buys everything it has, one step after the other
 			Game.coins = 1e15
 			for i in 7: print("bought ", shot.stars, " ", Economy.build_transit(shot.stars), ", level ", Economy.transit_level(shot.stars), ", look ", main.transit.places[shot.stars].look, ", income x", snappedf(Economy.transit_mult(), 0.01))
@@ -146,6 +150,14 @@ func frame() -> void:
 					if shot.has("film"): Engine.time_scale = 0         # it goes on between the pictures only
 					elif shot.who.rest: shot.who.t = 99.0      # until the picture is taken
 				return not all.is_empty())
+		if shot.has("heart"):   # heart=1: until somebody sets off home and leaves one; later=0.8: so many seconds after that
+			Game.hearts_left.connect(func(t, _n): if t.body and not t.body.hidden and not shot.has("who"): shot.who = t.body)
+			simulation.run(12000, func(): return shot.has("who"))
+			main.camera.aim.x = shot.who.pos.x; main.camera.aim.z = shot.who.pos.z
+			for k in main.camera.now: main.camera.now[k] = main.camera.aim[k]
+			main.camera.place(1.0)
+			simulation.run(int(float(shot.get("later", "0.8")) / 0.05))
+			Engine.time_scale = 0      # it stays there for the picture
 		if shot.has("bus"):   # look at a bus, best one that is at a stop
 			var all := main.traffic.cars.filter(func(c): return c.loop and c.pos != Vector2.INF)
 			all.sort_custom(func(a, b): return a.dwell > b.dwell)

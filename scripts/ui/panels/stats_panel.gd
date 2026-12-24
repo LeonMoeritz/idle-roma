@@ -35,7 +35,7 @@ func build() -> Control:
 	rows.add_child(_chart("ch_inc", Color("#35a05a")))
 	rows.add_child(label(Game.t("Tourists in town, last 30 minutes"), 19, INK, HEAD))
 	rows.add_child(_chart("ch_tou", Color("#3d8bea")))
-	rows.add_child(paragraph(Game.t("Tourists come by car, train and plane, walk from sight to sight and leave. Queues that are too long make them skip a sight. Buses get them through town faster, so more can come.")))
+	rows.add_child(paragraph(Game.t("Long lines make tourists skip a sight. Buses make room for more.")))
 	return rows
 
 func _meter(name: String, color := GOLD) -> ProgressBar:

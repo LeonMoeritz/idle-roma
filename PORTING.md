@@ -63,6 +63,7 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 
 ## Godot-only rules
 - Stars: a sight has 0 stars when it opens and earns one at levels 10, 25, 50, 100 and 200 (economy.gd STAR_LEVELS). Looks still change at the web's stage levels.
+- City projects: a project either raises all income (`mult` in data.js) or is of use by itself, never both. The bus service helps by itself (`mult` 1). Guests still stop at carts and cafes, but pay nothing there (`SHARE` in life.gd): the project raises all income instead. Traffic lights keep theirs, too: with lights more cars stand and visits take longer. `Texts.project_use()` says it in the menu.
 - Fountains (economy.gd FOUNTAINS, export.js OPEN_SITES): exported without fence, no queue. Coins pile up in the water (up to POT_SECONDS of income) until collected with the button in the panel (or a tap on the fountain while the panel is open), or a hired keeper collects them.
 - Station and airport (tools/web/js/transit.js, scripts/transit.gd): 0 = empty site, 1 = open, 6 = five stars. Each step makes room for HUB_ROOM more tourists (tourism.gd) and brings a bigger stream of them (`Economy.pull()`). Costs are in transit.js.
 
@@ -71,7 +72,7 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 ## Happy guests, hearts, policies
 - Public interest = how happy the guests are (scripts/game/happiness.gd). Everybody who goes home leaves a rating (waiting, sights that were too full, sights not seen); the running average is `Game.s.mood`. It sets what people pay (`SPEND`), half by the city's average and half by how their own day goes. How many want to come is a different number, `Economy.pull()`.
 - Why so: income is limited by the ticket desks nearly everywhere, not by the number of tourists. A new feature that only brings more tourists does nothing; let it act on desks, on ratings or on what people spend.
-- Hearts (`Game.s.hearts`, one purse per city, never earned while away): guests leave them the more likely the better their rating (`HEART`). They pay for policies (policies.gd) and fast lanes (`Economy.fast_lane`). Unhappy cities must still earn some, or there is no way out.
+- Hearts (`Game.s.hearts`, one purse per city, never earned while away): guests leave them when they set off home, the more likely the better their rating (`Happiness.chance`: 25 % after a perfect day, about 8 % after a middling one), and a heart rises over them (`_draw_hearts` in people.gd, picture: `heart=1 later=0.8`). The panel shows how many to expect in a minute (`Happiness.per_minute`: guests going home x what each leaves on average). A simulation prints both (`hearts:`). They pay for policies (policies.gd) and fast lanes (`Economy.fast_lane`). Unhappy cities must still earn some, or there is no way out.
 - Policies: up to three in force (`SLOTS`, by stars), every one with a price of its own. None may be the best in every city.
 - One special rule per city: city_rule.gd. A new city needs a line in `TEXTS`.
 - Second desk (`Economy.second_desk`, from line level `DESK_FROM` on): the first two in line are served at once. Fast lane: past the line and in through the way out, along `"fast"` of the sight. Both models and that way come from `python3 tools/queues.py extra` (run it last, once, on fresh data), then `_b.gd -- lines`. Without `"fast"` there is no way on foot (three sights in Bad Gastein lie across the road from the end of their line) and no fast lane is offered.
@@ -83,6 +84,13 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
   - Order after new streets: queues.py extra, crossings.py, posts.py, routes.gd with streets:<city>, life.py, then tools/clear_life.py. The last one takes away waiting places and carts where a second desk stands (`"desks"` in data/<city>.json).
   - Pictures: `service=2 call=louvre send=hearts crew=1` (at work), `crew=drive` (on the road).
 - Pictures: `desks=1` opens all of them, `hearts=300`, `panel=projects tab=policies`, `panel=interest`.
+
+## What gems buy
+- The Festa, the town manager and decorations (scripts/game/gems.gd, panel `gems`, opened with the gems in the top bar). Gems count in every city, so they never buy money or hearts and raise no income while playing.
+- The town manager raises share and hours of the income while away in all cities (`Game.w.manager`). Without one the numbers are `offline` in data/world.json; ask `Gems.worth(seconds)`, `Gems.rate()` and `Gems.hours()`, never those.
+- Decorations belong to a city (`Game.s.decor`) and only look nice (scripts/decor.gd): baskets and banners on the street lamps (found by the height of their light in `halos`), clocks that show the hour of the city, a golden car, fireworks from 21 to 23, a golden statue of the animal of the city. They are made by the game, not exported.
+- Clocks and statue stand at the places in data/decor.json. After a city was built anew: `tools/decor.py` (how to run it: its first lines) looks for places where nothing stands, nobody walks and no sight has its grounds. A new city also needs its colours in `LOOKS`, and an animal in `STATUES` (gems.gd) and `_make_statue()`.
+- Pictures: `decor=all` or `decor=statue,clocks`, `rocket=1` fireworks at any hour, `follow=1` the golden car, `panel=gems`.
 
 ## Tourists, tickets and waiting lines
 - Nobody cuts through a line: people come in at its open end, move up and give up only along `slots` (`_up_line()` in people.gd). The simulation counts breaches as `through a line` (`where=1` says who); it must stay 0.
@@ -168,7 +176,7 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - Junctions have no discs: tools/town_ground.py joins the streets as areas and rounds every corner.
 - `tools/web/js/stops.js` places bus stops (one per sight, station and airport) and light posts before the houses, so they keep clear of exits, garages and crossings. On bridges posts stand on the parapet: on the pavement they would cut the walking map in two.
 - `export.js` writes `bus` (shortest round through all stops) and `signals` (which streets are green together) into `data/<city>.json`.
-- `scripts/buses.gd` knows the stops and passengers, `scripts/signals.gd` the phases; `traffic.gd` and `people.gd` ask them. Both are ordinary city projects (`bus`, `signals`) without levels.
+- `scripts/buses.gd` knows the stops and passengers, `scripts/signals.gd` the phases; `traffic.gd` and `people.gd` ask them. Both are city projects (`bus`, `signals`) in data and save. The buses stand under Transport and have five stars: `projects.bus` in the save is their level, every star puts more seats into each bus (`Economy.BUS_SEATS`; who finds no seat waits for the next one) and makes room for more tourists. `buses=6` in a picture or simulation sets the level.
 - Checks: `buy=signals,bus` pays for projects, `bus=1` looks at a bus, `off=bus,signals` leaves them out with `look=5`, `where=1` prints every touch between car and person.
 
 ### Rules of the road (scripts/traffic.gd)

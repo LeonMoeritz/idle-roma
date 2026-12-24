@@ -9,6 +9,7 @@ const PANELS := {
 	"projects": preload("res://scripts/ui/panels/build_panel.gd"),
 	"festa": preload("res://scripts/ui/panels/festa_panel.gd"),
 	"goals": preload("res://scripts/ui/panels/goals_panel.gd"),
+	"gems": preload("res://scripts/ui/panels/gems_panel.gd"),
 	"interest": preload("res://scripts/ui/panels/interest_panel.gd"),
 	"stats": preload("res://scripts/ui/panels/stats_panel.gd"),
 	"settings": preload("res://scripts/ui/panels/settings_panel.gd"),
@@ -211,7 +212,7 @@ func _make_top() -> void:
 	w.facts.add_child(w.season)
 	w.facts.move_child(w.season, 1)
 	w.first = UiKit.row(5, [UiKit.wide(_purse(money, "stats")), _purse(UiKit.row(5, [w.purse_i[1], w.hearts]), "interest"),
-		_purse(UiKit.row(5, [w.purse_i[2], w.gems]), "goals"), w.split, gear])
+		_purse(UiKit.row(5, [w.purse_i[2], w.gems]), "gems"), w.split, gear])
 	w.lines = UiKit.column(3, [w.first, w.facts])
 	w.top = UiKit.panel(Color(UiKit.NIGHT, 0.96), 20, 6, 5, [w.lines])
 	w.top.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -757,7 +758,7 @@ func show_panel(m: String) -> void:
 
 func _key() -> String:
 	var s := Game.s
-	var k: String = mode + tab + str([s.levels.size(), s.projects.size(), s.quests.size(), s.transit.values(), s.policies.values(), s.active, Policies.slots(), s.service, CityService.job.get("state", ""), CityService.job.get("site", "")])
+	var k: String = mode + tab + str([s.levels.size(), s.projects.values(), s.quests.size(), s.transit.values(), s.policies.values(), s.active, Policies.slots(), s.service, CityService.job.get("state", ""), CityService.job.get("site", "")])
 	return k + (land + str(Economy.stage(land)) + str(Game.guides.has(land)) + str(Game.tourism.line_level(land)) + str([s.desks.size(), s.fast.size()]) if land else "")
 
 func render() -> void:
@@ -866,7 +867,7 @@ func refresh(all := true) -> void:
 func _refresh_badges() -> void:
 	var badges := {
 		"list": Game.sites.filter(func(id): return not Economy.lv(id) and Game.coins >= Game.site(id).unlock).size(),
-		"projects": Game.data.city.projects.filter(func(p): return not Economy.has_project(p.id) and Game.coins >= p.cost).size() + Economy.transit_list().filter(func(t): return Economy.transit_level(t.id) < Economy.TRANSIT_MAX and Game.coins >= Economy.transit_cost(t.id)).size() + (1 if Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Happiness.hearts() >= Policies.cost(id)) else 0),
+		"projects": Game.data.city.projects.filter(func(p): return p.id != "bus" and not Economy.has_project(p.id) and Game.coins >= p.cost).size() + (1 if Economy.can_improve_bus() else 0) + Economy.transit_list().filter(func(t): return Economy.transit_level(t.id) < Economy.TRANSIT_MAX and Game.coins >= Economy.transit_cost(t.id)).size() + (1 if Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Happiness.hearts() >= Policies.cost(id)) else 0),
 		"world": Game.cities.keys().filter(func(c): return not Game.w.cities.has(c) and Economy.is_open_city(c)).size(),
 		"goals": Goals.open().filter(func(o): return o.done).size()}
 	for m in badges:

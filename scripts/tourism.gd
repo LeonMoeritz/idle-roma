@@ -24,6 +24,7 @@ const TICKET := 2.0          # the pace of the whole game: what a ticket costs c
 const TICKET_TIME := 8.0     # seconds to sell one, without any upgrade
 const LINE_FASTER := 0.79    # every level of the line takes this much of the time before
 const LINE_MAX := 5
+const BUS_ROOM := 14         # and for so many with the bus service, before its first star
 const HUB_ROOM := 6          # room for so many more in town with each step of the station, the airport or the car park
 const FAST_EVERY := 20.0     # seconds between two people in the fast lane
 const FAST_SHARE := 0.35     # so many would pay for it
@@ -72,6 +73,7 @@ class Tourist:
 	var born := 0.0
 	var came := 0.0                 # when they went into the sight they are in; 0 = before the game began
 	var spent := 0.0
+	var rated := false              # has said how they liked it, see Happiness.rate
 	var ready := false              # stands in their place in the line
 	var body                        # the person in the streets, a People.Person; none in tests
 	var group: Group                # those they came with, or null
@@ -241,7 +243,7 @@ func city_cap() -> int:
 	if Game.stress.people: return Game.stress.people
 	if Game.full: return 420
 	# (a fifth more than places at the sights call for: at any time some of them sit at a cafe, wait for their family or listen to music)
-	return roundi(minf(300, 1.2 * (6 + 6 * n + 3 * Economy.stars_in(Game.city) + HUB_ROOM * tr + (14 if Economy.has_project("bus") else 0))) * Policies.effect("room"))
+	return roundi(minf(300, 1.2 * (6 + 6 * n + 3 * Economy.stars_in(Game.city) + HUB_ROOM * tr + (BUS_ROOM + HUB_ROOM * (Economy.bus_level() - 1) if Economy.bus_level() else 0))) * Policies.effect("room"))
 
 func garage_slots(level := -1) -> int:
 	var l := parking_level() if level < 0 else level
@@ -701,7 +703,9 @@ func _next(t: Tourist) -> void:
 	if best.begins_with("h:"): t.room = true
 	t.goal = best
 	t.state = "leave" if best == "" else "walk"
-	if best == "": t.gate = way_out(t, t.here)
+	if best == "":
+		t.gate = way_out(t, t.here)
+		if not t.done.is_empty(): Happiness.rate(t)      # here, where everybody can see the heart over them, not at the station door
 	t.t = _travel(t.here, place(t))
 	if people: people.send(t)
 
@@ -956,7 +960,7 @@ func _pay(t: Tourist, id: String) -> void:
 	_earned += c
 	Economy.take(id, c)
 
-## Something small on the way: a coffee, an ice cream (scripts/life.gd). share = compared with a ticket for the next sight.
+## Something small on the way: from the market, a coin for a musician (scripts/life.gd). share = compared with a ticket for the next sight.
 func treat(t: Tourist, share: float) -> void:
 	var id := t.goal if Game.data.sites.has(t.goal) else t.done[-1] if t.done else ""
 	if id == "": return
@@ -995,9 +999,9 @@ func ranking() -> Array[String]:
 ## One sentence on what holds the city back right now.
 func advice() -> String:
 	var st := stats()
-	if int(st.total_visits) < 3: return Game.t("The first tourists are still on their way. Numbers appear here soon.")
+	if int(st.total_visits) < 3: return Game.t("The first tourists are on their way.")
 	if parked >= garage_slots() and int(st.turned.car) > 5 and all.size() < city_cap() * 0.85:
-		return Game.t("The parking garage is full and cars are turned away. Upgrade it under Build, Transport.")
+		return Game.t("The parking garage is full. Upgrade it under Build, Transport.")
 	var worst := ""
 	var most := 0
 	for id in Game.sites:
@@ -1008,9 +1012,9 @@ func advice() -> String:
 			most = n
 			worst = id
 	if worst != "" and (queue_len(worst) >= maxi(4, cap_of(worst) / 2) or most >= 10):
-		return Game.t("Long line at %s: tourists walk past or give up. Upgrade its line, add a second desk, or the sight so more fit in.") % Texts.site_name(worst)
+		return Game.t("Long line at %s. Upgrade the line or the sight.") % Texts.site_name(worst)
 	if all.size() >= city_cap() * 0.85:
-		if not Economy.has_project("bus"): return Game.t("The town is full of tourists. Unlock the bus service so they finish faster and make room for new ones.")
-		return Game.t("The town is full of tourists. Guides, new sights and stars make room for more.")
-	if not Economy.has_project("bus") and avg_stay() > 80.0: return Game.t("Tourists spend a lot of their stay walking. A bus service gets them through town faster.")
-	return Game.t("Things run smoothly. Happy guests spend more: keep the lines short.")
+		if not Economy.has_project("bus"): return Game.t("The town is full. The bus service makes room.")
+		return Game.t("The town is full. Guides, sights and stars make room.")
+	if not Economy.has_project("bus") and avg_stay() > 80.0: return Game.t("Tourists walk a lot. A bus service helps.")
+	return Game.t("Things run smoothly. Keep the lines short.")

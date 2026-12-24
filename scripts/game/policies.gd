@@ -9,19 +9,19 @@ const SLOTS := [0, 8, 16]               # stars in the city for the first, secon
 
 ## good: what gets better with each level; bad: the price of it, always the same. Factors, except "mood", which is added.
 const ALL := {
-	"slow": {"icon": "summer", "name": "Slow travel", "text": "Fewer guests, but they take their time and spend more.",
+	"slow": {"icon": "summer", "name": "Slow travel", "text": "Fewer guests, but they spend more.",
 		"good": {"spend": [1.05, 1.1, 1.15]}, "bad": {"room": 0.65}},
-	"tours": {"icon": "guide", "name": "Group tickets", "text": "Tickets sell faster, but crowds spoil the mood.",
+	"tours": {"icon": "guide", "name": "Group tickets", "text": "Faster tickets, worse mood.",
 		"good": {"desk": [1.2, 1.3, 1.4]}, "bad": {"mood": -0.16}},
-	"night": {"icon": "moon", "name": "Night life", "text": "Guests spend more from 18:00 on and less before noon.",
+	"night": {"icon": "moon", "name": "Night life", "text": "More income from 18:00, less before noon.",
 		"good": {"evening": [1.4, 1.6, 1.8]}, "bad": {"morning": 0.8}},
-	"water": {"icon": "falls", "name": "Free water and shade", "text": "Happier guests who no longer mind the heat, but tickets bring a little less.",
+	"water": {"icon": "falls", "name": "Free water and shade", "text": "Happier guests, no heat trouble, a little less income.",
 		"good": {"mood": [0.1, 0.14, 0.18]}, "bad": {"spend": 0.94}},
-	"shops": {"icon": "gelato", "name": "Souvenir shops", "text": "Guests spend more with every sight they have seen, but each visit takes longer.",
+	"shops": {"icon": "gelato", "name": "Souvenir shops", "text": "More income per sight seen, longer visits.",
 		"good": {"seen": [0.12, 0.18, 0.24]}, "bad": {"visit": 1.15}},
-	"luxury": {"icon": "gem", "name": "Luxury tickets", "text": "Higher prices, but every minute in line annoys twice as much.",
+	"luxury": {"icon": "gem", "name": "Luxury tickets", "text": "Higher prices, waiting annoys twice as much.",
 		"good": {"spend": [1.2, 1.3, 1.4]}, "bad": {"wait": 2.0}},
-	"music": {"icon": "festa", "name": "Free concerts", "text": "Happy guests leave more hearts, but the city earns a little less.",
+	"music": {"icon": "festa", "name": "Free concerts", "text": "More hearts, a little less income.",
 		"good": {"hearts": [1.5, 2.0, 2.5]}, "bad": {"spend": 0.9}},
 }
 
