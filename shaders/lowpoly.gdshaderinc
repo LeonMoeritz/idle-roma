@@ -276,7 +276,7 @@ vec3 fringe(vec3 c, inout vec3 s0, float gap) {
 
 #ifdef CASCADE
 varying vec3 flow;            // how many metres the water has come (in foam: 0 where it lands, 1 where it ends), where between its edges (-1 to 1), how wide it is in metres
-varying flat vec2 own;        // a number of its own, 1 = foam, 0.5 = it goes on from still water: whole and of the same colour where it begins
+varying flat vec2 own;        // a number of its own, 1 = foam, 0.5 = it goes on from still water: whole and of the same colour where it begins; less than 0.45 = and it has no gaps
 float drift(vec2 p) {         // soft noise, 0 to 1
 	vec2 k = floor(p), f = p - k; f *= f * (3.0 - 2.0 * f);
 	return mix(mix(dice(k), dice(k + vec2(1.0, 0.0)), f.x), mix(dice(k + vec2(0.0, 1.0)), dice(k + 1.0), f.x), f.y);
@@ -292,6 +292,7 @@ vec4 cascade() {
 	float bend = 0.35 * sin(d * 0.9 + seed) , broad = drift(vec2((x + bend * 0.3) * 1.9 + seed, d * 0.42 - t * 1.5)), fine = drift(vec2(x * 5.2 + seed, d * 0.95 - t * 3.1)), still = drift(vec2(x * 1.7 + seed + 3.0, d * 0.33));
 	float water = min(rim * 1.9 - 0.42 * drift(vec2(d * 1.6 - t * 2.6, seed + sign(x))), still - 0.26 * smoothstep(1.5, 4.0, d) + 0.16 * (fine - 0.5));      // how much of it there is
 	bool goes_on = own.y > 0.25;
+	if (goes_on && own.y < 0.45) water = rim * 1.9 - 0.3 * drift(vec2(d * 1.6 - t * 2.6, seed + sign(x)));      // a closed sheet, uneven only at its edges
 	water += goes_on ? 1.2 * smoothstep(1.7, 0.3, d) : -0.55 * smoothstep(1.3, 0.1, d);
 	float foam = 0.52 * broad + 0.48 * fine + 0.12 * smoothstep(0.5, 5.0, d) - 0.35 * smoothstep(0.35, 0.0, water);
 	if (goes_on) foam -= 0.6 * smoothstep(2.1, 0.7, d);
