@@ -169,15 +169,17 @@ static func link(t: String, action: Callable, sign := "›") -> Button:
 	var s := label(sign, 22, SOFT, HEAD)
 	return press(row(8, [wide(label(t, 16)), s]), 48, SAND, SAND, action, 14, 14)
 
-## A line with a switch on its right.
-static func switch(t: String, on: bool, action: Callable) -> Button:
+## A line with a switch on its right. Only the switch takes a tap, not the line: as wide as it is drawn, as high as the line.
+static func switch(t: String, on: bool, action: Callable) -> Control:
 	var knob := Control.new()
 	knob.custom_minimum_size = Vector2(46, 26)
 	knob.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	knob.mouse_filter = Control.MOUSE_FILTER_IGNORE     # a tap on it goes to the line below, which is the button
+	knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	knob.draw.connect(func():
 		var c := Color("#5fae4a") if on else Color("#c9b48c")
 		for x: float in [13.0, 33.0]: knob.draw_circle(Vector2(x, 13), 13, c, true, -1, true)
 		knob.draw_rect(Rect2(13, 0, 20, 26), c)
 		knob.draw_circle(Vector2(33 if on else 13, 13), 10, Color.WHITE, true, -1, true))
-	return press(row(8, [wide(label(t, 16)), knob]), 48, SAND, SAND, action, 14, 14)
+	var b := press(knob, 48, Color.TRANSPARENT, Color.TRANSPARENT, action, 0, 0)
+	b.custom_minimum_size.x = 46
+	return panel(SAND, 14, 14, 0, [row(8, [wide(label(t, 16)), b])])
