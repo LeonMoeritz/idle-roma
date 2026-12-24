@@ -67,7 +67,7 @@ func focus(id: String) -> void:
 func focus_transit(id: String) -> void:
 	var d: Dictionary = Economy.transit_info(id)
 	if id == "airport":      # with the planes in front of it and the runway
-		var out := Vector2(sin(d.ry), cos(d.ry)) * Transit.RUNWAY / 2
+		var out := Vector2(sin(d.ry), cos(d.ry)) * Flight.RUNWAY / 2
 		look(d.cx + out.x, d.cz + out.y, 130.0 if tall() else 105.0)
 		return
 	look(d.cx, d.cz, 95.0 if tall() else 75.0)

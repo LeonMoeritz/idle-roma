@@ -43,7 +43,7 @@ def in_place(q, x, z):   # how far outside of it, in its own frame
     a, b = x - q[0], z - q[1]; return abs(a * q[4] - b * q[5]) - q[2], abs(a * q[5] + b * q[4]) - q[3]
 
 def under_planes(data, x, z):
-    """Where planes come in and climb so low (scripts/transit.gd, ROUND) that no house may stand there"""
+    """Where planes come in and climb so low (scripts/flight.gd) that no house may stand there"""
     for t in data.get('transit', []):
         if t['kind'] == 'plane':
             c, s = math.cos(t['ry']), math.sin(t['ry']); a, b = x - t['x'], z - t['z']; u, v = a * c - b * s, a * s + b * c

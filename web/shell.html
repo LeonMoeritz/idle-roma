@@ -124,7 +124,7 @@ $GODOT_HEAD_INCLUDE
 			if (got[city] && got[city].part >= 0) return;
 			const g = got[city] = { part: has(city) ? 0 : -1 };
 			if (g.part < 0) return;
-			bring(packs[city], (part) => { g.part = part; }).then((data) => { g.data = data; g.part = 1; }, () => { g.part = -1; });
+			bring(packs[city], (part) => { g.part = Math.min(part, 0.999); }).then((data) => { g.data = data; g.part = 1; }, () => { g.part = -1; });
 		},
 		state: (city) => got[city] ? got[city].part : -1,
 		take(city) { const d = got[city].data; delete got[city]; engine.copyToFS('/cities/' + city + '.pck', d); },

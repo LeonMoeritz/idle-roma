@@ -113,7 +113,7 @@ async function exportSights(ids) {
     for (let q = -1; q <= 5; q++) { const k = new Kit(92), sum = blank(); k.at(t.x, 0, t.z, t.ry, () => t.build(k, q, {})); await X.mesh(`${P}/parking_${q < 0 ? 'site' : q}`, [[k.geometry(), null]]); for (const e of k.glows) pour(sum, e[0], e[2], e[4], e[3]); D.parking.looks.push({ patch: await cut(sum, `lamps_parking_${q + 1}`), halos: k.glows.map(halo) }); }
   }
   /* the station and the airport, when asked for: only how they look. Their lamps and all numbers stay */
-  for (const h of TRANSIT[P] || []) if (ids && ids.includes(h.id) && !h.back) { for (let q = -1; q <= 5; q++) { const k = new Kit(92); k.at(h.x, 0, h.z, h.ry, () => h.build(k, q, {})); await X.mesh(`${P}/${h.id}_${q < 0 ? 'site' : q}`, [[k.geometry(), null]]); } (D.hubs = D.hubs || []).push(h.id); }
+  for (const h of TRANSIT[P] || []) if (ids && ids.includes(h.id) && !h.back) { for (let q = -1; q <= 5; q++) { const k = new Kit(92); k.at(h.x, 0, h.z, h.ry, () => h.build(k, q, {})); await X.mesh(`${P}/${h.id}_${q < 0 ? 'site' : q}`, [[k.geometry(), null]]); } if (h.kind === 'plane') for (let i = 0; i < 3; i++) { const q = new Kit(94); buildPlane(q, ...trLook().fleet[i]); await X.mesh(`${P}/plane${i}`, [[q.geometry(), null]]); } if (h.kind === 'plane') { const q = new Kit(95); apronPush(q, trLook().accent); await X.mesh(`${P}/push`, [[q.geometry(), null]]); } (D.hubs = D.hubs || []).push(h.id); }
   await X.send(`tools/raw/${P}/sights.json`, JSON.stringify(D)); return Object.keys(D);
 }
 async function exportPicture(P, l, q) { UI.makeThumb(l, q); const b = await (await fetch(UI.thumbs[l.id + q])).blob(); await X.send(`icons/${P}_${l.id}_${q}.png`, b); }
@@ -164,7 +164,7 @@ async function exportCity(to) {
     if (W.parking) { const q = W.parking, T = view.traffic, [a, b] = q.s > 0 ? [q.e.a, q.e.b] : [q.e.b, q.e.a], l = T.lane(a, b), at = (x) => T.nearest(l, ...q.at(x, PARK.d / 2 + 4 - ROAD.off)); Object.assign(D.transit.at(-1), { lane: { a, b }, in: r3(at(PARK.ramp + PARK.lane + PARK.run)), out: r3(at(PARK.ramp - PARK.lane - PARK.run)), ramp: PARK }); }
   }
   if (TRANSIT[P]) {
-    const a = new Kit(93); buildTrain(a); await mesh(M('train'), [[a.geometry(), null]]); trLook().fleet.forEach((c, i) => { const q = new Kit(94); buildPlane(q, ...c); planes[i] = q; }); for (let i = 0; i < 3; i++) await mesh(M('plane' + i), [[planes[i].geometry(), null]]);
+    const a = new Kit(93); buildTrain(a); await mesh(M('train'), [[a.geometry(), null]]); trLook().fleet.forEach((c, i) => { const q = new Kit(94); buildPlane(q, ...c); planes[i] = q; }); for (let i = 0; i < 3; i++) await mesh(M('plane' + i), [[planes[i].geometry(), null]]); { const q = new Kit(95); apronPush(q, trLook().accent); await mesh(M('push'), [[q.geometry(), null]]); }
   }
   /* ---- city services: the places where something could happen (the services themselves are gone from the game) ---- */
   const S = view.services, posts = Object.values(S.posts), pth = view.people.paths; D.services = {};
