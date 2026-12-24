@@ -1368,7 +1368,10 @@ func _jam_at_exit(c: Car, t: Way) -> Car:
 					behind = true
 				if y == null or n > 1 and y.node == "" and not y.ring: break
 	if signals.on and not behind and _in_circle(t.to.circle) <= EMPTY: return null
-	return jam if free < 0 else null
+	if free >= 0: return null
+	# (whoever has stood here for so long while others kept filling that street goes as well, as soon as everybody in the roundabout drives)
+	if now - c.asked > GIVE_UP and circles[t.to.circle].ways.all(func(u): return u.cars.all(func(o): return o.v > 0.3)): return null
+	return jam
 
 ## Is there no place for all of this car in the street it wants to leave the roundabout by, once everybody in front of it has closed up
 ## behind those who stand there? Then the last of them.

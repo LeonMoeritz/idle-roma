@@ -151,6 +151,7 @@ const ASK := 3.0            # a red light notices a car so many seconds before i
 const AMBER := 2.0          # yellow
 const CLEAR := 0.8          # red for all: a moment later people have green; with yellow and READY long enough for whoever has just set foot on the crossing
 const READY := 0.5          # red with yellow. People have green already, so that who turns sees them on the road
+const LATE := 5.0            # ... and so much longer at most for whoever is between two junctions with one control
 const BETWEEN := AMBER + CLEAR + READY
 const MORE := 3.0           # seconds of green more for a street that is jammed
 const LEAST := 5.0          # seconds of green at least
@@ -170,6 +171,8 @@ class Box:
 	var begin: Array[float] = []       # the green of each stage in the cycle
 	var end: Array[float] = []
 	var shift := 0.0         # when the cycle starts here
+	var inner := []          # two junctions: [junction, phase, the bit of street that leads there from the other one]
+	var late := 0.0          # seconds that red for all has waited for somebody in between
 	func has(i: int, node: String, phase: int) -> bool: return [node, phase] in stages[i]
 	## What gets green with this stage that does not have it now?
 	func news(i: int) -> Array: return stages[i].filter(func(e): return not e in stages[at])
@@ -181,6 +184,10 @@ class Box:
 func _decide(q: Box, dt: float) -> void:
 	q.t += dt
 	if q.step != 2:
+		if q.step == 0 and q.late < LATE and q.inner.any(func(e): return _leaves(q, e)):      # red for all lasts until the bit of street between two junctions is empty, too
+			q.late += dt
+			q.t = 0.0
+			return
 		if q.t < [CLEAR, AMBER, 0, READY][q.step]: return
 		q.t -= [CLEAR, AMBER, 0, READY][q.step]
 		q.step = [3, 0, 2, 2][q.step]
@@ -213,6 +220,11 @@ func _decide(q: Box, dt: float) -> void:
 	if used and q.at != 0 and q.t < q.end[q.at] - q.begin[q.at] and not _any(q, 0, traffic.queue.bind(ASK)): return
 	_change(q, next)
 
+## Two junctions with one control: whoever is between them came in at green and does not stop at the second light, they clear both.
+## Is it the end of green for this second light, with somebody still on their way to it?
+func _leaves(q: Box, e: Array) -> bool:
+	return q.step < 2 and q.has(q.at, e[0], e[1]) and not q.has(q.next, e[0], e[1]) and (e[2].cars.any(func(c): return c.dwell <= 0) or traffic.holds.get(e[2].a, []).any(func(h): return h[1].to == e[2]))
+
 func _any(q: Box, stage: int, asks: Callable) -> bool:
 	for e in q.stages[stage]: if asks.call(e[0], e[1]): return true
 	return false
@@ -222,6 +234,7 @@ func _change(q: Box, to: int) -> void:
 	q.next = to
 	q.step = 1
 	q.t = 0.0
+	q.late = 0.0
 
 func watch(t: Traffic) -> void:
 	traffic = t
@@ -242,6 +255,7 @@ func watch(t: Traffic) -> void:
 			for p in int(o.phases): if p != there: q.stages.append([[node, here], [s.pair, p]])
 			for p in int(s.phases): if p != here: q.stages.append([[node, p], [s.pair, there]])
 			o.box = q
+			q.inner = [[node, here, traffic.lanes[s.pair + ">" + node]], [s.pair, there, traffic.lanes[node + ">" + s.pair]]]
 		else: for i in int(s.phases): q.stages.append([[node, (main + i) % int(s.phases)]])
 		s.box = q
 		boxes.append(q)
@@ -320,11 +334,14 @@ func state(node: String, phase: int) -> int:
 	var q: Box = spots[node].box
 	if not q.has(q.at, node, phase): return 0       # (at is the next one from red with yellow on)
 	if q.step == 2 or q.has(q.was if q.step == 3 else q.next, node, phase): return 2
+	if q.step == 0 and q.late < LATE and q.inner.any(func(e): return e[0] == node and e[1] == phase and _leaves(q, e)): return 1
 	return q.step
 
 ## May a car that comes from this street turn into the junction?
 func open(node: String, from: String) -> bool:
-	return not on or not spots.has(node) or state(node, spots[node].from.get(from, 0)) == 2
+	if not on or not spots.has(node): return true
+	var now := state(node, spots[node].from.get(from, 0))
+	return now == 2 or now == 1 and spots[node].get("pair", "") == from
 
 ## Two junctions so close together that a bus does not fit in between get one control, see Box.
 func couple(a: String, b: String) -> void:
@@ -339,7 +356,7 @@ func clearing(node: String, from: String) -> bool:
 
 ## Seconds until yellow turns to red for the cars of this street.
 func yellow_left(node: String, from: String) -> float:
-	return maxf(0, AMBER - spots[node].box.t) if state(node, spots[node].from.get(from, 0)) == 1 else 0.0
+	return AMBER if spots[node].get("pair", "") == from else maxf(0, AMBER - spots[node].box.t) if state(node, spots[node].from.get(from, 0)) == 1 else 0.0
 
 ## Seconds for which the green light here is sure to last.
 func green_left(node: String) -> float:

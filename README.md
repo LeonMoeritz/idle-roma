@@ -10,8 +10,8 @@ Spielbare Web-Version (wird bei jedem Merge in `main` neu gebaut): GitHub Pages 
    Genau diese Version nehmen, sonst schreibt Godot beim Öffnen viele Dateien um und es gibt unnötige Konflikte.
 2. Repo klonen:
    ```bash
-   git clone https://github.com/LeonMoeritz/idle-roma.git
-   cd idle-roma
+   git clone https://github.com/LeonMoeritz/tourist-tycoon.git
+   cd tourist-tycoon
    ```
 3. Godot starten, **Importieren** → `project.godot` wählen. Beim ersten Öffnen baut Godot seinen Cache im Ordner `.godot/` (steht in `.gitignore`, wird nie committet).
 4. Mit **F5** spielen.
