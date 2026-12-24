@@ -75,7 +75,7 @@ varying flat uint side;              // which way the face looks. The two highes
 #define SIMPLE (g_lite > 0.5)
 #endif
 
-#if !defined(DEPTH) && !defined(BACKDROP) && !defined(TINTED) && !defined(TREE) && !defined(GLIDE) && !defined(FX) && !defined(WATER)
+#if !defined(DEPTH) && !defined(BACKDROP) && !defined(TINTED) && !defined(TREE) && !defined(GLIDE) && !defined(FX) && !defined(WATER) && !defined(CASCADE)
 #define PANES
 #include "res://shaders/panes.gdshaderinc"
 #endif
@@ -230,6 +230,30 @@ vec3 fringe(vec3 c, inout vec3 s0, float gap) {
 }
 #endif
 
+#ifdef CASCADE
+varying vec3 flow;            // how many metres the water has come (in foam: 0 where it lands, 1 where it ends), where between its edges (-1 to 1), how wide it is in metres
+varying flat vec2 own;        // a number of its own, 1 = foam
+float drift(vec2 p) {         // soft noise, 0 to 1
+	vec2 k = floor(p), f = p - k; f *= f * (3.0 - 2.0 * f);
+	return mix(mix(dice(k), dice(k + vec2(1.0, 0.0)), f.x), mix(dice(k + vec2(0.0, 1.0)), dice(k + 1.0), f.x), f.y);
+}
+// Strands that run down, white where they break up, green where they are thick; in between and at the ragged edges the rock looks through. a = 0: nothing here
+vec4 cascade() {
+	float seed = own.x * 91.0, x = flow.y * flow.z * 0.5, d = flow.x, t = mod(g_time, 512.0), rim = (1.0 - abs(flow.y)) * flow.z * 0.5;
+	if (own.y > 0.5) {        // foam: it spreads, tears into flakes and is gone
+		vec2 p = vec2(x * 2.1 + seed, d * 4.2 - t * 0.55);
+		float n = 0.62 * drift(p + 0.5 * sin(p.yx * 1.3)) + 0.38 * drift(p * 2.3 + 7.0), left_ = n - 0.12 - 0.62 * d - 0.3 * (1.0 - smoothstep(0.0, 0.7, rim));
+		return vec4(mix(vec3(0.42, 0.72, 0.76), vec3(0.86, 0.95, 0.96), smoothstep(0.04, 0.13, left_)), step(0.0, left_));
+	}
+	float bend = 0.35 * sin(d * 0.9 + seed) , broad = drift(vec2((x + bend * 0.3) * 1.9 + seed, d * 0.42 - t * 1.5)), fine = drift(vec2(x * 5.2 + seed, d * 0.95 - t * 3.1)), still = drift(vec2(x * 1.7 + seed + 3.0, d * 0.33));
+	float water = min(rim * 1.9 - 0.42 * drift(vec2(d * 1.6 - t * 2.6, seed + sign(x))), still - 0.26 * smoothstep(1.5, 4.0, d) + 0.16 * (fine - 0.5)) - 0.55 * smoothstep(1.3, 0.1, d);      // how much of it there is
+	float foam = 0.52 * broad + 0.48 * fine + 0.12 * smoothstep(0.5, 5.0, d) - 0.35 * smoothstep(0.35, 0.0, water);
+	vec3 c = mix(vec3(0.17, 0.47, 0.53), vec3(0.45, 0.74, 0.80), smoothstep(0.26, 0.42, foam));
+	c = mix(c, vec3(0.84, 0.94, 0.97), smoothstep(0.46, 0.6, foam));
+	return vec4(c, step(0.0, water));
+}
+#endif
+
 vec3 meadow(vec3 c, inout vec3 s0, vec3 wn) {
 	float stones = cobbled(s0), gap = 0.0;
 	if (stones > 0.5 && wn.y > 0.7) c = cobbles(c, stones, gap);
@@ -312,6 +336,8 @@ float river_x(float z) { return g_river.x + g_river.y * sin((z + g_river.w) * g_
 #ifdef WATER
 uniform vec2 grid;      // faces from wall to wall, and how long one is
 uniform float level;    // how high the water stands
+uniform vec4 falls[4];  // from z to z it comes down by so many metres (River.rise() in scripts/river.gd)
+float fall(float z) { float y = 0.0; for (int k = 0; k < 4; k++) y += falls[k].z * (1.0 - smoothstep(falls[k].x, falls[k].y, z)); return y; }
 const int SPANS = 8;
 uniform vec4 spans[SPANS];   // the bridges: the middle of each, and the way across the river (a unit vector)
 const float FOAM = 0.32;   // metres of it along the walls
@@ -339,7 +365,7 @@ vec3 river_corner(float i, float j) {
 		z += (h.y - 0.5) * 0.6 * open_ * grid.y;
 	}
 	float up = 0.075 * sin(h.x * 91.0 + g_time * (1.2 + h.y)) + 0.07 * sin(z * 1.15 - g_time * 2.3 + side_ * 0.45) + 0.03 * sin(side_ * 1.7 + z * 0.35 + g_time * 1.3);
-	return vec3(river_x(z) + side_, level + up, z);
+	return vec3(river_x(z) + side_, level + fall(z) + up, z);
 }
 #endif
 
@@ -352,6 +378,11 @@ void vertex() {
 }
 #else
 void vertex() {
+#ifdef CASCADE
+	flow = vec3(UV, COLOR.r * 12.75);      // see ribbon() in tools/web/js/gastein.js
+	own = COLOR.gb;
+	UV = vec2(0.0);
+#endif
 #ifdef WATER
 	// VERTEX says which of the two triangles of which field this is a corner of (scripts/river.gd). All three corners work out the
 	// same for their face, so it has one colour and one light.
@@ -668,7 +699,11 @@ void vertex() {
 #ifdef ONLY_READY
 	if (true) {      // water and leaves in the wind keep the light they have at rest
 #else
+#ifdef CASCADE
+	if (false) {
+#else
 	if (COLOR.a < 0.6 && g_night == 0.0 && shine == 0.0 && g_border > 0.0) {
+#endif
 #endif
 #ifdef GLIDE
 		vec3 wn = turned * NORMAL;
@@ -846,7 +881,13 @@ void fragment() {
 void fragment() {
 #ifdef ONLY_READY
 	// where the processor draws: nothing but simple sums, and no "if"
+#ifdef CASCADE
+	vec4 fall_ = cascade();
+	if (fall_.a < 0.5) discard;
+	vec3 c = encode(fall_.rgb), dim = l_dim;
+#else
 	vec3 c = mix(l_paint, vec3(1.0), l_plain), dim = l_dim * foot(unpack(side) * 2.0 - 1.0);
+#endif
 #ifdef HOLLOW
 	float shady = hollow(unpack(side) * 2.0 - 1.0);
 	dim *= shady;
@@ -862,7 +903,7 @@ void fragment() {
 #if defined(SEASON) || defined(NIGHT) || defined(HOLLOW)
 	vec3 wn = unpack(side) * 2.0 - 1.0;
 #endif
-#ifdef SEASON
+#if defined(SEASON) && !defined(CASCADE)
 	if (l_plain < 0.5) { c = encode(in_season(pow(c, vec3(2.2)), COLOR.rgb, wn)); seen = c * dim; }
 #endif
 #ifdef NIGHT
@@ -971,7 +1012,14 @@ void fragment() {
 #ifdef PANES
 		if (pane.z > 0.5) c = painted(c, wn, CAMERA_POSITION_WORLD, px, glow * 4096.0, glass, lit);
 #endif
+#ifdef CASCADE
+		vec4 fall_ = cascade();
+		if (fall_.a < 0.5) discard;
+		c = fall_.rgb;
+		wn = normalize(wn + vec3(0.0, 0.9, 0.0));      // water is lit from within: its facets show only softly
+#else
 		vec3 s0 = COLOR.rgb; c = meadow(c, s0, wn); c = in_season(c, s0, wn);
+#endif
 	}
 #else
 	vec3 s0 = COLOR.rgb; c = meadow(c, s0, wn);

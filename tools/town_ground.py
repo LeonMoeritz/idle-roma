@@ -280,8 +280,8 @@ def main(city):
     if even:                                     # setts on the pavement and up to a wall close behind it, gravel on the paths and round the houses
         setts = paving.intersection(unary_union([walk, closed(walk.union(houses), 0.7).difference(houses), decks.buffer(1.6)]).buffer(0.02)); setts = unary_union([q for q in areas(opened(setts, 0.2)) if q.area > 0.5]); g.fill(setts, WALK_Y, C['pave'], FACETS); g.facets(paving.difference(setts).difference(town.exterior.buffer(0.7)), WALK_Y - 0.004, C['path'], 1.3, 0.06)
         g.fill(town.buffer(0.35).difference(town.buffer(-1.6)).difference(unary_union([river.buffer(0.2), brook.buffer(0.2), hole, tar])), 0.0, C['lawn'])      # where the town ends there is meadow below its lawns, or a line of the dark layer shows
-        # a low wall of stone along the edge of the gorge; it runs out to a point where the town ends
-        shore = unary_union([river, brook]); rim = unary_union([shore.buffer(0.03 * i, quad_segs=6).intersection(town.buffer(-0.35 * i)) for i in range(1, 13)]).difference(shore).difference(decks.buffer(0.35, cap_style='flat')); g.fill(rim, 0.24, C['stone'])
+        # a low wall of stone where a pavement or a house comes close to the edge, and along the gorge of the stream; elsewhere the meadow runs down to the water (tools/relief.py)
+        shore = unary_union([river, brook]); rim = unary_union([shore.buffer(0.03 * i, quad_segs=6).intersection(town.buffer(-0.35 * i)) for i in range(1, 13)]).difference(shore).difference(decks.buffer(0.35, cap_style='flat')); rim = rim.intersection(unary_union([walk.buffer(1), tar.buffer(1), houses.buffer(1), brook.buffer(0.4)])); rim = unary_union([q for q in areas(rim) if q.area > 0.9]); g.fill(rim, 0.24, C['stone'])
         for q in areas(rim):
             for ring in (q.exterior, *q.interiors):
                 c_ = list(ring.simplify(0.02).segmentize(1.5).coords)
@@ -305,7 +305,7 @@ def main(city):
         bank = old[old[:, :, 1].min(1) < -0.05]
         if even: y_ = np.round(bank[:, :, 1], 2); bank = bank[~(np.abs(y_[:, :, None] - np.array([0.0, -0.3, -1.15])) < 0.006).any(2).all(1)]      # tools/relief.py builds its walls anew, of rock (walls())
         g.v += [tuple(q) for q in bank.reshape(-1, 9).tolist()]
-    json.dump({k: shapely.to_wkt(v, rounding_precision=3) for k, v in dict(tar=tar, walk=walk, built=houses, lawn=lawn, river=river, decks=decks, square=square, town=town, court=court, **({'brook': brook} if even else {})).items()}, open(raw + 'shapes.json', 'w'))
+    json.dump({k: shapely.to_wkt(v, rounding_precision=3) for k, v in dict(tar=tar, walk=walk, built=houses, lawn=lawn, river=river, decks=decks, square=square, town=town, court=court, **({'brook': brook, 'rim': rim, 'way': way} if even else {})).items()}, open(raw + 'shapes.json', 'w'))
     g.save(raw + own); print(len(old), 'triangles before,', len(g.v) // 3, 'now; lawns', round(lawn.area), 'square metres, houses', round(built.area))
     return locals()
 
