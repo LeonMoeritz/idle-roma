@@ -67,6 +67,27 @@ func focus_transit(id: String) -> void:
 	var d: Dictionary = Economy.transit_info(id)
 	look(d.cx, d.cz, 95.0 if tall() else 75.0)
 
+## Glide to the nearest of these spots that no tree hides, y: how high above the ground, more: so much further away.
+func visit(spots: Array, more := 0.0) -> void:
+	if spots.is_empty(): return
+	var here := Vector2(aim.x, aim.z)
+	spots.sort_custom(func(a, b): return here.distance_squared_to(Vector2(a.x, a.z)) < here.distance_squared_to(Vector2(b.x, b.z)))
+	var free := spots.find_custom(func(q): return q.y > 0 or not _behind_tree(q))
+	var p: Vector3 = spots[maxi(0, free)]
+	var back := p.y / tan(TILT)      # what floats is seen in front of the ground behind it
+	look(p.x - sin(aim.az) * back, p.z - cos(aim.az) * back, (60.0 if tall() else 46.0) + p.y * 2 + more)
+
+## Does a tree stand between the camera and this spot on the ground?
+func _behind_tree(p: Vector3) -> bool:
+	var out := Vector2(sin(aim.az), cos(aim.az))
+	for q in Game.data.trees:
+		var at: Array = q.at
+		for i in range(0, at.size(), 16):
+			var to := Vector2(at[i + 12] - p.x, at[i + 14] - p.z)
+			var ahead := to.dot(out)
+			if ahead > 0 and ahead < 5 and absf(to.cross(out)) < 1.5: return true
+	return false
+
 ## As far away as the camera gets. A phone held upright sees less to the sides, so it may go a little further.
 func farthest() -> float: return 180.0 if tall() else 165.0
 

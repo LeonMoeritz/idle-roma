@@ -197,6 +197,23 @@ func _travel(q: Dictionary, t: float) -> void:
 func _world(l: Dictionary, x: float, z: float) -> Vector2:
 	return Vector2(l.x + cos(l.ry) * x + sin(l.ry) * z, l.z - sin(l.ry) * x + cos(l.ry) * z)
 
+## Each boat shuttles on its own stretch, since the bridges are too low to pass under.
+func _sail(t: float) -> void:
+	var E: Dictionary = Game.data.extras
+	var R: Dictionary = E.river
+	for i in boats.size():
+		var b: Array = E.boats[1 - i]
+		var z: float = b[0] + b[1] * sin(t * b[2])
+		var turn := clampf(cos(t * b[2]) * 2.5 + 0.5, 0, 1)
+		boats[i].position = Vector3(R.x + R.amp * sin(R.freq * (z + R.phase)), R.y + River.rise(z) - 0.2 + sin(t * 2 + i) * 0.05, z)
+		boats[i].rotation.y = atan(R.amp * R.freq * cos(R.freq * (z + R.phase))) + PI * (1 - turn)
+		boats[i].rotation.x = -atan((River.rise(z + 1) - River.rise(z - 1)) / 2 * cos(boats[i].rotation.y))      # downhill with the water
+
+## Where the boats are at that time, also when they were bought only now.
+func sailing(t: float) -> Array:
+	_sail(t)
+	return boats.map(func(b): return b.position)
+
 func update(t: float, dt: float, dist: float, eye: Vector3, look_of: Callable) -> void:
 	for id in spins:
 		for q in spins[id]: q[0].rotation.z += dt * q[1]
@@ -204,15 +221,7 @@ func update(t: float, dt: float, dist: float, eye: Vector3, look_of: Callable) -
 		for q in moves[id]: _travel(q, t)
 	_shine(t)
 	var E: Dictionary = Game.data.extras
-	if groups.boats.visible:   # each boat shuttles on its own stretch, since the bridges are too low to pass under
-		var R: Dictionary = E.river
-		for i in boats.size():
-			var b: Array = E.boats[1 - i]
-			var z: float = b[0] + b[1] * sin(t * b[2])
-			var turn := clampf(cos(t * b[2]) * 2.5 + 0.5, 0, 1)
-			boats[i].position = Vector3(R.x + R.amp * sin(R.freq * (z + R.phase)), R.y + River.rise(z) - 0.2 + sin(t * 2 + i) * 0.05, z)
-			boats[i].rotation.y = atan(R.amp * R.freq * cos(R.freq * (z + R.phase))) + PI * (1 - turn)
-			boats[i].rotation.x = -atan((River.rise(z + 1) - River.rise(z - 1)) / 2 * cos(boats[i].rotation.y))      # downhill with the water
+	if groups.boats.visible: _sail(t)
 	if groups.balloon.visible:   # anything flying shrinks away before it gets in front of the camera
 		for i in balloons.size():
 			var u: Dictionary = E.balloons[i]
