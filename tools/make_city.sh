@@ -6,9 +6,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."; c=$1; n=${2:-1}; raw=tools/raw/$c; T="$(mktemp -d)"; made=()
 trap 'rm -rf "$T"; for f in "${made[@]}"; do rm -f "models/$f.gd" "models/$f.gd.uid"; done' EXIT
-G() { cp "tools/$1.gd" "models/$2.gd"; made+=("$2"); local f=$2; shift 2; godot --headless --path . --script "res://models/$f.gd" "$@" 2>&1 | { grep -v "^Godot\|^$" || true; } | tail -6; }
+G() { cp "tools/$1.gd" "models/$2.gd"; made+=("$2"); local f=$2; shift 2; godot --headless --path . --script "res://models/$f.gd" "$@" > "$T/log" 2>&1 || true; { grep -v "^Godot\|^$" "$T/log" || true; } | tail -6; if grep -A3 "SCRIPT ERROR" "$T/log" | grep -q "Parse Error\|models/$f.gd"; then echo "FAILED: $f"; exit 1; fi; }
+godot --headless --path . --import > "$T/import" 2>&1 || true      # so that Godot knows all scripts
 step() { if [ "$1" -lt "$n" ]; then return 1; fi; echo "== $1 $2"; }
-if step 1 export; then rm -f "$raw"/*.homes "$raw"/ground.old "$raw"/*.flat "data/${c}_streets.json"; node tools/browser.js city "$c"; fi
+if step 1 export; then rm -rf "${raw:?}" "data/${c}_streets.json"; node tools/browser.js city "$c"; if [ "$c" = gastein ]; then python3 tools/plots.py apart "$c"; fi; fi
 if step 2 ground; then python3 tools/town_ground.py "$c"; fi
 if step 3 queues; then python3 tools/queues.py "$c"; G routes _r -- "$c"; python3 tools/queues.py join "$c"; fi
 if step 4 plots; then
@@ -19,7 +20,8 @@ fi
 if step 5 outskirts; then python3 tools/outskirts.py "$c" && python3 tools/plots.py room "$c"; fi
 if step 6 models; then cp tools/clean_models.gd models/_c.gd; made+=(_c); G build_models _b -- "$c"; G build_models _b -- service; G river_bed _q -- "$c"; fi
 if step 7 streets; then
-  python3 tools/queues.py extra "$c"; cp tools/clean_models.gd models/_c.gd; made+=(_c); G build_models _b -- lines
+  python3 tools/queues.py extra "$c"; for f in models/$c/*_desk.res models/$c/*_fast.res; do [ -f "$raw/$(basename "$f" .res).bin" ] || rm -f "$f"; done      # those of the last plan
+  cp tools/clean_models.gd models/_c.gd; made+=(_c); G build_models _b -- lines
   python3 tools/crossings.py "$c" "$T/crossings.png"; python3 tools/alley.py "$c"; G routes _r -- "streets:$c"
 fi
 if step 8 life; then

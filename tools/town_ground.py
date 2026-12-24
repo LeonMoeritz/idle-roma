@@ -122,11 +122,14 @@ def clear(g, files):
     """Beds, steps and drives that end just as high as the new ground would flicker in it: they are lifted a finger's breadth"""
     v = np.array(g.v, float)[:, :3].reshape(-1, 3, 3); v = v[(np.ptp(v[:, :, 1], 1) < 1e-3) & (v[:, 0, 1] > 0)]; tree = shapely.STRtree(shapely.polygons(v[:, :, (0, 2)])); lifted = 0
     for f in files:
-        q = np.fromfile(f, np.float32); t = q[1:].reshape(-1, 3, 9); y = t[:, :, 1]; flat = np.flatnonzero((np.ptp(y, 1) < 1e-3) & (y[:, 0] > 0.03) & (y[:, 0] < 0.2)); fresh = {}
+        q = np.fromfile(f, np.float32); t = q[1:].reshape(-1, 3, 9); y = t[:, :, 1]; flat = np.flatnonzero((np.ptp(y, 1) < 1e-3) & (y[:, 0] > 0.03) & (y[:, 0] < 0.2)); fresh = {}; level = set()
         if not len(flat): continue
         for w in [(a / 8 + 1 / 24, b / 8 + 1 / 24, (7 - a - b) / 8 + 1 / 24) for a in range(8) for b in range(8 - a)]:
-            p = np.einsum('nij,i->nj', t[flat][:, :, (0, 2)].astype(float), np.array(w)); i, j = tree.query(shapely.points(p), 'within'); hit = np.abs(v[j, 0, 1] - y[flat[i], 0]) < 0.012
-            for a, b in zip(i[hit], j[hit]): fresh[flat[a]] = max(fresh.get(flat[a], 0), v[b, 0, 1] + 0.02)
+            p = np.einsum('nij,i->nj', t[flat][:, :, (0, 2)].astype(float), np.array(w)); i, j = tree.query(shapely.points(p), 'within'); d = v[j, 0, 1] - y[flat[i], 0]; hit = (d > -0.012) & (d < 0.035)
+            for a, b, e in zip(i[hit], j[hit], d[hit]):
+                fresh[flat[a]] = max(fresh.get(flat[a], 0), v[b, 0, 1] + 0.02)
+                if e < 0.012: level.add(flat[a])
+        fresh = {a: h for a, h in fresh.items() if a in level}      # clear of every ground it reaches over, but only if it is level with one
         if not fresh: continue
         key = np.round(t[:, :, :3].reshape(-1, 3) * 200).astype(int); to = {}
         for n, h in fresh.items():
@@ -221,7 +224,16 @@ def main(city):
         t = triangles(raw + f); y = t[:, :, 1]; tall.append(t[(y.min(1) < 0.35) & (y.max(1) > 2.1)][:, :, (0, 2)]); low.append(t[(y.min(1) < 1.6) & (y.max(1) > 0.24)][:, :, (0, 2)]); t = t[(y.min(1) < 1.2) & (y.max(1) > 1.3) & (np.ptp(t[:, :, 0], 1) < 14) & (np.ptp(t[:, :, 2], 1) < 14)]; walls.append(t[:, :, (0, 2)])
     walls = np.concatenate(walls); walls = shapely.linestrings(walls[:, (0, 1, 2)].reshape(-1, 3, 2)); walls = walls[shapely.intersects(walls, town.buffer(5))]
     built = closed(unary_union(shapely.buffer(walls, 0.12, quad_segs=1)), 0.25); built = unary_union([Polygon(q.exterior) for q in areas(built) if Polygon(q.exterior).area > 5])
-    tall = np.concatenate(tall); tall = shapely.linestrings(tall[:, (0, 1, 2)].reshape(-1, 3, 2)); houses = closed(unary_union(shapely.buffer(tall[shapely.intersects(tall, town.buffer(5))], 0.06, quad_segs=1)), 0.2); houses = unary_union([Polygon(q.exterior) for q in areas(houses) if Polygon(q.exterior).area > 5])
+    homes = []
+    for f in sorted(os.listdir(raw)):                      # the walls of every house, also where a plinth or a shop front parts them low down
+        if not f.endswith('.homes') or not f.startswith('static'): continue
+        t = triangles(raw + f[:-6] + '.bin')
+        for a, b in np.fromfile(raw + f, np.float32).reshape(-1, 4)[:, :2].astype(int):
+            for low_ in (0.35, 0.7, 1.1):
+                q = t[a:b]; q = q[(q[:, :, 1].min(1) < low_) & (q[:, :, 1].max(1) > low_ + 0.15)][:, :, (0, 2)]
+                if len(q) and shapely.multipoints(q.reshape(-1, 2)).convex_hull.area > 5: break
+            if len(q): w = shapely.linestrings(q[:, (0, 1, 2)].reshape(-1, 3, 2)); hull = shapely.multipoints(q.reshape(-1, 2)).convex_hull; w = closed(unary_union(shapely.buffer(w, 0.06, quad_segs=1)), 0.2); homes.append(w if sum(Polygon(o.exterior).area for o in areas(w)) > 0.6 * hull.area else hull)
+    tall = np.concatenate(tall); tall = shapely.linestrings(tall[:, (0, 1, 2)].reshape(-1, 3, 2)); houses = closed(unary_union([*shapely.buffer(tall[shapely.intersects(tall, town.buffer(5))], 0.06, quad_segs=1), *homes]), 0.2); houses = unary_union([Polygon(q.exterior) for q in areas(houses) if Polygon(q.exterior).area > 5])
     # people can walk wherever there is pavement and nothing stands on it
     low = np.concatenate(low); low = shapely.linestrings(low[:, (0, 1, 2)].reshape(-1, 3, 2)); low = low[shapely.intersects(low, town.buffer(1))]
     things = [Point(q[0], q[1]).buffer(r) for L, r in ((T['stops'], 2.3), (T.get('lamps') or [], 0.3), ([(h[0], h[2]) for h in city_['cafes']['halos']], 1.3), (city_['doors'], 0)) for q in L if r]
@@ -230,6 +242,7 @@ def main(city):
     more = shapely.contains_xy(paved, X, Z) & (ok == 0) & (zebra == 0); ok[more] = 1; np.concatenate([ok.ravel(), zebra.ravel()]).tofile(raw + 'walk.map'); print(int(more.sum()), 'more cells of pavement to walk on')
     feet = unary_union([box(x - 0.26, z - 0.26, x + 0.26, z + 0.26) for x, z in zip(X[ok > 0], Z[ok > 0])]); used = unary_union([walk.buffer(1.6), closed(feet, 0.8).buffer(0.5), square.union(trim).buffer(0.8), built.buffer(0.55), river.buffer(1.4), hole.buffer(1.5)])
     lawn = MultiPolygon([q for q in areas(opened(free.difference(used), 0.8).simplify(0.03)) if q.area > 7]); border = lawn.buffer(-0.16, quad_segs=4)
+    if even: border = unary_union([border, lawn.intersection(town.exterior.buffer(0.45))]).buffer(0)      # the meadow goes on outside: no edging across it
     big = MultiPolygon([q for q in areas(border) if q.buffer(-2.6).area > 25]); way = big.buffer(-1.5, quad_segs=5).difference(big.buffer(-2.5, quad_segs=5))      # a round walk through the larger gardens
     g.fill(lawn.difference(border), 0.066, C['trim']); g.facets(border.difference(way), 0.055, C['lawn'], 1.7, 0.1, (0.05, 0.03, 0)); g.facets(way, 0.052, C['path'], 1.2, 0.07)
     g.facets(square, SQUARE_Y, C['square'], 1.7, 0.075); g.fill(trim, SQUARE_Y + 0.004, C['trim'])

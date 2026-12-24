@@ -248,7 +248,7 @@ def build(city):
             s = 0.0
             while s < T and at(ok, cut(P, max(0, s - 0.01), s + 0.01)[0]) in (1, 2): s += 0.12
             most = min(most, int((s - 0.15) / STEP))
-            if most < 8 or best and most * 10 + bonus <= best[0]: continue
+            if most < 8 or best and most * 10 + bonus <= best[0]: continue      # cannot get better
             Q = cut(P, 0, 0.15 + (most - 1) * STEP); m = ok > 0; box, near_ = near(Q, 0.52); m = m.copy(); m[box] &= ~near_
             if math.dist(E, min(Q, key=lambda p: math.dist(p, E))) < 1.35: continue
             # people join from any side that is still free
@@ -256,12 +256,14 @@ def build(city):
             tails = [t for d in (0, 0.6, -0.6, 1.2, -1.2, 1.6, -1.6) for r in (0.75, 0.95) if at(m, t := (end[0] + math.cos(f + d) * r, end[1] + math.sin(f + d) * r)) and at(ok, t) != 3]
             tail = next((t for t in tails if local(m, t, E)), None)
             if not tail: continue
-            score = most * 10 + bonus
+            # whoever only walks by gets past it on the pavement, without stepping onto the road: a shorter line rather than a barrier
+            by = m & (ok != 3); box, near_ = near(cut(P, 0, max(0.5, length(Q) - 1.0)), 0.85); by[box] &= ~near_; past = next((t for t in tails if local(by, t, E)), None); tail = past or tail
+            score = most * 10 + bonus - (0 if past else 45)
             whole = spread(m, start)       # the town stays in one piece
             if not at(whole, tail) or not all(at(whole, p) for p in keys): continue
-            if best is None or score > best[0]: best = (score, 1 if (Q[-1][0] - h[0]) * v[0] + (Q[-1][1] - h[1]) * v[1] > 0 else -1, Q, tail, most)
+            if best is None or score > best[0]: best = (score, 1 if (Q[-1][0] - h[0]) * v[0] + (Q[-1][1] - h[1]) * v[1] > 0 else -1, Q, tail, most, bool(past))
         if not best: raise SystemExit(f'{city} {id}: no room for a line')
-        _, side, Q, tail, most = best
+        _, side, Q, tail, most, past = best
         q['slots'] = [[round(v, 2) for v in cut(Q, max(0, 0.15 + i * STEP - 0.001), 0.15 + i * STEP + 0.001)[0]] for i in range(most)]; q['tail'] = [round(v, 2) for v in tail]
         box, m = near(Q, 0.52); ok[box][m] = 0
         # the ticket desk stands beside the head of the line, the guide on the free side of it
@@ -270,7 +272,7 @@ def build(city):
         turn = None
         if spot:
             f = (h[0] + u[0] * 0.5 - spot[0], h[1] + u[1] * 0.5 - spot[1]); l = math.hypot(*f); turn = (f[0] / l * 0.6 + u[0] * 0.8, f[1] / l * 0.6 + u[1] * 0.8); l = math.hypot(*turn); turn = (turn[0] / l, turn[1] / l); box, m = near([spot], 0.72); keep = ok[box].copy(); ok[box][m] = 0
-            if not local(ok > 0, tail, E): ok[box] = keep; spot = None
+            if not local((ok > 0) & ((ok != 3) | (not past)), tail, E): ok[box] = keep; spot = None
         post = next((p for a, o in ((-1.0, 1.9), (-1.2, 2.2), (-1.8, 2.3), (-2.6, 1.0), (-2.9, 1.6), (-0.9, 1.3), (1.2, 0.4), (-3.2, 0.9)) if at(ok, p := P2(side * a, o)) and math.dist(p, E) > 1.1 and math.dist(p, tail) > 0.8), P2(-side * 0.85, 0.9)); q['post'] = [round(v, 2) for v in post]
         for level in range(LEVELS):
             k = Kit(); n = min(most, FIRST + MORE * level); done = []
@@ -289,7 +291,7 @@ def build(city):
                         if not good: part = []
             if not k.v: k.hull([[(h[0], -2, h[1]), (h[0] + 0.01, -2, h[1]), (h[0], -2, h[1] + 0.01)]], WHITE)
             k.save(f'tools/raw/{city}/{id}_line{level}.bin')
-        said.append(f"{id} {most}{'' if spot else ' (no desk)'}")
+        said.append(f"{id} {most}{'' if spot else ' (no desk)'}{'' if past else ' BLOCKS THE PAVEMENT'}")
     ok = carts(city, D, ok, near, spread, start, keys)
     raw = raw.copy(); raw[:W * H] = ok.ravel(); raw.tofile(f'data/{city}_walk.bin')
     open(f'data/{city}.json', 'w', encoding='utf-8', newline='').write(json.dumps(D, ensure_ascii=False, separators=(',', ':')))
@@ -356,9 +358,9 @@ def extra(city):
         if id in OPEN: continue
         _, kind, cols, booth, col = STYLE[id]; h, u = q['head'], q['dir']; v = (-u[1], u[0]); E = q['stages'][1]['exit']; slots = q['slots']; near = pts[np.hypot(pts[:, 0] - h[0], pts[:, 1] - h[1]) < 25]
         P2 = lambda a, o: (h[0] + v[0] * a + u[0] * o, h[1] + v[1] * a + u[1] * o)
-        def fits(p, r, away):
+        def fits(p, r, away, tight=1):
             """Free ground all around, and nobody's way"""
-            return all(math.dist(p, t[:2]) > w for t, w in stands) and all(at((p[0] + math.cos(t) * r * f, p[1] + math.sin(t) * r * f)) in (1, 2) for t in np.arange(0, math.tau, 0.4) for f in (0.5, 1)) and np.hypot(near[:, 0] - p[0], near[:, 1] - p[1]).min() > away and min(math.dist(p, s) for s in slots) > away and math.dist(p, q['post']) > 0.9 and math.dist(p, q['tail']) > away
+            return all(math.dist(p, t[:2]) > w * tight for t, w in stands) and all(at((p[0] + math.cos(t) * r * f, p[1] + math.sin(t) * r * f)) in (1, 2) for t in np.arange(0, math.tau, 0.4) for f in (0.5, 1)) and np.hypot(near[:, 0] - p[0], near[:, 1] - p[1]).min() > away and min(math.dist(p, s) for s in slots) > away and math.dist(p, q['post']) > 0.9 and math.dist(p, q['tail']) > away
         def take(p, r):
             D['desks'].append({'x': round(p[0], 2), 'z': round(p[1], 2), 'r': r})
             for j in range(H):
@@ -367,7 +369,7 @@ def extra(city):
                     for i in range(max(0, cell((p[0] - r, z))[1]), min(W, cell((p[0] + r, z))[1] + 1)):
                         if math.hypot(g['X0'] + (i + 0.5) * S - p[0], z - p[1]) < r: ok[j, i] = 0
         two = ((slots[0][0] + slots[1][0]) / 2, (slots[0][1] + slots[1][1]) / 2); turn = lambda p, to: (lambda f, l: (f[0] / l, f[1] / l))(*(lambda f: (f, math.hypot(*f)))((to[0] - p[0], to[1] - p[1])))
-        near_by = lambda c, far, r, away: next((p for p in sorted(((c[0] + math.cos(t) * d, c[1] + math.sin(t) * d) for d in np.arange(0.9, far, 0.2) for t in np.arange(0, math.tau, 0.2)), key=lambda p: math.dist(p, c)) if fits(p, r, away)), None)
+        near_by = lambda c, far, r, away, tight=1: next((p for p in sorted(((c[0] + math.cos(t) * d, c[1] + math.sin(t) * d) for d in np.arange(0.9, far, 0.2) for t in np.arange(0, math.tau, 0.2)), key=lambda p: math.dist(p, c)) if fits(p, r, away, tight)), None)
         # the fast lane: from where people join, round the line, to the way out
         a, b = cell(q['tail']), cell(E); best = {a: 0}; came = {}; todo = [(0, a)]
         while todo:
@@ -388,7 +390,7 @@ def extra(city):
             while i < len(way) - 1: i = next((n for n in range(len(way) - 1, i, -1) if clear(way[i], way[n])), i + 1); out.append(way[i])
             q['fast'] = [round(v, 2) for p in out for v in p]; near = np.array(list(map(tuple, near)) + [(p[0], p[1]) for p in way])
         # the second desk: as near to the first two in line as there is room
-        spot = near_by(two, 6.5, 0.46, 0.75) or near_by(two, 7.5, 0.44, 0.6)
+        spot = near_by(two, 6.5, 0.46, 0.75) or near_by(two, 7.5, 0.44, 0.6) or near_by(two, 7.5, 0.42, 0.45) or near_by(slots[len(slots) // 2], 6.5, 0.42, 0.45, 0.62)
         if spot: k = Kit(); small(k, lambda a: desk(a, booth, col), spot, turn(spot, two)); k.save(f'tools/raw/{city}/{id}_desk.bin'); take(spot, 0.46)
         if 'fast' in q:                # and its sign, where they go in or where they leave the line
             sign = near_by(E, 5, 0.32, 0.6) or near_by(q['tail'], 5, 0.32, 0.6) or near_by(E, 6, 0.28, 0.45)

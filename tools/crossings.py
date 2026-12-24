@@ -304,26 +304,29 @@ for i, q in enumerate(fresh):
 def free(v): return all(pave(v + np.array(o)) for o in ((0, 0), (S, 0), (-S, 0), (0, S), (0, -S)))
 _walls = f'{ROOT}/../tools/raw/{city}/shapes.json'          # from tools/town_ground.py: a light is half a metre wide, so it keeps that far from a house if it can
 _walls = shapely.from_wkt(json.load(open(_walls))['built']) if os.path.exists(_walls) else None
-def clear_of_walls(v, r=.5): return _walls is None or _walls.distance(shapely.Point(*v)) > r
-signals = json.loads(json.dumps(D['signals'])); homeless = []
+def clear_of_walls(v, r=.7): return _walls is None or _walls.distance(shapely.Point(*v)) > r
+BACK, FAR = (.1, .4, .8, 1.3, -.2), (1.8, 2.3, 2.8); signals = json.loads(json.dumps(D['signals'])); homeless = []
 by_arm = {(c['node'], c['arm']): c for c in chosen if c['node']}
 for j in signals:
     for a in j['arms']:
         c = by_arm.get((j['node'], a['from'])); a['zebra'] = c['id'] if c else -1
         q = lanes.get((a['from'], j['node']))
+        if a['post'] and not (c and q) and not clear_of_walls(a['post'][:2], .6):      # no crossing here: it stands where the exporter put it, unless a house is in the way
+            near_ = sorted(((dx, dz) for dx in np.arange(-1.6, 1.61, .1) for dz in np.arange(-1.6, 1.61, .1)), key=lambda o: np.hypot(*o)); was = np.array(a['post'][:2])
+            v = next((v for r in (.6, .35) for o in near_ if free(v := was + o) and clear_of_walls(v, r)), was); a['post'] = [round(float(v[0]), 3), round(float(v[1]), 3), a['post'][2]]
         if not c or not q: continue
         p = P(q); e = at(p, nearest(p, c['at']) - STOP); t = c['along'] if (c['along'] @ (p[-1] - p[-2])) > 0 else -c['along']
         right = np.array([-t[1], t[0]]); a['was'] = a['post']; a['post'] = None
-        for back, r in [(b, .5) for b in (.1, .4, .8, 1.3, -.2)] + [(b, 0) for b in (.1, .4, .8, 1.3, -.2)]:
+        for back, r in [(b, r) for r, B in ((.7, BACK), (.5, BACK), (.7, FAR), (.35, BACK), (0, BACK + FAR)) for b in B]:
             for side in np.arange(1.2, 3.4, .1):
                 v = e - t * back + right * side
                 if free(v) and (not r or clear_of_walls(v, r)):
                     a['post'] = [round(float(v[0]), 3), round(float(v[1]), 3), round(float(np.arctan2(-t[0], -t[1])), 3)]; break
             if a['post']: break
-        for over in (.35, .6, .9, 1.2):      # the pole across the street, beside the crossing, not on it
+        for over, r in [(o, r) for r in (.4, 0) for o in (.35, .6, .9, 1.2)]:      # the pole across the street, beside the crossing, not on it
             for back in (1.25, 1.5, -1.25):
                 v = c['at'] - right * (c['half'] + over) - t * back
-                if free(v): a['twin'] = [round(float(v[0]), 3), round(float(v[1]), 3)]; break
+                if free(v) and (not r or clear_of_walls(v, r)): a['twin'] = [round(float(v[0]), 3), round(float(v[1]), 3)]; break
             if 'twin' in a: break
         if not a['post']: homeless.append((j['node'], a['from']))
 print('no room for a light:', homeless, 'nor across the street:', [(j['node'], a['from']) for j in signals for a in j['arms'] if a['zebra'] >= 0 and 'twin' not in a])

@@ -15,6 +15,13 @@ tools/export.js runs in that page and sends exact meshes, streets, walking maps 
 8. life: tools/life.py (cafes, benches, little scenes).
 9. finish: tools/pockets.py (gaps between things), tools/relief.sh (mountain of Bad Gastein), tools/floor.py (light and dirt on the ground), tools/tile_models.gd (tiles of 32 m, models/<city>/town.scn).
 
+Good to know:
+- Waiting lines keep the pavement free: queues.py takes a shape past which people still get, and says `BLOCKS THE PAVEMENT` if there is none. `NO DESK` / `NO SIGN` / `NO WAY`: no room for the second desk, the sign or the way of the fast lane.
+- Walls come from tools/raw/<city>/*.homes (one row per house). The band of stone at the foot of the houses, its shade and the distance of traffic lights to walls depend on them.
+- In Bad Gastein `plots.py apart` makes houses smaller until their eaves are clear of each other.
+- Pictures in icons/ are only written with `ICONS=1`: a computer without a graphics card leaves specks in them.
+- A step that fails stops the whole run; its output is the last thing in the log.
+
 Then check: `clash.*` (things inside each other), `flicker.*` (surfaces at the same height), tools/check_cities.sh (a run without a screen), and pictures.
 What all cities share (people, cars, globe) comes from `exportShared()` in the same page.
 All scripts in tools/web/js share one namespace: a second function of the same name silently replaces the first one, in every city.
@@ -59,7 +66,7 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - Hearts (`Game.s.hearts`, one purse per city, never earned while away): guests leave them the more likely the better their rating (`HEART`). They pay for policies (policies.gd) and fast lanes (`Economy.fast_lane`). Unhappy cities must still earn some, or there is no way out.
 - Policies: up to three in force (`SLOTS`, by stars), every one with a price of its own. None may be the best in every city.
 - One special rule per city: city_rule.gd. A new city needs a line in `TEXTS`.
-- Second desk (`Economy.second_desk`, from line level `DESK_FROM` on): the first two in line are served at once. Fast lane: past the line and in through the way out, along `"fast"` of the sight. Both models and that way come from `python3 tools/queues.py extra` (run it last, once, on fresh data), then `_b.gd -- lines`. Without `"fast"` there is no way on foot (three sights in Bad Gastein lie across the road from the end of their line) and no fast lane is offered; Notre-Dame has no room for the model of a second desk.
+- Second desk (`Economy.second_desk`, from line level `DESK_FROM` on): the first two in line are served at once. Fast lane: past the line and in through the way out, along `"fast"` of the sight. Both models and that way come from `python3 tools/queues.py extra` (run it last, once, on fresh data), then `_b.gd -- lines`. Without `"fast"` there is no way on foot (three sights in Bad Gastein lie across the road from the end of their line) and no fast lane is offered.
 - City service: one per city (Rome restorers, Paris police, Cairo medics, Kyoto fire brigade, Bad Gastein mountain rescue). Rules in scripts/game/city_service.gd, station, vehicle and crew in scripts/services.gd, menu in ui/panels/service_panel.gd.
   - The station eases one trouble of its city all the time (`guard`). Now and then there is a call at a sight, more often the harder the city is run (`strain`); the player picks hearts or a while of double takings. An ignored call costs nothing. No calls without a station or while away.
   - The variable is `CityService.job`, not `call`: that name belongs to Godot's own Object.call.
