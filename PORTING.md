@@ -50,6 +50,7 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - Shadows in web builds come from `scripts/sunlight.gd`, not from the DirectionalLight3D (it is hidden there): one picture from
   the sun of what stands still, taken again only when the view or a building changes, and one per frame of what moves. New
   things that move and throw a shadow need `Sunlight.moves(node)` before they are added; new cameras must leave out its two layers.
+- The ends of the models never come into the picture: `limit()` in camera_rig.gd keeps what the picture shows within `RIM` metres of the border, in a valley the camera itself inside the ridge, and `farthest()` is the greatest distance. Check a city's borders with `views=x,z,dist,turned;... within=1`.
 - Touch: everything measured on the ground plane (camera_rig.gd `ground()`), never in screen pixels.
 
 - The sights of Rome look like antiquity, each with materials and paving of its own (`RO` and `TONES` in landmarks.js, fences in border.js): Trevi pale stone and turquoise mosaic, Spanish Steps rose plaster and gardens, Pantheon brick, granite and bronze tiles, Forum painted marble on basalt, Colosseum honey travertine and linen sails, Castel Sant'Angelo becomes the tomb of Hadrian, Circus red earth and timber, St Peter's grey stone and lead. No flags, red carpets, street lamps, bright gold or red-and-white stripes there.
@@ -246,7 +247,7 @@ They follow the German road traffic regulations (StVO); please add no rules of o
 
 ## Drawing less (performance)
 - The still city is drawn from `models/<city>/town.scn`: one mesh per 32 m tile and shadow setting, so Godot leaves out what the camera and the sun cannot see. Trees and the houses around the centre are MultiMeshes per 64 m square for the same reason (main.gd `_tiled`).
-- The camera's far plane ends where the haze is complete (`cam.dist + 360`): past it everything has the haze's colour anyway.
+- The camera's far plane ends where the haze is complete (`cam.dist + 180`): past it everything has the haze's colour anyway.
 - Pools (people, confetti, water drops, flames) set `visible_instance_count` to the part in use. An empty place scaled to zero still costs as much as a full one: 330 people were drawn twice (picture and shadow) when 6 were walking.
 - Cars and people are only sent to the graphics card while they are in the picture (`in_view` in main.gd).
 - Cars out of the picture are moved 20 times a second at most (`LATE` in traffic.gd), those in it in every frame. Check with
