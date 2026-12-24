@@ -43,6 +43,11 @@ STYLE = {
     'kinkaku': ('snake', 'bamboo', ('#b9a85a', '#cfc27a'), 'counter', '#c9a23a'),
     'pagoda': ('along', None, (), 'counter', '#a8332a'),
     'castle': ('snake', 'wood', ('#3f3a44', '#6a5a50'), 'counter', '#3a5a8a'),
+    'gallery': ('along', None, (), 'stall', '#e8b230'),
+    'tor': ('out', 'rope', ('#c9a24a', '#8a2f3a'), 'desk', '#8a2f3a'),
+    'reichstag': ('snake', 'crowd', ('#a8b0ba', '#a8b0ba'), 'sentry', '#3f4a5c'),
+    'berlinerdom': ('wrap', 'chain', ('#4a6a60', '#8fa89c'), 'desk', '#4f8f7c'),
+    'fernsehturm': ('snake', 'belt', ('#c4cad2', '#c9372f'), 'kiosk', '#c9372f'),
 }
 OPEN = ('trevi', 'steps')      # no tickets, no line
 

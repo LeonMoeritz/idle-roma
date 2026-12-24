@@ -29,7 +29,7 @@ STYLE = {   # colours of the ground as in the centre; roofs are tints; high = he
     'cairo': dict(setts=['#97887f', '#ab9c95'], slabs=['#ecd2a0', '#fdf2d8'], ground='#f0d7a6', kerb='#f8e6c2', tar='#a1928c', edge='#c79f68', lane='#c4ad8a', grass='#dcc18c', dry=True, roofs=['#f6e6c2', '#ead2a4', '#e2bf98', '#f1dcb6', '#d8bd98'], water='#3a90bc', walls=['#e3c493', '#b9795a', '#efdcb4'], park=0.03, high=(3.0, 6.2), trees=[0, 0, 0]),
     'kyoto': dict(setts=['#7d7f8b', '#94969f'], slabs=['#d2cec0', '#f3f1ea'], ground='#e6e3d8', kerb='#e0dccf', tar='#878994', edge='#a5a294', near=['#5d6b85', '#69788f', '#667470'], lane='#aeada6', grass='#86bb55', roofs=['#62718a', '#74829a', '#6a7c7c', '#83786e', '#566379'], water='#5ab5a5', walls=['#f3ecdc', '#8d6a4c', '#e9dfc8'], park=0.17, high=(2.9, 3.9), trees=[0, 0, 1]),
     'gastein': dict(ground='#86c257', kerb='#d6cfbd', edge='#a39c8e', tar='#918b82', lane='#c9c4b0', grass='#7ab84e', roofs=['#8a6a54', '#a07658', '#74675e', '#97604a', '#b0875f'], walls=['#f3ead6', '#a8754a', '#8a5a38'], park=0, high=(3.4, 5.2), trees=[0], shore='#a9adb0', water='#3aada2'),
-    'berlin': dict(setts=['#85868e', '#979aa0'], slabs=['#dcd4c2', '#f7f2e6'], ground='#dfd6c2', kerb='#ece6d6', tar='#8a8c93', edge='#b9b09c', near=['#c96a4a', '#b95c42', '#d57e58', '#a9543f'], lane='#b0aba0', grass='#8bc154', roofs=['#c4664a', '#b55a44', '#d28260', '#8f949c', '#a64f3e'], water='#4f938f', walls=['#f0dcae', '#e6b99a', '#dfe3dc'], park=0.13, high=(4.4, 6.0), trees=[0, 0, 1]),
+    'berlin': dict(setts=['#6d6e73', '#7f8185'], slabs=['#a8a192', '#c0b9ab'], ground='#b1a999', kerb='#bdb6a7', tar='#75777b', edge='#8f8879', near=['#94584a', '#83503f', '#a0664f', '#744640'], lane='#8f8b83', grass='#889e52', roofs=['#8e5344', '#7d4d40', '#9a6350', '#66676c', '#5b524d'], water='#4a7a73', walls=['#c0b089', '#a48c7a', '#aeada5'], park=0.13, high=(4.4, 6.0), trees=[0, 0, 1]),
 }
 ALPINE = {'gastein': 0.2}        # mountains instead of more city; how fast they fade compared with the city
 SHORE, WATER = '#d8cba6', '#38c0f0'
@@ -117,7 +117,7 @@ def house(city, S, wall, windows):
         m.quad((-.47, .97, -.47), (.47, .97, -.47), (.47, .97, .47), (-.47, .97, .47), rgb('#b9b6ae'))
         for x0, z0, x1, z1 in ((-.51, -.51, .51, -.47), (-.51, .47, .51, .51), (-.51, -.47, -.47, .47), (.47, -.47, .51, .47)): m.quad((x0, 1.02, z0), (x1, 1.02, z0), (x1, 1.02, z1), (x0, 1.02, z1), W, 0.0, 1.0)
         box(0.51, 0.51, 0.93, 1.02, col=W, tag=1.0)
-        if windows: bit(-.2, 0, .13, .16, .97, 1.17, rgb('#d5d3ca')); bit(.26, -.2, .008, .008, .97, 1.4, rgb('#8d9096')); [m.quad((x - .05, .1, z), (x + .05, .1, z), (x + .05, .93, z), (x - .05, .93, z), rgb('#e0a03c')) for x, z in ((-.5 + .06, .506), (.5 - .06, -.506))]
+        if windows: bit(-.2, 0, .13, .16, .97, 1.17, rgb('#d5d3ca')); bit(.26, -.2, .008, .008, .97, 1.4, rgb('#8d9096')); [m.quad((x - .05, .1, z), (x + .05, .1, z), (x + .05, .93, z), (x - .05, .93, z), rgb('#b07a3a')) for x, z in ((-.5 + .06, .506), (.5 - .06, -.506))]
     elif city == 'paris':
         box(0.53, 0.53, 1, 1.3, 0.45, 0.41, (0.94, 0.95, 0.97), 1.0)      # steep below, almost level on top, as in town
         m.quad(*box(0.45, 0.41, 1.3, 1.39, 0.3, 0.06, W, 1.0), W, 0.0, 1.0)
@@ -141,7 +141,7 @@ def house(city, S, wall, windows):
         else: m.tri(b, d, q, W, 0.0, 1.0); m.tri(a, f, p, W, 0.0, 1.0)
         m.quad(a, b, d, f, (0.45, 0.42, 0.42))
     if windows:                                 # the near ones: a plinth, a door, chimneys and dormers, like the houses in town
-        frame = rgb({'rome': '#fdf3df', 'berlin': '#fdf8ec', 'paris': '#fdf8ea', 'cairo': '#fdf1d8'}.get(city, '#7a5540')); foot = rgb({'rome': '#b07a5a', 'berlin': '#b5a58c', 'paris': '#cbb892', 'cairo': '#cf9a5a'}.get(city, '#a9a89c'))
+        frame = rgb({'rome': '#fdf3df', 'berlin': '#cfc6b4', 'paris': '#fdf8ea', 'cairo': '#fdf1d8'}.get(city, '#7a5540')); foot = rgb({'rome': '#b07a5a', 'berlin': '#8b8171', 'paris': '#cbb892', 'cairo': '#cf9a5a'}.get(city, '#a9a89c'))
         for i in range(4): p, q = [(-.503, -.503), (.503, -.503), (.503, .503), (-.503, .503)][i], [(.503, -.503), (.503, .503), (-.503, .503), (-.503, -.503)][i]; m.quad((p[0], 0, p[1]), (q[0], 0, q[1]), (q[0], .1, q[1]), (p[0], .1, p[1]), foot)
         for a, b, y, col in ((.085, .511, .36, frame), (.06, .515, .32, rgb('#5b3d2c'))): m.quad((-a, 0, b), (a, 0, b), (a, y, b), (-a, y, b), col)
         if city == 'kyoto':                     # a townhouse: dark timber in front of the plaster, a lattice, curtains over the door, a lantern, a second small roof
@@ -162,7 +162,7 @@ def house(city, S, wall, windows):
             for i in range(6): a, b = i * math.pi / 3, (i + 1) * math.pi / 3; q.quad(*[(.13 + .022 * math.cos(t), y, .59 + .028 * math.sin(t)) for t, y in ((a, .27), (b, .27), (b, .38), (a, .38))], rgb('#ee5a44'), -0.8)
             own.v += q.outward(np.array([.13, .32, .59])).v; bit(0, 0, .59, .03, 1.58, 1.65, rgb('#3f4a5e'))
         elif wall != 1 and city != 'gastein':   # an awning over the shop
-            col = rgb({'rome': ('#c8362f', '#3d7f8a'), 'berlin': ('#d43a30', '#e8b230'), 'paris': ('#d4303a', '#2c55b8'), 'cairo': ('#cf4a33', '#2fa8b8')}.get(city, ('#5d6a80', '#8a5a3c'))[wall // 2]); m.quad((-.44, .5, .505), (-.14, .5, .505), (-.14, .42, .62), (-.44, .42, .62), col); m.quad((.14, .5, .505), (.44, .5, .505), (.44, .42, .62), (.14, .42, .62), col)
+            col = rgb({'rome': ('#c8362f', '#3d7f8a'), 'berlin': ('#a83a34', '#4a6650'), 'paris': ('#d4303a', '#2c55b8'), 'cairo': ('#cf4a33', '#2fa8b8')}.get(city, ('#5d6a80', '#8a5a3c'))[wall // 2]); m.quad((-.44, .5, .505), (-.14, .5, .505), (-.14, .42, .62), (-.44, .42, .62), col); m.quad((.14, .5, .505), (.44, .5, .505), (.44, .42, .62), (.14, .42, .62), col)
         if city == 'paris':
             for z in (-.47, .47):
                 for x in (-.27, .0, .27): bit(x, z * 0.93, .055, .045, 1.02, 1.25, frame); q = z * 0.93 + (.047 if z > 0 else -.047); m.quad((x - .035, 1.06, q), (x + .035, 1.06, q), (x + .035, 1.2, q), (x - .035, 1.2, q), dark, -0.5)
@@ -184,6 +184,11 @@ def house(city, S, wall, windows):
             for i in range(12): bit(-.5 + i / 11, .64, .014, .009, .555, .655, wood)
             for i in range(7): bit(-.42 + i * .14, .66, .05, .03, .675, .715, rgb('#d8323f' if i % 3 else '#f6f0ee'))
             for x in (-.5, .5): bit(x, .625, .017, .02, .68, .96, wood)
+        if city == 'berlin':                    # soot under the eaves, bare brick, and paint as high as an arm reaches
+            for z in (1, -1):
+                for i, x in enumerate((-.4, -.17, .15, .41)): look([(x - .05, .96, .503 * z), (x + .05, .96, .503 * z), (x + .012, .5 + .07 * i, .503 * z), (x - .02, .52 + .07 * i, .503 * z)], tuple(v * .8 for v in c), (0, 0, z))
+                look([(.18, .44, .5035 * z), (.32, .41, .5035 * z), (.36, .5, .5035 * z), (.27, .57, .5035 * z), (.17, .53, .5035 * z)], rgb('#94553f'), (0, 0, z))
+                for x, w, col in ((-.33, .1, ('#c2453c', '#3f7fae', '#c99a34')[wall]), (.3, .08, '#2b2b34')): look([(x - w, .03, .509 * z), (x + w, .035, .509 * z), (x + w * .9, .12, .509 * z), (x - w * .8, .13, .509 * z)], rgb('#26262e'), (0, 0, z)); look([(x - w * .85, .042, .513 * z), (x + w * .8, .046, .513 * z), (x + w * .72, .108, .513 * z), (x - w * .68, .116, .513 * z)], rgb(col), (0, 0, z))
         for side in range(4):
             if city == 'kyoto' and side == 0: continue
             n = 3 if side % 2 == 0 else 2

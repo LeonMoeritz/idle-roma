@@ -53,6 +53,32 @@ function berlinScaffold(k, x, y, z, w, h) {
 const berlinDisc = (k, x, y, z, r, color, a0 = 0, a1 = Math.PI * 2, n = 12) => { const a = []; for (let i = 0; i < n; i++) { const p = a0 + (a1 - a0) * i / n, q = a0 + (a1 - a0) * (i + 1) / n; a.push(x, y, z, x + Math.cos(p) * r, y + Math.sin(p) * r, z, x + Math.cos(q) * r, y + Math.sin(q) * r, z); } return k.raw(a, color); };
 const berlinPatch = (k, pts, z, color) => { const a = []; for (let i = 1; i < pts.length - 1; i++) a.push(pts[0][0], pts[0][1], z, pts[i][0], pts[i][1], z, pts[i + 1][0], pts[i + 1][1], z); return k.raw(a, color); };
 
+/* ---------- what a town picks up over the years ---------- */
+/* A flat shape on a wall: P(t, y, off) = a place on it, q = its corners [t, y], in any direction. */
+function berlinOn(k, P, q, off, color) {
+  let a = 0; for (let i = 0; i < q.length; i++) { const u = q[i], v = q[(i + 1) % q.length]; a += u[0] * v[1] - v[0] * u[1]; } if (a < 0) q = q.slice().reverse();
+  const o = []; for (let i = 1; i < q.length - 1; i++) o.push(...P(q[0][0], q[0][1], off), ...P(q[i][0], q[i][1], off), ...P(q[i + 1][0], q[i + 1][1], off)); return k.raw(o, color);
+}
+const berlinBlob = (t, y, w, h, R, n = 7) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2 + 0.2, f = 0.8 + R() * 0.4; return [t + Math.cos(a) * w / 2 * f, y + Math.sin(a) * h / 2 * f]; });
+/* Graffiti, w x h around t, y: fat letters with a dark rim, a quick scrawl of one line, or the square of fresh paint that somebody put over it. */
+function berlinTag(k, P, t, y, w, h, R, off = 0.06) {
+  const c = BLN_PAINT[Math.floor(R() * 8)], what = R();
+  if (what < 0.45) {
+    const n = Math.max(2, Math.min(5, Math.round(w / h / 0.75))), s = w / n; for (let i = 0; i < n; i++) berlinOn(k, P, berlinBlob(t - w / 2 + (i + 0.5) * s, y + (R() - 0.5) * h * 0.12, s * 1.42, h * 1.08, () => 0.5, 6), off, '#26262e');
+    const d = R() < 0.4 ? '#dfe3e8' : c; for (let i = 0; i < n; i++) { const x = t - w / 2 + (i + 0.5) * s, lean = (R() - 0.5) * s * 0.4; berlinOn(k, P, [[x - s * 0.42, y - h * 0.36], [x + s * 0.38, y - h * 0.4], [x + s * 0.44 + lean, y + h * 0.34], [x - s * 0.36 + lean, y + h * 0.4]], off + 0.014, d); berlinOn(k, P, [[x - s * 0.08, y - h * 0.16], [x + s * 0.08, y - h * 0.16], [x + s * 0.08 + lean * 0.5, y + h * 0.1], [x - s * 0.06, y + h * 0.12]], off + 0.028, '#26262e'); }
+  } else if (what < 0.85) {
+    const n = 5 + Math.floor(R() * 4), d = R() < 0.6 ? '#2b2b34' : c, b = Math.min(0.055, h * 0.13); let a = [t - w / 2, y]; for (let i = 1; i <= n; i++) { const e = [t - w / 2 + i / n * w, y + (i % 2 ? 1 : -1) * h * (0.2 + R() * 0.3)], l = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1, u = -(e[1] - a[1]) / l * b / 2, v = (e[0] - a[0]) / l * b / 2; berlinOn(k, P, [[a[0] + u, a[1] + v], [a[0] - u, a[1] - v], [e[0] - u, e[1] - v], [e[0] + u, e[1] + v]], off, d); a = e; }
+  } else berlinOn(k, P, [[t - w / 2, y - h / 2], [t + w / 2, y - h / 2], [t + w / 2, y + h / 2], [t - w / 2, y + h * 0.46]], off, ['#a9a498', '#b8a688', '#8f8d88'][Math.floor(R() * 3)]);
+}
+/* plaster that has come off: brick shows through */
+function berlinBare(k, P, t, y, w, h, R) {
+  berlinOn(k, P, berlinBlob(t, y, w * 1.14, h * 1.14, R, 8), 0.012, '#8d8474'); const q = berlinBlob(t, y, w * 0.9, h * 0.9, R, 8); berlinOn(k, P, q, 0.02, '#94553f');
+  for (let i = 0; i < 4; i++) { const a = t + (R() - 0.5) * w * 0.4, b = y + (R() - 0.5) * h * 0.5; berlinOn(k, P, [[a - 0.12, b - 0.04], [a + 0.12, b - 0.04], [a + 0.12, b + 0.04], [a - 0.12, b + 0.04]], 0.027, i % 2 ? '#7c4433' : '#a8674e'); }
+}
+/* rain and soot: a streak that gets narrower on its way down */
+const berlinStreak = (k, P, t, y, w, h, color) => berlinOn(k, P, [[t - w / 2, y], [t + w / 2, y], [t + w * 0.16, y - h], [t - w * 0.2, y - h * 0.9]], 0.014, color);
+const berlinFlat = (z) => (t, y, off) => [t, y, z + off];
+
 /* ---------- 1 East Side Gallery, 25 x 11 ---------- */
 /* One field of the wall, w x h with its lower left corner at x, y; t = what is painted on it. All of them made up. */
 function berlinMural(k, t, x, y, z, w, h) {
@@ -78,6 +104,7 @@ function buildGallery(k, s, out) {
       else if (s >= 3 || i % 2 === 0) berlinMural(k, (i * 3 + 1) % 8, -W / 2 + 0.06, 0.3, 0.16, W - 0.12, h - 0.42);
       if (s >= 3) k.at(0, 0, 0, Math.PI, () => berlinMural(k, (i * 5 + 2) % 8, -W / 2 + 0.06, 0.3, 0.16, W - 0.12, h - 0.42));
       if (s >= 5) k.box(0, 0.26, 0.17, W - 0.03, 0.05, 0.05, C.gold);
+      { const R = rng(i * 97 + 5), P = berlinFlat(0.28); if (s >= 2 && R() < 0.8) berlinTag(k, P, (R() - 0.5) * 0.9, 0.62, 0.7 + R() * 0.7, 0.42, R); if (s === 2) berlinTag(k, P, 0, 1.6, 1.7, 0.8, R); berlinStreak(k, P, (R() - 0.5) * 1.4, h - 0.04, 0.4, 0.9, '#8f8b82'); }
     }, 1, tilt);
   }
   out.h = 4.6;
@@ -122,7 +149,7 @@ function buildTor(k, s, out) {
   if (s === 2) { berlinScaffold(k, 4.65, 0.12, Z + D / 2 + 0.35, 2.6, 5.4); k.box(-4, 0.12, 3.6, 1.7, 0.6, 1.1, BLN.sandL); k.box(-3.8, 0.72, 3.5, 1.1, 0.5, 0.9, BLN.sand); return; }
   inlay(k, [[-1, 0.9], [1, 0.9], [1, 6.2], [-1, 6.2]], s >= 5 ? '#c9b48a' : '#a9a194'); for (const x of [-4.4, 4.4]) berlinLamp(k, x, 3.9, 3.1);
   if (s >= 4) { for (const e of [-1, 1]) { gardenBed(k, e * 6.9, 4.3, 2.6, 1.2, 12, [C.red, '#ffffff', BLN.yellow], 0.12); for (const x of [2.55, 4.65]) k.lit(-0.9, () => k.box(e * x, 0.34, Z + D / 2 + 0.2, 0.4, 0.1, 0.3, '#ffe0a0')); } berlinBear(k, -7.8, 0.12, 2.6, 0.72, 0.4, BLN_PAINT[0], '#ffffff'); }
-  if (s >= 5) { for (const e of [-1, 1]) { pool(k, e * 7.5, 5.9, 0.9, 0.55, 0, 6.283, 0.26, 12, 3); rim(k, arcPts(e * 7.5, 5.9, 1, 0.65, 0, 6.283, 12), 0.12, 0.3, 0.2, BLN.sandL); if (out.jets) out.jets.push([e * 7.5, 0.3, 5.9, 0.9]); } for (const e of [-1, 1]) k.box(0, H + 3.4, Z + e * 1.78, 7.9, 0.1, 0.06, C.gold); }
+  if (s >= 5) { for (const e of [-1, 1]) { pool(k, e * 7.5, 5.9, 0.9, 0.55, 0, 6.283, 0.26, 12, 3); rim(k, arcPts(e * 7.5, 5.9, 1, 0.65, 0, 6.283, 12), 0.12, 0.3, 0.2, BLN.sandL); if (out.jets) out.jets.push([e * 7.5, 0.3, 5.9, 0, 0, 0.9, 5]); } for (const e of [-1, 1]) k.box(0, H + 3.4, Z + e * 1.78, 7.9, 0.1, 0.06, C.gold); }
 }
 
 /* ---------- 3 Reichstag, 25 x 19 ---------- */
@@ -217,7 +244,7 @@ function buildFernsehturm(k, s, out) {
   for (const x of [-8.6, 8.6]) { k.cyl(x, 0.12, 5.6, 0.95, 1, 0.36, 10, BLN.greyL); k.tree(x, 5.6, 0.95, 0.42); }
   if (s >= 4) {
     /* water steps in front of it, and the clock that shows the time of the whole world */
-    for (const e of [-1, 1]) { pool(k, e * 4.6, 5.9, 2, 1.3, 0, 6.283, 0.3, 14, 3); rim(k, arcPts(e * 4.6, 5.9, 2.15, 1.45, 0, 6.283, 14), 0.12, 0.34, 0.3, s >= 5 ? '#f1efe9' : BLN.greyL); if (out.jets) out.jets.push([e * 4.6, 0.35, 5.9, 1.5]); berlinLamp(k, e * 2, 8.2, 3); }
+    for (const e of [-1, 1]) { pool(k, e * 4.6, 5.9, 2, 1.3, 0, 6.283, 0.3, 14, 3); rim(k, arcPts(e * 4.6, 5.9, 2.15, 1.45, 0, 6.283, 14), 0.12, 0.34, 0.3, s >= 5 ? '#f1efe9' : BLN.greyL); if (out.jets) out.jets.push([e * 4.6, 0.35, 5.9, 0, 0, 1.5, 7]); berlinLamp(k, e * 2, 8.2, 3); }
     k.at(-9, 0.12, 0.6, 0.3, () => { k.cyl(0, 0, 0, 0.7, 0.75, 0.12, 12, d); k.cyl(0, 0.12, 0, 0.16, 0.2, 1.8, 8, BLN.iron); k.cyl(0, 1.9, 0, 0.98, 0.98, 0.72, 24, '#dfe3e6'); for (let i = 0; i < 24; i++) k.at(0, 2, 0, i * Math.PI / 12, () => k.box(0, 0, 0.98, 0.17, 0.5, 0.04, BLN_PAINT[i % 8])); k.cyl(0, 2.62, 0, 1.04, 1.04, 0.1, 24, BLN.iron); for (const [r, q] of [[0.72, 0.4], [0.5, -0.5]]) k.torus(0, 3.25, 0, r, 0.03, 16, BLN.steel, { rx: q }); k.ball(0, 3.25, 0, 0.18, C.gold, { detail: 1 }); for (const [x, z, y] of [[0.6, 0.35, 3.4], [-0.5, 0.2, 3.05], [0.1, -0.7, 3.5]]) k.ball(x, y, z, 0.09, BLN_PAINT[3], { detail: 0 }); });
   }
   if (s >= 5) { berlinBear(k, 9.2, 0.12, 1.4, 0.85, -0.4, C.gold, '#ffffff'); for (const e of [-1, 1]) gardenBed(k, e * 7.2, 8.6, 3, 0.9, 11, [BLN.yellow, '#ffffff', C.pink], 0.12); k.lit(-1.5, () => k.torus(0, B - 0.24, Z, R + 0.13, 0.05, 28, '#ffe2a0', {})); }
@@ -287,76 +314,120 @@ function berlinPlan() {
   };
 }
 
-const BERLIN_WALLS = ['#f0dfa8', '#e8c9a4', '#f5ecd6', '#dcd0b8', '#cfdcc4', '#e9b89a', '#c9d6de', '#f0cf8c'], BERLIN_DOORS = ['#5a3a28', '#2f5a48', '#34506a', '#7a2f2a'], BERLIN_SLABS = ['#d8d5cc', '#cfd3d4', '#e0d9c8'];
+const BERLIN_WALLS = ['#cdbd8e', '#c2a888', '#cfc6b2', '#b9ae99', '#a9b0a0', '#bf9580', '#a5afb4', '#c9ae78', '#a8a091', '#9d9689'], BERLIN_DOORS = ['#5a3a28', '#2f5a48', '#34506a', '#7a2f2a'], BERLIN_SLABS = ['#b9b6ad', '#aeb1b0', '#c0b8a7', '#a5a39c'], BERLIN_SOOT = ['#8f8779', '#857d70', '#978b78', '#7f7a71'], BERLIN_BRICK = ['#8a5241', '#7a4a3c', '#935f4a'];
 /* Berlin: a clear northern sky, long blue evenings. Same columns as SKY in night.js. */
-const BERLIN_LIGHT = (() => { const N = ['#93a8ff', 0.5, '#7688e0', '#332c5c', 0.95, '#141d44', 1, 1], D = ['#fff4dc', 3.0, '#c4daff', '#dccbb0', 1.7, '#ffffff', 0, 0]; return { sun: [-0.66, 0.84, 0.54], sky: [
+const BERLIN_LIGHT = (() => { const N = ['#93a8ff', 0.5, '#7688e0', '#332c5c', 0.95, '#141d44', 1, 1], D = ['#f4eee2', 2.75, '#c3d2e4', '#c6bcab', 1.62, '#ffffff', 0, 0]; return { sun: [-0.66, 0.84, 0.54], sky: [
   [0, ...N], [4.7, ...N], [6, '#ffab8c', 1.05, '#b3aee8', '#80607f', 1.2, '#cf9fb2', 0.75, 0.5], [7.4, '#ffe0bc', 2.55, '#cfdfff', '#dcc0a4', 1.58, '#fdebdc', 0.4, 0], [9.2, ...D], [16, ...D],
   [17.6, '#ffd6a0', 3.15, '#cdd2f8', '#dfba98', 1.54, '#ffe4d0', 0.45, 0], [18.6, '#ffc78c', 3.1, '#c6c8ee', '#d4ae94', 1.42, '#f8d8c0', 0.55, 0.08], [19.5, '#ff8478', 1.35, '#a49ce4', '#805a88', 1.14, '#c990aa', 0.85, 0.55], [20.6, ...N], [24, ...N]] }; })();
 /* What fills the open ground, see places.js */
 const BERLIN_SPOTS = [
+  /* a building site: a hole with a pump, sand, pipes, boards in red and white, a small digger. There is always one more */
+  { n: 5, w: 6.4, d: 5, gap: 36, make(k, r) {
+    k.box(0, 0.02, 0, 6.2, 0.06, 4.8, '#9a8a6c'); k.box(-0.9, 0.05, -0.5, 2.8, 0.05, 1.7, '#5d5242'); for (const [x, z, s] of [[1.9, -1.4, 1.1], [1.2, -1.7, 0.7]]) k.cyl(x, 0.05, z, 0.12, s, s * 0.8, 8, '#c9ad78');
+    for (let i = 0; i < 3; i++) k.cyl(-2.2 + i * 0.34, 0.26, 1, 0.15, 0.15, 1.9, 7, '#a2622f', { rz: Math.PI / 2, ry: 0.1 }); for (const [x, z, a, n] of [[0, 2.2, 0, 4], [0, -2.25, 0, 4], [2.95, 0, Math.PI / 2, 3], [-2.95, 0, Math.PI / 2, 3]]) k.at(x, 0, z, a, () => { for (let i = 0; i < n; i++) { const u = (i - (n - 1) / 2) * 1.45; k.box(u, 0.62, 0, 1.36, 0.24, 0.05, '#e6e0d6'); for (const e of [-0.45, 0, 0.45]) k.box(u + e, 0.625, 0, 0.22, 0.23, 0.07, '#c4352f'); k.box(u, 0.05, 0, 0.09, 0.6, 0.09, '#6f6a63'); k.box(u, 0.05, 0, 0.5, 0.12, 0.34, '#4b4a4c'); } });
+    k.at(1.6, 0.06, 0.7, 2.3 + r(), () => { for (const e of [-0.42, 0.42]) k.box(e, 0, 0, 0.28, 0.34, 1.5, '#3b3a3d'); k.box(0, 0.34, -0.1, 0.95, 0.42, 1.1, '#d9a02a'); k.box(-0.2, 0.76, -0.05, 0.5, 0.62, 0.6, '#d9a02a'); k.box(-0.2, 0.86, -0.02, 0.53, 0.36, 0.62, BLN.pane); k.beam([0.25, 0.7, 0.4], [0.25, 1.65, 1.1], 0.16, '#c8912a'); k.beam([0.25, 1.65, 1.1], [0.25, 0.7, 1.85], 0.13, '#c8912a'); k.box(0.25, 0.4, 1.8, 0.44, 0.34, 0.3, '#5c5850'); });
+  } },
+  /* the pipes that carry ground water over the streets of Berlin, pink or blue */
+  { n: 7, w: 6.4, d: 1.7, gap: 26, tall: true, make(k, r) {
+    const c = r() < 0.7 ? '#d583a0' : '#4f7fa8', d = shadeHex(c, 0.78), q = 0.17, up = 2.5; for (const z of [-0.3, 0.3]) { k.cyl(-2.5, 0, z, q, q, up, 8, c); k.cyl(2.5, 0, z, q, q, up, 8, c); k.beam([-2.5, up, z], [2.5, up, z], q * 1.75, c); for (const x of [-2.5, 2.5]) { k.ball(x, up, z, q * 1.25, c, { detail: 1 }); k.cyl(x, 0.9, z, q * 1.35, q * 1.35, 0.1, 8, d); k.cyl(x, 0.02, z, q * 1.7, q * 1.9, 0.16, 8, BLN.greyD); } for (const x of [-0.85, 0.85]) k.box(x, up - 0.2, z, 0.09, 0.4, 0.4, d); }
+    for (const x of [-0.85, 0.85]) { k.box(x, 0, 0, 0.1, up - 0.16, 0.1, '#7a7d82'); k.box(x, up - 0.24, 0, 0.12, 0.09, 1, '#7a7d82'); } } },
+  /* igloos for old glass: green, brown, white, and what did not fit in */
+  { n: 7, w: 4.2, d: 2, gap: 24, make(k, r) {
+    k.box(0, 0.02, 0, 4, 0.05, 1.8, '#8b867d'); ['#3f6b4a', '#6e4a34', '#c3c2b8'].forEach((c, i) => { const x = -1.25 + i * 1.25; k.cyl(x, 0.07, -0.2, 0.5, 0.54, 0.6, 9, c); k.dome(x, 0.67, -0.2, 0.5, 0.46, 9, c); k.cyl(x, 0.76, 0.22, 0.11, 0.11, 0.12, 7, '#222226', { rx: 1.2 }); berlinTag(k, berlinFlat(0.3), x, 0.36, 0.5, 0.24, r); });
+    for (let i = 0; i < 9; i++) { const x = -1.7 + r() * 3.4; k.cyl(x, 0.07, 0.5 + r() * 0.3, 0.02, 0.045, 0.24, 5, i % 3 ? '#4a6b45' : '#7a5236'); } k.box(1.1, 0.07, 0.6, 0.5, 0.26, 0.34, '#a5443a'); } },
+  /* put out on the street, to give away: a sofa, a lamp, a mattress, a box */
+  { n: 8, w: 3.4, d: 1.9, gap: 22, make(k, r) {
+    const c = ['#7a5a48', '#6b5a72', '#6f7a58', '#8a4a42'][Math.floor(r() * 4)], d = shadeHex(c, 0.82); k.at(-0.5, 0, -0.1, r() * 0.5 - 0.2, () => { k.box(0, 0.08, 0, 1.7, 0.32, 0.75, c); k.box(0, 0.38, -0.3, 1.7, 0.46, 0.2, d); for (const e of [-0.86, 0.86]) k.box(e, 0.08, 0, 0.18, 0.52, 0.78, d); k.box(-0.4, 0.4, 0.05, 0.74, 0.1, 0.56, shadeHex(c, 1.12)); k.box(0.42, 0.38, 0.1, 0.7, 0.1, 0.5, shadeHex(c, 1.08), { rz: 0.16 }); });
+    k.box(0.95, 0.02, 0.3, 0.56, 0.4, 0.46, '#a9834f'); k.box(0.95, 0.42, 0.52, 0.56, 0.02, 0.24, '#b89160', { rx: 0.5 }); k.box(1.3, 0.04, -0.45, 0.62, 0.5, 0.5, '#4a4a4f'); k.box(1.3, 0.12, -0.19, 0.48, 0.34, 0.03, '#6a7a80'); k.cyl(0.62, 0.02, -0.5, 0.03, 0.16, 1.15, 6, '#7a7266', { rz: 0.12 }); k.cyl(0.5, 1.12, -0.5, 0.12, 0.26, 0.28, 8, '#c4b48c', { rz: 0.12 }); } },
+  /* a skip full of rubble */
+  { n: 6, w: 3.8, d: 2.3, gap: 26, make(k, r) { const c = r() < 0.5 ? '#b5772f' : '#4f6b7a'; k.box(0, 0.12, 0, 2.7, 0.85, 1.5, c, { taper: 1.14 }); for (const x of [-0.8, 0, 0.8]) for (const e of [-1, 1]) k.box(x, 0.14, e * 0.82, 0.1, 0.82, 0.1, shadeHex(c, 0.8)); k.box(0, 0.94, 0, 2.86, 0.06, 1.56, '#6d6256'); for (let i = 0; i < 9; i++) k.box(-1.1 + r() * 2.2, 0.94, -0.5 + r(), 0.3 + r() * 0.3, 0.14 + r() * 0.24, 0.26, ['#a5654c', '#b6b0a4', '#8f8a80'][i % 3], { ry: r() * 3, rz: r() * 0.5 }); k.beam([-0.9, 0.95, 0.2], [0.6, 1.6, -0.3], 0.1, '#9a7448'); berlinTag(k, berlinFlat(0.84), 0, 0.52, 1.7, 0.44, r); } },
+  /* a late shop in a cabin: lit fridges, crates of beer, a bench that has seen a lot */
+  { n: 5, w: 4.6, d: 3.4, gap: 34, tall: true, make(k, r) {
+    k.box(0, 0.02, 0, 4.4, 0.06, 3.2, '#8f8a81'); k.box(0, 0.08, -0.6, 3.6, 2, 1.5, '#8a8c88'); k.box(0, 2.08, -0.55, 3.9, 0.12, 1.9, '#4d4c4e'); k.lit(-1.3, () => k.box(0, 2.2, 0.2, 2.6, 0.42, 0.1, '#ffd23e')); for (let i = 0; i < 5; i++) k.box(-0.9 + i * 0.45, 2.29, 0.26, 0.24, 0.24, 0.02, '#b8322c');
+    k.lit(-0.6, () => { k.box(-0.75, 0.9, 0.17, 1.7, 0.85, 0.05, '#ffe0a0'); k.box(1.05, 0.2, 0.18, 0.8, 1.6, 0.06, '#bfe2ea'); }); for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) k.box(0.77 + i * 0.19, 0.32 + j * 0.38, 0.22, 0.09, 0.22, 0.04, ['#4a7a4a', '#a5443a', '#c79a3a', '#7a5236'][(i + j) % 4]); berlinTag(k, berlinFlat(0.15), -0.8, 0.48, 1.6, 0.55, r);
+    for (const [x, y, c] of [[-1.7, 0.08, '#a5443a'], [-1.7, 0.36, '#3f6272'], [-1.22, 0.08, '#4a6650']]) k.box(x, y, 0.75, 0.44, 0.27, 0.34, c); k.box(0.5, 0.42, 1.1, 1.7, 0.07, 0.34, '#8a6a48'); for (const x of [-0.2, 1.2]) k.box(x, 0.08, 1.1, 0.08, 0.34, 0.3, '#4d4c4e'); for (const x of [0.2, 0.34, 0.9]) k.cyl(x, 0.49, 1.1, 0.02, 0.04, 0.22, 5, '#4a6b45'); } },
+  /* grey boxes of the power company: posters and paint */
+  { n: 12, w: 1.9, d: 1.2, gap: 15, make(k, r) { k.box(-0.1, 0.02, 0, 1.3, 1.15, 0.5, '#85877f'); k.box(-0.1, 1.17, 0, 1.36, 0.07, 0.56, '#6d6f69'); berlinTag(k, berlinFlat(0.22), -0.1, 0.42, 1.1, 0.46, r); k.box(0.2, 0.68, 0.255, 0.36, 0.42, 0.02, BLN_PAINT[Math.floor(r() * 8)]); k.box(-0.25, 0.72, 0.26, 0.3, 0.38, 0.02, '#ddd6c4'); k.box(0.74, 0.02, 0.1, 0.34, 0.24, 0.3, '#2f3034'); k.ball(0.74, 0.26, 0.1, 0.2, '#2f3034', { detail: 1 }); } },
+  /* nobody's corner: weeds, a birch that planted itself, a tyre, a shopping trolley */
+  { n: 9, w: 3.8, d: 3, gap: 20, tall: true, make(k, r) { k.cyl(0, 0.01, 0, 1.75, 1.85, 0.05, 8, '#8d8262'); for (let i = 0; i < 8; i++) k.bush(-1.4 + r() * 2.8, -1 + r() * 2, 0.22 + r() * 0.2, 0.02, ['#8a9450', '#75873f', '#a39a55'][i % 3]); k.cyl(-0.5, 0, -0.5, 0.07, 0.1, 2.1, 6, '#dcd8cc'); k.ball(-0.5, 2.5, -0.5, 0.75, '#8a9c4c', { detail: 1 }); k.torus(0.9, 0.14, 0.7, 0.26, 0.1, 9, '#2c2c30'); k.at(0.5, 0.05, -0.7, r() * 3, () => { for (const y of [0.35, 0.55, 0.75]) for (const e of [-1, 1]) { k.box(e * 0.24, y, 0, 0.03, 0.03, 0.8, '#9aa0a6'); k.box(0, y, e * 0.4, 0.5, 0.03, 0.03, '#9aa0a6'); } for (const x of [-0.22, 0.22]) for (const z of [-0.36, 0.36]) k.box(x, 0.03, z, 0.04, 0.75, 0.04, '#9aa0a6'); k.box(0, 0.33, 0, 0.46, 0.03, 0.78, '#858b91'); k.box(0, 0.86, -0.5, 0.5, 0.05, 0.05, '#b8322c'); }, 1, 0, 0.12); } },
   /* a beer garden: long tables under chestnuts, strings of bulbs */
-  { n: 7, w: 6.4, d: 5, gap: 34, tall: true, make(k) { BED(k, 6.4, 5, '#d8c8a4', '#c9b48c'); for (const z of [-0.9, 0.9]) { k.box(0, 0.72, z, 4.2, 0.09, 0.62, '#d99a4e'); for (const e of [-0.6, 0.6]) k.box(0, 0.42, z + e, 4.2, 0.08, 0.26, '#d99a4e'); for (const x of [-1.7, 1.7]) k.box(x, 0.1, z, 0.1, 0.64, 1.3, BLN.iron); for (let i = 0; i < 4; i++) k.cyl(-1.5 + i, 0.81, z, 0.08, 0.08, 0.2, 6, i % 2 ? '#f2b32e' : '#fff6da'); } for (const x of [-2.7, 2.7]) k.tree(x, -1.9, 0.85, 0.1); k.lit(-0.9, () => { for (let i = 0; i < 9; i++) k.ball(-2.4 + i * 0.6, 2.5 - Math.sin(i / 8 * Math.PI) * 0.4, 0, 0.08, '#ffd98a', { detail: 0 }); }); } },
+  { n: 4, w: 6.4, d: 5, gap: 34, tall: true, make(k) { BED(k, 6.4, 5, '#d8c8a4', '#c9b48c'); for (const z of [-0.9, 0.9]) { k.box(0, 0.72, z, 4.2, 0.09, 0.62, '#d99a4e'); for (const e of [-0.6, 0.6]) k.box(0, 0.42, z + e, 4.2, 0.08, 0.26, '#d99a4e'); for (const x of [-1.7, 1.7]) k.box(x, 0.1, z, 0.1, 0.64, 1.3, BLN.iron); for (let i = 0; i < 4; i++) k.cyl(-1.5 + i, 0.81, z, 0.08, 0.08, 0.2, 6, i % 2 ? '#f2b32e' : '#fff6da'); } for (const x of [-2.7, 2.7]) k.tree(x, -1.9, 0.85, 0.1); k.lit(-0.9, () => { for (let i = 0; i < 9; i++) k.ball(-2.4 + i * 0.6, 2.5 - Math.sin(i / 8 * Math.PI) * 0.4, 0, 0.08, '#ffd98a', { detail: 0 }); }); } },
   /* a snack stand: sausage, curry, a red and white roof */
-  { n: 7, w: 3.8, d: 3, gap: 32, tall: true, make(k) { k.box(0, 0.05, -0.2, 3, 1.05, 1.7, '#f6efe0'); k.box(0, 0.4, 0.67, 3.04, 0.3, 0.06, BLN.red); k.box(0, 1.1, 0.72, 3.1, 0.08, 0.5, '#c9a066'); k.box(0, 1.1, -0.95, 3, 1, 0.12, '#e6dcc8'); for (const x of [-1.42, 1.42]) k.box(x, 1.1, -0.2, 0.1, 1, 1.6, '#e6dcc8'); k.lit(-0.5, () => k.box(0, 1.5, -0.86, 2.4, 0.4, 0.05, '#ffe0a0')); for (let i = 0; i < 6; i++) k.box(-1.5 + i * 0.6, 2.12, 0.1, 0.6, 0.1, 2.6, i % 2 ? '#fffaf0' : BLN.red, { rx: 0.1 }); k.at(0, 2.36, 0.4, 0, () => { k.cyl(-0.7, 0.14, 0, 0.17, 0.17, 1.4, 8, '#a8492c', { rz: -Math.PI / 2 }); k.box(0, 0.26, 0.02, 1.1, 0.07, 0.12, '#d5342f'); }); for (const x of [-1.2, 1.2]) k.cyl(x, 0.05, 1.3, 0.3, 0.06, 0.95, 8, '#e9e4d8'); } },
+  { n: 5, w: 3.8, d: 3, gap: 32, tall: true, make(k) { k.box(0, 0.05, -0.2, 3, 1.05, 1.7, '#f6efe0'); k.box(0, 0.4, 0.67, 3.04, 0.3, 0.06, BLN.red); k.box(0, 1.1, 0.72, 3.1, 0.08, 0.5, '#c9a066'); k.box(0, 1.1, -0.95, 3, 1, 0.12, '#e6dcc8'); for (const x of [-1.42, 1.42]) k.box(x, 1.1, -0.2, 0.1, 1, 1.6, '#e6dcc8'); k.lit(-0.5, () => k.box(0, 1.5, -0.86, 2.4, 0.4, 0.05, '#ffe0a0')); for (let i = 0; i < 6; i++) k.box(-1.5 + i * 0.6, 2.12, 0.1, 0.6, 0.1, 2.6, i % 2 ? '#fffaf0' : BLN.red, { rx: 0.1 }); k.at(0, 2.36, 0.4, 0, () => { k.cyl(-0.7, 0.14, 0, 0.17, 0.17, 1.4, 8, '#a8492c', { rz: -Math.PI / 2 }); k.box(0, 0.26, 0.02, 1.1, 0.07, 0.12, '#d5342f'); }); for (const x of [-1.2, 1.2]) k.cyl(x, 0.05, 1.3, 0.3, 0.06, 0.95, 8, '#e9e4d8'); } },
   /* a painted bear on its stone */
-  { n: 9, w: 2.4, d: 2.4, gap: 26, tall: true, make(k, r) { const a = Math.floor(r() * 8); berlinBear(k, 0, 0.03, 0, 0.95, 0, BLN_PAINT[a], a % 2 ? '#fff6e4' : BLN_PAINT[(a + 3) % 8]); } },
+  { n: 3, w: 2.4, d: 2.4, gap: 40, tall: true, make(k, r) { const a = Math.floor(r() * 8); berlinBear(k, 0, 0.03, 0, 0.95, 0, BLN_PAINT[a], a % 2 ? '#fff6e4' : BLN_PAINT[(a + 3) % 8]); } },
   /* tables for ping pong, of concrete */
-  { n: 8, w: 4.4, d: 3.4, gap: 26, make(k) { k.box(0, 0.02, 0, 4.2, 0.07, 3.2, '#c4b8a4'); k.box(0, 0.72, 0, 2.5, 0.1, 1.4, '#4f8f7a'); for (const x of [-0.8, 0.8]) k.box(x, 0.09, 0, 0.24, 0.63, 1, BLN.concrete); k.box(0, 0.82, 0, 0.05, 0.18, 1.5, '#e8ecef'); k.box(0, 0.826, 0, 2.5, 0.01, 0.05, '#ffffff'); } },
+  { n: 4, w: 4.4, d: 3.4, gap: 34, make(k) { k.box(0, 0.02, 0, 4.2, 0.07, 3.2, '#c4b8a4'); k.box(0, 0.72, 0, 2.5, 0.1, 1.4, '#4f8f7a'); for (const x of [-0.8, 0.8]) k.box(x, 0.09, 0, 0.24, 0.63, 1, BLN.concrete); k.box(0, 0.82, 0, 0.05, 0.18, 1.5, '#e8ecef'); k.box(0, 0.826, 0, 2.5, 0.01, 0.05, '#ffffff'); } },
   /* a piece of the wall that was left */
-  { n: 6, w: 4.4, d: 2, gap: 38, tall: true, make(k, r) { const a = Math.floor(r() * 8); k.box(0, 0.02, 0, 4.2, 0.08, 1.8, '#b7b2a8'); for (let i = 0; i < 3; i++) { const x = -1.25 + i * 1.25; k.box(x, 0.1, 0, 1.2, 2.1, 0.22, BLN.greyL); berlinMural(k, (a + i * 3) % 8, x - 0.56, 0.3, 0.12, 1.12, 1.8); } } },
-  { n: 6, w: 3.4, d: 2.2, gap: 30, make(k, r) { k.box(0, 0.02, 0, 3.2, 0.06, 2, '#a9a49b'); berlinTrabi(k, 0, 0.08, 0, Math.PI / 2, ['#8fc0c9', '#e6d9a8', '#a8bf8a', '#d98a6a'][Math.floor(r() * 4)], 0.95); } },
+  { n: 5, w: 4.4, d: 2, gap: 38, tall: true, make(k, r) { const a = Math.floor(r() * 8); k.box(0, 0.02, 0, 4.2, 0.08, 1.8, '#b7b2a8'); for (let i = 0; i < 3; i++) { const x = -1.25 + i * 1.25; k.box(x, 0.1, 0, 1.2, 2.1, 0.22, BLN.greyL); if (i !== 1) berlinMural(k, (a + i * 3) % 8, x - 0.56, 0.3, 0.12, 1.12, 1.8); berlinTag(k, berlinFlat(0.24), x, 0.75, 0.95, 0.5, r); } } },
+  { n: 3, w: 3.4, d: 2.2, gap: 40, make(k, r) { k.box(0, 0.02, 0, 3.2, 0.06, 2, '#a9a49b'); berlinTrabi(k, 0, 0.08, 0, Math.PI / 2, ['#8fc0c9', '#e6d9a8', '#a8bf8a', '#d98a6a'][Math.floor(r() * 4)], 0.95); } },
   /* bicycles, one behind the other */
   { n: 10, w: 4, d: 2.2, gap: 20, make(k, r) { k.box(0, 0.02, 0, 3.8, 0.06, 2, '#bdb6a9'); for (let i = 0; i < 5; i++) { const x = -1.5 + i * 0.75, c = BLN_PAINT[Math.floor(r() * 8)]; for (const z of [-0.5, 0.5]) k.torus(x, 0.4, z, 0.3, 0.04, 9, BLN.iron, { rz: Math.PI / 2 }); k.beam([x, 0.4, -0.5], [x, 0.78, 0.36], 0.06, c); k.beam([x, 0.78, -0.2], [x, 0.4, 0.06], 0.06, c); k.beam([x, 0.4, 0.5], [x, 0.98, 0.36], 0.05, c); k.box(x, 0.98, 0.36, 0.42, 0.05, 0.05, BLN.iron); k.box(x, 0.84, -0.26, 0.14, 0.07, 0.26, C.dark); } } },
-  SPOT.market(8, 26, [BLN.red, '#2f6f8a', '#3f7a4a', '#e0a02e'], ['#e0962e', '#c8402e', '#f0cf5a', '#7f9f4a']),
-  SPOT.tables(16, 16, '#c9bba4', [BLN.red, '#f6efe0', '#2f6f8a', '#3f7a4a'], { seat: '#b58a5c', pot: C.red }),
+  SPOT.market(3, 30, [BLN.red, '#2f6f8a', '#3f7a4a', '#e0a02e'], ['#e0962e', '#c8402e', '#f0cf5a', '#7f9f4a']),
+  SPOT.tables(6, 24, '#a39a8a', [BLN.red, '#f6efe0', '#2f6f8a', '#3f7a4a'], { seat: '#b58a5c', pot: C.red }),
   /* allotments: beds of cabbage */
   SPOT.plot(9, 22, '#8a6546', '#c9bb9a', ['#6fae3f', '#8fbf4a', '#5f9a3a', '#b8c95a']),
-  SPOT.tree(38, 7.5, BLN.greyL, (k, r) => r() < 0.75 ? k.tree(0, 0, 0.95, 0.3) : k.poplar(0, 0, 0.8, 0.3), [C.red, '#fff3e0', BLN.yellow]),
-  SPOT.bed(32, 8, BLN.greyL, [C.red, '#fff3e0', BLN.yellow], (k, r) => { if (r() < 0.6) { k.bench(0, 0, 0, 0.05); k.pot(1.15, 0.05, 0, 0.9, C.red); } else for (const x of [-0.8, 0, 0.8]) { k.box(x, 0.05, 0, 0.5, 0.42, 0.5, '#8f7355'); k.ball(x, 0.8, 0, 0.36, '#5f9f55', { detail: 1 }); } })
+  SPOT.tree(30, 7.5, BLN.greyD, (k, r) => r() < 0.75 ? k.tree(0, 0, 0.95, 0.3) : k.poplar(0, 0, 0.8, 0.3), [C.red, '#fff3e0', BLN.yellow]),
+  SPOT.bed(9, 16, BLN.greyD, [C.red, '#fff3e0', BLN.yellow], (k, r) => { if (r() < 0.6) { k.bench(0, 0, 0, 0.05); k.pot(1.15, 0.05, 0, 0.9, C.red); } else for (const x of [-0.8, 0, 0.8]) { k.box(x, 0.05, 0, 0.5, 0.42, 0.5, '#8f7355'); k.ball(x, 0.8, 0, 0.36, '#5f9f55', { detail: 1 }); } })
 ];
 /* A tenement of the 1890s: coloured stucco, tall windows with cornices, balconies, shops, red tiles with dormers. One in six is a slab of the
    East instead: plates of concrete, loggias in bright colours, a flat roof. */
 function berlinHouse(k, at, w, d, h, s) {
-  const R = diceFor(k, ...at(0.5, 0.5)), F = sidesOf(k, at), pick = (a) => a[Math.floor(R() * a.length)], P = (u, v, y) => { const [x, z] = at(u, v); return [x, y, z]; }, FH = 1.55, floors = Math.max(1, Math.floor((h - 0.2) / FH)), slab = floors > 2 && R() < 0.17, wall = slab ? pick(BERLIN_SLABS) : s.wall, trim = slab ? '#eceae4' : s.trim, loud = pick(['#e08a3c', '#4f9ab8', '#d9b83c', '#7aa86a']), pub = pick(['#7a2f2a', '#2f5f4a', '#34506a', '#8a5a2e', '#4a3a5a']), flower = pick(['#e0344c', '#ff7fa3', '#ffb03a']);
+  const R = diceFor(k, ...at(0.5, 0.5)), F = sidesOf(k, at), pick = (a) => a[Math.floor(R() * a.length)], P = (u, v, y) => { const [x, z] = at(u, v); return [x, y, z]; }, FH = 1.55, floors = Math.max(1, Math.floor((h - 0.2) / FH)), slab = floors > 2 && R() < 0.26, old = R(), wall = slab ? pick(BERLIN_SLABS) : old < 0.34 ? pick(BERLIN_SOOT) : old < 0.42 ? pick(BERLIN_BRICK) : s.wall, trim = slab ? '#cfccc3' : old < 0.34 ? '#aaa08c' : old < 0.42 ? '#c2ae8c' : s.trim, fire = R() < 0.55 ? pick(BERLIN_BRICK) : pick(BERLIN_SOOT), worn = old < 0.75, dirt = shadeHex(wall, 0.8), loud = pick(['#c07a3c', '#4f8296', '#b89d45', '#7a9268', '#a8584a']), pub = pick(['#7a2f2a', '#2f5f4a', '#34506a', '#8a5a2e', '#4a3a5a']), flower = pick(['#e0344c', '#ff7fa3', '#ffb03a']);
   for (const n in F) {
-    const W = F[n], len = W.len, main = n === 'front'; W.wall(len / 2, FH + 0.1, h, len, 0, wall); W.pane(PANE.stone, len / 2, 0.02, FH + 0.12, len, 0, slab ? '#b9b6ae' : s.base); if (!s[n]) continue;
+    const W = F[n], len = W.len, main = n === 'front', side = n === 'start' || n === 'end', P = W.at;
+    /* a fire wall: no windows, brick or grey plaster, a picture as high as the house or whatever people have sprayed on it */
+    if (!s[n] || side && !slab && len > 2.6 && R() < 0.55) {
+      W.wall(len / 2, 0, h, len, 0, fire); if (!s[n]) continue;
+      if (floors > 1 && len > 3 && R() < 0.42) { const m = Math.min(len * 0.78, 3.6), y = FH * 0.95, [x, , z] = P(0, 0, 0.01), t = Math.floor(R() * 8); k.at(x, 0, z, W.ry, () => berlinMural(k, t, (len - m) / 2, y, 0, m, h - y - 0.5)); }
+      else { berlinBare(k, P, len * (0.3 + R() * 0.4), h * (0.5 + R() * 0.2), 0.9 + R() * 0.8, 0.8 + R() * 0.7, R); for (let i = 0; i < 3; i++) berlinStreak(k, P, len * (0.15 + i * 0.33), h - 0.05, 0.5, 1 + R() * 1.4, shadeHex(fire, 0.8)); if (R() < 0.6) W.window(len * (R() < 0.5 ? 0.22 : 0.78), h * 0.55, h * 0.55 + 0.6, 0.42, trim); }
+      berlinTag(k, P, len * 0.36, 0.72, Math.min(1.9, len * 0.5), 0.72, R); if (len > 3.4 && R() < 0.7) berlinTag(k, P, len * 0.78, 0.6, 0.9, 0.4, R); W.ledge(len / 2, h - 0.1, len + 0.1, 0.06, 0.12, '#8f887b'); continue;
+    }
+    W.wall(len / 2, FH + 0.1, h, len, 0, wall); W.pane(PANE.stone, len / 2, 0.02, FH + 0.12, len, 0, slab ? '#97948c' : old < 0.34 ? '#7f776a' : s.base);
+    if (floors > 1) { for (let i = 0, m = worn ? 4 : 2; i < m; i++) berlinStreak(k, P, len * (i + 0.2 + R() * 0.6) / m, h - 0.1, 0.3 + R() * 0.5, 0.5 + R() * 1.3, dirt); if (worn && !slab && R() < 0.6) berlinBare(k, P, len * (0.2 + R() * 0.6), FH + 0.5 + R() * (h - FH - 1.2), 0.7 + R() * 0.8, 0.5 + R() * 0.6, R); }
+    /* graffiti: low on the wall, as high as an arm reaches */
+    const tags = Math.round(len / 1.9 * (0.5 + R() * 0.8)); for (let i = 0; i < tags; i++) { const w = 0.6 + R() * 0.7, t = len * (i + 0.5) / tags + (R() - 0.5) * 0.4; if (t > w / 2 && t < len - w / 2) berlinTag(k, P, t, 0.3 + R() * 0.12, w, 0.32 + R() * 0.1, R, 0.085); }
     if (main && s.shop && len > 2.3) {
       const m = Math.max(1, Math.round((len - 1) / 2)), sw = (len - 1.02) / m, left = R() < 0.5; W.window(left ? 0.55 : len - 0.55, 0.04, 1.44, 0.78, pick(BERLIN_DOORS), PANE.door, 0.05);
-      for (let i = 0; i < m; i++) { const t = (left ? 0.98 : 0.08) + (i + 0.5) * sw; k.lit(R() < 0.75 ? dusk(0.02, 0.4) : dusk(), () => W.pane(PANE.shop, t, 0.05, 1.64, sw - 0.14, 0.06, pub)); if (R() < 0.6) W.awning(t, 1.5, sw - 0.14, 0.72, s.cloth); }
+      for (let i = 0; i < m; i++) { const t = (left ? 0.98 : 0.08) + (i + 0.5) * sw; if (R() < 0.3) { W.pane(PANE.boards, t, 0.05, 1.5, sw - 0.14, 0.06, '#8b8d8e'); berlinTag(k, P, t, 0.85, (sw - 0.14) * 0.86, 0.75, R, 0.075); continue; } k.lit(R() < 0.75 ? dusk(0.02, 0.4) : dusk(), () => W.pane(PANE.shop, t, 0.05, 1.64, sw - 0.14, 0.06, pub)); if (R() < 0.32) W.awning(t, 1.5, sw - 0.14, 0.72, s.cloth); }
     } else { const m = Math.max(1, Math.round(len / 1.35)), door = main ? Math.floor(m / 2) : -1; for (let i = 0; i < m; i++) { const t = (i + 0.5) / m * len; if (i === door) { W.window(t, 0.04, 1.5, 0.96, pick(BERLIN_DOORS), PANE.door, 0.05); W.ledge(t, 1.52, 1.16, 0.2, 0.09, trim); } else if (main || R() > 0.25) W.window(t, 0.52, 1.4, 0.64, trim); } }
     if (floors > 1) W.ledge(len / 2, FH + 0.12, len + 0.02, slab ? 0.05 : 0.12, 0.12, trim);
     const bays = Math.max(1, Math.round(len / (main ? 1.2 : 1.5))), bal = main && s.balcony && floors > 1 ? Math.floor(R() * bays) : -1;
     for (let l = 1; l < floors; l++) {
-      const y = 0.4 + l * FH; if (slab) { W.ledge(len / 2, y - 0.3, len, 0.03, 0.07, '#aeaba3'); if (main) W.pane(PANE.plain, len / 2, y - 0.12, y + 0.2, len - 0.2, 0.03, l % 2 ? loud : '#eceae4'); }
+      const y = 0.4 + l * FH; if (slab) { W.ledge(len / 2, y - 0.3, len, 0.03, 0.07, '#85827b'); if (main) W.pane(PANE.plain, len / 2, y - 0.12, y + 0.2, len - 0.2, 0.03, l % 2 ? loud : '#c3c0b7'); }
       for (let i = 0; i < bays; i++) {
         const t = (i + 0.5) / bays * len; if (!main && R() < 0.2) continue;
-        if (i === bal || slab && main && i % 2 && bays > 2) { W.window(t, y - 0.1, y + 1, 0.9, trim, PANE.window, 0.05); W.balcony(t, y - 0.12, Math.min(1.5, len / bays + 0.1), 0.52, 0.46, slab ? loud : wall, trim, slab ? PANE.plain : PANE.rail); if (R() < 0.5) W.flowers(t, y + 0.08, 0.9, 0.5, flower); continue; }
+        if (i === bal || slab && main && i % 2 && bays > 2) { W.window(t, y - 0.1, y + 1, 0.9, trim, PANE.window, 0.05); W.balcony(t, y - 0.12, Math.min(1.5, len / bays + 0.1), 0.52, 0.46, slab ? loud : wall, trim, slab ? PANE.plain : PANE.rail); if (R() < 0.16) W.flowers(t, y + 0.08, 0.9, 0.5, flower); else if (R() < 0.6) { const [x, , z] = P(t + 0.3, 0, 0.6); k.cyl(x, y + 0.5, z, 0.2, 0.2, 0.05, 8, '#d6d4cd', { rx: 1.1 }); } continue; }
         W.window(t, y, y + (slab ? 0.84 : 1.02), slab ? 0.92 : 0.66, trim, PANE.window, 0.05); if (main && !slab) W.ledge(t, y + 1.06, 0.86, 0.12, 0.08, trim);
       }
+    }
+    if (main && floors > 2 && !slab && len > 2.6 && R() < 0.12) {      /* being done up: nets and boards on a scaffold that begins above people's heads */
+      const top = h - 0.3, n = Math.max(2, Math.round(len / 1.3)); for (let i = 0; i < n; i++) if (R() < 0.8) W.pane(PANE.plain, (i + 0.5) / n * len, FH + 0.5, top - R() * 0.8, len / n - 0.05, 0.62, i % 3 ? '#8fae9a' : '#b9c3c4');
+      for (let y = FH + 0.3; y < top; y += FH) W.ledge(len / 2, y, len, 0.66, 0.07, '#a8835a'); for (let i = 0; i <= n; i++) W.ledge(Math.min(len - 0.04, Math.max(0.04, i / n * len)), FH + 0.3, 0.06, 0.7, top - FH, '#8f959b');
     }
     W.ledge(len / 2, h - 0.14, len + (slab ? 0.04 : 0.3), slab ? 0.06 : 0.18, 0.18, trim);
   }
   if (slab || s.flat) {
-    k.raw(upright([P(0, 0, h), P(1, 0, h), P(1, 1, h)]).flat().concat(upright([P(0, 0, h), P(1, 1, h), P(0, 1, h)]).flat()), '#b3aca0');
+    k.raw(upright([P(0, 0, h), P(1, 0, h), P(1, 1, h)]).flat().concat(upright([P(0, 0, h), P(1, 1, h), P(0, 1, h)]).flat()), '#77736d');
     for (const n in F) { const W = F[n], [x, , z] = W.at(W.len / 2, 0, -0.08); k.box(x, h - 0.04, z, W.len, 0.36, 0.16, wall, { ry: W.ry }); k.box(x, h + 0.32, z, W.len + 0.04, 0.06, 0.24, trim, { ry: W.ry }); }
     const [x, z] = at(0.4, 0.55), [x1, z1] = at(0.7, 0.4); k.box(x, h, z, 1.1, 0.8, 1, '#c9c5bb', { ry: F.front.ry }); k.box(x, h + 0.8, z, 1.24, 0.08, 1.14, '#8f8b84', { ry: F.front.ry }); k.cyl(x1, h, z1, 0.03, 0.04, 1.5, 4, BLN.iron); k.box(x1, h + 1.25, z1, 0.6, 0.04, 0.04, BLN.iron, { ry: F.front.ry }); return;
   }
-  const rh = Math.min(1.75, d * 0.28), hip = Math.min(0.34, rh * 0.8 / w), roof = pitched(k, at, w, d, h + 0.02, rh, { color: s.roof[0], edge: '#8f4a34', ridge: shadeHex(s.roof[0], 0.86), over: 0.26, ends: [s.start ? 0.24 : 0, s.end ? 0.24 : 0], hip: [s.start ? hip : 0, s.end ? hip : 0], wall });
-  for (const n of ['front', 'back']) { if (!s[n]) continue; const W = F[n], m = Math.max(1, Math.round(W.len / 2.3)); for (let i = 0; i < m; i++) dormer(k, W, (i + 0.5) / m * W.len, h + 0.32, 0.6, 0.62, -0.32, -1.25, { wall: trim, roof: shadeHex(s.roof[0], 0.9) }); }
+  const rh = Math.min(1.75, d * 0.28), hip = Math.min(0.34, rh * 0.8 / w), roof = pitched(k, at, w, d, h + 0.02, rh, { color: s.roof[0], edge: '#5f4038', ridge: shadeHex(s.roof[0], 0.86), over: 0.26, ends: [s.start ? 0.24 : 0, s.end ? 0.24 : 0], hip: [s.start ? hip : 0, s.end ? hip : 0], wall });
+  for (const n of ['front', 'back']) { if (!s[n]) continue; const W = F[n], m = Math.max(1, Math.round(W.len / 2.3)); for (let i = 0; i < m; i++) dormer(k, W, (i + 0.5) / m * W.len, h + 0.32, 0.6, 0.62, -0.32, -1.25, { wall: worn ? '#a59b89' : trim, roof: shadeHex(s.roof[0], 0.9) }); }
   const u = R() < 0.5 ? 0.2 : 0.8, [x, z] = at(u, 0.6); smoke(k, x, roof.top(u, 0.6) - 0.2, z, 0.42, 0.95, BLN.brick, '#8f8b84', F.front.ry);
 }
 const BERLIN_BLOCKS = {
-  walls: BERLIN_WALLS, base: ['#c9b892', '#b9ab92', '#d2c4a6', '#a89a86'], roofs: [['#b85a3e', '#a65038'], ['#c0674a', '#ae5a40'], ['#9f5140', '#8f4738'], ['#7d7f88', '#6f717b']], shutters: ['#e4d8c0'], trim: '#fbf5e6', cloth: [BLN.red, '#2f6f8a', '#3f7a4a', '#e0a02e'], mansard: true, floors: [3, 3, 4], court: '#d8cdb8', flat: 0,
+  walls: BERLIN_WALLS, base: ['#a39880', '#948a79', '#ada28a', '#857d70'], roofs: [['#8e5344', '#7d483b'], ['#9a6350', '#875444'], ['#74493f', '#653f37'], ['#66676c', '#57585e'], ['#5b524d', '#4d4541']], shutters: ['#e4d8c0'], trim: '#d9d1be', cloth: ['#a83a34', '#3f6272', '#4a6650', '#b08a3a', '#6f6a66'], mansard: true, floors: [3, 3, 4], court: '#a39c8f', flat: 0.1,
   build: (...a) => berlinHouse(...a),
   /* a square: the green pump of the street corners, a bear, limes */
   square(k, n) {
-    k.box(0, 0.02, 0, 8, 0.1, 7.5, '#d8cdb8'); k.box(0, 0.1, 0, 6.6, 0.04, 6.1, '#e6dcc8'); k.cyl(0, 0.12, 0, 1.3, 1.4, 0.28, 10, BLN.greyL); berlinBear(k, 0, 0.4, 0, 1, 0, BLN_PAINT[n % 8], n % 2 ? '#fff6e4' : BLN_PAINT[(n + 3) % 8]);
+    k.box(0, 0.02, 0, 8, 0.1, 7.5, '#a39c8f'); k.box(0, 0.1, 0, 6.6, 0.04, 6.1, '#b5ac9b'); k.cyl(0, 0.12, 0, 1.3, 1.4, 0.28, 10, BLN.greyL); berlinBear(k, 0, 0.4, 0, 1, 0, BLN_PAINT[n % 8], n % 2 ? '#fff6e4' : BLN_PAINT[(n + 3) % 8]);
     for (const [x, z] of [[-3, -2.7], [3, -2.7], [-3, 2.7], [3, 2.7]]) k.tree(x, z, 0.85, 0.1); for (const e of [-1, 1]) k.bench(e * 2.9, 0, -e * Math.PI / 2, 0.12);
     k.at(1.7, 0.12, 2.6, 0, () => { k.cyl(0, 0, 0, 0.14, 0.18, 1.3, 7, '#2f6a50'); k.cyl(0, 1.3, 0, 0.05, 0.2, 0.3, 7, '#2f6a50'); k.beam([0, 1.1, 0], [0.5, 0.6, 0], 0.06, '#2f6a50'); k.box(0, 0.75, 0.24, 0.08, 0.08, 0.36, '#2f6a50'); });
   },
   /* courtyards: a sandpit, a chestnut, bicycles or raised beds */
   yard(k, t, R) {
-    k.cyl(0, 0.02, 0, 1.9, 2, 0.07, 9, '#d8cdb8');
+    k.cyl(0, 0.02, 0, 1.9, 2, 0.07, 9, '#a39c8f');
     if (t === 0) { k.box(0, 0.05, 0, 2, 0.24, 1.7, BLN.wood); k.box(0, 0.1, 0, 1.76, 0.24, 1.46, '#efd9a2'); k.cyl(0.4, 0.34, 0.2, 0.05, 0.22, 0.26, 7, '#e6c988'); k.box(-0.4, 0.34, -0.2, 0.22, 0.18, 0.22, BLN_PAINT[Math.floor(R() * 8)]); }
     else if (t === 1) { k.tree(0, 0, 0.95); k.bench(1.1, 0.9, 0.6, 0.08); }
     else if (t === 2) { for (const x of [-0.7, 0.7]) { k.box(x, 0.08, 0, 1, 0.42, 1.8, '#a8794c'); k.box(x, 0.44, 0, 0.84, 0.08, 1.64, '#7a5a3e'); for (let i = 0; i < 4; i++) k.ball(x, 0.6, -0.6 + i * 0.4, 0.2, i % 2 ? '#7fb54a' : flowerOf(R), { detail: 0 }); } }
@@ -380,7 +451,7 @@ const BERLIN_CAR_PARK = {
       if (tall) for (const t of front ? [0.2, 0.5, 0.8] : [0.28, 0.72]) V.window(l * t, 2.65, 3.7, 0.72, trim, PANE.window, 0.04);
     }
     F.front.window(w / 2, 0.02, 1.8, 1.25, this.ticket, PANE.door, 0.09); k.arch(0, 0, d / 2 + 0.05, 1.6, 2.02, 0.24, 1.18, 1.78, trim);
-    pitched(k, boxPlan(w, d), w, d, h + 0.02, 1.15, { color: '#b85a3e', edge: '#8f4a34', ridge: '#9f4c34', over: 0.26, ends: [0.26, 0.26], hip: [0.2, 0.2], wall }); if (s >= 5) smoke(k, w * 0.24, h + 0.5, -0.4, 0.4, 0.9, BLN.brick, '#8f8b84');
+    pitched(k, boxPlan(w, d), w, d, h + 0.02, 1.15, { color: '#b85a3e', edge: '#5f4038', ridge: '#9f4c34', over: 0.26, ends: [0.26, 0.26], hip: [0.2, 0.2], wall }); if (s >= 5) smoke(k, w * 0.24, h + 0.5, -0.4, 0.4, 0.9, BLN.brick, '#8f8b84');
   },
   first(k, x, z) { k.poplar(x, z, 0.55, 0.1); },
   garden(k, s) {
@@ -392,10 +463,10 @@ const BERLIN_CAR_PARK = {
 
 const BERLIN_THEME = {
   carPark: BERLIN_CAR_PARK,
-  calm: { trim: '#efe8da', square: '#bdb3a2' }, spots: BERLIN_SPOTS, water: ['#4a8788', '#559393', '#639f9d', '#a5cdc8', '#e4f1ee'],
-  grass: '#8fc452', blobs: ['#a0d160', '#7fb546'], pave: '#dcd3c2', stones: ['#e9e2d4', '#c9bfac', '#e1d8c8'], walk: '#eae3d6', slabs: ['#d8cfbf', '#f4efe5'], kerb: '#afa797', tar: '#85878e', setts: ['#7c7e86', '#90929a'], bank: '#c2b8a4', wall: '#e8dfcd', flowers: [C.red, '#ffffff', BLN.yellow, C.pink],
+  calm: { trim: '#c9c1b0', square: '#a59d8f' }, spots: BERLIN_SPOTS, water: ['#3f6f6a', '#4c7a74', '#5f8f86', '#9dbab2', '#dde8e2'],
+  grass: '#8a9f55', blobs: ['#97a85c', '#7c9149'], pave: '#aca596', stones: ['#b8b1a2', '#9a9384', '#afa798'], walk: '#b9b2a3', slabs: ['#a8a192', '#bdb6a8'], kerb: '#8f8a7e', tar: '#6f7175', setts: ['#67696d', '#7a7c80'], bank: '#a59d8c', wall: '#bfb6a4', flowers: [C.red, '#ffffff', BLN.yellow, C.pink],
   blocks: BERLIN_BLOCKS, floors: (R, town) => town && R() < 0.6 ? 3 : 2, houseMax: 96,
-  house(k, R, w, d, fl) { berlinHouse(k, boxPlan(w, d), w, d, fl * 1.55 + 0.3, { fl, front: true, back: true, start: true, end: true, wall: shadeOf(k, BERLIN_WALLS), base: '#c9b892', roof: BERLIN_BLOCKS.roofs[0], cloth: BLN.red, trim: '#fbf5e6', shop: false, balcony: true }); },
+  house(k, R, w, d, fl) { berlinHouse(k, boxPlan(w, d), w, d, fl * 1.55 + 0.3, { fl, front: true, back: true, start: true, end: true, wall: shadeOf(k, BERLIN_WALLS), base: '#a39880', roof: shadeOf(k, BERLIN_BLOCKS.roofs), cloth: '#a83a34', trim: '#d9d1be', shop: false, balcony: true }); },
   gate: (k) => gateArch(k, { wall: BLN.brick, trim: BLN.sandL, tower: BLN.brickD, flag: BLN.red, stripe: '#ffffff', roof: (q, x) => { q.cyl(x, 5.7, 0, 0, 1.6, 2.6, 8, BLN.copper); } }),
   /* lamps; on the last one the two brick towers of the Oberbaum bridge */
   bridge(k, n, len) {

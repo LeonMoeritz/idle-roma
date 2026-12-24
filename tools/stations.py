@@ -379,7 +379,7 @@ def crew(city):
         s.k.beam((a + 0.28, 0.84, 0.24), (a + 0.32, 1.15, 0.5), 0.05, 0.05, WOOD); s.box(a + 0.32, 0.52, 0.14, 0.1, 1.1, 1.24, GREY); s.k.beam((b + 0.28, 0.84, 0.24), (b + 0.28, 1.05, 0.55), 0.04, 0.04, WOOD); s.box(b + 0.28, 0.6, 0.12, 0.06, 1.02, 1.12, rgb('#e8c98a')); s.post(0, 0.3, 0.14, 0.0, 0.26, rgb('#d8452f'), 0.17, 8)
     return s
 
-PLOT = {'rome': 3, 'paris': 1, 'cairo': 2, 'kyoto': 2, 'gastein': 0, 'berlin': 1}     # those that face the camera, near a sight that opens early
+PLOT = {'rome': 3, 'paris': 1, 'cairo': 2, 'kyoto': 2, 'gastein': 0, 'berlin': 2}     # those that face the camera, near a sight that opens early
 STATION = {'rome': (rome, '#e6d2aa'), 'paris': (paris, '#d8d0be'), 'cairo': (cairo, '#ead2a4'), 'kyoto': (kyoto, '#d9d6cc'), 'gastein': (gastein, '#c9c4b8'), 'berlin': (berlin, '#cdc6b8')}
 CAR = {'rome': ape, 'paris': bicycles, 'cairo': ambulance, 'kyoto': fire_engine, 'gastein': offroader, 'berlin': sweeper}
 if __name__ == '__main__':

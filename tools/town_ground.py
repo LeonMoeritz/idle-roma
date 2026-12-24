@@ -34,9 +34,10 @@ STYLE = {
                  river=dict(stone='#d8bd92', cap='#f0ddb6', moss='#7b7a55'), foot='#bd9c74'),
 }
 # the shader lays cobbles where a face has exactly the colour of `tar` or `pave` (cobbles() in shaders/lowpoly.gdshaderinc): there every face keeps its shade
-STYLE['berlin'] = dict(tar='#7b7d82', under='#928c82', kerb='#dedacd', pave='#c6bfb0', base='#d0c4ad', square='#d3c7ae', trim='#ebe5d6', lawn='#7fb44c', path='#e0d2aa',
-                       river=dict(stone='#c4bba6', cap='#e6dfcd', moss='#70775c'), foot='#aca394')
+STYLE['berlin'] = dict(tar='#6f7174', under='#79746a', kerb='#b3aea2', pave='#a7a194', base='#9f9786', square='#b3aa99', trim='#c4bdae', lawn='#879d50', path='#b9ab87',
+                       river=dict(stone='#a39b8a', cap='#bfb7a6', moss='#5f6a4e'), foot='#8b8478', worn=True)      # worn: patched streets, stains, litter and weeds, see wear()
 STYLE['gastein'] = dict(tar='#918b82', under='#8a8576', kerb='#a39c8e', pave='#d6cfbd', base='#cfc6b2', square='#c2b8a8', trim='#b7b0a0', lawn='#7fbb50', path='#cdbf9c', foot='#b0a695', stone='#b9b5aa', cobbled=True)
+dim = lambda c, f: tuple(min(1, v * float(f)) for v in c)
 rgb = lambda h: tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
 def areas(g): return [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > 1e-3]
 def closed(g, r): return g.buffer(r, quad_segs=6).buffer(-r, quad_segs=6)
@@ -219,6 +220,46 @@ def promenade(raw, to):
         if 0.05 < l < 7: ahead = mid - m_[0]; ahead = ahead / np.hypot(*ahead); bend = mid + ahead * min(1.2, l * 0.5); out.append(LineString([mid - ahead * 0.4, mid, *[(1 - u) ** 2 * mid + 2 * u * (1 - u) * bend + u * u * (near + d / l * 0.6) for u in np.linspace(0.15, 1, 7)]]).buffer(math.dist(a, b) / 2, cap_style='flat'))
     return closed(unary_union(out), 0.6)
 
+def wear(g, tar, paving, foot, lines, decks, busy, C):
+    """A town where nobody tidies up for the picture: patches and cracks in the asphalt, manholes, pavement that was dug up and closed with tar, stains, litter, weeds along the walls"""
+    R = np.random.default_rng(1989); road = tar.buffer(-0.2).difference(decks.buffer(0.3)); taken = []
+    quad = lambda x, z, d, a, b: Polygon([(x + d[0] * u - d[1] * v, z + d[1] * u + d[0] * v) for u, v in ((-a, -b), (a * R.uniform(.85, 1), -b), (a, b * R.uniform(.8, 1)), (-a * R.uniform(.9, 1), b))])
+    for e, l in lines:
+        s = R.uniform(1, 5)
+        while s < l.length - 1:
+            q, n = l.interpolate(s), l.interpolate(min(l.length, s + .5)); d = np.array([n.x - q.x, n.y - q.y]); k = np.hypot(*d); s += R.uniform(3.0, 8.5)
+            if k < 1e-6: continue
+            d /= k; o = R.uniform(-1.3, 1.3); x, z = q.x - d[1] * o, q.y + d[0] * o; what = R.random()
+            if what < .55: p, c, y = quad(x, z, d, R.uniform(.5, 2.1), R.uniform(.3, .8)), dim(C['tar'], R.choice([.78, .84, .9, 1.12])), .131
+            elif what < .68: p, c, y = Point(x, z).buffer(.27, quad_segs=3), dim(C['tar'], .62), .131
+            else:
+                P = [(x, z)]; w = d if R.random() < .6 else np.array([-d[1], d[0]])
+                for _ in range(int(R.integers(3, 8))): w = w + R.normal(0, .35, 2); w = w / np.hypot(*w); P.append((P[-1][0] + w[0] * R.uniform(.25, .6), P[-1][1] + w[1] * R.uniform(.25, .6)))
+                p, c, y = LineString(P).buffer(.028, quad_segs=1), dim(C['tar'], .66), .131
+            p = p.intersection(road)
+            if p.is_empty or not p.is_valid or any(p.intersects(o_) for o_ in taken[-60:]): continue
+            taken.append(p.buffer(.06)); g.fill(p, y, c)
+    ground = paving.difference(foot.buffer(.05)).buffer(-.12); b = ground.bounds; shapely.prepare(ground); mine = []; n = 0
+    for i in range(26000):
+        x, z = R.uniform(b[0], b[2]), R.uniform(b[1], b[3])
+        if not shapely.contains_xy(ground, x, z): continue
+        n += 1; a = R.uniform(0, 6.28); d = (math.cos(a), math.sin(a)); what = R.random()
+        if what < .05: p, c = quad(x, z, d, R.uniform(.4, 1.3), R.uniform(.3, .7)), dim(C['tar'], R.choice([.95, 1.08]))                 # closed with tar
+        elif what < .22: p, c = Polygon([(x + math.cos(t) * r_, z + math.sin(t) * r_) for t, r_ in ((j * .785, R.uniform(.12, .55)) for j in range(8))]), dim(C['pave'], R.choice([.84, .9, .93]))
+        elif what < .62: p, c = quad(x, z, d, R.uniform(.05, .11), R.uniform(.04, .08)), rgb(str(R.choice(['#d8d3c6', '#c9b48c', '#8a5a44', '#5d6f7a', '#b5463c', '#e2ddd0'])))           # paper, a lid, a pizza box
+        else: p, c = quad(x, z, d, R.uniform(.03, .07), R.uniform(.03, .05)), dim(C['pave'], .68)
+        if not ground.contains(p) or any(p.intersects(o_) for o_ in mine[-400:]): continue
+        mine.append(p); g.fill(p, WALK_Y + .007, c)
+    green = [rgb(v) for v in ('#7d8a42', '#6b7a38', '#98944c')]; tufts = 0
+    for q in areas(foot):
+        for ring in (q.exterior, *q.interiors):
+            for s in np.arange(R.uniform(0, 2), ring.length, .8):
+                p = ring.interpolate(s + R.uniform(-.3, .3))
+                if R.random() < .55 or not shapely.contains_xy(ground, p.x, p.y) and R.random() < .5 or busy.contains(p): continue
+                c = green[int(R.integers(3))]; tufts += 1
+                for j in range(4): a = R.uniform(0, 6.28); u, w = math.cos(a), math.sin(a); r_, h = R.uniform(.05, .13), R.uniform(.09, .16); T_ = [(p.x - w * .035, WALK_Y + .01, p.y + u * .035), (p.x + w * .035, WALK_Y + .01, p.y - u * .035), (p.x + u * r_, WALK_Y + h, p.y + w * r_)]; [g.v.append((*v, *c, 0.0, 0.0, 0.0)) for v in T_]
+    print(len(taken), 'patches and cracks in the streets,', len(mine), 'things on the pavement,', tufts, 'tufts of weeds')
+
 def main(city):
     raw = f'{ROOT}/tools/raw/{city}/'; T = json.load(open(raw + 'town.json')); S = STYLE[city]; hills = Hills(city) if T.get('hills') else None; hills and hills.save(); g = Ground(hills); even = S.get('cobbled'); C = {k: rgb(v) for k, v in S.items() if isinstance(v, str)}
     m, rv = T['map'], T['river']; channel = rv.get('y', -0.85) < -1; p = m.get('p', 2.8); river_x = lambda z: rv['x'] + rv['amp'] * math.sin(rv['freq'] * (z + rv['phase']))
@@ -364,7 +405,9 @@ def main(city):
     else: g.facets(paving, WALK_Y, C['pave'], 1.7, 0.07)
     g.facets(court, BASE_Y, C['base'], 1.5, 0.09)
     foot = houses.buffer(0.34, join_style='mitre').difference(houses.buffer(-0.1)).difference(tar.buffer(KERB)).intersection(land)      # every house stands in a band of stone
-    g.fill(foot, WALK_Y + 0.016, C['foot'], FACETS); g.lay()
+    g.fill(foot, WALK_Y + 0.016, C['foot'], FACETS)
+    if S.get('worn'): wear(g, tar, paving, foot, lines, decks, tar.buffer(0.2), C)
+    g.lay()
     print(clear(g, [raw + f for f in sorted(os.listdir(raw)) if f.startswith('static') and f.endswith('.bin') and f != own]), 'level faces lifted off the ground')
     way_ = shapely.multilinestrings([l for _, l in lines]); n = sum(hills.settle(raw + f[:-4], way_) for f in sorted(os.listdir(raw)) if f.startswith('static') and f.endswith('.bin')) if hills else 0; print(n, 'houses stand on slopes')
     # the banks of the river are kept

@@ -416,7 +416,16 @@
     "%d sights so far": "%d Attraktionen gesehen",
     "Lasts until the game is closed.": "Gilt, bis das Spiel geschlossen wird.",
     "Tourists/min": "Touristen/Min.",
-    "The city is built anew.": "Die Stadt wird neu aufgebaut."
+    "The city is built anew.": "Die Stadt wird neu aufgebaut.",
+    "The Berlin bear": "Der Berliner Bär",
+    "Night owls": "Nachteulen",
+    "Guests are happier from 20:00 to 4:00 and grumpy from 6:00 to 10:00.": "Gäste sind von 20:00 bis 4:00 glücklicher und von 6:00 bis 10:00 mürrisch.",
+    "Street sweepers": "Straßenreinigung",
+    "Sweep up after long nights.": "Kehrt nach langen Nächten auf.",
+    "Mornings are %d%% less grumpy.": "Der Morgen ist %d%% weniger mürrisch.",
+    "Confetti everywhere at %s.": "Überall Konfetti: %s.",
+    "Sweep it up": "Aufkehren",
+    "Let the party go on": "Weiterfeiern lassen"
   },
   "world": {
     "queue": [
@@ -1042,6 +1051,126 @@
         "Raise the Great Pyramids to level 50": "Bringe die Großen Pyramiden auf Stufe 50",
         "Make 3 attractions Golden": "Mache 3 Attraktionen golden",
         "Raise the Great Pyramids to level 100": "Bringe die Großen Pyramiden auf Stufe 100"
+      }
+    },
+    "berlin": {
+      "transit": {
+        "parking": {
+          "name": "Tiefgarage",
+          "text": "Gäste stellen ihr Auto unter der Stadt ab."
+        },
+        "termini": {
+          "name": "Berlin Hauptbahnhof",
+          "text": "Züge kreuzen sich auf zwei Ebenen und bringen Gäste aus Hamburg, München und Warschau."
+        },
+        "airport": {
+          "name": "Flughafen Berlin Brandenburg",
+          "text": "Spät eröffnet. Die Flugzeuge sind pünktlich."
+        }
+      },
+      "name": "Berlin",
+      "country": "Deutschland",
+      "tagline": "Der Bass wird aufgedreht",
+      "text": "Eine bemalte Mauer, ein Tor und eine silberne Kugel am Himmel.",
+      "stages": [
+        "Abgenutzt",
+        "Geflickt",
+        "Restauriert",
+        "Prachtvoll",
+        "Legendär"
+      ],
+      "vip": {
+        "name": "der Kaiser",
+        "cap": "Der Kaiser"
+      },
+      "guides": [
+        "Hier entlang, bitte!",
+        "Achtung, Radweg!",
+        "Folgt der Fahne!",
+        "Danach gibt es Currywurst.",
+        "Noch Fragen?",
+        "Nicht klettern!",
+        "Alles klar?"
+      ],
+      "tourists": [
+        "Wunderbar!",
+        "Wow!",
+        "Selfie-Zeit!",
+        "Meine Füße...",
+        "So viel Himmel!",
+        "Danach eine Brezel?",
+        "Ist das die Mauer?",
+        "Foto, bitte?"
+      ],
+      "sites": {
+        "gallery": {
+          "name": "East Side Gallery",
+          "fact": "Früher hielt sie Leute fern. Heute stehen alle dafür an."
+        },
+        "tor": {
+          "name": "Brandenburger Tor",
+          "fact": "Napoleon nahm einmal die Pferde mit. Berlin holte sie zurück."
+        },
+        "reichstag": {
+          "name": "Reichstag",
+          "fact": "Oben in der Kuppel läuft man über den Köpfen der Politiker."
+        },
+        "berlinerdom": {
+          "name": "Berliner Dom",
+          "fact": "Die Orgel hat über siebentausend Pfeifen. Alle sind laut."
+        },
+        "fernsehturm": {
+          "name": "Fernsehturm",
+          "fact": "Scheint die Sonne, leuchtet auf der Kugel ein Kreuz."
+        }
+      },
+      "projects": {
+        "gelato": {
+          "name": "Currywurst-Buden",
+          "text": "Wurst, Soße und Curry an jeder Schlange."
+        },
+        "lights": {
+          "name": "Biergärten und Lichterketten",
+          "text": "Lange Tische unter Lichterketten."
+        },
+        "vespa": {
+          "name": "Roller-Verleih",
+          "text": "Roller summen über die breiten Alleen."
+        },
+        "signals": {
+          "name": "Ampeln",
+          "text": "Ampeln regeln jede Kreuzung für Autos und Fußgänger."
+        },
+        "bus": {
+          "name": "Busverkehr",
+          "text": "Busse bringen Gäste zu Haltestellen an jeder Sehenswürdigkeit."
+        },
+        "boats": {
+          "name": "Spreefahrten",
+          "text": "Flache Boote gleiten unter den niedrigen Brücken durch."
+        },
+        "balloon": {
+          "name": "Ballonfahrten",
+          "text": "Ost und West auf einen Blick."
+        }
+      },
+      "goals": {
+        "Raise the East Side Gallery to level 10": "Bringe die East Side Gallery auf Stufe 10",
+        "Open the Brandenburg Gate": "Eröffne das Brandenburger Tor",
+        "Build: Currywurst stands": "Baue: Currywurst-Buden",
+        "Hire a tour guide": "Stelle einen Guide ein",
+        "Raise the East Side Gallery to level 25": "Bringe die East Side Gallery auf Stufe 25",
+        "Open the Reichstag": "Eröffne den Reichstag",
+        "Greet the kaiser": "Begrüße den Kaiser",
+        "Raise the Brandenburg Gate to level 25": "Bringe das Brandenburger Tor auf Stufe 25",
+        "Open Berlin Cathedral": "Eröffne den Berliner Dom",
+        "Finish 4 city projects": "Schließe 4 Stadtprojekte ab",
+        "Open the TV Tower": "Eröffne den Fernsehturm",
+        "Raise the East Side Gallery to level 100": "Bringe die East Side Gallery auf Stufe 100",
+        "Raise the Reichstag to level 50": "Bringe den Reichstag auf Stufe 50",
+        "Raise the TV Tower to level 50": "Bringe den Fernsehturm auf Stufe 50",
+        "Make 3 attractions Legendary": "Mache 3 Attraktionen legendär",
+        "Raise the TV Tower to level 100": "Bringe den Fernsehturm auf Stufe 100"
       }
     }
   }
