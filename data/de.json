@@ -170,6 +170,8 @@
     "Per coin": "Pro Münze",
     "Per tour": "Pro Tour",
     "Tour time": "Tourdauer",
+    "Average visit": "Ø Besuch",
+    "Let in/min": "Einlass/Min.",
     "Per second": "Pro Sekunde",
     "x1": "x1",
     "x10": "x10",
@@ -746,10 +748,6 @@
         "boats": {
           "name": "Rafting",
           "text": "Schlauchboote fahren auf dem Fluss durch den Ort."
-        },
-        "balloon": {
-          "name": "Ballonfahrten",
-          "text": "Schwebe zwischen den verschneiten Gipfeln."
         }
       },
       "goals": {
