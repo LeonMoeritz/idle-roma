@@ -229,7 +229,10 @@ static func build(id: String) -> bool:
 	Game.s.projects[id] = 1; Game.built.emit(id); return true
 
 # ---- parking garage, station and airport ----
-const TRANSIT_MAX := 6              # open, then five stars
+const HUB_MAX := 5                  # opening the station, the airport or the bus service gives the first star, like the hotel
+const OPEN_MAX := 6                 # the car park and the waterfall are there from the start: open, then five stars
+## What the stars after the first cost, by kind. Opening costs the first of the "costs" in the data.
+const HUB_STAR_COSTS := {"train": [300000.0, 20000000.0, 1500000000.0, 150000000000.0], "plane": [20000000.0, 1500000000.0, 120000000000.0, 10000000000000.0]}
 const PARKING_STAR_COSTS := [1500.0, 25000.0, 600000.0, 20000000.0, 900000000.0]   # parking starts open at level 1
 
 static func transit_list() -> Array:
@@ -243,25 +246,40 @@ static func transit_info(id: String) -> Dictionary:
 		if t.id == id: return t
 	return {}
 
-## 0 = not built, 1 = open without a star, 6 = five stars.
+## Station and airport: 0 = not built, then their stars, 1 to 5. Car park and waterfall: 1 = open without a star, 6 = five stars.
 static func transit_level(id: String) -> int: return int(Game.s.transit.get(id, 0))
+
+static func starts_open(id: String) -> bool: return id in ["parking", "falls"]
+
+static func transit_max(id: String) -> int: return OPEN_MAX if starts_open(id) else HUB_MAX
+
+static func transit_stars(id: String) -> int: return maxi(0, transit_level(id) - 1) if starts_open(id) else transit_level(id)
+
+## Which of the models it has: 0 = the empty site, 1 = without a star (never seen of station and airport), 6 = five stars.
+static func transit_look(id: String) -> int:
+	var l := transit_level(id)
+	return l if l == 0 or starts_open(id) else l + 1
+
+static func can_improve_transit(id: String) -> bool: return transit_level(id) < transit_max(id) and Game.coins >= transit_cost(id)
 
 static func transit_cost(id: String) -> float:
 	var l := transit_level(id)
 	if id == "parking":
 		return 0.0 if l < 1 else PARKING_STAR_COSTS[clampi(l - 1, 0, PARKING_STAR_COSTS.size() - 1)]
-	return transit_info(id).costs[mini(l, TRANSIT_MAX - 1)]
+	var t := transit_info(id)
+	if l < 1 or not HUB_STAR_COSTS.has(t.kind): return t.costs[mini(l, OPEN_MAX - 1)]
+	return HUB_STAR_COSTS[t.kind][mini(l, HUB_MAX - 1) - 1]
 
 static func build_transit(id: String) -> bool:
-	if transit_level(id) >= TRANSIT_MAX or not spend(transit_cost(id)): return false
+	if transit_level(id) >= transit_max(id) or not spend(transit_cost(id)): return false
 	Game.s.transit[id] = transit_level(id) + 1
 	Game.transit_built.emit(id)
 	return true
 
 # ---- the bus service ----
-## A project in the data and in the save, where its number is the level: 1 = open, 6 = five stars. In the game it stands with the transport.
-const BUS_STAR_COSTS := [40000.0, 1000000.0, 40000000.0, 2000000000.0, 100000000000.0]
-const BUS_SEATS := [6, 9, 12, 16, 20, 24]      # in each bus, per level (more would not get through the doors within Buses.HOLD)
+## A project in the data and in the save, where its number is that of its stars, 1 to 5. In the game it stands with the transport.
+const BUS_STAR_COSTS := [300000.0, 20000000.0, 1200000000.0, 100000000000.0]      # after the first
+const BUS_SEATS := [9, 12, 16, 20, 24]      # in each bus, per star (more would not get through the doors within Buses.HOLD)
 
 static func bus_level() -> int: return int(Game.s.projects.get("bus", 0))
 
@@ -271,10 +289,10 @@ static func bus_cost() -> float:
 	var l := bus_level()
 	return project("bus").cost if l < 1 else BUS_STAR_COSTS[mini(l, BUS_STAR_COSTS.size()) - 1]
 
-static func can_improve_bus() -> bool: return bus_level() < TRANSIT_MAX and Game.coins >= bus_cost()
+static func can_improve_bus() -> bool: return bus_level() < HUB_MAX and Game.coins >= bus_cost()
 
 static func improve_bus() -> bool:
-	if bus_level() >= TRANSIT_MAX or not spend(bus_cost()): return false
+	if bus_level() >= HUB_MAX or not spend(bus_cost()): return false
 	Game.s.projects["bus"] = bus_level() + 1
 	Game.built.emit("bus")
 	return true

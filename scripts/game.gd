@@ -116,7 +116,7 @@ func city_part(c: String) -> float: return float(page.state(c)) if page else -1.
 
 # ---- saving ----
 func fresh_world() -> Dictionary: return {"v": 2, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "de" if OS.get_locale_language() == "de" else "en", "tutorial": 0, "manager": 0, "cities": {}}
-func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "stats": {}, "mood": Happiness.START, "hearts": 0, "hotel": 0, "service": 0, "helped": 0, "policies": {}, "active": [], "desks": {}, "fast": {}, "quests": {}, "vips": 0, "decor": {}, "pots": {}, "last": now()}
+func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "hub_stars": true, "stats": {}, "mood": Happiness.START, "hearts": 0, "hotel": 0, "service": 0, "helped": 0, "policies": {}, "active": [], "desks": {}, "fast": {}, "quests": {}, "vips": 0, "decor": {}, "pots": {}, "last": now()}
 
 func _load() -> void:
 	w = fresh_world()
@@ -146,6 +146,13 @@ func _free_falls() -> void:
 		if s.guides.has("falls"): s.guides[sites[0]] = 1
 		s.guides.erase("falls")
 	if int(s.transit.get("falls", 0)) < 1: s.transit.falls = 1 + (Economy.stars_of(l) if l else 0)
+
+## Station, airport and bus service used to open without a star (1), and five followed (6). Now opening gives the first one:
+## nobody has fewer than before, and who had none has one. Marked with "hub_stars", so it happens once.
+func _first_star(q: Dictionary) -> void:
+	for k in [[q.transit, "termini"], [q.transit, "airport"], [q.projects, "bus"]]:
+		if k[1] == "airport" and not data.get("transit", []).any(func(t): return t.id == "airport"): continue      # paid back in enter()
+		if int(k[0].get(k[1], 0)) > 0: k[0][k[1]] = clampi(int(k[0][k[1]]) - 1, 1, Economy.HUB_MAX)
 
 ## Haus Hirt was a sight with tickets. Now it is the hotel, as grand as it was; what its upgrades have cost is paid back.
 func _from_sight(id: String) -> void:
@@ -192,7 +199,9 @@ func enter(c: String, travelling := false) -> void:
 	sites.assign(meta(c).order)
 	var fresh := fresh_city(c)
 	w.city = c
-	fresh.merge(w.cities.get(c, {}), true)
+	var old: Dictionary = w.cities.get(c, {})
+	fresh.merge(old, true)
+	if not old.is_empty() and not old.has("hub_stars"): _first_star(fresh)
 	w.cities[c] = fresh
 	if full: _fill(fresh)
 	for k in data.traffic.counts: if k != "vespa": data.traffic.counts[k] *= RUSH if full else stress.cars
@@ -224,9 +233,9 @@ func _fill(q: Dictionary) -> void:
 			q.desks[id] = 1
 			if Economy.can_fast(id): q.fast[id] = 1
 	for p in data.city.projects: if p.id != "signals": q.projects[p.id] = 1      # (lights: look=5)
-	q.projects["bus"] = Economy.TRANSIT_MAX
+	q.projects["bus"] = Economy.HUB_MAX
 	q.hotel = Hotel.MAX
-	for t in data.get("transit", []): q.transit[t.id] = Economy.TRANSIT_MAX
+	for t in data.get("transit", []): q.transit[t.id] = Economy.transit_max(t.id)
 	for i in data.city.goals.size(): q.quests[str(i)] = 1
 	for i in Goals.MORE_GOALS.size(): q.quests[str(Goals.EXTRA + i)] = 1
 

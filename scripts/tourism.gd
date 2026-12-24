@@ -26,9 +26,10 @@ const LINE_FASTER := 0.79    # every level of the line takes this much of the ti
 const LINE_MAX := 5
 const TOWN_ROOM := 7         # so many tourists fit into a town without anything ...
 const SIGHT_ROOM := 7        # ... and so many more with each open sight, whatever its stars
-const HUB_ROOM := 12         # room for so many more with each step of the station, the airport, the bus service or the waterfall
+const HUB_ROOM := 12         # room for so many more with each further star of the station, the airport, the bus service or the waterfall
+const HUB_FIRST := 24        # the first star of the station or the airport, which opens it, makes room for more
 const PARKING_ROOM := 6      # and with each star of the car park, which is no public transport
-const BUS_ROOM := 17         # and with the bus service, before its first star
+const BUS_FIRST := 29        # and that of the bus service
 const MOST := 300            # more than that no town holds
 const WANT := 20             # so many would like to be in a town without a star ...
 const WANT_STAR := 11        # ... and so many more with each star of its sights
@@ -248,9 +249,11 @@ func city_cap() -> int:
 	var n := 0
 	for id in Game.sites:
 		if Economy.lv(id): n += 1
-	var hubs := Economy.transit_level("termini") + Economy.transit_level("airport") + maxi(0, Economy.transit_level("falls") - 1)
-	var bus := BUS_ROOM + HUB_ROOM * (Economy.bus_level() - 1) if Economy.bus_level() else 0
-	return roundi(mini(MOST, TOWN_ROOM + SIGHT_ROOM * n + HUB_ROOM * hubs + PARKING_ROOM * (parking_level() - 1) + bus) * Policies.effect("room"))
+	var hubs := hub_room(Economy.transit_level("termini")) + hub_room(Economy.transit_level("airport")) + HUB_ROOM * Economy.transit_stars("falls")
+	return roundi(mini(MOST, TOWN_ROOM + SIGHT_ROOM * n + hubs + PARKING_ROOM * (parking_level() - 1) + hub_room(Economy.bus_level(), BUS_FIRST)) * Policies.effect("room"))
+
+## The room a station, an airport or the bus service makes with so many stars.
+static func hub_room(stars: int, first := HUB_FIRST) -> int: return first + HUB_ROOM * (stars - 1) if stars else 0
 
 ## How many would like to be in town by day: a matter of the stars of its sights.
 func wanted() -> int: return WANT + WANT_STAR * Economy.stars_in(Game.city)
@@ -296,10 +299,10 @@ func rate(mode: String, demand := demand()) -> float:
 			return (0.40 + 0.24 * (parking_level() - 1)) * demand
 		"train":
 			var l := Economy.transit_level("termini")
-			return 0.0 if l < 1 else (0.32 + 0.25 * (l - 1)) * demand
+			return 0.0 if l < 1 else (0.57 + 0.25 * (l - 1)) * demand
 		"plane":
 			var l := Economy.transit_level("airport")
-			return 0.0 if l < 1 else (0.28 + 0.27 * (l - 1)) * demand
+			return 0.0 if l < 1 else (0.55 + 0.27 * (l - 1)) * demand
 	return 0.0
 
 func in_city() -> int: return all.size()

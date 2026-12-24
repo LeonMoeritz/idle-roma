@@ -38,13 +38,13 @@ static func count(q: Dictionary) -> Array:
 		"project": have = 1 if Game.s.projects.has(q.id) else 0
 		"guides": have = Game.s.guides.size()
 		"vips": have = int(Game.s.vips)
-		"stars": have = maxi(0, Economy.transit_level(q.id) - 1)
+		"stars": have = Economy.transit_stars(q.id)
 		"city_stars": have = Economy.stars_in(Game.city)
 		"visits": have = int(Game.s.stats.total_visits)
 		"crowd": have = int(Game.s.stats.peak)
 		"transport":
 			have = Economy.bus_level()
-			for id in Game.s.transit: have += int(Game.s.transit[id]) - (1 if id in ["parking", "falls"] else 0)
+			for id in Game.s.transit: have += Economy.transit_stars(id)
 		"lines": for id in Game.s.lines: have += int(Game.s.lines[id])
 		"line": for id in Game.s.lines: have = maxi(have, int(Game.s.lines[id]))
 		"hearts": have = int(Game.s.get("hearts_ever", 0))
