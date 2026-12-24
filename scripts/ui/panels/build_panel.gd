@@ -95,7 +95,7 @@ func _bus_card() -> Control:
 func _hub_card(t: Dictionary) -> Control:
 	var l := Economy.transit_level(t.id)
 	var full := l >= Economy.TRANSIT_MAX
-	var gain := Tourism.HUB_ROOM
+	var gain := Tourism.PARKING_ROOM if t.kind == "parking" else Tourism.HUB_ROOM
 	var room := Game.t("Room for +%d tourists.")
 	var lines: Array[String] = []      # what it does now, what the next star adds
 	if t.kind == "falls":

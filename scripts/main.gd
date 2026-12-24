@@ -454,6 +454,7 @@ func _collect_jets() -> void:
 		if sites[k].dark: continue
 		jets.append_array(st.jets)
 		flames.append_array(st.flames)
+	jets.append_array(River.sprays())
 
 func _relight() -> void:
 	var looks := {}
@@ -727,6 +728,7 @@ func _process(real: float) -> void:
 		if globe.on: night.update(12)
 		else: night.update()
 		quality.set_night(night.night > 0)
+		if not globe.on: Look.update(Game.hour(), night.night, sun)
 	var growing := false
 	for id in _built_up():
 		var v: Site = sites[id]

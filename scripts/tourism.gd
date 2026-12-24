@@ -10,7 +10,7 @@ class_name Tourism extends RefCounted
 ## sells tickets faster and gives more people room to wait.
 ## Two desks serve the first two in line (Economy.second_desk). A fast lane lets some walk straight in for a higher price.
 ## How they liked it, and what that does to their spending: scripts/game/happiness.gd.
-## The stars of the city and the level of each transport hub set how many come. Tourists pick the next sight by its attraction,
+## The stars of the city set how many would like to come (wanted), its transport how many it has room for (city_cap). Tourists pick the next sight by its attraction,
 ## the way there and the length of the line, and pass by where the line is full.
 ## This script decides and does the sums; people.gd walks them there and reports back with arrived(), in_line(), seen() and
 ## outside(). Without a scene (tests, other cities) the same steps run on timers.
@@ -24,8 +24,14 @@ const TICKET := 2.0          # the pace of the whole game: what a ticket costs c
 const TICKET_TIME := 8.0     # seconds to sell one, without any upgrade
 const LINE_FASTER := 0.79    # every level of the line takes this much of the time before
 const LINE_MAX := 5
-const BUS_ROOM := 14         # and for so many with the bus service, before its first star
-const HUB_ROOM := 6          # room for so many more in town with each step of the station, the airport or the car park
+const TOWN_ROOM := 7         # so many tourists fit into a town without anything ...
+const SIGHT_ROOM := 7        # ... and so many more with each open sight, whatever its stars
+const HUB_ROOM := 12         # room for so many more with each step of the station, the airport, the bus service or the waterfall
+const PARKING_ROOM := 6      # and with each star of the car park, which is no public transport
+const BUS_ROOM := 17         # and with the bus service, before its first star
+const MOST := 300            # more than that no town holds
+const WANT := 20             # so many would like to be in a town without a star ...
+const WANT_STAR := 11        # ... and so many more with each star of its sights
 const FAST_EVERY := 20.0     # seconds between two people in the fast lane
 const FAST_SHARE := 0.35     # so many would pay for it
 const FAST_PRICE := 1.5
@@ -192,7 +198,7 @@ func begin() -> void:
 		gap[m] = _chance()
 		tide[m] = [1.0, 1.0, 0.0]
 	for id in Game.sites: spots[id] = Spot.new()
-	var want := clampi(roundi((rate("car") + rate("train") + rate("plane")) * 110.0), 4, maxi(4, roundi(city_cap() * 0.6)))
+	var want := clampi(roundi((rate("car") + rate("train") + rate("plane")) * 110.0), 4, maxi(4, roundi(crowd() * 0.6)))
 	want = maxi(1, roundi(want * Daily.share(Daily.GUESTS))) + (roundi(beds() * 0.7) if Daily.on() and _bedtime() else 0)
 	if int(stats().total_visits) == 0 and not Game.full: want = mini(want, 4)     # a new city: the first few, the others come one by one
 	if Game.stress.people: want = city_cap()
@@ -233,15 +239,22 @@ func opened() -> Array[String]:
 
 func parking_level() -> int: return maxi(1, Economy.transit_level("parking"))
 
+## How many the town has room for: mostly a matter of its transport.
 func city_cap() -> int:
+	if Game.stress.people: return Game.stress.people
+	if Game.full: return 420
 	var n := 0
 	for id in Game.sites:
 		if Economy.lv(id): n += 1
-	var tr := Economy.transit_level("termini") + Economy.transit_level("airport") + maxi(0, parking_level() - 1) + maxi(0, Economy.transit_level("falls") - 1)
-	if Game.stress.people: return Game.stress.people
-	if Game.full: return 420
-	# (a fifth more than places at the sights call for: at any time some of them sit at a cafe, wait for their family or listen to music)
-	return roundi(minf(300, 1.2 * (6 + 6 * n + 3 * Economy.stars_in(Game.city) + HUB_ROOM * tr + (BUS_ROOM + HUB_ROOM * (Economy.bus_level() - 1) if Economy.bus_level() else 0))) * Policies.effect("room"))
+	var hubs := Economy.transit_level("termini") + Economy.transit_level("airport") + maxi(0, Economy.transit_level("falls") - 1)
+	var bus := BUS_ROOM + HUB_ROOM * (Economy.bus_level() - 1) if Economy.bus_level() else 0
+	return roundi(mini(MOST, TOWN_ROOM + SIGHT_ROOM * n + HUB_ROOM * hubs + PARKING_ROOM * (parking_level() - 1) + bus) * Policies.effect("room"))
+
+## How many would like to be in town by day: a matter of the stars of its sights.
+func wanted() -> int: return WANT + WANT_STAR * Economy.stars_in(Game.city)
+
+## So many are in town when it is busy: those who would like to, as far as there is room.
+func crowd() -> int: return city_cap() if Game.stress.people or Game.full else mini(city_cap(), wanted())
 
 func garage_slots(level := -1) -> int:
 	var l := parking_level() if level < 0 else level
@@ -273,7 +286,7 @@ func most_visits(id: String) -> float:
 
 func visit_time(id: String) -> float: return Economy.tour_time(id) * Policies.effect("visit")
 
-## Tourists per second arriving by each transport mode, driven by transport level, the stars of the city and time of day.
+## Tourists per second arriving by each transport mode, driven by its level, the stars of the city and time of day.
 func demand() -> float: return 0.0 if opened().is_empty() else (Economy.pull() / 40.0) * Game.busy()
 func rate(mode: String, demand := demand()) -> float:
 	match mode:
@@ -414,7 +427,7 @@ func _arrivals(dt: float) -> void:
 	var sum := 0.0
 	for m in MODES: sum += rate(m, now)
 	if sum <= 0: return
-	var cap := maxf(1.0, city_cap() * Daily.share(Daily.GUESTS))
+	var cap := maxf(1.0, crowd() * Daily.share(Daily.GUESTS))
 	now *= Daily.share(Daily.COMING)
 	var calm := minf(1.0, cap / FILL / sum) * clampf((cap - all.size()) / (cap * ROOM), 0.0, 1.0)
 	_turn = (_turn + 1) % MODES.size()
@@ -1015,6 +1028,7 @@ func advice() -> String:
 		return Game.t("Long line at %s. Upgrade the line or the sight.") % Texts.site_name(worst)
 	if all.size() >= city_cap() * 0.85:
 		if not Economy.has_project("bus"): return Game.t("The town is full. The bus service makes room.")
-		return Game.t("The town is full. Guides, sights and stars make room.")
+		return Game.t("The town is full. Better transport makes room.")
+	if wanted() < city_cap() and all.size() >= wanted() * 0.85: return Game.t("There is room for more tourists. Stars make more people want to come.")
 	if not Economy.has_project("bus") and avg_stay() > 80.0: return Game.t("Tourists walk a lot. A bus service helps.")
 	return Game.t("Things run smoothly. Keep the lines short.")

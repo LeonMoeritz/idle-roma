@@ -8,11 +8,14 @@ class_name Hollows extends Node
 const SIZE := 2048           # pixels along the longer side
 const ROUND := 40.0          # metres around the centre that belong to it
 const TOP := 64.0            # nothing higher than this counts: the picture has 256 steps for it
+const TOPS := 512            # the layer of Plate's doubles that the camera for the colours sees
+const COLOURS := 1024        # pixels along the longer side of that picture
 const WAIT := 0.4            # seconds without a change before it is taken again
 
 var sunlight: Sunlight
 var above := SubViewport.new()
 var shade := SubViewport.new()
+var tops := SubViewport.new()   # the town from above in its own colours, for what water and wet streets mirror (shaders/finish.gdshaderinc)
 var sheet := ColorRect.new()
 var box := Rect2()
 var seen := -1               # Sunlight.news the last time it was looked at ...
@@ -45,6 +48,33 @@ func setup(s: Sunlight) -> void:
 	above.add_child(c)
 	c.global_transform = Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), Vector3(box.get_center().x, TOP, box.get_center().y))
 	c.current = true
+	tops.size = size * COLOURS / SIZE
+	tops.positional_shadow_atlas_size = 0
+	tops.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	tops.gui_disable_input = true
+	add_child(tops)
+	var e := c.duplicate()
+	e.cull_mask = TOPS
+	e.environment = Environment.new()
+	e.environment.background_mode = Environment.BG_COLOR
+	e.environment.background_color = Color("#4d7a3a")
+	tops.add_child(e)
+	e.global_transform = c.global_transform
+	e.current = true
+	RenderingServer.global_shader_parameter_set("g_tops", tops.get_texture())
+	var flat := ShaderMaterial.new()
+	flat.shader = preload("res://shaders/plate.gdshader")
+	for n in get_parent().find_children("*", "GeometryInstance3D", true, false):      # Plate has doubles of all that stands still, but trees sway
+		if not (n.material_override is ShaderMaterial and n.material_override.shader == preload("res://shaders/tree.gdshader")): continue
+		var t: GeometryInstance3D = MultiMeshInstance3D.new() if n is MultiMeshInstance3D else MeshInstance3D.new()
+		if n is MultiMeshInstance3D: t.multimesh = n.multimesh
+		else: t.mesh = n.mesh
+		t.material_override = flat
+		t.custom_aabb = n.custom_aabb
+		t.layers = TOPS
+		t.set_meta("twin", true)
+		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(t)
 	shade.disable_3d = true
 	sheet.size = size
 	sheet.material = ShaderMaterial.new()
@@ -76,4 +106,5 @@ func update(dt: float) -> void:
 	calm += dt
 	if step == 0 and had != sunlight.news and (had < 0 or calm > WAIT or hurry):
 		above.render_target_update_mode = SubViewport.UPDATE_ONCE
+		tops.render_target_update_mode = SubViewport.UPDATE_ONCE
 		step = 1
