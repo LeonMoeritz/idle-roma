@@ -672,7 +672,7 @@ function gasteinPlan() {
        which is filled by the river (scripts/river.gd). `mouth`: where along the river its two banks run into those of the river, `reach` metres wide */
     stream: [[-1.6, 3.9, -0.33], [0.4, 3.7, -0.35], [2.6, 3.2, -0.36], [4.6, 2.6, -0.38], [6, 2.2, -0.36], [9.5, 2.05, -0.35], [10.1, 2.05, -0.34], [18, 2.1, -0.34]].map(([z, w, y]) => [FALLS.x + 0.1 + Math.sin(FALLS.ry) * z, FALLS.z + Math.cos(FALLS.ry) * z, w, y]).concat([[15.2, -17.95, 2.2, -0.36], [14.3, -17.2, 2.3, -0.84], [12.3, -15.8, 2.2, -0.84], [10.4, -14.3, 2.15, -0.84], [8.8, -13, 3.1, -0.85], [7.2, -11.8, 4.6, -0.85]]),
     mouth: { neck: 11, z: [-17.4, -6.8], reach: 5.6 },
-    map: { x: 2, z: 0, a: 78, b: 62, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[18, 13, 0.09], [-25, 15, 0.08]], park: [-44.5, -8], built: true, balloons: [[62, 24, 18], [-60, 25, 14], [-8, 27, -46]],
+    map: { x: 2, z: 0, a: 78, b: 62, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[18, 13, 0.09], [-25, 15, 0.08]], park: [-44.5, -8], built: true, balloons: [],
     nodes: {
       gateN: [5, -61],
       gE: ringAt(P, -5), gN: ringAt(P, -75), gW: ringAt(P, 195), gS: ringAt(P, 95),
@@ -936,7 +936,7 @@ tree(k, x, z, q, s) { grove(x, z) === 'fir' ? k.fir(x, z, s * 1.05) : k.tree(x, 
 const GASTEIN_STATION = { wall: '#fbf3e2', trim: '#96613a', roof: (k, x, z, w, d, y, c) => k.hip(x, y, z, w + 0.8, 1.3, d + 0.8, c) };
 
 CITIES.splice(2, 0, (() => {
-  const L = GASTEIN_SITES, projects = makeProjects({ gelato: ['Pretzel stands', 'Warm pretzels by every queue.'], lights: ['Fairy lights and cafes', 'Hot chocolate under warm lights.'], vespa: ['Scooter hire', 'Scooters hum up the mountain roads.'], boats: ['River rafting', 'Rafts ride the river through town.'], balloon: ['Balloon rides', 'Float between the snowy peaks.'] });
+  const L = GASTEIN_SITES, projects = makeProjects({ gelato: ['Pretzel stands', 'Warm pretzels by every queue.'], lights: ['Fairy lights and cafes', 'Hot chocolate under warm lights.'], vespa: ['Scooter hire', 'Scooters hum up the mountain roads.'], boats: ['River rafting', 'Rafts ride the river through town.'], balloon: null });
   const up = (l, n, gems) => ({ text: `Raise ${l.the} to level ${n}`, gems, at: (g) => [g.lv(l.id), n] }), open = (l, gems) => ({ text: `Open ${l.the}`, gems, at: (g) => [g.lv(l.id) ? 1 : 0, 1] }), [a, b] = L, [c, t, h] = ['ski', 'stollen', 'steg'].map((id) => L.find((l) => l.id === id)), stars = (n, gems) => ({ text: `Give the Gastein Waterfall ${n} ${n === 1 ? 'star' : 'stars'}`, gems, fall: n, at: () => [0, n] });
   const goals = [up(a, 10, 5), open(b, 5), { text: `Build: ${projects[0].name}`, gems: 5, at: (g) => [g.s.projects.gelato ? 1 : 0, 1] }, { text: 'Hire a tour guide', gems: 5, at: (g) => [Object.keys(g.s.guides).length, 1] }, up(a, 25, 8), stars(1, 8), { text: 'Greet Empress Sisi', gems: 8, at: (g) => [g.s.vips, 1] }, up(b, 25, 8), { text: 'Finish 4 city projects', gems: 15, at: (g) => [Object.keys(g.s.projects).length, 4] }, open(c, 15), up(a, 100, 15), up(b, 50, 20), up(c, 50, 25), { text: 'Make 3 attractions Imperial', gems: 40, at: (g) => [LANDMARKS.filter((l) => g.lv(l.id) >= 100).length, 3] }, stars(5, 60), open(t, 8), up(t, 25, 12), open(h, 25), up(t, 100, 25), up(h, 50, 40), up(h, 100, 60)];
   return {
