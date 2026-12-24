@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/board.py\" hook SessionStart 2>/dev/null || true", "timeout": 30 }] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/board.py\" hook UserPromptSubmit 2>/dev/null || true", "timeout": 20 }] }
+    ],
+    "PostToolUse": [
+      { "matcher": "Bash|Edit|Write", "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/board.py\" hook PostToolUse 2>/dev/null || true", "timeout": 20 }] }
+    ]
+  }
+}
