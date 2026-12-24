@@ -135,49 +135,63 @@ function buildGiza(k, s, out) {
 }
 
 const CAIRO_SITES = onLadder([
-  { id: 'sphinx', name: 'Great Sphinx', the: 'the Great Sphinx', build: buildSphinx, x: 6, z: -22, w: 17, d: 15, ry: 0.6, gate: [0, 7.5], q: [0, 1], exit: 4.4, road: 'sphinx', glow: '#ffb566', guideName: 'Amira', fact: 'Nobody will say what happened to the nose.',
+  { id: 'sphinx', name: 'Great Sphinx', the: 'the Great Sphinx', build: buildSphinx, x: -25, z: 18, w: 17, d: 15, ry: 0, gate: [0, 7.5], q: [0, 1], exit: 4.4, road: 'sphinx', glow: '#ffb566', guideName: 'Amira', fact: 'Nobody will say what happened to the nose.',
     spot: (s, r) => { const d = r() < 0.5 ? -1 : 1; return r() < 0.5 ? [d * (2.3 + r() * 1.2), 0.14, 2.6 + r() * 2.8] : [d * (2.4 + r() * 3.2), 0.14, 4 + r() * 1.4]; }, look: [0, 1] },
-  { id: 'khan', name: 'Khan el-Khalili', the: 'Khan el-Khalili', build: buildKhan, x: 63, z: -19, w: 17, d: 14, ry: -0.3, gate: [0, 7], q: [0, 1], exit: 4.6, road: 'khan', glow: '#ffb45a', guideName: 'Karim', fact: 'The first price is a conversation starter.',
+  { id: 'khan', name: 'Khan el-Khalili', the: 'Khan el-Khalili', build: buildKhan, x: 57.5, z: -25, w: 17, d: 14, ry: 0, gate: [0, 7], q: [0, 1], exit: 4.6, road: 'khan', glow: '#ffb45a', guideName: 'Karim', fact: 'The first price is a conversation starter.',
     spot: (s, r) => [(r() - 0.5) * (s >= 4 ? 6 : 8), 0.14, 0.6 + r() * 4], look: [0, -3] },
-  { id: 'simbel', name: 'Abu Simbel', the: 'Abu Simbel', build: buildSimbel, x: -44, z: 28, w: 21, d: 15, ry: 0.3, gate: [0, 7.5], q: [0, 1], exit: 4.6, road: 'simbel', glow: '#ffbe74', hours: [5, 22], guideName: 'Nadia', fact: 'Moved uphill, block by block, to stay dry.',
+  { id: 'simbel', name: 'Abu Simbel', the: 'Abu Simbel', build: buildSimbel, x: -49, z: -51, w: 21, d: 15, ry: 0, gate: [0, 7.5], q: [0, 1], exit: 4.6, road: 'simbel', glow: '#ffbe74', hours: [5, 22], guideName: 'Nadia', fact: 'Moved uphill, block by block, to stay dry.',
     spot: (s, r) => [(r() - 0.5) * 11, 0.14, 2.7 + r() * 3], look: [0, 0] },
-  { id: 'citadel', name: 'Saladin Citadel', the: 'the Saladin Citadel', build: buildCitadel, x: 4, z: 30, w: 21, d: 19, ry: 0.35, gate: [0, 9.5], q: [0, 1], exit: 4.6, road: 'citadel', glow: '#ffdaa4', hours: [7, 24], guideName: 'Youssef', fact: 'The best sunset in the city, guards included.',
+  { id: 'citadel', name: 'Saladin Citadel', the: 'the Saladin Citadel', build: buildCitadel, x: 56, z: 29, w: 21, d: 19, ry: 0, gate: [0, 9.5], q: [0, 1], exit: 4.6, road: 'citadel', glow: '#ffdaa4', hours: [7, 24], guideName: 'Youssef', fact: 'The best sunset in the city, guards included.',
     spot: (s, r) => r() < 0.7 ? [(r() - 0.5) * 9, 0.14, 6 + r() * 2.2] : [(r() - 0.5) * 9, 0.14, 1.8 + r() * 1.4], look: [0, 0] },
-  { id: 'giza', name: 'Great Pyramids', the: 'the Great Pyramids', build: buildGiza, x: -38, z: -26, w: 33, d: 27, ry: 0.45, gate: [0, 13.5], q: [0, 1], exit: 5, road: 'giza', glow: '#ffad58', guideName: 'Layla', fact: 'Two million blocks, and not one instruction sheet.',
+  { id: 'giza', name: 'Great Pyramids', the: 'the Great Pyramids', build: buildGiza, x: -60, z: 6, w: 33, d: 27, ry: 0, gate: [0, 13.5], q: [0, 1], exit: 5, road: 'giza', glow: '#ffad58', guideName: 'Layla', fact: 'Two million blocks, and not one instruction sheet.',
     spot: (s, r) => r() < 0.7 ? [-3 + r() * 12, 0.14, 10.2 + r() * 1.8] : [1 + (r() - 0.5) * 2, 0.14, 4 + r() * 5], look: [0, -4] }
 ]);
 
+/* How high the town lies, see PARIS_HILLS: the Mokattam under the Citadel, and the edge of the desert that carries the Pyramids. */
+const CAIRO_HILLS = [[68, 32, 40, 38, 0, 8], [-66, 4, 42, 36, 0, 6], [52, -62, 40, 22, 0, 3]];
+/* The streets are those of OpenStreetMap, much simplified: the Nile with a road on both banks, Tahrir Square on the eastern one, from there Ramses Street to
+   the station, Al-Azhar Street to the bazaar and Qasr al-Aini to the south, Salah Salem along the hills below the Citadel; on the western bank the
+   long straight Pyramids Road out to Giza. */
 function cairoPlan() {
-  const river = { x: 40, amp: 9, freq: 0.04, phase: 8, half: 7 }, { bridges, west, east, end } = riverPoints(river, [6, 40]), P = { x: -4, z: 4, r: 7 }, quay = (z) => [east(z)[0] + 0.9, z];
+  const river = { x: -4, amp: 9, freq: 0.04, phase: 8, half: 7, level: -1.5 }, { bridges, end } = riverPoints(river, [-34, 2, 42]), P = { x: 27, z: 0, r: 7.5 }, G = (d) => ringPoint(d, 88, 76);
+  const X = (z) => river.x + river.amp * Math.sin(river.freq * (z + river.phase)), L = (z) => river.amp * river.freq * Math.cos(river.freq * (z + river.phase)), quay = (z, side) => [X(z) + side * (river.half + 4.15 * Math.hypot(1, L(z))), z], E = (z) => quay(z, 1), W = (z) => quay(z, -1);
   return {
-    river, bridges, piazza: P, rings: [], boats: [[23, 9.4, 0.1], [-26, 22, 0.06]], park: [24.5, 25], balloons: [[60, 24, 26], [-26, 27, 4], [10, 25, -50]],
+    map: { x: 0, z: 0, a: 88, b: 76, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[24, 9.4, 0.1], [-16.5, 9.8, 0.09]], park: [62, 5], hills: CAIRO_HILLS, balloons: [[-58, 25, 34], [-20, 27, 4], [44, 25, -56]],
     nodes: {
-      gateNr: [17.5, -62], gateN: [-12, -62], gateNE: [49, -57], gateE: [76, -7], gateSE: [62, 49], gateSr: [28, 61], gateS: [-14, 63], gateW: [-73, -2],
-      tE: ringAt(P, 10), tN: ringAt(P, -50), tNW: ringAt(P, -120), tW: ringAt(P, 180), tS: ringAt(P, 100),
-      bW1: end(0, -1), bE1: end(0, 1), bW2: end(1, -1), bE2: end(1, 1),
-      sphinx: [14, -10.4], co: west(-14), cn: west(-32), giza: [-29, -7], wst: [-56, 0.5], simbel: [-39.4, 43.6], sou: [-20, 47.5], citadel: [9.8, 45.6], khan: [58.6, -4.8], nn: [-12, -53], termini: [73, 17], airport: [-52, 42.6]
+      gateQn: [W(-75)[0], -75], gateNr: [E(-75)[0], -75], gateN: G(-66), gateNE: G(-44), gateE: G(-4), gateSE: G(37), gateS: G(70), gateSr: [E(75)[0], 75], gateSW: G(155), gateW: G(192),
+      tE: ringAt(P, -22), tN: ringAt(P, -82), tW: ringAt(P, 178), tS: ringAt(P, 96),
+      bW1: end(0, -1), bE1: end(0, 1), bW2: end(1, -1), bE2: end(1, 1), bW3: end(2, -1), bE3: end(2, 1),
+      ramses: [41.5, -43], termini: [70, -36], ataba: [43, -14.5], khan: [58, -9.4], salah: [76, -7], citadel: [57, 47], salahS: [75, 41], sayeda: [40, 45], aini: [27, 43],
+      simbel: [-48, -34], west: [-75, -17], dokki: [-37, -7], sphinx: [-25, 34.5], haram: [-39, 32.5], giza: [-60, 28.5], faisal: [-76, 27], airport: [-50, 53]
     },
     streets: [
-      { name: 'Corniche', pave: 7, pts: ['gateNr', [18.4, -48], 'cn', 'co', 'bW1', west(19), west(30), 'bW2', west(50), 'gateSr'] },
-      { name: 'Sharia Tahrir', pave: 9, pts: ['tE', [16, 7.6], 'bW1'] },
-      { name: 'Sphinx Road', pave: 9, pts: ['tN', [6, -6.6], 'sphinx', 'co'] },
-      { name: 'Sharia Ramses', pave: 8, pts: ['nn', [-14.6, -40], [-11.4, -22], [-9, -9.6], 'tNW'] },
-      { name: 'North Road', pave: 6, pts: ['gateN', 'nn'] },
-      { name: 'Sharia Shubra', pave: 7, pts: ['nn', [4, -46.4], 'cn'] },
-      { name: 'Pyramids Road', pave: 9, pts: ['tW', [-20, 0], 'giza', [-43, 0.6], 'wst', 'gateW'] },
-      { name: 'Sharia Port Said', pave: 8, pts: ['tS', [-11.6, 20], [-17, 34], 'sou', 'gateS'] },
-      { name: 'Sharia Salah Salem', pave: 8, pts: ['sou', [-6, 50], 'citadel', [25, 43], 'bW2'] },
-      { name: 'Temple Road', pave: 8, pts: ['sou', [-29.6, 47.4], 'simbel', [-46.1, 43.8], 'airport', [-57.9, 41.4], [-64, 23], 'wst'] },
-      { name: 'Sharia Ramsis', pave: 7, pts: ['khan', [66.5, 1.5], [72.3, 9], 'termini', [72, 26], [67.5, 37.5], 'bE2'] },
-      { name: 'Sharia Gezira', pave: 7, pts: ['bE1', east(-14), east(-32), [45, -47], 'gateNE'] },
-      { name: 'Bazaar Street', pave: 9, pts: ['bE1', 'khan', [68, -6.5], 'gateE'] },
-      { name: 'East Corniche', pave: 8, pts: ['bE1', quay(14), quay(22), quay(31), 'bE2', 'gateSE'] },
-      { name: 'Qasr el-Nil Bridge', pave: 0, bridge: true, pts: ['bW1', 'bE1'] },
-      { name: 'University Bridge', pave: 0, bridge: true, pts: ['bW2', 'bE2'] },
-      { name: 'Midan Tahrir', pave: 9, ring: 'piazza', c: P, pts: ['tE', 'tN', 'tNW', 'tW', 'tS'] }
+      { name: 'Corniche el-Nil', rank: 1, pave: 9, pts: ['gateNr', E(-62), E(-48), 'bE1', E(-22), E(-10), 'bE2', E(14), E(28), 'bE3', E(56), 'gateSr'] },
+      { name: 'Sharia el-Nil', rank: 1, pave: 9, pts: ['gateQn', W(-62), W(-48), 'bW1', W(-22), W(-10), 'bW2', W(14), W(28), 'bW3'] },
+      { name: 'Sharia Tahrir', rank: 1, pave: 10, pts: ['bE2', 'tW'] },
+      { name: 'Sharia Ramses', rank: 1, pave: 10, pts: ['tN', [29.5, -20], [34.5, -32], 'ramses', [57, -42], 'termini'] },
+      { name: '26th of July Street', pave: 9, pts: ['bE1', [12, -36.5], [29, -45], 'ramses'] },
+      { name: 'Sharia Shubra', pave: 9, pts: ['ramses', [39.5, -57], 'gateN'] },
+      { name: 'Clot Bey Street', pave: 9, pts: ['ramses', [43.5, -29], 'ataba'] },
+      { name: 'Al-Azhar Street', rank: 1, pave: 10, pts: ['tE', [38, -8], 'ataba', 'khan', 'salah', 'gateE'] },
+      { name: 'Mohamed Ali Street', pave: 9, pts: ['ataba', [46, -3], [44.8, 6], [39.2, 20], [38.6, 32], 'sayeda'] },
+      { name: 'Salah Salem', rank: 1, pave: 9, pts: ['termini', [69.6, -26], [70.5, -17], 'salah', [79, 10], [79, 27], 'salahS', 'gateSE'] },
+      { name: 'Citadel Road', pave: 10, pts: ['bE3', 'aini', 'sayeda', 'citadel', 'salahS'] },
+      { name: 'Qasr al-Aini Street', rank: 1, pave: 9, pts: ['tS', [25, 21], 'aini', [27, 58], 'gateS'] },
+      { name: 'Abbasiya Road', pave: 9, pts: ['termini', [67, -48], 'gateNE'] },
+      { name: 'Arab League Street', rank: 1, pave: 9, pts: ['bW1', [-34, -35.5], 'simbel', [-64, -28], 'west', 'gateW'] },
+      { name: 'Sudan Street', pave: 9, pts: ['simbel', [-42, -20], 'dokki', [-38.6, 12], 'haram'] },
+      { name: 'Dokki Street', pave: 9, pts: ['bW2', [-24, -3], 'dokki'] },
+      { name: 'Pyramids Road', rank: 1, pave: 10, pts: ['bW3', [-14, 38], 'sphinx', 'haram', 'giza', 'faisal', 'gateSW'] },
+      { name: 'Desert Road', pave: 9, pts: ['west', [-82.6, -3], [-82.8, 13], 'faisal'] },
+      { name: 'Airport Road', pave: 9, pts: ['haram', [-40, 40], [-46, 46], 'airport', [-66, 47.6], 'faisal'] },
+      { name: 'Giza Corniche', pave: 9, pts: ['bW3', [-10, 52], [-28, 55], 'airport'] },
+      { name: '6th October Bridge', pave: 0, bridge: true, pts: ['bW1', 'bE1'] },
+      { name: 'Qasr el-Nil Bridge', pave: 0, bridge: true, pts: ['bW2', 'bE2'] },
+      { name: 'Giza Bridge', pave: 0, bridge: true, pts: ['bW3', 'bE3'] },
+      { name: 'Midan Tahrir', pave: 10, ring: 'piazza', c: P, pts: ['tE', 'tN', 'tW', 'tS'] }
     ],
-    entrances: ['gateNr', 'gateN', 'gateNE', 'gateE', 'gateE', 'gateSE', 'gateSr', 'gateS', 'gateW', 'termini', 'airport'],
-    bus: ['bW1', 'bW2', 'citadel', 'sou', 'tS', 'tE']
+    entrances: ['gateQn', 'gateNr', 'gateN', 'gateNE', 'gateE', 'gateSE', 'gateS', 'gateSr', 'gateSW', 'gateW', 'termini', 'airport'],
+    bus: ['bE2', 'tW', 'tS', 'aini', 'bE3', 'bW3', 'bW2']
   };
 }
 
@@ -206,20 +220,38 @@ const CAIRO_SPOTS = [
   SPOT.bed(30, 8, '#f3d9a6', ['#e87f9c', '#fff3e0', '#f0a92e'], (k, r) => { if (r() < 0.5) { for (const [x, z] of [[-0.8, 0], [0, 0.2], [0.8, -0.1]]) { k.cyl(x, 0.05, z, 0.36, 0.3, 0.5, 8, '#c8a06a'); k.ball(x, 0.6, z, 0.32, ['#e0962e', '#c8402e', '#8a5a30'][Math.floor(r() * 3)], { detail: 0, sy: 0.6 }); } } else { k.pot(-0.7, 0.05, 0, 1.1, '#e87f9c'); k.pot(0.2, 0.05, 0.2, 0.9); k.pot(0.9, 0.05, -0.1, 1, '#f0a92e'); } })
 ];
 const CAIRO_ROOFS = ['#f6e6c2', '#ead2a4', '#e2bf98', '#f1dcb6', '#d8bd98', '#e8c9ac'];
+/* Houses wall to wall as in the old town, see blocks.js; between them small mosques, squares around a fountain, and yards with a well, a palm, a loom or a camel */
+const CAIRO_BLOCKS = {
+  walls: CAIRO_WALLS, base: [EG.stoneD], roofs: [[CAIRO_ROOFS[0], CAIRO_ROOFS[1]]], shutters: [EG.wood], cloth: CLOTH, mansard: true, floors: [1, 2, 2, 3, 3], flat: 0, court: '#e6c691', build: (...a) => inRow(cairoHouse)(...a),
+  shrine: [7.6, 8.6, 40, (k, n) => {
+    k.box(0, 0.02, 0, 7.4, 0.12, 8.4, '#e6c691'); k.box(0, 0.14, -1.2, 6, 3.1, 5.4, '#f7ead2'); for (let i = 0; i < 6; i++) k.box(0, 0.55 + i * 0.5, -1.2, 6.04, 0.2, 5.44, i % 2 ? '#dd9f78' : '#f7ead2'); k.box(0, 3.24, -1.2, 6.3, 0.22, 5.7, EG.stoneL);
+    for (let i = 0; i < 7; i++) for (const z of [-3.95, 1.55]) k.box(-2.7 + i * 0.9, 3.46, z, 0.4, 0.4, 0.16, EG.stoneL); k.cyl(0, 3.4, -1.2, 1.75, 1.8, 0.8, 12, '#f7ead2'); k.dome(0, 4.2, -1.2, 1.85, 2, 12, n % 2 ? EG.turq : '#e8c9ac'); k.cyl(0, 6.15, -1.2, 0.04, 0.06, 0.7, 5, C.gold);
+    k.box(0, 0.14, 1.6, 2, 2.9, 0.5, EG.stoneL); k.lit(0.15, () => k.box(0, 0.14, 1.84, 1, 1.9, 0.08, '#2f8f9e')); for (const x of [-2, 2]) k.lit(0.2, () => k.box(x, 0.95, 1.52, 0.6, 1.2, 0.08, '#7a4526'));
+    minaret(k, n % 2 ? 2.9 : -2.9, 2.6, 8.4, 4, 0.1); k.palm(n % 2 ? -2.8 : 2.8, 3, 0.8);
+  }],
+  square: (k, n) => {
+    k.box(0, 0.02, 0, 8, 0.1, 7.5, '#e6c691'); k.box(0, 0.1, 0, 6.6, 0.04, 6.1, '#f3dcae'); k.cyl(0, 0.12, 0, 1.5, 1.6, 0.5, 8, EG.pale); k.lit(0.1, () => k.cyl(0, 0.57, 0, 1.3, 1.3, 0.07, 8, EG.turq)); k.cyl(0, 0.6, 0, 0.18, 0.28, 1, 8, EG.stoneL); k.cyl(0, 1.6, 0, 0.65, 0.2, 0.2, 8, EG.turq);
+    for (const [x, z] of [[-3, -2.7], [3, -2.7], [-3, 2.7], [3, 2.7]]) k.palm(x, z, 0.75 + 0.1 * (n % 3)); for (const e of [-1, 1]) { k.bench(e * 2.9, 0, -e * Math.PI / 2, 0.12); k.pot(e * 2.9, 0.12, e * 1.4, 0.9, '#e87f9c'); }
+  },
+  yard(k, t, R) {
+    k.cyl(0, 0.02, 0, 1.9, 2, 0.07, 9, '#e6c691');
+    if (t === 0) { k.cyl(0, 0.08, 0, 0.55, 0.62, 0.6, 9, EG.stoneL); k.cyl(0, 0.64, 0, 0.42, 0.42, 0.06, 9, EG.turq); for (const a of [-0.6, 0.6]) k.beam([a, 0.6, 0], [a, 1.7, 0], 0.1, EG.wood); k.beam([-0.7, 1.7, 0], [0.7, 1.7, 0], 0.12, EG.wood); }
+    else if (t === 1) { k.palm(0, 0, 0.85); for (const a of [0.4, 2.5, 4.4]) k.pot(Math.cos(a) * 1.2, 0.08, Math.sin(a) * 1.2, 0.8, R() < 0.5 ? '#e87f9c' : null); }
+    else if (t === 2) { for (const a of [-1, 1]) for (const b of [-0.8, 0.8]) k.cyl(a, 0.05, b, 0.06, 0.06, 1.6, 4, EG.wood); const c = CLOTH[Math.floor(R() * 6)]; for (let i = 0; i < 4; i++) k.box(-0.9 + i * 0.6, 1.64, 0, 0.6, 0.05, 1.9, i % 2 ? '#fbeccb' : c); k.box(0, 0.09, 0, 1.6, 0.05, 1.2, CLOTH[Math.floor(R() * 6)]); }
+    else { for (let i = 0; i < 5; i++) { const a = i * 1.3, h = 0.5 + 0.12 * (i % 3); k.cyl(Math.cos(a) * 0.9, 0.09, Math.sin(a) * 0.9, 0.16, 0.24, h, 7, i % 2 ? '#c98a52' : '#b8623c'); } k.bush(0, 0, 0.9, 0.05, '#e87f9c'); }
+  }
+};
 const CAIRO_THEME = {
+  blocks: CAIRO_BLOCKS,
+  /* a date palm for a street: a tall bare trunk, eight bent fronds */
+  alley(k) {
+    k.cyl(0, 0.05, 0, 0.1, 0.17, 2.9, 5, EG.wood, { rz: 0.03 }); k.wave(0.05, () => { for (let i = 0; i < 8; i++) { const a = i * 0.785, h = i % 2 ? 0.32 : 0.12, c = Math.cos(a), s = Math.sin(a), P = (r, y, w) => [c * r - s * w, 2.95 + y, s * r + c * w], l = i % 2 ? '#7fae45' : '#6a9a3c';
+      k.quad(P(0.05, 0, -0.06), P(0.05, 0, 0.06), P(0.62, h, 0.2), P(0.62, h, -0.2), l); k.quad(P(0.62, h, -0.2), P(0.62, h, 0.2), P(1.15, h - 0.62, 0.05), P(1.15, h - 0.62, -0.05), l); } k.ball(0.12, 2.8, 0.05, 0.17, '#c8762e', { detail: 0 }); k.ball(-0.12, 2.8, -0.06, 0.15, '#b8622a', { detail: 0 }); });
+  },
   calm: { trim: '#fcefd2', square: '#d9ab7c' }, spots: CAIRO_SPOTS, water: ['#2a7fae', '#358bb9', '#429ac4', '#8fcbe0', '#e4f4f8'],
   grass: '#e9c785', blobs: ['#f1d399', '#dfb771'], pave: '#f0d7a6', stones: ['#f8e6c0', '#dfbd84', '#f3dcae'], walk: '#f8e6c2', slabs: ['#ecd2a0', '#fdf2d8'], kerb: '#c79f68', tar: '#a1928c', setts: ['#97887f', '#ab9c95'], bank: '#d9b27a', wall: '#f6dfb3', flowers: [EG.red, C.gold, '#fff', '#e87f9c'],
   floors: (R, town) => town && R() < 0.5 ? 3 : R() < 0.5 ? 2 : 1, houseMax: 98,
-  house(k, R, w, d, fl) {
-    const wall = CAIRO_WALLS[Math.floor(R() * 7)], fh = 1.6, h = fl * fh + 0.25, t = R(), aw = CLOTH[Math.floor(R() * 6)]; k.box(0, 0.03, 0, w + 1, 0.08, d + 1, '#e0bd84'); k.box(0, 0.1, 0, w, h, d, wall); k.box(0, 0.1, 0, w + 0.1, 0.35, d + 0.1, '#c99a60'); if (fl > 1) k.box(0, fh + 0.2, 0, w + 0.14, 0.1, d + 0.14, '#fbeccb');
-    houseSides(k, R, w, d, fl, { fh, ww: 0.46, wh: 0.72, glass: '#5c3a30', shutter: R() < 0.5 ? '#9a6238' : '#2f8f9e', awning: aw, door: R() < 0.5 ? '#2f8f9e' : EG.wood, flowers: 0.08, gap: 1.6 });
-    if (fl > 1) { k.box(-w * 0.2, fh + 0.45, d / 2 + 0.28, 1.2, 1.15, 0.6, EG.wood); k.lit(dusk(), () => k.box(-w * 0.2, fh + 0.75, d / 2 + 0.59, 0.8, 0.55, 0.04, '#e9b457')); k.box(-w * 0.2, fh + 1.6, d / 2 + 0.3, 1.4, 0.1, 0.8, '#6b3c22'); }
-    for (const [a, b, e, f] of [[0, d / 2 - 0.1, w, 0.2], [0, -d / 2 + 0.1, w, 0.2], [w / 2 - 0.1, 0, 0.2, d], [-w / 2 + 0.1, 0, 0.2, d]]) k.box(a, h + 0.1, b, e, 0.4, f, wall); k.box(0, h + 0.06, 0, w - 0.2, 0.1, d - 0.2, shadeOf(k, CAIRO_ROOFS));
-    if (t < 0.22) { const r = Math.min(w, d) * 0.34; k.cyl(0, h + 0.1, 0, r, r, 0.5, 10, wall); k.dome(0, h + 0.6, 0, r, r * 1.05, 10, R() < 0.5 ? EG.turq : '#fbf1da'); k.ball(0, h + 0.65 + r * 1.05, 0, 0.1, C.gold, { detail: 0 }); }
-    else if (t < 0.5) { k.box(w * 0.2, h + 0.1, -d * 0.18, w * 0.42, 1.25, d * 0.42, wall); k.box(w * 0.2, h + 1.35, -d * 0.18, w * 0.48, 0.12, d * 0.48, '#fbeccb'); k.box(w * 0.2, h + 0.3, -d * 0.18 + d * 0.22, 0.5, 0.8, 0.06, '#5c3a30'); k.pot(-w * 0.28, h + 0.12, d * 0.24, 0.9); }
-    else if (t < 0.78) { for (const a of [-1, 1]) for (const b of [-1, 1]) k.cyl(a * w * 0.3, h + 0.1, b * d * 0.28, 0.05, 0.05, 1.5, 5, EG.wood); for (let j = 0; j < 5; j++) k.box(-w * 0.33 + (j + 0.5) * w * 0.132, h + 1.6, 0, w * 0.132, 0.07, d * 0.72, j % 2 ? '#fff3dc' : aw); k.box(0, h + 0.14, 0, w * 0.4, 0.22, d * 0.3, CLOTH[(j0(R) + 2) % 6]); }
-    else { k.beam([-w * 0.36, h + 1.4, 0], [w * 0.36, h + 1.4, 0], 0.04, C.dark); for (const a of [-1, 1]) k.cyl(a * w * 0.36, h + 0.1, 0, 0.05, 0.05, 1.4, 5, EG.wood); for (let j = 0; j < 4; j++) k.wave(0.02, () => k.box(-w * 0.26 + j * w * 0.17, h + 0.75, 0, 0.45, 0.62, 0.04, CLOTH[j])); k.pot(w * 0.3, h + 0.12, -d * 0.26, 1); }
-  },
+  house: (...a) => cairoHouse(...a),
   /* temple pylons */
   gate(k) { for (const d of [-1, 1]) { k.box(d * 5.5, 0, 0, 2.9, 6.6, 2.2, '#efc98a', { taper: 0.8 }); k.box(d * 5.5, 6.6, 0, 2.7, 0.34, 2.1, EG.stoneL); for (let i = 0; i < 3; i++) k.box(d * 5.5, 1.5 + i * 1.6, 0, 2.5 - i * 0.16, 0.26, 2.24 - i * 0.12, [EG.red, EG.blue, EG.turq][i]); k.box(d * 5.5, 2.3, 1.02, 0.7, 1.9, 0.08, EG.stoneD); k.flag(d * 5.5, 6.9, 0, 1.6, EG.red, { w: 0.9, fh: 0.5, stripe: '#fff' }); } k.box(0, 4.9, 0, 9, 0.9, 1.3, '#efc98a'); k.box(0, 5.8, 0, 9.2, 0.26, 1.5, EG.stoneL); k.lit(0.3, () => k.ball(0, 5.4, 0.7, 0.36, C.gold, { detail: 1 })); for (const d of [-1, 1]) k.box(d * 0.95, 5.2, 0.7, 1.3, 0.3, 0.08, EG.blue); },
   bridge(k, n, len) { for (const d of [-1, 1]) for (const x of [-len / 2 + 1, len / 2 - 1]) { k.box(x, -1.2, d * 3.55, n ? 1.2 : 1.9, 1.25, 1.1, EG.stoneL); n ? needle(k, x, d * 3.55, 2.6, EG.stoneL, C.gold, 0.04) : miniSphinx(k, x, 0.04, d * 3.5, 0.66, '#c58a4a', x > 0 ? 1.57 : -1.57); } if (!n) for (const d of [-1, 1]) for (const x of [-3, 3]) k.lamp(x, d * 3.2, 2.2, 0.4); },

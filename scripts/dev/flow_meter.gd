@@ -315,7 +315,33 @@ func _look_at_crossing(c: Traffic.Car, now: float, v: float) -> void:
 	if c.v > 0.1: return
 	var busy: bool = t._in_way(z[0], z[2], c, z[1]) or t._asked(z[0])
 	if busy: freed[c] = -1.0
-	elif freed.get(c, 0.0) < 0 and c.why == Traffic.FREE: freed[c] = now
+	elif freed.get(c, 0.0) < 0 and c.why == Traffic.FREE and _why_there(c, z) not in ["red light", "a queue behind it"]: freed[c] = now      # (what counts is the driver, not the red light)
+
+## (§ 11.1) Measured from where the cars are, not asked of the traffic: is there no place in the street this car wants to leave the
+## roundabout by, with a car standing in it, and does another one stand in the roundabout for it?
+func _exit_full(c: Traffic.Car) -> bool:
+	var w: Traffic.Way = null
+	for n in range(3, 24, 2):
+		var x := t.next(c, n)
+		if x == null or x.node == "": return false
+		if not x.to.ring:
+			w = x.to
+			break
+	if w == null or not w.cars.any(func(o): return o.v < 0.3): return false
+	var need := c.half * 2
+	var waits := false
+	for o in t.cars:
+		if o == c or o.segs.is_empty(): continue
+		var s := o.segs[o.si]
+		if s == w: need += o.half * 2 + 0.9
+		elif s.ring or s.node != "" and s.to.ring:
+			for n in range(1, 24):
+				var x := t.next(o, n)
+				if x == null: break
+				if x == w:
+					need += o.half * 2 + 0.9
+					waits = waits or o.v < 0.3
+	return waits and need > w.length
 
 func _look_at_junction(c: Traffic.Car, dt: float) -> void:
 	var s := c.segs[c.si]
@@ -352,6 +378,7 @@ func _look_at_junction(c: Traffic.Car, dt: float) -> void:
 		elif on and (os == on.to and o.d - o.half < c.half * 2 + 0.9 or os == on and (os == on or on.clash.has(os.i)) or its and its.node == on.node and on.clash.has(its.i) and c.by == o): by = "somebody in the junction behind it"
 		elif o.v > 0.3 and its_way.any(func(w): return w.node != "" and t.holds.get(w.node, []).any(func(q): return q[0] == o and w.clash.has(q[1].i))) and o.pos.distance_to(c.pos) < 12: by = "car"      # (it has been let in, and is about to come)
 		elif its and its.node == nx.node and nx.first.has(its) and t.signals.open(nx.node, os.a) and os.length - o.d - o.half < 2.0: by = "right of way of a car that stands"
+	if by == "" and what == "into the roundabout" and _exit_full(c): by = "their exit is full, and somebody waits for it in the roundabout already"
 	if by != "":
 		var g: Dictionary = good.get_or_add(what, {})
 		g[by] = snappedf(g.get(by, 0.0) + dt, 0.01)

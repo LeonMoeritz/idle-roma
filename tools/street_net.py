@@ -14,6 +14,7 @@ DASH, STRIPE = 0.138, 0.14
 # half widths: carriageway, pavement. The kerb is always as wide as in the town.
 ROAD, AVENUE, LANE = (1.92, 3.0), (2.7, 4.0), (1.2, 2.0)
 KERB = 0.18
+STONE = ASPHALT = 21.0 * 1048576     # ground under the picture of tools/floor.py, see shaders/panes.gdshaderinc
 ROUND = 1.1                                      # corners where two roads meet
 
 def soft(pts, times=2):
@@ -158,19 +159,23 @@ class Net:
                 if k % 2 == 0 and kind is not LANE and out < 105: self.dashes.append((p, heading(q, s)))
                 if out < 45 and kind is not LANE: self.stones.append((p, heading(q, s), kind, out))
 
-    def draw(self, g, S, ground):
-        """Into the mesh. No layer lies on another one, apart from a hand's breadth: nothing flickers from afar."""
+    def draw(self, g, S, ground, town=None):
+        """Into the mesh; town = carriageways, pavements and the whole town that are there already (tools/town_ground.py), which these go on from in the same materials. No layer lies on another one, apart from a hand's breadth: nothing flickers from afar."""
         a = self.town.buffer(self.reach).bounds; C = 32
-        def fill(area, y, col):
+        if town:
+            tar_, walk_, land = town; cut = lambda q, there=unary_union([tar_, walk_]).buffer(0.01): q.difference(there).buffer(-0.12, join_style='mitre').buffer(0.12, join_style='mitre')      # no splinters beside them
+            self.walk, self.edge, self.tar = cut(self.walk, unary_union(town).buffer(0.01)), cut(self.edge), cut(self.tar)
+        R_ = random.Random(5); shade = lambda c: (lambda k: tuple(min(1, v * k) for v in c))(1 + R_.uniform(-0.045, 0.045))      # facets, as in town
+        def fill(area, y, col, tag=0.0):
             area = shapely.simplify(shapely.set_precision(area, 0.001), 0.015)
             for x in np.arange(math.floor(a[0] / C) * C, a[2], C):
                 for z in np.arange(math.floor(a[1] / C) * C, a[3], C):
                     for p in areas_of(area.intersection(box(x, z, x + C, z + C))):
                         for t in shapely.constrained_delaunay_triangles(p).geoms:
                             c = t.exterior.coords
-                            if t.area > 1e-5: g.tri(*[(q[0], y, q[1]) for q in c[:3]], col)
+                            if t.area > 1e-5: g.tri(*[(q[0], y, q[1]) for q in c[:3]], shade(col) if tag else col, 0.0, tag)
         walk, edge, tar = S['kerb'], S['edge'], S['tar']
-        fill(self.walk.difference(self.edge.buffer(-0.06)), WALK, walk); fill(self.edge.difference(self.tar.buffer(-0.06)), EDGE, edge); fill(self.tar, TAR, tar)
+        fill(self.walk.difference(self.edge.buffer(-0.06)), WALK, walk, STONE if town else 0.0); fill(self.edge.difference(self.tar.buffer(-0.06)), EDGE, edge); fill(self.tar, TAR, tar, ASPHALT if town else 0.0)
         for p in (orient(q) for q in areas_of(shapely.simplify(self.walk, 0.015))):          # the side of the pavement
             for ring in (p.exterior, *p.interiors):
                 c = list(ring.coords)
@@ -184,7 +189,7 @@ class Net:
             for i in range(n): bar(p, u, (i - (n - 1) / 2) * 0.75, 1.15, 0.4, STRIPE, S['white'])
         for p, u in self.dashes: bar(p, u, 0, 1.05, 0.13, DASH, S['cream'])
         R = random.Random(3)                     # darker setts and lighter slabs as in town; they thin out towards the haze
-        for p, u, kind, out in self.stones:
+        for p, u, kind, out in [] if town else self.stones:
             k = 1 if out < 5 else 1 - (out - 5) / 40
             if R.random() < 0.45 * k: bar(p, u, (R.random() - 0.5) * 2 * (kind[0] - 0.45), 0.55 + R.random() * 0.7, 0.35 + R.random() * 0.4, 0.13, S['setts'][R.randrange(2)])
             for s in (-1, 1):

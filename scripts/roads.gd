@@ -4,6 +4,7 @@ class_name Roads extends Node3D
 ## waiting line for whoever comes out of a side street, "give way" above "roundabout" (215) in front of a roundabout.
 ## A junction no main road runs through has no signs: right before left. Lights overrule the signs (§ 37).
 
+const SIZE := 0.8       # signs, lights and their poles are modelled for people of the old size
 const PACE := 1.15          # on a main road; elsewhere SLOW
 const SLOW := 0.9
 const POLE := Color("#8b95a1")
@@ -13,8 +14,6 @@ const RED := Color("#d8232f")
 const YELLOW := Color("#ffc21a")
 const BLUE := Color("#1f62c4")
 const INK := Color("#22252b")
-const STONE := Color("#dcd8d0")
-const RIB := Color("#f7f5f0")
 
 var arms := {}              # junction -> the two streets of the main road there, by the junction at their other end
 var chains := []            # the main roads: junction after junction
@@ -100,8 +99,7 @@ func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: M
 	for k: String in lanes:
 		var w: Traffic.Way = lanes[k]
 		if w.ring or w.outer: continue
-		if main.has(k): _edge_line(st[2], w)
-		elif deg[w.a] > 2 and (arms.has(w.a) or ring.has(w.a)): _zone(st, w, ok)
+		if not main.has(k) and deg[w.a] > 2 and (arms.has(w.a) or ring.has(w.a)): _zone(st, w, ok)
 		if deg[w.b] < 3: continue
 		if lanes.has(w.b + ">" + w.a): _middle_line(st[2], w, lanes[w.b + ">" + w.a])
 		var light: bool = posts.has(k)
@@ -125,6 +123,7 @@ func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: M
 		m.mesh = Relief.lay(st[i].commit(), i > 1)
 		m.material_override = mat
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if i > 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		Ground.tell(m)
 		Plate.still(m)
 		add_child(m)
 
@@ -135,7 +134,8 @@ func lights(are_on: bool) -> void:
 	lit_paint.visible = are_on
 
 ## Where people cross. Without a light: zebra stripes (sign 293) and the blue sign 350 for each direction of the traffic.
-## With one: two broken lines, because there the light says who goes. On both sides a strip of ribbed stones to feel with a stick.
+## With one: two broken lines, because there the light says who goes.
+## Nothing white beyond the kerb: ribbed stones there looked like stripes that run on over the pavement.
 func _crossings(st: Array, ways: Array, poles: Array, ok: Callable) -> void:
 	var over := {}             # crossing -> which ways cars drive over it
 	for w: Traffic.Way in ways:
@@ -150,9 +150,9 @@ func _crossings(st: Array, ways: Array, poles: Array, ok: Callable) -> void:
 		var edge: Array = q.get("kerb", [-q.half, q.half])       # where the carriageway ends on both sides; the stripes stay inside
 		var bars: Array = q.get("bars", [])
 		if not q.has("bars"):
-			var many := int((q.half * 2 - 0.1) / 0.84)
-			for k in many: bars.append([(k - (many - 1) / 2.0) * 0.84, -0.95, 0.95])
-		for b in bars: _stripe(st[3 if q.lit else 2], c + n * b[0] + f * b[1], c + n * b[0] + f * b[2], 0.44, 0.151)
+			var many := int((q.half * 2 - 0.1) / 0.72)
+			for k in many: bars.append([(k - (many - 1) / 2.0) * 0.72, -0.8, 0.8])
+		for b in bars: _stripe(st[3 if q.lit else 2], c + n * b[0] + f * b[1], c + n * b[0] + f * b[2], 0.36, 0.151)
 		if q.lit:
 			var dashes := int((edge[1] - edge[0] - 0.3) / 0.75)
 			for k in dashes:
@@ -160,22 +160,20 @@ func _crossings(st: Array, ways: Array, poles: Array, ok: Callable) -> void:
 				for side in [-0.95, 0.95]: _stripe(st[4], m + f * side - n * 0.22, m + f * side + n * 0.22, 0.12, 0.151)
 		for side in [-1.0, 1.0]:
 			var e: Vector2 = c + n * (edge[1] + 0.45 if side > 0 else edge[0] - 0.45)
-			_stripe(st[2], e - f * 0.95, e + f * 0.95, 0.44, 0.117, STONE)
-			for k in 4: _stripe(st[2], e + n * (k - 1.5) * 0.11 - f * 0.93, e + n * (k - 1.5) * 0.11 + f * 0.93, 0.045, 0.121, RIB)
 			var way: Vector2 = f * side      # traffic that has this side to its right
 			if way.orthogonal().dot(n * side) > 0: way = -way
 			if not over.get(i, []).any(func(d): return d.dot(way) > 0.3): continue
 			var at := Transform3D()
 			var y := 2.5
 			for o: Transform3D in poles:
-				if Vector2(o.origin.x, o.origin.z).distance_to(e - way * 1.2) < 1.2 and Vector2(o.basis.z.x, o.basis.z.z).dot(way) < -0.7:
+				if Vector2(o.origin.x, o.origin.z).distance_to(e - way * 1.2) < 1.2 and Vector2(o.basis.z.x, o.basis.z.z).dot(way) < -0.7 * SIZE:
 					at = o
 					y = 1.62
 			if at == Transform3D():
 				for t in [Vector2(1.25, 0.15), Vector2(1.5, 0.15), Vector2(1.25, 0.45), Vector2(1.25, -0.1), Vector2(1.8, 0.2), Vector2(-1.3, 0.2)]:
 					var p: Vector2 = e - way * t.x + n * side * t.y
 					if ok.call(p.x, p.y):
-						at = Transform3D(Basis(Vector3.UP, atan2(-way.x, -way.y)), Vector3(p.x, 0, p.y))
+						at = stand(atan2(-way.x, -way.y), Vector3(p.x, 0, p.y))
 						break
 			if at == Transform3D():
 				missing.append("crossing %d" % i)
@@ -191,7 +189,7 @@ func _zone(st: Array, w: Traffic.Way, ok: Callable) -> void:
 	for t in [Vector2(0.6, 1.9), Vector2(1.2, 1.9), Vector2(0.6, 1.6), Vector2(2.0, 1.9), Vector2(1.2, 2.2), Vector2(3.0, 1.8)]:
 		var p: Vector2 = _on(w, t.x) + right * t.y
 		if not ok.call(p.x, p.y): continue
-		var at := Transform3D(Basis(Vector3.UP, atan2(-f.x, -f.y)), Vector3(p.x, 0, p.y))
+		var at := stand(atan2(-f.x, -f.y), Vector3(p.x, 0, p.y))
 		for s in 2:
 			pole(st[s], at, 2.8)
 			_plate(st[s], at, [Vector2(-0.42, -0.5), Vector2(0.42, -0.5), Vector2(0.42, 0.5), Vector2(-0.42, 0.5)], 2.45, 0.1, BACK, true)
@@ -201,7 +199,7 @@ func _zone(st: Array, w: Traffic.Way, ok: Callable) -> void:
 			_digits(func(a, b): _plate(st[s], at, [a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)], 2.53, 0.22, INK), 0.15, 0.3, 0.045)
 			_plate(st[s], at, [Vector2(-0.27, -0.42), Vector2(0.27, -0.42), Vector2(0.27, -0.34), Vector2(-0.27, -0.34)], 2.45, 0.16, INK)      # stands for the word "ZONE"
 		break
-	if w.length < 8 or w.zebras.any(func(z): return z[1] < 4.6): return
+	if w.length < 22 or w.zebras.any(func(z): return z[1] < 4.6): return
 	var c := _on(w, 2.6)
 	var g := (_on(w, 3.2) - _on(w, 2.0)).normalized()
 	var r := Vector2(-g.y, g.x)
@@ -234,17 +232,20 @@ func _dir(w: Traffic.Way) -> Vector2: return (w.pts[-1] - w.pts[-2]).normalized(
 
 ## Where the light stands or would stand, otherwise the first free spot on the pavement to the right.
 func _place(w: Traffic.Way, post, ok: Callable) -> Transform3D:
-	if post != null: return Transform3D(Basis(Vector3.UP, post[2]), Vector3(post[0], 0, post[1]))
+	if post != null: return stand(post[2], Vector3(post[0], 0, post[1]))
 	var f := _dir(w)
 	var right := Vector2(-f.y, f.x)
 	for back in [0.0, 0.6, 1.2, 2.0, 3.0]:
 		if back > w.length - 0.5: break
 		for side in [2.2, 1.9, 1.6]:
 			var p: Vector2 = w.pts[-1] - f * back + right * side
-			if ok.call(p.x, p.y): return Transform3D(Basis(Vector3.UP, atan2(-f.x, -f.y)), Vector3(p.x, 0, p.y))
+			if ok.call(p.x, p.y): return stand(atan2(-f.x, -f.y), Vector3(p.x, 0, p.y))
 	return Transform3D()
 
 # ---- shapes ----
+## Signs and lights belong to the same world as the people below them: SIZE makes them fit Glide.SCALE.
+static func stand(ry: float, at: Vector3) -> Transform3D: return Transform3D(Basis(Vector3.UP, ry).scaled(Vector3.ONE * SIZE), at)
+
 static func pole(st: SurfaceTool, at: Transform3D, top: float, r := 0.06, color := POLE) -> void:
 	for i in 6:
 		var a := Vector2.from_angle(TAU * i / 6) * r
@@ -263,8 +264,8 @@ static func box(st: SurfaceTool, at: Transform3D, size: Vector3, color: Color, g
 			u[(axis + 1) % 3] = 1
 			var v := n.cross(u)
 			var q := [n - u - v, n + u - v, n + u + v, n - u + v].map(func(p): return at * (p * size / 2))
-			_tri(st, q[0], q[1], q[2], at.basis * n, color, glow, part)
-			_tri(st, q[0], q[2], q[3], at.basis * n, color, glow, part)
+			_tri(st, q[0], q[1], q[2], (at.basis * n).normalized(), color, glow, part)
+			_tri(st, q[0], q[2], q[3], (at.basis * n).normalized(), color, glow, part)
 
 static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, color: Color, glow := 0.0, part := 0.0) -> void:
 	for v in [a, b, c]:
@@ -276,7 +277,7 @@ static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3
 
 ## A flat shape facing the cars, z metres in front of the pole.
 func _plate(st: SurfaceTool, at: Transform3D, pts: Array, y: float, z: float, color: Color, back := false) -> void:
-	var n := at.basis.z * (-1.0 if back else 1.0)
+	var n := at.basis.z.normalized() * (-1.0 if back else 1.0)
 	for i in range(1, pts.size() - 1):
 		_tri(st, at * Vector3(pts[0].x, y + pts[0].y, z), at * Vector3(pts[i].x, y + pts[i].y, z), at * Vector3(pts[i + 1].x, y + pts[i + 1].y, z), n, color)
 
@@ -303,7 +304,11 @@ func _sign(st: SurfaceTool, at: Transform3D, y: float, first: bool, round_: bool
 
 func _stripe(st: SurfaceTool, a: Vector2, b: Vector2, wide: float, y := 0.15, color := WHITE) -> void:
 	var s := (b - a).normalized().orthogonal() * wide / 2
-	_flat(st, a - s, b - s, b + s, a + s, y, color)
+	var n := ceili(a.distance_to(b)) if Ground.top > 0 else 1      # short pieces follow the hills
+	for i in n:
+		var p := a.lerp(b, float(i) / n)
+		var q := a.lerp(b, float(i + 1) / n)
+		_flat(st, p - s, q - s, q + s, p + s, y, color)
 
 func _flat(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, d: Vector2, y: float, color: Color) -> void:
 	var q := [a, b, c, d].map(func(v): return Vector3(v.x, y, v.y))
@@ -342,14 +347,3 @@ func _middle_line(st: SurfaceTool, w: Traffic.Way, o: Traffic.Way) -> void:
 		var mid := (p + m) / 2
 		if old != Vector2.INF: _stripe(st, old, mid, 0.11, 0.1505)
 		old = mid
-
-## A main road has a line along its edge.
-func _edge_line(st: SurfaceTool, w: Traffic.Way) -> void:
-	var old := Vector2.INF
-	for i in w.pts.size():
-		var d := w.cum[i]
-		var f := (w.pts[mini(i + 1, w.pts.size() - 1)] - w.pts[maxi(i - 1, 0)]).normalized()
-		var p := w.pts[i] + Vector2(-f.y, f.x) * 0.8
-		var free := d > 0.3 and d < w.length - 0.3 and not w.zebras.any(func(z): return absf(z[1] - d) < 1.1)
-		if free and old != Vector2.INF: _stripe(st, old, p, 0.09)
-		old = p if free else Vector2.INF

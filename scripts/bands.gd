@@ -4,7 +4,7 @@ class_name Bands extends RefCounted
 ## for example by a red light. tourism.gd lets such a group make all its decisions together (Tourism.Group); at the way
 ## out of a sight they wait for each other.
 
-const ROW := 1.0              # metres from one row to the next
+const ROW := 0.78              # metres from one row to the next
 const PACE := 0.7             # seconds between two looks at who is where
 const PATIENCE := 25.0        # nobody waits longer than that
 const WALKS := ["walk", "leave", "errand"]

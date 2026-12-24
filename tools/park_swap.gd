@@ -3,7 +3,7 @@
 # cp tools/park_swap.gd models/_p.gd && godot --headless --path . --script res://models/_p.gd ; rm models/_p.gd*
 extends SceneTree
 
-const MIDDLE := Vector2(66, -9)          # `park` in romePlan()
+const MIDDLE := Vector2(84, -55)         # `park` in romePlan()
 const ALL := Vector2(15.5, 13.5)         # nothing of it reaches further ...
 const POND := Vector2(6.0, 4.0)          # ... and here is nothing else
 const LAWN := Color("#93c84d")           # the flat lawn under the first park, part of the ground

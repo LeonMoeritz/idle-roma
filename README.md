@@ -61,6 +61,15 @@ Lässt jede Stadt zwei Minuten ohne Bild laufen und meldet Skriptfehler, stecken
 tools/check_cities.sh
 ```
 
+## Eine Stadt neu bauen
+
+Der Plan jeder Stadt steht in `tools/web/js/<stadt>.js`. Ein Befehl macht daraus die Stadt im Spiel (Einzelheiten in [PORTING.md](PORTING.md)):
+```bash
+THREE=<pfad zu three.min.js 0.160> bash tools/make_city.sh paris
+```
+
+Die Straßenpläne folgen Kartendaten von © OpenStreetMap-Mitwirkenden (ODbL), stark vereinfacht (`data/roads.json`).
+
 ## Build und Deployment
 
 `.github/workflows/deploy-web.yml` baut bei jedem Pull Request die Web-Version (als Test) und veröffentlicht sie bei jedem Push auf `main` über GitHub Pages.

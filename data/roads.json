@@ -1,38 +1,47 @@
 {
   "rome": [
-    ["aSE", "rSE", "gateSE"],
-    ["rN", "rNc", "rNE", "rEn", "termini", "rE", "rSE", "rSc", "rS", "bE5", "bW5", "rSo", "rSW", "rWs", "rW", "rNW", "bW4", "bE4", "rN", "rNc"],
+    ["gateN", "popolo", "corso", "vN"],
+    ["vE", "trevi", "repubblica", "termini", "esquilino", "fori"],
+    ["vS", "fori", "aNW"],
+    ["aS", "circus", "capena", "gateS"],
+    ["vT", "teatro", "bocca"],
+    ["bE1", "pantheon", "vW"],
     ["bE4", "ripetta", "bE1", "bE3", "bE2", "bE5"],
     ["bW4", "castel", "bW1", "bW3", "bW2", "bW5"],
-    ["gateN", "rN", "corso", "vN"],
-    ["vE", "trevi", "esquilino", "rNE", "gateNE"],
-    ["aNE", "labicana", "rE", "gateE"],
-    ["bW1", "borgo", "peter", "rW", "gateW"],
-    ["aSW", "south", "bocca", "bE2"],
-    ["bW3", "trastevere", "rSW"]
+    ["bW1", "peter", "aurelia", "gateW"],
+    ["bW3", "trastevere", "magliana", "gateSW"]
   ],
   "paris": [
-    ["gateNr", "qN", "bW1", "bW2", "bE2"],
-    ["gateNr2", "eN2", "bE1", "bE2", "dame", "gateSE"],
-    ["eSE", "sud", "louvre", "bW2"],
-    ["cN", "moulin", "eiffel", "mars", "gateW"],
-    ["bE1", "lq", "gateE"]
+    ["cW", "eSE"],
+    ["gateQs", "bW1", "alma", "bW2", "bW3", "bW4", "gateIv"],
+    ["gateQn", "bE1", "cQw"],
+    ["cQe", "bE3", "bE4", "gateSE"],
+    ["eE", "clichy", "moulin", "termini", "gateNE"],
+    ["cE", "louvre", "chatelet", "dame", "bastille"],
+    ["bE3", "chatelet", "termini"],
+    ["ecole", "montparnasse", "royal", "bW4"],
+    ["bW2", "bac", "odeon", "michel"],
+    ["bW3", "michel", "royal"],
+    ["eNW", "gateNW"]
   ],
   "cairo": [
-    ["gateNr", "cn", "co", "bW1", "bW2", "gateSr"],
-    ["gateNE", "bE1", "bE2", "gateSE"],
-    ["tW", "giza", "wst", "gateW"],
-    ["tS", "sou", "gateS"],
-    ["gateN", "nn", "tNW"],
-    ["sou", "simbel", "airport", "wst"]
+    ["gateNr", "bE1", "bE2", "bE3", "gateSr"],
+    ["gateQn", "bW1", "bW2", "bW3"],
+    ["tN", "ramses", "termini", "salah", "salahS", "gateSE"],
+    ["tE", "ataba", "khan", "salah", "gateE"],
+    ["tS", "aini", "gateS"],
+    ["bW1", "simbel", "west", "gateW"],
+    ["bW3", "sphinx", "haram", "giza", "faisal", "gateSW"]
   ],
   "kyoto": [
-    ["bW1", "w1", "kinkaku", "w2", "gateW"],
-    ["gateNW", "bW3", "bE3", "ne", "gateNE"],
-    ["gE", "pagoda", "gateE"],
-    ["gS", "bE2", "gateS"],
-    ["bE2", "castle", "gateSE"],
-    ["bW2", "mid", "zen", "airport", "sw", "w2"]
+    ["ni", "kinkaku", "hi", "ki", "bW1"],
+    ["gateW", "ns", "castle", "hs", "ks", "bW2"],
+    ["ng", "zen", "hg", "kg", "bW3"],
+    ["gateNW", "nk", "ni", "ns", "ng", "airport"],
+    ["gateN", "kk", "ki", "ks", "kg", "kj"],
+    ["gateQn", "rk", "bW1", "bW2", "bW3", "rj", "gateS"],
+    ["gateQe", "bE1", "bE2", "bE3", "sj", "gateQs"],
+    ["bE3", "gojo", "pagoda", "termini"]
   ],
   "gastein": [
     ["gateN", "bE1", "falls", "n1", "stollen", "hirt", "se", "bE3", "bW3", "mid", "steg", "therme", "termini", "ski", "w1", "bW2"]

@@ -108,6 +108,7 @@ func _sort(n: Node) -> void:
 	else: t.mesh = n.mesh
 	t.set_meta("twin", true)
 	t.custom_aabb = n.custom_aabb
+	t.extra_cull_margin = n.extra_cull_margin
 	t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var shader: Shader = n.material_override.shader if n.material_override is ShaderMaterial else null
 	t.material_override = flat_person if shader == People.SHADER else flat_car if shader == Traffic.SHADER else flat_pet if shader == Scenes.SHADER else flat

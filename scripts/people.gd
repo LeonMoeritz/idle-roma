@@ -214,6 +214,18 @@ func stands(x: float, z: float) -> bool:
 		if c < 0 or ok[c] < 1 or ok[c] > 2: return false
 	return true
 
+## In the road already, a good step from the kerb?
+func in_road(x: float, z: float) -> bool:
+	for v in [Vector2.ZERO, Vector2(0.25, 0), Vector2(-0.25, 0), Vector2(0, 0.25), Vector2(0, -0.25)]:
+		var c := cell(x + v.x, z + v.y)
+		if c < 0 or ok[c] > 0: return false
+	return true
+
+## Off the pavement, be it only by a foot?
+func off_kerb(x: float, z: float) -> bool:
+	var c := cell(x, z)
+	return c >= 0 and ok[c] < 1
+
 func clear(a: Vector2, b: Vector2) -> bool:
 	if cell(a.x, a.y) < 0 or cell(b.x, b.y) < 0: return false
 	var n := maxi(1, ceili(a.distance_to(b) / 0.1))
@@ -641,7 +653,7 @@ func _gates(p: Vector3) -> bool:
 	for r in gates: if r.has_point(q): return true
 	return false
 
-var kerb_gap := 0.65         # how far from a crossing people wait for the cars
+var kerb_gap := 0.5         # how far from a crossing people wait for the cars
 func step(p: Person, dt: float) -> bool:
 	if p.skip > 0:   # behind a wall, on the way to a seat
 		p.moving = false
@@ -676,7 +688,12 @@ func step(p: Person, dt: float) -> bool:
 		return false
 	# At the kerb: wait while the crossing belongs to the cars. Whoever has waited for a moment asks to cross.
 	if low:
-		if crowd and p.asks and not p.on and traffic.taken(p.asks) and not crowd.is_swept(p.pos):    # found no place, and waits further back
+		if crowd and p.asks and not p.on and traffic.taken(p.asks) and not in_road(p.pos.x, p.pos.z) and not off_kerb(p.pos.x, p.pos.z) and crowd.is_swept(p.pos) and crowd.claim(p, p.asks):
+			return false
+		if crowd and p.asks and not p.on and traffic.taken(p.asks) and not in_road(p.pos.x, p.pos.z) and crowd.back(p, p.asks, mv):      # nobody waits with their feet in the gutter, nor where cars cut the corner
+			p.held += dt
+			return false
+		if crowd and p.asks and not p.on and traffic.taken(p.asks) and not crowd.is_swept(p.pos) and not in_road(p.pos.x, p.pos.z):    # found no place, and waits further back
 			p.moving = false
 			p.held += dt
 			crowd.step(p, dx / maxf(d, 0.001), dz / maxf(d, 0.001), 0, dt, Vector2(tgt.x, tgt.z))
@@ -693,12 +710,12 @@ func step(p: Person, dt: float) -> bool:
 		var j := 0
 		if crowd and not i and not p.on and crowd.by_crossing(p):       # in time, so that they do not walk into those who wait already
 			j = _crossing_ahead(p, tgt, dx, dz, d, 2.7)
-			if j and traffic.taken(j):
+			if j and traffic.taken(j) and not in_road(p.pos.x, p.pos.z):
 				if crowd.claim(p, j): return false
 				if not crowd.is_swept(p.pos):      # no place left: a few steps back, but not on the road
 					i = j
 					p.into = j
-		if p.into and traffic.taken(i):
+		if p.into and traffic.taken(i) and not (crowd and in_road(p.pos.x, p.pos.z)):      # (who is in the road beside the crossing goes on, § 25, 3)
 			if crowd and i != j and crowd.claim(p, i): return false
 			p.into = 0
 			p.moving = false
@@ -858,7 +875,7 @@ func _setup_tickets() -> void:
 	pies.use_custom_data = true
 	pies.use_colors = true
 	var q := QuadMesh.new()
-	q.size = Vector2(0.95, 0.95)
+	q.size = Vector2(0.75, 0.75)
 	pies.mesh = q
 	pies.instance_count = places.size() * 2      # two desks
 	for i in pies.instance_count: pies.set_instance_color(i, Color.WHITE)
@@ -881,7 +898,7 @@ func _draw_tickets(t: float) -> void:
 			if part < 0 or solid <= 0.01: break
 			var p: Person = Game.tourism.spots[id].queue[i].body
 			if not p or not shapes.place.has(p): continue
-			pies.set_instance_transform(n, Transform3D(facing, Relief.up(Glide.pose(p.msg, t).origin) + Vector3(0, 2.15 * p.size + 0.25, 0)))
+			pies.set_instance_transform(n, Transform3D(facing, Ground.on(Glide.pose(p.msg, t).origin) + Vector3(0, (2.15 * p.size + 0.25) * Glide.SCALE, 0)))
 			pies.set_instance_custom_data(n, Color(part, solid, 0, 0))
 			n += 1
 	pies.visible_instance_count = n
@@ -894,7 +911,7 @@ func _run_place(h: Place, dt: float) -> void:
 		var g := make("guide")
 		if g:
 			g.place = h
-			g.size = 1.12
+			g.size = Glide.BODY
 			g.looks = Color(0, 2 + 6 * (randi() % 7), 4, 2 if h.fountain else 2 + 8)   # red shirt, straw hat; a flag for guides, not for the fountain keeper
 			put_at(g, Vector3(h.s.post[0], 0.15, h.s.post[1]))
 			g.want = atan2(h.dir.x, h.dir.y)
@@ -1073,7 +1090,7 @@ func _show(p: Person, t: float, dt: float) -> void:
 	if p.want != INF: p.ry += angle_difference(p.ry, p.want) * minf(1, dt * 8)
 	p.h = p.pos.y if absf(p.pos.y - p.h) > 1.2 or p.act > 0 else p.h + (p.pos.y - p.h) * minf(1, dt * 14)
 	p.show = clampf(p.show + (-dt if p.hidden else dt) * 5, 0, 1)
-	var size := p.size * clampf(p.grow, 0, 1) * p.show * 1.12
+	var size := p.size * clampf(p.grow, 0, 1) * p.show * Glide.BODY
 	var to := Vector3(p.pos.x, p.h + p.hop, p.pos.z)
 	var x := p.msg
 	var news := not p.told or p.act > 0 or p.opened != p.opened_was or x.basis.y != to or absf(x.origin.y - size) > 0.0001 or absf(angle_difference(x.basis.z.y, p.ry)) > 0.01

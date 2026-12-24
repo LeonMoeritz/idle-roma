@@ -2,6 +2,7 @@
 // (parkLights() in tools/web/js/park.js), which drifts about and goes on and off
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://shaders/ground.gdshaderinc"
 global uniform float g_night;
 global uniform float g_time;
 varying vec3 tint;
@@ -13,7 +14,7 @@ void vertex() {
 		off = vec3(sin(g_time * 0.43 + own) * 1.1, sin(g_time * 0.71 + own * 2.0) * 0.4, cos(g_time * 0.37 + own * 1.7) * 1.1);
 		shine = 2.2 * smoothstep(-0.2, 0.8, sin(g_time * 1.3 + own * 4.0));
 	}
-	vec4 p = MODELVIEW_MATRIX * vec4(off, 1.0);
+	vec4 p = VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz + off + vec3(0.0, ground_at(MODEL_MATRIX[3].xz).r, 0.0), 1.0);
 	p.xy += VERTEX.xy * INSTANCE_CUSTOM.w;
 	POSITION = PROJECTION_MATRIX * p;
 	tint = INSTANCE_CUSTOM.rgb * shine;

@@ -73,7 +73,7 @@ function cached(key, make) {
 
 class Kit {
   constructor(seed = 1) {
-    this.pos = []; this.col = []; this.fx = []; this.parts = [];
+    this.pos = []; this.col = []; this.fx = []; this.parts = []; this.tags = []; this.homes = [];
     this.m = new THREE.Matrix4(); this.stack = [];
     this.rand = rng(seed); this.jitter = 0.035; this.sway = 0; this.glow = 0; this.ao = true;
     this.inner = 0; this.glows = [];   // glow of arched recesses; lamps as [x, y, z, colour, size] for the night, and how many metres their light reaches if that does not follow from the size
@@ -88,6 +88,8 @@ class Kit {
     this.m = this.stack.pop();
     return this;
   }
+  /* A house at x, z: fn builds it. Remembers which triangles are its own (exportTown in tools/export.js). */
+  home(x, z, fn) { const from = this.tags.length / 3; fn(this); this.homes.push(from, this.tags.length / 3, x, z); return this; }
   /* Set glow/sway for the parts added inside fn. */
   lit(g, fn) { const o = this.glow; this.glow = g; fn(this); this.glow = o; return this; }
   wave(w, fn) { const o = this.sway; this.sway = w; fn(this); this.sway = o; return this; }
@@ -101,7 +103,7 @@ class Kit {
       this.pos.push(e[0] * x + e[4] * y + e[8] * z + e[12], wy, e[2] * x + e[6] * y + e[10] * z + e[14]);
       const a = this.ao ? 0.8 + 0.2 * Math.min(1, Math.max(0, (wy - 0.1) / 1.1)) : 1;
       this.col.push(c.r * j * a, c.g * j * a, c.b * j * a);
-      this.fx.push(swayFn ? swayFn(x, y, z) : this.sway, this.glow);
+      this.fx.push(swayFn ? swayFn(x, y, z) : this.sway, this.glow); this.tags.push(0);
     }
     return this;
   }
@@ -202,6 +204,19 @@ class Kit {
     return this.raw(up > 1e-6 ? [...a, ...c, ...b, ...a, ...d, ...c] : [...a, ...b, ...c, ...a, ...c, ...d], color, null, swayFn);
   }
 
+  /* A flat piece that shaders/panes.gdshaderinc draws something on (PANE says what). Two triangles, whatever is on it.
+     pts = its corners, anticlockwise from outside; o = its middle; r, u = one metre to the right and one upwards on it. */
+  shape(kind, pts, [ox, oy, oz], [rx, ry, rz], [ux, uy, uz], color) {
+    const arr = [], tag = [], S = 50 * Kit._s.setFromMatrixScale(this.m).x, code = (v) => { const q = Math.round(v * S); return [Math.min(511, Math.abs(q)), q > 0 ? 1 : 0]; };
+    for (let i = 1; i < pts.length - 1; i++) for (const p of [pts[0], pts[i], pts[i + 1]]) { const [x, y, z] = [p[0] - ox, p[1] - oy, p[2] - oz], [a, right] = code(x * rx + y * ry + z * rz), [b, up] = code(x * ux + y * uy + z * uz); arr.push(...p); tag.push(kind * 1048576 + a * 2048 + b * 4 + right * 2 + up); }
+    const ao = this.ao, n = this.tags.length; this.ao = false; this.raw(arr, color); this.ao = ao; tag.forEach((v, i) => { this.tags[n + i] = v; }); return this;
+  }
+  /* The same for a rectangle: r = half of it to the right, u = half of it upwards. */
+  pane(kind, [x, y, z], r, u, color) {
+    const P = (a, b) => [x + a * r[0] + b * u[0], y + a * r[1] + b * u[1], z + a * r[2] + b * u[2]], unit = (v) => { const l = Math.hypot(...v); return v.map((q) => q / l); };
+    return this.shape(kind, [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)], [x, y, z], unit(r), unit(u), color);
+  }
+
   /* ---- shared props ---- */
   flag(x, y, z, h, color, o = {}) {
     const w = o.w || 1.1, fh = o.fh || 0.7, ry = o.ry || 0;
@@ -289,6 +304,13 @@ class Kit {
         k.ball(0, 1.75, 0, 0.95, C.leaf); k.ball(0.5, 1.5, 0.3, 0.6, C.grassDark); k.ball(-0.45, 1.6, -0.3, 0.62, C.grassDark);
         if (fruit) for (let i = 0; i < 7; i++) { const a = i * 0.9; k.ball(Math.cos(a) * 0.85, 1.5 + (i % 3) * 0.3, Math.sin(a) * 0.85, 0.13, fruit, { detail: 0 }); }
       });
+    }, s);
+  }
+  /* a tree of a street: a clear trunk, so that people pass below, and a crown narrow enough for the houses behind */
+  plane(x, z, s = 1, y = 0.1, colors = [C.leaf, C.grassDark]) {
+    return this.at(x, y, z, this.rand() * 6, (k) => {
+      k.cyl(0, 0, 0, 0.09, 0.14, 1.9, 5, C.wood);
+      k.wave(0.03, () => { k.ball(0, 2.5, 0, 0.95, colors[0], { sy: 1.12 }); k.ball(0.42, 2.1, 0.2, 0.6, colors[1], { detail: 0 }); k.ball(-0.36, 2.95, -0.22, 0.62, colors[0], { detail: 0 }); });
     }, s);
   }
   bush(x, z, s = 1, y = 0.02, color) {
@@ -411,10 +433,10 @@ class Kit {
   }
 
   geometry() {
-    this.settle(); const g = new THREE.BufferGeometry();
+    this.settle(); const g = new THREE.BufferGeometry(); g.userData.homes = this.homes;
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.setAttribute('aFx', new THREE.Float32BufferAttribute(this.fx, 2));
+    g.setAttribute('aFx', new THREE.Float32BufferAttribute(this.fx, 2)); g.setAttribute('aTag', new THREE.Float32BufferAttribute(this.tags, 1));
     g.computeVertexNormals();
     g.computeBoundingSphere();
     return g;
@@ -428,4 +450,5 @@ class Kit {
 Kit._c = new THREE.Color();
 Kit._t = new THREE.Matrix4();
 Kit._v = new THREE.Vector3();
+Kit._s = new THREE.Vector3();
 Kit._up = new THREE.Vector3(0, 1, 0);

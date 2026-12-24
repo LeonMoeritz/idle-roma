@@ -73,7 +73,7 @@ func setup() -> void:
 		g.node.multimesh = mm
 		g.node.material_override = ShaderMaterial.new()
 		g.node.material_override.shader = preload("res://shaders/tinted.gdshader")
-		g.c = traffic.add_guest(kind, g.node, Game.data.cars[kind].len / 2, Game.data.cars[kind].speed)
+		g.c = traffic.add_guest(kind, g.node, Game.data.cars[kind].len / 2 * Glide.SCALE, Game.data.cars[kind].speed)
 		Sunlight.moves(g.node)
 		add_child(g.node)
 		_below(g, 1.0 + i * 5.0)
@@ -227,6 +227,6 @@ func _move(g: Guest, w: Track, dt: float, out: bool, stop := INF) -> void:
 	if not out and g.s < 0.8: b = p - Vector3(sin(g.c.ry), 0, cos(g.c.ry)) * 0.8
 	var f := (a - b).normalized()
 	g.c.told = false      # placed from here, not by traffic.gd
-	g.node.transform = Relief.lift(Transform3D(Basis.looking_at(-f), p))
+	g.node.transform = Relief.lift(Transform3D(Basis.looking_at(-f).scaled(Vector3.ONE * Glide.SCALE), p))
 	g.c.pos = Vector2(p.x, p.z)
 	if out or g.s >= 0.8: g.c.ry = atan2(f.x, f.z)
