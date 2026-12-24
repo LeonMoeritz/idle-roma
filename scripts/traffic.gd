@@ -937,13 +937,19 @@ func queue(node: String, phase: int, ahead := 1.1) -> bool:
 			return true
 	return false
 
-## Has the first car of one of this phase's streets stood there for so long, and there is room for it behind the junction?
+## Has the first car of one of this phase's streets stood there for so long, and there is room for it behind the junction, or will be in a moment?
 func overdue(node: String, phase: int, secs: float) -> bool:
 	for w: Way in into.get(node, []):
 		if signals.spots[node].from.get(w.a, 0) != phase: continue
 		var c := _head(w)
-		if c and c.still > secs and minf(w.halt, w.length) - c.d - c.half < 1.5 and (c.why != ROOM or _has_place(c)): return true
+		if c and c.still > secs and minf(w.halt, w.length) - c.d - c.half < 1.5 and (c.why != ROOM or _has_place(c) or _soon_empty(c)): return true
 	return false
+
+## Does the queue behind the junction, which leaves no room for this car, have green itself right now? (a bus needs more room than the
+## cars from the other streets, which fill every gap before it: it never got off with a green of five seconds)
+func _soon_empty(c: Car) -> bool:
+	var t := next(c)
+	return t != null and t.node != "" and signals.spots.has(t.to.b) and signals.open(t.to.b, t.to.a)
 
 ## Is one of this phase's streets so full that somebody at the junction before it cannot go on? (as sensors for tailbacks tell in a real city)
 func spills(node: String, phase: int, reach := 13.0) -> bool:
