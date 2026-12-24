@@ -85,15 +85,17 @@ def facing(m, t, eye, col):
     if np.dot(np.cross(b - a, c - a), np.array(eye) - (a + b + c) / 3) < 0: b, c = c, b
     m.tri(tuple(map(float, a)), tuple(map(float, b)), tuple(map(float, c)), col)
 
-def bite(t, inside, touches, deep=3):
-    """What is left of a triangle of the ground where an opening goes through it"""
-    if not touches(t): return [t]
-    if deep == 0: return [] if inside(*(sum(p[k] for p in t) / 3 for k in range(3))) else [t]
-    a, b, c = t; mid = lambda p, q: tuple((u + v) / 2 for u, v in zip(p, q)); ab, bc, ca = mid(a, b), mid(b, c), mid(c, a); parts = [bite(q, inside, touches, deep - 1) for q in ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca))]
-    return [t] if all(len(p) == 1 for p in parts) and all(p[0] in ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)) for p in parts) else [q for p in parts for q in p]
+def bite(t, where, wide, q0, q1, inside, touches, small=0.55):
+    """What is left of a triangle of the ground where an opening goes through it. where: the frame of the opening, wide: half of it, from q0 to q1 into the mountain"""
+    q = [where(p[0], p[2]) for p in t]
+    if max(o[0] for o in q) < q0 or min(o[0] for o in q) > q1 or min(o[1] for o in q) > wide or max(o[1] for o in q) < -wide or not touches(t): return [t]
+    L = [math.dist(t[k], t[(k + 1) % 3]) for k in range(3)]; k = L.index(max(L))
+    if L[k] < small: return [] if inside(*(sum(p[k] for p in t) / 3 for k in range(3))) else [t]
+    a, b, c = t[k], t[(k + 1) % 3], t[(k + 2) % 3]; m = tuple((u + v) / 2 for u, v in zip(a, b)); A, B = (a, m, c), (m, b, c); x, y = (bite(q, where, wide, q0, q1, inside, touches, small) for q in (A, B))
+    return [t] if x == [A] and y == [B] else x + y
 
-def cave(m, at, R, high, low, q, deep=11.0):
-    """Where water comes out of the mountain, or goes into it: a mouth of natural rock, black inside. R: half its width, high: of the vault, low: where its walls begin, below the water"""
+def cave(m, at, R, high, low, q, deep=11.0, bed=-3.3, front=0.0):
+    """Where water comes out of the mountain, or goes into it: a mouth of natural rock, black inside. R: half its width, high: of the vault, low: where its walls begin, below the water, bed: how deep that is, front: where the bed begins"""
     N = 11; ring = [(-1.0, low)] + [(-math.cos(i / N * math.pi) * (1 + 0.1 * math.sin(i * 2.3)), max(low + 0.8, high * math.sin(i / N * math.pi) ** 0.8 * (1 + 0.08 * math.sin(i * 1.7 + 1)))) for i in range(N + 1)] + [(1.0, low)]; rows = []
     for k, d in enumerate((-0.6, 1.8, 4.2, 7.0, deep)): w = R * (1 - 0.05 * k); rows.append([at(s * w * q.uniform(0.95, 1.05), y * (1 - 0.05 * k) + (q.uniform(-0.2, 0.2) if y > low else 0), d + q.uniform(-0.35, 0.35)) for s, y in ring])
     shade = [0.72, 0.42, 0.22, 0.1]
@@ -101,7 +103,7 @@ def cave(m, at, R, high, low, q, deep=11.0):
         for i in range(len(ring) - 1):
             for t in ((A[i], B[i], B[i + 1]), (A[i], B[i + 1], A[i + 1])): c = stone(*np.mean(t, 0)); facing(m, t, at(0, high * 0.3, 0), tuple(v * shade[k] for v in c))
     for i in range(1, len(ring) - 1): facing(m, (rows[-1][0], rows[-1][i], rows[-1][i + 1]), at(0, high * 0.3, 0), (0.03, 0.035, 0.045))
-    floor = [at(s * R * 1.7, low + 0.05, d) for d in (-5, deep) for s in (-1, 1)]
+    floor = [at(s * R * 1.7, bed, d) for d in (front, deep + 1) for s in (-1, 1)]
     for t in ((floor[0], floor[1], floor[2]), (floor[1], floor[3], floor[2])): facing(m, t, at(0, high * 4, 0), (0.1, 0.16, 0.18))      # the bed below the water
     # behind the boulders a face of rock spreads out from the edge of the mouth and runs into the mountain: nothing shows of where the ground ends
     skirt = [[at(s * R * f, low if y <= low else y * (1 + (f - 1) * R / high) + (q.uniform(-0.25, 0.25) if f > 1 else 0), d) for s, y in ring] for f, d in ((0.97, -0.1), (1.35, 0.9), (1.75, 2.6))]

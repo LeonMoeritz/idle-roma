@@ -212,16 +212,6 @@ def border(city, m, places, n=OUT // 4):
         k = 16; h = np.maximum(k - np.abs(d - e), 0) / k; d = np.minimum(d, e) - h * h * k / 4   # flows into the round border
     return d
 
-def fir(snow):
-    """A fir of the mountain forest, simple enough to stand there by the thousand"""
-    m = Mesh(); N = 5
-    def cone(y0, r, y1, col):
-        P = [(r * math.cos(i / N * 2 * math.pi), y0, r * math.sin(i / N * 2 * math.pi)) for i in range(N)]
-        for i in range(N): m.tri(P[i], P[(i + 1) % N], (0, y1, 0), col)
-    cone(0.5, 1.5, 3.4, rgb('#2f7850')); cone(1.9, 1.15, 5.2, rgb('#3a8a5e'))
-    if snow: cone(1.35, 1.12, 3.5, rgb('#eef5fb')); cone(3.0, 0.78, 5.3, rgb('#f7fbff'))
-    return m.outward(np.array([0, 1.0, 0]))
-
 MOUNT = (21, 80, 4)              # the ski slope of tools/web/js/gastein.js: half its width, its length, where it starts behind the middle of the plot
 def tuft():
     """Three bunches of long grass that sway in the wind"""
@@ -521,7 +511,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
             room = (np.hypot(solid[:, 0] - x, solid[:, 1] - z) - solid[:, 2]).min() if off > 7 else 99
             # on the side of the town it ends early: the ski slope is there
             bend = 9 * (noise(x / 13 + 70, z / 13 + 8) - 0.5) * step(3, 12, q)      # behind its mouth it is a hill like any other, no dam along the track
-            mound = (7.4 + 0.5 * max(0, q - 1) + 0.8 * bend + 2.2 * (noise(x / 6 + 5, z / 6 + 31) - 0.5) * step(2, 6, q)) * (1 - step(7.2, 30 if x < X else 15.5, off + bend)) * step(-16, 1.0, q) * (1 - step(24, 44, q)) + 3 * (noise(x / 8, z / 8 + 9) - 0.5) * step(8, 14, off) * (1 if x < X else 1 - step(13.5, 19, off))
+            mound = (7.4 + 0.5 * min(5, max(0, q - 1)) + 0.12 * max(0, q - 6) + 0.8 * bend + 2.2 * (noise(x / 6 + 5, z / 6 + 31) - 0.5) * step(2, 6, q)) * (1 - step(7.2 if x < X else 5.8, 30 if x < X else 15.5, off + bend)) * step(-16, 1.0, q) * (1 - step(24, 44, q)) + 3 * (noise(x / 8, z / 8 + 9) - 0.5) * step(8, 14, off) * (1 if x < X else 1 - step(13.5, 19, off))
             hill = max(hill, min(mound, max(0, 0.62 * room + 0.35 * bend * step(1, 9, room)), 99 if q > 0 else 0.8 * (off - 6.5)))
         elif off < 8.5 and north < z < south: return flat
         fd, ft, fy = brook.near(x, z); lx, lz = brook.frame(x, z); gully = None
@@ -545,6 +535,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
     def height(x, z):
         y = natural(x, z)
         if z > 50 and (q := np.hypot(bed[:, 0] - x, bed[:, 1] - z).min()) < 40: y = min(y, -0.45 + 0.16 * max(0, q - 13) + 0.012 * max(0, q - 13) ** 2 + 60 * step(76, 100, z))      # down the valley the meadow beside the river rises softly, no step in it
+        if z < -40 and (q := float(np.interp(z, bed[:, 1], bed[:, 0])) - x) > 0 and q < 44: y = min(y, -0.45 + 0.4 * max(0, q - 12) + 0.03 * max(0, q - 12) ** 2 + 60 * step(-8, -2, max(into(c, x, z)[0] for c in lairs)))      # and up the valley on the side without a road
         if tunnel.of(x, z)[0] < 1 and (q := np.hypot(WAY[:, 0] - x, WAY[:, 1] - z).min()) < 26 and dist(x, z) > 1: y = min(y, -0.35 + 0.55 * max(0, q - 10.5) + 0.04 * max(0, q - 10.5) ** 2)      # the last pieces of the slope end beside the road
         for r, p in sorted(((r, p) for p in pads if (r := math.hypot(p[0] - x, p[1] - z)) < 12.5), reverse=True): k = 1 - step(6.0 if z < 50 else 4.6, 12.5, r); y = (y if z < 50 else max(y, -0.45)) * (1 - k) + p[2] * k
         return y
@@ -674,7 +665,8 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
             for i in range(1, len(Q) - 1): wild.tri(Q[0], Q[i], Q[i + 1], base); first.tri(Q[0], Q[i], Q[i + 1], some); opened.tri(Q[0], Q[i], Q[i + 1], whole)
     first_ground = len(g.v); faces = []
     # where something goes into the mountain the ground is open: metres into it and beside the middle, half the width, the height (straight for what is built, round for a cave), the foot, how far down, from where to where
-    holes = [(portal, 4.2, 6.3, 0.3, True, -0.3, -2.5, 6), (tunnel.of, 4.8, 6.4, 0.3, True, -0.3, -2.5, 6), *((lambda x, z, c=c: into(c, x, z), 4.7, 5.6, -0.4, False, -9, -7, 9) for c in lairs), (lambda x, z: into(spring, x, z), 2.15, 2.7, water_ - 0.4, False, water_ - 0.3, -1.6, 6)]
+    holes = [(portal, 4.2, 6.3, 0.3, True, -0.3, -2.5, 6), (tunnel.of, 4.8, 6.4, 0.3, True, -0.3, -2.5, 6), *((lambda x, z, c=c: into(c, x, z), 5.2, 6.0, -0.4, False, -9, -7, 9) for c in lairs), (lambda x, z: into(spring, x, z), 2.15, 2.7, water_ - 0.4, False, water_ - 0.3, -1.6, 6)]
+    brook.holes = holes[2:-1]
     for i in range(n):
         for j in range(n):
             for t in pieces(i, j):
@@ -682,15 +674,26 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
                 parts = [t]
                 for where, wide, high, foot, built_, under_, q0, q1 in holes:
                     q = [where(p[0], p[2]) for p in t]
-                    if max(p[0] for p in q) > q0 and min(p[0] for p in q) < q1 and min(abs(p[1]) for p in q) < wide + 5: parts = [r_ for p in parts for r_ in cliffs.bite(p, lambda x, y, z: (lambda o: q0 < o[0] < q1 and abs(o[1]) < wide and under_ < y < foot + (high if built_ else high * math.sqrt(1 - (o[1] / wide) ** 2)))(where(x, z)), lambda t_: max(p[1] for p in t_) > under_ and min(p[1] for p in t_) < foot + high)]
+                    if max(p[0] for p in q) > q0 and min(p[0] for p in q) < q1 and min(abs(p[1]) for p in q) < wide + 5: parts = [r_ for p in parts for r_ in cliffs.bite(p, where, wide, q0, q1, lambda x, y, z: (lambda o: q0 < o[0] < q1 and abs(o[1]) < wide and under_ < y < foot + (high if built_ else high * (1 - (o[1] / wide) ** 2) ** 0.4))(where(x, z)), lambda t_: max(p[1] for p in t_) > under_ and min(p[1] for p in t_) < foot + high)]
                 faces += parts
-    F_ = np.array(faces); n_ = np.cross(F_[:, 1] - F_[:, 0], F_[:, 2] - F_[:, 0]); size_ = np.linalg.norm(n_, axis=1); lean_ = np.abs(n_[:, 1]) / np.maximum(size_, 1e-9); mid_ = F_.mean(1)[:, [0, 2]]; by_ = cKDTree(mid_).query(mid_, 14)[1]; lean_ = (lean_[by_] * size_[by_]).sum(1) / size_[by_].sum(1)
+    slopes = []; F_ = np.array(faces); n_ = np.cross(F_[:, 1] - F_[:, 0], F_[:, 2] - F_[:, 0]); size_ = np.linalg.norm(n_, axis=1); lean_ = np.abs(n_[:, 1]) / np.maximum(size_, 1e-9); mid_ = F_.mean(1)[:, [0, 2]]; by_ = cKDTree(mid_).query(mid_, 14)[1]; lean_ = (lean_[by_] * size_[by_]).sum(1) / size_[by_].sum(1)
     for t, lean in zip(faces, lean_.tolist()):
                 col = paint(*t, lean); mx, my, mz = ((t[0][k] + t[1][k] + t[2][k]) / 3 for k in range(3)); a, up_hill = ski(mx, mz)
                 if not (-50 < a < 44 and 2 < up_hill < 128): g.tri(*t, col); continue
                 if max(p[0] for p in t) > -28 and min(off_all(*ski(p[0], p[2])) for p in t) > 14: g.tri(*t, col); continue      # the green flank beside the town: the mountain is lifted in one piece (scripts/main.gd), but the ground goes down there
-                state = R.getstate(); hillside(t); R.setstate(state)
+                state = R.getstate(); hillside(t); R.setstate(state); slopes.append(t)
     last_ground = len(g.v)
+    # the mountain of the ski slope is lifted in one piece, the ground beside it bends: its edge goes on downwards as rock, or one looks through between them
+    rim_ = {}
+    for t in slopes:
+        for i in range(3): a, b, c = t[i], t[(i + 1) % 3], t[(i + 2) % 3]; k = tuple(sorted((tuple(round(v, 2) for v in a), tuple(round(v, 2) for v in b)))); rim_[k] = None if k in rim_ else (a, b, c)
+    for a, b, c in filter(None, rim_.values()):
+        eye = (a[0] + 30 * (c[0] - a[0]), a[1], a[2] + 30 * (c[2] - a[2]))      # the same for the ground, towards the mountain
+        for q in ((a, b, (b[0], b[1] - 16, b[2])), (a, (b[0], b[1] - 16, b[2]), (a[0], a[1] - 16, a[2]))):
+            if max(p[1] for p in (a, b)) > 1.5: cliffs.facing(g, q, eye, cliffs.stone(*(sum(p[k] for p in q) / 3 for k in range(3))))
+        a, b = ((p[0], formed(*p), p[2]) for p in (a, b)); low_ = [(p[0], p[1] - 16, p[2]) for p in (a, b)]; mid_ = [(a[k] + b[k]) / 2 for k in range(3)]; eye = (mid_[0] + 30 * (mid_[0] - c[0]), mid_[1], mid_[2] + 30 * (mid_[2] - c[2]))
+        for t in ((a, b, low_[1]), (a, low_[1], low_[0])):
+            for m in (wild, first, opened): cliffs.facing(m, t, eye, cliffs.stone(*(sum(p[k] for p in t) / 3 for k in range(3))))
     # ---- the stream itself, white where it drops; its banks (the ground) cut into it unevenly
     rip = random.Random(5)
     def stone(x, y, z, r, col):
@@ -1087,8 +1090,8 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
     print(city, 'trees', {k[0] + (' ' + k[1] if k[1] else ''): len(a) // 16 for k, a in kinds.items()}); brook.kinds, brook.pasture = kinds, pasture
     # ---- the mouths of the caves, and the rock around them
     brook.rock = Mesh(); cq = np.random.default_rng(41)
-    for c in lairs: cliffs.cave(brook.rock, cliffs.frame(*c), 5.0, 6.0, -3.4, cq, 13.0)
-    up_there = cliffs.frame(*spring); cliffs.cave(brook.rock, lambda a, y, d: (lambda p: (p[0], p[1] + water_ - 0.45, p[2]))(up_there(a, y, d)), 2.3, 3.0, -1.0, cq, 8.0)
+    for c in lairs: cliffs.cave(brook.rock, cliffs.frame(*c), 5.0, 6.0, -9.0, cq, 13.0, -3.3, -5)
+    up_there = cliffs.frame(*spring); cliffs.cave(brook.rock, lambda a, y, d: (lambda p: (p[0], p[1] + water_ - 0.45, p[2]))(up_there(a, y, d)), 2.3, 3.0, -1.6, cq, 8.0, -1.0, 0.2)
     print(city, 'mountains:', count, 'ribs of rock', ribs, 'paths', ways_, 'of', len(doors), 'firs', len(green) // 16, 'with snow', len(white) // 16, 'highest', round(max(p[1] for p in spot.values())))
     print('cows', len(herd) // 16); return (green, white, herd, low, (wild, first, opened, wild_firs, open_firs, wild_low)), buried
 
@@ -1708,6 +1711,10 @@ def build(city):
     hills = Hills(city) if os.path.exists(raw + 'town.json') else None
     if hills: g.v = hills.split(np.array(g.v, np.float32))
     g.v = clear_of_garage(D, town_json.get('hole'), np.array(g.v, np.float32).reshape(-1, 3, 9))
+    if wild:                                    # nor does any grass lie in the caves of the river
+        for where, wide, high, foot, *_, q0, q1 in brook.holes:
+            q0, q1 = q0 + 6, 15; q = np.array(g.v, np.float32).reshape(-1, 3, 9); c = where.__defaults__[0]; near_ = np.hypot(q[:, :, 0] - c[0], q[:, :, 2] - c[1]).min(1) < 30; g.v = q[~near_].reshape(-1, 9).tolist()
+            for t in q[near_].tolist(): g.v += [p for r_ in cliffs.bite(tuple(map(tuple, t)), where, wide + 0.6, q0, q1, lambda x, y, z: q0 < where(x, z)[0] < q1 and abs(where(x, z)[1]) < wide + 0.6 and y < 5.2, lambda t_: min(p[1] for p in t_) < 5.2) for p in r_]
     g.save(raw + 'around_ground.bin')
     if wild:                                    # how high the land and the roofs are, in squares of 6 metres: the camera stays above them (_place_camera in scripts/main.gd)
         S_, N_ = 6, 67; land_, tops_ = np.zeros((N_, N_)), np.zeros((N_, N_))
