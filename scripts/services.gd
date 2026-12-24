@@ -7,7 +7,8 @@ const DOOR := -2.2           # where the vehicle stands, in the frame of the plo
 const HOME := 0.35
 const FRONT := 3.0           # where the pavement begins
 const SPEED := 6.4
-const HALF := 1.5            # half its length
+const HALF := 1.5 * Glide.SCALE            # half its length
+const CREW := Vector3.ONE * 0.86          # the crew is modelled 1.65 m tall, people are 1.4 m
 const WORK := 7.0            # seconds the crew needs
 const PACE := 2.6            # over the pavement
 const SMOKE := {"kyoto": ["#8b8790", "#a9a5ad", "#6f6b75"], "rome": ["#efe6d6", "#d9c9a8"], "cairo": ["#ffd27a", "#ffb35c"], "paris": ["#ffe27a", "#ffffff"], "gastein": ["#ffffff", "#ffb35c"]}
@@ -52,6 +53,7 @@ func setup(mat: Material) -> void:
 	if Game.has_res("service_legs0"): for i in 2: legs.append(_part("service_legs%d" % i, mat, node))
 	crew = _part("service_crew", mat, self)
 	crew.visible = false
+	crew.scale = CREW
 	c = main.traffic.add_guest("service", node, HALF, SPEED)
 	var from := tr * Vector3(DOOR, 0, FRONT + 1.6)
 	lane = _spot(Vector2(from.x, from.z), HALF + 0.4)
@@ -110,7 +112,7 @@ func _park() -> void:
 	state = "home"
 	free = false
 	t = 1.5
-	node.transform = tr * Transform3D(Basis.IDENTITY, Vector3(DOOR, 0.16, HOME))
+	node.transform = tr * Transform3D(Basis.from_scale(Vector3.ONE * Glide.SCALE), Vector3(DOOR, 0.16, HOME))
 	crew.visible = false
 	if Game.has_res("service_car_snow"): car.mesh = Game.res("service_car_snow" if int(Game.year) % 4 == 3 else "service_car")
 
@@ -221,7 +223,7 @@ func _slide(dt: float, inward: bool) -> void:
 	c.told = false                        # placed from here, not by traffic.gd
 	c.pos = Vector2(p.x, p.z)
 	c.ry = atan2(f.x, f.z)
-	node.transform = Relief.lift(Transform3D(Basis(Vector3.UP, c.ry), p))
+	node.transform = Relief.lift(Transform3D(Basis(Vector3.UP, c.ry).scaled(Vector3.ONE * Glide.SCALE), p))
 	if inward and out.cum[-1] - at > 4.0 and not c.segs.is_empty(): main.traffic.let_out(c)
 
 ## The crew gets off on the side of the pavement and looks at the sight.
@@ -254,6 +256,6 @@ func show_legs(clock: float) -> void:
 	legs[1].visible = a == 1
 
 func place_at(from: Vector3, dir: Vector3) -> bool:
-	return on() and AABB(Vector3(-4.2, 0, -3), Vector3(8.4, 5, 6)).intersects_ray(inv * from, inv.basis * dir) != null
+	return on() and AABB(Vector3(-4.2, 0, -3), Vector3(8.4, 5, 6)).intersects_ray(inv * (from - Vector3.UP * Ground.at(tr.origin.x, tr.origin.z)), inv.basis * dir) != null
 
 func height() -> float: return [1.8, 4.6, 5.4, 7.0][maxi(0, look)]

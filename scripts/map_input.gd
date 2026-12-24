@@ -115,7 +115,7 @@ func _tap(p: Vector2) -> void:
 	var from := camera.eye.project_ray_origin(p)
 	var dir := camera.eye.project_ray_normal(p)
 	var guest := main.people.vip
-	if guest and guest.state != "gone" and camera.eye.unproject_position(Relief.up(guest.pos) + Vector3(0, 1.2, 0)).distance_to(p) < 46 * get_window().content_scale_factor:
+	if guest and guest.state != "gone" and camera.eye.unproject_position(Ground.on(guest.pos) + Vector3(0, 0.9, 0)).distance_to(p) < 46 * get_window().content_scale_factor:
 		main.greet_vip()
 		return
 	var gate := main.transit.place_at(from, dir)
@@ -129,7 +129,7 @@ func _tap(p: Vector2) -> void:
 	var near := INF
 	for id in Game.sites:
 		var v: Main.Site = main.sites[id]
-		var inv := v.node.global_transform.affine_inverse()
+		var inv := v.node.global_transform.translated(Vector3.UP * Ground.at(v.s.x, v.s.z)).affine_inverse()
 		var hit = AABB(Vector3(-v.s.w / 2, 0, -v.s.d / 2), Vector3(v.s.w, 6, v.s.d)).intersects_ray(inv * from, inv.basis * dir)
 		if hit == null and v.s.has("mount"):              # the slope on the mountain belongs to it as well
 			for i in 6:
@@ -147,7 +147,7 @@ func _tap(p: Vector2) -> void:
 		if camera.now.dist < 60:
 			for q in main.people.list:
 				if q.hidden or q.state == "gone" or q.kind not in ["", "local"] or q.state == "guide": continue
-				var d := camera.eye.unproject_position(Relief.up(q.pos) + Vector3(0, 0.8, 0)).distance_to(p)
+				var d := camera.eye.unproject_position(Ground.on(q.pos) + Vector3(0, 0.6, 0)).distance_to(p)
 				if d < least:
 					least = d
 					who = q

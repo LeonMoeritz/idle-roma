@@ -10,7 +10,7 @@ const X = {
   /* parts = [geometry, matrix or null, tag]; file: count, then x y z, r g b, fx fy, tag per vertex, as floats */
   async mesh(name, parts) {
     const n = parts.reduce((a, p) => a + p[0].attributes.position.count, 0), F = new Float32Array(1 + n * 9), v = new THREE.Vector3(); F[0] = n; let o = 1;
-    for (const [g, m, tag = 0] of parts) { const P = g.attributes.position, K = g.attributes.color, Q = g.attributes.aFx; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); if (m) v.applyMatrix4(m); F[o++] = v.x; F[o++] = v.y; F[o++] = v.z; F[o++] = X.enc(K.getX(i)); F[o++] = X.enc(K.getY(i)); F[o++] = X.enc(K.getZ(i)); F[o++] = Q ? Q.getX(i) : 0; F[o++] = Q ? Q.getY(i) : 0; F[o++] = tag; } }
+    for (const [g, m, tag = 0] of parts) { const P = g.attributes.position, K = g.attributes.color, Q = g.attributes.aFx, T = g.attributes.aTag; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); if (m) v.applyMatrix4(m); F[o++] = v.x; F[o++] = v.y; F[o++] = v.z; F[o++] = X.enc(K.getX(i)); F[o++] = X.enc(K.getY(i)); F[o++] = X.enc(K.getZ(i)); F[o++] = Q ? Q.getX(i) : 0; F[o++] = Q ? Q.getY(i) : 0; F[o++] = T && T.getX(i) || tag; } }
     await X.send(`tools/raw/${name}.bin`, F); X.log[name] = n / 3;
   },
   hex: (c) => [c.r, c.g, c.b].map((v) => Math.round(v * 1e5) / 1e5),
@@ -38,6 +38,20 @@ const EXTRA = {
   fighter(i) { const color = [C.red, C.blue][i], k = new Kit(90 + i); k.box(-0.1, 0, 0, 0.16, 0.42, 0.18, '#d69a6d'); k.box(0.1, 0, 0, 0.16, 0.42, 0.18, '#d69a6d'); k.box(0, 0.36, 0, 0.5, 0.2, 0.36, color); k.box(0, 0.52, 0, 0.44, 0.4, 0.28, C.goldDark); k.ball(0, 1.14, 0, 0.21, '#d69a6d'); k.dome(0, 1.16, 0, 0.25, 0.26, 8, C.gold); k.box(0, 1.36, -0.02, 0.07, 0.24, 0.4, color); k.cyl(-0.32, 0.55, 0.2, 0.3, 0.3, 0.07, 10, color, { rx: Math.PI / 2 }); k.box(0.32, 0.7, 0.34, 0.06, 0.06, 0.75, '#e8eef2'); return k.geometry(); },
   bag(i) { const k = new Kit(70 + i); k.ao = false; if (i < 4) { const c = ['#3f4752', '#4b5563', '#39414c', '#566070'][i]; k.ball(0, 0.26, 0, 0.36, c, { detail: 1, sy: 0.85 }); k.cyl(0, 0.5, 0, 0.05, 0.14, 0.2, 5, c); k.box(0, 0.5, 0, 0.16, 0.05, 0.16, '#ffc629'); } else if (i === 4) { k.box(0, 0, 0, 0.6, 0.42, 0.5, '#c79a62', { ry: 0.4 }); k.box(0, 0.42, 0.05, 0.6, 0.04, 0.3, '#b08550', { ry: 0.4, rx: 0.3 }); } else { k.cyl(0, 0.05, 0, 0.1, 0.1, 0.4, 6, '#57b47a', { rx: 1.5 }); k.box(0.3, 0.02, 0.1, 0.3, 0.1, 0.2, '#e8483f', { ry: 0.6 }); k.ball(-0.25, 0.08, 0.2, 0.1, '#f0a92e', { detail: 0 }); } return k.geometry(); }
 };
+
+/* Only what stands still in the town, after a change to houses, trees or street furniture that leaves the plan of the city as it is.
+   plots and service: from data/<city>.json, for the houses that came later. Then res://models/_b.gd -- town:<city> and tile_models.gd. */
+/* Switch to that city at once (no flight over the globe), even if the save has not opened it yet; the save of the page is never touched. */
+async function openCity(to) { Game.save = () => {}; if (!to || to === CITY.id) return; Game.travel(to); view.enterCity(); if (CITY.id !== to) throw new Error('could not open ' + to); await X.wait(1500); }
+async function exportPlots(to, plots, service) { await openCity(to); const g = plotHouses(plots, service).geometry(); await X.mesh(`${CITY.id}/plots`, [[g, new THREE.Matrix4()]]); await X.send(`tools/raw/${CITY.id}/plots.homes`, new Float32Array(g.userData.homes)); return g.attributes.position.count / 3; }
+async function exportTown(to, plots, service) {
+  await openCity(to);
+  const probe = new THREE.Group(); buildWorld(probe); probe.updateMatrixWorld(true); const carpets = Object.values(view.world.carpets).map((m) => view.root.children.indexOf(m) - 1);
+  const list = probe.children.filter((m, i) => m.isMesh && !m.isInstancedMesh && !carpets.includes(i) && m.material === MAT && !m.userData.transit); list.splice(-9); const out = [];
+  for (let i = 0; i < list.length; i++) { if (!list[i].geometry.attributes.position.count) continue; await X.mesh(`${CITY.id}/static${i}`, [[list[i].geometry, list[i].matrixWorld]]); await X.send(`tools/raw/${CITY.id}/static${i}.homes`, new Float32Array(list[i].geometry.userData.homes || [])); out.push([i, list[i].geometry.attributes.position.count / 3]); }
+  if (plots) out.push(['plots', await exportPlots(CITY.id, plots, service)]);
+  return out;
+}
 
 /* Sights without a fence, a queue or gates in the Godot version: people come and go as they like. */
 const OPEN_SITES = ['trevi', 'steps'];
@@ -86,37 +100,38 @@ async function exportSights(ids) {
 async function exportPicture(P, l, q) { UI.makeThumb(l, q); const b = await (await fetch(UI.thumbs[l.id + q])).blob(); await X.send(`icons/${P}_${l.id}_${q}.png`, b); }
 
 async function exportCity(to) {
-  Game.save = () => {};   // never touch the save of the page
-  if (to && to !== CITY.id) {   // switch to that city at once (no flight over the globe), even if the save has not opened it yet
-    Game.travel(to); view.enterCity();
-    if (CITY.id !== to) throw new Error('could not open ' + to);
-    await new Promise((f) => setTimeout(f, 1500));
-  }
+  await openCity(to);
   const P = CITY.id, M = (n) => `${P}/${n}`, { r3, mesh, send } = X, round = (a) => a.map((p) => p.map(r3));
   view.setPreview(0); view.root.updateMatrixWorld(true);
   const D = { id: P, sites: {}, statics: [], trees: [] }, planes = [], kids = view.root.children, probe = new THREE.Group(); buildWorld(probe); const n = probe.children.length, W = view.world, carpets = Object.values(W.carpets);
   /* ---- the town and the country ---- */
   const own = kids.slice(1, 1 + n), solidMeshes = own.filter((m) => m.isMesh && !m.isInstancedMesh && !carpets.includes(m) && m.material === MAT && !m.userData.transit), birds = solidMeshes.splice(-9);
-  for (let i = 0; i < solidMeshes.length; i++) { if (!solidMeshes[i].geometry.attributes.position.count) continue; await mesh(M('static' + i), [[solidMeshes[i].geometry, solidMeshes[i].matrixWorld]]); D.statics.push({ name: 'static' + i, cast: solidMeshes[i].castShadow }); }
+  for (let i = 0; i < solidMeshes.length; i++) { if (!solidMeshes[i].geometry.attributes.position.count) continue; await mesh(M('static' + i), [[solidMeshes[i].geometry, solidMeshes[i].matrixWorld]]); if ((solidMeshes[i].geometry.userData.homes || []).length) await send(`tools/raw/${P}/static${i}.homes`, new Float32Array(solidMeshes[i].geometry.userData.homes)); D.statics.push({ name: 'static' + i, cast: solidMeshes[i].castShadow }); }
+  /* the plan of the town in numbers, for tools/town_ground.py, which makes the streets, pavements, squares and gardens from it */
+  await send(`tools/raw/${P}/town.json`, JSON.stringify({ map: MAP, river: { ...RIVER, half: RIVER_HALF, y: WATER_Y }, nodes: NODES, rings: RINGS, piazza: PIAZZA || null, park: CITY.plan().park || null, hills: CITY.plan().hills || [], ground: solidMeshes.indexOf(own.find((m) => m.geometry && m.geometry === W.ground.geometry)),
+    edges: Streets.edges.filter((e) => !e.outer).map((e) => ({ a: e.a, b: e.b, ring: e.ring || null, bridge: !!e.bridge, pave: e.pave || 0, rank: e.rank || 2, pts: round(e.pts) })), hole: W.parking ? W.parking.grid.cut : null,
+    plots: LANDMARKS.map((l) => ({ id: l.id, inRing: !!l.inRing, out: round(plotOutline(PLOTS[l.id]).map(([x, z]) => toWorld(l, x, z))) })), homes: W.homes.map((h) => [h.x, h.z, h.w, h.d, h.ry].map(r3)), stops: W.stops.map((q) => [q.x, q.z, q.ry].map(r3)), lamps: round(W.lamps), alley: round(W.alley), carts: round(W.carts) }));
+  if (W.alleyTree) await mesh(M('alley'), [[W.alleyTree, null]]);
   const trees = own.filter((m) => m.isInstancedMesh); for (let i = 0; i < trees.length; i++) { await mesh(M('tree' + i), [[trees[i].geometry, null]]); D.trees.push({ name: 'tree' + i, at: Array.from(trees[i].instanceMatrix.array, r3) }); }
   const clouds = own.filter((m) => m.isMesh && m.material !== MAT); for (let i = 0; i < clouds.length; i++) await mesh(M('cloud' + i), [[clouds[i].geometry, null]]); D.clouds = clouds.map((m) => m.userData); await mesh(M('bird'), [[birds[0].geometry, null]]);
   /* ---- city projects: hidden until bought ---- */
   /* for scripts/river.gd: where the river ends, its two colours, and how wide it is if not RIVER_HALF; `mouth`: where a stream runs into it */
   const RIVER_LOOK = {
-    rome: { ends: [-244, 264], water: ['#2f9fa6', '#46b7ba'] }, paris: { ends: [-76.7, 77], water: ['#3f8fa8', '#58a9bf'] }, kyoto: { ends: [-77, 77], water: ['#48a394', '#63bcab'] },
+    rome: { ends: [-244, 264], water: ['#2f9fa6', '#46b7ba'] }, paris: { ends: [-244, 264], water: ['#3f8fa8', '#58a9bf'] }, kyoto: { ends: [-77, 77], water: ['#48a394', '#63bcab'] },
     cairo: { ends: [-76, 75.8], water: ['#2a7fae', '#429ac4'] }, gastein: { wide: 3.9, ends: [-400, 400], water: ['#2f9c93', '#4fbfb2'] } };
   const G = W.group; D.extras = {};
   await mesh(M('gelato'), G.gelato.children.map((m) => [m.geometry, m.matrixWorld])); await mesh(M('cafes'), G.lights.children.map((m) => [m.geometry, m.matrixWorld]));
   for (let i = 0; i < G.boats.children.length; i++) await mesh(M('boat' + i), [[G.boats.children[i].geometry, null]]);
   for (let i = 0; i < G.balloon.children.length; i++) await mesh(M('balloon' + i), [[G.balloon.children[i].geometry, null]]);
   if (P === 'gastein') { const { x, z, ry, seat: [a, b] } = LOST, q = ry + 0.5, u = a + 0.15 * Math.sin(0.5), v = b + 0.15 * Math.cos(0.5); await mesh(M('pair'), [[lostPair().geometry(), null]]); D.extras.pair = [x + u * Math.cos(ry) + v * Math.sin(ry), LOST_SEAT, z - u * Math.sin(ry) + v * Math.cos(ry), q].map(r3); }
-  const plan = CITY.plan(); D.extras.boats = plan.boats; D.extras.balloons = G.balloon.children.map((m) => m.userData); D.extras.river = { x: RIVER.x, amp: RIVER.amp, freq: RIVER.freq, phase: RIVER.phase, half: RIVER_HALF, y: WATER_Y, ...RIVER_LOOK[P], ...(MOUTH ? { mouth: [...MOUTH.z, MOUTH.reach] } : {}) };
+  const plan = CITY.plan(); D.extras.boats = plan.boats; D.extras.balloons = G.balloon.children.map((m) => m.userData); D.extras.river = { x: RIVER.x, amp: RIVER.amp, freq: RIVER.freq, phase: RIVER.phase, half: RIVER_HALF, y: WATER_Y, ...(plan.river.level != null ? { spans: BRIDGES.map((b) => [b.x, b.z, Math.cos(b.ry), -Math.sin(b.ry)].map(X.r3)) } : {}), ...RIVER_LOOK[P], ...(MOUTH ? { mouth: [...MOUTH.z, MOUTH.reach] } : {}) };
   /* ---- bus stops, the round that joins them in the shortest order, and the traffic lights ---- */
   await mesh(M('bus_stops'), G.bus.children.map((m) => [m.geometry, m.matrixWorld])); await mesh(M('lights'), G.signals.children.map((m) => [m.geometry, m.matrixWorld])); await mesh('bus', [[busMesh().geometry, null]]);
   { const T = view.traffic, S = W.stops.map((q) => { const [a, b] = q.s > 0 ? [q.e.a, q.e.b] : [q.e.b, q.e.a]; return { a, b, d: T.nearest(T.lane(a, b), ...q.mid) }; }), n = S.length, way = S.map((p, i) => S.map((q, j) => i === j ? null : T.plan(p, q))), cost = way.map((r, i) => r.map((s, j) => s ? s.reduce((a, q) => a + q.len, 0) - S[i].d - T.lane(S[j].a, S[j].b).len + S[j].d : 1e9));
     const best = new Map([['1|0', [0, null]]]); for (let m = 1; m < 1 << n; m += 2) for (let i = 0; i < n; i++) { const c = best.get(m + '|' + i); if (!c) continue; for (let j = 1; j < n; j++) if (!(m >> j & 1)) { const k = (m | 1 << j) + '|' + j, d = c[0] + cost[i][j]; if (!best.has(k) || d < best.get(k)[0]) best.set(k, [d, m + '|' + i]); } }
     let end = null; for (let i = 1; i < n; i++) { const k = (1 << n) - 1 + '|' + i, d = best.get(k)[0] + cost[i][0]; if (!end || d < end[0]) end = [d, k]; } if (end[0] > 1e8) throw Error('no bus round'); const order = []; for (let k = end[1]; k; k = best.get(k)[1]) order.unshift(+k.split('|')[1]);
     const ids = [], stops = []; order.forEach((i, o) => { const j = order[(o + 1) % n], q = W.stops[i], legs = way[i][j].filter((s) => !s.node); stops.push({ id: q.id, hub: q.hub, leg: ids.length, d: r3(S[i].d), stand: q.stand.map(r3), door: q.door.map(r3), along: q.along.map(r3), ry: r3(q.ry) }); for (const l of legs.slice(0, -1)) ids.push(l.a); });
+    for (const q of stops) q.leg %= ids.length;   // the last stop may lie on the street the round begins in
     D.bus = { route: ids, stops, count: P === 'rome' ? 5 : 3, length: r3(end[0]) }; }
   D.signals = W.lights.map((j) => ({ node: j.n, phases: j.phases, arms: j.arms.map((a) => ({ from: a.from, phase: a.phase, zebra: W.zebras.findIndex((z) => z.arm && z.arm[0] === a.e && z.arm[1] === a.end), post: a.post ? [a.post.x, a.post.z, a.post.ry].map(r3) : null })) })); D.lightY = LIGHT_Y;
   /* ---- station and airport: the empty site, then one look for each number of stars; what moves there is separate ---- */

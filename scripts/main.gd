@@ -31,6 +31,7 @@ var mat := ShaderMaterial.new()
 var night := Night.new()
 var quality := Quality.new()
 var sunlight := Sunlight.new()
+var hollows := Hollows.new()
 var plate := Plate.new()
 var people := People.new()
 var traffic := Traffic.new()
@@ -110,7 +111,7 @@ func _ready() -> void:
 	pictures.main = self
 	pictures.simulation.main = self
 	await _build_town()
-	for n in [night, people, traffic, signals, fx, extras, mood, weather, transit, parking, services, globe, quality, sunlight, plate]: add_child(n)
+	for n in [night, people, traffic, signals, fx, extras, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, plate]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	mood.setup(mat)
@@ -169,6 +170,7 @@ func _ready() -> void:
 	await _built(0.92)
 	people.populate()
 	sunlight.setup(sun, camera.eye)
+	hollows.setup(sunlight)
 	plate.setup(camera.eye, sunlight)
 	Game.upgraded.connect(_on_upgrade)
 	Game.stage_reached.connect(_on_grow)
@@ -228,6 +230,7 @@ func mesh(model: String, parent: Node3D = self, cast := true, material: Material
 	m.mesh = Game.res(model)
 	m.material_override = material
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.extra_cull_margin = Ground.top
 	parent.add_child(m)
 	return m
 
@@ -257,17 +260,20 @@ func _tiled(m: Mesh, xforms: Array, extra: Array, material: Material, cast: bool
 		node.multimesh = mm
 		node.material_override = material
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Ground.tell(node)
 		add_child(node)
 		made.append(node)
 	return made
 
 func _build_town() -> void:
+	Ground.open(Game.city)
 	# The still city in squares (tools/tile_models.gd): only what the camera or the sun can see is drawn.
 	var town_at := "res://models/%s/town.scn" % Game.city
 	if ResourceLoader.exists(town_at):
 		var town: Node3D = load(town_at).instantiate()
 		for t: MeshInstance3D in town.get_children():   # each tile keeps its own shadow setting
 			t.material_override = mat
+			Ground.tell(t)
 			Plate.still(t)
 		if Game.data.has("bare") and not Relief.on: Roads.strip(town, Game.data.bare, Game.data.crossings)
 		add_child(town)
@@ -491,14 +497,14 @@ func _on_tossed(id: String, _c: float) -> void:
 	people.face(p, h)
 	p.cheer = 0.5
 	var sec := 0.55 + Vector2(to.x - p.pos.x, to.z - p.pos.z).length() * 0.06
-	fx.throw(p.pos + Vector3(0, 1.25 * p.size, 0), to, "#ffc629", sec)
+	fx.throw(p.pos + Vector3(0, 0.9 * p.size, 0), to, "#ffc629", sec)
 	get_tree().create_timer(sec).timeout.connect(func(): fx.burst(to, 7, ["#ffffff", "#bfe9ff", "#8fd3f5"], {"speed": 1.6, "up": 1.4, "spread": 0.5, "life": 0.55, "size": 0.12}))
 
 ## Matteo hands over a rose: it flies from his hand to the visitor, and a gem comes in.
 func _on_rose(seller: People.Person, buyer: People.Person) -> void:
 	await get_tree().create_timer(0.7).timeout
 	if not is_instance_valid(people) or seller.state == "gone" or buyer.state == "gone": return
-	fx.throw(seller.pos + Vector3(0, 1.15, 0), buyer.pos + Vector3(0, 0.95 * buyer.size, 0), "#e0213a", 0.45, 0.2)
+	fx.throw(seller.pos + Vector3(0, 0.85, 0), buyer.pos + Vector3(0, 0.7 * buyer.size, 0), "#e0213a", 0.45, 0.2)
 	await get_tree().create_timer(0.45).timeout
 	people.give_rose(buyer)
 	Economy.sell_rose()
@@ -620,6 +626,7 @@ func _process(real: float) -> void:
 		slow_in = SLOWLY
 		was_globe = globe.on
 		RenderingServer.global_shader_parameter_set("g_border", 0.0 if globe.on else 1.0)
+		Ground.lift(not globe.on)
 		_lights_out()
 		for id in Game.sites: if sites[id].closed: sites[id].closed.visible = sites[id].look > 0 and not Game.is_open(id)
 		if globe.on: night.update(12)
@@ -662,6 +669,7 @@ func _process(real: float) -> void:
 		env.background_color = Globe.SKY
 		RenderingServer.global_shader_parameter_set("g_fog", Vector2(900, 1000))
 	sunlight.update(dt)
+	hollows.update(dt)
 	plate.paint.set_shader_parameter("power", night.power)
 	plate.update(dt, flying, mood.season + [Weather.damp] + night.now)
 	quality.rests = plate.shown
@@ -709,9 +717,15 @@ func _fly() -> void:
 		if i == 0: near = Glide.sees(p)        # one for the whole flock, they keep close together
 		if not near: continue
 		var s: float = 0.8 * maxf(0.001, smoothstep(0.33, 0.56, p.distance_to(camera.eye.position) / camera.now.dist))
-		birds.set_instance_transform(up, Transform3D(Basis(Vector3.UP, -b + (PI if f else 0.0)) * Basis.from_scale(Vector3(s, s * sin(clock * 8 + i * 1.3), s)), p))
+		birds.set_instance_transform(up, Transform3D(Basis(Vector3.UP, -b + (PI if f else 0.0)) * Basis.from_scale(Vector3(s, s * _wings(clock + i * 1.7), s)), p))
 		up += 1
 	birds.visible_instance_count = up
+
+## How high a bird holds its wings: some beats, then it glides for a while. Never exactly level, a model has no thickness then.
+func _wings(t: float) -> float:
+	var beats := smoothstep(-0.3, 0.3, sin(t * 0.9))
+	var y := lerpf(0.4, 0.25 + 0.75 * sin(t * 9.0), beats)
+	return y if absf(y) > 0.05 else 0.05
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]: Game.save()

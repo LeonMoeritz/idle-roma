@@ -28,16 +28,24 @@ func _init() -> void:
 	if only.is_empty() or only.has("shared"):
 		for f in DirAccess.get_files_at(raw):
 			if f.ends_with(".bin"): _model(raw + f, "res://models/" + f.get_basename() + ".res")
-	if only.has("lines"):   # just what tools/queues.py makes; needs nothing from the web exporter
+	if only.has("lines"):   # just what tools/queues.py and tools/pockets.py make; needs nothing from the web exporter
 		for city: String in world.cities:
 			for f in DirAccess.get_files_at(raw + city + "/"):
-				if f.ends_with(".bin") and (f.contains("_line") or f.ends_with("_desk.bin") or f.ends_with("_fast.bin")): _model(raw + city + "/" + f, "res://models/%s/%s.res" % [city, f.get_basename()])
+				if f.ends_with(".bin") and (f.contains("_line") or f.ends_with("_desk.bin") or f.ends_with("_fast.bin") or f == "pockets.bin"): _model(raw + city + "/" + f, "res://models/%s/%s.res" % [city, f.get_basename()])
 		quit()
 		return
 	if only.has("service"):   # just what tools/stations.py makes
 		for city: String in world.cities:
 			for f in DirAccess.get_files_at(raw + city + "/"):
 				if f.begins_with("service_") and f.ends_with(".bin"): _model(raw + city + "/" + f, "res://models/%s/%s.res" % [city, f.get_basename()])
+		quit()
+		return
+	var towns := false
+	for a in only:   # town:<city>: just the houses and what else stands still in town, from exportTown() in tools/export.js
+		if not a.begins_with("town:"): continue
+		towns = true
+		_town(a.trim_prefix("town:"), raw)
+	if towns:
 		quit()
 		return
 	if only.has("sights"):   # just what exportSights() in tools/export.js makes: the looks of the attractions and their light
@@ -91,6 +99,55 @@ func _init() -> void:
 	print("models built")
 	quit()
 
+## Only meshes with houses in them. Some of what the web version has stands too close to the border and is gone since tools/outskirts.py:
+## a new house is only built where one stands already, and of the rest only what is there now comes back.
+func _town(city: String, raw: String) -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % city))
+	for q in data.statics:
+		var from := "%s%s/%s" % [raw, city, q.name]
+		if q.name == "plots" and FileAccess.file_exists(from + ".bin"): _model(from + ".bin", "res://models/%s/plots.res" % city)
+		if not FileAccess.file_exists(from + ".homes"): continue
+		var homes := FileAccess.get_file_as_bytes(from + ".homes").to_float32_array()
+		if homes.is_empty(): continue
+		var to := "res://models/%s/%s.res" % [city, q.name]
+		var old: PackedVector3Array = load(to).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var corners := {}
+		var high := {}
+		for v in old:
+			corners[Vector3i((v * 200).round())] = true
+			if v.y > 1.8: high[Vector2i(floori(v.x), floori(v.z))] = true
+		var raw_ := FileAccess.get_file_as_bytes(from + ".bin").to_float32_array()
+		var keep := PackedByteArray()
+		keep.resize(int(raw_[0]) / 3)
+		keep.fill(2)
+		var gone := 0
+		for i in range(0, homes.size(), 4):
+			var near := 0
+			for x in [-1, 0, 1]: for z in [-1, 0, 1]: near += int(high.has(Vector2i(floori(homes[i + 2]) + x, floori(homes[i + 3]) + z)))
+			for t in range(int(homes[i]), int(homes[i + 1])): keep[t] = 1 if near > 0 else 0
+			gone += int(near == 0)
+		var out := PackedFloat32Array([0])
+		var lost := 0
+		for t in keep.size():
+			var o := 1 + t * 27
+			if keep[t] == 2: keep[t] = int(corners.has(Vector3i((Vector3(raw_[o], raw_[o + 1], raw_[o + 2]) * 200).round())) or corners.has(Vector3i((Vector3(raw_[o + 9], raw_[o + 10], raw_[o + 11]) * 200).round())))
+			if keep[t]: out.append_array(raw_.slice(o, o + 27))
+			else: lost += 1
+		out[0] = (out.size() - 1) / 9
+		var f := FileAccess.open(from + ".some", FileAccess.WRITE)
+		f.store_buffer(out.to_byte_array())
+		f.close()
+		_model(from + ".some", to)
+		print("%s %s: %d houses, %d of them past the border, %d of %d triangles left out" % [city, q.name, homes.size() / 4, gone, lost, keep.size()])
+
+const PANE := 1048576.0        # from here on the ninth number of a corner says where on a painted face it lies, see Kit.shape in tools/web/js/kit.js
+
+## Metres from the middle of the face, and 32 times its kind (shaders/panes.gdshaderinc).
+func _uv2(tag: float) -> Vector2:
+	if tag < PANE: return Vector2(tag, 0)
+	var q := int(tag)
+	return Vector2(((q >> 11) & 511) * (0.02 if q & 2 else -0.02), ((q >> 2) & 511) * (0.02 if q & 1 else -0.02) + 32.0 * (q >> 20))
+
 var band: float                 # the open country is paved this far inside the border
 var paved: Color
 var river: Dictionary
@@ -141,7 +198,7 @@ func _model(from: String, to: String, cut := false) -> void:
 						st.set_normal(up)
 						st.set_color(Color(q[3], q[4], q[5]))
 						st.set_uv(Vector2(q[6], q[7]))
-						st.set_uv2(Vector2(q[8], 0))
+						st.set_uv2(_uv2(q[8]))
 						st.add_vertex(Vector3(q[0], q[1], q[2]))
 	st.index()
 	var done := st.commit()

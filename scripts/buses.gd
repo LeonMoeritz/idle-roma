@@ -3,9 +3,9 @@ class_name Buses extends RefCounted
 ## who waits there and who gets off. Passengers are tourists on their way (people.gd).
 
 const ROOM := 5                                  # people at a stop
-const SIDE := [0.0, 0.75, -0.75, 1.4, -1.4]      # where they stand, along the kerb
-const INSIDE := 1.03                             # under the roof of the shelter, so far behind that: the pavement in front stays free
-const SEATS := [0.0, 0.66, -0.66, 1.3, -1.3]
+const SIDE := [0.0, 0.6, -0.6, 1.2, -1.2]      # where they stand, along the kerb
+const INSIDE := 0.9                             # under the roof of the shelter, so far behind that: the pavement in front stays free
+const SEATS := [0.0, 0.5, -0.5, 1.0, -1.0]
 
 class Stop:
 	var id := ""
@@ -61,15 +61,15 @@ func _used(s: Stop) -> bool:
 func wanted(s: Stop) -> bool: return _used(s) or not s.waiting.is_empty() or not s.riders.is_empty()
 
 ## The doors of the bus (busMesh() in tools/web/js/traffic.js), in its own frame: on its right, which is -x.
-const IN := 0.65             # people get on in front
-const OUT := -1.05           # and off in the middle
+const IN := 0.65 * Glide.SCALE             # people get on in front
+const OUT := -1.05 * Glide.SCALE           # and off in the middle
 const EACH := 0.55           # seconds between two people at one door
 const HOLD := 15.0           # no bus waits longer than this
 
 ## From the pavement up into the bus, through the door at z.
 func _steps(at: Transform3D, z: float) -> PackedVector4Array:
 	var out := PackedVector4Array()
-	for q in [Vector3(-1.4, 0.12, z), Vector3(-0.98, 0.14, z), Vector3(-0.7, 0.4, z), Vector3(-0.1, 0.4, z)]:
+	for q in [Vector3(-1.1, 0.12, z), Vector3(-0.71, 0.14, z), Vector3(-0.5, 0.32, z), Vector3(-0.07, 0.32, z)]:
 		var p := at * Vector3(q.x, 0, q.z)
 		out.append(Vector4(p.x, q.y, p.z, 0))
 	return out
@@ -116,7 +116,7 @@ func join(s: Stop, p: People.Person) -> Vector4:
 		var in_ := (s.stand - s.door).normalized() * INSIDE
 		for o in SEATS:
 			var at: Vector2 = s.stand + s.along * o + in_
-			if s.waiting.any(func(q): return Vector2(q.path[-1].x, q.path[-1].z).distance_to(at) < 0.5): continue
+			if s.waiting.any(func(q): return Vector2(q.path[-1].x, q.path[-1].z).distance_to(at) < 0.4): continue
 			s.waiting.append(p)
 			p.stop = s
 			return Vector4(at.x, 0.12, at.y, 0)
@@ -125,7 +125,7 @@ func join(s: Stop, p: People.Person) -> Vector4:
 		var at: Vector2 = s.stand + s.along * o
 		var c := people.cell(at.x, at.y)
 		if c < 0 or people.ok[c] == 0 or people.ok[c] == 3 or not people.clear(s.stand, at): continue
-		if s.waiting.any(func(q): return Vector2(q.path[-1].x, q.path[-1].z).distance_to(at) < 0.5): continue
+		if s.waiting.any(func(q): return Vector2(q.path[-1].x, q.path[-1].z).distance_to(at) < 0.4): continue
 		s.waiting.append(p)
 		p.stop = s
 		return Vector4(at.x, 0.12, at.y, 0)

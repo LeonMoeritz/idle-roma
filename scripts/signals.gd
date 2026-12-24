@@ -30,7 +30,7 @@ func setup() -> void:
 			if a.zebra >= 0: arm_of[int(a.zebra)] = [j.node, int(a.phase)]
 			if a.post == null: continue
 			var b := Basis(Vector3.UP, a.post[2])
-			posts.append([j.node, int(a.phase), -1, y.map(func(h): return Relief.up(Vector3(a.post[0], h, a.post[1])) + b.z * 0.17), b, a.from])
+			posts.append([j.node, int(a.phase), -1, y.map(func(h): return Relief.up(Vector3(a.post[0], h * Roads.SIZE, a.post[1])) + b.z * 0.17 * Roads.SIZE), b.scaled(Vector3.ONE * Roads.SIZE), a.from])
 	var ball := SphereMesh.new()
 	ball.radius = 0.16
 	ball.height = 0.32
@@ -55,7 +55,7 @@ static func poles() -> Mesh:
 	for j in Game.data.signals:
 		for a in j.arms:
 			if a.post == null: continue
-			var at := Transform3D(Basis(Vector3.UP, a.post[2]), Vector3(a.post[0], 0, a.post[1]))
+			var at := Roads.stand(a.post[2], Vector3(a.post[0], 0, a.post[1]))
 			Roads.pole(st, at, 2.03, 0.1, Color("#3c4656"))
 			Roads.box(st, at * Transform3D(Basis(), Vector3(0, 2.66, 0)), Vector3(0.5, 1.36, 0.3), Color("#2b333f"))
 			Roads.box(st, at * Transform3D(Basis(), Vector3(0, 3.37, 0)), Vector3(0.6, 0.1, 0.42), Color("#3f4a5a"))
@@ -74,8 +74,8 @@ func add_walkers(ok: Callable, mat: Material) -> void:
 			var here := Vector3(a.post[0], 0, a.post[1])
 			var there := Vector3(a.twin[0], 0, a.twin[1]) if a.has("twin") else here - b.x * WIDE
 			# each head looks across the street, at whoever is waiting on the other side
-			var heads := [Transform3D(Basis(Vector3.UP, a.post[2] - PI / 2), here)]
-			if a.has("twin") or ok.call(there.x, there.z): heads.append(Transform3D(Basis(Vector3.UP, a.post[2] + PI / 2), there))
+			var heads := [Roads.stand(a.post[2] - PI / 2, here)]
+			if a.has("twin") or ok.call(there.x, there.z): heads.append(Roads.stand(a.post[2] + PI / 2, there))
 			for i in heads.size():
 				if i == 1: Roads.pole(st, heads[i], 2.2)
 				Roads.box(st, heads[i] * Transform3D(Basis(), Vector3(0, 1.88, 0.14)), Vector3(0.36, 0.74, 0.2), Color("#2c3440"))
@@ -152,6 +152,7 @@ const AMBER := 2.0          # yellow
 const CLEAR := 0.8          # red for all: a moment later people have green; with yellow and READY long enough for whoever has just set foot on the crossing
 const READY := 0.5          # red with yellow. People have green already, so that who turns sees them on the road
 const BETWEEN := AMBER + CLEAR + READY
+const MORE := 3.0           # seconds of green more for a street that is jammed
 const LEAST := 5.0          # seconds of green at least
 const WAVE := 5.0           # metres per second: the speed the green waves run at
 
@@ -207,6 +208,8 @@ func _decide(q: Box, dt: float) -> void:
 	# green goes on while cars keep coming, in the time of this stage; when it is the turn of another one, or after a gap, it ends
 	var u := fposmod(clock - q.shift, CYCLE)
 	if used and u >= q.begin[q.at] and u < q.end[q.at]: return
+	# a street that is jammed right back to the junction before it gets a little more, at the cost of the next ones
+	if used and u >= q.end[q.at] and u < q.end[q.at] + MORE and q.t < MORE + 8 and _any(q, q.at, traffic.spills.bind(40.0)): return
 	if used and q.at != 0 and q.t < q.end[q.at] - q.begin[q.at] and not _any(q, 0, traffic.queue.bind(ASK)): return
 	_change(q, next)
 
@@ -334,6 +337,18 @@ func clearing(node: String, from: String) -> bool:
 	if not on or not spots.has(node) or state(node, spots[node].from.get(from, 0)) != 1: return false
 	return spots[node].box.t < AMBER - 0.4      # in time for its front to be over the line before it is red
 
+## Seconds until yellow turns to red for the cars of this street.
+func yellow_left(node: String, from: String) -> float:
+	return maxf(0, AMBER - spots[node].box.t) if state(node, spots[node].from.get(from, 0)) == 1 else 0.0
+
+## Seconds for which the green light here is sure to last.
+func green_left(node: String) -> float:
+	if not on or not spots.has(node): return INF
+	var q: Box = spots[node].box
+	if q.step != 2: return LEAST if q.step == 3 else 0.0
+	var u := fposmod(clock - q.shift, CYCLE)
+	return maxf(LEAST - q.t, q.end[q.at] - u if u >= q.begin[q.at] else 0.0)
+
 ## Do people have to wait here because the cars of this street have green, or are about to?
 func cars_first(crossing: int) -> bool:
 	if not on or not arm_of.has(crossing): return false
@@ -367,7 +382,7 @@ func update(dt: float) -> void:
 		for k in 3: lens.set_instance_color(i * 3 + k, Color(LIT[k] if k == s or s == 3 and k < 2 else DARK[k]))
 		s %= 3
 		var c := Color(LIT[s]).srgb_to_linear()
-		glow.set_instance_transform(i, Transform3D(Basis(), p[3][s]))
+		glow.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * Roads.SIZE), p[3][s]))
 		glow.set_instance_custom_data(i, Color(c.r, c.g, c.b, 1.9))
 
 ## How good the waves are: share of the green of one light that arrives in green at the next (for scripts/dev/simulation.gd).

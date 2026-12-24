@@ -19,9 +19,9 @@ from scipy.ndimage import distance_transform_edt
 from scipy.spatial import cKDTree
 from PIL import Image, ImageDraw
 
-BENCH_FROM_WAY = 1.15     # metres between the middle of a bench and the nearest line people walk along
-BENCHES = 26
-APART = 9.0               # between two benches
+BENCH_FROM_WAY = 0.95     # metres between the middle of a bench and the nearest line people walk along
+BENCHES = 34
+APART = 7.0               # between two benches
 # where the food carts of models/<city>/gelato.res stand, and which way they face (as the sight they stand at)
 CARTS = {'rome': [(39.07, -23.17, .73), (34.27, -47.57, .1), (-6.47, -8.18, .12), (41.74, 29.27, 1.35), (74.28, 42.67, .5), (-47.36, -39.81, .55), (42.37, 59.58, .08), (-67.8, -15.51, .45)],
          'paris': [(-2.05, -24.2, .5), (-34.17, 26.45, .35), (-2.2, 43.57, .3), (-35.69, -22.9, 0.6)],
@@ -31,6 +31,7 @@ CARTS = {'rome': [(39.07, -23.17, .73), (34.27, -47.57, .1), (-6.47, -8.18, .12)
 city = sys.argv[1]
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
 D = json.load(open(f'{ROOT}/{city}.json')); T = json.load(open(f'{ROOT}/{city}_streets.json'))
+PLAN = json.load(open(f'{ROOT}/../tools/raw/{city}/town.json'))      # as tools/export.js wrote it
 g = D['grid']; W, H, S, X0, Z0 = g['W'], g['H'], g['S'], g['X0'], g['Z0']
 raw = np.frombuffer(open(f'{ROOT}/{city}_walk.bin', 'rb').read(), np.uint8)
 ok = raw[:W * H].copy()
@@ -93,9 +94,9 @@ for i, h in enumerate(D['cafes']['halos']):
         end = turn - math.copysign(.62, turn); n = max(1, math.ceil(abs(end) / .6))
         for k in range(n + 1):
             b = a0 + end * k / n
-            way += [x + math.sin(b) * 1.36, z + math.cos(b) * 1.36]
-        way += [x + math.sin(a0 + end) * .95, z + math.cos(a0 + end) * .95]
-        seats.append([0, i, x + math.sin(a) * .88, .5, z + math.cos(a) * .88, (a + math.pi) % (2 * math.pi), *p, *way])
+            way += [x + math.sin(b) * 1.05, z + math.cos(b) * 1.05]
+        way += [x + math.sin(a0 + end) * .7, z + math.cos(a0 + end) * .7]
+        seats.append([0, i, x + math.sin(a) * .64, .39, z + math.cos(a) * .64, (a + math.pi) % (2 * math.pi), *p, *way])
 
 # ---- from where guests come to a table: the ways of others within a few steps, never across a road ----
 import heapq
@@ -144,8 +145,8 @@ for j in range(4, H - 4):
         gx = off[j, i - 2] - off[j, i + 2]; gz = off[j - 2, i] - off[j + 2, i]; n = math.hypot(gx, gz)
         if n < .7: continue
         gx /= n; gz /= n                                   # towards the pavement
-        if any(room(x + gz * t - gx * b, z - gx * t - gz * b) < .18 for t in (-.7, -.35, 0, .35, .7) for b in (-.2, 0, .25)): continue
-        if not all(walk(x + gz * t + gx * .95, z - gx * t + gz * .95) for t in (-.6, 0, .6)): continue
+        if any(room(x + gz * t - gx * b, z - gx * t - gz * b) < .18 for t in (-.55, -.28, 0, .28, .55) for b in (-.15, 0, .2)): continue
+        if not all(walk(x + gz * t + gx * .75, z - gx * t + gz * .75) for t in (-.6, 0, .6)): continue
         if roads.query((x, z))[0] < 3.6 or keep.query((x, z))[0] < 2.6: continue
         if any(roads.query((x - gx * t, z - gz * t))[0] < 3.6 for t in (1, 2, 3)): continue      # no road behind it
         r = ways.query((x, z))[0]
@@ -158,9 +159,9 @@ for x, z, a in cand:
     if any(math.hypot(x - c[2], z - c[4]) < 3.5 for c in seats): continue
     benches.append([x, z, a])
 for i, (x, z, a) in enumerate(benches):
-    for side in (-.38, .38):
+    for side in (-.28, .28):
         px, pz = x + math.cos(a) * side, z - math.sin(a) * side
-        seats.append([1, i, px, .52, pz, a, px + math.sin(a) * .95, pz + math.cos(a) * .95])
+        seats.append([1, i, px, .41, pz, a, px + math.sin(a) * .7, pz + math.cos(a) * .7])
 
 # ---- photos: in front of a sight, off the ways ----
 for n, s in enumerate(D['sites'].values()):
@@ -179,21 +180,21 @@ for n, s in enumerate(D['sites'].values()):
             found.append((x, z))
     rng.shuffle(found); mine = []
     for x, z in found:
-        if len(mine) >= 5 or any(math.hypot(x - a, z - b) < 1.6 for a, b in mine): continue
+        if len(mine) >= 5 or any(math.hypot(x - a, z - b) < 1.2 for a, b in mine): continue
         mine.append((x, z)); seats.append([2, n, x, .12, z, math.atan2(c[0] - x, c[1] - z), x, z])
     print(list(D['sites'])[n], 'photos', len(mine))
 
 # ---- food carts: the line stands in front, along the counter if there is no other room ----
 carts = []
-for x, z, a in CARTS[city]:
+for x, z, a in PLAN['carts'] if PLAN.get('carts') else CARTS[city]:
     f = np.array([math.sin(a), math.cos(a)]); r = np.array([math.cos(a), -math.sin(a)]); m = np.array([x, z]); best = []
     for side in (1, -1):
         for front in (f * side,):
-            first = m + front * 1.0
+            first = m + front * .78
             if not walk(*first): continue
             for way in (front, r, -r, (front + r) / 1.414, (front - r) / 1.414):
                 line = [first]
-                while len(line) < 4 and walk(*(line[-1] + way * .72)) and ok[cell(*(line[-1] + way * .72))[::-1]] == 2: line.append(line[-1] + way * .72)
+                while len(line) < 4 and walk(*(line[-1] + way * .56)) and ok[cell(*(line[-1] + way * .56))[::-1]] == 2: line.append(line[-1] + way * .56)
                 loose = np.mean([min(1.2, ways.query(q)[0]) for q in line])
                 best.append((len(line) + loose, line, side))
     if not best: print('no room at the cart', x, z); continue
@@ -212,11 +213,11 @@ for id, s in D['sites'].items():
             for i in range(W):
                 x = X0 + (i + .5) * S; d = math.hypot(x - e[0], z - e[1])
                 if ok[j, i] != 2 or d > far or ways.query((x, z))[0] < off_way or keep.query((x, z))[0] < 1.0 or flat[j, i] < .3 or not clear(e, (x, z)): continue
-                if any(math.hypot(x - c[2], z - c[4]) < 1.0 for c in seats) or any(math.hypot(x - a, z - b) < .9 for a, b in lines_): continue
+                if any(math.hypot(x - c[2], z - c[4]) < .8 for c in seats) or any(math.hypot(x - a, z - b) < .7 for a, b in lines_): continue
                 if any(math.hypot(x - c_['x'], z - c_['z']) < c_['half'] + 1.5 for c_ in T['crossings']): continue
                 found.append((d, x, z))
         for _, x, z in sorted(found):
-            if len(mine) < 14 and all(math.hypot(x - a, z - b) >= .74 for a, b in mine): mine.append((x, z))
+            if len(mine) < 14 and all(math.hypot(x - a, z - b) >= .57 for a, b in mine): mine.append((x, z))
         if len(mine) >= 10: break
     meet[id] = [v for q in mine for v in q]
     print(id, 'places to meet', len(mine))
@@ -237,17 +238,30 @@ for j in range(4, H - 4, 2):
 busy = lambda x, z: len(ways.query_ball_point((x, z), 7))
 open_.sort(key=lambda q: -busy(q[1], q[2]))
 # musicians, and those who stop to listen in two half circles in front of them
+# what stands at the stations and the car park is taller and wider than what the map of the pavement knows
+big = []
+for q in D['transit']:
+    f = f'{ROOT}/../tools/raw/{city}/{q["id"]}_5.bin'
+    if os.path.exists(f):
+        v = np.fromfile(f, np.float32)[1:].reshape(-1, 3, 9)[:, :, :3]; v = v[(v[:, :, 1].min(1) < 2) & (v[:, :, 1].max(1) > .25)]; big += [v[:, a, [0, 2]] * (1 - t) + v[:, (a + 1) % 3][:, [0, 2]] * t for a in range(3) for t in (0, .25, .5, .75)]
+f = f'{ROOT}/../tools/raw/{city}/service_3.bin'
+if os.path.exists(f) and 'service' in D:         # the station of the city service, where it stands
+    q = D['service']; c_, s_ = math.cos(q['ry']), math.sin(q['ry']); v = np.fromfile(f, np.float32)[1:].reshape(-1, 3, 9)[:, :, :3]; v = v[(v[:, :, 1].min(1) < 2) & (v[:, :, 1].max(1) > .25)]
+    v = np.stack([q['x'] + v[:, :, 0] * c_ + v[:, :, 2] * s_, q['z'] - v[:, :, 0] * s_ + v[:, :, 2] * c_], 2); big += [v[:, a] * (1 - t) + v[:, (a + 1) % 3] * t for a in range(3) for t in (0, .25, .5, .75)]
+big = cKDTree(np.concatenate(big)) if big else None
+beside = lambda x, z, r: big is not None and big.query((x, z))[0] < r
 stages = []
 for w, x, z, a in open_:
+    if beside(x, z, 1.8): continue
     if len(stages) >= 4 or any(math.hypot(x - q[0], z - q[1]) < 30 for q in stages) or not 1.6 < w < 5: continue
     if keep.query((x, z))[0] < 2.2 or taken(x, z, 1.6) or crossed(x, z, 2.5): continue
     best = []
     for turn in (0, .5, -.5, 1, -1):
         mine = []
-        for r, n in ((1.75, 5), (2.5, 6)):
+        for r, n in ((1.4, 5), (2.0, 6)):
             for k in range(n):
-                b = a + turn + (k - (n - 1) / 2) * .8 / r; u, v = x + math.sin(b) * r, z + math.cos(b) * r
-                if room(u, v) < .3 or roads.query((u, v))[0] < 2.9 or ways.query((u, v))[0] < .3 or keep.query((u, v))[0] < 1.1 or taken(u, v, .8) or crossed(u, v, 1.2) or not free_line((x, z), (u, v)): continue
+                b = a + turn + (k - (n - 1) / 2) * .64 / r; u, v = x + math.sin(b) * r, z + math.cos(b) * r
+                if room(u, v) < .3 or roads.query((u, v))[0] < 2.9 or ways.query((u, v))[0] < .3 or keep.query((u, v))[0] < 1.0 or taken(u, v, .62) or crossed(u, v, 1.2) or not free_line((x, z), (u, v)): continue
                 q = pavement(u, v)
                 if q and free_line(q, (u, v), .15): mine.append((u, v, *q))
         if len(mine) > len(best): best = mine; way_ = a + turn
@@ -255,22 +269,22 @@ for w, x, z, a in open_:
     stages.append([x, z, way_])
     for u, v, e, f in best: seats.append([5, len(stages) - 1, u, .12, v, math.atan2(x - u, z - v), e, f, u, v])
 print('musicians', len(stages), 'places to listen', sum(q[0] == 5 for q in seats))
-# market stalls: a table of 2.3 x 0.9 m with its back to a wall or a lawn, a line along its front
+# market stalls: a table of 1.7 x 0.7 m with its back to a wall or a lawn, a line along its front
 stalls = []
 for j in range(4, H - 4):
     for i in range(4, W - 4):
         x, z = X0 + (i + .5) * S, Z0 + (j + .5) * S; w, q = ways.query((x, z))
         if not 1.7 < w < 5 or room(x, z) < .5 or keep.query((x, z))[0] < 2.6 or crossed(x, z, 2.5) or roads.query((x, z))[0] < 3.6: continue
-        if any(math.hypot(x - q_[1], z - q_[2]) < 26 for q_ in stalls) or any(math.hypot(x - q_[0], z - q_[1]) < 5 for q_ in stages) or taken(x, z, 2.2): continue
+        if beside(x, z, 1.8) or any(math.hypot(x - q_[1], z - q_[2]) < 26 for q_ in stalls) or any(math.hypot(x - q_[0], z - q_[1]) < 5 for q_ in stages) or taken(x, z, 2.2): continue
         a = math.atan2(walked[q][0] - x, walked[q][1] - z); fx, fz = math.sin(a), math.cos(a)
         at = lambda r, f: (x + fz * r + fx * f, z - fx * r + fz * f)                  # so far to the right, so far to the front
-        if any(room(*at(r, f)) < .2 for r in (-1.3, -.65, 0, .65, 1.3) for f in (-1.1, -.5, 0, .6)): continue
-        if any(roads.query(at(r, f))[0] < 2.6 for r in (-1.3, 1.3) for f in (-1.1, .6)): continue
+        if any(room(*at(r, f)) < .2 for r in (-1, -.5, 0, .5, 1) for f in (-.85, -.4, 0, .5)): continue
+        if any(roads.query(at(r, f))[0] < 2.6 for r in (-1, 1) for f in (-.85, .5)): continue
         for side in (1, -1):
             line = []
             for k in range(4):
-                p = at(side * (-.7 + k * .78), 1.02)
-                if not walk(*p) or ways.query(p)[0] < .3 or keep.query(p)[0] < 1 or taken(*p, .8) or crossed(*p, 1.2) or k and not clear(line[-1], p): break
+                p = at(side * (-.54 + k * .6), .78)
+                if not walk(*p) or ways.query(p)[0] < .3 or keep.query(p)[0] < 1 or taken(*p, .62) or crossed(*p, 1.2) or k and not clear(line[-1], p): break
                 line.append(p)
             if len(line) >= 3: break
         if len(line) >= 3: stalls.append([busy(x, z), x, z, a, [float(v) for p in line for v in p]])
@@ -288,12 +302,12 @@ for j in range(4, H - 4):
         a_, b_ = int((x - X0) / R), int((z - Z0) / R)
         if not (0 <= a_ < N and 0 <= b_ < N) or roof[b_, a_] < .04 or off[j, i] > 1.5 or room(x, z) < .3: continue
         w, k = ways.query((x, z))
-        if not .62 < w < 5 or keep.query((x, z))[0] < 1 or taken(x, z, .7) or crossed(x, z, 1.4) or roads.query((x, z))[0] < 2.4: continue
+        if not .5 < w < 5 or keep.query((x, z))[0] < 1 or taken(x, z, .55) or crossed(x, z, 1.4) or roads.query((x, z))[0] < 2.4: continue
         if any(math.hypot(x - q[0], z - q[1]) < 3 for q in stages + stalls): continue
         dry_.append((w, x, z, walked[k]))
 porches = []; under = 0
 for w, x, z, q in sorted(dry_, key=lambda q: q[0]):
-    if any(s_[0] == 7 and math.hypot(x - s_[2], z - s_[4]) < .7 for s_ in seats): continue
+    if any(s_[0] == 7 and math.hypot(x - s_[2], z - s_[4]) < .55 for s_ in seats): continue
     c = pavement(x, z)
     if not c or not free_line(c, (x, z), .15): continue
     n = next((k for k, p in enumerate(porches) if math.hypot(x - p[0], z - p[1]) < 2.6 and p[2] < 6), None)

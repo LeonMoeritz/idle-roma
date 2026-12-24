@@ -9,6 +9,8 @@ class_name Glide extends RefCounted
 ## So the node that shows the MultiMesh has to stay at the origin.
 
 # What the camera sees, set by camera_rig.gd whenever it moves.
+const SCALE := 0.72                  # one scale for all that moves: the models of cars, people and animals are larger than the houses they were made for
+const BODY := 1.12 * SCALE             # and people of size 1
 const EDGE := 9.0                     # so close to the edge of the picture, a car or a person still throws a shadow into it
 static var eye := Transform3D()       # from the city to the camera
 static var open := Vector2.ONE        # half the width and the height of the picture, one metre in front of the camera
@@ -24,14 +26,15 @@ static func look(c: Camera3D, s: Vector2, high := 0.0) -> void:    # high = the 
 	eye = c.global_transform.translated(Vector3.DOWN * high).affine_inverse()
 	open = Vector2(s.x / s.y, 1) * c.size / 2 / c.near
 	aside = c.frustum_offset.x / c.near
-	far = c.far + EDGE
-	spare = Vector2(sqrt(1 + open.x * open.x), sqrt(1 + open.y * open.y)) * EDGE
+	var edge := EDGE + Ground.top      # up a hill
+	far = c.far + edge
+	spare = Vector2(sqrt(1 + open.x * open.x), sqrt(1 + open.y * open.y)) * edge
 	looks_new += 1
 
 ## Is this spot in the picture, or so close to its edge that a car there still throws a shadow into it?
 static func sees(p: Vector3) -> bool:
 	var q := eye * p
-	return q.z < EDGE and -q.z < far and absf(q.x + aside * q.z) < spare.x - q.z * open.x and absf(q.y) < spare.y - q.z * open.y
+	return q.z < EDGE + Ground.top and -q.z < far and absf(q.x + aside * q.z) < spare.x - q.z * open.x and absf(q.y) < spare.y - q.z * open.y
 
 var mm: MultiMesh
 var who := []                         # who has the n-th place

@@ -137,6 +137,30 @@ g_shadow={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+g_ground={
+"type": "sampler2D",
+"value": ""
+}
+g_floor={
+"type": "sampler2D",
+"value": ""
+}
+g_floor_box={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+g_ground_box={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+g_hollow={
+"type": "sampler2D",
+"value": ""
+}
+g_hollow_box={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 g_still={
 "type": "sampler2D",
 "value": ""

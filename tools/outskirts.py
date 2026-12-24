@@ -15,6 +15,7 @@ import shapely, street_net
 from shapely.geometry import LineString, Point, Polygon, box as rect
 from shapely.ops import unary_union
 from street_net import soft
+from heights import Hills
 
 ROAD = (3.0, 2.1, 1.92)       # half widths of a street in town: pavement, kerb, carriageway (tools/web/js/streets.js)
 HALF, OUT = 400.0, 1024      # all of this covers 800 x 800 metres
@@ -22,7 +23,7 @@ SEEN = 150                   # nothing is left to see this far behind the border
 PAD = {'rome': 7, 'paris': 11, 'cairo': 11, 'kyoto': 11, 'gastein': 11}   # from the edge of town to the border
 STYLE = {   # colours of the ground as in the centre; roofs are tints; high = height of the walls
     'rome': dict(setts=['#8d858a', '#9b9397'], slabs=['#ead6b0', '#fdf3dd'], ground='#ecd3a4', kerb='#f6e8ca', tar='#958d92', edge='#c9ae86', near=['#d97a52', '#cd6845', '#e29a63', '#c96248'], lane='#b3a596', grass='#93c553', roofs=['#dc8253', '#cd6a44', '#e7a96a', '#c9654c', '#e39a72'], water='#3fb0b4', walls=['#ecd9b4', '#e2b98a', '#d99a78'], park=0.09, high=(3.4, 6.0), trees=[0, 0, 2]),
-    'paris': dict(setts=['#828796', '#979ca9'], slabs=['#e2d6bf', '#fcf6e9'], ground='#e6dac3', kerb='#f3ead8', tar='#8b909e', edge='#bdb29d', near=['#7587a4', '#6a7c9b', '#8090aa'], lane='#aeaba6', grass='#8fc256', roofs=['#8294ac', '#6f809b', '#93a1b4', '#8a90a8', '#a3adb8'], water='#4f9fb6', walls=['#efe5cf', '#e6d8bb', '#f3ecdc'], park=0.10, high=(4.2, 5.8), trees=[0, 0, 1]),
+    'paris': dict(ground='#c8bda9', kerb='#c8bda9', tar='#7b7d84', edge='#e3dccc', near=['#93a5be', '#8799b5', '#a0aec4'], lane='#aeaba6', grass='#8fc256', roofs=['#8294ac', '#6f809b', '#93a1b4', '#8a90a8', '#a3adb8'], water='#4f9fb6', walls=['#e8decd', '#ded2bf', '#efe7da'], park=0.10, high=(4.2, 5.8), trees=[0, 0, 1]),
     'cairo': dict(setts=['#97887f', '#ab9c95'], slabs=['#ecd2a0', '#fdf2d8'], ground='#f0d7a6', kerb='#f8e6c2', tar='#a1928c', edge='#c79f68', lane='#c4ad8a', grass='#b7bf66', roofs=['#f6e6c2', '#ead2a4', '#e2bf98', '#f1dcb6', '#d8bd98'], water='#3a90bc', walls=['#e3c493', '#d3ab74', '#efdcb4'], park=0.05, high=(2.8, 5.2), trees=[0, 0, 0]),
     'kyoto': dict(setts=['#7d7f8b', '#94969f'], slabs=['#d2cec0', '#f3f1ea'], ground='#e6e3d8', kerb='#e0dccf', tar='#878994', edge='#a5a294', near=['#5d6b85', '#69788f', '#667470'], lane='#aeada6', grass='#86bb55', roofs=['#62718a', '#74829a', '#6a7c7c', '#83786e', '#566379'], water='#5ab5a5', walls=['#e6dcc6', '#a98767', '#8a6a50'], park=0.17, high=(2.4, 3.4), trees=[0, 0, 1]),
     'gastein': dict(ground='#86c257', kerb='#d6cfbd', edge='#a39c8e', tar='#918b82', lane='#c9c4b0', grass='#7ab84e', roofs=['#8a6a54', '#a07658', '#74675e', '#97604a', '#b0875f'], walls=['#f3ead6', '#a8754a', '#8a5a38'], park=0, high=(3.4, 5.2), trees=[0], shore='#a9adb0', water='#3aada2'),
@@ -82,7 +83,12 @@ def house(city, S, wall, windows):
                 for i in range(4): q, r = P[i], P[(i + 1) % 4]; m.quad((q[0], .93, q[1]), (r[0], .93, r[1]), (r[0], 1.35, r[1]), (q[0], 1.35, q[1]), c)
                 m.quad(*[(x, 1.35, z) for x, z in P], W, 0.0, 1.0)
     elif city == 'paris':
-        m.quad(*box(0.53, 0.53, 1, 1.38, 0.4, 0.36, W, 1.0), (0.86, 0.88, 0.92), 0.0, 1.0)
+        box(0.53, 0.53, 1, 1.3, 0.45, 0.41, (0.94, 0.95, 0.97), 1.0)      # steep below, almost level on top, as in town
+        m.quad(*box(0.45, 0.41, 1.3, 1.39, 0.3, 0.06, W, 1.0), W, 0.0, 1.0)
+        if windows:
+            box(0.535, 0.535, 0.965, 1.0, col=rgb('#fdf6e4'))
+            for s_ in (-1, 1):                                                 # the seams of the zinc
+                for x in (-.4, -.14, .14, .4): m.quad(*[(x * k + d, y, s_ * z) for d, k, y, z in ((-.007, 1, 1.004, .531), (.007, 1, 1.004, .531), (.007, .9, 1.3, .415), (-.007, .9, 1.3, .415))], (0.8, 0.82, 0.86), 0.0, 1.0)
     else:
         o, h = (0.56, 1.42) if city == 'rome' else (0.62, 1.75); ridge = o if wall == 1 or city in ('kyoto', 'gastein') else 0.2; e = 0.97
         a, b, d, f = (-o, e, -o), (o, e, -o), (o, e, o), (-o, e, o); p, q = (-ridge, h, 0), (ridge, h, 0)
@@ -104,16 +110,18 @@ def house(city, S, wall, windows):
         if city == 'paris':
             for z in (-.47, .47):
                 for x in (-.27, .0, .27): cube(x, z * 0.93, .055, .045, 1.02, 1.25, frame); q = z * 0.93 + (.047 if z > 0 else -.047); m.quad((x - .035, 1.06, q), (x + .035, 1.06, q), (x + .035, 1.2, q), (x - .035, 1.2, q), dark, -0.5)
-            cube(.34, 0, .03, .12, 1.3, 1.6, c)
+            cube(.47, 0, .028, .3, 1, 1.52, c)
+            for z in (-.2, -.07, .07, .2): cube(.47, z, .016, .03, 1.52, 1.62, rgb('#c4623f'))
+            for z, x in ((.506, .5), (-.506, .5)): m.quad((-x, .335, z), (x, .335, z), (x, .36, z), (-x, .36, z), frame)      # a ledge over the shops
         elif city == 'rome': cube(-.2 if wall else .22, .16, .035, .035, 1.15, 1.48, frame)
         elif city == 'kyoto': m.quad((-.5, .5, .505), (.5, .5, .505), (.52, .43, .6), (-.52, .43, .6), rgb('#5d6a80'))
         for side in range(4):
             n = 3 if side % 2 == 0 else 2
             for i in range(n):
-                for y in ((0.18, 0.4), (0.6, 0.82)) if S['high'][1] > 4 else ((0.3, 0.7),):
+                for y in ((0.13, 0.3), (0.42, 0.61), (0.7, 0.88)) if city == 'paris' else ((0.18, 0.4), (0.6, 0.82)) if S['high'][1] > 4 else ((0.3, 0.7),):
                     u = (i + 0.5) / n - 0.5; k = 0.07 if n == 3 else 0.09; g = -(0.04 + 0.9 * R.random()); o = 0.507
                     P = [(u - k, y[0]), (u + k, y[0]), (u + k, y[1]), (u - k, y[1])]
-                    if side < 3:                       # a pale frame round it
+                    if side < (2 if city == 'paris' else 3):                       # a pale frame round it
                         fr = [(u - k * 1.32, y[0] - 0.02), (u + k * 1.32, y[0] - 0.02), (u + k * 1.32, y[1] + 0.02), (u - k * 1.32, y[1] + 0.02)]; q = 0.504
                         m.quad(*[(a, b, q) if side == 0 else (q, b, a) if side == 1 else (a, b, -q) for a, b in fr], frame)
                     m.quad(*[(a, b, o) if side == 0 else (o, b, a) if side == 1 else (a, b, -o) if side == 2 else (-o, b, a) for a, b in P], dark, g)
@@ -816,15 +824,17 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
 
 BAND = {'rome': 34, 'paris': 31, 'cairo': 31, 'kyoto': 31, 'gastein': 31}    # this far inside the border the open country is built over
 
+QUAYS = {'rome': (-74, 70), 'paris': (-70, 70), 'cairo': (-66, 66), 'kyoto': (-68, 68)}
+
 class Quays:
-    """Rome: the walled river between the last bridge of the town and the haze. Everything here follows the banks themselves, and ends
+    """The walled river of a city between the last bridge of the town and the haze. Everything here follows the banks themselves, and ends
     exactly where the avenue begins: nothing stops at a round number of metres and leaves a gap."""
     LEVEL, REACH = 3.6, 4.0      # the avenue: how far its middle lies behind the border, and half its width
     WALK, ROAD_AT = 3.4, 6.4     # from the wall: how far the walk with the trees goes, and the middle of the road behind it
-    def __init__(self, r, dist, slope):
+    def __init__(self, r, dist, slope, last):
         self.r, self.dist, self.slope, self.m = r, dist, slope, Mesh()
         self.ends = []           # per end of town: (which way, {bank: (z at the bridge, z at the avenue, z behind it)})
-        for way, bridge in ((-1, -74), (1, 70)):      # the bridges of romePlan() in tools/web/js/rome.js
+        for way, bridge in zip((-1, 1), last):      # where the last bridges of the town are, or its quays end
             s = self.lean(bridge); h = math.hypot(1, s); b = (self.mid(bridge), bridge); at = {}
             for k in (-1, 1):
                 z0 = self.until(bridge - way * 6, way, lambda z: ((self.bank(k, z)[0] - b[0]) * s + z - b[1]) / h * way > 3.55)
@@ -935,7 +945,7 @@ def infill(city, D, S, net, river, half, tracks, homes, home, dist, busy, trees)
         y, x = J[n], I[n]; X, Z = (x + 0.5) / k - HALF, (y + 0.5) / k - HALF; low = under_planes(D, X, Z); r = min(float(room[y, x]) - 0.25, 9 if low else 4.4)
         if len(made): r = min(r, float((np.hypot(made[:, 0] - X, made[:, 1] - Z) - made[:, 2]).min()) - 0.7)
         if r < 1.1: continue
-        made = np.vstack([made, (X, Z, r)]); high = 0.05 if far[y, x] < 0 else -0.04; P = [(X + math.cos(i * 0.698) * r * q, Z + math.sin(i * 0.698) * r * q) for i in range(9) for q in [R.uniform(0.84, 1.0)]]
+        made = np.vstack([made, (X, Z, r)]); high = 0.078 if far[y, x] < 0 else -0.04; P = [(X + math.cos(i * 0.698) * r * q, Z + math.sin(i * 0.698) * r * q) for i in range(9) for q in [R.uniform(0.84, 1.0)]]
         for i in range(1, 8): lawns.tri(*[(p[0], high, p[1]) for p in (P[0], P[i], P[i + 1])], rgb(S['grass']))
         m = 1 if r < 1.9 else 3 if r < 3 else 5 if r < 5 else 9; turn = R.random() * 6
         for i in range(m):
@@ -957,7 +967,7 @@ def build(city):
         return float((d[j, i] * (1 - u) + d[j, i + 1] * u) * (1 - v) + (d[j + 1, i] * (1 - u) + d[j + 1, i + 1] * u) * v)
     def slope(x, z):
         a, b = dist(x + 1.5, z) - dist(x - 1.5, z), dist(x, z + 1.5) - dist(x, z - 1.5); l = math.hypot(a, b) or 1; return a / l, b / l
-    quays = Quays(D['extras']['river'], dist, slope) if city == 'rome' else None
+    quays = Quays(D['extras']['river'], dist, slope, QUAYS[city]) if city in QUAYS else None
     keep = np.zeros((OUT, OUT), bool); laned = np.zeros((OUT, OUT), bool)
     # ---- the centre as it is: what stands there, and the farms and fields at its edge that make room for houses
     r = D['extras']['river']; bed = lambda x, z: r['x'] + r['amp'] * math.sin((z + r['phase']) * r['freq']) - x
@@ -965,6 +975,8 @@ def build(city):
     open_ = Image.new('L', (OUT, OUT)); green = ImageDraw.Draw(open_)
     busy = Image.new('L', (OUT, OUT)); ink = ImageDraw.Draw(busy); px = lambda x, z: ((x + HALF) / 2 / HALF * OUT, (z + HALF) / 2 / HALF * OUT)
     inside = lambda x, z, more=0: any(max(in_place(q, x, z)) < more for q in places)
+    shapes = raw + 'shapes.json'; made = os.path.exists(shapes)      # a town whose ground is made by tools/town_ground.py: it goes on out here
+    town_json = json.load(open(raw + 'town.json')) if made else {}
     for f in glob.glob(raw + 'again/*.bin') if AGAIN else []:       # whatever is higher than the paving is in the way
         if f.endswith('around_ground.bin'): continue
         v = np.fromfile(f, np.float32)[1:].reshape(-1, 3, 9)
@@ -1011,7 +1023,9 @@ def build(city):
         if land and wild:               # and all the way to the junction, or the edges of two roads show; the plants still see the old piece as street
             w = np.array([p[:2] for q in D['traffic']['paths'] if str(q.get('b')).startswith('far') for p in q['pts']]); shown = what.copy()
             shown[road & (np.array([np.hypot(w[:, 0] - a, w[:, 1] - b).min() for a, b in mid[:, [0, 2]]]) < 5)] = 0; shown.tofile(f[:-4] + '.what')
-        else: what.tofile(f[:-4] + '.what')
+        else:
+            if made and land: what[what == 2] = 0
+            what.tofile(f[:-4] + '.what')
         for t in v[solid]:
             if max(dist(p[0], p[2]) for p in t) > -60: ink.polygon([px(p[0], p[2]) for p in t], fill=255)
     for a, b, w, h, c_, s_ in places: ink.polygon([px(a + u * w * c_ + v * h * s_, b - u * w * s_ + v * h * c_) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))], fill=255)
@@ -1056,30 +1070,44 @@ def build(city):
             g.quad(P(i, o0, y), P(j, o0, y), P(j, o1, h), P(i, o1, h), col)
     # ---- the ground, cut along the border
     # heights, so far apart that nothing flickers from afar: ground -0.12, lanes -0.09 to -0.03, river 0, avenue and roads above
-    C = 10; ground = rgb(S['ground'])
+    C = 10; ground = rgb(S['ground']); near_, far_ = [], [] #     # a town whose ground is made by tools/town_ground.py: its stones and its asphalt go on out here
     cells = [(x, z, C) for x in range(-300, 300, C) for z in range(-300, 300, C)]
     while cells:
             x, z, C = cells.pop()
             if C > 2.5 and wild and abs(bed(x + C / 2, z + C / 2)) < 7 + C or C > 2 and abs(dist(x + C / 2, z + C / 2)) < C * 1.2: cells += [(x + a, z + b, C / 2) for a in (0, C / 2) for b in (0, C / 2)]; continue   # small pieces along the border
             q = [(x, z), (x + C, z), (x + C, z + C), (x, z + C)]; e = [dist(*p) + 14 * wild for p in q]
-            if min(e) > (reach if wild else SEEN) or max(e) < 0 or wild and (min(e) > 22 and min(abs(bed(*p)) for p in q) > 27 or min(abs(bed(*p)) for p in q) < 4.7): continue
+            if min(e) > (reach if wild else SEEN) or max(e) < 0 and not made or wild and (min(e) > 22 and min(abs(bed(*p)) for p in q) > 27 or min(abs(bed(*p)) for p in q) < 4.7): continue
             poly = []
             for i in range(4):
                 a, b, s, t = q[i], q[(i + 1) % 4], e[i], e[(i + 1) % 4]
                 if s >= 0: poly.append(a)
                 if (s >= 0) != (t >= 0): k = s / (s - t); poly.append((a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k))
+            if made:
+                if len(poly) > 2: far_.append(Polygon(poly))
+                if min(e) < 0: near_.append(Polygon(q))
+                continue
             for i in range(1, len(poly) - 1): g.tri(*[(p[0], -0.12, p[1]) for p in (poly[0], poly[i], poly[i + 1])], ground)
+    if made:                                    # the same facets as in town, and the farther out the larger
+        import town_ground
+        F = town_ground.Ground(None); town_ = shapely.from_wkt(json.load(open(shapes))['town']); all_ = unary_union(far_).buffer(0.01).buffer(-0.01); mid_ = town_.buffer(45)
+        belt = unary_union(near_).difference(all_).difference(town_); F.facets(belt, 0.0, ground, 2.4, 0.07); F.facets(all_.intersection(mid_), -0.12, ground, 3.6, 0.07); F.facets(all_.difference(mid_), -0.12, ground, 7.0, 0.08)
+        for P_, y, c in F.later: g.tri(*[(p[0], y, p[1]) for p in P_], c, 0.0, street_net.STONE)
+        print('ground around the town:', len(F.later), 'facets')
     # ---- the ring avenue: a line that keeps its distance from the border
-    def ring(level):
+    def ring(level, both=False):          # both: where the line runs off into the ground of the airport it is followed the other way round as well
         x, z = m['x'], m['z']
         while dist(x, z) < level: z -= 0.5
-        pts = [(x, z)]
-        for i in range(900):
-            a, b = slope(x, z); x -= b * 2.5; z += a * 2.5
-            for _ in range(2): a, b = slope(x, z); e = level - dist(x, z); x += a * e; z += b * e
-            if i > 20 and math.dist((x, z), pts[0]) < 2.6: return pts
-            pts.append((x, z))
-        raise Exception('the ring does not close')
+        first = (x, z); ways_ = []
+        for way in (1, -1):
+            pts = [first]; x, z = first
+            for i in range(300 if both else 900):
+                a, b = slope(x, z); x -= b * 2.5 * way; z += a * 2.5 * way
+                for _ in range(2): a, b = slope(x, z); e = level - dist(x, z); x += a * e; z += b * e
+                if i > 20 and math.dist((x, z), first) < 2.6: return pts
+                pts.append((x, z))
+            ways_.append(pts)
+        if not both: raise Exception('the ring does not close')
+        return ways_[1][:0:-1] + ways_[0]
     avenue = [] if wild else ring(3.6)
     if avenue:                                  # the first point is only roughly in place, and the last ones may crowd it
         for _ in range(4): (x, z), n = avenue[0], slope(*avenue[0]); e = 3.6 - dist(x, z); avenue[0] = (x + n[0] * e, z + n[1] * e)
@@ -1106,6 +1134,8 @@ def build(city):
                 else: later = [longer, (p, more[::-1] + p['pts'])]
         for i in range(0 if wild else 26): a += 0.045 * math.sin(i * 0.33 + w); x += 6 * math.cos(a); z += 6 * math.sin(a); pts.append((x, z))
         roads.append(pts); last = [[p[:2] for p in o['pts']][::k] for o, k in ((next(o for o in D['traffic']['paths'] if o.get('b') == q['a'] and o.get('a') != q['b']), 1), (next(o for o in D['traffic']['paths'] if o.get('a') == q['a'] and o.get('b') != q['b']), -1))]; e = [((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2) for a_, b_ in zip(last[0][-3:], last[1][-3:])]; gates.append([p for p in e if 0.3 < math.dist(p, roads[-1][0]) < 1.4])
+        if made:                                # straight on from the gate itself, or a piece is missing where two streets meet there
+            n = town_json['nodes'][q['a']]; l = math.dist(n, pts[0]) or 1; gates[-1] = [(n[0] + (n[0] - pts[0][0]) / l * 2.5, n[1] + (n[1] - pts[0][1]) / l * 2.5), tuple(n)]
     rail = [(t['x'], t['z']) for t in D['transit'] if t['kind'] == 'train']
     if wild: rail = []
     if wild:                                                        # the walled channel of the town, at the same level
@@ -1133,7 +1163,7 @@ def build(city):
                 if outside_(z, 3): o, s_ = k * q_.uniform(0.6, 2.3), q_.uniform(0.35, 0.75); boulder(g, at_river(z, o, -0.95), s_, rgb(q_.choice(('#8f959d', '#7f8690', '#a1a7af'))), q_); wisp(z - s_ * 0.9, o, s_ * 1.6, s_ * 0.6, '#e6f7f4')
     else:
         w_ = r['half']      # in Rome tools/river_bed.gd digs the channel instead of this flat river, and Quays builds its walls
-        if city != 'rome': strip(river, -w_ - 3.2, w_ + 3.2, 0.0, rgb(S.get('shore', SHORE)), 0.5); strip(river, -w_, w_, 0.03, rgb(S.get('water', WATER)), 0.5)
+        if city not in QUAYS: strip(river, -w_ - 3.2, w_ + 3.2, 0.0, rgb(S.get('shore', SHORE)), 0.5); strip(river, -w_, w_, 0.03, rgb(S.get('water', WATER)), 0.5)
         run = lambda z, o, y: (r['x'] + r['amp'] * math.sin((z + r['phase']) * r['freq']) + o, y, z)
         for i in range(0 if quays else -300, 0 if quays else 300, 2):           # the quays of the town go on as far as the avenue
             e = dist(run(i + 1, 0, 0)[0], i + 1)
@@ -1189,7 +1219,7 @@ def build(city):
         net.build(L.buffer(w_ + (0.3 if quays else 3.2)), Polygon())      # the avenue has the same narrow pavement on both sides: a wide walk all round the town looked like a second road
         posts_, green_, near_tar = (net.tar.buffer(k) for k in (0.3, 1.0, 0.5)); [shapely.prepare(q) for q in (posts_, green_, near_tar)]
         for q, k in net.roads[net.big:]: along(list(q.coords), k[1] + 2.4, laned); along([p for p in q.coords if dist(*p) < 12], 3.2, crossing)
-        T = {**{k: rgb(S[k]) for k in ('kerb', 'edge', 'tar')}, 'white': rgb('#fffaf0'), 'cream': rgb('#fff3d6'), 'setts': [rgb(c) for c in S['setts']], 'slabs': [rgb(c) for c in S['slabs']]}; sides = Mesh(); net.draw(g, T, sides)
+        T = {**{k: rgb(S[k]) for k in ('kerb', 'edge', 'tar')}, 'white': rgb('#fffaf0'), 'cream': rgb('#fff3d6'), 'setts': [rgb(c) for c in S.get('setts', [])], 'slabs': [rgb(c) for c in S.get('slabs', [])]}; sides = Mesh(); net.draw(g, T, sides, [shapely.from_wkt(json.load(open(shapes))[k]) for k in ('tar', 'walk', 'town')] if made else None)
     # ---- houses: a front along the avenue, then the blocks
     homes = {}; trees = [[] for _ in D['trees']]; count = 0
     if wild:                                                        # houses of the town itself stand along its edge
@@ -1220,7 +1250,7 @@ def build(city):
                 if dist(q[i], q[i + 1]) < 0: homes.setdefault(name, []).extend(q[i:i + 7]); built.append((q[i], q[i + 1]))
     for level in () if AGAIN else (-4.6, -11.0, -20.4, -26.8, -33.2, -39.6):
         if level < -BAND[city] - 2: break
-        line = ring(level); gone = 9
+        line = ring(level, True); gone = 9
         for a, b in zip(line, line[1:]):
             gone += math.dist(a, b)
             if gone < (9.5 if wild else 6.6): continue
@@ -1291,7 +1321,7 @@ def build(city):
         posts = []; spots = np.array([(q[i], q[i + 1]) for q in homes.values() for i in range(0, len(q), 7)])
         def planted(x, z, s):
             p = Point(x, z)
-            if not green_.contains(p) and not any(q.contains(p) for q in tracks): tree(x, z, s); flat(x, z, 0.85, 0.115 if net.walk.distance(p) < 0.85 else 0.05 if dist(x, z) < 0 else -0.04, S['grass'])
+            if not green_.contains(p) and not any(q.contains(p) for q in tracks): tree(x, z, s); flat(x, z, 0.85, 0.115 if net.walk.distance(p) < 0.85 else 0.078 if dist(x, z) < 0 else -0.04, S['grass'])
         gone = 0
         for a, b in zip(avenue, avenue[1:]):    # the trees of the avenue
             gone += math.dist(a, b); nx, nz = slope(*b); p = (b[0] + nx * 4.75, b[1] + nz * 4.75)
@@ -1378,6 +1408,8 @@ def build(city):
             gone = 0; k = 1 - e / 110; D['halos'].append([round(v, 3) for v in (b[0] - (b[1] - a[1]) / l * o, 2.8, b[1] + (b[0] - a[0]) / l * o, k, 0.462 * k, 0.112 * k, 3.0)])
             if wild or e < 45:                      # the post that carries it
                 x, _, z = D['halos'][-1][:3]; post(x, z)
+    hills = Hills(city) if os.path.exists(raw + 'town.json') else None
+    if hills: g.v = hills.split(np.array(g.v, np.float32))
     g.save(raw + 'around_ground.bin')
     if wild:                                    # how high the land and the roofs are, in squares of 6 metres: the camera stays above them (_place_camera in scripts/main.gd)
         S_, N_ = 6, 67; land_, tops_ = np.zeros((N_, N_)), np.zeros((N_, N_))

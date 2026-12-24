@@ -85,7 +85,7 @@ func ground(p: Vector2) -> Vector3:
 	var o := eye.project_ray_origin(p)
 	var d := eye.project_ray_normal(p)
 	d.y = minf(d.y, -0.05)
-	return o + d * ((1.0 + base - o.y) / d.y)
+	return Ground.hit(o, d, base if Relief.on else 0.0)
 
 ## The spot under a comes to lie under b.
 func pan_from(a: Vector2, b: Vector2) -> void:
@@ -123,7 +123,7 @@ func place(dt: float) -> void:
 	moved = true
 	placed = now.duplicate()
 	placed_how = how
-	base = 0.0 if main.globe.on else Relief.around(now.x, now.z)
+	base = 0.0 if main.globe.on else Relief.around(now.x, now.z) + Ground.at(now.x, now.z)
 	var want := TILT - (0.13 * smoothstep(80, 200, now.dist) if Game.data.get("valley", false) else 0.0)
 	if Game.data.has("relief") and not main.globe.on:   # look down more steeply where the camera would sink into the mountains
 		while want < 1.36 and _blocked(want): want += 0.04

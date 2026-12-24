@@ -113,6 +113,7 @@ function buildWorld(scene) {
     if (e.ring) continue; [e.cross[0], e.cross[1] && e.len - e.cross[1]].forEach((at, end) => { if (at) zebra(Streets.cut(e.pts, at, 0.01)[0], [e, end]); });
   }
   for (const l of LANDMARKS) { const e = town.find((q) => q.b === l.road); if (e && Streets.deg[l.road] < 3) zebra(e.pts.at(-1)); }
+  if (plan.park) markDisc(...plan.park, 9.5);   // no car park in the pond
   const parking = placeParking(free, markBox, veils, zebras), ground = g.mesh({ cast: false }); if (parking) ground.geometry = cutHoles(ground.geometry, parking.grid.cut); if (STREAM) ground.geometry = cutHoles(ground.geometry, streamPlan().cells, 0.09); scene.add(ground);
 
   /* ---- river: long strips along the current, with loose ripples instead of tiles ---- */
@@ -127,9 +128,11 @@ function buildWorld(scene) {
   /* ---- city ---- */
   const k = new Kit(21), len = RIVER_HALF * 2 + 2.8, open = RIVER_HALF * 2 + 0.5;   // railings leave the corners open for the quay pavements
   const nearBridge = (x, z) => BRIDGES.some((b) => { const dx = x - b.x, dz = z - b.z; return Math.abs(Math.sin(b.ry) * dx + Math.cos(b.ry) * dz) < 3.6 && Math.hypot(dx, dz) < RIVER_HALF + 4.4; });
-  if (!T.gravel) for (const [bank, d] of [[bankE, 0.06], [bankW, -0.06]]) for (let i = 0; i < bank.length - 1; i++) for (let q = 0; q < 2; q++) { const za = bank[i][1] + (bank[i + 1][1] - bank[i][1]) * q / 2, zb = bank[i][1] + (bank[i + 1][1] - bank[i][1]) * (q + 1) / 2, t = (z) => bank[i][0] + (bank[i + 1][0] - bank[i][0]) * (z - bank[i][1]) / (bank[i + 1][1] - bank[i][1]) + d; if (nearBridge(t(za), za) || nearBridge(t(zb), zb) || inStream(t(za), za, 0.4) || inStream(t(zb), zb, 0.4)) continue; rim(k, [[t(za), za], [t(zb), zb]], 0, 0.5, 0.45, T.wall); }
+  /* where the river has a level of its own, its walls and bridges are made by tools/waterside.py */
+  const flat = CITY.plan().river.level != null;
+  if (!T.gravel && !flat) for (const [bank, d] of [[bankE, 0.06], [bankW, -0.06]]) for (let i = 0; i < bank.length - 1; i++) for (let q = 0; q < 2; q++) { const za = bank[i][1] + (bank[i + 1][1] - bank[i][1]) * q / 2, zb = bank[i][1] + (bank[i + 1][1] - bank[i][1]) * (q + 1) / 2, t = (z) => bank[i][0] + (bank[i + 1][0] - bank[i][0]) * (z - bank[i][1]) / (bank[i + 1][1] - bank[i][1]) + d; if (nearBridge(t(za), za) || nearBridge(t(zb), zb) || inStream(t(za), za, 0.4) || inStream(t(zb), zb, 0.4)) continue; rim(k, [[t(za), za], [t(zb), zb]], 0, 0.5, 0.45, T.wall); }
   BRIDGES.forEach((b, n) => k.at(b.x, 0, b.z, b.ry, () => {
-    k.box(0, -0.42, 0, len, 0.48, 6.8, T.wall); const spans = len > 14 ? 4 : 3, sp = len / spans;
+    if (flat) return T.bridge(k, n, open); k.box(0, -0.42, 0, len, 0.48, 6.8, T.wall); const spans = len > 14 ? 4 : 3, sp = len / spans;
     for (const d of [-1, 1]) { for (let i = 0; i < spans; i++) k.arch((i - (spans - 1) / 2) * sp, -2.3, d * 3.2, sp, 2, 0.5, sp * 0.68, 1.75, T.bank); if (T.rail) T.rail(k, d, open); else k.rail(-open / 2, d * 3.2, open / 2, d * 3.2, 0.06, 0.5, C.marble, { gap: 0.6 }); } T.bridge(k, n, open);
   }));
   /* city gates where visitors and traffic arrive, each turned to face its street */
@@ -166,10 +169,11 @@ function buildWorld(scene) {
   if (T.blocks) { const b = buildBlocks({ look: T.blocks, R, town, used, cell, mark, markDisc, markBox, inRiver, free, veils, atDoor, spots: T.spots }); houses = b.houses; homes.push(...b.homes); extraKits.push(...b.kits); houseKits.push(...b.kits); }
   /* height of the finished roof above a spot: the house is the last thing added to the model */
   const roofAt = (from, x, z) => { const P = k.pos; let best = 0; for (let i = from; i < P.length; i += 9) { const ax = P[i], az = P[i + 2], bx = P[i + 3] - ax, bz = P[i + 5] - az, cx = P[i + 6] - ax, cz = P[i + 8] - az, D = bx * cz - cx * bz; if (Math.abs(D) < 1e-6) continue; const u = ((x - ax) * cz - cx * (z - az)) / D, v = (bx * (z - az) - (x - ax) * bz) / D; if (u < 0 || v < 0 || u + v > 1) continue; best = Math.max(best, P[i + 1] + u * (P[i + 4] - P[i + 1]) + v * (P[i + 7] - P[i + 1])); } return best; };
+  const home = homesOf(R);
   const put = (x, z, w1, d1, ry, where) => {
     if (!free(x, z, w1 + 0.5, d1 + 0.5, ry) || veils(x, z, 7)) return false;
     /* houses between the camera and their street stay low, so the traffic behind them can be seen */
-    const shy = Math.sin(ry) + Math.cos(ry) < -0.4, fl = shy ? (R() < 0.35 ? 1 : 2) : T.floors(R, Math.hypot(x - MAP.x - 8, z) < 46), from = k.pos.length; k.at(x, 0, z, ry, () => T.house(k, R, w1, d1, fl)); markBox(x, z, w1 + 0.9, d1 + 0.9, ry); houses++;
+    const shy = Math.sin(ry) + Math.cos(ry) < -0.4, fl = shy ? (R() < 0.35 ? 1 : 2) : T.floors(R, Math.hypot(x - MAP.x - 8, z) < 46), from = k.pos.length; home(k, x, z, () => k.at(x, 0, z, ry, () => T.house(k, R, w1, d1, fl))); markBox(x, z, w1 + 0.9, d1 + 0.9, ry); houses++;
     if (where) { const c = Math.cos(ry), s = Math.sin(ry), roof = [[0, 0], [-0.2, 0.12], [0.22, -0.1], [0.08, 0.22]].map(([a, b]) => { const u = x + c * a * w1 + s * b * d1, v = z - s * a * w1 + c * b * d1; return [u, roofAt(from, u, v), v]; }); homes.push({ x, z, ry, w: w1, d: d1, roof, h: roof[0][1], e: where[0], i: where[1], s: where[2] }); } return true;
   };
   const row = (extra, chance) => { for (const e of town) { if (e.bridge || e.ring === 'piazza') continue; for (const s of [1, -1]) { if (e.ring && s < 0) continue; for (let i = 2; i < e.pts.length - 2;) { const p = e.pts[i], w1 = 3.5 + R() * 2.1, d1 = 3.5 + R() * 1.1, o = s * (ROAD.walk + 1 + extra + d1 / 2), ok = R() < chance && houses < T.houseMax && put(p[0] + p[2] * o, p[1] + p[3] * o, w1, d1, Math.atan2(-p[2] * s, -p[3] * s), extra ? null : [e, i, s]); i += ok ? Math.ceil((w1 + 0.5 + (R() < 0.25 ? 2.5 : 0)) / 1.2) : 1; } } } };
@@ -192,16 +196,26 @@ function buildWorld(scene) {
   if (T.after) T.after(k, { free, markDisc, veils, atDoor, town });
   if (T.spots && !T.blocks) fillTown(T.spots, () => k, { free, markBox, veils, atDoor });
 
+  /* lamps and trees stand in one row along the kerb, in turns, so the pavement behind them is free */
+  const lamps = [], alley = [], roomAt = (x, z, r) => !atDoor(x, z) && !inStream(x, z, 0.7) && !inRiver(x, z, 0.15) && Streets.nearest(x, z).d > 2.42 && !nearLight(x, z) && !stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.9) && !cafes.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.2)
+    && !LANDMARKS.some((l) => { const [a, b] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); return Math.hypot(a - x, b - z) < 4.4; }) && !cafeHit([x, z], r, 0.35, 3.4, dressFrom) && ![...lamps, ...alley].some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.3);
+  if (T.alley) for (const e of town) if (!e.bridge) {
+    const len = e.pts.length, gap = e.rank === 1 ? 3.4 : 4.4, n = Math.floor((e.len - 9) / gap); if (n < 1) continue;
+    for (const s of [1, -1]) { if (e.ring && s < 0) continue; for (let i = 0; i <= n; i++) { const [p] = Streets.cut(e.pts, (e.len - n * gap) / 2 + i * gap, 0.01), x = p[0] + p[2] * 2.56 * s, z = p[1] + p[3] * 2.56 * s, lamp = (i + (s > 0 ? 0 : 1)) % 3 === 0; if (roomAt(x, z, lamp ? 0.42 : 0.95)) (lamp ? lamps : alley).push([x, z]); } }
+  }
   /* street lamps stand clear of the trees; they are there from the first day and light up at dusk */
-  const lamps = []; for (const e of town) if (!e.bridge) for (let i = 5, s = 1; i < e.pts.length - 4; i += 9, s = -s) { const p = e.pts[i], x = p[0] + p[2] * 3.3 * s, z = p[1] + p[3] * 3.3 * s; if (!LANDMARKS.some((l) => { const [a, b] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); return Math.hypot(a - x, b - z) < 3.4; }) && !atDoor(x, z) && !inStream(x, z, 0.7) && !inRiver(x, z, 0.15) && Streets.nearest(x, z).d > 2.7 && !nearLight(x, z) && !stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.6) && !cafes.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.6)) lamps.push([x, z]); }
+  if (!T.alley) for (const e of town) if (!e.bridge) for (let i = 5, s = 1; i < e.pts.length - 4; i += 9, s = -s) { const p = e.pts[i], x = p[0] + p[2] * 3.3 * s, z = p[1] + p[3] * 3.3 * s; if (!LANDMARKS.some((l) => { const [a, b] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); return Math.hypot(a - x, b - z) < 3.4; }) && !atDoor(x, z) && !inStream(x, z, 0.7) && !inRiver(x, z, 0.15) && Streets.nearest(x, z).d > 2.7 && !nearLight(x, z) && !stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.6) && !cafes.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.6)) lamps.push([x, z]); }
 
   /* a lamp under the eaves of a house moves along the pavement, or a little towards the road; without room there is none */
-  for (let i = lamps.length - 1; i >= 0; i--) {
+  for (let i = T.alley ? -1 : lamps.length - 1; i >= 0; i--) {
     const hit = (q) => cafeHit(q, 0.42, 1, 3.7, dressFrom), p = lamps[i]; if (!hit(p)) continue; const n = Streets.nearest(p[0], p[1]), l = Math.hypot(n.x - p[0], n.z - p[1]) || 1, a = (n.x - p[0]) / l, b = (n.z - p[1]) / l;
     const better = [[0, 0.45], [1.5, 0], [-1.5, 0], [2.6, 0.2], [-2.6, 0.2], [3.8, 0.3], [-3.8, 0.3]].map(([s, c]) => [p[0] + a * c - b * s, p[1] + b * c + a * s]).find((q) => { const d = Streets.nearest(q[0], q[1]).d; return d > 2.7 && d < 3.7 && !hit(q) && !atDoor(q[0], q[1]) && !inStream(q[0], q[1], 0.7) && !inRiver(q[0], q[1], 0.15) && !nearLight(q[0], q[1]) && !stops.some((c) => Math.hypot(c.x - q[0], c.z - q[1]) < 2.6); });
     if (better) lamps[i] = better; else lamps.splice(i, 1);
   }
 
+  /* the trees along the streets are planted by tools/alley.py, once it is known where people cross; here only the tree itself */
+  const ak = new Kit(63); if (T.alley) { ak.box(0, 0, 0, 0.72, 0.05, 0.72, '#8d7257'); T.alley(ak); }
+  const rows = alley.map(([x, z]) => { const n = Streets.nearest(x, z); return [x, z, Math.atan2(n.x - x, n.z - z)]; });
   const bed = (x, z, r) => { if (!paved) return; const ao = k.ao; k.ao = false; k.slab(Array.from({ length: 7 }, (_, i) => [x + Math.cos(i * 0.8976 + x) * r, z + Math.sin(i * 0.8976 + x) * r]), 0.045, 0, T.grass); k.ao = ao; };
   /* trees fill whatever is left, kept low where they would hide an attraction from the camera */
   for (let i = 0; i < 1500 * area; i++) { const x = MAP.x + (R() - 0.5) * 2 * MAP.a, z = (R() - 0.5) * 2 * MAP.b, q = R(), s = 0.75 + R() * 0.45; if (!free(x, z, 1.8, 1.8)) continue; if (veils(x, z, 6)) { if (q < 0.5) { bed(x, z, 0.85); k.bush(x, z, s * 1.1, 0.02, q < 0.12 ? C.pink : null); markDisc(x, z, 1.7); } continue; } bed(x, z, 1.05); T.tree(k, x, z, q, s); markDisc(x, z, 1.4); }
@@ -224,21 +238,21 @@ function buildWorld(scene) {
 
   /* ---- city projects: hidden until bought ---- */
   const group = {}, add = (id, mesh) => { (group[id] = group[id] || new THREE.Group()).add(mesh); return mesh; };
-  const gk = new Kit(61); carts.forEach(([x, z, r], i) => gk.at(x, 0.1, z, r, (q) => { q.box(0, 0.35, 0, 1.6, 0.75, 0.9, [C.pink, '#7fd6c2', C.cream][i % 3]); q.box(0, 1.1, 0, 1.7, 0.1, 1, C.white); for (const d of [-0.5, 0.5]) q.cyl(d, 0.3, 0.5, 0.3, 0.3, 0.08, 10, C.iron, { rx: Math.PI / 2 }); q.cyl(0, 1.1, 0, 0.05, 0.05, 1.5, 5, C.woodDark); for (let j = 0; j < 8; j++) { const a = j / 8 * 6.2832, b = (j + 1) / 8 * 6.2832; q.raw([0, 3, 0, Math.cos(a) * 1.3, 2.45, Math.sin(a) * 1.3, Math.cos(b) * 1.3, 2.45, Math.sin(b) * 1.3], j % 2 ? C.white : [C.pink, '#35b89a', C.red][i % 3]); } for (const [d, cc] of [[-0.45, C.pink], [0, '#fff0c2'], [0.45, '#8ee0b0']]) { q.cyl(d, 1.2, 0.2, 0.14, 0.02, 0.3, 6, C.ochre); q.ball(d, 1.55, 0.2, 0.17, cc, { detail: 0 }); } })); solid.push(add('gelato', gk.mesh()));
+  const gk = new Kit(61); carts.forEach(([x, z, r], i) => gk.at(x, 0.1, z, r, (q) => { q.box(0, 0.35, 0, 1.6, 0.75, 0.9, [C.pink, '#7fd6c2', C.cream][i % 3]); q.box(0, 1.1, 0, 1.7, 0.1, 1, C.white); for (const d of [-0.5, 0.5]) q.cyl(d, 0.3, 0.5, 0.3, 0.3, 0.08, 10, C.iron, { rx: Math.PI / 2 }); q.cyl(0, 1.1, 0, 0.05, 0.05, 1.5, 5, C.woodDark); for (let j = 0; j < 8; j++) { const a = j / 8 * 6.2832, b = (j + 1) / 8 * 6.2832; q.raw([0, 3, 0, Math.cos(a) * 1.3, 2.45, Math.sin(a) * 1.3, Math.cos(b) * 1.3, 2.45, Math.sin(b) * 1.3], j % 2 ? C.white : [C.pink, '#35b89a', C.red][i % 3]); } for (const [d, cc] of [[-0.45, C.pink], [0, '#fff0c2'], [0.45, '#8ee0b0']]) { q.cyl(d, 1.2, 0.2, 0.14, 0.02, 0.3, 6, C.ochre); q.ball(d, 1.55, 0.2, 0.17, cc, { detail: 0 }); } }, 0.75)); solid.push(add('gelato', gk.mesh()));
 
-  const sk = new Kit(63); for (const q of stops) sk.at(q.x, 0, q.z, q.ry, () => buildStop(sk)); solid.push(add('bus', sk.mesh()));
+  const sk = new Kit(63); for (const q of stops) sk.at(q.x, 0.02, q.z, q.ry, () => buildStop(sk), 0.78); solid.push(add('bus', sk.mesh()));
   const tk = new Kit(64); for (const j of lights) for (const a of j.arms) if (a.post) tk.at(a.post.x, 0, a.post.z, a.post.ry, () => buildLight(tk)); solid.push(add('signals', tk.mesh()));
 
   /* cafe tables under a square of fairy lights */
   const lk = new Kit(62);
-  cafes.forEach(([x, z], i) => { const c4 = [[-1.15, -1.15], [1.15, -1.15], [1.15, 1.15], [-1.15, 1.15]]; lk.mark(x, 2.3, z, '#ffab52', 1.25); c4.forEach(([a, b], j) => { const [c, e] = c4[(j + 1) % 4]; lk.cyl(x + a, 0.05, z + b, 0.04, 0.05, 2.75, 5, C.woodDark); lk.lit(-2.3, () => { for (let q = 0; q < 5; q++) { const u = (q + 0.5) / 5; lk.ball(x + a + (c - a) * u, 2.76 - Math.sin(u * Math.PI) * 0.3, z + b + (e - b) * u, 0.075, ['#ffe9ae', '#ffd27a', '#fff6dc'][q % 3], { detail: 0 }); } }); }); lk.cyl(x, 0.05, z, 0.06, 0.2, 0.8, 6, C.iron); lk.cyl(x, 0.85, z, 0.5, 0.5, 0.06, 10, C.white); lk.cyl(x, 0.9, z, 0.04, 0.04, 1.5, 5, C.woodDark); lk.cyl(x, 2.2, z, 0.05, 1.2, 0.55, 8, i % 2 ? C.red : C.cream); for (let j = 0; j < 3; j++) lk.at(x, 0, z, i + j * 2.1, () => { lk.box(0, 0.05, 0.9, 0.4, 0.45, 0.4, C.ochre); lk.box(0, 0.5, 1.08, 0.4, 0.5, 0.08, C.ochre); }); });
+  cafes.forEach(([X, Z], i) => { const x = 0, z = 0; lk.mark(X, 1.7, Z, '#ffab52', 1.1); lk.at(X, 0.015, Z, 0, () => { const c4 = [[-1.15, -1.15], [1.15, -1.15], [1.15, 1.15], [-1.15, 1.15]]; c4.forEach(([a, b], j) => { const [c, e] = c4[(j + 1) % 4]; lk.cyl(x + a, 0.05, z + b, 0.04, 0.05, 2.75, 5, C.woodDark); lk.lit(-2.3, () => { for (let q = 0; q < 5; q++) { const u = (q + 0.5) / 5; lk.ball(x + a + (c - a) * u, 2.76 - Math.sin(u * Math.PI) * 0.3, z + b + (e - b) * u, 0.075, ['#ffe9ae', '#ffd27a', '#fff6dc'][q % 3], { detail: 0 }); } }); }); lk.cyl(x, 0.05, z, 0.06, 0.2, 0.8, 6, C.iron); lk.cyl(x, 0.85, z, 0.5, 0.5, 0.06, 10, C.white); lk.cyl(x, 0.9, z, 0.04, 0.04, 1.5, 5, C.woodDark); lk.cyl(x, 2.2, z, 0.05, 1.2, 0.55, 8, i % 2 ? C.red : C.cream); for (let j = 0; j < 3; j++) lk.at(x, 0, z, i + j * 2.1, () => { lk.box(0, 0.05, 0.9, 0.4, 0.45, 0.4, C.ochre); lk.box(0, 0.5, 1.08, 0.4, 0.5, 0.08, C.ochre); }); }, 0.72); });
   solid.push(add('lights', lk.mesh()));
   const boats = [0, 1].map((i) => { const q = new Kit(65 + i); if (T.boat) T.boat(q, i); else { q.box(0, 0, 0, 2, 0.7, 5, C.white, { taper: 1.15 }); q.cyl(0, 0, 2.9, 1.15, 1, 0.7, 4, C.white, { ry: 0 }); q.box(0, 0.7, 0, 2.1, 0.1, 5.2, i ? C.gold : C.red); q.box(0, 1.9, -0.3, 2.2, 0.12, 3.8, i ? C.gold : C.red); for (const x of [-0.95, 0.95]) for (const z of [-2, 1.4]) q.cyl(x, 0.7, z, 0.05, 0.05, 1.25, 5, C.woodDark); for (let j = 0; j < 6; j++) { const x = j % 2 ? 0.5 : -0.5, z = -1.6 + Math.floor(j / 2) * 1.2; q.box(x, 0.75, z, 0.36, 0.5, 0.26, [C.blue, C.pink, C.gold][j % 3]); q.ball(x, 1.45, z, 0.2, '#f3c39b'); } q.flag(0, 0.7, -2.4, 1.9, '#2f9e57', { w: 0.8, fh: 0.45, stripe: C.white, ry: Math.PI / 2 }); } return add('boats', q.mesh()); });
   const balloons = (plan.balloons || [[62, 20, -24], [-14, 22, -34], [24, 21, 54]]).map(([x, y, z], i) => { const col = [C.red, C.purple, '#2f9e57'][i], q = new Kit(70 + i); q.glow = -1.5; for (let j = 0; j < 12; j++) { const a = j / 12 * 6.2832, b = (j + 1) / 12 * 6.2832, P = (t, u) => [Math.cos(t) * Math.sin(u) * 2.5, 4.6 + Math.cos(u) * 2.6, Math.sin(t) * Math.sin(u) * 2.5]; for (let m = 0; m < 6; m++) { const u = m / 7 * Math.PI, v = (m + 1) / 7 * Math.PI; q.quad(P(a, u), P(b, u), P(b, v), P(a, v), j % 2 ? col : C.gold); } } q.glow = 0; q.box(0, 0.2, 0, 1.2, 0.9, 1.2, C.wood); for (const a of [-0.5, 0.5]) for (const b of [-0.5, 0.5]) q.cyl(a, 1.1, b, 0.03, 0.03, 1.4, 4, C.woodDark); const m = add('balloon', q.mesh()); m.position.set(x, y, z); m.userData = { x, y, z, i }; return m; });
   for (const id in group) { group[id].visible = false; scene.add(group[id]); }
 
   return {
-    carpets, transit, parking, stops, lights, houses, homes, stations, lamps, ground, land, free, glows, cafeGlows: lk.glows,
+    carpets, transit, parking, stops, lights, houses, homes, stations, lamps, carts, alley: rows, alleyTree: T.alley ? ak.mesh().geometry : null, ground, land, free, glows, cafeGlows: lk.glows,
     /* for the walking map: crossings as [x, z, nx, nz] and everything that stands in the streets */
     zebras, solid, group,
     show(id, on) { if (group[id]) group[id].visible = on; },

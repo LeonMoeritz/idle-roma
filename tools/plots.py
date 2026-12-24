@@ -80,7 +80,7 @@ def terrace(w, d, col):
 
 def pieces(v):
     """Which triangles of a model belong together, seen from above: lists of their numbers"""
-    K = 8; sel = np.where((v[:, :, 1].max(1) > 0.055) & (abs(v[:, :, [0, 2]]).max((1, 2)) < 99))[0]; img = Image.new('L', (200 * K, 200 * K)); ink = ImageDraw.Draw(img); at = lambda p: (int((p[0] + 100) * K), int((p[2] + 100) * K))
+    K = 8; sel = np.where((v[:, :, 1].max(1) > 0.055) & (abs(v[:, :, [0, 2]]).max((1, 2)) < 129))[0]; img = Image.new('L', (260 * K, 260 * K)); ink = ImageDraw.Draw(img); at = lambda p: (int((p[0] + 130) * K), int((p[2] + 130) * K))
     for i in sel: ink.polygon([at(p) for p in v[i]], fill=255, outline=255)
     left = Image.fromarray(np.where(np.asarray(img) > 0, -1, 0).astype(np.int32)); out = {}
     for i in sel:
@@ -148,6 +148,65 @@ def infill(city, data, all_, tris):
     for q in data['trees']:                             # their trees make room
         a = q['at']; q['at'] = [v for i in range(0, len(a), 16) if q['name'].startswith('around_') or not any(math.hypot(a[i + 12] - p['x'], a[i + 14] - p['z']) < math.hypot(p['w'], p['d']) / 2 + 0.8 for p in made) for v in a[i:i + 16]]
 
+def homes(city):
+    """All houses of the town: for every file the numbers of their triangles, and those triangles"""
+    for f in sorted(glob.glob(f'tools/raw/{city}/static*.homes') + glob.glob(f'tools/raw/{city}/plots.homes')):
+        h = np.fromfile(f, np.float32).reshape(-1, 4)
+        if len(h): v = np.fromfile(f[:-6] + '.bin', np.float32)[1:].reshape(-1, 3, 9); yield f[:-6] + '.bin', np.concatenate([np.arange(int(a), int(b)) for a, b in h[:, :2]]), v
+
+def apart(city):
+    """Houses that stand on their own, not in rows: where the eaves of two run into each other both become a little smaller, until they are clear. Before the ground is made."""
+    from shapely import MultiPoint, affinity
+    of = {}; H = []
+    for f in sorted(glob.glob(f'tools/raw/{city}/static*.homes')):
+        of[f[:-6]] = q = np.fromfile(f[:-6] + '.bin', np.float32); v = q[1:].reshape(-1, 3, 9)
+        for a, b, x, z in np.fromfile(f, np.float32).reshape(-1, 4): H.append([f[:-6], int(a), int(b), float(x), float(z), MultiPoint(v[int(a):int(b)][:, :, [0, 2]].reshape(-1, 2)).convex_hull, 1.0])
+    now = lambda h: affinity.scale(h[5], h[6], h[6], origin=(h[3], h[4])).buffer(0.08)
+    for _ in range(12):
+        tight = {i for i in range(len(H)) for j in range(len(H)) if i != j and math.hypot(H[i][3] - H[j][3], H[i][4] - H[j][4]) < 14 and now(H[i]).intersects(now(H[j]))}
+        if not tight: break
+        for i in tight: H[i][6] -= 0.015
+    for name, a, b, x, z, _, k in H:
+        if k < 1: v = of[name][1:].reshape(-1, 3, 9)[a:b]; v[:, :, 0] = x + (v[:, :, 0] - x) * k; v[:, :, 1] *= k; v[:, :, 2] = z + (v[:, :, 2] - z) * k
+    for name, q in of.items(): q.tofile(name + '.bin')
+    print(city, sum(h[6] < 1 for h in H), 'houses a little smaller, the most', round(min(h[6] for h in H), 2), '; still touching', len(tight))
+
+def raster(tris, K=5, size=260):
+    img = Image.new('L', (size * K, size * K)); ink = ImageDraw.Draw(img)
+    for t in tris: ink.polygon([((p[0] + size / 2) * K, (p[2] + size / 2) * K) for p in t], fill=255, outline=255)
+    return np.asarray(img) > 0
+
+def single(t, house):
+    """Out of a heap of things that touch each other: the ones that stand in a house, with all that hangs on them"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    n = len(t); ids = np.unique(np.round(t[:, :, :3].reshape(-1, 3) * 100).astype(int), axis=0, return_inverse=True)[1].reshape(-1)
+    of = connected_components(coo_matrix((np.ones(n * 3), (np.repeat(np.arange(n), 3), n + ids)), shape=(n + ids.max() + 1,) * 2), directed=False)[1][:n]
+    parts = [np.where(of == k)[0] for k in np.unique(of)]; q = [t[k][:, :, :3].reshape(-1, 3) for k in parts]; lo = np.array([v.min(0) for v in q]); hi = np.array([v.max(0) for v in q])
+    for i, k in enumerate(parts):
+        if (hi - lo)[i, [0, 2]].max() > 5 or hi[i, 1] < 0.3 or (raster(t[k]) & house).sum() <= 4: continue
+        mid = (lo[i] + hi[i]) / 2          # its trunk reaches the ground; what is above that trunk belongs to it
+        yield np.concatenate([parts[j] for j in range(len(parts)) if (hi - lo)[j, [0, 2]].max() < 5 and (lo[j, [0, 2]] < mid[[0, 2]] + .5).all() and (hi[j, [0, 2]] > mid[[0, 2]] - .5).all()])
+
+def room(city):
+    """The trees, beds and market stalls were planted before the houses: whatever a house stands in goes, as a whole"""
+    of = {f: (i, v) for f, i, v in homes(city)}
+    if not of: return
+    T = np.concatenate([v[i] for i, v in of.values()]); house = raster(T[T[:, :, 1].max(1) > 0.3]); n = 0
+    for f in sorted(glob.glob(f'tools/raw/{city}/static*.bin')):
+        q = np.fromfile(f, np.float32); v = q[1:].reshape(-1, 3, 9); w = v.copy()
+        if abs(v[:, :, 0]).max(initial=0) > 250 or not len(v): continue
+        if f in of: w[of[f][0], :, 1] = 0
+        out = []
+        for p in pieces(w):
+            t = w[p]; size = np.ptp(t[:, :, [0, 2]].reshape(-1, 2), 0).max()
+            tall = t[:, :, 1].max(1) > 0.3
+            if not tall.any() or (raster(t[tall]) & house).sum() <= 4: continue
+            if size < 9: out.append(p)
+            else: out += [p[k] for k in single(t, house)]     # trees that touch each other: only the one in the house
+        if out: out = [np.unique(np.concatenate(out))]; v[out[0]] = v[out[0]][:, :1]; q.tofile(f); n += len(out)
+    print(city, n, 'trees, beds and stalls make room for houses')
+
 def build(city):
     name = f'data/{city}.json'; data = json.load(open(name, encoding='utf-8')); R = random.Random(5)
     if 'services' in data:      # fresh from the exporter
@@ -183,4 +242,7 @@ def build(city):
     print(city, len(all_), 'single houses,', len(fit), 'fit, triangles', len(v) // 27)
 
 if __name__ == '__main__':
-    for c in sys.argv[1:] or ['rome', 'paris', 'gastein', 'cairo', 'kyoto']: build(c)
+    if sys.argv[1:2] == ['apart']: [apart(c) for c in sys.argv[2:]]
+    elif sys.argv[1:2] == ['room']: [room(c) for c in sys.argv[2:]]      # once all houses stand (exportPlots)
+    else:
+        for c in sys.argv[1:] or ['rome', 'paris', 'gastein', 'cairo', 'kyoto']: build(c)

@@ -124,47 +124,61 @@ function buildCastle(k, s, out) {
 }
 
 const KYOTO_SITES = onLadder([
-  { id: 'inari', name: 'Torii Gates', the: 'the Torii Gates', build: buildInari, x: 22, z: -30, w: 15, d: 16, ry: 0.6, gate: [0, 8], q: [0, 1], exit: 4.2, road: 'inari', glow: '#ff7c4c', guideName: 'Yuki', fact: 'Ten thousand gates, give or take a fox.',
+  { id: 'inari', name: 'Torii Gates', the: 'the Torii Gates', build: buildInari, x: 43, z: 48.5, w: 15, d: 16, ry: 0, gate: [0, 8], q: [0, 1], exit: 4.2, road: 'inari', glow: '#ff7c4c', guideName: 'Yuki', fact: 'Ten thousand gates, give or take a fox.',
     spot: (s, r) => { if (r() < 0.6) { const t = 0.06 + r() * 0.72, [x, z] = INARI.path(t); return [x + (r() - 0.5) * 0.7, INARI.y(x, z) + 0.06, z]; } return [(r() - 0.5) * 8, 0.14, 4.2 + r() * 2.4]; }, look: [0, -4], tall: 2.9 },
-  { id: 'zen', name: 'Zen Garden', the: 'the Zen Garden', build: buildZen, x: -38, z: 22, w: 18, d: 13, ry: 0.4, gate: [0, 6.5], q: [0, 1], exit: 4.2, road: 'zen', glow: '#ffe0b8', hours: [6, 21], guideName: 'Haruto', fact: 'Fifteen rocks. You can only ever see fourteen.',
+  { id: 'zen', name: 'Zen Garden', the: 'the Zen Garden', build: buildZen, x: -46, z: 16.5, w: 18, d: 13, ry: 0, gate: [0, 6.5], q: [0, 1], exit: 4.2, road: 'zen', glow: '#ffe0b8', hours: [6, 21], guideName: 'Haruto', fact: 'Fifteen rocks. You can only ever see fourteen.',
     spot: (s, r) => s === 1 ? [(r() - 0.5) * 11, 0.14, 2.4 + r() * 2.4] : [(r() - 0.5) * 12.5, 0.14, 4.7 + r() * 0.9], look: [0, 0] },
-  { id: 'kinkaku', name: 'Golden Pavilion', the: 'the Golden Pavilion', build: buildKinkaku, x: -42, z: -32, w: 22, d: 18, ry: 0.5, gate: [0, 9], q: [0, 1], exit: 4, road: 'kinkaku', glow: '#ffc540', hours: [7, 23], guideName: 'Sakura', fact: 'Real gold leaf, thinner than a breath.',
+  { id: 'kinkaku', name: 'Golden Pavilion', the: 'the Golden Pavilion', build: buildKinkaku, x: -44.5, z: -47.8, w: 22, d: 18, ry: 0, gate: [0, 9], q: [0, 1], exit: 4, road: 'kinkaku', glow: '#ffc540', hours: [7, 23], guideName: 'Sakura', fact: 'Real gold leaf, thinner than a breath.',
     spot: (s, r) => [(r() - 0.5) * 11, 0.14, 7 + r() * 1.2], look: [0, -2] },
-  { id: 'pagoda', name: 'Five-Storey Pagoda', the: 'the Five-Storey Pagoda', build: buildPagoda, x: 54, z: -14, w: 14, d: 14, ry: 0.5, gate: [0, 7], q: [0, 1], exit: 4.4, road: 'pagoda', glow: '#ffa066', guideName: 'Ren', fact: 'It sways in an earthquake, and that saves it.',
+  { id: 'pagoda', name: 'Five-Storey Pagoda', the: 'the Five-Storey Pagoda', build: buildPagoda, x: 68.5, z: 19.4, w: 14, d: 14, ry: 0, gate: [0, 7], q: [0, 1], exit: 4.4, road: 'pagoda', glow: '#ffa066', guideName: 'Ren', fact: 'It sways in an earthquake, and that saves it.',
     spot: (s, r) => [(r() - 0.5) * 7.5, 0.14, 4.6 + r() * 1.4], look: [0, 0] },
-  { id: 'castle', name: 'Nijo Castle', the: 'Nijo Castle', build: buildCastle, x: 42, z: 30, w: 24, d: 22, ry: 0.45, gate: [0, 11], q: [0, 1], exit: 4.6, road: 'castle', glow: '#fff0d4', guideName: 'Aoi', fact: 'The floors chirp, so no ninja gets past.',
+  { id: 'castle', name: 'Nijo Castle', the: 'Nijo Castle', build: buildCastle, x: -46.5, z: -13.6, w: 24, d: 22, ry: 0, gate: [0, 11], q: [0, 1], exit: 4.6, road: 'castle', glow: '#fff0d4', guideName: 'Aoi', fact: 'The floors chirp, so no ninja gets past.',
     spot: (s, r) => [(r() - 0.5) * 12, 0.14, 8.7 + r() * 1.3], look: [0, 0] }
 ]);
 
+/* How high the town lies, see PARIS_HILLS: Higashiyama along the whole east, and the hills behind the Golden Pavilion. */
+const KYOTO_HILLS = [[84, -14, 28, 66, 0, 9], [-72, -62, 48, 32, 0, 7], [48, 74, 40, 24, 0, 5]];
+/* The streets are those of OpenStreetMap, much simplified: the chessboard of the old capital between Nishioji and the Kamo, Shijo from end to end up to
+   the steps of Gion, both banks of the river, Higashioji at the foot of the eastern hills. */
 function kyotoPlan() {
-  const river = { x: -2, amp: 12, freq: 0.035, phase: 5, half: 3.8 }, { bridges, west, east, end } = riverPoints(river, [2, 38, -40]), P = { x: 24, z: 3, r: 6.5 };
+  const river = { x: 18, amp: 12, freq: 0.02, phase: 88.5, half: 4.2, level: -1.5 }, { bridges, end } = riverPoints(river, [-30, 6, 33]), P = { x: 54, z: 5, r: 7.5 }, G = (d) => ringPoint(d, 88, 78);
+  const X = (z) => river.x + river.amp * Math.sin(river.freq * (z + river.phase)), L = (z) => river.amp * river.freq * Math.cos(river.freq * (z + river.phase)), quay = (z, side) => [X(z) + side * (river.half + 4.15 * Math.hypot(1, L(z))), z], E = (z) => quay(z, 1), W = (z) => quay(z, -1);
   return {
-    river, bridges, piazza: P, rings: [], boats: [[20, 10.1, 0.1], [-19, 13.1, 0.08]], park: [-7, 18.5], balloons: [[64, 23, 20], [-60, 24, 8], [2, 24, -58]],
+    map: { x: 0, z: 0, a: 88, b: 78, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[19.5, 6.6, 0.12], [-12, 11, 0.09]], park: [6.5, -12.5], hills: KYOTO_HILLS, balloons: [[70, 26, 20], [-60, 24, 8], [2, 24, -58]],
     nodes: {
-      gateN: [0, -62], gateNE: [66, -44], gateE: [76, -4], gateSE: [65, 49], gateS: [19, 62], gateW: [-73, -6], gateNW: [-40, -58],
-      gE: ringAt(P, -5), gN: ringAt(P, -75), gW: ringAt(P, 180), gS: ringAt(P, 90),
+      gateN: [-9, -78], gateQn: [W(-77)[0], -77], gateQe: [E(-77)[0], -77], gateNE: G(-40), gateE: G(2), gateSE: G(66), gateQs: [E(77)[0], 77], gateS: [W(77)[0], 77], gateSW: G(152), gateW: G(178), gateNW: G(-141),
+      gE: ringAt(P, -6), gN: ringAt(P, -88), gW: ringAt(P, 180), gS: ringAt(P, 88),
       bW1: end(0, -1), bE1: end(0, 1), bW2: end(1, -1), bE2: end(1, 1), bW3: end(2, -1), bE3: end(2, 1),
-      inari: [30.5, -17.3], pagoda: [61, -0.6], ne: [57, -35], castle: [51, 48.4], w1: [-22, -3], kinkaku: [-34, -16.4], w2: [-60, -5], zen: [-32.4, 36], mid: [-18, 25], sw: [-58, 32], termini: [69.5, 20], airport: [-47, 41]
+      nk: [-63, -57], kk: [-9, -64], rk: W(-62), ni: [-66, -30], kinkaku: [-46, -30.5], hi: [-28, -30], ki: [-8.5, -30], ns: [-67, 6], castle: [-46, 6.4], hs: [-27.5, 6], ks: [-8, 6],
+      ng: [-66, 32], zen: [-46, 32.4], hg: [-27, 32], kg: [-7.5, 32.4], airport: [-50, 55], kj: [-8, 56.5], rj: W(57),
+      higashi: [51, -33], shira: [71, -34], keage: [73, 3], gojo: [54.5, 34.5], pagoda: [67, 34], termini: [70, 50], inari: [42, 65], sj: E(63)
     },
     streets: [
-      { name: 'Shijo-dori', pave: 9, pts: ['gW', 'bE1'] },
-      { name: 'Nishi-oji', pave: 8, pts: ['bW1', [-13, 1.6], 'w1', [-28, -9.4], 'kinkaku', [-48, -11.6], 'w2', 'gateW'] },
-      { name: 'Horikawa-dori', pave: 8, pts: ['w1', [-20.6, -19], 'bW3', [-25, -49.6], 'gateNW'] },
-      { name: 'Imadegawa', pave: 7, pts: ['bE3', [8, -48], [25, -49.4], [44, -44], 'ne', 'gateNE'] },
-      { name: 'Kitayama', pave: 6, pts: ['bE3', [-2.4, -51], 'gateN'] },
-      { name: 'Fushimi Road', pave: 8, pts: ['gN', [27, -10], 'inari', [41.6, -23.6], [50, -31], 'ne'] },
-      { name: 'Gojo-dori', pave: 9, pts: ['gE', [44, 4.4], 'pagoda', 'gateE'] },
-      { name: 'Higashi-oji', pave: 7, pts: ['pagoda', [69, -13], [67, -26], 'ne'] },
-      { name: 'Kawaramachi', pave: 8, pts: ['gS', [21.4, 22], 'bE2', [18, 50], 'gateS'] },
-      { name: 'Oike-dori', pave: 8, pts: ['bE2', [31, 52], 'castle', 'gateSE'] },
-      { name: 'Sanjo-dori', pave: 7, pts: ['castle', [60.8, 38.6], [68, 30], 'termini', [68.8, 11], 'pagoda'] },
-      { name: 'Karasuma', pave: 8, pts: ['bW2', [-8, 33.6], 'mid', [-21.4, 11], 'w1'] },
-      { name: 'Ryoan-ji Road', pave: 8, pts: ['mid', [-23.6, 32.4], 'zen', [-41, 41.4], 'airport', [-53, 40.1], 'sw', [-64, 13], 'w2'] },
-      { name: 'Shijo Bridge', pave: 0, bridge: true, pts: ['bW1', 'bE1'] }, { name: 'Gojo Bridge', pave: 0, bridge: true, pts: ['bW2', 'bE2'] }, { name: 'Kamo Bridge', pave: 0, bridge: true, pts: ['bW3', 'bE3'] },
-      { name: 'Gion Circle', pave: 9, ring: 'piazza', c: P, pts: ['gE', 'gN', 'gW', 'gS'] }
+      { name: 'Kitaoji-dori', pave: 9, pts: ['nk', [-46, -65], [-26, -66], 'kk', 'rk'] },
+      { name: 'Imadegawa-dori', rank: 1, pave: 9, pts: ['ni', 'kinkaku', 'hi', 'ki', 'bW1'] },
+      { name: 'Shijo-dori', rank: 1, pave: 10, pts: ['gateW', 'ns', 'castle', 'hs', 'ks', 'bW2'] },
+      { name: 'Gion', rank: 1, pave: 10, pts: ['bE2', 'gW'] },
+      { name: 'Gojo-dori', rank: 1, pave: 9, pts: ['ng', 'zen', 'hg', 'kg', 'bW3'] },
+      { name: 'Kujo-dori', pave: 9, pts: ['airport', [-39, 55], [-28, 54.8], 'kj', 'rj'] },
+      { name: 'Nishioji-dori', rank: 1, pave: 9, pts: ['gateNW', 'nk', [-65.5, -44], 'ni', [-67.5, -12], 'ns', [-67.5, 19], 'ng', [-64, 45], [-59, 52], 'airport'] },
+      { name: 'Horikawa-dori', pave: 9, pts: ['hi', [-28.6, -12], 'hs', [-27.2, 19], 'hg'] },
+      { name: 'Karasuma-dori', rank: 1, pave: 9, pts: ['gateN', 'kk', [-9.4, -47], 'ki', [-8, -12], 'ks', [-7.6, 19], 'kg', [-8.2, 45], 'kj'] },
+      { name: 'Kawaramachi-dori', rank: 1, pave: 9, pts: ['gateQn', 'rk', W(-46), 'bW1', W(-18), W(-6), 'bW2', W(20), 'bW3', W(46), 'rj', 'gateS'] },
+      { name: 'Kawabata-dori', pave: 9, pts: ['gateQe', E(-62), E(-46), 'bE1', E(-18), E(-6), 'bE2', E(20), 'bE3', E(48), 'sj', 'gateQs'] },
+      { name: 'Imadegawa Higashi', pave: 9, pts: ['bE1', 'higashi', 'shira', 'gateNE'] },
+      { name: 'Higashioji-dori', rank: 1, pave: 9, pts: ['higashi', [53.5, -18], 'gN'] },
+      { name: 'Higashiyama-dori', rank: 1, pave: 9, pts: ['gS', [53.6, 23], 'gojo'] },
+      { name: 'Gojo-zaka', pave: 9, pts: ['bE3', 'gojo', 'pagoda'] },
+      { name: 'Fushimi Road', pave: 9, pts: ['inari', [45, 71], 'gateSE'] },
+      { name: 'Shirakawa-dori', pave: 9, pts: ['shira', [76.5, -21], [76, -8], 'keage'] },
+      { name: 'Sanjo-dori', pave: 9, pts: ['gE', 'keage', 'gateE'] },
+      { name: 'Shiokoji-dori', pave: 9, pts: ['pagoda', [68.5, 42], 'termini', [60, 61], 'inari', 'sj'] },
+      { name: 'Senbon-dori', pave: 9, pts: ['ng', 'gateSW'] },
+      { name: 'Imadegawa Bridge', pave: 0, bridge: true, pts: ['bW1', 'bE1'] }, { name: 'Shijo Bridge', pave: 0, bridge: true, pts: ['bW2', 'bE2'] }, { name: 'Gojo Bridge', pave: 0, bridge: true, pts: ['bW3', 'bE3'] },
+      { name: 'Gion Circle', pave: 10, ring: 'piazza', c: P, pts: ['gE', 'gN', 'gW', 'gS'] }
     ],
-    entrances: ['gateN', 'gateN', 'gateNE', 'gateE', 'gateE', 'gateSE', 'gateS', 'gateS', 'gateW', 'gateNW', 'termini', 'airport'],
-    bus: ['gS', 'bE2', 'bW2', 'mid', 'w1', 'bW1', 'bE1', 'gW']
+    entrances: ['gateN', 'gateQn', 'gateQe', 'gateNE', 'gateE', 'gateSE', 'gateQs', 'gateS', 'gateSW', 'gateW', 'gateNW', 'termini', 'airport'],
+    bus: ['gW', 'gS', 'gojo', 'bE3', 'bW3', 'kg', 'ks', 'bW2', 'bE2']
   };
 }
 
@@ -192,19 +206,36 @@ const KYOTO_SPOTS = [
   SPOT.bed(32, 8, KY.stone, [C.pink, '#ffffff', '#c9b0e8'], (k, r) => { if (r() < 0.55) { k.cyl(0, 0.02, 0, 1, 1.05, 0.12, 9, KY.moss); stoneLantern(k, 0, 0, 0.75, 0.12); k.ball(0.75, 0.15, 0.3, 0.28, KY.stoneD, { detail: 0 }); } else { k.bench(0, 0, 0, 0.05); k.ball(1.15, 0.2, 0, 0.34, '#5f9f4c', { detail: 1 }); } })
 ];
 const KYOTO_ROOFS = ['#62718a', '#74829a', '#6a7c7c', '#83786e', '#566379', '#8a939f'];
+/* Town houses side by side as in Gion, see blocks.js; between them wayside shrines, small gardens, and yards with a lantern, bamboo, moss or a pine */
+const KYOTO_BLOCKS = {
+  walls: ['#f3ecdc'], base: KYOTO_WOOD, roofs: [[KYOTO_ROOFS[0], KYOTO_ROOFS[1]]], shutters: KYOTO_WOOD, cloth: NOREN, mansard: true, floors: [1, 2, 2, 2], flat: 0, court: '#cfcabb', build: (...a) => inRow(kyotoHouse)(...a),
+  shrine: [7, 8.4, 34, (k, n) => {
+    k.box(0, 0.02, 0, 6.8, 0.1, 8.2, KY.moss); k.box(0, 0.08, 1.4, 1.5, 0.08, 5.2, KY.stone); k.torii(0, 3.1, 3, 2.9, KY.red, { y: 0.1 }); for (const e of [-1, 1]) stoneLantern(k, e * 1.4, 1.4, 0.8); hall(k, 0, -1.9, 3.4, 2.6, 1.7, { y: 0.1, rh: 1.3, over: 1.35, lit: 0.4 });
+    n % 2 ? maple(k, 2.5, 0.6, 0.75) : k.blossom(2.5, 0.6, 0.75); pine(k, -2.5, 0.2, 0.7);
+  }],
+  square: (k, n) => {
+    k.box(0, 0.02, 0, 8, 0.08, 7.5, '#cfcabb'); k.cyl(0, 0.08, 0, 2.5, 2.6, 0.12, 12, KY.moss); n % 2 ? k.blossom(0, 0, 1.15, 0.15) : maple(k, 0, 0, 1.15, 0.15); for (const [x, z, q] of [[1.5, 0.9, 0.5], [-1.4, 1.1, 0.36], [1, -1.4, 0.4]]) k.ball(x, 0.24, z, q, KY.stoneD, { detail: 0, sy: 0.7 });
+    stoneLantern(k, -1.6, -0.7, 0.9, 0.15); for (const e of [-1, 1]) k.bench(e * 3.2, 0, -e * Math.PI / 2, 0.08); for (const [x, z] of [[-3.2, -2.8], [3.2, -2.8]]) k.bamboo(x, z, 0.7, 0.05);
+  },
+  yard(k, t, R) {
+    k.cyl(0, 0.02, 0, 1.9, 2, 0.07, 9, t % 2 ? KY.gravel : KY.moss);
+    if (t === 0) { stoneLantern(k, 0.5, -0.3, 0.8, 0.08); k.ball(-0.7, 0.15, 0.5, 0.42, KY.stoneD, { detail: 0, sy: 0.7 }); k.bush(-0.6, -0.8, 0.7, 0.05); }
+    else if (t === 1) { k.bamboo(0, -0.7, 0.8, 0.06); k.cyl(0.3, 0.08, 0.6, 0.45, 0.4, 0.4, 8, KY.stone); k.cyl(0.3, 0.46, 0.6, 0.34, 0.34, 0.04, 8, '#63bcab'); }
+    else if (t === 2) R() < 0.5 ? pine(k, 0, 0, 0.8, 0.06) : k.blossom(0, 0, 0.75, 0.06);
+    else { for (const r of [1.6, 1.15]) for (let i = 0; i < 9; i++) { const a = i * 0.698; k.box(Math.cos(a) * r, 0.09, Math.sin(a) * r, 0.08, 0.02, r * 0.7, '#d6d1c2', { ry: -a }); } for (const [x, z, q] of [[0, 0, 0.55], [0.7, 0.35, 0.3]]) k.ball(x, 0.2, z, q, KY.stoneD, { detail: 0, sy: 0.85 }); }
+  }
+};
 const KYOTO_THEME = {
+  blocks: KYOTO_BLOCKS,
+  /* a cherry tree for a street: thin trunk, a light cloud of blossom */
+  alley(k) {
+    k.cyl(0, 0.05, 0, 0.08, 0.14, 1.7, 5, '#6b4a3a', { rz: 0.04 }); k.cyl(0.08, 1.5, 0, 0.04, 0.06, 0.8, 4, '#6b4a3a', { rz: -0.7 }); k.cyl(-0.06, 1.5, 0, 0.04, 0.06, 0.8, 4, '#6b4a3a', { rz: 0.7 });
+    k.wave(0.03, () => { k.ball(0, 2.45, 0, 0.95, '#f3b6c8', { sy: 0.8 }); k.ball(0.48, 2.2, 0.22, 0.6, '#ea9db6', { detail: 0 }); k.ball(-0.42, 2.75, -0.2, 0.58, '#fbd3de', { detail: 0 }); });
+  },
   calm: { trim: '#f4f1e8', square: '#b9b4a6' }, spots: KYOTO_SPOTS, water: ['#48a394', '#54afa0', '#63bcab', '#aadfd0', '#ecf9f3'],
   grass: '#8fc75c', blobs: ['#a0d46c', '#7db84f'], pave: '#d4d0c2', stones: ['#e6e3d8', '#bfbbac', '#dcd8cb'], walk: '#e6e3d8', slabs: ['#d2cec0', '#f3f1ea'], kerb: '#a5a294', tar: '#878994', setts: ['#7d7f8b', '#94969f'], bank: '#b5b2a4', wall: '#d9d6ca', flowers: [C.pink, '#ffd6e5', '#ffffff', KY.red],
   floors: (R, town) => R() < (town ? 0.7 : 0.4) ? 2 : 1, houseMax: 98,
-  house(k, R, w, d, fl) {
-    const wd = KYOTO_WOOD[Math.floor(R() * 4)], fh = 1.6, h = fl * fh + 0.2, nr = NOREN[Math.floor(R() * 4)], tl = shadeOf(k, KYOTO_ROOFS), tr = '#465166';
-    k.box(0, 0.03, 0, w + 0.9, 0.1, d + 0.9, '#bfbbac'); k.box(0, 0.1, 0, w, 0.3, d, KY.stone); k.box(0, 0.4, 0, w, h - 0.3, d, KY.plaster); k.box(0, 0.4, 0, w + 0.06, fh * 0.5, d + 0.06, wd);
-    for (const [ry, L, D, front] of [[0, w, d, 1], [Math.PI / 2, d, w], [Math.PI, w, d], [-Math.PI / 2, d, w]]) k.at(0, 0, 0, ry, () => {
-      for (const x of [-L / 2, L / 2]) k.box(x, 0.1, D / 2, 0.18, h, 0.18, wd); for (let f = 0; f < fl; f++) { k.box(0, (f + 1) * fh + 0.02, D / 2, L, 0.14, 0.14, wd); const n = Math.max(2, Math.round(L / 1.5)); for (let i = 0; i < n; i++) { const x = -L / 2 + (i + 0.5) * L / n, y = 0.62 + f * fh, g = R() < 0.28; if (front && !f && i === Math.floor(n / 2)) { k.box(x, 0.12, D / 2 + 0.03, 0.95, 1.35, 0.08, '#4a3226'); for (const e of [-0.3, 0, 0.3]) k.wave(0.015, () => k.box(x + e, 0.95, D / 2 + 0.12, 0.28, 0.55, 0.04, nr)); continue; } k.lit(g ? -0.02 : dusk(), () => k.box(x, y, D / 2 + 0.03, 0.95, 0.8, 0.06, '#fffdf4')); for (let j = 0; j < 4; j++) k.box(x - 0.36 + j * 0.24, y, D / 2 + 0.07, 0.06, 0.8, 0.04, wd); k.box(x, y + 0.38, D / 2 + 0.07, 0.95, 0.05, 0.04, wd); } }
-      if (front) { k.box(0, fh + 0.02, D / 2 + 0.5, L + 0.3, 0.1, 1.1, tl, { rx: 0.32 }); if (R() < 0.4) k.lantern(L / 2 - 0.35, 1.05, D / 2 + 0.5, 0.18); }
-    });
-    const along = w >= d; k.at(0, h + 0.12, 0, along ? Math.PI / 2 : 0, () => { const W = along ? d : w, L = along ? w : d, rh = 1.25, a = Math.atan2(rh, W / 2), sl = Math.hypot(rh, W / 2) + 0.55; k.gable(0, 0, 0, W, rh, L - 0.06, KY.plaster); for (const e of [-1, 1]) { k.box(e * (W / 4 + 0.14), rh / 2 - 0.1, 0, sl, 0.16, L + 0.9, tl, { rz: -e * a }); for (let i = 0; i < 5; i++) k.box(e * (W / 4 + 0.14), rh / 2 - 0.03, -L / 2 + i * L / 4, sl, 0.17, 0.1, tr, { rz: -e * a }); } k.box(0, rh - 0.02, 0, 0.34, 0.26, L + 1, tr); for (const e of [-1, 1]) k.box(0, rh + 0.12, e * (L / 2 + 0.42), 0.3, 0.34, 0.16, tr); });
-  },
+  house: (...a) => kyotoHouse(...a),
   gate: (k) => { k.torii(0, 0, 11.4, 7.4, KY.red, { plate: '#3a2f3a' }); },
   rail(k, d, len) { k.rail(-len / 2, d * 3.2, len / 2, d * 3.2, 0.06, 0.55, KY.red, { gap: 0.9, post: 0.14, cap: 0.13, capW: 0.2 }); for (const x of [-len / 2, -len / 6, len / 6, len / 2]) { k.cyl(x, 0.06, d * 3.2, 0.14, 0.14, 0.85, 6, KY.redD); k.ball(x, 1.05, d * 3.2, 0.17, C.gold, { detail: 0, sy: 1.2 }); } },
   bridge(k, n, len) { for (const d of [-1, 1]) for (const x of [-len / 2 + 0.6, len / 2 - 0.6]) stoneLantern(k, x, d * 3.3, 0.8, 0.06); },

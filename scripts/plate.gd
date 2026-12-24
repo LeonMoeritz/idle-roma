@@ -103,6 +103,8 @@ func _add(n: GeometryInstance3D) -> void:
 	if n is MultiMeshInstance3D: t.multimesh = n.multimesh
 	else: t.mesh = n.mesh
 	t.material_override = mats[from]
+	t.custom_aabb = n.custom_aabb
+	t.extra_cull_margin = n.extra_cull_margin
 	t.layers = DIM | SUN | DEEP
 	t.set_meta("twin", true)
 	t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

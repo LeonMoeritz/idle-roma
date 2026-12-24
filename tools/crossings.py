@@ -14,6 +14,7 @@ The rules, after the German guidelines for crossings (R-FGUe 2001) and town stre
     Without these few the ways in Paris were 240 instead of 135 metres long, and only half as many people got to see a sight
 """
 import json, sys, os
+import shapely
 import numpy as np
 from scipy.ndimage import label
 from scipy.spatial import cKDTree
@@ -168,10 +169,10 @@ for (a, b), q in lanes.items():
     ring = b in rings
     olds = {int(z[0]) for t in paths if 'node' in t and t['node'] == b and paths[t['from']] is q for z in t['zebras'][:1]}
     want = sum(used.get(z, 0) for z in olds)
-    tries = [(s, True) for s in np.arange(3.7, min(6.2, l - 7.2), .1)] if ring else \
-        [(s, True) for s in np.arange(BACK, min(BACK + 1.2, l - 5.0), .1)] + [(s, False) for s in np.arange(1.0, min(3.6, l - 7.2), .1)]
+    tries = [(s, True) for s in np.arange(3.7, min(8.4, l - 5.6), .1)] if ring else \
+        [(s, True) for s in np.arange(BACK, min(BACK + 2.6, l - 5.0), .1)] + [(s, False) for s in np.arange(1.0, min(3.6, l - 7.2), .1)]
     if l < SHORT: tries = []
-    tries = [(*t, False) for t in tries] + ([] if ring else [(s, s >= BACK - .6, True) for s in np.arange(1.0, l - 1.2, .1)])      # the last ones only where a pavement cannot be reached otherwise
+    tries = [(*t, False) for t in tries] + [(s, s >= BACK - .6, True) for s in np.arange(3.7 if ring else 1.0, l - 1.2, .1)]      # the last ones only where a pavement cannot be reached otherwise
     for s, back, last in tries:
         c = place(q, o, float(s))
         if not c: continue
@@ -301,25 +302,31 @@ for i, q in enumerate(fresh):
             hit = np.flatnonzero(cKDTree(fine[i]).query(fine[int(o)])[0] < 1.4); d = (hit[-1] + 1) * .25 if len(hit) else 0
         q['past'].append(round(float(d), 2))
 def free(v): return all(pave(v + np.array(o)) for o in ((0, 0), (S, 0), (-S, 0), (0, S), (0, -S)))
-signals = json.loads(json.dumps(D['signals'])); homeless = []
+_walls = f'{ROOT}/../tools/raw/{city}/shapes.json'          # from tools/town_ground.py: a light is half a metre wide, so it keeps that far from a house if it can
+_walls = shapely.from_wkt(json.load(open(_walls))['built']) if os.path.exists(_walls) else None
+def clear_of_walls(v, r=.7): return _walls is None or _walls.distance(shapely.Point(*v)) > r
+BACK, FAR = (.1, .4, .8, 1.3, -.2), (1.8, 2.3, 2.8); signals = json.loads(json.dumps(D['signals'])); homeless = []
 by_arm = {(c['node'], c['arm']): c for c in chosen if c['node']}
 for j in signals:
     for a in j['arms']:
         c = by_arm.get((j['node'], a['from'])); a['zebra'] = c['id'] if c else -1
         q = lanes.get((a['from'], j['node']))
+        if a['post'] and not (c and q) and not clear_of_walls(a['post'][:2], .6):      # no crossing here: it stands where the exporter put it, unless a house is in the way
+            near_ = sorted(((dx, dz) for dx in np.arange(-1.6, 1.61, .1) for dz in np.arange(-1.6, 1.61, .1)), key=lambda o: np.hypot(*o)); was = np.array(a['post'][:2])
+            v = next((v for r in (.6, .35) for o in near_ if free(v := was + o) and clear_of_walls(v, r)), was); a['post'] = [round(float(v[0]), 3), round(float(v[1]), 3), a['post'][2]]
         if not c or not q: continue
         p = P(q); e = at(p, nearest(p, c['at']) - STOP); t = c['along'] if (c['along'] @ (p[-1] - p[-2])) > 0 else -c['along']
         right = np.array([-t[1], t[0]]); a['was'] = a['post']; a['post'] = None
-        for back in (.1, .4, .8, 1.3, -.2):
+        for back, r in [(b, r) for r, B in ((.7, BACK), (.5, BACK), (.7, FAR), (.35, BACK), (0, BACK + FAR)) for b in B]:
             for side in np.arange(1.2, 3.4, .1):
                 v = e - t * back + right * side
-                if free(v):
+                if free(v) and (not r or clear_of_walls(v, r)):
                     a['post'] = [round(float(v[0]), 3), round(float(v[1]), 3), round(float(np.arctan2(-t[0], -t[1])), 3)]; break
             if a['post']: break
-        for over in (.35, .6, .9, 1.2):      # the pole across the street, beside the crossing, not on it
+        for over, r in [(o, r) for r in (.4, 0) for o in (.35, .6, .9, 1.2)]:      # the pole across the street, beside the crossing, not on it
             for back in (1.25, 1.5, -1.25):
                 v = c['at'] - right * (c['half'] + over) - t * back
-                if free(v): a['twin'] = [round(float(v[0]), 3), round(float(v[1]), 3)]; break
+                if free(v) and (not r or clear_of_walls(v, r)): a['twin'] = [round(float(v[0]), 3), round(float(v[1]), 3)]; break
             if 'twin' in a: break
         if not a['post']: homeless.append((j['node'], a['from']))
 print('no room for a light:', homeless, 'nor across the street:', [(j['node'], a['from']) for j in signals for a in j['arms'] if a['zebra'] >= 0 and 'twin' not in a])
@@ -338,11 +345,32 @@ stripes = []
 for c in chosen:
     u = (xs - c['at'][0]) * c['dir'][0] + (zs - c['at'][1]) * c['dir'][1]; v = (xs - c['at'][0]) * c['along'][0] + (zs - c['at'][1]) * c['along'][1]
     stripes.append(runs((np.abs(u) < c['half'] + .05) & (np.abs(v) < HALF) & ~walk))
+def bars(c):
+    """The white stripes, cut off where the carriageway ends: [how far across, from, to] along the street; and where the kerb is on both sides"""
+    f = os.path.join(ROOT, '..', 'tools', 'raw', city, 'shapes.json')
+    if not os.path.exists(f): return {}
+    import shapely
+    from shapely.geometry import LineString
+    global tar_
+    if 'tar_' not in globals(): tar_ = shapely.from_wkt(json.load(open(f))['tar'])
+    p = lambda u, v: tuple(c['at'] + c['dir'] * u + c['along'] * v)
+    def span(a, b, g): q = LineString([a, b]).intersection(g); return max((r for r in getattr(q, 'geoms', [q]) if r.length), key=lambda r: r.length, default=None)
+    q = span(p(-9, 0), p(9, 0), tar_)
+    if q is None: return {}
+    e = sorted(float((np.array(w) - c['at']) @ c['dir']) for w in q.coords); inner = tar_.buffer(-0.1); n = max(2, int((e[1] - e[0] - 0.1) / 0.84)); out = []
+    for k in range(n):
+        u = (e[0] + e[1]) / 2 + (k - (n - 1) / 2) * 0.84; ends = []
+        for o in (-0.22, 0.0, 0.22):
+            w = span(p(u + o, -0.95), p(u + o, 0.95), inner)
+            if w is None: break
+            ends.append(sorted(float((np.array(x) - c['at']) @ c['along']) for x in w.coords))
+        if len(ends) == 3 and (b := min(x[1] for x in ends)) - (a := max(x[0] for x in ends)) > 0.7: out.append([round(u, 2), round(a, 2), round(b, 2)])
+    return {'bars': out, 'kerb': [round(e[0], 2), round(e[1], 2)]}
 off = raw[:W * H].reshape(H, W).copy()
 bare = [round(float(x), 2) for i in range(1, int(zeb.max()) + 1) if (zeb == i).any() for x in (X0 + (np.nonzero(zeb == i)[1].mean() + .5) * S, Z0 + (np.nonzero(zeb == i)[0].mean() + .5) * S)]
 out = {'before': D['traffic']['zebras'], 'cells': runs(((off > 0) & ~walk) | (zeb > 0)), 'stripes': stripes, 'bare': bare, 'paved': runs(paved),
        'crossings': [{'x': round(float(c['at'][0]), 3), 'z': round(float(c['at'][1]), 3), 'dx': round(float(c['dir'][0]), 4), 'dz': round(float(c['dir'][1]), 4), 'half': round(float(c['half']), 2),
-                      'node': c['node'], 'arm': c['arm'], 'lit': c['node'] in lights} for c in chosen],
+                      'node': c['node'], 'arm': c['arm'], 'lit': c['node'] in lights, **bars(c)} for c in chosen],
        'traffic': {'paths': fresh, 'deg': deg, 'zebras': len(chosen), 'counts': D['traffic']['counts']}, 'signals': signals, 'bus': stops, 'transit': transit}
 json.dump(out, open(f'{ROOT}/{city}_streets.json', 'w'), separators=(',', ':'))
 

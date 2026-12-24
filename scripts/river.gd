@@ -25,6 +25,10 @@ static func build(parent: Node3D) -> ShaderMaterial:
 	var wide := roundi(2 * half / FACE) + 2   # with a narrow strip of foam on each side
 	m.set_shader_parameter("grid", Vector2(wide, LENGTH))
 	m.set_shader_parameter("level", r.y)
+	var spans: Array[Vector4] = []
+	for b in r.get("spans", []): spans.append(Vector4(b[0], b[1], b[2], b[3]))
+	while spans.size() < 8: spans.append(Vector4.ZERO)
+	m.set_shader_parameter("spans", spans)
 	var mouth: Array = r.get("mouth", [])   # from z to z, how many metres past the bank
 	m.set_shader_parameter("mouth", Vector4(mouth[0], mouth[1], mouth[2], BAY) if mouth else Vector4.ZERO)
 	var first := floori(r.ends[0] / LENGTH)

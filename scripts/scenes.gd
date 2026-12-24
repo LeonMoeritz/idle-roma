@@ -218,7 +218,7 @@ func adopt(p: People.Person) -> void:
 	var d := Dog.new()
 	d.who = p
 	d.side = 1.0 if randf() < 0.5 else -1.0
-	d.size = 0.75 + randf() * 0.5
+	d.size = (0.75 + randf() * 0.5) * Glide.SCALE
 	d.color = Color(Color(COATS.pick_random()).srgb_to_linear(), 0)
 	d.pos = p.pos
 	d.ry = p.ry
@@ -301,7 +301,7 @@ func _peck(f: Flock) -> void:
 			var now := Vector2(b.pos.x, b.pos.z)
 			var sec := maxf(0.3, now.distance_to(to) / 0.55)
 			var ry := atan2(to.x - now.x, to.y - now.y)
-			b.msg = Glide.say(b.pos, Vector3(to.x, 0.12, to.y), b.ry, b.ry + angle_difference(b.ry, ry), clock, 1, 1, sec, b.own)
+			b.msg = Glide.say(b.pos, Vector3(to.x, 0.12, to.y), b.ry, b.ry + angle_difference(b.ry, ry), clock, 0.85, 0.85, sec, b.own)
 			b.pos = b.msg.basis.y
 			b.ry = ry
 			b.next = clock + sec + randf() * 5
@@ -333,7 +333,7 @@ func _fly(f: Flock, to: int) -> void:
 		var ry := atan2(v.x - from.x, v.y - from.y)
 		var sec := from.distance_to(v) / (FLY * (0.85 + b.own * 0.3))
 		var start := clock + randf() * 0.35
-		b.msg = Glide.say(b.pos, Vector3(v.x, high, v.y), ry, ry, start, 1, 1, sec, b.own)
+		b.msg = Glide.say(b.pos, Vector3(v.x, high, v.y), ry, ry, start, 0.85, 0.85, sec, b.own)
 		b.pos = b.msg.basis.y
 		b.ry = ry
 		b.next = start + sec + randf() * 2
@@ -437,7 +437,7 @@ func build(mat: Material) -> void:
 	for i in stalls.size():
 		var s := stalls[i]
 		var q: Array = Game.data.life.stalls[i]
-		var at := Transform3D(Basis(Vector3.UP, s.ry), Vector3(q[0], 0.1, q[1]))
+		var at := Transform3D(Basis(Vector3.UP, s.ry).scaled(Vector3.ONE * 0.75), Vector3(q[0], 0.1, q[1]))
 		var put := func(to: SurfaceTool, x: float, y: float, z: float, size: Vector3, color: Color, tilt := 0.0): Roads.box(to, at * Transform3D(Basis(Vector3.RIGHT, tilt), Vector3(x, y, z)), size, color)
 		put.call(st, 0.0, 0.72, 0.0, Vector3(2.3, 0.07, 0.9), WOOD)
 		put.call(st, 0.0, 0.38, 0.4, Vector3(2.2, 0.64, 0.04), Color(AWNINGS[i % 5]).lightened(0.55))
@@ -463,7 +463,7 @@ func build(mat: Material) -> void:
 		s.case = MeshInstance3D.new()
 		s.case.mesh = mesh
 		s.case.material_override = mat
-		s.case.transform = Transform3D(Basis(Vector3.UP, s.ry), Relief.up(Vector3(s.at.x + sin(s.ry) * 0.62, 0.1, s.at.y + cos(s.ry) * 0.62)))
+		s.case.transform = Transform3D(Basis(Vector3.UP, s.ry).scaled(Vector3.ONE * Glide.SCALE), Relief.up(Vector3(s.at.x + sin(s.ry) * 0.5, 0.1, s.at.y + cos(s.ry) * 0.5)))
 		Plate.still(s.case)
 		people.add_child(s.case)
 	for tool: SurfaceTool in [st, wares]:
