@@ -96,6 +96,9 @@ func run(steps: int, until := Callable()) -> void:
 			if main.shot.has("where"): print("train hits ", c.kind, " at ", c.pos, " v ", snappedf(c.v, 0.1), " still ", snappedf(c.still, 0.1), " way ", c.segs[c.si].a, ">", c.segs[c.si].b, " ", c.segs[c.si].node, " d ", snappedf(c.d, 0.1), "/", snappedf(c.segs[c.si].length, 0.1), " lead ", c.lead != null)
 		for q in main.people.list: if not q.hidden and main.transit.under_train(q.pos.x, q.pos.z, 0.2): r["train hits"] += 1
 		_count_touching(touch)
+		for two in main.parking.touching():
+			r["car hits car"] += 1
+			if main.shot.has("where"): print("in the car park: ", two.map(func(g): return "%s bay %d at %.1f %s" % [g.state, g.bay, g.s, g.node.position.snappedf(0.1)]))
 		for a in on.size():
 			for b in a:
 				var d: Vector2 = on[a].pos - on[b].pos
