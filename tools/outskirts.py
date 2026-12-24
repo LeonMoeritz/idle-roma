@@ -420,6 +420,25 @@ def level_crossing(g, avenue, x, z, dist):
 
 def g_up(g): return g.outward(np.array([0, -1e6, 0]))
 
+def clear_of_garage(D, hole, T):
+    """A car park above the ground is open: no hillside inside it, nor on its drive and paving. The hill ends within its walls, so no gap shows beside them."""
+    q = next((t for t in D.get('transit', []) if t.get('ramp', {}).get('house')), None)
+    if not q or not hole: return T.reshape(-1, 9).tolist()
+    c, s = math.cos(q['ry']), math.sin(q['ry']); a, b = q['w'] / 2 - 0.32, q['d'] / 2 - 0.27
+    own = Polygon([(q['x'] + i * c + j * s, q['z'] - i * s + j * c) for i, j in ((-a, -b), (a, -b), (a, b + 0.27), (-a, b + 0.27))])
+    room = unary_union([own, *(Polygon(h).buffer(0.01) for h in hole[1:])]); x0, z0, x1, z1 = room.bounds; P = T[:, :, [0, 2]]
+    near = (P[:, :, 0].min(1) < x1) & (P[:, :, 0].max(1) > x0) & (P[:, :, 1].min(1) < z1) & (P[:, :, 1].max(1) > z0); out = []
+    for t in T[near]:
+        A = Polygon(t[:, [0, 2]]).buffer(0) if abs((t[1, 0] - t[0, 0]) * (t[2, 2] - t[0, 2]) - (t[2, 0] - t[0, 0]) * (t[1, 2] - t[0, 2])) > 1e-5 else None
+        if A is None or not A.intersects(room): out.append(t); continue
+        m = np.linalg.inv(np.c_[t[:, [0, 2]], np.ones(3)]); up = np.cross(t[1, :3] - t[0, :3], t[2, :3] - t[0, :3])[1]
+        for r in getattr(rest := A.difference(room), 'geoms', [rest]):
+            if r.geom_type != 'Polygon' or r.area < 1e-4: continue
+            for f in shapely.constrained_delaunay_triangles(r).geoms:
+                e = np.array(f.exterior.coords)[:3]; n = np.c_[e, np.ones(3)] @ m @ t; n[:, [0, 2]] = e
+                out.append(n if np.cross(n[1, :3] - n[0, :3], n[2, :3] - n[0, :3])[1] * up > 0 else n[::-1])
+    print('the car park clears', int(near.sum()), 'faces of the hill'); return np.concatenate([T[~near], np.array(out, np.float32).reshape(-1, 3, 9)]).reshape(-1, 9).tolist()
+
 def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, solid, calm, stand, tunnel):
     """Instead of more city: forested slopes and snowy peaks around the valley. They rise more gently than the camera looks
        down, so they never stand in front of the town. homes = houses that stand already, near(x, y, z, ry) builds a detailed one.
@@ -1612,6 +1631,7 @@ def build(city):
     if wild: D['halos'] += tunnel.lights()
     hills = Hills(city) if os.path.exists(raw + 'town.json') else None
     if hills: g.v = hills.split(np.array(g.v, np.float32))
+    g.v = clear_of_garage(D, town_json.get('hole'), np.array(g.v, np.float32).reshape(-1, 3, 9))
     g.save(raw + 'around_ground.bin')
     if wild:                                    # how high the land and the roofs are, in squares of 6 metres: the camera stays above them (_place_camera in scripts/main.gd)
         S_, N_ = 6, 67; land_, tops_ = np.zeros((N_, N_)), np.zeros((N_, N_))

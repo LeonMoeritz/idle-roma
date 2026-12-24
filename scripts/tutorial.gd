@@ -199,7 +199,7 @@ func _spot(at: String) -> Rect2:
 		"sheet": return ui.sheet.get_rect().grow(2) if ui.sheet else Rect2()
 		"buy", "stars":
 			if ui.mode != "land" or ui.land != id or not Economy.lv(id): return _sight()
-			var c: Control = ui.current.w.buy if at == "buy" else ui.current.w.pstars[0].get_parent()
+			var c: Control = ui.current.w.buy if at == "buy" else ui.current.w.goal
 			return _bring(c).grow(5)
 		"sight": return _bring(ui.current.w.collect).grow(5) if ui.mode == "land" and ui.land == id and _coins_wait() else _sight()
 	return ui.dock[at].button.get_global_rect().grow(2)
