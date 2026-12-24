@@ -429,7 +429,7 @@ def clear_of_garage(D, hole, T):
     room = unary_union([own, *(Polygon(h).buffer(0.01) for h in hole[1:])]); x0, z0, x1, z1 = room.bounds; P = T[:, :, [0, 2]]
     near = (P[:, :, 0].min(1) < x1) & (P[:, :, 0].max(1) > x0) & (P[:, :, 1].min(1) < z1) & (P[:, :, 1].max(1) > z0); out = []
     for t in T[near]:
-        A = Polygon(t[:, [0, 2]]).buffer(0) if abs(np.cross(t[1, [0, 2]] - t[0, [0, 2]], t[2, [0, 2]] - t[0, [0, 2]])) > 1e-5 else None
+        A = Polygon(t[:, [0, 2]]).buffer(0) if abs((t[1, 0] - t[0, 0]) * (t[2, 2] - t[0, 2]) - (t[2, 0] - t[0, 0]) * (t[1, 2] - t[0, 2])) > 1e-5 else None
         if A is None or not A.intersects(room): out.append(t); continue
         m = np.linalg.inv(np.c_[t[:, [0, 2]], np.ones(3)]); up = np.cross(t[1, :3] - t[0, :3], t[2, :3] - t[0, :3])[1]
         for r in getattr(rest := A.difference(room), 'geoms', [rest]):

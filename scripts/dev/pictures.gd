@@ -90,8 +90,9 @@ func frame() -> void:
 			for i in 4000:
 				simulation.run(1)
 				if main.people.list.any(func(q): return q.buy > 0): break
-		if shot.has("park"):   # until a car is on the ramp: park=up or park=down
-			simulation.run(4000, func(): return main.parking.guests.any(func(g): return g.state == shot.park and g.s > 5.5))
+		if shot.has("park"):   # until a car is on the ramp: park=up or park=down; with deck=3 (Bad Gastein): until one drives along the front of that deck
+			simulation.run(4000, func(): return main.parking.guests.any(func(g): return g.state == shot.park and (g.s > 5.5 if not shot.has("deck") else main.parking.in_front(g, int(shot.deck)))))
+			if shot.has("deck"): Engine.time_scale = 0      # it stays there for the picture
 		if shot.has("cabin"):   # cabin=1: until a guest is on the way up the Eiffel Tower; cabin=2: until two are
 			simulation.run(6000, func(): return main.people.list.filter(func(p): return p.ride and p.ride.seat >= 0 and p.ride.to > 0 and p.pos.y > 3 and p.pos.y < 6.5).size() >= int(shot.cabin))
 			print("lift: on the way up at ", main.people.list.filter(func(p): return p.ride and p.ride.seat >= 0).map(func(p): return p.pos))

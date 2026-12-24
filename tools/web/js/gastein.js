@@ -741,22 +741,22 @@ function europe(k, w, d) {
    `house` has all measures for that, in the frame of the plot: the middle of the outer lane (up) at its four sides, `inner` = how much further in the lane down is,
    the ramps from `foot` to `head` along the back, the bays, and the height of the first deck and from one to the next. Changed here, they change in the game as well. */
 const GARAGE = { w: 11.4, d: 8, ramp: -2.7, half: 2.2, top: 3.4, foot: 0.3, deep: 0, lane: 1.08, door: 1.6, run: 3,
-  house: { left: -4.65, right: 2.85, front: 2.37, back: -3.12, inner: 1.1, foot: 1.2, head: -3, low: 1.9, floor: 1.4, bays: [-2.2, -0.9, 0.4], bay: -0.36 } };
+  house: { left: -4.65, right: 2.75, front: 2.37, back: -3.12, inner: 1.1, foot: 1.05, head: -3, low: 1.9, floor: 1.6, bays: [-2.2, -0.9, 0.4], bay: -0.36 } };
 /* The bays of the cars that drive: one on each deck, and a second one on the first deck. All others have a car that stays. Same as Parking._bays() */
 const GARAGE_FREE = (f) => f === 1 ? [1, 2] : [f % 3];
 function buildGarage(k, s, q) {
-  const { w: W, d: D, ramp: X, half: H, door } = PARK, G = GARAGE.house, c = '#bdb9ae', pale = '#cfcbc0', dark = '#8f8c84', blue = '#2468d8', B = -D / 2 + 0.15, F = 2.7, E = 3.05, x0 = -W / 2 + 0.25, x1 = 3.55, tw = W / 2 - 0.2 - x1, tx = x1 + tw / 2, mx = (x0 + x1) / 2, w = x1 - x0, mz = (B + F) / 2, d = F - B, low = G.low - 0.2, fh = G.floor, Z = -1.62;   // low = underside of the first deck, Z = where the ramps end and the bays begin
+  const { w: W, d: D, ramp: X, half: H, door } = PARK, G = GARAGE.house, c = '#bdb9ae', pale = '#cfcbc0', dark = '#8f8c84', blue = '#2468d8', B = -D / 2 + 0.15, F = 2.7, E = 3.05, x0 = -W / 2 + 0.25, x1 = 3.55, tw = W / 2 - 0.2 - x1, tx = x1 + tw / 2, mx = (x0 + x1) / 2, w = x1 - x0, mz = (B + F) / 2, d = F - B, low = G.low - 0.2, fh = G.floor, Z = -1.62, T = -0.7, x2 = W / 2 - 0.3;   // low = underside of the first deck, Z = where the ramps end and the bays begin, T = the back of the tower: behind it each deck goes on to x2, with two bays more
   const paving = s < 2 ? '#c4beb1' : '#cdc7b9'; parkDrive(k, s, q, paving);
-  /* the forecourt in narrow strips: scripts/transit.gd lays it onto the slope */
-  const strips = (a, b) => { const n = Math.ceil((b - a) / 0.6); for (let i = 0; i < n; i++) k.quad([a + (b - a) * i / n, 0.1, D / 2], [a + (b - a) * (i + 1) / n, 0.1, D / 2], [a + (b - a) * (i + 1) / n, 0.1, F + 0.03], [a + (b - a) * i / n, 0.1, F + 0.03], paving); };
+  /* the forecourt in as many strips as the paving before it (`walk` in parkGrid()), or there are cracks between them once scripts/transit.gd has laid both onto the slope */
+  const strips = (a, b) => { const n = b - a > 2 ? 6 : 1; for (let i = 0; i < n; i++) k.quad([a + (b - a) * i / n, 0.1, D / 2], [a + (b - a) * (i + 1) / n, 0.1, D / 2], [a + (b - a) * (i + 1) / n, 0.1, F + 0.03], [a + (b - a) * i / n, 0.1, F + 0.03], paving); };
   if (s < 0) { const pad = (a, b, f, g) => k.box((a + b) / 2, -0.15, (f + g) / 2, b - a, 0.25, g - f, paving); strips(-W / 2, X - H); strips(X + H, W / 2); pad(-W / 2, W / 2, -D / 2, F); k.box(0, 0.1, -0.6, W - 1, 0.3, D - 3, '#b98a55'); for (const x of [-4, -1.4, 1.2, 3.8]) for (const z of [-2.6, 1.4]) { k.box(x, 0.4, z, 0.5, 1.6, 0.5, c); for (const e of [-0.12, 0.12]) k.box(x + e, 2, z, 0.05, 0.5, 0.05, '#7a4a35'); } for (let i = 0; i < 8; i++) k.box(-W / 2 + (i + 0.5) * W / 8, 0.35, 3.3, W / 8 - 0.12, 0.34, 0.1, i % 2 ? C.red : C.white); return; }
-  strips(-W / 2, X - H); strips(X + H, W / 2);
+  strips(-W / 2, X - H); strips(X + H, W / 2); k.quad([X - H, 0.1, PARK.top + 0.02], [X + H, 0.1, PARK.top + 0.02], [X + H, 0.1, F - 0.02], [X - H, 0.1, F - 0.02], CITY.theme.tar);
   const n = s + 1, top = low + (n - 1) * fh, green = s >= 3, wood = s >= 2, gold = s >= 5, R = rng(17), paint = ['#c9483f', '#f2efe8', '#4f86c6', '#3f4854', '#e2b13c', '#7fa88a', '#b9bec4'], tar = '#a5a299';
   /* a ramp between two heights along the back, with a kerb between its lanes; Y = the floor it begins on */
   const slope = (Y, rise) => { const p = (x, y, z) => [x, Y + rise * (G.foot - x) / (G.foot - G.head) + y, z], N = 6; for (let i = 0; i < N; i++) { const a = G.head + (G.foot - G.head) * i / N, b = G.head + (G.foot - G.head) * (i + 1) / N; k.quad(p(a, 0, Z), p(b, 0, Z), p(b, 0, B), p(a, 0, B), i % 2 ? tar : '#9d9a91'); k.quad(p(a, -0.16, B), p(b, -0.16, B), p(b, -0.16, Z), p(a, -0.16, Z), dark); k.quad(p(a, -0.16, Z), p(b, -0.16, Z), p(b, 0, Z), p(a, 0, Z), pale); k.quad(p(b, -0.16, B), p(a, -0.16, B), p(a, 0, B), p(b, 0, B), pale); }
     const m = G.back + G.inner / 2, u = 0.02; for (let i = 0; i < 5; i++) { const a = G.head + 0.3 + i * 0.8; k.quad(p(a, u, m + 0.04), p(a + 0.45, u, m + 0.04), p(a + 0.45, u, m - 0.04), p(a, u, m - 0.04), C.white); } };
   /* the hall: open in front of the drive, lit from above, with the first ramp at the back */
-  k.box(mx, -0.1, mz, w, 0.2, d, '#8a877f'); k.box(mx, 0.1, B + 0.06, w, low - 0.1, 0.12, dark); k.box(x0 + 0.1, 0.1, mz, 0.2, low - 0.1, d, c); k.box(x1 - 0.1, 0.1, mz, 0.2, low - 0.1, d, dark);
+  k.box(mx, -0.1, mz, w, 0.2, d, '#8a877f'); k.box(mx, 0.1, B + 0.06, w, low - 0.1, 0.12, dark); k.box(x0 + 0.1, 0.1, mz, 0.2, low - 0.1, d, c); k.box(x1 - 0.1, 0.1, mz, 0.2, low - 0.1, d, dark); k.box((x1 + x2) / 2, 0, (B + T) / 2, x2 - x1, low, T - B, c);
   k.box((X + H + x1) / 2, 0.1, F - 0.12, x1 - X - H, low - 0.1, 0.24, c); if (x0 < X - H - 0.05) k.box((x0 + X - H) / 2, 0.1, F - 0.12, X - H - x0, low - 0.1, 0.24, c);
   k.box(X, 0.11, F - 0.15, 0.24, low - 0.15, 0.36, pale); slope(0.1, G.low - 0.1);
   for (const [e, dz] of [[1, -1], [-1, 1]]) { const x = X + e * PARK.lane, z = 1.75; k.box(x, 0.1, z, 0.16, 0.02, 0.7, C.white); const t = [x, 0.125, z + dz * 0.75], a = [x - 0.3, 0.125, z + dz * 0.3], b = [x + 0.3, 0.125, z + dz * 0.3]; k.raw(dz > 0 ? [...a, ...t, ...b] : [...a, ...b, ...t], C.white); }
@@ -765,29 +765,33 @@ function buildGarage(k, s, q) {
   /* the decks: a floor around the well of the ramps, a low parapet with a rail on it, so one sees the cars go by */
   for (let f = 1; f <= n; f++) {
     const y = low + (f - 1) * fh, last = f === n, clad = wood && f % 2 === 0, col = clad ? '#b5804e' : pale, free = GARAGE_FREE(f);
-    k.box(mx, y, (Z + E) / 2, w, 0.2, E - Z, tar); k.box((x0 + G.head) / 2, y, (B + Z) / 2, G.head - x0, 0.2, Z - B, tar); k.box((G.foot + x1) / 2, y, (B + Z) / 2, x1 - G.foot, 0.2, Z - B, tar);
+    for (const [a, b, e, g] of [[x0, x1, Z, E], [x0, G.head, B, Z], [G.foot, x1, B, Z], [x1, x2, B, T]]) k.box((a + b) / 2, y + 0.07, (e + g) / 2, b - a, 0.13, g - e, tar);
     if (last) { k.box((G.head + G.foot) / 2 + 0.2, y + 0.2, Z + 0.05, G.foot - G.head - 0.4, 0.34, 0.1, col); k.box(G.foot + 0.05, y + 0.2, (B + Z) / 2, 0.1, 0.34, Z - B, col); } else slope(y + 0.2, fh);
-    for (const [x, z, a, b] of [[mx, E + 0.07, w + 0.24, 0.14], [mx, B - 0.05, w + 0.24, 0.14], [x0 - 0.05, (B + E) / 2, 0.14, E - B]]) { k.box(x, y - 0.06, z, a, 0.5, b, col); k.box(x, y + 0.44, z, a + 0.06, 0.05, b + 0.06, gold ? C.goldDark : dark); }
-    k.box(x1 + 0.02, y, (F + E) / 2 + 0.05, 0.12, 0.49, E - F + 0.1, col);      // beside the tower
-    if (clad) for (let i = 0; i < 16; i++) k.box(x0 + (i + 0.5) * w / 16, y - 0.03, E + 0.15, 0.09, 0.44, 0.04, '#94643a');
-    if (green && f % 2 && f > 1) for (let i = 0; i < 13; i++) { const x = x0 + 0.35 + i * (w - 0.7) / 12; k.wave(0.02, () => { k.ball(x, y + 0.42, E + 0.2, 0.2, i % 3 ? '#5b9a45' : '#76b356', { detail: 0, sy: 0.75 }); if (i % 2) k.ball(x + 0.1, y + 0.16, E + 0.24, 0.15, '#5b9a45', { detail: 0, sy: 1.6 }); }); }
-    if (!last) { for (const z of [E - 0.12, B + 0.14]) for (let i = 0; i <= 3; i++) k.box(x0 + 0.12 + i * (w - 0.24) / 3, y + 0.2, z, 0.2, fh - 0.2, 0.2, c); k.lit(-1.5, () => k.box(mx, y + fh - 0.05, 0.9, w - 1.4, 0.05, 0.12, '#fff3c9')); }
+    for (const [x, z, a, b] of [[mx, E + 0.07, w + 0.24, 0.14], [(x0 + x2) / 2, B - 0.05, x2 - x0 + 0.24, 0.14], [x0 - 0.05, (B + E) / 2, 0.14, E - B], [x2 + 0.05, (B + T) / 2, 0.14, T - B]]) { k.box(x, y + 0.04, z, a, 0.34, b, col); k.box(x, y + 0.38, z, a + 0.06, 0.05, b + 0.06, gold && last ? C.goldDark : dark); }
+    for (const [i, z] of [-3.1, -1.6].entries()) { k.box(4.25, y + 0.2, z - 0.72, 1.9, 0.025, 0.07, C.white); const own = paint[(f * 3 + i * 2) % 7]; if ((f + i) % 4) k.at(4.28, y + 0.1, z, Math.PI / 2, () => parkedCar(k, 0, 0, i ? Math.PI : 0, own), 0.92); }
+    if (!last) k.box(x2 - 0.1, y + 0.2, B + 0.14, 0.2, fh - 0.12, 0.2, c);
+    k.box(x1 + 0.02, y, (F + E) / 2 + 0.05, 0.12, 0.42, E - F + 0.1, col);      // beside the tower
+    if (clad) for (let i = 0; i < 16; i++) k.box(x0 + (i + 0.5) * w / 16, y + 0.06, E + 0.15, 0.09, 0.3, 0.04, '#94643a');
+    if (green && f % 2 && f > 1) for (let i = 0; i < 13; i++) { const x = x0 + 0.35 + i * (w - 0.7) / 12; k.wave(0.02, () => { k.ball(x, y + 0.33, E + 0.2, 0.17, i % 3 ? '#5b9a45' : '#76b356', { detail: 0, sy: 0.75 }); if (i % 2) k.ball(x + 0.1, y + 0.14, E + 0.22, 0.14, '#5b9a45', { detail: 0, sy: 1.6 }); }); }
+    if (!last) { for (const z of [E - 0.12, B + 0.14]) for (let i = 0; i <= 3; i++) k.box(x0 + 0.12 + i * (w - 0.24) / 3, y + 0.2, z, 0.2, fh - 0.12, 0.2, c); k.lit(-1.5, () => k.box(mx, y + fh + 0.02, 0.9, w - 1.4, 0.05, 0.12, '#fff3c9')); }
     /* bays, and a broken line between the two lanes in front of them */
     G.bays.forEach((x, i) => { for (const e of i ? [1] : [-1, 1]) k.box(x + e * 0.65, y + 0.2, G.bay, 0.07, 0.025, 2.1, C.white); const col2 = paint[Math.floor(R() * 7)]; if (!free.includes(i)) k.at(x, y + 0.1, G.bay, 0, () => parkedCar(k, 0, 0, (f + i) % 2 ? Math.PI : 0, col2), 0.98); });
     for (let i = 0; i < 6; i++) k.box(-3.3 + i * 1.05, y + 0.2, G.front - G.inner / 2, 0.5, 0.02, 0.06, C.white);
   }
   /* the stair tower, a strip of glass and the sign; solar cells on its roof */
-  const th = top + 2; k.box(tx, 0, mz + 0.1, tw, th, d - 0.1, c); k.box(tx, th, mz + 0.1, tw + 0.2, 0.16, d + 0.1, gold ? C.goldDark : dark); for (let y = low; y < th - 0.3; y += fh) k.box(tx, y, mz + 0.1, tw + 0.05, 0.05, d - 0.05, dark); k.lit(dusk(0.5, 0.5), () => k.box(tx - tw * 0.3, low + 0.35, F + 0.06, 0.4, th - low - 0.8, 0.08, '#7fa9bd')); for (let y = low + 1; y < th - 0.6; y += 0.7) k.box(tx - tw * 0.3, y, F + 0.1, 0.44, 0.06, 0.06, dark);
-  if (s >= 4) for (let i = 0; i < 4; i++) k.at(tx, th + 0.36, B + 1.1 + i * 1.45, 0, () => { k.box(0, 0, 0, tw - 0.2, 0.08, 1.2, '#e4e7ea', { rx: 0.25 }); k.box(0, 0.07, 0, tw - 0.32, 0.05, 1.08, i % 2 ? '#2f4f86' : '#365c99', { rx: 0.25 }); });
+  const th = top + 2, tz = (T + F) / 2, td = F - T; k.box(tx, 0, tz, tw, th, td, c); k.box(tx, th, tz, tw + 0.2, 0.16, td + 0.2, gold ? C.goldDark : dark); for (let y = low; y < th - 0.3; y += fh) k.box(tx, y, tz, tw + 0.05, 0.05, td + 0.05, dark); k.lit(dusk(0.5, 0.5), () => k.box(tx - tw * 0.3, low + 0.35, F + 0.06, 0.4, th - low - 0.8, 0.08, '#7fa9bd')); for (let y = low + 1; y < th - 0.6; y += 0.7) k.box(tx - tw * 0.3, y, F + 0.1, 0.44, 0.06, 0.06, dark);
+  /* a stair window up the side of the tower */
+  k.lit(dusk(0.5, 0.5), () => k.box(x1 + tw + 0.02, low + 0.6, tz, 0.08, th - low - 1.2, 0.5, '#7fa9bd')); for (let y = low + 1.2; y < th - 0.8; y += 0.7) k.box(x1 + tw + 0.06, y, tz, 0.06, 0.06, 0.54, dark);
+  if (s >= 4) for (let i = 0; i < 2; i++) k.at(tx, th + 0.36, tz - 0.75 + i * 1.5, 0, () => { k.box(0, 0, 0, tw - 0.2, 0.08, 1.2, '#e4e7ea', { rx: 0.25 }); k.box(0, 0.07, 0, tw - 0.32, 0.05, 1.08, i % 2 ? '#2f4f86' : '#365c99', { rx: 0.25 }); });
   k.at(tx + tw * 0.14, 0, F + 0.1, 0, () => signP(k, 0, th - 0.8, 0, 0.56, gold)); k.mark(tx, th - 0.8, F + 0.5, '#9cc2ff', 0.8);
   /* the door for people, beside the drive, where the ground is level */
   k.box(door, 0.1, F + 0.03, 1.3, 1.42, 0.1, '#2a2c35'); k.lit(-0.2, () => k.box(door, 0.12, F + 0.06, 1.1, 1.3, 0.1, '#8fc3d6')); k.box(door, 0.12, F + 0.1, 0.06, 1.3, 0.08, dark); k.box(door, 1.53, F + 0.42, 1.7, 0.1, 0.8, wood ? '#94643a' : blue); k.mark(door, 1.4, F + 0.7, '#dfeaff', 0.7);
-  k.ao = false; k.lit(-1.6, () => { const ink = (f) => wood && f % 2 === 0 ? '#fff3d6' : '#2f4f86', at = (f) => low + (f - 1) * fh - 0.03, z = E + (wood ? 0.2 : 0.17), up = green && n % 2 ? n - 1 : n; lettering(k, 'PARKHAUS', mx, at(up), z, 0.088, ink(up)); }); k.ao = true;
+  k.ao = false; k.lit(-1.6, () => { const ink = (f) => wood && f % 2 === 0 ? '#fff3d6' : '#2f4f86', at = (f) => low + (f - 1) * fh, z = E + (wood ? 0.2 : 0.17), up = green && n % 2 ? n - 1 : n; lettering(k, 'PARKHAUS', mx, at(up), z, 0.088, ink(up)); }); k.ao = true;
   /* the way in: a barrier for each lane, standing open, with the ticket machine between them */
   const g = PARK.top + 0.15; k.box(X, 0.05, g, 0.4, 0.16, 0.9, '#d9d5ca'); k.box(X, 0.2, g, 0.28, 0.9, 0.3, '#e0b43a'); k.box(X, 0.72, g + 0.17, 0.18, 0.2, 0.04, '#33405a');
   for (const e of [-1, 1]) { const x = X + e * (H - 0.08); k.box(x, 0.05, g, 0.2, 0.85, 0.26, '#3f4a5a'); for (let i = 0; i < 4; i++) k.box(x, 0.88 + i * 0.4, g, 0.09, 0.4, 0.09, i % 2 ? C.white : C.red); }
   if (s >= 1) { const x = 0.25; k.box(x, 0.08, 3.05, 0.95, 0.42, 0.5, wood ? '#94643a' : dark); k.wave(0.02, () => { for (const e of [-0.26, 0.05, 0.3]) k.ball(x + e, 0.62, 3.05, 0.22, e > 0.1 ? GA.ger : '#5b9a45', { detail: 0 }); }); }
-  if (gold) k.flag(tx, th + 0.1, B + 0.4, 2.6, blue, { stripe: C.white });
+  if (gold) k.flag(tx, th + 0.1, T + 0.2, 2.6, blue, { stripe: C.white });
 }
 /* the round terrace of the power house, high over the gorge: a cafe now */
 function terrace(k, r) {
@@ -838,7 +842,7 @@ const riverRocks = (() => { let L = null; return () => { if (L) return L; const 
 /* Where there are trees in the meadows between the houses, and which: small woods of firs and a few orchards, not one of each everywhere */
 const grove = (x, z) => { const a = Math.sin(x * 0.17 + 1.3) * Math.sin(z * 0.19 + 0.4) + 0.5 * Math.sin(x * 0.07 - z * 0.11 + 2); return a > 0.42 ? 'fir' : a < -0.72 ? 'leaf' : null; };
 const GASTEIN_THEME = {
-  grove, garage: { at: [43, -34.8], size: GARAGE, name: 'Waterfall Car Park', text: 'Decks of concrete beside the falls, across from the congress centre. Every star adds one more on top.', tall: [2.6, 4.2, 5.6, 7, 8.4, 9.8, 11.2], build: buildGarage },
+  grove, garage: { at: [43, -34.8], size: GARAGE, name: 'Waterfall Car Park', text: 'Decks of concrete beside the falls, across from the congress centre. Every star adds one more on top.', tall: [2.6, 4.2, 5.8, 7.4, 9, 10.6, 12.2], build: buildGarage },
   calm: { trim: '#f0ede4', square: '#c2b8a8' }, round: 1.9, /* the shader lays cobbles where it meets the colours of `tar` and `walk`: cobbles() in shaders/lowpoly.gdshaderinc */ spots: GASTEIN_SPOTS,
   rocks: [GA.rock, GA.rockL, GA.rockD, GA.stone], grass: '#86c257', blobs: ['#97cf66', '#74b34b'], pave: '#d6d3c6', stones: ['#e7e4d9', '#c0bdae', '#dcd9cc'], walk: '#d6cfbd', slabs: ['#d6cfbd', '#d6cfbd'], kerb: '#a39c8e', tar: '#918b82', setts: ['#918b82', '#918b82'], bank: '#9aa0a6', wall: '#c9c7bd', flowers: [GA.ger, '#ffffff', C.pink, C.gold], water: ['#2f9c93', '#3aada2', '#4fbfb2', '#a6e6da', '#eefaf6'], verge: 4.7,
   dense: 0.95, floors: (R, town) => town ? (R() < 0.85 ? 3 : 2) : R() < 0.75 ? 2 : 1, houseMax: 98,

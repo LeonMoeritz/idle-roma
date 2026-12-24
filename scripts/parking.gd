@@ -224,9 +224,28 @@ func _limit(g: Guest, w: Track, out: bool) -> float:
 			if o.state == "up" and absf(_height(o, _way(o, true)) - _deck(bays[g.bay][0])) < 0.9:
 				stop = minf(stop, w.turn)
 			if o.state == "up" and o.s < _way(o, true).cusp + 0.5 and absf(_height(o, _way(o, true)) - y) < 0.4:      # nor past somebody who is backing out
-				var p := inv * Vector3(g.c.pos.x, 0, g.c.pos.y)
+				var p := inv * w.at(g.s)
 				if p.z > 0 and p.x < bays[o.bay][1]: stop = minf(stop, g.s + maxf(0, bays[o.bay][1] - 2.4 - p.x))
 	return stop
+
+## For pictures: does it drive along the front of this deck, about in the middle?
+func in_front(g: Guest, deck: int) -> bool:
+	var p := inv * _way(g, g.state == "up").at(g.s)
+	return absf(p.y - _deck(deck)) < 0.1 and p.z > 1 and absf(p.x + 1.5) < 1.2
+
+## For the simulation: pairs of cars that touch each other in the house. Three circles for each car.
+func touching() -> Array:
+	var out := []
+	for i in guests.size(): for j in i:
+		var a := guests[i]
+		var b := guests[j]
+		if not house or a.state == "drive" or b.state == "drive" or not a.node.visible or not b.node.visible: continue
+		var hit := false
+		for m in [-0.62, 0.0, 0.62]: for n in [-0.62, 0.0, 0.62]:
+			var p := a.node.transform * Vector3(0, 0, m / Glide.SCALE)
+			hit = hit or p.distance_to(b.node.transform * Vector3(0, 0, n / Glide.SCALE)) < 0.8
+		if hit: out.append([a, b])
+	return out
 
 func _sweep(w: Track) -> void:
 	var from := 0.0
@@ -289,7 +308,11 @@ func _round() -> Array[Traffic.Way]:
 			var way := a.duplicate()
 			way.append_array(b.slice(1))
 			rounds.append(way)
-			if rounds.size() == 5: break
+			if rounds.size() == 5 and not house: break
+		if house:      # soon back again, so that there is always somebody on the decks
+			var long := func(way: Array) -> float: return way.reduce(func(sum: float, s: Traffic.Way) -> float: return sum + s.length, 0.0)
+			rounds.sort_custom(func(a, b): return long.call(a) < long.call(b))
+			rounds = rounds.slice(0, 5)
 	return rounds.pick_random() if not rounds.is_empty() else [] as Array[Traffic.Way]
 
 func _others(g: Guest, state: String) -> Array: return guests.filter(func(o): return o != g and o.state == state)
@@ -313,6 +336,7 @@ func update(dt: float) -> void:
 				g.t -= dt
 				if house: g.node.visible = bays[g.bay][0] <= l
 				if g.t > 0 or i >= _fleet(l): continue
+				if house and _others(g, "drive").size() + _others(g, "up").size() > l / 2 + 1: continue      # some always stay
 				if not _deck_free(g) if house else not _others(g, "up").is_empty(): continue
 				g.state = "up"
 				g.s = 0.0
@@ -356,7 +380,7 @@ func update(dt: float) -> void:
 					traffic.let_out(g.c)
 				if g.s >= w.cum[-1] - (0.02 if house else 0.0):
 					came += 1
-					_below(g, 5 + randf() * 14 if house else (3 + randf() * 6) * (8 - l) / 3.0)
+					_below(g, 4 + randf() * 8 if house else (3 + randf() * 6) * (8 - l) / 3.0)
 
 ## On its way out it already knows where it will stand next: any bay that nobody has.
 func _choose(g: Guest, l: int) -> void:
@@ -395,5 +419,5 @@ func _place(g: Guest, w: Track, out := true) -> void:
 	if house and absf(at.x) < q.w / 2 and absf(at.z) < q.top: t.origin.y += floor_y      # the decks are level, whatever the hill does
 	else: t = Relief.lift(t)
 	g.node.transform = t
-	g.c.pos = Vector2(p.x, p.z)
+	g.c.pos = Vector2(p.x, p.z) if not house or p.y < 0.5 and at.z > 0 else Vector2.INF      # nobody on the ground minds a car on a deck
 	if out or g.s >= REACH: g.c.ry = atan2(f.x, f.z)
