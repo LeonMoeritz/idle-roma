@@ -215,7 +215,7 @@ func frame() -> void:
 			for i in v.size(): main.camera.aim[["x", "z", "dist", "az"][i]] = v[i]
 			if shot.has("within"): main.camera.limit()      # within=1: only as far as a player gets
 			for i in main.camera.now: main.camera.now[i] = main.camera.aim[i]
-			shot.n = int(shot.get("frames", "90")) - 6      # until everything is drawn at the new place
+			shot.n = int(shot.get("frames", "90")) - int(shot.get("rest", "6"))      # until everything is drawn at the new place; rest=30: until the city is shown as one picture (Plate)
 			return
 		main.get_tree().quit()
 		return

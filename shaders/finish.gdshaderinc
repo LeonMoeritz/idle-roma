@@ -12,7 +12,7 @@ global uniform sampler2D g_tops : filter_linear, repeat_disable;    // the town 
 float height_at(vec2 p) { return textureLod(g_hollow, (p - g_hollow_box.xy) * g_hollow_box.zw, 0.0).g * 64.0; }
 vec3 top_at(vec2 p) { return textureLod(g_tops, (p - g_hollow_box.xy) * g_hollow_box.zw, 0.0).rgb; }
 // Follows a ray over the picture of heights that belongs to the soft shade: what does it hit first? rgb = its colour, a = how sure that is
-vec4 traced(vec3 from, vec3 way) {
+vec4 traced(vec3 from, vec3 way, int steps, float wider) {
 	if (g_hollow_box.z == 0.0) return vec4(0.0);
 	float t = 0.7, last = 0.0;
 	if (from.y < -0.25) {         // a river lies lower than the picture knows: first out of its bed, or against its bank
@@ -22,10 +22,10 @@ vec4 traced(vec3 from, vec3 way) {
 		last = t;
 		t += 0.6;
 	}
-	for (int i = 0; i < 9; i++) {
+	for (int i = 0; i < steps; i++) {
 		vec3 p = from + way * t;
 		if (height_at(p.xz) > p.y) {
-			for (int k = 0; k < 6; k++) {          // where exactly
+			for (int k = 0; k < 5; k++) {          // where exactly
 				float m = 0.5 * (last + t);
 				p = from + way * m;
 				if (height_at(p.xz) > p.y) t = m; else last = m;
@@ -36,7 +36,7 @@ vec4 traced(vec3 from, vec3 way) {
 			return vec4(top_at(p.xz), smoothstep(30.0, 14.0, t) * broad);
 		}
 		last = t;
-		t = t * 1.45 + 0.25;
+		t = t * wider + 0.25;
 	}
 	return vec4(0.0);
 }
@@ -45,7 +45,8 @@ vec3 mirrored(vec3 seen, vec3 wn, float much, vec3 eye) {
 	vec3 look = normalize(at - eye), way = reflect(look, wn);
 	way = normalize(vec3(way.x, max(way.y, 0.12), way.z));
 	float flat_ = 1.0 - max(0.0, dot(-look, wn)), much_ = much * (0.5 + 0.5 * flat_ * flat_);
-	vec4 hit = traced(at + vec3(0.0, at.y < -0.25 ? 0.1 : 0.4, 0.0), way);
+	bool river = at.y < -0.25;
+	vec4 hit = traced(at + vec3(0.0, river ? 0.1 : 0.4, 0.0), way, river && !SIMPLE ? 9 : 6, river && !SIMPLE ? 1.45 : 1.75);      // a wet street shows less of it
 	vec3 light = encode(mix(g_down, g_up, 0.55) / PI + g_sun_color * 0.05);
 	if (g_night > 0.0) {
 		vec2 u = (at.xz + way.xz * 5.0 - g_box.xy) * g_box.zw;
