@@ -34,7 +34,7 @@ static func unseen_loss(t: Tourism.Tourist) -> float:
 static func so_far(t: Tourism.Tourist) -> float: return clampf(1.0 - wait_loss(t) - skip_loss(t) + extra(t), 0.0, 1.0)
 
 ## What the city itself adds or takes away.
-static func extra(t: Tourism.Tourist) -> float: return Policies.effect("mood", 0.0) + CityRule.mood(t)
+static func extra(t: Tourism.Tourist) -> float: return Policies.effect("mood", 0.0) + CityRule.mood(t) + Marketing.mood(t)
 
 ## How likely somebody with this rating leaves a heart.
 static func chance(r: float) -> float: return MOST * pow(clampf(inverse_lerp(HEART, 1.0, r), 0.0, 1.0), CURVE)
@@ -43,6 +43,7 @@ static func chance(r: float) -> float: return MOST * pow(clampf(inverse_lerp(HEA
 static func rate(t: Tourism.Tourist) -> void:
 	if t.rated: return
 	t.rated = true
+	Marketing.count(t)
 	var parts := {"wait": wait_loss(t), "skip": skip_loss(t), "unseen": unseen_loss(t), "extra": extra(t)}
 	var r := clampf(1.0 - parts.wait - parts.skip - parts.unseen + parts.extra, 0.0, 1.0)
 	Game.s.mood = lerpf(mood(), r, 1.0 / SLOW)

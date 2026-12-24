@@ -14,6 +14,9 @@ func build() -> Control:
 		link(Game.t("Town manager"), func():
 			ui.staff = "manager"
 			_go("staff")),
+		link(Game.t("Marketing manager"), func():
+			ui.staff = "marketing"
+			_go("staff")),
 		link(Game.t("Festa"), _go.bind("festa"))])
 
 func _go(m: String) -> void:

@@ -64,6 +64,10 @@ func read_args() -> void:
 		CityService.happen(shot.call)
 		if shot.has("send"): CityService.choose(shot.send)
 	SpecialGuests.always = float(shot.get("guests", "-1"))
+	if shot.has("poster"):   # poster=trevi: the marketing manager is here (campaign= the level, 3 if left out) and has this sight on the poster; poster=none: hired, no sight chosen yet
+		Game.w.marketing = {"level": int(shot.get("campaign", "3")), "city": Game.city, "since": Game.now()}
+		Marketing.show(shot.poster)
+	if shot.has("staff"): main.ui.staff = shot.staff      # with panel=staff: manager or marketing
 	if shot.has("tab"): main.ui.tab = shot.tab      # which page of Build: projects, transit or policies
 	Game.tourism.begin()      # as many tourists as belong to this hour and these sights
 	for k in main.camera.now:

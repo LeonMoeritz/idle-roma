@@ -864,7 +864,7 @@ var rounds := -1
 ## Five times a second. all = also what hardly ever changes, or is slow to count
 func refresh(all := true) -> void:
 	w.coins.text = Texts.fmt(Game.coins)
-	w.rate.text = Texts.fmt(Economy.income_now()) + "/s"
+	w.rate.text = Texts.fmt(Economy.income_now()) + Game.t("/min")
 	w.hearts.text = Texts.fmt(Happiness.hearts())
 	w.gems.text = str(Game.gems)
 	w.fps.visible = show_fps and not title
@@ -909,8 +909,8 @@ func refresh(all := true) -> void:
 func _refresh_badges() -> void:
 	var badges := {
 		"list": Game.sites.filter(func(id): return not Economy.lv(id) and Game.coins >= Game.site(id).unlock).size(),
+		"staff": int(Gems.can_promote()) + int(Marketing.can_promote()) + int(Marketing.here() and Marketing.poster() == ""),
 		"projects": Game.data.city.projects.filter(func(p): return p.id != "bus" and not Economy.has_project(p.id) and Game.coins >= p.cost).size() + (1 if Economy.can_improve_bus() else 0) + (1 if Hotel.can_improve() else 0) + Economy.transit_list().filter(func(t): return Economy.can_improve_transit(t.id)).size() + (1 if Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Happiness.hearts() >= Policies.cost(id)) else 0),
-		"staff": 1 if Gems.can_promote() else 0,
 		"world": Game.cities.keys().filter(func(c): return not Game.w.cities.has(c) and Economy.is_open_city(c)).size(),
 		"goals": Goals.open().filter(func(o): return o.done).size()}
 	for m in badges:

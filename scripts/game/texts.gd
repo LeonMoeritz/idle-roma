@@ -27,11 +27,6 @@ static func site_fact(id: String) -> String:
 static func project_name(p: Dictionary) -> String:
 	return str(_words().get("projects", {}).get(p.id, {}).get("name", p.name))
 
-## What a project is good for: the bus service works by itself, only the others raise all income (mult in tools/web/js/data.js).
-static func project_use(p: Dictionary) -> String:
-	if p.id == "bus": return Game.t("Faster trips through town.")
-	return Game.t("All income x%s.") % str(p.mult)
-
 static func transit_name(t: Dictionary) -> String: return str(_words().get("transit", {}).get(t.id, {}).get("name", t.name))
 
 static func goal_text(txt: String) -> String:

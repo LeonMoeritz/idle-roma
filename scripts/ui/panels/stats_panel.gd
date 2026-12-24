@@ -6,7 +6,7 @@ func title() -> String: return Game.t("Statistics")
 func build() -> Control:
 	var T := Game.tourism
 	var rows := column(8, [])
-	rows.add_child(row(8, [_cell("st_now", Game.t("Tourists in town")), _cell("st_rate", Game.t("Income per second"))]))
+	rows.add_child(row(8, [_cell("st_now", Game.t("Tourists in town")), _cell("st_rate", Game.t("Income per minute"))]))
 	rows.add_child(row(8, [_cell("st_stay", Game.t("Average stay")), _cell("st_sights", Game.t("Sights per tourist"))]))
 	rows.add_child(row(8, [_cell("st_spend", Game.t("Spent per tourist")), _cell("st_total", Game.t("Tourists so far"))]))
 	w.st_live = paragraph("", 13, SOFT)

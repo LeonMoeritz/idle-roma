@@ -82,8 +82,10 @@ static func per_sec() -> float:      # the sum of all rates; what they have in c
 		if l and Game.is_open(id): t += Game.site(id).income * l * level_mult(l) / tour_time(id)
 	return t * city_mult() * Game.busy()
 
+## Per minute, on average over the last one.
 static func income_now() -> float: return Game.tourism.income.shown
 
+## Per second, worked out.
 static func income_in(c: String) -> float:
 	var q := Game.saved(c)
 	if q.is_empty(): return 0
@@ -102,7 +104,7 @@ static func efficiency(c := Game.city) -> float:
 
 static func waiting_in(c: String) -> float:
 	if not Game.w.cities.has(c) or c == Game.city: return 0
-	return income_in(c) * efficiency(c) * Gems.worth(Game.now() - float(Game.w.cities[c].last))
+	return income_in(c) * efficiency(c) * (Gems.worth(Game.now() - float(Game.w.cities[c].last)) + Marketing.extra(c))
 
 # ---- money ----
 static func spend(c: float) -> bool:

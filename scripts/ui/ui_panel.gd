@@ -37,20 +37,57 @@ func steps_choice() -> Control:
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return c
 
+# ---- what an upgrade brings, without sentences ----
+## A picture, the number now, an arrow and, in green, the number after the next step. No `now`: there is nothing yet, only the green one.
+## No `next`: it does not get better any more. The labels are kept in `w` as `n` and `n + "_next"`, for numbers that change.
+func change(n: String, pic: String, now: String, next := "", color := INK, size := 16) -> Control:
+	var pict := icon(pic, size)
+	if pic in ["person", "clock"]: dark(pict)
+	if pic == "moon": pict.modulate = GOLD2      # too pale for light paper
+	var kids: Array = [pict]
+	if now or not next or next == " ":
+		w[n] = label(now, 15, color, HEAD)
+		kids.append(w[n])
+		if next: kids.append(arrow())
+	if next:
+		w[n + "_next"] = label(next, 15, GREEN, HEAD)
+		kids.append(w[n + "_next"])
+	return row(3, kids)
+
+## The same with a word above it that says what it is.
+func fact(pic: String, name: String, now: String, next := "", color := INK, n := "_") -> Control:
+	var c := column(-2, [label(Game.t(name), 12, SOFT), change(n, pic, now, next, color, 20)])
+	c.custom_minimum_size.x = 84
+	return c
+
+func facts(kids: Array) -> Control: return flow(14, kids, 4)
+
+func stars_row(n: int, most := 5) -> Control:
+	var stars: Array = []
+	for i in most:
+		var st := icon("star", 18)
+		st.modulate = Color.WHITE if i < n else Color(0.5, 0.4, 0.35, 0.3)
+		stars.append(st)
+	return row(2, stars)
+
 ## The hotel in one card: its stars, its beds, the button for the next star. In the panels Build and Hotel.
 func hotel_card() -> Control:
 	var l := Hotel.level()
 	var full := l >= Hotel.MAX
-	var lines: Array[String] = [Game.t("Room for %d guests at night.") % Hotel.beds() if l else Game.t("Guests stay the night and see more the next day.")]
-	if not full: lines.append((Game.t("Next star: %d beds.") if l else Game.t("Opening: %d beds.")) % Hotel.beds(l + 1))
-	var body := column(4, [])
-	if l:
-		var stars := row(2, [])
-		for i in Hotel.MAX:
-			var st := icon("star", 18)
-			st.modulate = Color.WHITE if i < l else Color(0.5, 0.4, 0.35, 0.3)
-			stars.add_child(st)
-		body.add_child(stars)
-	body.add_child(paragraph("\n".join(lines)))
+	var body := column(4, [stars_row(l, Hotel.MAX)] if l else [paragraph(Game.t("Guests stay the night and see more the next day."))])
+	var brings := [fact("bed", "Beds", str(Hotel.beds()) if l else "", "" if full else str(Hotel.beds(l + 1)))]
+	if Hotel.price(1) > 0: brings.append(fact("cash", "Per night", Texts.fmt(Hotel.price()) if l else "", "" if full else Texts.fmt(Hotel.price(l + 1))))
+	body.add_child(facts(brings))
 	var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), HEAD) if full else price_button("hotel_c", Hotel.cost(), Hotel.improve)
 	return item("hotel", Texts.site_name(Hotel.id()), body, right)
+
+## What the city service does at this level and at the next one. In the panels Build and Station.
+func service_facts() -> Control:
+	var l := CityService.level()
+	var more := l < CityService.MAX
+	var what: Array = CityService.info().fact
+	var brings := [fact(what[0], what[1], percent(CityService.eases(l)) if l else "", percent(CityService.eases(l + 1)) if more else "")]
+	if CityService.calls():
+		brings.append(fact("heart", "Per call", "+%d" % CityService.REWARD[l - 1] if l else "", "+%d" % CityService.REWARD[l] if more else ""))
+		brings.append(fact("cash", "Or double pay", "%ds" % CityService.RUSH[l - 1] if l else "", "%ds" % CityService.RUSH[l] if more else ""))
+	return facts(brings)
