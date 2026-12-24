@@ -732,7 +732,7 @@ func _process(real: float) -> void:
 	fx.update(clock, jets, flames)
 	wildlife.update(clock)
 	extras.update(clock, dt, camera.now.dist, camera.eye.position, stage)
-	decor.update(clock, dt, camera.now.dist)
+	decor.update(clock, dt)
 	mood.update(clock, Vector3(camera.now.x, 0, camera.now.z), camera.now.dist, camera.eye.position, night.night, not globe.on)
 	weather.update(Vector3(camera.now.x, 0, camera.now.z), camera.now.dist, not globe.on)
 	_gleam(dt)

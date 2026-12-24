@@ -35,11 +35,11 @@ func _manager() -> Control:
 	var says := func(what: String, n: int) -> Control: return paragraph(Game.t(what) % [roundi(Gems.rate(n) * 100), Gems.hours(n)])
 	var body := column(5, [row(3, pips), paragraph(Game.t("Looks after your cities while you are away.")), says.call("Now: %d%% of the income, for up to %d hours.", l)])
 	if l < most: body.add_child(says.call("Next level: %d%%, for up to %d hours.", l + 1))
-	return item("clock", Game.t("Town manager"), body, label(Game.t("Max"), 16, Color("#35a05a"), HEAD) if l >= most else _buy("manager", Gems.COSTS[l], Gems.promote))
+	return item("manager", Game.t("Town manager"), body, label(Game.t("Max"), 16, Color("#35a05a"), HEAD) if l >= most else _buy("manager", Gems.COSTS[l], Gems.promote))
 
 func _decor(q: Dictionary) -> Control:
-	if not Gems.has(q.id): return item(q.icon, Game.t(q.name), paragraph(Game.t(q.text)), _buy("d_" + q.id, q.cost, Gems.buy.bind(q.id)))
-	return item(q.icon, Game.t(q.name), column(5, [paragraph(Game.t(q.text)), switch(Game.t("On show"), Gems.is_up(q.id), func():
+	if not Gems.has(q.id): return item(q.icon, Game.t(q.name), paragraph(Gems.text(q)), _buy("d_" + q.id, q.cost, Gems.buy.bind(q.id)))
+	return item(q.icon, Game.t(q.name), column(5, [paragraph(Gems.text(q)), switch(Game.t("On show"), Gems.is_up(q.id), func():
 		if Gems.switch(q.id):
 			ui.sound("tap")
 			ui.render())]), label(Game.t("Bought"), 16, Color("#35a05a"), HEAD))

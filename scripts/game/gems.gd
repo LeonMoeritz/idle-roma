@@ -9,11 +9,15 @@ const HOURS := [9, 10, 12]             # and for how long
 
 const DECOR := [
 	{"id": "flowers", "cost": 30, "icon": "spring", "name": "Hanging baskets", "text": "Flowers on the street lamps."},
-	{"id": "banners", "cost": 60, "icon": "goals", "name": "Banners", "text": "The colours of the city on the street lamps."},
-	{"id": "lights", "cost": 100, "icon": "lamp", "name": "Lights in the trees", "text": "After dark, little lamps shine in the trees."},
-	{"id": "lanterns", "cost": 150, "icon": "balloon", "name": "Sky lanterns", "text": "After dark, paper lanterns rise over the roofs."},
+	{"id": "banners", "cost": 60, "icon": "banner", "name": "Banners", "text": "The colours of the city on the street lamps."},
+	{"id": "clocks", "cost": 90, "icon": "clock", "name": "Street clocks", "text": "Fine old clocks at the roadside. They tell the time of the city."},
+	{"id": "gold", "cost": 150, "icon": "goldcar", "name": "Golden car", "text": "There is only one of it. Can you find it in the traffic?"},
 	{"id": "fireworks", "cost": 200, "icon": "festa", "name": "Fireworks", "text": "Every evening from 21:00 to 23:00."},
+	{"id": "statue", "cost": 300, "icon": "statue", "name": "Golden statue", "text": "%s in gold, on a pedestal of marble."},
 ]
+const STATUES := {"rome": "The she-wolf", "paris": "The proud rooster", "cairo": "The cat of the pharaohs", "kyoto": "The fox of the shrines", "gastein": "The ibex"}
+
+static func text(q: Dictionary) -> String: return Game.t(q.text) % Game.t(STATUES[Game.city]) if q.id == "statue" else Game.t(q.text)
 
 static func pay(n: int) -> bool:
 	if Game.gems < n: return false

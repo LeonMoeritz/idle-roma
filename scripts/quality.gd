@@ -28,7 +28,7 @@ const CITY := [preload("res://shaders/lowpoly.gdshader"), preload("res://shaders
 const PLATE := [preload("res://shaders/plate.gdshader"), preload("res://shaders/plate_tinted.gdshader"), preload("res://shaders/backdrop.gdshader")]
 const LATER := [preload("res://shaders/fx.gdshader"), preload("res://shaders/person.gdshader"), preload("res://shaders/ticket.gdshader"), preload("res://shaders/halo.gdshader"), preload("res://shaders/beam.gdshader"),
 	preload("res://shaders/mist.gdshader"), preload("res://shaders/spray.gdshader"), preload("res://shaders/snow.gdshader"), preload("res://shaders/depth.gdshader"), preload("res://shaders/depth_car.gdshader"), preload("res://shaders/depth_person.gdshader"), preload("res://shaders/pet.gdshader"), preload("res://shaders/depth_pet.gdshader"), preload("res://shaders/rain.gdshader"), preload("res://shaders/puddle.gdshader"), preload("res://shaders/searchlight.gdshader"), preload("res://shaders/sparkle.gdshader"),
-	preload("res://shaders/bulb.gdshader"), preload("res://shaders/lantern.gdshader"), preload("res://shaders/firework.gdshader")]
+	preload("res://shaders/firework.gdshader")]
 static var defined := "" # what these are built with now
 static var full := []    # their code as it is in the files
 var night := false
