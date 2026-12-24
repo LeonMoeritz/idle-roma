@@ -31,6 +31,13 @@ function berlinTrabi(k, x, y, z, ry, color, s = 1) {
     for (const a of [-0.54, 0.54]) for (const b of [-0.78, 0.78]) k.cyl(a - Math.sign(a) * 0.09, 0.23, b, 0.23, 0.23, 0.18, 8, C.iron, { rz: Math.PI / 2 }); for (const b of [-1.28, 1.28]) k.box(0, 0.22, b, 1.16, 0.1, 0.1, '#b9bec6');
   }, s);
 }
+/* a lime of the town: dusty green, not quite round, a branch missing here and there */
+function berlinTree(k, x, z, s = 1, y = 0.02) {
+  return k.at(x, y, z, k.rand() * 6, () => {
+    const a = k.rand(), c = a < 0.4 ? '#7f9a49' : a < 0.75 ? '#728f43' : '#8c9d4c', d = shadeHex(c, 0.84); k.cyl(0, 0, 0, 0.1, 0.17, 1.2, 6, '#7a6350');
+    k.wave(0.03, () => { k.ball(0, 1.85, 0, 0.88, c); k.ball(0.55, 1.55, 0.3, 0.55, d); if (a < 0.7) k.ball(-0.5, 1.65, -0.3, 0.6, d); k.ball(-0.1, 2.4, 0.2, 0.5, c, { detail: 0 }); });
+  }, s);
+}
 /* the bear of the town, standing with its arms up, painted in two colours */
 function berlinBear(k, x, y, z, s, ry, a, b) {
   return k.at(x, y, z, ry, () => {
@@ -59,20 +66,22 @@ function berlinOn(k, P, q, off, color) {
   let a = 0; for (let i = 0; i < q.length; i++) { const u = q[i], v = q[(i + 1) % q.length]; a += u[0] * v[1] - v[0] * u[1]; } if (a < 0) q = q.slice().reverse();
   const o = []; for (let i = 1; i < q.length - 1; i++) o.push(...P(q[0][0], q[0][1], off), ...P(q[i][0], q[i][1], off), ...P(q[i + 1][0], q[i + 1][1], off)); return k.raw(o, color);
 }
+/* letters as strokes in a square of 1 x 1: S K A R E N O Z T */
+const BERLIN_ABC = [[[[1, 1], [0, 0.8]], [[0, 0.8], [1, 0.3]], [[1, 0.3], [0, 0]]], [[[0, 0], [0, 1]], [[0, 0.45], [1, 1]], [[0.2, 0.55], [1, 0]]], [[[0, 0], [0.5, 1]], [[0.5, 1], [1, 0]], [[0.2, 0.35], [0.8, 0.35]]], [[[0, 0], [0, 1]], [[0, 1], [1, 0.72]], [[1, 0.72], [0, 0.45]], [[0.2, 0.45], [1, 0]]], [[[0, 0], [0, 1]], [[0, 1], [1, 1]], [[0, 0.5], [0.75, 0.5]], [[0, 0], [1, 0]]], [[[0, 0], [0, 1]], [[0, 1], [1, 0]], [[1, 0], [1, 1]]], [[[0.1, 0.1], [0, 0.9]], [[0, 0.9], [0.9, 1]], [[0.9, 1], [1, 0.1]], [[1, 0.1], [0.1, 0]]], [[[0, 1], [1, 1]], [[1, 1], [0, 0]], [[0, 0], [1, 0]]], [[[0, 1], [1, 1]], [[0.5, 1], [0.5, 0]]]];
 const berlinBlob = (t, y, w, h, R, n = 7) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2 + 0.2, f = 0.8 + R() * 0.4; return [t + Math.cos(a) * w / 2 * f, y + Math.sin(a) * h / 2 * f]; });
 /* Graffiti, w x h around t, y: fat letters with a dark rim, a quick scrawl of one line, or the square of fresh paint that somebody put over it. */
 function berlinTag(k, P, t, y, w, h, R, off = 0.06) {
   const c = BLN_PAINT[Math.floor(R() * 8)], what = R();
-  if (what < 0.45) {
-    const n = Math.max(2, Math.min(5, Math.round(w / h / 0.75))), s = w / n; for (let i = 0; i < n; i++) berlinOn(k, P, berlinBlob(t - w / 2 + (i + 0.5) * s, y + (R() - 0.5) * h * 0.12, s * 1.42, h * 1.08, () => 0.5, 6), off, '#26262e');
-    const d = R() < 0.4 ? '#dfe3e8' : c; for (let i = 0; i < n; i++) { const x = t - w / 2 + (i + 0.5) * s, lean = (R() - 0.5) * s * 0.4; berlinOn(k, P, [[x - s * 0.42, y - h * 0.36], [x + s * 0.38, y - h * 0.4], [x + s * 0.44 + lean, y + h * 0.34], [x - s * 0.36 + lean, y + h * 0.4]], off + 0.014, d); berlinOn(k, P, [[x - s * 0.08, y - h * 0.16], [x + s * 0.08, y - h * 0.16], [x + s * 0.08 + lean * 0.5, y + h * 0.1], [x - s * 0.06, y + h * 0.12]], off + 0.028, '#26262e'); }
+  if (what < 0.5) {
+    const n = Math.max(2, Math.min(6, Math.round(w / h / 0.8))), sw = w / n, d = R() < 0.35 ? '#dfe3e8' : c, up = (R() - 0.35) * h * 0.35, L = Array.from({ length: n }, () => BERLIN_ABC[Math.floor(R() * BERLIN_ABC.length)]), tall = L.map(() => 0.8 + R() * 0.45), lean = (R() - 0.3) * 0.35;
+    for (const [pass, b, color] of [[0, h * 0.4, '#26262e'], [1, h * 0.19, d]]) L.forEach((g, i) => { const x = t - w / 2 + (i + 0.5) * sw, Y = y + up * (i / n - 0.5), H = h * tall[i], at = ([u, v]) => [x + (u - 0.5) * sw * 0.86 + (v - 0.5) * H * lean, Y + (v - 0.5) * H]; for (const [e, f] of g) { const A = at(e), B = at(f), l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, ux = (B[0] - A[0]) / l, uy = (B[1] - A[1]) / l, q = b / 2; berlinOn(k, P, [[A[0] - ux * q * 0.7 - uy * q, A[1] - uy * q * 0.7 + ux * q], [A[0] - ux * q * 0.7 + uy * q, A[1] - uy * q * 0.7 - ux * q], [B[0] + ux * q * 0.7 + uy * q, B[1] + uy * q * 0.7 - ux * q], [B[0] + ux * q * 0.7 - uy * q, B[1] + uy * q * 0.7 + ux * q]], off + pass * 0.016, color); } });
   } else if (what < 0.85) {
     const n = 5 + Math.floor(R() * 4), d = R() < 0.6 ? '#2b2b34' : c, b = Math.min(0.055, h * 0.13); let a = [t - w / 2, y]; for (let i = 1; i <= n; i++) { const e = [t - w / 2 + i / n * w, y + (i % 2 ? 1 : -1) * h * (0.2 + R() * 0.3)], l = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1, u = -(e[1] - a[1]) / l * b / 2, v = (e[0] - a[0]) / l * b / 2; berlinOn(k, P, [[a[0] + u, a[1] + v], [a[0] - u, a[1] - v], [e[0] - u, e[1] - v], [e[0] + u, e[1] + v]], off, d); a = e; }
   } else berlinOn(k, P, [[t - w / 2, y - h / 2], [t + w / 2, y - h / 2], [t + w / 2, y + h / 2], [t - w / 2, y + h * 0.46]], off, ['#a9a498', '#b8a688', '#8f8d88'][Math.floor(R() * 3)]);
 }
 /* plaster that has come off: brick shows through */
 function berlinBare(k, P, t, y, w, h, R) {
-  berlinOn(k, P, berlinBlob(t, y, w * 1.14, h * 1.14, R, 8), 0.012, '#8d8474'); const q = berlinBlob(t, y, w * 0.9, h * 0.9, R, 8); berlinOn(k, P, q, 0.02, '#94553f');
+  const n = 11, f = Array.from({ length: n }, () => 0.55 + R() * 0.65), rag = (m) => f.map((v, i) => { const a = i / n * Math.PI * 2; return [t + Math.cos(a) * w / 2 * v * m, y + Math.sin(a) * h / 2 * v * m]; }), fan = (q, off, c) => q.forEach((v, i) => berlinOn(k, P, [[t, y], v, q[(i + 1) % n]], off, c)); fan(rag(1.18), 0.012, '#9c9382'); fan(rag(0.98), 0.02, '#8f5a48');
   for (let i = 0; i < 4; i++) { const a = t + (R() - 0.5) * w * 0.4, b = y + (R() - 0.5) * h * 0.5; berlinOn(k, P, [[a - 0.12, b - 0.04], [a + 0.12, b - 0.04], [a + 0.12, b + 0.04], [a - 0.12, b + 0.04]], 0.027, i % 2 ? '#7c4433' : '#a8674e'); }
 }
 /* rain and soot: a streak that gets narrower on its way down */
@@ -111,7 +120,7 @@ function buildGallery(k, s, out) {
   if (s === 1) { for (const [x, z] of [[-9, 1.4], [8.6, 0.6], [2.4, 2.2]]) k.bush(x, z, 0.8, 0.1, '#8fa050'); k.rubble(-4.6, 1.2, 1.1, 6, BLN.greyD); return; }
   if (s === 2) { for (const x of [-6.4, 3.4]) { k.box(x, 0.12, 0.1, 1.2, 0.08, 0.8, BLN.wood); [0, 1, 2].forEach((i) => k.cyl(x - 0.4 + i * 0.4, 0.2, 0.1, 0.13, 0.12, 0.26, 7, BLN_PAINT[i + (x > 0 ? 3 : 0)])); } for (const e of [-0.3, 0.3]) k.beam([8 + e, 0.12, -0.9], [8 + e, 3.2, -1.85], 0.07, BLN.wood); for (let i = 0; i < 6; i++) k.box(8, 0.5 + i * 0.45, -1.02 - i * 0.14, 0.62, 0.06, 0.07, BLN.wood); }
   /* behind it a strip of green towards the river, in front benches and lamps */
-  for (const x of [-10.6, 10.6]) { k.cyl(x, 0.12, 2.1, 0.75, 0.8, 0.3, 10, BLN.grey); k.tree(x, 2.1, s >= 4 ? 1 : 0.8, 0.3); }
+  for (const x of [-10.6, 10.6]) { k.cyl(x, 0.12, 2.1, 0.75, 0.8, 0.3, 10, BLN.grey); berlinTree(k, x, 2.1, s >= 4 ? 1 : 0.8, 0.3); }
   if (s >= 3) { for (const x of [-7.6, 7.6]) k.bench(x, 1.6, Math.PI); for (const x of [-5.2, 0, 5.2]) k.lit(-0.9, () => k.box(x, 0.13, -0.95, 0.5, 0.12, 0.18, '#ffe9b8')); berlinTrabi(k, -9.2, 0.12, -4, 1.35, '#8fc0c9', 0.95); }
   if (s >= 4) {      // a watchtower with a round glass top, nobody in it any more
     k.at(9.4, 0.12, -4.1, 0, () => { k.cyl(0, 0, 0, 0.72, 0.8, 4.2, 10, BLN.concrete); k.cyl(0, 4.2, 0, 1.25, 1, 0.3, 8, BLN.concreteD); k.lit(-0.5, () => k.cyl(0, 4.5, 0, 1.18, 1.1, 0.95, 8, BLN.pane)); for (let i = 0; i < 8; i++) k.box(Math.sin((i + 0.5) * 0.785) * 1.15, 4.5, Math.cos((i + 0.5) * 0.785) * 1.15, 0.09, 0.95, 0.09, BLN.greyL); k.cyl(0, 5.45, 0, 1.36, 1.36, 0.2, 8, s >= 5 ? C.gold : BLN.greyL); berlinMural(k, 2, -0.5, 1.4, 0.84, 1, 1); }); out.h = 6.4;
@@ -210,7 +219,7 @@ function buildBerlinDom(k, s, out) {
   if (s === 2) { berlinScaffold(k, 4.4, 0.12, F + 0.35, 2.6, 5.6); k.box(-4.4, 0.12, 5.4, 1.6, 0.6, 1, BLN.greyL); return; }
   ringDo(8, 0.72, 0.72, (x, z) => k.cyl(x, Y + h, z, 0.09, 0.1, 1.05, 5, tr), 0, Z); k.lit(-0.6, () => k.cyl(0, Y + h, Z, 0.5, 0.5, 1, 8, BLN.pane)); k.cyl(0, Y + h + 1.05, Z, 0.95, 0.95, 0.16, 10, tr); k.dome(0, Y + h + 1.21, Z, 0.8, 0.85, 10, cu); k.ball(0, Y + h + 2.2, Z, 0.24, g, { detail: 1 }); cross(k, 0, Y + h + 2.4, Z, 1.1, g);
   for (const x of [-4.6, 4.6]) k.statue(x * 0.55, H + 2.02, F + 0.7, 0.8, s >= 5 ? C.gold : cu, { base: false, wings: s >= 5 ? C.gold : cu });
-  for (const x of [-6.6, 6.6]) { inlay(k, [[x - 2, 5.2], [x + 2, 5.2], [x + 2, 7.6], [x - 2, 7.6]], '#8cc653'); k.tree(x, 6.3, 0.8, 0.14); }
+  for (const x of [-6.6, 6.6]) { inlay(k, [[x - 2, 5.2], [x + 2, 5.2], [x + 2, 7.6], [x - 2, 7.6]], '#8cc653'); berlinTree(k, x, 6.3, 0.8, 0.14); }
   if (s >= 4) for (const e of [-1, 1]) berlinLamp(k, e * 3.9, 6.6, 3);
   if (s >= 5) { for (const e of [-1, 1]) { gardenBed(k, e * 6.6, 8, 3.4, 0.7, 10, ['#ffffff', BLN.yellow, C.pink], 0.12); k.lit(-0.9, () => k.box(e * 3.4, 0.14, F + 2.4, 0.4, 0.12, 0.3, '#ffe0a0')); } sides(k, 0, Z, 13.9, 10.3, (len, q) => k.box(0, H + 0.64, q + 0.02, len, 0.1, 0.05, C.gold)); }
 }
@@ -241,7 +250,7 @@ function buildFernsehturm(k, s, out) {
   /* the mast in red and white */
   const M = B + R - 0.1; k.cyl(0, M, Z, 0.62, 0.85, 0.6, 12, c); k.cyl(0, M + 0.6, Z, 0.5, 0.5, 0.9, 10, BLN.steelD); [[1.5, 0.34], [2.7, 0.3], [3.9, 0.26], [5, 0.2], [6.1, 0.14], [7.2, 0.09]].forEach(([y, r], i) => k.cyl(0, M + y, Z, r * 0.9, r, 1.2, 8, i % 2 ? '#f7f5f0' : BLN.red)); k.cyl(0, M + 8.4, Z, 0.03, 0.06, 1, 5, BLN.steelD);
   k.lit(-2.2, () => { k.ball(0, M + 9.45, Z, 0.12, '#ff4a3c', { detail: 0 }); for (const a of [0, 2.1, 4.2]) k.ball(Math.cos(a) * 0.6, M + 1.55, Z + Math.sin(a) * 0.6, 0.1, '#ff4a3c', { detail: 0 }); }); k.mark(0, M + 1.6, Z, '#ff6a50', 1); if (full) k.mark(0, B, Z, '#fff0c8', 1.6); out.h = 40.4;
-  for (const x of [-8.6, 8.6]) { k.cyl(x, 0.12, 5.6, 0.95, 1, 0.36, 10, BLN.greyL); k.tree(x, 5.6, 0.95, 0.42); }
+  for (const x of [-8.6, 8.6]) { k.cyl(x, 0.12, 5.6, 0.95, 1, 0.36, 10, BLN.greyL); berlinTree(k, x, 5.6, 0.95, 0.42); }
   if (s >= 4) {
     /* water steps in front of it, and the clock that shows the time of the whole world */
     for (const e of [-1, 1]) { pool(k, e * 4.6, 5.9, 2, 1.3, 0, 6.283, 0.3, 14, 3); rim(k, arcPts(e * 4.6, 5.9, 2.15, 1.45, 0, 6.283, 14), 0.12, 0.34, 0.3, s >= 5 ? '#f1efe9' : BLN.greyL); if (out.jets) out.jets.push([e * 4.6, 0.35, 5.9, 0, 0, 1.5, 7]); berlinLamp(k, e * 2, 8.2, 3); }
@@ -314,7 +323,7 @@ function berlinPlan() {
   };
 }
 
-const BERLIN_WALLS = ['#cdbd8e', '#c2a888', '#cfc6b2', '#b9ae99', '#a9b0a0', '#bf9580', '#a5afb4', '#c9ae78', '#a8a091', '#9d9689'], BERLIN_DOORS = ['#5a3a28', '#2f5a48', '#34506a', '#7a2f2a'], BERLIN_SLABS = ['#b9b6ad', '#aeb1b0', '#c0b8a7', '#a5a39c'], BERLIN_SOOT = ['#8f8779', '#857d70', '#978b78', '#7f7a71'], BERLIN_BRICK = ['#8a5241', '#7a4a3c', '#935f4a'];
+const BERLIN_WALLS = ['#cdbd8e', '#c2a888', '#cfc6b2', '#b9ae99', '#a9b0a0', '#bf9580', '#a5afb4', '#c9ae78', '#a8a091', '#9d9689'], BERLIN_DOORS = ['#5a3a28', '#2f5a48', '#34506a', '#7a2f2a'], BERLIN_SLABS = ['#b9b6ad', '#aeb1b0', '#c0b8a7', '#a5a39c'], BERLIN_SOOT = ['#a09888', '#968d7e', '#a89c86', '#908a7f'], BERLIN_BRICK = ['#96604e', '#8a5646', '#9f6c56'];
 /* Berlin: a clear northern sky, long blue evenings. Same columns as SKY in night.js. */
 const BERLIN_LIGHT = (() => { const N = ['#93a8ff', 0.5, '#7688e0', '#332c5c', 0.95, '#141d44', 1, 1], D = ['#f4eee2', 2.75, '#c3d2e4', '#c6bcab', 1.62, '#ffffff', 0, 0]; return { sun: [-0.66, 0.84, 0.54], sky: [
   [0, ...N], [4.7, ...N], [6, '#ffab8c', 1.05, '#b3aee8', '#80607f', 1.2, '#cf9fb2', 0.75, 0.5], [7.4, '#ffe0bc', 2.55, '#cfdfff', '#dcc0a4', 1.58, '#fdebdc', 0.4, 0], [9.2, ...D], [16, ...D],
@@ -351,7 +360,7 @@ const BERLIN_SPOTS = [
   /* nobody's corner: weeds, a birch that planted itself, a tyre, a shopping trolley */
   { n: 9, w: 3.8, d: 3, gap: 20, tall: true, make(k, r) { k.cyl(0, 0.01, 0, 1.75, 1.85, 0.05, 8, '#8d8262'); for (let i = 0; i < 8; i++) k.bush(-1.4 + r() * 2.8, -1 + r() * 2, 0.22 + r() * 0.2, 0.02, ['#8a9450', '#75873f', '#a39a55'][i % 3]); k.cyl(-0.5, 0, -0.5, 0.07, 0.1, 2.1, 6, '#dcd8cc'); k.ball(-0.5, 2.5, -0.5, 0.75, '#8a9c4c', { detail: 1 }); k.torus(0.9, 0.14, 0.7, 0.26, 0.1, 9, '#2c2c30'); k.at(0.5, 0.05, -0.7, r() * 3, () => { for (const y of [0.35, 0.55, 0.75]) for (const e of [-1, 1]) { k.box(e * 0.24, y, 0, 0.03, 0.03, 0.8, '#9aa0a6'); k.box(0, y, e * 0.4, 0.5, 0.03, 0.03, '#9aa0a6'); } for (const x of [-0.22, 0.22]) for (const z of [-0.36, 0.36]) k.box(x, 0.03, z, 0.04, 0.75, 0.04, '#9aa0a6'); k.box(0, 0.33, 0, 0.46, 0.03, 0.78, '#858b91'); k.box(0, 0.86, -0.5, 0.5, 0.05, 0.05, '#b8322c'); }, 1, 0, 0.12); } },
   /* a beer garden: long tables under chestnuts, strings of bulbs */
-  { n: 4, w: 6.4, d: 5, gap: 34, tall: true, make(k) { BED(k, 6.4, 5, '#d8c8a4', '#c9b48c'); for (const z of [-0.9, 0.9]) { k.box(0, 0.72, z, 4.2, 0.09, 0.62, '#d99a4e'); for (const e of [-0.6, 0.6]) k.box(0, 0.42, z + e, 4.2, 0.08, 0.26, '#d99a4e'); for (const x of [-1.7, 1.7]) k.box(x, 0.1, z, 0.1, 0.64, 1.3, BLN.iron); for (let i = 0; i < 4; i++) k.cyl(-1.5 + i, 0.81, z, 0.08, 0.08, 0.2, 6, i % 2 ? '#f2b32e' : '#fff6da'); } for (const x of [-2.7, 2.7]) k.tree(x, -1.9, 0.85, 0.1); k.lit(-0.9, () => { for (let i = 0; i < 9; i++) k.ball(-2.4 + i * 0.6, 2.5 - Math.sin(i / 8 * Math.PI) * 0.4, 0, 0.08, '#ffd98a', { detail: 0 }); }); } },
+  { n: 4, w: 6.4, d: 5, gap: 34, tall: true, make(k) { BED(k, 6.4, 5, '#d8c8a4', '#c9b48c'); for (const z of [-0.9, 0.9]) { k.box(0, 0.72, z, 4.2, 0.09, 0.62, '#d99a4e'); for (const e of [-0.6, 0.6]) k.box(0, 0.42, z + e, 4.2, 0.08, 0.26, '#d99a4e'); for (const x of [-1.7, 1.7]) k.box(x, 0.1, z, 0.1, 0.64, 1.3, BLN.iron); for (let i = 0; i < 4; i++) k.cyl(-1.5 + i, 0.81, z, 0.08, 0.08, 0.2, 6, i % 2 ? '#f2b32e' : '#fff6da'); } for (const x of [-2.7, 2.7]) berlinTree(k, x, -1.9, 0.85, 0.1); k.lit(-0.9, () => { for (let i = 0; i < 9; i++) k.ball(-2.4 + i * 0.6, 2.5 - Math.sin(i / 8 * Math.PI) * 0.4, 0, 0.08, '#ffd98a', { detail: 0 }); }); } },
   /* a snack stand: sausage, curry, a red and white roof */
   { n: 5, w: 3.8, d: 3, gap: 32, tall: true, make(k) { k.box(0, 0.05, -0.2, 3, 1.05, 1.7, '#f6efe0'); k.box(0, 0.4, 0.67, 3.04, 0.3, 0.06, BLN.red); k.box(0, 1.1, 0.72, 3.1, 0.08, 0.5, '#c9a066'); k.box(0, 1.1, -0.95, 3, 1, 0.12, '#e6dcc8'); for (const x of [-1.42, 1.42]) k.box(x, 1.1, -0.2, 0.1, 1, 1.6, '#e6dcc8'); k.lit(-0.5, () => k.box(0, 1.5, -0.86, 2.4, 0.4, 0.05, '#ffe0a0')); for (let i = 0; i < 6; i++) k.box(-1.5 + i * 0.6, 2.12, 0.1, 0.6, 0.1, 2.6, i % 2 ? '#fffaf0' : BLN.red, { rx: 0.1 }); k.at(0, 2.36, 0.4, 0, () => { k.cyl(-0.7, 0.14, 0, 0.17, 0.17, 1.4, 8, '#a8492c', { rz: -Math.PI / 2 }); k.box(0, 0.26, 0.02, 1.1, 0.07, 0.12, '#d5342f'); }); for (const x of [-1.2, 1.2]) k.cyl(x, 0.05, 1.3, 0.3, 0.06, 0.95, 8, '#e9e4d8'); } },
   /* a painted bear on its stone */
@@ -367,7 +376,7 @@ const BERLIN_SPOTS = [
   SPOT.tables(6, 24, '#a39a8a', [BLN.red, '#f6efe0', '#2f6f8a', '#3f7a4a'], { seat: '#b58a5c', pot: C.red }),
   /* allotments: beds of cabbage */
   SPOT.plot(9, 22, '#8a6546', '#c9bb9a', ['#6fae3f', '#8fbf4a', '#5f9a3a', '#b8c95a']),
-  SPOT.tree(30, 7.5, BLN.greyD, (k, r) => r() < 0.75 ? k.tree(0, 0, 0.95, 0.3) : k.poplar(0, 0, 0.8, 0.3), [C.red, '#fff3e0', BLN.yellow]),
+  SPOT.tree(30, 7.5, BLN.greyD, (k, r) => r() < 0.75 ? berlinTree(k, 0, 0, 0.95, 0.3) : k.poplar(0, 0, 0.8, 0.3), [C.red, '#fff3e0', BLN.yellow]),
   SPOT.bed(9, 16, BLN.greyD, [C.red, '#fff3e0', BLN.yellow], (k, r) => { if (r() < 0.6) { k.bench(0, 0, 0, 0.05); k.pot(1.15, 0.05, 0, 0.9, C.red); } else for (const x of [-0.8, 0, 0.8]) { k.box(x, 0.05, 0, 0.5, 0.42, 0.5, '#8f7355'); k.ball(x, 0.8, 0, 0.36, '#5f9f55', { detail: 1 }); } })
 ];
 /* A tenement of the 1890s: coloured stucco, tall windows with cornices, balconies, shops, red tiles with dormers. One in six is a slab of the
@@ -414,22 +423,22 @@ function berlinHouse(k, at, w, d, h, s) {
   }
   const rh = Math.min(1.75, d * 0.28), hip = Math.min(0.34, rh * 0.8 / w), roof = pitched(k, at, w, d, h + 0.02, rh, { color: s.roof[0], edge: '#5f4038', ridge: shadeHex(s.roof[0], 0.86), over: 0.26, ends: [s.start ? 0.24 : 0, s.end ? 0.24 : 0], hip: [s.start ? hip : 0, s.end ? hip : 0], wall });
   for (const n of ['front', 'back']) { if (!s[n]) continue; const W = F[n], m = Math.max(1, Math.round(W.len / 2.3)); for (let i = 0; i < m; i++) dormer(k, W, (i + 0.5) / m * W.len, h + 0.32, 0.6, 0.62, -0.32, -1.25, { wall: worn ? '#a59b89' : trim, roof: shadeHex(s.roof[0], 0.9) }); }
-  const u = R() < 0.5 ? 0.2 : 0.8, [x, z] = at(u, 0.6); smoke(k, x, roof.top(u, 0.6) - 0.2, z, 0.42, 0.95, BLN.brick, '#8f8b84', F.front.ry);
+  const u = R() < 0.5 ? 0.2 : 0.8, [x, z] = at(u, 0.6); smoke(k, x, roof.top(u, 0.6) - 0.2, z, 0.42, 0.95, '#8a5a49', '#8f8b84', F.front.ry);
 }
 const BERLIN_BLOCKS = {
-  walls: BERLIN_WALLS, base: ['#a39880', '#948a79', '#ada28a', '#857d70'], roofs: [['#8e5344', '#7d483b'], ['#9a6350', '#875444'], ['#74493f', '#653f37'], ['#66676c', '#57585e'], ['#5b524d', '#4d4541']], shutters: ['#e4d8c0'], trim: '#d9d1be', cloth: ['#a83a34', '#3f6272', '#4a6650', '#b08a3a', '#6f6a66'], mansard: true, floors: [3, 3, 4], court: '#a39c8f', flat: 0.1,
+  walls: BERLIN_WALLS, base: ['#a39880', '#948a79', '#ada28a', '#857d70'], roofs: [['#8e5344', '#7d483b'], ['#9a6350', '#875444'], ['#74493f', '#653f37'], ['#66676c', '#57585e'], ['#706761', '#5f5751']], shutters: ['#e4d8c0'], trim: '#d9d1be', cloth: ['#a83a34', '#3f6272', '#4a6650', '#b08a3a', '#6f6a66'], mansard: true, floors: [3, 3, 4], court: '#a39c8f', flat: 0.1,
   build: (...a) => berlinHouse(...a),
   /* a square: the green pump of the street corners, a bear, limes */
   square(k, n) {
     k.box(0, 0.02, 0, 8, 0.1, 7.5, '#a39c8f'); k.box(0, 0.1, 0, 6.6, 0.04, 6.1, '#b5ac9b'); k.cyl(0, 0.12, 0, 1.3, 1.4, 0.28, 10, BLN.greyL); berlinBear(k, 0, 0.4, 0, 1, 0, BLN_PAINT[n % 8], n % 2 ? '#fff6e4' : BLN_PAINT[(n + 3) % 8]);
-    for (const [x, z] of [[-3, -2.7], [3, -2.7], [-3, 2.7], [3, 2.7]]) k.tree(x, z, 0.85, 0.1); for (const e of [-1, 1]) k.bench(e * 2.9, 0, -e * Math.PI / 2, 0.12);
+    for (const [x, z] of [[-3, -2.7], [3, -2.7], [-3, 2.7], [3, 2.7]]) berlinTree(k, x, z, 0.85, 0.1); for (const e of [-1, 1]) k.bench(e * 2.9, 0, -e * Math.PI / 2, 0.12);
     k.at(1.7, 0.12, 2.6, 0, () => { k.cyl(0, 0, 0, 0.14, 0.18, 1.3, 7, '#2f6a50'); k.cyl(0, 1.3, 0, 0.05, 0.2, 0.3, 7, '#2f6a50'); k.beam([0, 1.1, 0], [0.5, 0.6, 0], 0.06, '#2f6a50'); k.box(0, 0.75, 0.24, 0.08, 0.08, 0.36, '#2f6a50'); });
   },
   /* courtyards: a sandpit, a chestnut, bicycles or raised beds */
   yard(k, t, R) {
     k.cyl(0, 0.02, 0, 1.9, 2, 0.07, 9, '#a39c8f');
     if (t === 0) { k.box(0, 0.05, 0, 2, 0.24, 1.7, BLN.wood); k.box(0, 0.1, 0, 1.76, 0.24, 1.46, '#efd9a2'); k.cyl(0.4, 0.34, 0.2, 0.05, 0.22, 0.26, 7, '#e6c988'); k.box(-0.4, 0.34, -0.2, 0.22, 0.18, 0.22, BLN_PAINT[Math.floor(R() * 8)]); }
-    else if (t === 1) { k.tree(0, 0, 0.95); k.bench(1.1, 0.9, 0.6, 0.08); }
+    else if (t === 1) { berlinTree(k, 0, 0, 0.95); k.bench(1.1, 0.9, 0.6, 0.08); }
     else if (t === 2) { for (const x of [-0.7, 0.7]) { k.box(x, 0.08, 0, 1, 0.42, 1.8, '#a8794c'); k.box(x, 0.44, 0, 0.84, 0.08, 1.64, '#7a5a3e'); for (let i = 0; i < 4; i++) k.ball(x, 0.6, -0.6 + i * 0.4, 0.2, i % 2 ? '#7fb54a' : flowerOf(R), { detail: 0 }); } }
     else { for (let i = 0; i < 3; i++) { const x = -0.8 + i * 0.8; k.box(x, 0.08, -0.4, 0.62, 0.95, 0.56, ['#5a6068', '#d9a82e', '#3f7fb0'][i]); k.box(x, 1.03, -0.38, 0.68, 0.08, 0.62, BLN.iron); } k.bush(0.9, 0.9, 0.7, 0.05); }
   }
@@ -444,7 +453,7 @@ const BERLIN_CAR_PARK = {
     k.box(X, h + 0.1, z1 + 0.52, Rr - L + 0.6, 0.3, 0.08, BLN.yellow); for (const x of [L - 0.14, Rr + 0.14]) k.pane(PANE.rail, [x, 0.86, 0.5], [0, 0, 3], [0, 0.24, 0], BLN.greyL);
   },
   house(k, s, w, d, h, tall) {
-    const F = sidesOf(k, boxPlan(w, d)), wall = '#f0cf8c', trim = '#fbf5e6';
+    const F = sidesOf(k, boxPlan(w, d)), wall = '#c4ad7c', trim = '#d9d1be';
     for (const n in F) {
       const V = F[n], l = V.len, front = n === 'front'; V.pane(PANE.stone, l / 2, 0, tall ? 2.3 : h, l, 0, '#c9b892'); if (tall) { V.wall(l / 2, 2.3, h, l, 0, wall); V.ledge(l / 2, 2.25, l + 0.02, 0.13, 0.13, trim); } V.ledge(l / 2, h - 0.18, l + 0.3, 0.18, 0.2, trim);
       for (const t of [l * 0.17, l * 0.83]) { if (front && l < 3.2) continue; V.window(t, 0.6, 1.75, front ? 0.55 : 0.68, trim); if (s >= 3) V.flowers(t, 0.6, 0.55, 0.05, C.red, '#3f4252'); }
@@ -455,7 +464,7 @@ const BERLIN_CAR_PARK = {
   },
   first(k, x, z) { k.poplar(x, z, 0.55, 0.1); },
   garden(k, s) {
-    k.bench(0.2, -1.2, Math.PI / 2, 0.1); for (const x of [0.6, 3.6]) k.tree(x, -3.2, 0.62, 0.1); parkBed(k, 2.1, -3, BLN.grey, BLN.greyL, C.red); potted(k, 7.3, 0.1, -0.6, 1.6, C.leaf, this.pot); if (s >= 4) { k.poplar(7.2, -3.4, 0.65, 0.1); potted(k, 7.3, 0.1, 0.6, 1.4, BLN.yellow, this.pot); }
+    k.bench(0.2, -1.2, Math.PI / 2, 0.1); for (const x of [0.6, 3.6]) berlinTree(k, x, -3.2, 0.62, 0.1); parkBed(k, 2.1, -3, BLN.grey, BLN.greyL, C.red); potted(k, 7.3, 0.1, -0.6, 1.6, C.leaf, this.pot); if (s >= 4) { k.poplar(7.2, -3.4, 0.65, 0.1); potted(k, 7.3, 0.1, 0.6, 1.4, BLN.yellow, this.pot); }
   },
   /* the green iron pump of the street corners over a stone trough */
   water(k) { const g = '#2f6a50'; k.cyl(0, 0, 0, 0.62, 0.68, 0.16, 8, BLN.greyD); k.box(0, 0.16, 0.34, 0.8, 0.32, 0.5, BLN.greyL); k.lit(0.1, () => k.box(0, 0.46, 0.34, 0.64, 0.05, 0.36, C.water)); k.cyl(0, 0.16, -0.12, 0.16, 0.2, 1.3, 8, g); k.cyl(0, 1.46, -0.12, 0.22, 0.22, 0.1, 8, g); k.cyl(0, 1.56, -0.12, 0.03, 0.2, 0.36, 8, g); k.box(0, 0.98, 0.14, 0.1, 0.1, 0.42, g); k.beam([0.12, 1.3, -0.12], [0.56, 0.74, -0.12], 0.07, g); }
@@ -480,10 +489,10 @@ const BERLIN_THEME = {
     for (let i = 0; i < 4; i++) { const r = 0.52 - i * 0.045; k.cyl(0, 2.62 + i * 1.15, 0, r - 0.04, r, 1.15, 12, BLN.sand); k.cyl(0, 2.62 + i * 1.15 + 0.98, 0, r + 0.03, r + 0.03, 0.17, 12, C.gold); } k.cyl(0, 7.22, 0, 0.66, 0.42, 0.26, 12, BLN.sandL); k.box(0, 7.48, 0, 0.7, 0.3, 0.7, BLN.sandL); k.statue(0, 7.78, 0, 1.05, C.gold, { base: false, wings: C.gold, pose: 'raise' });
   },
   pavilion(k) { ringDo(8, 1.2, 1.2, (x, z) => k.cyl(x, 0.45, z, 0.06, 0.08, 1.9, 6, '#f6f1e6')); k.cyl(0, 2.3, 0, 1.45, 1.45, 0.16, 8, '#f6f1e6'); k.cyl(0, 2.45, 0, 0.25, 1.65, 0.9, 8, BLN.copper); k.ball(0, 3.4, 0, 0.16, C.gold, { detail: 0 }); },
-  parkTree: (k, x, z, i, s) => i % 4 === 1 ? k.poplar(x, z, s) : i % 4 === 3 ? k.bush(x, z, s * 1.2, 0.02) : k.tree(x, z, s * 1.15),
+  parkTree: (k, x, z, i, s) => i % 4 === 1 ? k.poplar(x, z, s) : i % 4 === 3 ? k.bush(x, z, s * 1.2, 0.02) : berlinTree(k, x, z, s * 1.15),
   /* a lime tree for the avenue that is named after them */
   alley(k) { k.plane(0, 0, 1, 0, ['#7dbb4a', '#5f9f3f']); },
-  tree(k, x, z, q, s) { if (q < 0.4) k.tree(x, z, s * 1.1); else if (q < 0.55) k.poplar(x, z, s); else if (q < 0.75) k.fir(x, z, s, 0.02); else k.bush(x, z, s * 1.2, 0.02, q > 0.93 ? '#e8c94a' : null); },
+  tree(k, x, z, q, s) { if (q < 0.4) berlinTree(k, x, z, s * 1.1); else if (q < 0.55) k.poplar(x, z, s); else if (q < 0.75) k.fir(x, z, s, 0.02); else k.bush(x, z, s * 1.2, 0.02, q > 0.93 ? '#e8c94a' : null); },
   /* the flat white boats that go round the museums */
   boat(q, i) { const c = i ? BLN.red : '#2f6f8a'; q.box(0, 0, 0, 2.3, 0.62, 6, C.white, { taper: 1.08 }); q.cyl(0, 0, 3.2, 1.25, 1.1, 0.62, 4, C.white); q.box(0, 0.62, 0, 2.46, 0.12, 6.4, c); q.lit(0.2, () => q.box(0, 0.74, 1, 1.9, 0.7, 2.4, '#a9d8ea', { taper: 0.94 })); q.box(0, 1.44, 1, 2, 0.1, 2.6, C.white); for (let j = 0; j < 8; j++) { const x = j % 2 ? 0.55 : -0.55, z = -2.5 + Math.floor(j / 2) * 0.66; q.box(x, 0.74, z, 0.34, 0.45, 0.24, [C.blue, C.pink, C.gold, C.leaf][j % 4]); q.ball(x, 1.36, z, 0.19, ['#f3c39b', '#d9a27a', '#8f5f42'][j % 3]); } berlinFlag(q, 0, 0.7, -3.05, 1.8, 0.9); },
   land: {
@@ -491,7 +500,7 @@ const BERLIN_THEME = {
     ground: ['#8fc452', '#a0d160', '#82b84a', '#b4d66c', '#cfd476'], high: ['#7aa654', '#88b060', '#98ba6c'],
     lakes: [[-112, 34, 14], [104, -70, 11], [-44, -118, 12]],
     fields: [['#ecca62', '#dcb247', 'wheat'], ['#f4d95e', '#8fbf4a', 'low'], ['#a9d35f', '#7fb54a', 'low'], ['#c9b26a', '#a8b050', 'wheat'], ['#8fc650', '#6da63e', 'rows']], fieldCount: 30,
-    trees: [[5, (k) => k.fir(0, 0, 1.35, 0)], [3, (k) => k.tree(0, 0, 1.4, 0)], [1, (k) => k.poplar(0, 0, 1.25, 0)], [1, (k) => k.bush(0, 0, 1.6, 0)]], treeCount: 760, avenue: 0,
+    trees: [[5, (k) => k.fir(0, 0, 1.35, 0)], [3, (k) => berlinTree(k, 0, 0, 1.4, 0)], [1, (k) => k.poplar(0, 0, 1.25, 0)], [1, (k) => k.bush(0, 0, 1.6, 0)]], treeCount: 760, avenue: 0,
     farm(k, R, i) { const w = 3.8 + R() * 1.6, c = i % 3 ? BLN.brick : '#efe0be'; k.box(0, -0.6, 0, w, 2.5, 3.2, c); k.gable(0, 1.9, 0, w + 0.4, 1.7, 3.7, i % 2 ? '#b85a3e' : '#8f5140', { ry: 0 }); for (const x of [-w / 4, w / 4]) k.lit(dusk(), () => k.box(x, 0.7, 1.62, 0.55, 0.7, 0.08, BLN.pane)); k.box(0, 0, 1.63, 0.7, 1.3, 0.1, '#2f5a48'); k.box(w * 0.5 + 1.6, -0.6, -0.4, 2.8, 2, 2.6, BLN.wood); k.gable(w * 0.5 + 1.6, 1.4, -0.4, 3.1, 1.2, 2.9, '#8f5140'); },
     extras(L) {
       const k = L.k;
