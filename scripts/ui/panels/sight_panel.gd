@@ -98,19 +98,21 @@ func _faint(t: TextureRect) -> TextureRect:
 ## Money, visitors and opening hours in one box.
 func _numbers(fountain: bool) -> Control:
 	w.tour = label("", 17, INK, HEAD)
-	var stats := row(6, [])
-	for q in [[Game.t("Per coin" if fountain else "Per tourist"), cash(w, "per", 17)], [Game.t("Tourists/min" if fountain else "Tour time"), w.tour], [Game.t("Per second"), cash(w, "ps", 17)]]:
-		stats.add_child(wide(column(-3, [label(q[0], 12, SOFT), q[1]])))
-	# measured, not worked out: how long people really stay, and how many really get in
+	var stats := GridContainer.new()
+	stats.columns = 3
+	stats.add_theme_constant_override("h_separation", 6)
+	stats.add_theme_constant_override("v_separation", 4)
+	# the second row is measured, not worked out: how long people really stay, and how many really get in
 	w.visit = label("", 17, INK, HEAD)
-	var real := row(6, [wide(column(-3, [label(Game.t("Average visit"), 12, SOFT), w.visit]))])
+	var cells := [[Game.t("Per coin" if fountain else "Per tourist"), cash(w, "per", 17)], [Game.t("Tourists/min" if fountain else "Tour time"), w.tour], [Game.t("Per second"), cash(w, "ps", 17)], [Game.t("Average visit"), w.visit]]
 	if not fountain:      # a fountain has its visitors per minute in the row above
 		w.let_in = label("", 17, INK, HEAD)
-		real.add_child(wide(column(-3, [label(Game.t("Let in/min" if Economy.has_queue(ui.land) else "Tourists/min"), 12, SOFT), w.let_in])))
+		cells.append([Game.t("Let in/min" if Economy.has_queue(ui.land) else "Tourists/min"), w.let_in])
+	for q in cells: stats.add_child(wide(column(-3, [label(q[0], 12, SOFT), q[1]])))
 	w.crowd_l = line(label("", 13))
 	w.oh_icon = icon("sun", 18)
 	w.oh = label("", 13, SOFT)
-	return panel(SAND, 14, 11, 6, [column(4, [stats, real, row(5, [dark(icon("person", 18)), w.crowd_l, w.oh_icon, w.oh])])])
+	return panel(SAND, 14, 11, 6, [column(4, [stats, row(5, [dark(icon("person", 18)), w.crowd_l, w.oh_icon, w.oh])])])
 
 ## The waiting line without words: seconds for a ticket and room for how many, each as it is and, in green, after the next step.
 func _line() -> Control:
