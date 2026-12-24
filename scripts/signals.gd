@@ -174,6 +174,7 @@ class Box:
 	var shift := 0.0         # when the cycle starts here
 	var inner := []          # two junctions: [junction, phase, the bit of street that leads there from the other one]
 	var late := 0.0          # seconds that red for all has waited for somebody in between
+	var hold := -99.0        # when people beside the cars got red early, in seconds of this green (see _decide)
 	func has(i: int, node: String, phase: int) -> bool: return [node, phase] in stages[i]
 	## What gets green with this stage that does not have it now?
 	func news(i: int) -> Array: return stages[i].filter(func(e): return not e in stages[at])
@@ -198,7 +199,12 @@ func _decide(q: Box, dt: float) -> void:
 		return
 	if q.t < LEAST: return
 	# who has waited for a whole red light and still has to let people or oncoming cars pass gets off with this green, not the next one
-	if q.t < LEAST + EXTRA and _any(q, q.at, traffic.overdue.bind(CYCLE * 0.6)): return
+	var overdue := _any(q, q.at, traffic.overdue.bind(CYCLE * 0.6))
+	# people who cross the street they turn into have had their green as well: theirs ends a little before that of the cars, as in a
+	# real city, or a dense stream of people never lets one car go. If the green lasts, people get theirs once more after that
+	if overdue and q.t - q.hold > EXTRA + LEAST: q.hold = q.t
+	elif not overdue and q.t - q.hold > 1.5: q.hold = minf(q.hold, q.t - EXTRA)      # the car is off: no red for everybody
+	if q.t < LEAST + EXTRA and overdue: return
 	# who asks for another stage? A car is seen a moment before it gets to the line, so that it need not stop if nobody else comes.
 	var next := -1
 	var button := q.stages[q.at].filter(func(e): return traffic.people_wait(e[0], e[1]))      # what people wait for to turn red
@@ -238,6 +244,7 @@ func _change(q: Box, to: int) -> void:
 	q.step = 1
 	q.t = 0.0
 	q.late = 0.0
+	q.hold = -99.0
 
 func watch(t: Traffic) -> void:
 	traffic = t
@@ -375,7 +382,7 @@ func cars_first(crossing: int) -> bool:
 	var a: Array = arm_of[crossing]
 	var q: Box = spots[a[0]].box
 	# cars red, people green: all the time, until the cars are about to get green again
-	return q.has(q.at, a[0], a[1]) or q.step < 2 and q.has(q.next, a[0], a[1])
+	return q.has(q.at, a[0], a[1]) or q.step < 2 and q.has(q.next, a[0], a[1]) or q.step == 2 and q.t - q.hold < EXTRA
 
 func update(dt: float) -> void:
 	clock += dt
