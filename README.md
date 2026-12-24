@@ -1,4 +1,4 @@
-# Idle World
+# Tourist Tycoon
 
 Ein Low-Poly-Idle-Spiel in Godot: Restauriere die berühmten Sehenswürdigkeiten von Rom, Paris, Kairo, Kyoto und Bad Gastein.
 

@@ -6,6 +6,7 @@ signal play
 var ui: GameUI
 var box: VBoxContainer
 var top: VBoxContainer
+var logo: BoxContainer
 var gone := false
 
 func _ready() -> void:
@@ -31,9 +32,7 @@ func _middle(l: Label) -> Label:
 
 func _build() -> void:
 	for n in [top, box]: if n: n.queue_free()
-	var logo := _middle(UiKit.label("Idle World", 72 if size.x > 420 else 60, Color.WHITE, UiKit.HEAD))
-	logo.add_theme_color_override("font_outline_color", UiKit.RED2)
-	logo.add_theme_constant_override("outline_size", 18)
+	logo = Loading.make_logo()
 	var under := _middle(UiKit.paragraph(Game.t("Restore the famous sights of the world"), 18, Color("#fff3d6")))
 	under.add_theme_color_override("font_outline_color", Color(UiKit.INK, 0.6))
 	under.add_theme_constant_override("outline_size", 6)
@@ -61,8 +60,9 @@ func _layout() -> void:
 	var a := ui.safe_area()
 	var low := maxf(0, size.y - a.end.y)
 	var w := minf(size.x - 48, 320)
+	Loading.fit_logo(logo, size)
 	top.size = Vector2(size.x - 40, 0)
-	top.position = Vector2(20, maxf(a.position.y + 12, size.y * 0.12))
+	top.position = Vector2(20, maxf(a.position.y + 12, size.y * (0.07 if size.y >= size.x else 0.03)))
 	box.size = Vector2(w, 0)
 	box.position = Vector2((size.x - w) / 2, size.y - low - maxf(16, size.y * 0.07) - box.get_combined_minimum_size().y)
 
