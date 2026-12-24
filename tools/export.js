@@ -225,7 +225,7 @@ async function exportShared() {
   await mesh('globe', [[B.children[0].geometry, null]]); await mesh('globe_hills', [[B.children[1].geometry, null]]); await mesh('globe_plane', [[Globe.plane.geometry, null]]);
   for (let i = 0; i < 3; i++) await mesh('globe_puff' + i, [[Globe.puffs[i].geometry, null]]);
   /* ---- icons ---- */
-  for (const k in ICONS) { const box = k === 'cash' ? 'width="192" height="160" viewBox="0 4 48 40"' : 'width="162" height="162" viewBox="-3 -3 54 54"', strip = (s) => s.replace(/^<svg[^>]*>/, `<svg xmlns="http://www.w3.org/2000/svg" ${box}>`); await send(`icons/${k}.svg`, strip(icon(k, 1))); await send(`icons/${k}_s.svg`, strip(icon(k))); }
+  for (const k in ICONS) { const box = k.startsWith('cash') ? 'width="192" height="160" viewBox="0 4 48 40"' : 'width="162" height="162" viewBox="-3 -3 54 54"', strip = (s) => s.replace(/^<svg[^>]*>/, `<svg xmlns="http://www.w3.org/2000/svg" ${box}>`); await send(`icons/${k}.svg`, strip(icon(k, 1))); if (!k.startsWith('cash_')) await send(`icons/${k}_s.svg`, strip(icon(k))); }
   /* ---- the rules ---- */
   const hex = X.hex, D = {
     cities: CITIES.map((c) => c.id), cars, look: { SKIN, HAIR, SHIRT, PANTS }, globe: { R: Globe.R, puffs: Globe.puffs.map((m) => m.userData) },

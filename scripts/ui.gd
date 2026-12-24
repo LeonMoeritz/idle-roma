@@ -522,7 +522,7 @@ func _refresh_tag(id: String) -> void:
 	t.state = state
 	for i in 5: t.stars[i].modulate = Color.WHITE if i < st else Color(1, 1, 1, 0.22)
 	state = state.left(-1)
-	t.who.texture = load("res://icons/%s.svg" % {"can": "lock", "locked": "lock", "open": "person", "closed": "moon", "coins": "cash"}[state])
+	t.who.texture = load(UiKit.icon_file({"can": "lock", "locked": "lock", "open": "person", "closed": "moon", "coins": "cash"}[state]))
 	t.n.add_theme_color_override("font_color", Color("#6b2f05") if state == "can" else Color.WHITE)
 	t.node.add_theme_stylebox_override("panel", UiKit.style(UiKit.GOLD if state == "can" else Color("#2b2a52e6") if state == "closed" else UiKit.NIGHT, 17, 8, 4))
 
@@ -592,7 +592,7 @@ func float_text(at: Vector3, t: String, kind := "") -> void:
 	f.at = at
 	f.t = 0.0
 	f.label.text = t
-	if f.has("pic"): f.pic.texture = load("res://icons/%s.svg" % (kind if kind in ["gem", "heart"] else "cash"))
+	if f.has("pic"): f.pic.texture = load(UiKit.icon_file(kind if kind in ["gem", "heart"] else "cash"))
 
 ## A sight was tapped: its panel opens. Once a fountain's panel is open, another tap scoops the coins out of the water.
 func tap_site(id: String) -> void:
