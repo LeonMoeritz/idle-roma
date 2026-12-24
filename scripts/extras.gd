@@ -9,7 +9,8 @@ var balloons: Array[MeshInstance3D] = []
 var chariots: Array[MeshInstance3D] = []
 var fighters: Array[MeshInstance3D] = []
 var spins := {}                  # attraction -> [[node, speed], ...]
-var moves := {}                  # attraction -> what travels along a line: skiers, chairs, falling water, steam
+var moves := {}                  # attraction -> what travels along a line: skiers, chairs, falling water, steam, lifts
+var beacons := {}                # attraction -> its searchlights and what glitters on it at night
 
 func _part(model: String, parent: Node3D, cast := true) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
@@ -70,7 +71,7 @@ func set_spin(id: String, node: Node3D, st: Dictionary, look: int) -> void:
 		var m := MultiMeshInstance3D.new()
 		m.multimesh = mm
 		m.material_override = mat
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if mv.mode in ["ski", "chair"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if mv.mode in ["ski", "chair", "lift"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		Sunlight.moves(m)
 		node.add_child(m)
 		var pts: Array[Vector3] = []
@@ -78,13 +79,88 @@ func set_spin(id: String, node: Node3D, st: Dictionary, look: int) -> void:
 		for p in mv.pts:
 			pts.append(Vector3(p[0], p[1], p[2]))
 			if pts.size() > 1: cum.append(cum[-1] + pts[-1].distance_to(pts[-2]))
-		moves[id].append({"node": m, "mm": mm, "mode": mv.mode, "sec": float(mv.sec), "off": float(mv.off), "pts": pts, "cum": cum})
+		moves[id].append({"node": m, "mm": mm, "mode": mv.mode, "sec": float(mv.sec), "off": float(mv.off), "pts": pts, "cum": cum,
+			"cars": mv.get("cars", []).map(func(d): return Lifts.Car.new(d))})
+	_light_up(id, node, st)
 
 ## Nobody and nothing moves there while it is closed.
 func rest(id: String, on: bool) -> void:
 	for q in moves.get(id, []): q.node.visible = not on
 
+const REACH := 135.0         # metres of a searchlight
+const ROUND := 14.0          # seconds it takes to turn once
+const FALLS := 0.21          # and how steeply it looks down, so that it sweeps over the roofs far away
+
+func _light_up(id: String, node: Node3D, st: Dictionary) -> void:
+	if beacons.has(id): for n: Node in beacons[id].values(): n.queue_free()
+	beacons.erase(id)
+	if not st.has("beacon"): return
+	var b := {}
+	var add := func(mesh: Mesh, shader: Shader) -> MeshInstance3D:
+		var m := MeshInstance3D.new()
+		m.mesh = mesh
+		m.material_override = ShaderMaterial.new()
+		m.material_override.shader = shader
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return m
+	b.turn = add.call(_beams(), preload("res://shaders/searchlight.gdshader"))
+	b.turn.position = Vector3(st.beacon[0], st.beacon[1], st.beacon[2])
+	node.add_child(b.turn)
+	if st.has("sparks"):
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.use_colors = true
+		mm.mesh = QuadMesh.new()
+		mm.instance_count = st.sparks.size()
+		for i in mm.instance_count:
+			var p: Array = st.sparks[i]
+			mm.set_instance_transform(i, Transform3D(Basis(), Vector3(p[0], p[1], p[2])))
+			mm.set_instance_custom_data(i, Color(fposmod(i * 0.61803, 1.0), 0, 0, 0))
+			mm.set_instance_color(i, Color.WHITE)
+		var m := MultiMeshInstance3D.new()
+		m.multimesh = mm
+		m.material_override = ShaderMaterial.new()
+		m.material_override.shader = preload("res://shaders/sparkle.gdshader")
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(m)
+		b.sparks = m
+	beacons[id] = b
+
+## Two cones of light, one opposite the other.
+func _beams() -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var around := 20
+	var along := [0.0, 0.03, 0.12, 0.3, 0.6, 1.0]
+	for side: float in [0.0, PI]:
+		var way := Basis(Vector3.UP, side) * Basis(Vector3.RIGHT, FALLS)
+		for i in around:
+			for j in along.size() - 1:
+				for q: Array in [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]]:
+					var a: float = TAU * q[0] / around
+					var v: float = along[q[1]]
+					var out := Vector3(cos(a), sin(a), 0)
+					st.set_normal(way * out)
+					st.set_uv(Vector2(float(q[0]) / around, v))
+					st.add_vertex(way * (out * lerpf(0.25, 8.0, v) + Vector3.BACK * v * REACH))
+	return st.commit()
+
+func _shine(t: float) -> void:
+	var night: float = get_parent().night.night
+	for id in beacons:
+		var b: Dictionary = beacons[id]
+		b.turn.visible = night > 0.02
+		b.turn.rotation.y = fposmod(t / ROUND, 1.0) * TAU
+		if not b.has("sparks"): continue
+		var part := fposmod(Game.hour(), 1.0)       # of the hour
+		var much := smoothstep(0.5, 0.9, night) * smoothstep(0.0, 0.02, part) * (1 - smoothstep(0.26, 0.32, part))
+		b.sparks.visible = much > 0
+		b.sparks.material_override.set_shader_parameter("much", much)
+
 func _travel(q: Dictionary, t: float) -> void:
+	for i in q.cars.size(): q.mm.set_instance_transform(i, Transform3D(Basis(), q.cars[i].at(t)))
+	if q.cars: return
 	var pts: Array[Vector3] = q.pts
 	var cum: Array[float] = q.cum
 	for i in q.mm.instance_count:
@@ -114,6 +190,7 @@ func update(t: float, dt: float, dist: float, eye: Vector3, look_of: Callable) -
 		for q in spins[id]: q[0].rotation.z += dt * q[1]
 	for id in moves:
 		for q in moves[id]: _travel(q, t)
+	_shine(t)
 	var E: Dictionary = Game.data.extras
 	if groups.boats.visible:   # each boat shuttles on its own stretch, since the bridges are too low to pass under
 		var R: Dictionary = E.river

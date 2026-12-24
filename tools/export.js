@@ -74,6 +74,9 @@ async function lightSight(P, l, q, st) {
   for (const e of list) pour(sum, e[0], e[2], e[4], e[3]); Object.assign(st, { patch: await cut(sum, `lamps_${l.id}_${q}`), halos: list.map(halo) });
 }
 
+/* The cabins of a lift, see eiffelLifts() in js/paris.js */
+const liftCars = (v, round) => v.cars ? { cars: v.cars.map((c) => ({ ...c, off: X.r3(c.off), pts: round(c.pts), ...(c.ways ? { ways: c.ways.map((e) => e.map(round)) } : {}) })) } : {};
+
 /* One attraction at one look: its mesh, with the border unless it is open to all, and what the game has to know about it. */
 async function exportLook(P, l, q) {
   const { r3, mesh } = X, M = (n) => `${P}/${n}`, round = (a) => a.map((p) => p.map(r3));
@@ -82,8 +85,8 @@ async function exportLook(P, l, q) {
   const st = { h: m.out.h, jets: m.out.jets.map(w), flames: m.out.flames.map(w), spin: [], glows: [...m.glows, ...(b ? b.glows : [])].map(w) };
   for (let i = 0; i < m.out.spin.length; i++) { const sp = m.out.spin[i], k = new Kit(3); sp.fn(k); await mesh(M(`${l.id}_${q}_spin${i}`), [[k.geometry(), null]]); st.spin.push({ x: sp.x, y: sp.y, z: sp.z, ry: sp.ry, speed: sp.speed }); }
   if (m.out.move.length) st.move = [];
-  for (let i = 0; i < m.out.move.length; i++) { const v = m.out.move[i], k = new Kit(3); v.fn(k); await mesh(M(`${l.id}_${q}_move${i}`), [[k.geometry(), null]]); st.move.push({ mode: v.mode, n: v.n, sec: v.sec, off: v.off || 0, pts: round(v.pts) }); }
-  if (m.out.chariots) st.chariots = m.out.chariots; if (m.out.fighters) st.fighters = true;
+  for (let i = 0; i < m.out.move.length; i++) { const v = m.out.move[i], k = new Kit(3); v.fn(k); await mesh(M(`${l.id}_${q}_move${i}`), [[k.geometry(), null]]); st.move.push({ mode: v.mode, n: v.n, sec: v.sec, off: v.off || 0, pts: round(v.pts), ...liftCars(v, round) }); }
+  if (m.out.chariots) st.chariots = m.out.chariots; if (m.out.fighters) st.fighters = true; if (m.out.beacon) st.beacon = m.out.beacon; if (m.out.sparks) st.sparks = round(m.out.sparks);
   return st;
 }
 
@@ -139,7 +142,7 @@ async function exportCity(to) {
   const hubs = [...(TRANSIT[P] || []), W.parking].filter(Boolean);
   if (hubs.length) {
     D.transit = []; for (const t of hubs) { const looks = [], flow = [], sprays = []; for (let s = -1; s <= 5; s++) { const out = t.back ? { move: [], jets: [] } : {}; const k = new Kit(92); k.at(t.x, 0, t.z, t.ry, () => t.build(k, s, out)); await mesh(M(`${t.id}_${s < 0 ? 'site' : s}`), [[k.geometry(), null]]); looks.push(k.glows); 
-      if (t.back) { const f = []; for (let i = 0; i < out.move.length; i++) { const v = out.move[i], q = new Kit(3); v.fn(q); await mesh(M(`${t.id}_${s + 1}_move${i}`), [[q.geometry(), null]]); f.push({ mode: v.mode, n: v.n, sec: v.sec, off: v.off || 0, pts: round(v.pts) }); } flow.push({ move: f }); sprays.push(out.jets.map((j) => { const [x, z] = toWorld(t, j[0], j[2]); return [x, j[1], z, ...j.slice(3)].map(r3); })); } } const [cx, cz] = toWorld(t, t.box[0], t.box[1]); D.transit.push({ id: t.id, name: t.name, kind: t.kind, x: t.x, z: t.z, ry: t.ry, cx, cz, w: t.box[2], d: t.box[3], tall: t.tall, node: t.node, text: t.text, costs: t.costs, looks, ...(t.line ? { line: t.line } : {}), ...(t.back ? { flow, sprays } : {}) }); }
+      if (t.back) { const f = []; for (let i = 0; i < out.move.length; i++) { const v = out.move[i], q = new Kit(3); v.fn(q); await mesh(M(`${t.id}_${s + 1}_move${i}`), [[q.geometry(), null]]); f.push({ mode: v.mode, n: v.n, sec: v.sec, off: v.off || 0, pts: round(v.pts), ...liftCars(v, round) }); } flow.push({ move: f }); sprays.push(out.jets.map((j) => { const [x, z] = toWorld(t, j[0], j[2]); return [x, j[1], z, ...j.slice(3)].map(r3); })); } } const [cx, cz] = toWorld(t, t.box[0], t.box[1]); D.transit.push({ id: t.id, name: t.name, kind: t.kind, x: t.x, z: t.z, ry: t.ry, cx, cz, w: t.box[2], d: t.box[3], tall: t.tall, node: t.node, text: t.text, costs: t.costs, looks, ...(t.line ? { line: t.line } : {}), ...(t.back ? { flow, sprays } : {}) }); }
     /* the car park: where its cars leave the lane and come back to it, and the ramp between the street and the dark */
     if (W.parking) { const q = W.parking, T = view.traffic, [a, b] = q.s > 0 ? [q.e.a, q.e.b] : [q.e.b, q.e.a], l = T.lane(a, b), at = (x) => T.nearest(l, ...q.at(x, PARK.d / 2 + 4 - ROAD.off)); Object.assign(D.transit.at(-1), { lane: { a, b }, in: r3(at(PARK.ramp + PARK.lane + PARK.run)), out: r3(at(PARK.ramp - PARK.lane - PARK.run)), ramp: PARK }); }
   }

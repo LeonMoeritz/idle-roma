@@ -91,6 +91,9 @@ func frame() -> void:
 				if main.people.list.any(func(q): return q.buy > 0): break
 		if shot.has("park"):   # until a car is on the ramp: park=up or park=down
 			simulation.run(4000, func(): return main.parking.guests.any(func(g): return g.state == shot.park and g.s > 5.5))
+		if shot.has("cabin"):   # cabin=1: until a guest is on the way up the Eiffel Tower; cabin=2: until two are
+			simulation.run(6000, func(): return main.people.list.filter(func(p): return p.ride and p.ride.seat >= 0 and p.ride.to > 0 and p.pos.y > 3 and p.pos.y < 6.5).size() >= int(shot.cabin))
+			print("lift: on the way up at ", main.people.list.filter(func(p): return p.ride and p.ride.seat >= 0).map(func(p): return p.pos))
 		if shot.has("crew"):   # with service, call and send: until the crew is at work, or with crew=out, crew=back ...: until it does that
 			var doing: String = "work" if shot.crew == "1" else shot.crew
 			simulation.run(6000, func(): return main.services.state == doing and (doing != "work" or main.services.t < 6))
@@ -166,6 +169,8 @@ func frame() -> void:
 			main.ui.world.open()
 			main.travel(shot.go)
 		for k in main.camera.now: main.camera.now[k] = main.camera.aim[k]
+	if shot.has("cabin"):     # so much time has passed that the city has moved the camera
+		for k in main.camera.now: if shot.has(k): main.camera.now[k] = float(shot[k]); main.camera.aim[k] = main.camera.now[k]
 	if shot.has("who"):
 		for k in ["x", "z"]: main.camera.aim[k] = shot.who.pos[k]
 		main.camera.aim.az = shot.who.ry + float(shot.get("turn", "0.4"))
