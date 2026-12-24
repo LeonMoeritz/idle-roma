@@ -41,6 +41,12 @@ func _init() -> void:
 			var x: float = t.at[i * 16 + 12]
 			var z: float = t.at[i * 16 + 14]
 			for w in [x - .3, z - .3, x + .3, z - .3, x, z + .3]: out.append(w)
+	for q in d.get("parked", []):
+		for i in q.at.size() / 16:
+			var mid := Vector2(q.at[i * 16 + 12], q.at[i * 16 + 14])
+			var ahead := Vector2(q.at[i * 16 + 8], q.at[i * 16 + 10]) * 1.45
+			var side := Vector2(q.at[i * 16], q.at[i * 16 + 2]) * 0.8
+			for c: Vector2 in [ahead + side, ahead - side, -ahead - side, ahead + side, -ahead - side, side - ahead]: out.append_array([mid.x + c.x, mid.y + c.y])
 	var f := FileAccess.open(OS.get_environment("OUT"), FileAccess.WRITE)
 	f.store_buffer(out.to_byte_array())
 	f.close()

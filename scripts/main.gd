@@ -358,6 +358,12 @@ func _build_town() -> void:
 			xforms.append(Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10])), Vector3(a[12], a[13], a[14])))
 		var made := _tiled(Game.res(q.name), xforms, [], mat if q.name.begins_with("around_low") else leafy, not q.name.begins_with("around_low"))   # grass and flowers throw no shadow
 		if q.has("when"): slope[q.when].append_array(made)
+	for q in Game.data.get("parked", []):      # cars that nobody drives (tools/parked.py)
+		var xforms := []
+		for i in q.at.size() / 16:
+			var a: Array = q.at.slice(i * 16, i * 16 + 16)
+			xforms.append(Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10])), Vector3(a[12], a[13], a[14])))
+		for n in _tiled(load("res://models/car_%s.res" % q.car), xforms, q.paint.map(func(c): return Color(Color(c).srgb_to_linear(), 0)), tinted, true): Plate.still(n)
 	await _built(0.48)
 	for i in Game.data.clouds.size(): clouds.append(mesh("cloud%d" % i, self, false))
 	birds.transform_format = MultiMesh.TRANSFORM_3D

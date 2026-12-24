@@ -115,9 +115,11 @@ def pave(v):
     return 0 <= x < W and 0 <= z < H and walk[z, x]
 
 # ---- where a crossing could be ----
+bays = os.path.join(ROOT, '..', 'tools', 'raw', city, 'bays.json'); bays = np.array([q[:2] for q in (json.load(open(bays)) if os.path.exists(bays) else [])] or [[1e6, 1e6]])      # none where cars park, nor so close that they hide who wants to cross
 def kerbs(c, t):
     """How far it is to the pavement on either side of the middle c of a street with direction t; None where no crossing fits."""
     n = np.array([-t[1], t[0]]); out = []
+    if np.hypot(*(bays - c).T).min() < 5.4: return None
     for side in (1, -1):
         far = []
         for o in (-1.2, -.8, -.4, 0, .4, .8, 1.2):

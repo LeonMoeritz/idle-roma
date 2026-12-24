@@ -22,7 +22,7 @@ if step 6 models; then cp tools/clean_models.gd models/_c.gd; made+=(_c); G buil
 if step 7 streets; then
   python3 tools/queues.py extra "$c"; for f in models/$c/*_desk.res models/$c/*_fast.res; do [ -f "$raw/$(basename "$f" .res).bin" ] || rm -f "$f"; done      # those of the last plan
   cp tools/clean_models.gd models/_c.gd; made+=(_c); G build_models _b -- lines
-  python3 tools/crossings.py "$c" "$T/crossings.png"; python3 tools/posts.py "$c"; python3 tools/alley.py "$c"; G routes _r -- "streets:$c"
+  python3 tools/crossings.py "$c" "$T/crossings.png"; python3 tools/posts.py "$c"; python3 tools/alley.py "$c"; python3 tools/parked.py "$c"; G routes _r -- "streets:$c"
 fi
 if step 8 life; then
   export SOLID="$T/solid.bin" ROOF="$T/roof.bin"; OUT="$SOLID" G solid _t -- "$c"; python3 tools/life.py "$c"; python3 tools/clear_life.py "$c"

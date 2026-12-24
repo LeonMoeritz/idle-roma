@@ -44,6 +44,9 @@ def main(city):
         if t['name'].startswith('around'): continue
         for i in range(0, len(t['at']), 16): (x, z), = at([(t['at'][i + 12], t['at'][i + 14])]); r = 0.9 / PX; d.ellipse([x - r, z - r, x + r, z + r], fill=255)
     feet = gaussian_filter(np.asarray(feet) / 255.0, 0.5 / PX); shade -= 0.16 * feet
+    cars = Image.new('L', (w, h)); d = ImageDraw.Draw(cars)      # below parked cars
+    for a in (q['at'][i:i + 16] for q in D.get('parked', []) for i in range(0, len(q['at']), 16)): d.polygon(at([(a[12] + a[8] * 1.35 * u + a[0] * 0.75 * v, a[14] + a[10] * 1.35 * u + a[2] * 0.75 * v) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]), fill=255)
+    cars = gaussian_filter(np.asarray(cars) / 255.0, 0.13 / PX); shade -= 0.42 * cars
     # ---- the carriageway: two tracks for the wheels, drops of oil between them; no patches and no hard edges ----
     lines = {o: Image.new('L', (w, h)) for o in ('wheel', 'oil')}
     for q in T['traffic']['paths']:

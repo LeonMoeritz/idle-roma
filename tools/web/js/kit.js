@@ -434,8 +434,26 @@ class Kit {
     }
   }
 
+  /* Rome: what slopes and has the colour of burnt clay is a roof of tiles, on temples, stations and sights as on the houses (roofOf() in houses.js). */
+  tiled() {
+    const P = this.pos, K = this.col, T = this.tags, at = (v) => { const q = Math.round(v * 50); return [Math.min(511, Math.abs(q)), q > 0 ? 1 : 0]; };
+    for (let p = 0; p < this.parts.length; p++) {
+      const from = this.parts[p], to = p + 1 < this.parts.length ? this.parts[p + 1] : P.length / 9, planes = [];
+      for (let t = from; t < to; t++) {
+        const i = t * 9, [r, g, b] = [K[i], K[i + 1], K[i + 2]].map((q) => Math.pow(q, 1 / 2.2)), hue = 60 * (g - b) / (r - b || 1); if (T[t * 3] || r < 0.55 || (r - b) / r < 0.52 || hue < 12 || hue > 24 || this.fx[t * 6] || this.fx[t * 6 + 1]) continue;
+        const u = [P[i + 3] - P[i], P[i + 4] - P[i + 1], P[i + 5] - P[i + 2]], v = [P[i + 6] - P[i], P[i + 7] - P[i + 1], P[i + 8] - P[i + 2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n); if (l < 0.4) continue;
+        const s = n[1] < 0 ? -1 / l : 1 / l, N = n.map((q) => q * s); if (N[1] < 0.45 || N[1] > 0.985) continue;
+        const d = N[0] * P[i] + N[1] * P[i + 1] + N[2] * P[i + 2]; let f = planes.find((q) => Math.abs(q.d - d) < 0.01 && q.N[0] * N[0] + q.N[1] * N[1] + q.N[2] * N[2] > 0.999); if (!f) planes.push(f = { d, N, t: [] }); f.t.push(t);
+      }
+      for (const { N, t } of planes) {
+        const h = Math.hypot(N[0], N[2]), R = [N[2] / h, 0, -N[0] / h], U = [-N[0] * N[1] / h, h, -N[2] * N[1] / h]; let lo = null, mid = 0, n = 0;
+        for (const q of t) for (let i = q * 9; i < q * 9 + 9; i += 3) { if (!lo || P[i + 1] < lo[1]) lo = [P[i], P[i + 1], P[i + 2]]; mid += R[0] * P[i] + R[2] * P[i + 2]; n++; } const x0 = mid / n, y0 = U[0] * lo[0] + U[1] * lo[1] + U[2] * lo[2];
+        for (const q of t) for (let c = 0; c < 3; c++) { const i = q * 9 + c * 3, [a, right] = at(R[0] * P[i] + R[2] * P[i + 2] - x0), [b, up] = at(U[0] * P[i] + U[1] * P[i + 1] + U[2] * P[i + 2] - y0); T[q * 3 + c] = 7 * 1048576 + a * 2048 + b * 4 + right * 2 + up; }
+      }
+    }
+  }
   geometry() {
-    this.settle(); const g = new THREE.BufferGeometry(); g.userData.homes = this.homes; g.userData.stands = this.stands;
+    this.settle(); if (typeof CITY !== 'undefined' && CITY && CITY.id === 'rome') this.tiled(); const g = new THREE.BufferGeometry(); g.userData.homes = this.homes; g.userData.stands = this.stands;
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     g.setAttribute('aFx', new THREE.Float32BufferAttribute(this.fx, 2)); g.setAttribute('aTag', new THREE.Float32BufferAttribute(this.tags, 1));

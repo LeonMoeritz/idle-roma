@@ -187,7 +187,7 @@ float made_of(vec3 s, int kind, float sways, vec3 wn) {
 		if (s.b > s.r && light > 0.87 && up > 0.2) k = SNOW;
 		else if (up > 0.97 && over_ground < -0.03) k = SAND;
 		else if (grey < 0.16 && light > 0.36 && light < 0.76 && up > 0.03 && up < 0.97 && (g_rise.w > 0.0 || over_ground < 1.5)) k = ROCK;
-		else if (s.r > s.b * 1.45 && light < 0.52 && s.g > s.r * 0.4 && s.g < s.r * g_ways.w) k = WOOD;      // what is painted red or is cloth shows no grain
+		else if (s.r > s.b * 1.45 && light < 0.52 && s.g > s.r * 0.585 && s.g < s.r * g_ways.w && (s.b < s.g * 0.69 || light < 0.34)) k = WOOD;      // what is painted red or is cloth shows no grain, nor do red plaster and burnt clay
 	}
 #endif
 	if (g_season.x > 0.5 && up > 0.35 && (over_ground > 0.35 || k == SAND || k == ROCK)) k = SNOW;
@@ -1223,10 +1223,11 @@ void fragment() {
 	if (CAMERA_VISIBLE_LAYERS == BELOW) {      // for scripts/blend.gd: the plain colours of the ground. Where the lawn creeps in between the stones it is lawn already
 		bool hem = pane.z > 21.5 && pane.z < 22.5;
 		bool kerb = made < 63.5 && !hem;
-		if (kerb && !(pane.z < 0.5 && wn.y > 0.9 && over_ground > 0.05 && over_ground < 0.45)) discard;
+		if (kerb && !(pane.z < 0.5 && wn.y > 0.7 && over_ground > 0.05 && over_ground < 0.45)) discard;
 		ALBEDO = kerb ? vec3(1.0, 0.0, 1.0) : exactly(hem && spot.x < 0.4 ? GREENS[clamp(int(-spot.y * 50.0 + 0.5), 0, 5)] : COLOR.rgb);
 	} else {
 #else
+	if (CAMERA_VISIBLE_LAYERS == BELOW) discard;      // cars, trees: not the ground
 	{
 #endif
 	float share = facing > 0.0 && mist < 1.0 ? sun_shadow(wn, -VERTEX.z) : 0.0;

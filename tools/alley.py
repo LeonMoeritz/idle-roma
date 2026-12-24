@@ -33,6 +33,7 @@ def main(city):
     for s in T['bus']['stops']: keep += [(*s['stand'], 3.0), (*s['door'], 3.0)]
     keep += [(*d[:2], 1.3) for d in D['doors']] + [(*c, 1.0) for v in D['starts'].values() for c in v]
     keep += [(q['x'], q['z'], math.hypot(q['w'], q['d']) / 2 + 0.5) for q in D['plots'] if 'w' in q]
+    bays = f'{ROOT}/tools/raw/{city}/bays.json'; keep += [(*q[:2], 1.55) for q in (json.load(open(bays)) if os.path.exists(bays) else [])]          # where cars park
     # crowns stay out of the houses
     from plots import homes, raster
     tall = [v[i][(v[i][:, :, 1].max(1) > 1.6) & (v[i][:, :, 1].min(1) < 4)] for _, i, v in homes(city)]; crown = np.fromfile(f'{ROOT}/tools/raw/{city}/alley.bin', np.float32)[1:].reshape(-1, 9); wide = np.hypot(crown[:, 0], crown[:, 2]).max() * 0.9

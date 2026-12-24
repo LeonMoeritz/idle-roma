@@ -17,8 +17,12 @@ func _init() -> void:
 		for i in t.at.size() / 16:
 			var a: Array = t.at.slice(i * 16, i * 16 + 16)
 			names.append([t.name, Transform3D(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10]), Vector3(a[12], a[13], a[14]))])
+	for q in d.get("parked", []):
+		for i in q.at.size() / 16:
+			var a: Array = q.at.slice(i * 16, i * 16 + 16)
+			names.append(["../car_" + q.car, Transform3D(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10]), Vector3(a[12], a[13], a[14]))])
 	for n in names.size():
-		var file := "res://models/%s/%s.res" % [city, names[n][0]]
+		var file := ("res://models/%s/%s.res" % [city, names[n][0]]).simplify_path()
 		if not ResourceLoader.exists(file): continue
 		var m = load(file)
 		if not m is Mesh: continue
