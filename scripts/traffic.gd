@@ -925,14 +925,16 @@ func _room_before(t: Way, k: Array) -> float:
 	return k[1] - rim - 0.05 - from
 
 ## Is anybody coming who could use a green light? Not who cannot go anyway because the street behind is full, or the place there
-## is somebody else's.
-func queue(node: String, phase: int, ahead := 1.1) -> bool:
+## is somebody else's. ending: green is about to be over. Who comes and will find the street behind full does not keep it green then, or they
+## would stop at a green light, and that would turn yellow a moment later: as in a real city it is yellow before they are there.
+func queue(node: String, phase: int, ahead := 1.1, ending := false) -> bool:
 	for w: Way in into.get(node, []):
 		if signals.spots[node].from.get(w.a, 0) != phase: continue
 		if smart:      # nor those behind them
 			var first: Car = null
 			for c in w.cars: if first == null or c.d > first.d: first = c
 			if first and first.why == ROOM and first.v < 0.3 and first.still > 2 and not _has_place(first): continue
+			if ending and first and _shut_out(first, node): continue
 			if first == null and w.back and w.length < BIT:
 				for c in w.back.cars: if w.back.length - c.d + minf(w.halt, w.length) - c.half <= 1.5 + c.v * ahead: return true
 		for c in w.cars:
@@ -948,6 +950,12 @@ func overdue(node: String, phase: int, secs: float) -> bool:
 		var c := _head(w)
 		if c and c.still > secs and minf(w.halt, w.length) - c.d - c.half < 1.5 and (c.why != ROOM or _has_place(c) or _soon_empty(c)): return true
 	return false
+
+## Will this car, which comes up to the junction, find no place behind it, and nobody there who is about to leave?
+func _shut_out(c: Car, node: String) -> bool:
+	var t := next(c)
+	if t == null or t.node != node or node in c.held or t.to.ring or t.to.length < c.half * 2 + 0.9: return false
+	return not _has_place(c) and not _soon_empty(c)
 
 ## Does the queue behind the junction, which leaves no room for this car, have green itself right now? (a bus needs more room than the
 ## cars from the other streets, which fill every gap before it: it never got off with a green of five seconds)
@@ -1173,7 +1181,7 @@ func may_enter(c: Car, t: Way) -> bool:
 		if shut.call(k[2].x, k[2].y): return _no(c, WAIT)
 		for o in t.to.cars: if o.d - o.half < k[1] + c.half * 2 + 0.9: return _no(c, ROOM, o)
 	# red is red (§ 37). Who had to let oncoming traffic pass while it was green clears the junction when the lights change.
-	if not signals.open(t.node, t.from.a) and not (t.left and c.why in [YIELD, CLASH] and signals.clearing(t.node, t.from.a) and (not smart or _to_line(c, t) - c.half < 1.5)):
+	if not signals.open(t.node, t.from.a) and not (smart and _makes_it(c, t.node, t.from.a, _to_line(c, t) - c.half - t.from.length + minf(t.from.halt, t.from.length))) and not (t.left and c.why in [YIELD, CLASH] and signals.clearing(t.node, t.from.a) and (not smart or _to_line(c, t) - c.half < 1.5)):
 		c.red = true
 		c.red_at = now
 		return _no(c, WAIT)
@@ -1345,6 +1353,12 @@ func _sees_room(c: Car, w: Way, h: Array) -> bool:
 	for z in w.zebras: if z[1] - rim < tail: from = z[1] + rim
 	return tail - from > c.half * 2 + 0.62
 
+## The light has turned yellow: does this car get over the line before it is red, so many metres away, just by driving on? Then it
+## does, as everybody would, instead of braking hard (§ 37: who can still stop in front of the line without that, and would be late, stops).
+func _makes_it(c: Car, node: String, from: String, far: float) -> bool:
+	var rest := signals.yellow_left(node, from)
+	return rest > 0.2 and c.v > 1.5 and far / minf(c.v, 3.5) < rest - 0.4      # (it slows down for the junction)
+
 ## Metres from the middle of a car to the end of the street in front of t, also while it is still a junction or two before that.
 func _to_line(c: Car, t: Way) -> float:
 	var far := -c.d
@@ -1458,9 +1472,9 @@ const CLOSE := 24.0          # metres between two junctions that can block each 
 const BIT := 5.0             # a street so short that somebody waiting at its end does not fit into it
 const CLOSE_TWIN := 5.0      # ... so close that they are one junction, see Signals.Box
 const SURE := 3.0            # seconds of green that whoever counts on a queue to move needs at least, or they get stuck in the junction
-const CLOSE_LIT := 16.0      # ... with lights, where every queue moves on sooner or later
+const CLOSE_LIT := 9.0      # ... with lights, where every queue moves on sooner or later
 func _drains(w: Way, h: Array, room: float) -> bool:
-	if not smart or w.length < (CLOSE_LIT if signals.on else CLOSE): return false
+	if not smart or w.length < ((3.5 if signals.spots.has(w.b) else CLOSE_LIT) if signals.on else CLOSE): return false
 	var all := []
 	for x in w.cars: all.append([w.length - x.d, x])
 	for q in h:
@@ -1477,7 +1491,8 @@ func _drains(w: Way, h: Array, room: float) -> bool:
 			var x := next(o, n)
 			if x and x.from == w: t = x
 		if t:
-			if not signals.open(t.node, w.a) or signals.green_left(t.node) < SURE: return false
+			# (it is enough if each of them gets over its line, at yellow if need be. That a light two junctions on will soon change is no reason to stop at a green one)
+			if signals.lasts(t.node, w.a) < maxf(0, q[0] - o.half - w.length + minf(w.halt, w.length)) / maxf(o.v, 2.6): return false
 			if not left.has(t.to):
 				var free := t.to.length + 0.9
 				for x in t.to.cars: free -= x.half * 2 + 0.9
@@ -1934,6 +1949,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 		# (yellow or red: whoever can still brake in front of the line does so, § 37)
 		# (who would not be there before it is red brakes a bit harder, as at the city gates, where they come in fast)
 		var brakes := nx != null and nx.node in c.held and not signals.open(nx.node, line.a) \
+			and not _makes_it(c, nx.node, line.a, left - c.half - line.length + minf(line.halt, line.length)) \
 			and left - c.half > minf(0.25, c.v * 0.3) + c.v * c.v / (10.0 if (left - c.half) * 2 / (c.v + 4.6) > signals.yellow_left(nx.node, line.a) else 6.0) \
 			and not (c.v > 1 and _would_block(c, s)) and line.length - left + c.half < line.halt + 1      # (past the line it clears the junction)
 		if brakes or (c.still > 0.5 or c.loop and c.dwell > 0) and c.wakes == 0: _give_back(c)

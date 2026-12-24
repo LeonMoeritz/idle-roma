@@ -217,7 +217,7 @@ func _decide(q: Box, dt: float) -> void:
 		if p != q.at and (next < 0 or p == next or clock - q.since[next] < CYCLE * 0.5) and q.news(p).any(func(e): return traffic.spills(e[0], e[1])) and not _any(q, q.at, traffic.spills):
 			_change(q, p)
 			return
-	var used := _any(q, q.at, traffic.queue.bind(COMING if q.at == 0 else GAP))
+	var used := _any(q, q.at, traffic.queue.bind(COMING if q.at == 0 else GAP, true))
 	if next < 0:
 		if q.at != 0 and not used: _change(q, 0)
 		return
@@ -367,6 +367,12 @@ func clearing(node: String, from: String) -> bool:
 ## Seconds until yellow turns to red for the cars of this street.
 func yellow_left(node: String, from: String) -> float:
 	return AMBER if spots[node].get("pair", "") == from else maxf(0, AMBER - spots[node].box.t) if state(node, spots[node].from.get(from, 0)) == 1 else 0.0
+
+## Seconds in which cars from this street are sure to get over their line: while it is green, and nearly to the end of yellow.
+func lasts(node: String, from: String) -> float:
+	if not on or not spots.has(node): return INF
+	if not open(node, from): return yellow_left(node, from) - 0.3
+	return green_left(node) + AMBER - 0.3
 
 ## Seconds for which the green light here is sure to last.
 func green_left(node: String) -> float:

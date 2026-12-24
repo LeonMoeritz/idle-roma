@@ -395,7 +395,35 @@ func _look_at_junction(c: Traffic.Car, dt: float) -> void:
 	r[why] = snappedf(r.get(why, 0.0) + dt, 0.01)
 	if main.shot.has("where") and stood[c] >= 1.0 and stood[c] - dt < 1.0: print("needless ", what, " ", why, " ", c.kind, " ", s.a, ">", s.b, " to ", nx.to.b, " of ", nx.to.length, " m", " and on over %s to %s, crossings %s" % [on.node, on.to.b, on.zebras.map(func(k): return [int(k[0]), t.zebras[int(k[0])].busy, t._asked(t.zebras[int(k[0])])])] if on else "", ", by ", ("%s v %.1f on %s>%s %s" % [c.by.kind, c.by.v, c.by.segs[c.by.si].a, c.by.segs[c.by.si].b, c.by.segs[c.by.si].node]) if c.by and not c.by.segs.is_empty() else "-")
 
+var early := {}              # car that is first at a green light -> [fastest it was in this green, when it had braked down to a crawl, why]
+var too_soon := {}           # why somebody stopped at a green light that turned yellow within three seconds -> how often
+var on_green := 0            # cars that were first in line and drove towards a green light
+
+## Who drives up to a green light and stops in front of it, before it turns yellow?
+func _look_at_early(now: float) -> void:
+	var seen := {}
+	for node: String in t.signals.spots:
+		for w: Traffic.Way in t.into.get(node, []):
+			var st := t.signals.state(node, t.signals.spots[node].from.get(w.a, 0))
+			var c: Traffic.Car = null
+			for o in w.cars: if not o.errand and minf(w.halt, w.length) - o.d - o.half > -0.3 and (c == null or o.d > c.d): c = o
+			if c == null or c.loop or minf(w.halt, w.length) - c.d - c.half > 9: continue
+			if st == 2:
+				seen[c] = true
+				if not early.has(c): on_green += 1
+				var q: Array = early.get_or_add(c, [0.0, -1.0, ""])
+				q[0] = maxf(q[0], c.v)
+				if q[1] < 0 and c.v < q[0] * 0.6 - 0.3 or q[1] < 0 and c.v < 0.3:
+					q[1] = now
+					q[2] = ["free", "people", "clash", "room", "yield"][c.why] + (" left" if t.next(c) and t.next(c).left else "") + ("" if node in c.held else ", not let in")
+				elif c.v > q[0] * 0.7 and c.v > 0.5: q[1] = -1.0
+			elif st == 1 and early.has(c) and early[c][1] >= 0 and node not in c.held:
+				too_soon[early[c][2]] = too_soon.get(early[c][2], 0) + 1
+				if main.shot.has("where"): print("stopped at green %.1f s before yellow at %.1f (%s, %.1f m to the line): %s" % [now - early[c][1], now, early[c][2], minf(w.halt, w.length) - c.d - c.half, _tell(c)] + (" || in front: " + _tell(c.lead) if c.lead and early[c][2].begins_with("free") else ""))
+	for c in early.keys(): if not seen.has(c): early.erase(c)
+
 func _look_at_lights(now: float) -> void:
+	_look_at_early(now)
 	for z: int in t.signals.arm_of:
 		var a: Array = t.signals.arm_of[z]
 		var red := t.signals.state(a[0], a[1]) == 0
@@ -500,6 +528,7 @@ func report() -> void:
 	var sum := {}
 	for a in waits: for r in a[1]: sum[r] = snappedf(sum.get(r, 0.0) + a[1][r], 0.1)
 	print("flow: %d cars stood first in line, half of them for less than %s s, 90 %% %s, 97 %% %s, longest %s; seconds in all: %s" % [secs.size(), _mid(secs), _mid(secs, 0.9), _mid(secs, 0.97), _mid(secs, 1.0), sum])
+	print("flow: %d cars came first to a green light; stopped there before it turned yellow, and why: " % on_green, too_soon)
 	if not patience.is_empty(): print("flow: %d people waited at a red light, half of them for less than %s s, 90 %% %s, longest %s" % [patience.size(), _mid(patience), _mid(patience, 0.9), _mid(patience, 1.0)])
 	if main.shot.has("where"):
 		var places := under.keys()
