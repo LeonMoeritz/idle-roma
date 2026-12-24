@@ -90,6 +90,9 @@ func frame() -> void:
 		if shot.has("stars"):   # stars=parking buys everything it has, one step after the other
 			Game.coins = 1e15
 			for i in 7: print("bought ", shot.stars, " ", Economy.build_transit(shot.stars), ", level ", Economy.transit_level(shot.stars), ", look ", main.transit.places[shot.stars].look, ", income x", snappedf(Economy.transit_mult(), 0.01))
+		if shot.has("stay"):   # stay=1 buys every star of the hotel
+			Game.coins = 1e15
+			for i in 6: print("hotel ", Hotel.improve(), ", stars ", Hotel.level(), ", beds ", Hotel.beds(), ", a night costs ", Texts.fmt(Hotel.price()), ", left ", 1e15 - Game.coins)
 		if shot.has("vip"):
 			main.people.spawn_vip()
 			main.vip_in = 999
