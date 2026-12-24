@@ -92,6 +92,7 @@ varying flat uint side;              // which way the face looks. The two highes
 
 #ifdef PLATE
 const uint BELOW = 256u;             // the layer of the camera in scripts/blend.gd
+const uint TOPS = 512u;              // and in scripts/hollows.gd
 uniform float reach = 500.0;         // how far away the deepest spot of the picture is
 varying float stirs;                 // sways or ripples: that is not still
 #endif
@@ -465,6 +466,31 @@ const int SPANS = 8;
 uniform vec4 spans[SPANS];   // the bridges: the middle of each, and the way across the river (a unit vector)
 const float FOAM = 0.32;   // metres of it along the walls
 const float SPEED = 0.6;   // of the current, metres per second
+const float DECK = 3.4;    // half the width of a bridge, and a pier of 0.85 metres stands on each side of its middle arch (tools/waterside.py)
+varying vec3 wake;         // the nearest pier: how far beside it, how far down the river from the middle of the bridge (99 = none near), a number of its own
+float pier() { return 0.1923 * (2.0 * g_river_half - 1.7) + 0.425; }       // from the middle of the bridge to the middle of a pier
+float surge(float own_) { return 0.5 + 0.32 * sin(g_time * 1.9 + own_) + 0.18 * sin(g_time * 3.1 + own_ * 1.7); }      // the current pushes against it, now more, now less
+// How much foam there is: it piles up in front of a pier, runs off on both sides in a V that opens, and tumbles in the lee behind it
+float foam() {
+	float x = abs(wake.x), up_ = -wake.y - DECK, down_ = wake.y - DECK, much = 0.0, push = surge(wake.z);
+	if (wake.y < 20.0) {
+		float edge = up_ < 0.6 ? x - 0.44 * clamp(1.0 - up_ / 0.62, 0.0, 1.0) : length(vec2(x, up_ - 0.6));
+		much = up_ > -0.5 ? smoothstep(0.38 + 0.34 * push, 0.08, edge) * 1.15 : 0.0;
+		float run_ = 1.3 - up_, arm = x - 0.2 - 0.42 * run_;                                                 // off the bow
+		much = max(much, step(0.0, run_) * smoothstep(0.26, 0.04, abs(arm)) * smoothstep(3.4, 0.6, run_) * 0.8);
+		if (down_ > 0.0) {
+			float sway = 0.16 * sin(wake.y * 1.5 - g_time * 2.2 + wake.z) * smoothstep(0.4, 3.0, down_);     // the lee swings to and fro
+			much = max(much, smoothstep(0.2 + 0.06 * down_, 0.05, abs(x - 0.45 - 0.2 * down_)) * smoothstep(8.0, 1.0, down_) * 0.85);
+			much = max(much, smoothstep(0.62 + 0.05 * down_, 0.1, abs(wake.x + sway)) * smoothstep(5.5, 0.3, down_) * 0.9);
+		}
+	}
+	float bank = g_river_half - abs(at.x - river_x(at.z));
+	float strand = sin(at.x * 2.1 + 1.4 * sin(at.z * 0.35 - g_time * 0.2));
+	much = max(much, 0.36 * smoothstep(0.75, 0.1, bank) + falls[0].z * (0.07 + 0.07 * strand));      // torn off along the banks, and all over a mountain stream
+	vec3 f = water_face(vec2(at.x, at.z - g_time * SPEED * 1.35) / 0.3, g_time * 0.6);      // it is made of small triangles that run with the current
+	float seen = smoothstep(0.55, 0.2, length(fwidth(at.xz)) / 0.3);
+	return clamp(mix(much * much * 0.8, smoothstep(0.0, 0.16, much - 0.12 - 0.8 * f.z), seen), 0.0, 1.0) * 0.85;
+}
 uniform vec4 mouth;     // of a stream in the east: from z to z, how far it reaches past the bank, how many more columns of faces fill it (0 = none)
 float bay(float z) { return mouth.z * smoothstep(mouth.x - 2.0, mouth.x + 0.5, z) * (1.0 - smoothstep(mouth.y - 0.5, mouth.y + 2.0, z)); }   // the banks lie over what is too much of it
 
@@ -513,19 +539,33 @@ void vertex() {
 	vec3 p00 = river_corner(i, j), p10 = river_corner(i + 1.0, j), p01 = river_corner(i, j + 1.0), p11 = river_corner(i + 1.0, j + 1.0), A, B, C;
 	if (turned_ < 0.5) { A = p00; B = second > 0.5 ? p11 : p01; C = second > 0.5 ? p10 : p11; }
 	else { A = second > 0.5 ? p10 : p00; B = p01; C = second > 0.5 ? p11 : p10; }
+	vec3 mid = (A + B + C) / 3.0;
+	wake = vec3(0.0, 99.0, 0.0);
+	float dark_ = 1.0;
+	for (int k = 0; k < SPANS && spans[k].z + spans[k].w != 0.0; k++) {
+		vec2 across = spans[k].zw, along = vec2(-across.y, across.x);
+		float d = dot(mid.xz - spans[k].xy, along), side_ = dot(mid.xz - spans[k].xy, across) < 0.0 ? -1.0 : 1.0;
+		dark_ *= 1.0 - 0.6 * smoothstep(4.6, 2.9, abs(d));      // the dark under the bridges
+		if (d < -DECK - 5.0 || d > DECK + 9.0) continue;
+		vec2 foot_ = spans[k].xy + across * side_ * pier(), nose = foot_ - along * (DECK + 0.75);
+		float own_ = float(k) * 2.3 + side_, high = 0.05 + 0.2 * surge(own_);
+		A.y += high * exp(-1.6 * dot(A.xz - nose, A.xz - nose)); B.y += high * exp(-1.6 * dot(B.xz - nose, B.xz - nose)); C.y += high * exp(-1.6 * dot(C.xz - nose, C.xz - nose));      // it swells up in front of a pier
+		vec2 here_ = (corner < 0.5 ? A : corner < 1.5 ? B : C).xz;
+		wake = vec3(dot(here_ - foot_, across), dot(here_ - spans[k].xy, along), own_);
+	}
 	VERTEX = corner < 0.5 ? A : corner < 1.5 ? B : C;
 	NORMAL = normalize(cross(B - A, C - A));
 	if (NORMAL.y < 0.0) NORMAL = -NORMAL;
-	vec3 mid = (A + B + C) / 3.0;
 	float tip = dot(NORMAL.xz, vec2(-0.55, 0.83)) * 2.7 * (1.0 - 0.45 * smoothstep(45.0, 150.0, distance(CAMERA_POSITION_WORLD, mid))), bank = g_river_half - abs(mid.x - river_x(mid.z));
 	vec3 tone = mix(g_river_deep, g_river_light, 0.4 + 0.3 * sin(mid.z * 0.13 + mid.x * 0.35 - g_time * 0.12) + 0.4 * smoothstep(2.2, 0.4, bank));
+	tone *= mix(0.80, 1.10, smoothstep(0.75 * g_river_half, 0.3, bank));      // deep in the middle, shallow along the banks
 	tone = tip > 0.0 ? mix(tone, vec3(0.55, 0.84, 0.95), min(tip, 1.4) * 0.34) : tone * (1.0 + 0.32 * max(tip, -1.3));   // turned to the sky, or away from it
 	tone = mix(tone, vec3(0.86, 0.97, 1.0), smoothstep(1.15, 1.45, tip) * 0.6);                                     // the brightest ones glint
 	float wall = i < 0.5 || i > grid.x - 1.5 ? 1.0 : 0.0;
 	if (mouth.w > 0.5 && i > grid.x - 1.5) wall *= 1.0 - min(1.0, bay(mid.z));                                       // none across the mouth
 	tone = mix(tone, vec3(0.80, 0.94, 0.95), wall * (0.5 + 0.25 * sin(mid.z * 1.3 - g_time * 1.4)));               // foam along the walls
 	if (g_floor_box.z > 0.0) tone *= textureLod(g_floor, (mid.xz - g_floor_box.xy) * g_floor_box.zw, 0.0).r * 1.25;      // the shade of the walls
-	for (int k = 0; k < SPANS && spans[k].z + spans[k].w != 0.0; k++) tone *= 1.0 - 0.6 * smoothstep(4.6, 2.9, abs(dot(mid.xz - spans[k].xy, vec2(-spans[k].w, spans[k].z))));      // the dark under the bridges
+	tone *= dark_;
 	NORMAL = normalize(NORMAL * vec3(1.6, 1.0, 1.6));
 	UV = vec2(-0.0001, 0.18);
 	COLOR = vec4(0.2, 0.6, 0.65, 0.0);
@@ -573,9 +613,9 @@ void vertex() {
 			turned = mat3(vec3(c.y, 0.0, -s.y), vec3(0.0, 1.0, 0.0), vec3(s.y, 0.0, c.y)) * mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, c.x, s.x), vec3(0.0, -s.x, c.x)) * mat3(vec3(c.z, s.z, 0.0), vec3(-s.z, c.z, 0.0), vec3(0.0, 0.0, 1.0));
 		}
 	} else if (kind == 1) {
-		float sec = MODEL_MATRIX[2].x, u = fract(g_time / sec + MODEL_MATRIX[2].y) * sec, s = 0.11 + 0.06 * u / sec;
+		float sec = MODEL_MATRIX[2].x, u = fract(g_time / sec + MODEL_MATRIX[2].y) * sec, s = (0.11 + 0.06 * u / sec) * (MODEL_MATRIX[2].z < 0.0 ? 0.55 : 1.0);
 		size = vec3(s, s * 1.3, s);
-		here = vec3(here.x + v.x * u, max(0.3, here.y + v.y * u - 4.5 * u * u), here.z + v.z * u);
+		here = vec3(here.x + v.x * u, max(0.3 + MODEL_MATRIX[2].z, here.y + v.y * u - 4.5 * u * u), here.z + v.z * u);
 	} else {
 		float i = v.x, big = v.y, u = fract(g_time * 1.5 + i * 0.25 + abs(here.x)), s = 0.21 * (1.0 - u) * (0.8 + sin(g_time * 20.0 + i) * 0.2) * big;
 		size = vec3(s, s * 1.4, s);
@@ -963,6 +1003,11 @@ float sun_shadow(vec3 wn, float far) {
 }
 #endif
 
+#if defined(OPENGL) && !defined(DEPTH) && !defined(PLATE) && !defined(LITE)
+#define FINISH
+#include "res://shaders/finish.gdshaderinc"
+#endif
+
 #if defined(OPENGL) && !defined(DEPTH) && !defined(GLIDE) && !defined(FX) && !defined(WATER) && !defined(BACKDROP)
 #define HOLLOW
 // Shade in corners: looked up a step in front of a wall, where the ground says how much sky gets there. It is gone some metres above that.
@@ -1019,7 +1064,11 @@ void fragment() {
 		sun = max(pow(part, vec3(0.416666667)) * (sun + 0.055) - 0.055, vec3(0.0)) * step(0.001, sun);
 #endif
 	}
+#ifdef FINISH
+	ALBEDO = finish(dim + sun, vec3(0.0), SCREEN_UV, CAMERA_POSITION_WORLD);
+#else
 	ALBEDO = min(dim + sun, vec3(1.0));
+#endif
 }
 #elif defined(DEPTH)
 void fragment() {
@@ -1115,7 +1164,16 @@ void fragment() {
 				seen += more;
 			}
 		}
+#ifdef FINISH
+#ifdef WATER
+		float froth = foam();
+		seen = mix(seen, min(seen / max(encode(paint), vec3(0.04)), vec3(1.3)) * vec3(0.90, 0.97, 0.98), froth);
+		seen = mirrored(seen, normalize(wn * vec3(0.3, 1.0, 0.3)), g_grade.w * (1.0 - mist) * (1.0 - froth), CAMERA_POSITION_WORLD);
+#endif
+		ALBEDO = finish(seen, wn, SCREEN_UV, CAMERA_POSITION_WORLD);
+#else
 		ALBEDO = min(seen, vec3(1.0));
+#endif
 	}
 #endif
 #ifndef ONLY_READY
@@ -1219,6 +1277,8 @@ void fragment() {
 	if (mist > 0.0) seen = to_screen(mix(to_light(seen), haze, mist));
 	float facing = dot(wn, g_sun);
 #ifdef PLATE
+	if (CAMERA_VISIBLE_LAYERS == TOPS) ALBEDO = exactly(to_screen(paint));      // for scripts/hollows.gd: everything in its own colour
+	else {
 	if (stirs > 0.0) discard;
 #if defined(STUFF) && defined(PANES)
 	if (CAMERA_VISIBLE_LAYERS == BELOW) {      // for scripts/blend.gd: the plain colours of the ground. Where the lawn creeps in between the stones it is lawn already
@@ -1234,6 +1294,7 @@ void fragment() {
 	float share = facing > 0.0 && mist < 1.0 ? sun_shadow(wn, -VERTEX.z) : 0.0;
 	ALBEDO = plate(CAMERA_VISIBLE_LAYERS, -VERTEX.z, seen, share > 0.0 ? to_screen(c * (encode(f + facing * share * g_sun_color * 0.25) - bare) * (1.0 - mist)) : vec3(0.0));
 	}
+	}
 #else
 	if (facing > 0.0 && mist < 1.0) {
 		float open = sun_shadow(wn, -VERTEX.z);
@@ -1245,7 +1306,18 @@ void fragment() {
 			else seen = min(seen, vec3(1.0)) + to_screen(more * (1.0 - mist));
 		}
 	}
+#ifdef FINISH
+#ifdef WATER
+	float froth = foam();
+	seen = mix(seen, min(seen / max(encode(paint), vec3(0.04)), vec3(1.3)) * vec3(0.90, 0.97, 0.98), froth);
+	seen = mirrored(seen, normalize(wn * vec3(0.3, 1.0, 0.3)), g_grade.w * (1.0 - mist) * (1.0 - froth), CAMERA_POSITION_WORLD);
+#elif !defined(CASCADE)
+	if (wet > 0.2 && g_border > 0.0) seen = mirrored(seen, wn, g_grade.w, CAMERA_POSITION_WORLD);
+#endif
+	ALBEDO = finish(seen, wn, SCREEN_UV, CAMERA_POSITION_WORLD);
+#else
 	ALBEDO = min(seen, vec3(1.0));
+#endif
 #endif
 #else
 #ifdef HOLLOW
