@@ -12,7 +12,7 @@ func build() -> Control:
 	if ui.tab == "projects":
 		for t in Economy.transit_list():
 			if t.kind == "falls": rows.add_child(_hub_card(t))
-		var shown := not CityService.exists()      # the city service stands among them by its price
+		var shown := not CityService.exists() or not CityService.calls()      # the city service stands among them by its price; Rome's workshop is only on the map
 		for p in Game.data.city.projects:
 			if not shown and p.cost > CityService.COST:
 				shown = true
@@ -38,6 +38,7 @@ func _service_card() -> Control:
 	var q := CityService.info()
 	var l := CityService.level()
 	var b: Control = price_button("service_c", CityService.COST, CityService.improve) if l == 0 else press(label(Game.t("Station"), 16, BROWN, HEAD), 42, GOLD, GOLD2, ui.open_service, 13, 10)
+	b.custom_minimum_size.x = 104
 	return item(q.icon, Game.t(q.name), paragraph(Game.t(q.text) if l == 0 else CityService.guard_text(l)), b)
 
 ## A policy: what it does, its levels, the button for the next one and the switch.

@@ -442,7 +442,7 @@ const EMPTY := Color("#58b947")
 const HALF := Color("#ffc629")
 const FULL := Color("#e8392f")
 ## A pie of how full the sight is, from green to red, and its stars. Before it is unlocked its price, while it is closed a moon
-## and when it opens. A fountain also shows the coins in the water.
+## and when it opens. A fountain also shows the coins in the water. With all five stars the label is golden.
 func _make_tag(id: String) -> void:
 	var pie := Control.new()
 	pie.custom_minimum_size = Vector2(26, 26)
@@ -462,7 +462,7 @@ func _make_tag(id: String) -> void:
 	var who := UiKit.icon("lock", 18)
 	var stars := _star_count()
 	var p := _tap_label(UiKit.panel(UiKit.NIGHT, 17, 8, 4, [UiKit.row(6, [pie, who, n, stars])]), func(): tap_site(id))
-	tags[id] = {"node": p, "pie": pie, "who": who, "n": n, "stars": stars, "state": ""}
+	tags[id] = {"node": p, "pie": pie, "who": who, "n": n, "stars": stars, "state": "", "golden": false}
 
 ## One star and how many there are.
 func _star_count() -> Container:
@@ -501,15 +501,25 @@ func _refresh_tag(id: String) -> void:
 	var state := ("can" if can else "locked") if not lv else "closed" if not Game.is_open(id) else "coins" if coins else "open"
 	t.n.text = Texts.fmt(s.unlock) if not lv else Texts.clock_text(s.hours[0]) if state == "closed" else Texts.fmt(Economy.pot(id)) if coins else ""
 	t.stars.get_child(1).text = str(Economy.site_stars(id))
-	if t.state == state: return
+	var golden := Economy.site_stars(id) == Economy.STAR_LEVELS.size()
+	if t.state == state and t.golden == golden: return
 	t.state = state
+	t.golden = golden
 	t.pie.visible = state in ["open", "coins"]
 	t.who.visible = state != "open"
 	t.n.visible = state != "open"
 	t.stars.visible = lv > 0
 	if state != "open": t.who.texture = load(UiKit.icon_file({"can": "lock", "locked": "lock", "closed": "moon", "coins": "cash"}[state]))
-	t.n.add_theme_color_override("font_color", Color("#6b2f05") if state == "can" else Color.WHITE)
-	t.node.add_theme_stylebox_override("panel", UiKit.style(UiKit.GOLD if state == "can" else Color("#2b2a52e6") if state == "closed" else UiKit.NIGHT, 17, 8, 4))
+	var ink := Color("#6b2f05") if state == "can" or golden else Color.WHITE
+	t.n.add_theme_color_override("font_color", ink)
+	t.stars.get_child(1).add_theme_color_override("font_color", ink)
+	t.stars.get_child(0).modulate = ink      # star and moon are yellow themselves: dark on gold
+	t.who.modulate = ink if golden and state == "closed" else Color.WHITE
+	var box := UiKit.style(UiKit.GOLD if state == "can" or golden else Color("#2b2a52e6") if state == "closed" else UiKit.NIGHT, 17, 8, 4)
+	if golden:
+		box.border_color = Color("#fff3b8")
+		box.set_border_width_all(2)
+	t.node.add_theme_stylebox_override("panel", box)
 
 ## The label of the station, and the mark over the sight where the crew is needed.
 var service := {}
