@@ -469,6 +469,8 @@ const float SPEED = 0.6;   // of the current, metres per second
 const float DECK = 3.4;    // half the width of a bridge, and a pier of 0.85 metres stands on each side of its middle arch (tools/waterside.py)
 varying vec3 wake;         // the nearest pier: how far beside it, how far down the river from the middle of the bridge (99 = none near), a number of its own
 float pier() { return 0.1923 * (2.0 * g_river_half - 1.7) + 0.425; }       // from the middle of the bridge to the middle of a pier
+// how far beside the middle of the river, square to the current there
+float abeam(vec2 q, float way) { float tilt = river_x(q.y + 0.5) - river_x(q.y - 0.5); return (q.x - river_x(q.y)) * sign(way) / sqrt(1.0 + tilt * tilt); }
 float surge(float own_) { return 0.5 + 0.32 * sin(g_time * 1.9 + own_) + 0.18 * sin(g_time * 3.1 + own_ * 1.7); }      // the current pushes against it, now more, now less
 // How much foam there is: it piles up in front of a pier, runs off on both sides in a V that opens, and tumbles in the lee behind it
 float foam() {
@@ -544,14 +546,15 @@ void vertex() {
 	float dark_ = 1.0;
 	for (int k = 0; k < SPANS && spans[k].z + spans[k].w != 0.0; k++) {
 		vec2 across = spans[k].zw, along = vec2(-across.y, across.x);
-		float d = dot(mid.xz - spans[k].xy, along), side_ = dot(mid.xz - spans[k].xy, across) < 0.0 ? -1.0 : 1.0;
+		float d = dot(mid.xz - spans[k].xy, along);
 		dark_ *= 1.0 - 0.6 * smoothstep(4.6, 2.9, abs(d));      // the dark under the bridges
 		if (d < -DECK - 5.0 || d > DECK + 9.0) continue;
+		float bent_ = smoothstep(DECK - 1.5, DECK + 1.0, d), side_ = mix(dot(mid.xz - spans[k].xy, across), abeam(mid.xz, across.x), bent_) < 0.0 ? -1.0 : 1.0;      // behind the bridge the wake goes with the river round its bends
 		vec2 foot_ = spans[k].xy + across * side_ * pier(), nose = foot_ - along * (DECK + 0.75);
 		float own_ = float(k) * 2.3 + side_, high = 0.05 + 0.2 * surge(own_);
 		A.y += high * exp(-1.6 * dot(A.xz - nose, A.xz - nose)); B.y += high * exp(-1.6 * dot(B.xz - nose, B.xz - nose)); C.y += high * exp(-1.6 * dot(C.xz - nose, C.xz - nose));      // it swells up in front of a pier
 		vec2 here_ = (corner < 0.5 ? A : corner < 1.5 ? B : C).xz;
-		wake = vec3(dot(here_ - foot_, across), dot(here_ - spans[k].xy, along), own_);
+		wake = vec3(mix(dot(here_ - foot_, across), abeam(here_, across.x) - side_ * pier(), bent_), dot(here_ - spans[k].xy, along), own_);
 	}
 	VERTEX = corner < 0.5 ? A : corner < 1.5 ? B : C;
 	NORMAL = normalize(cross(B - A, C - A));
