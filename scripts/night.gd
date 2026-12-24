@@ -31,6 +31,8 @@ func refresh(looks: Dictionary, mats: Dictionary, cafes := false, transit := {},
 	if cafes:   # tables under fairy lights, once the cafe project is built
 		_swap("_cafes", Game.data.cafes.patch, "lamps_cafes", rects); list.append_array(Game.data.cafes.halos)
 	else: _swap("_cafes", [], "", rects)
+	if Game.data.has("park"): _swap("_park", Game.data.park.patch, "lamps_park", rects); list.append_array(Game.data.park.halos)
+	else: _swap("_park", [], "", rects)
 	for id in looks:
 		var s: int = looks[id]; var st: Dictionary = Game.site(id).stages[s]; var m: ShaderMaterial = mats[id]
 		if s == 0 or dark.get(id, false): m.set_shader_parameter("flood", Vector4(0, 0, 0, 1)); _swap(id, [], "", rects); continue
@@ -84,6 +86,7 @@ func update(h := Game.hour()) -> void:
 		var g := Weather.gloom
 		var bright := up.dot(Vector3(0.3, 0.5, 0.2))
 		sun.light_energy *= 1 - 0.86 * g
+		bright *= 1 - 0.3 * Weather.storm      # and darker still in a thunderstorm
 		up = up.lerp(Vector3(0.93, 1.0, 1.13) * bright * 1.12, 0.75 * g)
 		down = down.lerp(Vector3(0.95, 1.0, 1.06) * bright * 0.62, 0.75 * g)
 		haze = haze.lerp(Color(0.52, 0.59, 0.66) * haze.get_luminance(), 0.8 * g)

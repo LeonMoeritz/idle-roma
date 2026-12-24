@@ -143,15 +143,15 @@ function plaza(k, id, s) {
   k.ao = false; const j = k.jitter; k.jitter = 0;
   k.slab(at(0), 0.12, 0.12, T.top[s >= 4 ? 1 : 0], T.side); k.slab(at(0.32), 0.126, 0, field);
   const stones = s >= 3 ? T.fine : T.old;
-  for (let i = 0; i < p.w * p.d * (s >= 3 ? 0.2 : 0.28); i++) {
+  for (let i = 0; i < p.w * p.d * (T.star && s >= 3 ? 0 : s >= 3 ? 0.2 : 0.28); i++) {
     const x = (R() - 0.5) * p.w, z = (R() - 0.5) * p.d, r = 0.35 + R() * 0.5, n = 4 + Math.floor(R() * 3), a = R() * 6; if (!inPlot(p, x, z, r + (s >= 4 ? 2.2 : 0.6))) continue;
     const grassy = s === 1 && R() < 0.3, q = []; for (let m = 0; m < n; m++) { const u = a + m / n * 6.2832, l = r * (grassy ? 1.5 : 1) * (0.85 + R() * 0.3); q.push([x + Math.cos(u) * l * 1.25, z + Math.sin(u) * l]); }
     k.slab(q, grassy ? 0.136 : 0.131, 0, grassy ? T.weed[i % 2] : stones[Math.floor(R() * 3)]);
   }
   if (s >= 3) bandOn(k, at(0.85), at(1.08), 0.134, line);
   if (s >= 4) {
-    const A = at(1.3), B = at(2.15); bandOn(k, at(2.3), at(2.44), 0.134, line);
-    for (let i = 0; i < A.length; i++) { const m = (i + 1) % A.length, e = [(B[i][0] + B[m][0]) / 2, (B[i][1] + B[m][1]) / 2]; if (T.sectile) { k.quad([A[i][0], 0.134, A[i][1]], [A[m][0], 0.134, A[m][1]], [B[m][0], 0.134, B[m][1]], [B[i][0], 0.134, B[i][1]], T.sectile[i % 2]); continue; } if (Math.hypot(A[i][0] - A[m][0], A[i][1] - A[m][1]) < 0.25) continue; k.slab([A[i], A[m], e], 0.134, 0, T.tooth[s - 4]); }
+    const A = at(1.3), B = at(2.15); if (!T.plain) bandOn(k, at(2.3), at(2.44), 0.134, line);
+    for (let i = 0; i < A.length && !T.plain; i++) { const m = (i + 1) % A.length, e = [(B[i][0] + B[m][0]) / 2, (B[i][1] + B[m][1]) / 2]; if (T.sectile) { k.quad([A[i][0], 0.134, A[i][1]], [A[m][0], 0.134, A[m][1]], [B[m][0], 0.134, B[m][1]], [B[i][0], 0.134, B[i][1]], T.sectile[i % 2]); continue; } if (Math.hypot(A[i][0] - A[m][0], A[i][1] - A[m][1]) < 0.25) continue; k.slab([A[i], A[m], e], 0.134, 0, T.tooth[s - 4]); }
   }
   k.jitter = j; k.ao = true;
 }
