@@ -748,10 +748,6 @@
         "boats": {
           "name": "Rafting",
           "text": "Schlauchboote fahren auf dem Fluss durch den Ort."
-        },
-        "balloon": {
-          "name": "Ballonfahrten",
-          "text": "Schwebe zwischen den verschneiten Gipfeln."
         }
       },
       "goals": {
