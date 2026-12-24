@@ -88,8 +88,9 @@ func _bus_card() -> Control:
 	var p := Economy.project("bus")
 	var l := Economy.bus_level()
 	var full := l >= Economy.TRANSIT_MAX
-	var txt := Texts.project_text(p) if p.mult <= 1 else Game.t("%s All income x%s.") % [Texts.project_text(p), str(p.mult)]
-	if l: txt += " " + Game.t("Each bus has %d seats.") % Economy.bus_seats() + " " + Game.t("Now room for %d more tourists in town.") % (Tourism.BUS_ROOM + (l - 1) * Tourism.HUB_ROOM)
+	var txt := Texts.project_text(p)
+	if not l: txt += " " + Texts.project_use(p)
+	else: txt += " " + Game.t("Each bus has %d seats.") % Economy.bus_seats() + " " + Game.t("Now room for %d more tourists in town.") % (Tourism.BUS_ROOM + (l - 1) * Tourism.HUB_ROOM)
 	if not full: txt += "\n" + (Game.t("Next star: %d seats per bus and room for %d more tourists.") if l else Game.t("Opening: %d seats per bus and room for %d more tourists.")) % [Economy.bus_seats(l + 1), Tourism.HUB_ROOM if l else Tourism.BUS_ROOM]
 	var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), HEAD) if full else price_button("bus_c", Economy.bus_cost(), Economy.improve_bus)
 	return item(p.icon, Texts.project_name(p), column(3, [_stars(l), paragraph(txt)] if l else [paragraph(txt)]), right)
