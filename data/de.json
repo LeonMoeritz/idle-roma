@@ -24,6 +24,7 @@
     "Waiting stress": "Wartestress",
     "Heat stress": "Hitzestress",
     "Crowd stress": "Gedränge",
+    "Morning grumps": "Morgenmuffel",
     "Missed sights": "Verpasste Orte",
     "At the next level the crew also sets off by itself.": "Auf der nächsten Stufe rückt das Team auch von selbst aus.",
     "All income": "Alle Einnahmen",
@@ -457,7 +458,6 @@
     "Guests are happier from 20:00 to 4:00 and grumpy from 6:00 to 10:00.": "Gäste sind von 20:00 bis 4:00 glücklicher und von 6:00 bis 10:00 mürrisch.",
     "Street sweepers": "Straßenreinigung",
     "Sweep up after long nights.": "Kehrt nach langen Nächten auf.",
-    "Mornings are %d%% less grumpy.": "Der Morgen ist %d%% weniger mürrisch.",
     "Confetti everywhere at %s.": "Überall Konfetti: %s.",
     "Sweep it up": "Aufkehren",
     "Let the party go on": "Weiterfeiern lassen"

@@ -35,7 +35,7 @@ const ALL := {
 		"fact": ["temple", "Missed sights"],
 		"call": "Somebody is stuck on the way to %s.", "hearts": "Bring them down safely", "rush": "Let the dog say hello"},
 	"berlin": {"icon": "broom", "name": "Street sweepers", "text": "Sweep up after long nights.",
-		"guard": "Mornings are %d%% less grumpy.",
+		"fact": ["moon", "Morning grumps"],
 		"call": "Confetti everywhere at %s.", "hearts": "Sweep it up", "rush": "Let the party go on"},
 }
 
