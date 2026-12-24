@@ -71,6 +71,9 @@ func set_spin(id: String, node: Node3D, st: Dictionary, look: int) -> void:
 		var m := MultiMeshInstance3D.new()
 		m.multimesh = mm
 		m.material_override = mat
+		if mv.mode in WATERS:
+			m.material_override = ShaderMaterial.new()
+			m.material_override.shader = WATERS[mv.mode]
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if mv.mode in ["ski", "chair", "lift"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		Sunlight.moves(m)
 		node.add_child(m)
@@ -87,6 +90,7 @@ func set_spin(id: String, node: Node3D, st: Dictionary, look: int) -> void:
 func rest(id: String, on: bool) -> void:
 	for q in moves.get(id, []): q.node.visible = not on
 
+const WATERS := {"water": preload("res://shaders/cascade.gdshader"), "spray": preload("res://shaders/spray.gdshader")}      # what is drawn in a way of its own
 const REACH := 135.0         # metres of a searchlight
 const ROUND := 14.0          # seconds it takes to turn once
 const FALLS := 0.21          # and how steeply it looks down, so that it sweeps over the roofs far away
@@ -159,6 +163,9 @@ func _shine(t: float) -> void:
 		b.sparks.material_override.set_shader_parameter("much", much)
 
 func _travel(q: Dictionary, t: float) -> void:
+	if q.mode == "water":        # it stays where it is, what flows is in its shader
+		q.mm.set_instance_transform(0, Transform3D())
+		return
 	for i in q.cars.size(): q.mm.set_instance_transform(i, Transform3D(Basis(), q.cars[i].at(t)))
 	if q.cars: return
 	var pts: Array[Vector3] = q.pts
@@ -177,6 +184,11 @@ func _travel(q: Dictionary, t: float) -> void:
 			"fall":
 				s = minf(1, minf(u, 1 - u) * 12)
 				ry = i * 2.1
+			"spray":
+				var h := fposmod(i * 0.618, 1.0)       # each somewhere else over the whole width
+				p = Vector3(lerpf(pts[0].x, pts[-1].x, h), lerpf(pts[0].y, pts[-1].y, u), lerpf(pts[0].z, pts[-1].z, h))
+				s = sin(u * PI) * (0.7 + 0.6 * h)
+				ry = 0
 			"puff":
 				s = sin(u * PI) * (0.6 + u)
 				ry = i * 1.7
@@ -198,8 +210,9 @@ func update(t: float, dt: float, dist: float, eye: Vector3, look_of: Callable) -
 			var b: Array = E.boats[1 - i]
 			var z: float = b[0] + b[1] * sin(t * b[2])
 			var turn := clampf(cos(t * b[2]) * 2.5 + 0.5, 0, 1)
-			boats[i].position = Vector3(R.x + R.amp * sin(R.freq * (z + R.phase)), R.y - 0.2 + sin(t * 2 + i) * 0.05, z)
+			boats[i].position = Vector3(R.x + R.amp * sin(R.freq * (z + R.phase)), R.y + River.rise(z) - 0.2 + sin(t * 2 + i) * 0.05, z)
 			boats[i].rotation.y = atan(R.amp * R.freq * cos(R.freq * (z + R.phase))) + PI * (1 - turn)
+			boats[i].rotation.x = -atan((River.rise(z + 1) - River.rise(z - 1)) / 2 * cos(boats[i].rotation.y))      # downhill with the water
 	if groups.balloon.visible:   # anything flying shrinks away before it gets in front of the camera
 		for i in balloons.size():
 			var u: Dictionary = E.balloons[i]

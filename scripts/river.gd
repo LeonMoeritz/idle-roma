@@ -12,6 +12,14 @@ const BAY := 6          # more columns in the east where a stream runs into the 
 
 const MOUTH_ENDS := 2.0  # metres in which the mouth opens and closes, see bay() in lowpoly.gdshaderinc
 
+static var fall: Array = []    # from z to z, how many metres it comes down there: only where a city lies on a mountain (tools/relief.py)
+
+## How high it stands at z above its lowest stretch, the same sum as in lowpoly.gdshaderinc
+static func rise(z: float) -> float:
+	var y := 0.0
+	for q: Array in fall: y += q[2] * (1.0 - smoothstep(q[0], q[1], z))
+	return y
+
 static func build(parent: Node3D) -> ShaderMaterial:
 	var r: Dictionary = Game.data.extras.river
 	RenderingServer.global_shader_parameter_set("g_river", Vector4(r.x, r.amp, r.freq, r.phase))
@@ -20,6 +28,7 @@ static func build(parent: Node3D) -> ShaderMaterial:
 	for k in 2:
 		var c := Color(r.water[k]).srgb_to_linear()
 		RenderingServer.global_shader_parameter_set(["g_river_deep", "g_river_light"][k], Vector3(c.r, c.g, c.b))
+	fall = r.get("fall", [])
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/water.gdshader")
 	var wide := roundi(2 * half / FACE) + 2   # with a narrow strip of foam on each side
@@ -29,6 +38,10 @@ static func build(parent: Node3D) -> ShaderMaterial:
 	for b in r.get("spans", []): spans.append(Vector4(b[0], b[1], b[2], b[3]))
 	while spans.size() < 8: spans.append(Vector4.ZERO)
 	m.set_shader_parameter("spans", spans)
+	var falls: Array[Vector4] = []
+	for q in fall: falls.append(Vector4(q[0], q[1], q[2], 0))
+	while falls.size() < 4: falls.append(Vector4(0, 1, 0, 0))
+	m.set_shader_parameter("falls", falls)
 	var mouth: Array = r.get("mouth", [])   # from z to z, how many metres past the bank
 	m.set_shader_parameter("mouth", Vector4(mouth[0], mouth[1], mouth[2], BAY) if mouth else Vector4.ZERO)
 	var first := floori(r.ends[0] / LENGTH)
@@ -46,8 +59,8 @@ static func build(parent: Node3D) -> ShaderMaterial:
 		a[Mesh.ARRAY_VERTEX] = v
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		var box := AABB(Vector3(r.x + r.amp * sin((from * LENGTH + r.phase) * r.freq), r.y, from * LENGTH), Vector3.ZERO)
-		for j in range(from, to + 3): box = box.expand(Vector3(r.x + r.amp * sin((j * LENGTH + r.phase) * r.freq), r.y, j * LENGTH))
+		var box := AABB(Vector3(r.x + r.amp * sin((from * LENGTH + r.phase) * r.freq), r.y + rise(from * LENGTH), from * LENGTH), Vector3.ZERO)
+		for j in range(from, to + 3): box = box.expand(Vector3(r.x + r.amp * sin((j * LENGTH + r.phase) * r.freq), r.y + rise(j * LENGTH), j * LENGTH))
 		var n := MeshInstance3D.new()
 		n.mesh = mesh
 		n.custom_aabb = box.grow(half + 0.5 + (mouth[2] if bay else 0.0))

@@ -26,6 +26,11 @@ VIA = {'gastein': {('termini', 'therme'): (0.27, 9), ('stollen', 'hirt'): (0.42,
 # Houses of its own that stand higher or lower than the ground would be there: x, z, half width, half depth, how high
 SPOTS = {'gastein': [(18.8, -9.6, 3, 3, 3.4), (22.3, -14.2, 2.6, 2.2, 4), (8.5, -19.5, 2, 1.8, 5), (14, -12, 2.4, 1.4, 2.6), (17.6, -14.4, 1.2, 0.8, 2.8), (36.8, -13.8, 4.6, 3.3, 5.8), (38.2, -4, 5.3, 2.2, 5.2), (41, -43.4, 5.2, 2.8, 9.6), (31, -41.6, 2.4, 2.3, 8.8), (31.8, -50, 2.7, 2.4, 11.6), (39.4, -50.2, 2.7, 2.4, 12),
                       (12.4, -37.2, 2.6, 2.4, 6.6), (12.3, -45.4, 2.4, 2.3, 8.8), (12.8, -53.4, 2.5, 2.5, 11)]}
+# The river comes down the valley with the town, so that it never lies deep below its meadows: from z to z it falls by so many metres, and it is level under the bridges.
+# Written into the data (extras.river.fall) for scripts/river.gd; the lowest stretch lies as high as in the flat city
+FALL = {'gastein': [(-90, -53, 1.6), (-43, -5, 2.2), (2, 33, 1.65)]}
+def fall(city, z):
+    t = [(np.clip((np.asarray(z, float) - a) / (b - a), 0, 1), y) for a, b, y in FALL[city]]; return sum(y * (1 - u * u * (3 - 2 * u)) for u, y in t)
 FREE = 5.6                       # so far from the middle of a street its own height counts and nothing else: its pavements and one more knot of the net
 ROCK = [(0.545, 0.565, 0.60), (0.60, 0.615, 0.645), (0.49, 0.51, 0.55), (0.565, 0.575, 0.585)]
 
@@ -100,6 +105,10 @@ def field(city):
     q = here['steg']; flat(q['x'], q['z'], q['ry'], -44, 18, -60, -2, SITES[city]['steg'])
     q = here['therme']; flat(q['x'], q['z'], q['ry'], -13, 13, -13, 0, SITES[city]['therme'])
     l = here['termini']['line']; flat(l['x'], 0, 0, -6, 6, l['portals'][0] - 8, l['portals'][1] + 8, SITES[city]['termini'])
+    # the meadows go down to the river: no deep trench, neither in town nor down the valley (scripts/river.gd: its water)
+    r = D['extras']['river']; r['fall'] = [list(q) for q in FALL[city]]; mid = lambda z: r['x'] + r['amp'] * math.sin((z + r['phase']) * r['freq'])
+    for z in range(-198, 199, 2):
+        for o in range(-6, 7, 3): hold(mid(z) + o, z, float(r['y'] + fall(city, z) + 2.1 + 0.02 * o * o), 3 if z < 46 else 12)
     # beside a street only the street counts
     d = np.array([np.hypot(road[:, 0] - x, road[:, 1] - z).min() for x, z in rows]); k = np.flatnonzero(d > np.where(np.array(much) == 60, 3.6, FREE + 0.6)); rows, want, much = [rows[i] for i in k], [want[i] for i in k], [much[i] for i in k]
     net = np.arange(N) * S - HALF; X, Z = (v.ravel() for v in np.meshgrid(net, net)); y, d = level(road, X, Z); own = d < FREE
@@ -164,32 +173,110 @@ def cut(T, h, spare, all_, always):
     new = np.einsum('nqc,nck->nqk', np.array(pieces), T[of]); area = np.linalg.norm(np.cross(new[:, 1, :3] - new[:, 0, :3], new[:, 2, :3] - new[:, 0, :3]), axis=1)
     return np.concatenate([left, new[area > 1e-5]])
 
-def walls(D, h, like):
-    """The rock on both sides of the river, from its edge down into the water: rows of facets that step back like layers of stone, with moss on the ledges. like: a corner of the ground, for what else a corner has"""
-    r = D['extras']['river']; half = r['half']; q = np.random.default_rng(12); out = []; mouth = r.get('mouth') or [1e9, 1e9]; rows = np.array([0, 0.13, 0.36, 0.47, 0.74, 0.84, 1.0]); into = np.array([0, 0.12, 0.3, 0.72, 0.85, 1.3, 1.45])
-    tone = np.array([(0.42, 0.44, 0.46), (0.53, 0.54, 0.55), (0.62, 0.62, 0.61), (0.69, 0.68, 0.65)]); moss = np.array([(0.42, 0.60, 0.28), (0.36, 0.54, 0.26)])
-    x_ = lambda z: r['x'] + r['amp'] * np.sin((z + r['phase']) * r['freq'])
-    for k in (-1, 1):
-        Z = np.arange(-186, 186.1, 2.3); cuts = [(-186, 186)] if k < 0 else [(-186, mouth[0]), (mouth[1], 186)]
-        for z0, z1 in cuts:
-            if z1 - z0 < 1: continue
-            z = np.linspace(z0, z1, max(2, round((z1 - z0) / 2.3))); X = x_(z) + k * half; top = rise(h, X, z); n = len(z); P = np.zeros((n, len(rows), 3)); end = np.clip(np.minimum(np.abs(z - mouth[0]), np.abs(z - mouth[1])) / 2.5, 0, 1) if k > 0 else np.ones(n)
-            lip = 0.4 + 0.2 * np.sin(z * 2.3 + k); foot = lip + 1 + 0.45 * np.sin(z * 0.55 + k * 2) + 0.25 * np.sin(z * 1.7 + k); long_ = 0.55 * np.sin(z * 0.41 + k) + 0.3 * np.sin(z * 1.07 + 2 * k)
-            for i, v in enumerate(rows):
-                y = top + (-1.15 - top) * v; mid = 0 < v < 1; tall = np.minimum(1, (top + 1.15) / 5)
-                o = into[i] * (0.6 + 0.4 * tall) + (long_ * v + q.uniform(-0.42, 0.42, n)) * mid * tall + (long_ * 0.7 * (v == 1)); y = y + q.uniform(-0.34, 0.34, n) * mid * tall
-                plain = (lip * min(1, v / 0.13) if v < 0.13 else lip + (foot - lip) * (v - 0.13) / 0.87); o = np.maximum(0, o * end + plain * (1 - end)); P[:, i] = np.c_[X - k * o, y, z + q.uniform(-0.75, 0.75, n) * mid * end * np.r_[0, np.ones(n - 2), 0]]
-            for j in range(n - 1):
-                for i in range(len(rows) - 1):
-                    a, b, c, d = P[j, i], P[j + 1, i], P[j + 1, i + 1], P[j, i + 1]
-                    for t in (((a, b, c), (a, c, d)) if (i + j) % 2 else ((a, b, d), (b, c, d))):
-                        m = np.mean(t, 0); nn = np.cross(t[1] - t[0], t[2] - t[0]); nn /= np.linalg.norm(nn) or 1
-                        if nn[0] * -k + nn[1] * 0.4 < 0: nn = -nn; t = (t[0], t[2], t[1])
-                        u = np.clip(1.5 + 1.5 * math.sin(m[1] * 1.15 + math.sin(m[2] * 0.13) * 2 + k) * 0.75 + q.uniform(-0.3, 0.3), 0, 2.999); c_ = tone[int(u)] * (1 - u % 1) + tone[int(u) + 1] * (u % 1)
-                        if m[1] < 0.1: c_ = c_ * 0.8                 # wet at the foot
-                        green = np.clip((nn[1] - 0.45) / 0.2, 0, 1) * (m[1] > 0.6) * 0.85; c_ = c_ * (1 - green) + moss[(i + j) % 2] * green
-                        f = np.tile(like, (3, 1)); f[:, :3] = t; f[:, 3:6] = nn; f[:, 6:9] = c_; out.append(f)
-    return np.array(out)
+LAWN = np.array([(0.498, 0.733, 0.314), (0.486, 0.725, 0.306)]); GRAVEL = np.array([(0.72, 0.71, 0.667), (0.667, 0.655, 0.612), (0.77, 0.757, 0.71), (0.616, 0.608, 0.576)])
+class Banks:
+    """The two sides of the river: a meadow that rolls over and runs down between rocks to a beach of gravel, as gently as there is room. Where a pavement, a house or a bridge comes close they
+    begin at the old edge and are steeper, of rock. Every corner of them lies on one surface, up(), so that whatever grows there can be put on it as well."""
+    STEP, ROOM = 1.3, 2.7
+    def __init__(self, city, D, h):
+        import shapely
+        r = self.r = D['extras']['river']; self.city, self.h, self.half = city, h, r['half']; self.z = np.linspace(-187.2, 187.2, 289); self.mouth = r.get('mouth') or [1e9, 1e9]; z = self.z
+        G = {k: shapely.from_wkt(v) for k, v in json.load(open(f'tools/raw/{city}/shapes.json', encoding='utf-8')).items()}; town = G['town'].buffer(-0.4)
+        near = shapely.unary_union([G[k] for k in ('walk', 'tar', 'built', 'decks', 'square', 'court', 'way')]); out = np.array([p[:2] for q in D['traffic']['paths'] for p in q['pts']]); out = cKDTree(np.concatenate([out[:-1] + (out[1:] - out[:-1]) * t for t in (0, 0.5)])); shapely.prepare(near); shapely.prepare(G['lawn']); self.free, self.shore = {}, {}; self.lawn = lambda x, z: np.where(shapely.contains(G['town'], shapely.points(x, z)), 0.05, -0.08); self.under = lambda x, z: shapely.distance(G['decks'], shapely.points(x, z)) < 1.2
+        for k in (-1, 1):
+            O = np.arange(0.5, self.ROOM + 0.45, 0.1); X = self.mid(z)[:, None] + k * (self.half + O); Z = np.broadcast_to(z[:, None], X.shape); P = shapely.points(X, Z); inside = shapely.contains(town, P)
+            ok = np.where(inside, shapely.contains(G['lawn'], P) & (shapely.distance(near, P) > 0.3), out.query(np.stack([X, Z], -1))[0] > 4.6); free = np.where(ok.all(1), len(O), np.argmin(ok, axis=1)) * 0.1 + 0.05
+            edge = shapely.points(self.mid(z) + k * (self.half + 0.2), z); free[(shapely.distance(G['rim'], edge) < 0.3) | (shapely.distance(G['decks'], edge) < 0.8)] = 0
+            if k > 0: free[(z > self.mouth[0] - 2.5) & (z < self.mouth[1] + 2.5)] = 0
+            low = np.min([np.roll(free, i) for i in range(-3, 4)], axis=0); self.free[k] = np.clip(sum(np.roll(low, i) * w for i, w in zip(range(-3, 4), (1, 2, 3, 4, 3, 2, 1))) / 16 - 0.1, 0, self.ROOM)      # runs in and out softly, never past what is free
+            top = rise(h, self.mid(z) + k * (self.half + self.free[k]), z); wild = 0.3 * np.sin(z * 0.23 + 2 * k) + 0.2 * np.sin(z * 0.61 + k) + 0.12 * np.sin(z * 1.37 + 3 * k); self.shore[k] = self.half - 1.25 - wild - 0.45 * np.clip((top - self.water(z)) / (self.free[k] + 1.2) - 1, 0, 1)      # up to where the water stands
+    def mid(self, z): return self.r['x'] + self.r['amp'] * np.sin((z + self.r['phase']) * self.r['freq'])
+    def water(self, z): return self.r['y'] + fall(self.city, z)
+    def side(self, x, z): return np.where(x < self.mid(z), -1, 1)
+    def of(self, what, k, z): return np.where(k < 0, np.interp(z, self.z, what[-1]), np.interp(z, self.z, what[1]))
+    def past(self, x, z):
+        """How many metres a spot lies behind the upper edge of the bank (less than 0: on it or in the river). Straight between two of self.z"""
+        m = np.interp(z, self.z, self.mid(self.z)); return np.abs(x - m) - self.half - self.of(self.free, np.where(x < m, -1, 1), z)
+    def up(self, x, z, k=None):
+        k = self.side(x, z) if k is None else k; o = np.abs(x - self.mid(z)); a, b = self.half + self.of(self.free, k, z), self.of(self.shore, k, z); X = self.mid(z) + k * a; top, w = rise(self.h, X, z), self.water(z); t = np.clip((o - b) / (a - b), 0, 1)
+        beach = 0.12 + 0.1 * np.sin(z * 0.31 + 2 * k); u = np.clip((t - beach) / (1 - beach), 0, 1); g = 0.09 * np.minimum(1, t / beach) + 0.91 * (0.55 * u + 0.45 * u * u * (3 - 2 * u)); return np.where(o >= a, rise(self.h, x, z), np.where(o >= b, w + (top - w) * g, w - 0.5 * np.minimum(1.1, (b - o) / 0.9)))
+    def build(self, like):
+        """The triangles of both banks and the boulders on them. like: a corner of the ground, for what else a corner has"""
+        q = np.random.default_rng(12); out = []; T_ = np.array([1.0, 0.86, 0.7, 0.54, 0.38, 0.23, 0.1, 0.0, -1.0]); moss = np.array([(0.42, 0.60, 0.28), (0.36, 0.54, 0.26)])
+        for k in (-1, 1):
+            for z0, z1 in ([(self.z[0], self.z[-1])] if k < 0 or self.mouth[0] > 1e8 else [(self.z[0], self.mouth[0]), (self.mouth[1], self.z[-1])]):
+                z = np.r_[z0, self.z[(self.z > z0 + 0.5) & (self.z < z1 - 0.5)], z1]; n = len(z); a, b = self.half + self.of(self.free, k, z), self.of(self.shore, k, z); P = np.zeros((n, len(T_), 3)); top = rise(self.h, self.mid(z) + k * a, z); w = self.water(z); slope = (top - w) / (a - b); slope = np.convolve(np.r_[slope[:1], slope, slope[-1:]], (0.25, 0.5, 0.25), 'valid'); steep = np.clip(slope - 0.75, 0, 1)
+                end = np.clip(np.minimum(np.abs(z - self.mouth[0]), np.abs(z - self.mouth[1])) / 3, 0, 1) if k > 0 else np.ones(n); lip = 0.4 + 0.2 * np.sin(z * 2.3 + k); foot = lip + 1 + 0.45 * np.sin(z * 0.55 + k * 2) + 0.25 * np.sin(z * 1.7 + k)
+                for i, t in enumerate(T_):
+                    mid_ = 0 < i < len(T_) - 1; loose = mid_ * np.where(np.arange(n) % (n - 1) == 0, 0, 1) * end; o = b + (a - b) * t if t >= 0 else b - 0.95; zz = z + q.uniform(-0.4, 0.4, n) * loose; o = np.minimum(o + q.uniform(-0.16, 0.16, n) * loose, a); y = self.up(self.mid(zz) + k * o, zz, np.full(n, k))
+                    y = np.where(i == 0, top, y) + q.uniform(-1, 1, n) * loose * (0.05 + 0.2 * steep) * (0.4 if i > 5 else 1)
+                    v = i / (len(T_) - 1); o_ = self.half - np.interp(v, [0, 0.25, 1], [0, 1, 0]) * lip - np.clip((v - 0.25) / 0.75, 0, 1) * foot; y_ = np.where(v < 0.25, top - 0.34 * v / 0.25, top - 0.34 + (w - 0.3 - top + 0.34) * (v - 0.25) / 0.75)      # at the mouth of the stream: like its own banks (streamBanks() in tools/web/js/world.js)
+                    P[:, i] = np.c_[self.mid(zz) + k * (o * end + o_ * (1 - end)), y * end + y_ * (1 - end), zz]
+                P[:, 0, 1] += self.lawn(P[:, 0, 0], P[:, 0, 2])
+                for j in range(n - 1):
+                    for i in range(len(T_) - 1):
+                        a_, b_, c_, d_ = P[j, i], P[j + 1, i], P[j + 1, i + 1], P[j, i + 1]
+                        for t in (((a_, b_, c_), (a_, c_, d_)) if (i + j) % 2 else ((a_, b_, d_), (b_, c_, d_))):
+                            m = np.mean(t, 0); nn = np.cross(t[1] - t[0], t[2] - t[0]); l = np.linalg.norm(nn)
+                            if l < 1e-6: continue
+                            nn /= l
+                            if nn[1] < 0: nn = -nn; t = (t[0], t[2], t[1])
+                            over = m[1] - float(self.water(m[2])); stone = layers(m[None], q.uniform(-0.4, 0.4))[0]; stone = stone * (0.35 if nn[1] > 0.5 else 0.7) + np.array((0.60, 0.595, 0.565)) * (0.65 if nn[1] > 0.5 else 0.3)
+                            wave = 0.5 * math.sin(m[2] * 0.55 + 2 * k) + 0.35 * math.sin(m[2] * 1.31 + 3 * T_[i]) + 0.2 * math.sin(m[2] * 2.7 + m[0]); bare = float(slope[j]) + 0.3 * wave - 0.35 * max(0.0, T_[i] - 0.75) * 4 + 0.5 * max(0.0, 0.72 - nn[1])      # whole patches are rock, never single faces
+                            if over < 0.3 + 0.16 * math.sin(m[2] * 0.9 + k) + 0.1 * wave: c = GRAVEL[q.integers(4)] * (0.72 if over < 0.06 else 0.95)
+                            elif bare < 1.12: c = LAWN[(i + j) % 2]
+                            elif nn[1] > 0.8 and over > 0.8: c = moss[(i + j) % 2] * 0.6 + stone * 0.4
+                            else: c = stone
+                            f = np.tile(like, (3, 1)); f[:, :3] = t; f[:, 3:6] = nn; f[:, 6:9] = c; out.append(f)
+        # boulders: in small groups along the edge of the water, a few on the slope, none under a bridge
+        for k in (-1, 1):
+            for z in np.arange(-185, 185, 3.1):
+                if q.random() < 0.4 or self.under(self.mid(z), z) or k > 0 and self.mouth[0] - 1 < z < self.mouth[1] + 1: continue
+                for i in range(q.integers(1, 5)):
+                    z_ = z + q.uniform(-1.1, 1.1); b = float(self.of(self.shore, k, z_)); a = self.half + float(self.of(self.free, k, z_)); high = q.random() < 0.22; o = b + ((a - b) * q.uniform(0.35, 0.7) if high else q.uniform(-0.45, 0.4)); R = (0.15 + 0.62 * q.random() ** 2.2) * (0.8 if high else 1)
+                    x = float(self.mid(z_)) + k * o; out += boulder(x, float(self.up(x, z_, k)) + R * 0.12, z_, R, q, like)
+        return np.array(out)
+
+BALL = None
+def boulder(x, y, z, R, q, like):
+    global BALL
+    if BALL is None: g = (1 + 5 ** 0.5) / 2; V = np.array([(-1, g, 0), (1, g, 0), (-1, -g, 0), (1, -g, 0), (0, -1, g), (0, 1, g), (0, -1, -g), (0, 1, -g), (g, 0, -1), (g, 0, 1), (-g, 0, -1), (-g, 0, 1)]) / (1 + g * g) ** 0.5; BALL = V, [t for t in np.ndindex(12, 12, 12) if t[0] < t[1] < t[2] and all(np.linalg.norm(V[a] - V[b]) < 1.1 for a, b in ((t[0], t[1]), (t[1], t[2]), (t[0], t[2])))]
+    V, F = BALL; a = q.uniform(0, 6.28); c, s = math.cos(a), math.sin(a); V = V * q.uniform(0.82, 1.12, (12, 1)) * R * np.array([1.25, 0.8, 0.95]); V = np.c_[V[:, 0] * c + V[:, 2] * s, V[:, 1], -V[:, 0] * s + V[:, 2] * c]; tone = np.array([(0.56, 0.58, 0.60), (0.62, 0.635, 0.655), (0.66, 0.65, 0.61), (0.60, 0.595, 0.565)])[q.integers(4)]; out = []
+    for t in F:
+        t = list(t); m = V[t].mean(0)
+        if m[1] < -0.45 * R: continue
+        n = np.cross(V[t[1]] - V[t[0]], V[t[2]] - V[t[0]])
+        if n @ m < 0: n = -n; t = [t[0], t[2], t[1]]
+        f = np.tile(like, (3, 1)); f[:, :3] = V[t] + (x, y, z); f[:, 3:6] = n / np.linalg.norm(n); f[:, 6:9] = tone * (1.04 if m[1] > 0 else 0.85); out.append(f)
+    return out
+
+def clip(T, bank):
+    """The flat ground without what lies on the banks: cut along their upper edge, which is straight between two of bank.z"""
+    x, z = T[:, :, 0], T[:, :, 2]; d = bank.past(x, z); q = (d.min(1) < 2.5) & (np.abs(z) < 187).any(1); keep = [T[~q]]; out = []
+    for t in T[q]:
+        parts = [t]; lo, hi = t[:, 2].min(), t[:, 2].max()
+        def cut_(P, d):                                      # what is on the side where d > 0, and the rest
+            A, B = [], []
+            for i in range(len(P)):
+                p, e, r, f = P[i - 1], d[i - 1], P[i], d[i]
+                if (e > 1e-6 and f < -1e-6) or (e < -1e-6 and f > 1e-6): m = p + (r - p) * (e / (e - f)); A.append(m); B.append(m)
+                if f >= -1e-6: A.append(r)
+                if f <= 1e-6: B.append(r)
+            return A, B
+        rest = list(t); pieces = []
+        for line in bank.z[(bank.z > lo + 1e-6) & (bank.z < hi - 1e-6)]:
+            hi_, lo_ = cut_(rest, [p[2] - line for p in rest])
+            if len(lo_) > 2: pieces.append(lo_)
+            rest = hi_
+        pieces.append(rest)
+        for P in pieces:
+            if len(P) < 3: continue
+            Q = np.array(P); m = np.interp(Q[:, 2], bank.z, bank.mid(bank.z))
+            for k in (-1, 1):                                # each bank for itself; the river between them is no ground
+                f = (Q[:, 0] - m) * k - bank.half - np.interp(Q[:, 2], bank.z, bank.free[k]); A, _ = cut_(list(Q), list(f))
+                out += [np.stack([A[0], A[i], A[i + 1]]) for i in range(1, len(A) - 1)]
+    if out: out = np.array(out); area = np.linalg.norm(np.cross(out[:, 1, :3] - out[:, 0, :3], out[:, 2, :3] - out[:, 0, :3]), axis=1); keep.append(out[area > 1e-5])
+    return np.concatenate(keep)
 
 TONE = np.array([(0.42, 0.44, 0.46), (0.53, 0.54, 0.55), (0.62, 0.62, 0.61), (0.69, 0.68, 0.65)])
 def layers(m, more=0.0):
@@ -218,6 +305,8 @@ def raise_(city, folder):
     st = json.load(open(f'data/{city}_streets.json', encoding='utf-8')); st = {**D, **st}; old_, new_ = np.array(st.get('bare', [])).reshape(-1, 2), np.array([(q['x'], q['z']) for q in st.get('crossings', [])]).reshape(-1, 2)
     y, m = T[:, :, 1], T[:, :, [0, 2]].mean(1); f = np.flatnonzero((y.min(1) > 0.1373) & (y.max(1) < 0.19) & (np.ptp(y, axis=1) < 0.001)); near = lambda P, r=2: (np.hypot(m[f][:, None, 0] - P[None, :, 0], m[f][:, None, 1] - P[None, :, 1]) < r).any(1) if len(P) else np.zeros(len(f), bool)
     gone = f[near(new_) | near(old_, 2.8) & (T[f][:, 0, 8] > 0.9)]; T, whose = np.delete(T, gone, 0), np.delete(whose, gone)
+    # the river as the models have it is not drawn (scripts/river.gd has a better one), and here it would lie in the banks
+    gone = (T[:, :, 1] < -0.7).all(1) & (T[:, :, 10] < 0).all(1) & (T[:, :, 11] < 0.2).all(1) & (off(T) < r['half'] + 0.15).all(1); T, whose = T[~gone], whose[~gone]; bank_ = Banks(city, D, h)
     # what belongs together
     key = np.round(T[:, :, :3] * 50).astype(np.int64).reshape(-1, 3); _, v = np.unique(key, axis=0, return_inverse=True); v = v.reshape(-1, 3)
     _, part = connected_components(sparse.csr_matrix((np.ones(2 * len(v)), (np.r_[v[:, 0], v[:, 1]], np.r_[v[:, 1], v[:, 2]])), (v.max() + 1,) * 2), directed=False); part = part[v[:, 0]]; _, part = np.unique(part, return_inverse=True); n = part.max() + 1
@@ -234,11 +323,16 @@ def raise_(city, folder):
         of[i] = m; B0[m], B1[m] = a, b; boss.append(i)
     m = len(boss); B0, B1 = B0[:m], B1[:m]; g = np.linspace(0, 1, 5); X = B0[:, 0, None, None] + (B1 - B0)[:, 0, None, None] * g[None, :, None]; Z = B0[:, 2, None, None] + (B1 - B0)[:, 2, None, None] * g[None, None, :]; under = rise(h, *np.broadcast_arrays(X, Z)).reshape(m, -1); up = under.mean(1) * 0.5 + under.max(1) * 0.5
     c = (B0 + B1) / 2; up[(np.ptp(np.stack([B0, B1]), axis=0).max(1) < 3) & (c[:, 1] < np.where(off(c) < r['half'], 0.1, -0.3))] = 0      # the boulders in the river
+    past = bank_.past(c[:, 0], c[:, 2]); ground = bank_.up(c[:, 0], c[:, 2]); wet_ = up == 0; up = np.where(wet_, fall(city, c[:, 2]) + np.maximum(0, ground - bank_.water(c[:, 2]) - 0.1) * (past < 0), np.where((past < 0) & (np.ptp(np.stack([B0, B1]), axis=0)[:, [0, 2]].max(1) < 4.5) & (off(c) > r['half'] - 0.2), ground - 0.06, up))      # what grows on its banks, and the boulders that lie on the gravel now
     low_ = np.full(m, 1e9); np.minimum.at(low_, of[stand], lo[stand, 1])
+    # flowers and small beds on the banks stay whole and go down with them; the ground there makes room
+    middle = (lo + hi) / 2; small = lies & (long_ < 1.8) & (lo[:, 1] > -0.05) & (bank_.past(middle[:, 0], middle[:, 2]) < 0) & (off(middle) > r['half'] - 0.1); sunk = np.where(small, bank_.up(middle[:, 0], middle[:, 2]) - 0.06, 0); tiny = small[part]
+    print(city, 'on the banks: small things', int(small.sum()), 'room of the banks', {k: round(float(v.mean()), 2) for k, v in bank_.free.items()}); bed = T[tiny].copy(); bed[:, :, 1] += sunk[part[tiny]][:, None]; bed_ = whose[tiny]; T, whose, part = T[~tiny], whose[~tiny], part[~tiny]
     q = lies[part]; A, a_ = T[q], whose[q]; C, c_, k_ = T[~q], whose[~q], of[part[~q]]
-    tag = np.concatenate([A, np.broadcast_to(a_[:, None, None], (len(A), 3, 1)), np.broadcast_to(part[q][:, None, None], (len(A), 3, 1))], 2); A = np.concatenate([cut(tag[a_ == i], h, 0.05 if n == 'around_ground' else 0.006, lambda T: (off(T) < r['wide'] + 2).any(1) | ((T[:, :, 1] > np.where(T[:, :, 2] < -84, -0.62, 0.05)) & (T[:, :, 1] < 0.3) & (np.abs(T[:, :, 0]) < np.where(T[:, :, 2] < -84, 45, 200))).all(1), lambda T: (off(T) < r['wide'] + 2).any(1)) for i, n in enumerate(names) if (a_ == i).any()]); a_ = np.round(A[:, 0, 14]).astype(int); old = np.cross(A[:, 1, :3] - A[:, 0, :3], A[:, 2, :3] - A[:, 0, :3])
-    y = A[:, :, 1]; full = rise(h, A[:, :, 0], A[:, :, 2]); deep = np.clip((y + 0.62) / 0.3, 0, 1); bank = off(A) < r['wide'] + 9          # what lies in the river stays there: its banks become the walls of a gorge
-    bridge = (off(A) < r['half'] - 0.1).all(1) & (y > -0.32).all(1); A[:, :, 1] = y + full * np.where(bank & ~bridge[:, None], deep, 1)
+    tag = np.concatenate([A, np.broadcast_to(a_[:, None, None], (len(A), 3, 1)), np.broadcast_to(part[q][:, None, None], (len(A), 3, 1))], 2); land_ = (A[:, :, 1] > -0.62).all(1) & (off(A) < r['half'] + 20).any(1); deck = (off(A) < r['half'] - 0.1).all(1); bays = (np.abs(tag[:, :, 2].mean(1) - (r['mouth'][0] + r['mouth'][1]) / 2) < (r['mouth'][1] - r['mouth'][0]) / 2 + 3) & (A[:, :, 0].mean(1) > 0)
+    cross_ = bank_.under(A[:, :, 0].mean(1), A[:, :, 2].mean(1)); q = land_ & ~deck & ~cross_ & ~bays; a_ = np.concatenate([a_[~q], (part_ := clip(tag[q], bank_))[:, 0, 14].round().astype(int)]); tag = np.concatenate([tag[~q], part_]); A = np.concatenate([cut(tag[a_ == i], h, 0.05 if n == 'around_ground' else 0.006, lambda T: (off(T) < r['wide'] + 2).any(1) | ((T[:, :, 1] > np.where(T[:, :, 2] < -84, -0.62, 0.05)) & (T[:, :, 1] < 0.3) & (np.abs(T[:, :, 0]) < np.where(T[:, :, 2] < -84, 45, 200))).all(1), lambda T: (off(T) < r['wide'] + 2).any(1)) for i, n in enumerate(names) if (a_ == i).any()]); a_ = np.round(A[:, 0, 14]).astype(int); old = np.cross(A[:, 1, :3] - A[:, 0, :3], A[:, 2, :3] - A[:, 0, :3])
+    y = A[:, :, 1].copy(); full = rise(h, A[:, :, 0], A[:, :, 2]); deep = np.clip((y + 0.62) / 0.3, 0, 1); bank = off(A) < r['wide'] + 9          # what lies in the river stays there: its banks become the walls of a gorge
+    bridge = (off(A) < r['half'] - 0.1).all(1) & (y > -0.32).all(1); sink = np.where(bank & ~bridge[:, None], deep, 1); A[:, :, 1] = y + full * sink + fall(city, A[:, :, 2]) * (1 - sink)
     new = np.cross(A[:, 1, :3] - A[:, 0, :3], A[:, 2, :3] - A[:, 0, :3]); l = np.linalg.norm(new, axis=1, keepdims=True); new = new / np.maximum(l, 1e-9); s = np.sign((new * A[:, 0, 3:6]).sum(1)); s[s == 0] = 1; A[:, :, 3:6] = (new * s[:, None])[:, None]
     # grass does not grow on a wall: where a slope became steep the rock shows
     flat_ = np.abs(old[:, 1]) / np.maximum(1e-9, np.linalg.norm(old, axis=1)); c = A[:, 0, 6:9]; at_ = A[:, :, [0, 2]].mean(1); q = np.flatnonzero((flat_ > 0.97) & (np.abs(new[:, 1]) < 0.8) & (c[:, 1] > c[:, 0] * 1.05) & (c[:, 1] > c[:, 2] * 1.2) & (np.abs(at_[:, 0]) < 100)); s_ = np.clip((0.8 - np.abs(new[q, 1])) / 0.16, 0, 1)[:, None]; w_ = 0.5 + 0.5 * np.sin(A[q, :, 1].mean(1) * 1.3 + np.sin(at_[q, 0] * 0.21) + np.sin(at_[q, 1] * 0.17))[:, None]; A[q, :, 6:9] = (c[q] * (1 - s_) + (np.array(ROCK[0]) * (1 - w_) + np.array(ROCK[1]) * w_) * s_)[:, None]
@@ -253,11 +347,16 @@ def raise_(city, folder):
             T_ = rough(A[mask & (a_ == i)], still if much > 0.5 else lambda P: np.zeros(len(P), bool), much); nn = np.cross(T_[:, 1, :3] - T_[:, 0, :3], T_[:, 2, :3] - T_[:, 0, :3]); nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9); g_ = np.sign((nn * T_[:, 0, 3:6]).sum(1)); g_[g_ == 0] = 1; nn *= g_[:, None]; T_[:, :, 3:6] = nn[:, None]
             c = T_[:, 0, 6:9]; m_ = T_[:, :, :3].mean(1); bare = np.where(c[:, 1] > c[:, 0] * 1.05, np.clip((0.68 - np.abs(nn[:, 1])) / 0.16, 0, 1), 1)[:, None]; stone = layers(m_, np.random.default_rng(3).uniform(-0.45, 0.45, len(m_)))
             T_[:, :, 6:9] = (c * (1 - bare) + stone * bare)[:, None]; done.append(T_); keep_.append(np.full(len(T_), i))
+    # stones that have come down lie at the foot of the rock beside the stream
+    like = A[a_ == ground_][0, 0, :14]; q = np.random.default_rng(21); wall = A[walls_]; heap = []
+    for t in wall:
+        if q.random() < 0.55 or np.ptp(t[:, 1]) < 2: continue
+        foot_ = t[np.argmin(t[:, 1])]; w_ = r['y'] + float(fall(city, foot_[2])); n = t[0, 3:6] * (1, 0, 1); n = n / (np.linalg.norm(n) or 1); R = 0.18 + 0.5 * q.random() ** 1.8; heap += boulder(foot_[0] + n[0] * q.uniform(-0.25, 0.4), w_ + R * 0.1, foot_[2] + n[2] * q.uniform(-0.25, 0.4), R, q, like)
     A, a_ = np.concatenate(done), np.concatenate(keep_); print(city, 'rough rock: triangles before', int(hill.sum() + walls_.sum()), 'after', sum(len(q) for q in done[1:]))
     foot = (C[:, :, 1] < 0.12) & (low_[k_] < 0.12)[:, None] & ((B1 - B0)[k_, 1] > 2.2)[:, None]; C[:, :, 1] += np.where(foot, np.minimum(rise(h, C[:, :, 0], C[:, :, 2]) - 0.15, up[k_][:, None]), up[k_][:, None])
-    ground_ = names.index('around_ground'); more = walls(D, h, A[a_ == ground_][0, 0, :14])
+    ground_ = names.index('around_ground'); more = np.concatenate([bank_.build(like), np.array(heap).reshape(-1, 3, 14)])
     for i, name in enumerate(names):
-        out = np.concatenate([A[a_ == i][:, :, :14], C[c_ == i]] + ([more] if i == ground_ else [])).reshape(-1, 14); out, at = np.unique(np.round(out, 4).astype('<f4'), axis=0, return_inverse=True)
+        out = np.concatenate([A[a_ == i][:, :, :14], C[c_ == i], bed[bed_ == i]] + ([more] if i == ground_ else [])).reshape(-1, 14); out, at = np.unique(np.round(out, 4).astype('<f4'), axis=0, return_inverse=True)
         out.astype('<f4').tofile(f'{folder}/{name}.up'); at.reshape(-1).astype('<i4').tofile(f'{folder}/{name}.ix'); print(name, len(M[i]), '->', len(at.reshape(-1)) // 3)
     if 'pair' in D['extras']:                                # the two who meet on a roof
         a, _, b = D['extras']['pair'][:3]; k = [i for i in range(m) if B0[i, 0] < a < B1[i, 0] and B0[i, 2] < b < B1[i, 2] and B1[i, 1] > 4]; D['extras']['pair_up'] = round(float(max((up[i] for i in k), default=0)), 2); open(f'data/{city}.json', 'w', encoding='utf-8', newline='').write(json.dumps(D, ensure_ascii=False, separators=(',', ':')))
