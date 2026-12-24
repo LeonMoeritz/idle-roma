@@ -21,18 +21,18 @@ const CARE := [1.04, 1.07, 1.1]        # Rome: what well-kept sights bring
 
 const ALL := {
 	"rome": {"icon": "restore", "name": "Restorers' workshop", "text": "Restorers look after the old stones.",
-		"guard": "Guests spend %d%% more."},
+		"fact": ["cash", "Guests spend"]},
 	"paris": {"icon": "police", "name": "Police station", "text": "Keeps pickpockets out of the lines.",
-		"guard": "Waiting annoys guests %d%% less.",
+		"fact": ["clock", "Waiting stress"],
 		"call": "A pickpocket is about at %s.", "hearts": "Bring the wallets back", "rush": "A chase as a show"},
 	"cairo": {"icon": "medic", "name": "Clinic", "text": "Medics help guests in the heat.",
-		"guard": "Midday heat is %d%% less of a burden.",
+		"fact": ["sun", "Heat stress"],
 		"call": "Somebody feels faint in the heat at %s.", "hearts": "Look after everybody", "rush": "Cold drinks for all"},
 	"kyoto": {"icon": "fire", "name": "Fire brigade", "text": "Guards the wooden temples.",
-		"guard": "A full town spoils the mood %d%% less.",
+		"fact": ["person", "Crowd stress"],
 		"call": "Incense is smouldering at %s.", "hearts": "Put it out quietly", "rush": "Show the old fire drill"},
 	"gastein": {"icon": "rescue", "name": "Mountain rescue", "text": "Brings lost hikers down safely.",
-		"guard": "Missed sights spoil the day %d%% less.",
+		"fact": ["temple", "Missed sights"],
 		"call": "Somebody is stuck on the way to %s.", "hearts": "Bring them down safely", "rush": "Let the dog say hello"},
 	"berlin": {"icon": "broom", "name": "Street sweepers", "text": "Sweep up after long nights.",
 		"guard": "Mornings are %d%% less grumpy.",
@@ -71,9 +71,8 @@ static func improve() -> bool:
 static func guard(city: String) -> float: return 1.0 - GUARD[level() - 1] if level() and Game.city == city else 1.0
 static func care() -> float: return CARE[level() - 1] if level() and Game.city == "rome" else 1.0
 
-static func guard_text(l: int) -> String:
-	var part: float = CARE[l - 1] - 1.0 if Game.city == "rome" else GUARD[l - 1]
-	return Game.t(info().guard) % roundi(part * 100)
+## The same for the menus, as a change: of what guests spend in Rome, of the trouble elsewhere. "fact" in ALL has its picture and name.
+static func eases(l: int) -> float: return CARE[l - 1] - 1.0 if Game.city == "rome" else -GUARD[l - 1]
 
 # ---- calls ----
 ## How hard the city is run just now, 0 to 1: this is what makes calls more frequent.

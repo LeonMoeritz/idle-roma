@@ -9,19 +9,19 @@ const SLOTS := [0, 8, 16]               # stars in the city for the first, secon
 
 ## good: what gets better with each level; bad: the price of it, always the same. Factors, except "mood", which is added.
 const ALL := {
-	"slow": {"icon": "summer", "name": "Slow travel", "text": "Fewer guests, but they spend more.",
+	"slow": {"icon": "summer", "name": "Slow travel",
 		"good": {"spend": [1.05, 1.1, 1.15]}, "bad": {"room": 0.65}},
-	"tours": {"icon": "guide", "name": "Group tickets", "text": "Faster tickets, worse mood.",
+	"tours": {"icon": "guide", "name": "Group tickets",
 		"good": {"desk": [1.2, 1.3, 1.4]}, "bad": {"mood": -0.16}},
-	"night": {"icon": "moon", "name": "Night life", "text": "More income from 18:00, less before noon.",
+	"night": {"icon": "moon", "name": "Night life",
 		"good": {"evening": [1.4, 1.6, 1.8]}, "bad": {"morning": 0.8}},
-	"water": {"icon": "falls", "name": "Free water and shade", "text": "Happier guests, no heat trouble, a little less income.",
+	"water": {"icon": "falls", "name": "Free water and shade",
 		"good": {"mood": [0.1, 0.14, 0.18]}, "bad": {"spend": 0.94}},
-	"shops": {"icon": "gelato", "name": "Souvenir shops", "text": "More income per sight seen, longer visits.",
+	"shops": {"icon": "gelato", "name": "Souvenir shops",
 		"good": {"seen": [0.12, 0.18, 0.24]}, "bad": {"visit": 1.15}},
-	"luxury": {"icon": "gem", "name": "Luxury tickets", "text": "Higher prices, waiting annoys twice as much.",
+	"luxury": {"icon": "gem", "name": "Luxury tickets",
 		"good": {"spend": [1.2, 1.3, 1.4]}, "bad": {"wait": 2.0}},
-	"music": {"icon": "festa", "name": "Free concerts", "text": "More hearts, a little less income.",
+	"music": {"icon": "festa", "name": "Free concerts",
 		"good": {"hearts": [1.5, 2.0, 2.5]}, "bad": {"spend": 0.9}},
 }
 

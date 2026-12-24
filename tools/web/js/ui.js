@@ -2,6 +2,7 @@
 
 /* Sticker icons: the same shapes drawn twice, first fat and white, then in colour. */
 const ICONS = {
+  marketing: '<path d="M5 19h9v12H5z" fill="#a81f2d"/><path d="M14 19 34 8v34L14 31z" fill="#ffc629"/><path d="M14 27l20 9v6L14 31z" fill="#e2950f"/><path d="M12 31h8l3 12h-8z" fill="#5a2806"/><path d="M34 19q6 1 6 6t-6 6z" fill="#cf2b34"/><path d="m41 13 4-4 2 2-4 4zM42 24h5v3h-5zM41 36l2-2 4 4-2 2z" fill="#3d8bea"/>',
   staff: '<path d="M29 45V33q0-8 7-8t9 8v12z" fill="#36b08f"/><circle cx="36" cy="17" r="6.500" fill="#c98d5e"/><path d="M29.500 16q0-8 6.500-8t6.500 8q-6-4-13 0z" fill="#3a2a2a"/><path d="M4 45V32q0-9 13-9t13 9v13z" fill="#3a4a7a"/><path d="m12 23 5 6 5-6z" fill="#ffffff"/><path d="m17 27 3 4-3 9-3-9z" fill="#d92f36"/><circle cx="17" cy="13" r="8.500" fill="#f7cfa8"/><path d="M8 13Q7 3 17 3t9 10q-4-5-9-5t-9 5z" fill="#6b4128"/>',
   crown: '<path d="M6 36 3 13l11 9L24 7l10 15 11-9-3 23z" fill="#ffc629"/><path d="M6 36h36v6H6z" fill="#e2950f"/><circle cx="24" cy="29" r="4" fill="#d92f36"/><circle cx="13" cy="31" r="2.500" fill="#3d8bea"/><circle cx="35" cy="31" r="2.500" fill="#3d8bea"/>',
   banner: '<path d="M8 5h32v5H8z" fill="#3f4252"/><path d="M12 10h24v26L24 44 12 36z" fill="#9c1f33"/><path d="M12 13h24v4H12z" fill="#f2b632"/><path d="m24 20 6 7-6 7-6-7z" fill="#f2b632"/>',
@@ -31,6 +32,11 @@ const ICONS = {
   balloon: '<path d="M24 3c11 0 16 8 16 15 0 8-8 13-11 18H19C16 31 8 26 8 18 8 11 13 3 24 3z" fill="#d92f36"/><path d="M24 3c5 0 7 8 7 15s-3 13-4 18h-6c-1-5-4-11-4-18s2-15 7-15z" fill="#ffc629"/><path d="M19 38h10v7H19z" fill="#a86a3c"/>',
   globe: '<circle cx="24" cy="24" r="19" fill="#36a9e2"/><path d="M9 14c5-7 12-9 17-8l2 5-6 4 1 5-7 2-2 6-6-3zM28 22l8-5 6 4c1 5-1 12-6 16l-5-4-1-6z" fill="#8fcb52"/><path d="M17 33l6 2 1 7-6-2z" fill="#8fcb52"/><path d="m19 25 24-13-9 24-5-8z" fill="#fff"/><path d="m29 28 14-16-9 24z" fill="#d92f36"/>',
   star: '<path d="m24 4 6 13 14 2-10 10 2 15-12-7-12 7 2-15L4 19l14-2z" fill="#ffc629"/><path d="m24 4 6 13 14 2-10 10 2 15-12-7z" fill="#f3ae1a"/>',
+  bag: '<path d="M17 14V6h14v8h-4v-4h-6v4z" fill="#5a2806"/><path d="M5 13h38v29H5z" fill="#c9702c"/><path d="M11 13h5v29h-5zM32 13h5v29h-5z" fill="#ffc629"/><path d="M5 34h38v8H5z" fill="#5a2806" opacity=".22"/>',
+  car: '<path d="M4 25l6-3 5-10h18l6 10 5 3v11H4z" fill="#3d8bea"/><path d="M4 31h40v5H4z" fill="#2468d8"/><path d="M14 22l4-6h5v6zM26 16h5l4 6h-9z" fill="#d8f1ff"/><circle cx="14" cy="36" r="5.500" fill="#3f4252"/><circle cx="34" cy="36" r="5.500" fill="#3f4252"/>',
+  seat: '<path d="M12 4h12q4 0 4 4v20H12q-4 0-4-4V8q0-4 4-4z" fill="#d92f36"/><path d="M8 25h28q5 0 5 5v5H13q-5 0-5-5z" fill="#a81f2d"/><path d="M14 35h5v9h-5zM31 35h5v9h-5z" fill="#3f4252"/>',
+  bed: '<path d="M2 8h7v35H2zM39 22h7v21h-7z" fill="#7b4a29"/><path d="M9 28h30v10H9z" fill="#9db4d6"/><path d="M19 20h15q6 0 6 6v12H19z" fill="#2f7fdb"/><path d="M9 17h6q5 0 5 5v6H9z" fill="#ffffff"/>',
+  smile: '<circle cx="24" cy="24" r="20" fill="#ffc629"/><circle cx="17" cy="19" r="3" fill="#5a2806"/><circle cx="31" cy="19" r="3" fill="#5a2806"/><path d="M13 27h22q-2 10-11 10T13 27z" fill="#5a2806"/>',
   fire: '<path d="M25 2c1 9 13 13 13 26a14 15 0 0 1-28 0c0-7 4-10 6-15 1 4 3 6 5 6 1-6-1-11 4-17z" fill="#f2512b"/><path d="M24 21c1 6 7 8 7 14a7 8 0 0 1-14 0c0-6 5-8 7-14z" fill="#ffd23c"/>',
   police: '<path d="m24 2 17 6v15c0 11-7 18-17 23C14 41 7 34 7 23V8z" fill="#2f62c9"/><path d="m24 10 4 8 9 1-6.500 6 1.500 9-8-4-8 4 1.500-9L11 19l9-1z" fill="#ffc629"/>',
   medic: '<path d="M6 6h36v36H6z" fill="#e0343c"/><path d="M19 11h10v8h8v10h-8v8H19v-8h-8V19h8z" fill="#fff"/>',

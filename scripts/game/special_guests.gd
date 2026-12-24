@@ -13,7 +13,7 @@ static var always := -1.0       # for pictures: this share instead
 static func attractiveness() -> int:
 	return Gems.DECOR.reduce(func(sum, q): return sum + (int(q.points) if Gems.is_up(q.id) else 0), 0)
 
-static func chance() -> float: return always if always >= 0 else lerpf(FEW, MANY, attractiveness() / 100.0)
+static func chance(points := attractiveness()) -> float: return always if always >= 0 else lerpf(FEW, MANY, points / 100.0)
 
 ## "" for nearly everybody.
 static func draw() -> String: return KINDS.keys().pick_random() if randf() < chance() else ""
