@@ -464,7 +464,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
             side = fy + 1.9 + 0.12 * min(10, max(0, fd - 4)) - 0.16 * max(0, fd - 16) - 0.009 * max(0, fd - 16) ** 2 + lump * step(4, 12, fd)
             level = step(-6.5, -0.5, lz) * (1 - step(30, 40, abs(lx))); side += (flat - side) * level      # the gardens and the terrace below the falls stay level
             hill = max(hill, min(side, max(-0.45, room) * (0.8 + 0.6 * math.exp(-foot / 15))))
-            gully = lambda h: fy - 0.75 + (max(h, min(hill, fy + 1.5)) - fy + 0.75) * step(brook.width(ft) * 0.8, brook.width(ft) + 1.7, fd) if ft > 0.5 or lz < -FALL_FOOT else h
+            bed_ = float(np.interp(ft - 3.2, brook.t, brook.y)) - 0.75; w_ = max(1.1, brook.width(ft)); gully = lambda h: bed_ + (max(h, min(hill, fy + 1.5)) - bed_) * step(w_ + 0.5, w_ + 2.6, fd) if ft > 0.5 or lz < -FALL_FOOT else h      # as low as the water a little further down, else the coarse net of the ground would stick out of it
         if -30 < a < 21 and 0 < t < 80: return hill
         done = (lambda h: gully(h) if gully and fd < 9 else h)
         if e < 2: return done(max(flat + up_, hill))
@@ -650,7 +650,8 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
             calm_ = 0 if any(drops[max(0, i - 2):i + 3]) or i < 3 else 1; line = []
             for j in range(C_ + 1):
                 inner = 0 < j < C_; o = -reach[i][0] + (reach[i][0] + reach[i][1]) * j / C_ + inner * rip.uniform(-0.17, 0.17); d = inner * rip.uniform(-0.26, 0.26) * (i > 0)
-                line.append((q[0] + q[3] * o - q[4] * d, low[i] + (rip.uniform(-0.05, 0.05) * calm_ if inner else -0.34 if i > 3 else 0), q[2] + q[4] * o + q[3] * d))
+                line.append((q[0] + q[3] * o - q[4] * d, low[i] + (rip.uniform(-0.05, 0.05) * calm_ if inner else 0), q[2] + q[4] * o + q[3] * d))
+                if not inner and i > 3: p = line[-1]; line[-1] = (p[0], min(p[1] - 0.34, max(p[1] - 1.2, ground(p[0], p[2]) - 0.1)), p[2])      # tucked under the bank
             net.append(line)
         x, y, z = rows[0][0], rows[0][1], rows[0][2]; dx, dz = brook.x[0] - brook.x[1], brook.z[0] - brook.z[1]; l = math.hypot(dx, dz); net.insert(0, [(p[0] + dx / l * 0.55, p[1] - 0.1, p[2] + dz / l * 0.55) for p in net[0]])      # on over the lip, under the falls
         for i in range(len(net) - 1):
@@ -673,7 +674,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
                 fine = np.linspace(a, b, (b - a) * 3 + 1); at_ = lambda V, s_: float(np.interp(s_, range(m_), V)); m = Mesh(); L_ = []
                 wide = [min(1.9, at_(reach[:, k], (a + b) / 2) - 0.1) for k in (0, 1)]; far_ = 0.0; before = None
                 for s_ in fine:
-                    x, y, z, nx, nz = (at_([q[k] for q in rows], s_) for k in range(5)); y = at_(low, s_) + (0.12 if foam_ else 0.17) * (1 if foam_ else min(1, (s_ - a) / 0.6)); far_ += math.dist(before, (x, y, z)) if before else 0; before = (x, y, z)
+                    x, y, z, nx, nz = (at_([q[k] for q in rows], s_) for k in range(5)); y = at_(low, s_) + (0.2 if foam_ else 0.27) * (1 if foam_ else min(1, (s_ - a) / 0.6)); far_ += math.dist(before, (x, y, z)) if before else 0; before = (x, y, z)
                     L_.append([((x + nx * o, y + (0 if foam_ else 0.05 * math.sin(u * 7 + a)), z + nz * o), (s_ - a) / (b - a) if foam_ else far_, u) for u in np.linspace(-1, 1, 9) for o in [(wide[0] if u < 0 else wide[1]) * u]])
                 look = (sum(wide) * 20 / 255, (a * 37 % 256) / 255, 1.0 if foam_ else 0.5)
                 for A_, B_ in zip(L_, L_[1:]):
@@ -1523,6 +1524,8 @@ def build(city):
         wild_, first_, opened_, a, b, c = firs[4]; wild_.save(raw + 'slope_wild.bin'); first_.save(raw + 'slope_first.bin'); opened_.save(raw + 'slope_open.bin'); D['slope'] = next(k for k, q in D['sites'].items() if q.get('mount'))      # one of the two is shown, see refresh() in scripts/main.gd
         D['trees'] += [{'name': 'around_fir0', 'at': a, 'when': 'wild'}, {'name': 'around_fir1', 'at': b, 'when': 'open'}, {'name': 'around_low0', 'at': c, 'when': 'wild'}]
         for i, m in enumerate((tuft(), blossoms(('#ffffff', '#ffd84d', '#ffffff')), blossoms(('#f58fb8', '#a88ff0', '#ffd84d')))): m.save(raw + f'around_low{i}.bin'); D['trees'].append({'name': f'around_low{i}', 'at': firs[3][i]})
+        for q in D['trees']:                                 # nothing grows in the stream
+            if q['name'].startswith('around_'): q['at'] = [p for i in range(0, len(q['at']), 16) if brook.near(q['at'][i + 12], q['at'][i + 14])[0] > (3.0 if 'fir' in q['name'] else 2.5) for p in q['at'][i:i + 16]]
         for i, c in enumerate(('#e5393f', '#ffb52e', '#2f7de0')): glider(c).save(raw + f'glider{i}.bin')
         def centre(cz, x):                       # the middle of the street that crosses the line there
             P = [p[:2] for q in D['traffic']['paths'] if 'a' in q and any(abs(p[0] - D['transit'][0]['line']['x']) < 2 and abs(p[1] - cz) < 5 for p in q['pts']) for p in q['pts'] if abs(p[1] - cz) < 14 and abs(p[0] - D['transit'][0]['line']['x']) < 8]

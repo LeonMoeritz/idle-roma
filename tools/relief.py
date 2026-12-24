@@ -342,7 +342,7 @@ def raise_(city, folder):
     still = lambda P: (trod.query(P[:, [0, 2]])[0] < 2.2) | (seam.query(P[:, [0, 2]])[0] < 0.15) | (np.abs(P[:, 0] - L_['x']) < 9.5) & (P[:, 2] > L_['portals'][0] - 4) & (P[:, 2] < L_['portals'][1] + 4)
     n_ = A[:, 0, 3:6]; mid = A[:, :, :3].mean(1); ground_ = names.index('around_ground'); green_ = A[:, 0, 7] > A[:, 0, 6] * 1.05; grey_ = np.ptp(A[:, 0, 6:9], axis=1) < 0.09
     hill = (a_ == ground_) & ~(A[:, :, 10] < 0).all(1) & (np.abs(n_[:, 1]) < 0.7) & (green_ | grey_) & (np.abs(mid[:, 0]) < 190) & (np.abs(mid[:, 2]) < 190) & (trod.query(mid[:, [0, 2]])[0] > 2.2) & (mid[:, 1] > 1); done = [A[~hill]]; keep_ = [a_[~hill]]
-    walls_ = (a_ != ground_) & (y.min(1) < -1.1) & (y.max(1) > -0.36) & (np.ptp(A[:, :, 1], axis=1) > 2) & (np.abs(n_[:, 1]) < 0.7); old_fall = (a_ != ground_) & (A[:, :, 10] < 0).all(1) & (np.ptp(y, axis=1) > 0.012) & (np.abs(mid[:, 2] - r.get('mouth', [1e9])[0]) < 3.5) & (y.min(1) > -0.95)      # where the stream of the town drops the lower falls run (buildFalls() in tools/web/js/gastein.js)
+    walls_ = (a_ != ground_) & (y.min(1) < -1.1) & (y.max(1) > -0.36) & (np.ptp(A[:, :, 1], axis=1) > 2) & (np.abs(n_[:, 1]) < 0.7); old_fall = (a_ != ground_) & (A[:, :, 10] < 0).all(1) & ((np.ptp(y, axis=1) > 0.012) | (np.ptp(A[:, :, 1], axis=1) > 0.3)) & (np.abs(mid[:, 2] - r.get('mouth', [1e9])[0]) < 5)      # where the stream of the town drops the lower falls run (buildFalls() in tools/web/js/gastein.js)
     done[0], keep_[0] = A[~hill & ~walls_ & ~old_fall], a_[~hill & ~walls_ & ~old_fall]
     for mask, much in ((hill, 0.55), (walls_, 0.34)):
         for i in np.unique(a_[mask]):

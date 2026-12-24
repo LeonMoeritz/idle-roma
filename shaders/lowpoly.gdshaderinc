@@ -294,7 +294,7 @@ vec4 cascade() {
 	bool goes_on = own.y > 0.25;
 	water += goes_on ? 1.2 * smoothstep(1.7, 0.3, d) : -0.55 * smoothstep(1.3, 0.1, d);
 	float foam = 0.52 * broad + 0.48 * fine + 0.12 * smoothstep(0.5, 5.0, d) - 0.35 * smoothstep(0.35, 0.0, water);
-	if (goes_on) foam -= 0.6 * smoothstep(1.5, 0.2, d);
+	if (goes_on) foam -= 0.6 * smoothstep(2.1, 0.7, d);
 	vec3 c = mix(mix(g_river_deep, g_river_light, 0.7), mix(g_river_light, vec3(0.86, 0.95, 0.96), 0.45), smoothstep(0.26, 0.42, foam));      // the colours of the river
 	c = mix(c, vec3(0.84, 0.94, 0.97), smoothstep(0.46, 0.6, foam));
 	return vec4(c, step(0.0, water));
