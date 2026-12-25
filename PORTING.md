@@ -329,6 +329,8 @@ Every city goes through the year, only Bad Gastein with snow (`"valley"` in its 
   town were tried: a third fewer triangles, but more draw calls and no gain that could be measured. The uncut `static*.res`, `plots.res`
   and `around_ground.res` are only the source for the squares and are left out of the export.
 - `scripts/quality.gd` gives up detail on slow devices: smooth edges, then the soft edges of the shadows (`g_lite`), then sharpness.
+  Phones and tablets (`handheld()`) begin without smooth edges and with 1.5 instead of 2.2 million pixels, keep the simple shadows when
+  no step helped, and go to the last step below 30 FPS. The numbers of pixels also stand in web/boot/shaders.js. Look at it with `phone=1`.
   Without a graphics card (`lame`) the shaders are built anew with `LITE`: there a branch that is not taken costs as well, so that
   way through `fragment()` has none. Such a browser can be had with Chromium's `--use-angle=swiftshader`. Measure both ways.
 - `tools/weld_models.gd` runs in the deployment only: corners are put on a grid of half a millimetre (packs far better) and shared, and each face keeps its direction in its last corner. So the
