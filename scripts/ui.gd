@@ -173,7 +173,7 @@ func _teach(dt: float) -> void:
 
 # ---- top of the screen ----
 ## One bar: what the player can spend (money, hearts, gems) and the settings, and below them the state of the city: weather and season,
-## tourists, beds. On a wide screen it is a single line. A tap anywhere opens the statistics, on a field at the page about it.
+## tourists, beds. On a wide screen it is a single line, on a phone a grid (_fit_grid). A tap anywhere opens the statistics, on a field at the page about it.
 func _toggle(m: String) -> void:
 	sound("tap")
 	world.close()
@@ -243,10 +243,13 @@ func _make_top() -> void:
 	w.fact_i = [w.sun, UiKit.icon("person", 21), UiKit.icon("bed", 24)]
 	w.facts = UiKit.row(5, [_fact("time", w.sun, "climate", w.season), _fact("tourists_l", w.fact_i[1], "stats")])
 	if Hotel.exists(): w.facts.add_child(_fact("beds_l", w.fact_i[2], "hotel"))
-	w.first = UiKit.row(5, [UiKit.wide(_purse(money, "money")), _purse(UiKit.row(5, [w.purse_i[1], w.hearts]), "interest"),
-		_purse(UiKit.row(5, [w.purse_i[2], w.gems]), "gems"), w.split, gear])
-	w.lines = UiKit.column(3, [w.first, w.facts])
-	w.top = UiKit.panel(Color(UiKit.NIGHT, 0.96), 20, 6, 5, [w.lines])
+	w.first = UiKit.row(5, [UiKit.wide(_purse(money, "money")), _purse(UiKit.row(6, [w.purse_i[1], w.hearts]), "interest"),
+		_purse(UiKit.row(6, [w.purse_i[2], w.gems]), "gems"), w.split])
+	w.above = w.first.get_children().slice(0, 3)      # the fields of the grid, column by column
+	w.below = w.facts.get_children()
+	w.gear = gear
+	w.lines = UiKit.column(GAP, [w.first, w.facts])
+	w.top = UiKit.panel(Color(UiKit.NIGHT, 0.96), 20, 6, 6, [UiKit.row(GAP, [UiKit.wide(w.lines), gear])])
 	w.top.mouse_filter = Control.MOUSE_FILTER_STOP
 	w.top.gui_input.connect(func(e: InputEvent):      # between the fields
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _toggle("overview"))
@@ -402,19 +405,71 @@ func safe_area() -> Rect2:   # what the notch and the home bar leave free
 	var k := get_window().content_scale_factor
 	return Rect2(r.position / k, r.size / k)
 
-## A narrow phone: smaller letters, the season without its name, at last smaller icons, until the top bar fits. On two lines each
-## line on its own: what the player can spend, and the facts about the city.
+## The room left and right in the fields of the top bar, and in the sign of the season.
+func _pads(field_pad: int, season_pad: int) -> void:
+	for field in w.above + w.below + [w.season]:
+		var box: StyleBoxFlat = field.get_theme_stylebox("panel")
+		box.content_margin_left = season_pad if field == w.season else field_pad
+		box.content_margin_right = box.content_margin_left
+
+## Smaller letters, the season without its name, at last smaller icons, until the top bar fits.
 func _fit(room: float) -> void:
 	w.top.custom_minimum_size.x = 0      # what is written in the fields does not count, see _reserve()
 	var one: bool = w.facts.get_parent() == w.first
+	for i in w.above.size() + w.below.size():
+		var field: PanelContainer = (w.above + w.below)[i]
+		field.custom_minimum_size = Vector2(0, 40 if not one else 42 if i < w.above.size() else 34)
+	for field in w.below:
+		field.get_child(0).alignment = BoxContainer.ALIGNMENT_CENTER if one else BoxContainer.ALIGNMENT_BEGIN
+		field.size_flags_horizontal = Control.SIZE_EXPAND_FILL if one or field == w.below[0] else Control.SIZE_FILL      # in the grid the first column takes the odd pixels, in both lines
+	w.season.size_flags_horizontal = Control.SIZE_FILL if one else Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+	w.gear.add_theme_stylebox_override("panel", UiKit.style(Color.TRANSPARENT if one else Color(0, 0, 0, 0.24), 13, 6 if one else 4))
+	if not one:
+		_fit_grid(room)
+		return
+	_pads(8, 8)
+	for field in w.above + w.below: field.get_child(0).add_theme_constant_override("separation", 6)
+	w.season_i.custom_minimum_size.x = 22
 	for step in 7:
 		_fit_facts(step)
-		if one: _fit_purse(step)
-		if (w.top if one else w.facts).get_combined_minimum_size().x <= room - (0.0 if one else 12.0): break
-	if one: return
-	for step in 7:
 		_fit_purse(step)
 		if w.top.get_combined_minimum_size().x <= room: return
+
+const GAP := 5      # between the fields of the top bar, across and down
+## A phone: what the player can spend above, the facts about the city below, in the same three columns. In a column the pictures and
+## the numbers stand exactly below each other. The settings are a fourth column as high as both lines.
+func _fit_grid(room: float) -> void:
+	w.first.add_theme_constant_override("separation", GAP)
+	w.facts.add_theme_constant_override("separation", GAP)
+	var wide: Array[float] = []
+	var free := 0.0
+	for step in 9:
+		var size: int = [18, 18, 17, 16, 15, 14, 13, 12, 11][step]
+		var pic_size: int = [26, 26, 24, 24, 22, 20, 18, 16, 16][step]
+		var pad: int = [8, 8, 7, 6, 6, 5, 5, 4, 3][step]
+		for n in ["hearts", "gems", "time", "tourists_l", "beds_l"]: if w.has(n): letters[n] = size
+		letters.coins = size + 2
+		letters.rate = clampi(size - 3, 9, 12)
+		w.season_l.visible = step == 0
+		for i in 3:
+			for pic in [w.purse_i[i], w.fact_i[i]]: pic.custom_minimum_size.x = pic_size
+		w.season_i.custom_minimum_size.x = pic_size - 4
+		w.cog.custom_minimum_size.x = pic_size + 2
+		_pads(pad, maxi(pad - 2, 2))
+		for field in w.above + w.below: field.get_child(0).add_theme_constant_override("separation", pad - 1)
+		_reserve()
+		wide.clear()
+		free = room - 12 - GAP * w.above.size() - w.gear.get_combined_minimum_size().x
+		for i in w.above.size():
+			var most: float = w.above[i].get_combined_minimum_size().x
+			if i < w.below.size(): most = maxf(most, w.below[i].get_combined_minimum_size().x)
+			wide.append(most)
+			free -= most
+		if free >= 0: break
+	for i in w.above.size():      # what is left over goes to all columns alike
+		var x := wide[i] + floorf(maxf(free, 0) / w.above.size())
+		w.above[i].custom_minimum_size.x = x
+		if i < w.below.size(): w.below[i].custom_minimum_size.x = x
 
 func _fit_facts(step: int) -> void:
 	for n in ["time", "tourists_l", "beds_l"]: if w.has(n): letters[n] = [17, 15, 16, 14, 12, 12, 11][step]
