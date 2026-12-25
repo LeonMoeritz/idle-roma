@@ -335,6 +335,8 @@ Every city goes through the year, only Bad Gastein with snow (`"valley"` in its 
 - `scripts/quality.gd` gives up detail on slow devices: smooth edges, then the soft edges of the shadows (`g_lite`), then sharpness.
   Phones and tablets (`handheld()`) begin without smooth edges and with 1.5 instead of 2.2 million pixels, keep the simple shadows when
   no step helped, and go to the last step below 30 FPS. The numbers of pixels also stand in web/boot/shaders.js. Look at it with `phone=1`.
+  Depth first (`driver/depth_prepass` in project.godot) is for browsers on Windows and Linux only: on an iPad it left stripes and specks all over the city.
+  An iPad calls itself a Macintosh, so for Godot it is `web_macos`, not `web_ios`: whatever is switched off for `web_ios` has to be off for `web_macos` too.
   Without a graphics card (`lame`) the shaders are built anew with `LITE`: there a branch that is not taken costs as well, so that
   way through `fragment()` has none. Such a browser can be had with Chromium's `--use-angle=swiftshader`. Measure both ways.
 - `tools/weld_models.gd` runs in the deployment only: corners are put on a grid of half a millimetre (packs far better) and shared, and each face keeps its direction in its last corner. So the
