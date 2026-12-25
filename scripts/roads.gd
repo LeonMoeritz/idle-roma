@@ -128,6 +128,8 @@ func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: M
 		_sign(st[0], own, 2.55, first, round_, true)
 		_sign(st[1], at, 1.5 if light else 2.55, first, round_, not light)
 	_crossings(st, ways, poles, ok)
+	var h: Array = Game.data.get("hatch", [])      # barred areas (sign 298) from tools/hatch.py
+	for i in range(0, h.size() - 5, 6): _tri(st[2], Vector3(h[i], 0.15, h[i + 1]), Vector3(h[i + 2], 0.15, h[i + 3]), Vector3(h[i + 4], 0.15, h[i + 5]), Vector3.UP, WHITE)
 	for i in 5:
 		var m: MeshInstance3D = [bare, lit, paint, bare_paint, lit_paint][i]
 		m.mesh = Relief.lay(st[i].commit(), i > 1)

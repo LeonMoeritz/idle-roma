@@ -126,7 +126,7 @@ func _again(wait: float) -> void:
 ## Where the processor does the drawing, the shaders leave out what is not needed right now. Nowhere else: building them takes a phone
 ## so long that the game would stop for a moment, and a graphics card skips what does not apply anyway.
 func _build() -> void:
-	var want := "#define LITE\n" + ("#define NIGHT\n" if night else "") + ("#define SEASON\n" if Game.has_seasons() else "") if lame and Sunlight.used and STEPS[step][2] else ""
+	var want := "#define LITE\n" + ("#define NIGHT\n" if night else "") + ("#define SEASON\n" if Game.data.id != "cairo" else "") if lame and Sunlight.used and STEPS[step][2] else ""
 	if want == defined: return
 	if full.is_empty(): for s: Shader in CITY + PLATE: full.append(s.code)
 	defined = want

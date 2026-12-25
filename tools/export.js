@@ -101,6 +101,8 @@ async function exportLook(P, l, q) {
 
 /* Only the looks of the attractions, after a change to how they are built that leaves the ways of the people alone:
    models, pictures and light. Then tools/sights.py puts the numbers into data/<city>.json and `_b.gd -- sights <city>` makes the models. */
+/* only the boats: `node tools/browser.js boats <city>`, then `_b.gd -- boats <city>` */
+async function exportBoats() { const G = view.world.group.boats.children; for (let i = 0; i < G.length; i++) await X.mesh(`${CITY.id}/boat${i}`, [[G[i].geometry, null]]); return G.length; }
 async function exportSights(ids) {
   const P = CITY.id, D = {};
   for (const l of LANDMARKS) {

@@ -559,7 +559,7 @@ const PARIS_THEME = {
   parkTree: (k, x, z, i, s) => i % 4 === 0 ? k.blossom(x, z, s) : i % 4 === 1 ? k.poplar(x, z, s) : k.tree(x, z, s * 1.1),
   alley(k) { k.plane(0, 0, 1, 0, ['#6db14a', '#4f9340']); },
   tree(k, x, z, q, s) { if (q < 0.25) k.poplar(x, z, s); else if (q < 0.55) k.tree(x, z, s * 1.05); else if (q < 0.68) k.blossom(x, z, s * 0.9); else if (q < 0.86) { k.cyl(x, 0.02, z, 0.1, 0.12, 0.5, 5, C.wood); k.wave(0.015, () => k.cyl(x, 0.4, z, 0, 0.75 * s, 2.3 * s, 8, C.cypress)); } else k.bush(x, z, s * 1.2, 0.02, q > 0.95 ? '#b48be0' : null); },
-  boat(q, i) { const c = i ? PA.bleu : PA.rouge; q.box(0, 0, 0, 2.3, 0.7, 6, C.white, { taper: 1.1 }); q.cyl(0, 0, 3.2, 1.25, 1.1, 0.7, 4, C.white); q.box(0, 0.7, 0, 2.5, 0.12, 6.4, c); q.lit(0.2, () => q.box(0, 0.8, -0.2, 1.9, 0.75, 4.6, '#a9e0f5', { taper: 0.92 })); q.box(0, 1.55, -0.2, 1.9, 0.12, 4.6, C.white); for (let j = 0; j < 6; j++) { const x = j % 2 ? 0.5 : -0.5, z = -1.9 + Math.floor(j / 2) * 1.3; q.box(x, 1.66, z, 0.34, 0.45, 0.24, [C.blue, C.pink, C.gold][j % 3]); q.ball(x, 2.28, z, 0.19, '#f3c39b'); } tricolore(q, 0, 0.7, -3, 1.9, 1, Math.PI / 2); },
+  boat: boParis,
   land: {
     haze: '#dfe8f2', hill: 8, peak: 21, seed: 23, road: '#c7bba3', shore: '#d8c9a3', woods: 0.55,
     ground: ['#94ca55', '#a6d664', '#86bd4e', '#bcdc72', '#d6d67c'], high: ['#86b25f', '#95ba6c', '#a5c07c'],

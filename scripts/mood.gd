@@ -91,16 +91,32 @@ func _snowing(t: float) -> float:
 	if u < 0 or u > 0.93: return 0.0
 	return maxf(1 - smoothstep(0.12, 0.17, u), smoothstep(0.1, 0.6, sin(t * 0.021 + 1.2)))
 
+var stage := -1              # the same in steps ...
+var turned := false          # ... and whether the last one is new: the town mirrored in the water needs its new leaves
 var season := []             # how much there is of each, for plate.gd
+## How the trees of a city go through the year: how many turn in autumn, how many bloom in spring, how withered they are in winter, 1 = the pink ones are cherry trees.
+## Palms, pines, cypresses and olives stay green. Only Bad Gastein has snow.
+const LEAVES := {"rome": [0.45, 0.2, 0.5, 0], "paris": [0.9, 0.35, 0.7, 0], "cairo": [0.0, 0.0, 0.0, 0], "kyoto": [0.9, 0.0, 0.7, 1]}
+const ELSEWHERE := [0.9, 0.3, 0.7, 0]
 ## What the shader paints: snow on everything, autumn leaves, blossoms. Each season comes slowly and goes slowly.
 func _paint(on: bool) -> void:
 	var c := Vector3.ZERO
-	if on and Game.has_seasons():
+	var trees := Vector4(1, 1, 0, 0)
+	turned = false
+	if on:
 		var y := Game.year
 		var part := func(n: float) -> float: return smoothstep(0.0, 0.1, y - n) * (1 - smoothstep(1.0, 1.07, y - n)) if y >= n else 0.0
 		c = Vector3(part.call(3.0) + (1 - smoothstep(0.0, 0.07, y)), part.call(2.0), part.call(0.0))
-		season = [c.x, c.y, c.z]
+		if not Game.has_seasons():
+			var a: Array = LEAVES.get(Game.data.id, ELSEWHERE)
+			trees = Vector4(a[0], a[1], a[2] * c.x, a[3])
+			c = Vector3(0, c.y, c.z) if a[0] > 0 else Vector3.ZERO
+		season = [c.x + trees.z, c.y, c.z]
+		var now := roundi(season[0] * 4) + 8 * roundi(c.y * 4) + 64 * roundi(c.z * 4)
+		turned = stage >= 0 and now != stage
+		stage = now
 	RenderingServer.global_shader_parameter_set("g_season", c)
+	RenderingServer.global_shader_parameter_set("g_leaves", trees)
 
 func update(t: float, focus: Vector3, dist: float, eye: Vector3, night: float, on: bool) -> void:
 	_paint(on)

@@ -9,6 +9,7 @@ from shapely import unary_union
 from shapely.geometry import LineString, Point, Polygon
 
 DEEP, LONG, SLANT = 1.36, 2.5, 0.8          # how deep a bay is, how long a place for one car, how the kerb comes back at its ends
+LINE = 0.11                                 # how wide a painted line is
 BACK = 1.2                                  # so much stays for people behind it
 CORNER, MOST = 10.4, 84                     # metres to the middle of a junction: its crossings lie about 7 m from it, and nobody may park in the 5 m beside them (StVO § 12); places in a town
 
@@ -18,7 +19,7 @@ def runs(line, d0, d1, a, b, side, step=0.4):
     ds = np.linspace(d0, d1, max(2, math.ceil((d1 - d0) / step) + 1)); return Polygon([off(d, a) for d in ds] + [off(d, b) for d in ds[::-1]])
 
 def plan(raw, T, city, tar, land, river, tri):
-    """Returns the bays as one shape and what is painted in them; tri(path) reads the triangles of a model"""
+    """Returns the bays as one shape, what is painted in them, and the floor of the places; tri(path) reads the triangles of a model"""
     LANE = 1.92; own = f"static{T['ground']}.bin"; stand = [np.zeros((0, 3, 2))]
     for f in sorted(os.listdir(raw)):
         if not (f.startswith('static') and f.endswith('.bin') and f != own): continue
@@ -50,15 +51,17 @@ def plan(raw, T, city, tar, land, river, tri):
                     if not fits: n -= 1
                 if not fits: d += 0.5; continue
                 found.append((i, side, d, n)); d += n * LONG + 2 * SLANT + float(R.uniform(2.2, 9))
-    R.shuffle(found); out = []; paint = []; slots = []; total = 0
+    R.shuffle(found); out = []; paint = []; floor = []; slots = []; total = 0
     for i, side, d, n in found:
         if total + n > MOST: continue
         total += n; line = LineString([q[:2] for q in T['edges'][int(i)]['pts']]); i, side, d, n = int(i), int(side), float(d), int(n); a, b = d + SLANT, d + SLANT + n * LONG
         wide = runs(line, a, b, LANE - 0.3, LANE + DEEP, side); P = [np.array(q) for q in wide.exterior.coords[:-1]]; m = len(P) // 2; ends = runs(line, d, b + SLANT, LANE - 0.3, LANE, side); E = [np.array(q) for q in ends.exterior.coords[:-1]]; h = len(E) // 2
         out.append(Polygon([*E[:h], E[h], *P[m:], E[-1]]).buffer(0)); out[-1] = out[-1] if out[-1].geom_type == 'Polygon' else unary_union([wide, ends])
-        for k in range(n + 1): paint.append(runs(line, a + k * LONG - 0.035, a + k * LONG + 0.035, LANE + 0.06, LANE + DEEP - 0.12, side))
+# one line along the carriageway from end to end, and one from there to the kerb between two cars: tools/town_ground.py cuts them off where the kerb begins
+        w = LINE / 2; paint.append(unary_union([runs(line, a - w, b + w, LANE - w, LANE + w, side)] + [runs(line, a + k * LONG - w, a + k * LONG + w, LANE, LANE + DEEP + 0.3, side) for k in range(n + 1)]))
+        floor.append(runs(line, a, b, LANE, LANE + DEEP + 0.3, side))
         for k in range(n):
             o = a + (k + 0.5) * LONG; p, q = (np.array(line.interpolate(o + v).coords[0]) for v in (-0.6, 0.6)); u = (q - p) / np.hypot(*(q - p)) * side; at = np.array(line.interpolate(o).coords[0]) + np.array([-u[1], u[0]]) * (LANE + DEEP / 2 + 0.05)
             slots.append([*(round(float(v), 3) for v in (*at, *u))])
     json.dump(slots, open(raw + 'bays.json', 'w')); print(len(slots), 'places to park in', len(out), 'bays')
-    return unary_union(out) if out else Polygon(), paint
+    return unary_union(out) if out else Polygon(), paint, unary_union(floor) if floor else Polygon()

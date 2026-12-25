@@ -243,7 +243,7 @@ def main(city):
     first = cap(LANE); tar = closed(first, ROUND)
     tar = unary_union([Polygon(q.exterior, [h for h in q.interiors if Polygon(h).area > 14]) for q in areas(tar)]); tar = opened(tar, 1.0).union(first).simplify(0.01)
     if channel and water.fit: tar = opened(tar.difference(water.solid().buffer(0.85)), 0.5).union(first).simplify(0.01)      # the rounding of a corner leaves a way past the last pillar of a parapet
-    parks, lines_ = (Polygon(), []) if even else bays.plan(raw, T, json.load(open(f'{ROOT}/data/{city}.json')), tar, land, river, triangles)      # the kerb steps back where cars park
+    parks, lines_, stand = (Polygon(), [], Polygon()) if even else bays.plan(raw, T, json.load(open(f'{ROOT}/data/{city}.json')), tar, land, river, triangles)      # the kerb steps back where cars park
     if not parks.is_empty: tar = opened(closed(tar.union(parks), 0.35), 0.3).union(first).union(parks.buffer(-0.12)).simplify(0.01)
     walk = tar.buffer(WALK - LANE, quad_segs=8); behind = [Point(x - t[0] * 4, z - t[1] * 4).buffer(4, cap_style='square') for x, z, t in ends]
     walk = walk.difference(unary_union([Polygon([(x - t[1] * s - t[0] * d, z + t[0] * s - t[1] * d) for s, d in ((-6, 0), (6, 0), (6, 6), (-6, 6))]) for x, z, t in ends])).intersection(dry)
@@ -251,7 +251,9 @@ def main(city):
     beyond = [Polygon([(x - t[1] * s - t[0] * d, z + t[0] * s - t[1] * d) for s, d in ((-LANE, 0), (LANE, 0), (LANE, 4), (-LANE, 4))]) for x, z, t in ends]      # a road that leaves town goes on there
     core = tar.buffer(0.02)                      # under the kerb, and over the ends of the roads outside: no gap
     if even: g.fill(core, TAR_Y, C['tar'], FACETS)
-    else: g.facets(core, TAR_Y, C['tar'], 2.2, 0.03)
+    else:
+        stand = stand.intersection(core); g.facets(core.difference(stand), TAR_Y, C['tar'], 2.2, 0.03)
+        if not stand.is_empty: g.facets(stand, TAR_Y, 0.8 * np.array(C['tar']) + 0.2 * np.array(C['pave']), 1.3, 0.03)      # where cars park the ground is a little lighter; the painted line lies on the seam
     shaft = unary_union([Polygon([(t['x'] + a * math.cos(t['ry']) + b * math.sin(t['ry']), t['z'] - a * math.sin(t['ry']) + b * math.cos(t['ry'])) for a, b in ((p['ramp'] - p['half'], p['foot'] - 1.2), (p['ramp'] + p['half'], p['foot'] - 1.2), (p['ramp'] + p['half'], p['top']), (p['ramp'] - p['half'], p['top']))])
         for t in json.load(open(f'{ROOT}/data/{city}.json')).get('transit', []) if t['kind'] == 'parking' for p in [t['ramp']] if p['deep'] > 0])      # the ramp of the car park goes down through it
     g.fill(land.buffer(0.3).difference(unary_union([shaft, *([river.buffer(0.02).difference(decks)] if channel else [])])), -0.04, C['under'])      # where facets meet there can be a pinhole: nobody shall see the sky through it
@@ -289,7 +291,7 @@ def main(city):
         for i in range(k):
             s = a + room * (i + 0.5) / k; q = l.interpolate(s); u = l.interpolate(s + 0.55), l.interpolate(s - 0.55); d = (u[0].x - u[1].x, u[0].y - u[1].y); n = math.hypot(*d); d = (d[0] / n, d[1] / n)
             P = [(q.x + d[0] * x - d[1] * w, q.y + d[1] * x + d[0] * w) for x, w in ((-0.6, -0.06), (0.6, -0.06), (0.6, 0.06), (-0.6, 0.06))]; g.fill(Polygon(P), 0.138, rgb('#fff3d6'))      # it bends with the road on a hill, or half of it goes under
-    for q in lines_: g.fill(q, 0.138, rgb('#fff3d6'))
+    for q in lines_: g.fill(q.intersection(tar), 0.138, rgb('#fff3d6'))
     # ---- squares round the sights, and the islands of the roundabouts ----
     free = land.difference(walk); hole = unary_union([Polygon(h).buffer(0) for h in T['hole']]) if T['hole'] else Polygon(); free = free.difference(hole)
     plots = [Polygon(q['out']) for q in T['plots'] if not q['inRing']]; islands = [q for q in areas(free) if any(q.contains(Point(r['x'], r['z'])) for r in [*T['rings'], *([T['piazza']] if T['piazza'] else [])])]

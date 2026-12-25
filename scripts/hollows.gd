@@ -38,6 +38,7 @@ func setup(s: Sunlight) -> void:
 		v.gui_disable_input = true
 		add_child(v)
 	above.transparent_bg = true
+	shade.transparent_bg = true      # its fourth channel is in use, too
 	var c := Camera3D.new()
 	c.projection = Camera3D.PROJECTION_ORTHOGONAL
 	c.cull_mask = Sunlight.STILL

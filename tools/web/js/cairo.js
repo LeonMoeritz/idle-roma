@@ -297,7 +297,7 @@ const CAIRO_THEME = {
     else if (q < 0.72) { k.ball(x, 0.08, z, 0.5 * s, EG.rock, { detail: 0, sy: 0.6 }); k.ball(x + 0.5 * s, 0.05, z + 0.25, 0.28 * s, EG.rockD, { detail: 0, sy: 0.6 }); }
     else if (q < 0.8) { k.cyl(x, 0, z, 0.2, 0.3, 0.5 * s, 8, '#c8764a'); k.cyl(x, 0.5 * s, z, 0.14, 0.2, 0.16, 8, '#d98d5a'); k.cyl(x + 0.55, 0, z + 0.1, 0.16, 0.24, 0.4 * s, 8, '#b8623c'); }
   },
-  boat(q, i) { const c = i ? '#2f8f9e' : '#fff8ea'; q.box(0, 0, 0, 1.5, 0.55, 4.2, c, { taper: 1.25 }); q.cyl(0, 0, 2.3, 0.94, 0.75, 0.6, 4, c); q.cyl(0, 0, -2.2, 0.9, 0.75, 0.55, 4, c); q.box(0, 0.5, 0, 1.4, 0.08, 3.8, EG.wood); q.cyl(0, 0.5, 0.9, 0.06, 0.09, 4, 6, EG.wood); q.beam([0, 1.4, 2.6], [0, 6.6, -0.8], 0.09, EG.wood); q.raw([0, 1.5, 2.5, 0, 6.5, -0.75, 0, 1.2, -2.3], i ? '#ffe2a6' : '#fffaf0', null, (x, y) => 0.02 + (6.5 - y) * 0.012); for (const z of [-1.4, -0.4]) { q.box(0.3 * (z < -1 ? 1 : -1), 0.6, z, 0.4, 0.5, 0.28, z < -1 ? '#fff' : EG.red); q.ball(0.3 * (z < -1 ? 1 : -1), 1.3, z, 0.2, '#b9805a'); } },
+  boat: boCairo,
   land: {
     haze: '#f4e3c4', hill: 9, peak: 22, seed: 37, road: '#d9b67c', shore: '#c9ae6a', banks: ['#8cc04c', '#9fce5a'], woods: 0.01,
     ground: ['#e9c785', '#f0d296', '#e2bb75', '#f5dba6', '#ebc47c'], high: ['#dba868', '#cf9656', '#e5b878'],

@@ -247,13 +247,16 @@ func frame() -> void:
 		if shot.taken < int(shot.film):
 			simulation.run(roundi(float(shot.get("gap", "0.15")) / float(shot.get("step", "0.05"))))
 			return
-	if shot.has("views"):   # views=x,z,dist,turned;x,z,...: one picture of each, <name>_0.png ..., all from one start of the game
+	if shot.has("views"):   # views=x,z,dist,turned;x,z,...: one picture of each, <name>_0.png ..., all from one start of the game; boat0,dist,turned looks at a boat
 		var all: PackedStringArray = shot.views.split(";")
 		var k: int = shot.get("taken", -1)
 		if k >= 0: main.get_viewport().get_texture().get_image().save_png(shot.shot.replace(".png", "_%d.png" % k))
 		shot.taken = k + 1
 		if shot.taken < all.size():
 			var v := all[shot.taken].split_floats(",")
+			if all[shot.taken].begins_with("boat"):      # boat0,dist,turned: where that boat is now
+				var b: Vector3 = main.extras.boats[int(all[shot.taken][4])].position
+				v = PackedFloat64Array([b.x, b.z, v[1], v[2]])
 			for i in v.size(): main.camera.aim[["x", "z", "dist", "az"][i]] = v[i]
 			if shot.has("within"): main.camera.limit()      # within=1: only as far as a player gets
 			for i in main.camera.now: main.camera.now[i] = main.camera.aim[i]
