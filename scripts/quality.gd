@@ -3,6 +3,7 @@ class_name Quality extends Node
 ## first the smooth edges (by far the most expensive part), then the soft edges of the shadows, sharpness last.
 ## If that does not help, because it is not the graphics card that is slow, it takes the steps back
 ## and lets everybody in the city take fewer turns instead (Glide.calm). The shadows always stay.
+## Phones and tablets have many small pixels and little power: they begin without smooth edges, with fewer pixels, and may go one step further.
 ## It measures twice: while the camera moves, and while it stands still, which is far less work (scripts/plate.gd). The
 ## sharpness is the same for both: with every change of it Godot makes its buffers anew, and the first picture after that is black.
 
@@ -13,10 +14,17 @@ const STEPS := [   # smooth edges, sharpness, shadows with simpler edges (web bu
 	[Viewport.MSAA_DISABLED, 0.75, true, 2],
 	[Viewport.MSAA_DISABLED, 0.5, true, 2]]
 const PIXELS := 2.2e6    # a phone has twice as many, too small to tell apart: the city is drawn with this many at most (signs and numbers with all), except with "high"
+const PIXELS_PHONE := 1.5e6    # the same for phones and tablets; web/boot/shaders.js knows both numbers
+const FEWEST := 5e5      # and there never fewer than this, whatever the step
 const FIXED := {"high": 0, "medium": 2, "low": 4}
 const NO_CARD := 2       # when the processor has to draw: straight to this one, and no further (a smaller picture hardly saves it anything)
 const LAST := 3          # "auto" never gets coarser than this
+const LAST_PHONE := 4    # ... but on a phone that is still below POOR there
+const POOR := 30.0
+const FIRST_PHONE := 1   # where "auto" begins on a phone
+const KEEP_PHONE := 2    # and what it keeps of the steps that did not help: only the sharpness comes back
 const SLOW := 52.0       # frames per second that are not enough
+const SLOW_SAVING := 26.0      # ... where the screen itself only shows 30 (an iPhone that saves power): no step helps against that
 const HELPS := 1.08      # a step down that makes it less than this much faster does not help
 const TRIES := 2         # steps to try before giving up ...
 const CALM := 1.7        # how much longer everybody waits for the next turn when the processor is slow
@@ -36,6 +44,7 @@ static var defined := "" # what these are built with now
 static var full := []    # their code as it is in the files
 var night := false
 static var lame := false        # no graphics card at work
+static var phone := false       # a phone or a tablet
 var sun: DirectionalLight3D
 var sunlight: Sunlight
 var auto := true         # off for test pictures
@@ -57,6 +66,7 @@ func setup(s: DirectionalLight3D, l: Sunlight, allowed: bool) -> void:
 	sunlight = l
 	auto = allowed
 	lame = no_card(chip())
+	phone = phone or handheld()
 	get_window().size_changed.connect(_sharpen)
 	choose(Game.w.get("quality", "auto"), false)
 	limit()
@@ -79,8 +89,9 @@ func choose(q: String, restart := true) -> void:
 		Glide.calm = CALM if q == "low" else 1.0
 	elif restart: step = 0
 	elif auto and Game.now() - float(Game.w.get("step_at", 0.0)) < DAY:   # what it found out last time
-		step = clampi(int(Game.w.get("step", 0)), 0, LAST)
+		step = clampi(int(Game.w.get("step", 0)), 0, _last())
 		Glide.calm = CALM if Game.w.get("calm", false) else 1.0
+	if phone and not FIXED.has(q): step = maxi(step, FIRST_PHONE)
 	if auto and not FIXED.has(q) and lame:
 		step = NO_CARD
 		Glide.calm = CALM
@@ -101,8 +112,9 @@ func wait(sec: float) -> void: _again(sec)
 
 func _sharpen() -> void:
 	var s := get_window().size
-	var most := 1.0 if Game.w.get("quality", "auto") == "high" else minf(1, sqrt(PIXELS / maxf(1, s.x * s.y)))
+	var most := 1.0 if Game.w.get("quality", "auto") == "high" else minf(1, sqrt((PIXELS_PHONE if phone else PIXELS) / maxf(1, s.x * s.y)))
 	sharp = most * STEPS[step][1]
+	if phone: sharp = maxf(sharp, minf(most, sqrt(FEWEST / maxf(1, s.x * s.y))))
 	var vp := get_viewport()
 	if is_equal_approx(vp.scaling_3d_scale, sharp): return
 	vp.scaling_3d_scale = sharp
@@ -202,8 +214,16 @@ func cover(on: bool) -> void:
 func _notification(what: int) -> void:   # a tab in the background hardly draws: that says nothing about the device
 	if what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_OUT]: _again(2.0)
 
+## The last step "auto" may take.
+static func _last() -> int: return NO_CARD if lame else LAST_PHONE if phone else LAST
+
+## So few pictures are too slow. The page has measured the beat of the screen before the game began (head_include in export_presets.cfg).
+static func _slow() -> float:
+	var beat = JavaScriptBridge.eval("window.beat||0", true) if phone and OS.has_feature("web") else 0
+	return SLOW_SAVING if beat != null and beat > 25 else SLOW
+
 func _process(_dt: float) -> void:
-	if not auto or step >= (NO_CARD if lame else LAST) and from < 0 or Game.w.get("quality", "auto") != "auto": return
+	if not auto or step >= _last() and from < 0 or Game.w.get("quality", "auto") != "auto": return
 	var now := Time.get_ticks_usec() / 1e6
 	var before := gap
 	gap = now - last
@@ -218,22 +238,22 @@ func _process(_dt: float) -> void:
 	frames[k] = 0
 	took[k] = 0.0
 	if from >= 0 and k != kind: return        # still busy with the other one
-	bad[k] = bad[k] + 1 if fps < SLOW else 0
+	bad[k] = bad[k] + 1 if fps < _slow() else 0
 	if bad[k] == 0 and from >= 0:             # fast enough now
 		from = -1
 		_remember()
 	if fps >= CRAWL and bad[k] < 2 or bad[k] == 0: return
 	if from >= 0:
 		if fps > was * HELPS: from = -1       # better, but not enough yet: go on from here
-		elif step - from >= TRIES or step >= (NO_CARD if lame else LAST):
-			step = from
+		elif step - from >= TRIES or step >= _last():
+			step = maxi(from, KEEP_PHONE) if phone else from
 			from = -1
 			Glide.calm = CALM
 			apply()
 			_remember()
 			_again(AGAIN)
 			return
-	if step >= (NO_CARD if lame else LAST): return
+	if step >= _last() or step >= LAST and fps >= POOR: return
 	if from < 0:
 		from = step
 		was = fps
@@ -247,6 +267,11 @@ static func chip() -> String:
 		var n = JavaScriptBridge.eval("(function(){try{var g=document.querySelector('canvas').getContext('webgl2'),e=g.getExtension('WEBGL_debug_renderer_info');return g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER)}catch(x){return ''}})()", true)
 		if n: return str(n)
 	return RenderingServer.get_video_adapter_name()
+
+## A phone or a tablet? An iPad calls itself a Mac, but a Mac has no screen to touch. web/boot/shaders.js asks the same.
+static func handheld() -> bool:
+	if OS.has_feature("web"): return JavaScriptBridge.eval("/iPhone|iPad|iPod|Android/.test(navigator.userAgent)||/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1", true) == 1      # a yes comes back as the number 1
+	return OS.has_feature("mobile")
 
 ## Does the processor do all the drawing, because no graphics card is in use?
 static func no_card(name: String) -> bool:

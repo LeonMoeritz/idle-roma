@@ -33,7 +33,7 @@ STYLE = {
     'rome': dict(tar='#827d78', under='#9c8a74', kerb='#ecdcbc', pave='#d2b88f', base='#dcb883', square='#dcbf91', trim='#f2e2c2', lawn='#86b548', path='#e6cc98',
                  river=dict(stone='#d8bd92', cap='#f0ddb6', moss='#7b7a55'), foot='#bd9c74'),
     'hongkong': dict(tar='#74777f', under='#7f838c', kerb='#ced2d8', pave='#a9adb5', base='#a1a5ad', square='#a9adb4', trim='#c9cdd3', lawn='#76b653', path='#c2c5cb',
-                  river=dict(stone='#9aa0a9', cap='#cfd4da', moss='#5f7468'), foot='#8b9099'),
+                  river=dict(stone='#9aa0a9', cap='#cfd4da', moss='#5f7468'), foot='#8b9099', lane='#b3a39d'),
 }
 # the shader lays cobbles where a face has exactly the colour of `tar` or `pave` (cobbles() in shaders/lowpoly.gdshaderinc): there every face keeps its shade
 STYLE['berlin'] = dict(tar='#6f7174', under='#79746a', kerb='#b3aea2', pave='#a7a194', base='#9f9786', square='#b3aa99', trim='#c4bdae', lawn='#879d50', path='#b9ab87',
@@ -302,7 +302,7 @@ def main(city):
         for k, i in ((e['a'], 0), (e['b'], -1)):
             if k.startswith('gate'): a, b = l.coords[i], l.coords[1 if i == 0 else -2]; d = math.dist(a, b); ends.append((*a, ((b[0] - a[0]) / d, (b[1] - a[1]) / d)))
     decks = unary_union([l.buffer(3.4, cap_style='flat') for e, l in lines if e['bridge']]); dry = land.union(decks)
-    near = town.buffer(1.2); water = Waterside(g, T, S['river'], lambda x, z: near.contains(Point(x, z)), fit=city == 'rome') if channel else None
+    near = town.buffer(1.2); water = Waterside(g, T, S['river'], lambda x, z: near.contains(Point(x, z)), fit=city in ('rome', 'paris', 'cairo', 'kyoto', 'hongkong')) if channel else None
     # parapets and pillars with 0.2 m to spare, and the walls of the quays: nobody walks there. With more the pavements lose a row of cells and get too narrow for the crossings
     # at Ponte Sant'Angelo (tools/crossings.py): the way to the Castel became 120 m longer
     stone = water.solid().buffer(0.2, quad_segs=2).union(river.buffer(WALL + 0.09).difference(unary_union([l.buffer(3.15, cap_style='square') for e, l in lines if e['bridge']]))) if channel and water.fit else Polygon()      # the other cities: once their bridges end at the quay as well, or the way over them is cut
@@ -314,6 +314,8 @@ def main(city):
     walk = tar.buffer(WALK - LANE, quad_segs=8); behind = [Point(x - t[0] * 4, z - t[1] * 4).buffer(4, cap_style='square') for x, z, t in ends]
     yards = unary_union([box(x - w / 2, z - d / 2, x + w / 2, z + d / 2) for x, z, w, d in T.get('yards') or []]).intersection(land)      # a market place and its lanes: pavement away from the streets
     walk = walk.difference(unary_union([Polygon([(x - t[1] * s - t[0] * d, z + t[0] * s - t[1] * d) for s, d in ((-6, 0), (6, 0), (6, 6), (-6, 6))]) for x, z, t in ends])).intersection(dry)
+    lanes = unary_union([LineString([p[:2] for p in q['pts']]).buffer(q['half'] - 0.1, cap_style='flat', join_style='round') for q in T.get('lanes') or []]).intersection(land).difference(tar.buffer(WALK - LANE))      # streets for people: pavement from wall to wall
+    if not lanes.is_empty: walk = walk.union(lanes.buffer(0.02))
     # one surface for all of them, main street or lane: no line and no other shade where two meet
     beyond = [Polygon([(x - t[1] * s - t[0] * d, z + t[0] * s - t[1] * d) for s, d in ((-LANE, 0), (LANE, 0), (LANE, 4), (-LANE, 4))]) for x, z, t in ends]      # a road that leaves town goes on there
     core = tar.buffer(0.02)                      # under the kerb, and over the ends of the roads outside: no gap
@@ -435,7 +437,9 @@ def main(city):
                     F_ = [(a[0], 0.24, a[1]), (b[0], 0.24, b[1]), (b[0], 0.0, b[1]), (a[0], 0.0, a[1])]; u, v_ = np.subtract(F_[1], F_[0]), np.subtract(F_[2], F_[0]); flip = np.dot(np.cross(u, v_), (n[0], 0, n[1])) < 0
                     for t in ((0, 1, 2), (0, 2, 3)):
                         for i in (t[::-1] if flip else t): g.v.append((*F_[i], *(v * 0.9 for v in C['stone']), 0.0, 0.0, 0.0))
-    else: g.facets(paving, WALK_Y, C['pave'], 1.7, 0.07)
+    else:
+        red = opened(lanes.buffer(-0.5), 0.6).intersection(paving) if not lanes.is_empty else Polygon(); g.facets(paving.difference(red), WALK_Y, C['pave'], 1.7, 0.07)
+        if not red.is_empty: g.facets(red, WALK_Y, C.get('lane', C['pave']), 1.5, 0.08)      # pavers of their own in the middle, the grey slabs go on along the houses
     g.facets(court, BASE_Y, C['base'], 1.5, 0.09)
     foot = houses.buffer(0.34, join_style='mitre').difference(houses.buffer(-0.1)).difference(tar.buffer(KERB)).intersection(land)      # every house stands in a band of stone
     g.fill(foot, WALK_Y + 0.016, C['foot'], FACETS)

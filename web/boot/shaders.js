@@ -29,9 +29,10 @@
 		const gl = canvas.getContext('webgl2', list.context);
 		if (!gl) return;
 		parallel = gl.getExtension('KHR_parallel_shader_compile');
-		// they differ where the processor has to draw (Quality.no_card()), and where the city is drawn less fine than the screen (PIXELS in scripts/quality.gd)
+		// they differ where the processor has to draw (Quality.no_card()), and where the city is drawn less fine than the screen (PIXELS and handheld() in scripts/quality.gd)
 		const card = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
-		const kind = (/swiftshader|llvmpipe|softpipe|basic render|software/i.test(name) ? 'none' : 'card') + (innerWidth * innerHeight * devicePixelRatio ** 2 > 2.2e6 ? '' : ' fine');
+		const phone = /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+		const kind = (/swiftshader|llvmpipe|softpipe|basic render|software/i.test(name) ? 'none' : 'card') + (innerWidth * innerHeight * devicePixelRatio ** 2 > (phone ? 1.5e6 : 2.2e6) ? '' : ' fine');
 		for (const [a, b] of list.programs[kind]) {
 			const k = key(list.texts[a], list.texts[b]);
 			ready.has(k) || ready.set(k, []);

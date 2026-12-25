@@ -269,7 +269,7 @@ const KYOTO_THEME = {
   house: (...a) => kyotoHouse(...a),
   gate: (k) => { k.torii(0, 0, 11.4, 7.4, KY.red, { plate: '#3a2f3a' }); },
   rail(k, d, len) { k.rail(-len / 2, d * 3.2, len / 2, d * 3.2, 0.06, 0.55, KY.red, { gap: 0.9, post: 0.14, cap: 0.13, capW: 0.2 }); for (const x of [-len / 2, -len / 6, len / 6, len / 2]) { k.cyl(x, 0.06, d * 3.2, 0.14, 0.14, 0.85, 6, KY.redD); k.ball(x, 1.05, d * 3.2, 0.17, C.gold, { detail: 0, sy: 1.2 }); } },
-  bridge(k, n, len) { for (const d of [-1, 1]) for (const x of [-len / 2 + 0.6, len / 2 - 0.6]) stoneLantern(k, x, d * 3.3, 0.8, 0.06); },
+  bridge(k, n, len) { for (const d of [-1, 1]) for (const e of [-1, 1]) stoneLantern(k, e * bridgeEnd(n, e, d), d * 3.27, 0.8, 1.04); },
   centre(k) { k.cyl(0, 0.55, 0, 1.2, 1.4, 0.5, 8, KY.moss); k.ball(0.8, 0.95, 0.4, 0.5, KY.stoneD, { detail: 0 }); k.at(0, 0.95, 0, 0, () => { k.beam([0, 0, 0], [0.2, 1.7, 0], 0.42, '#6b4436'); k.beam([0.2, 1.6, 0], [1.2, 2.9, 0.3], 0.22, '#6b4436'); k.beam([0.2, 1.6, 0], [-1, 2.8, -0.2], 0.22, '#6b4436'); k.wave(0.03, () => { for (const [x, y, z, r] of [[0, 3.6, 0, 1.6], [1.4, 3, 0.4, 1.15], [-1.3, 2.9, -0.3, 1.2], [0.2, 3, 1.2, 1], [0, 3, -1.2, 1], [0.1, 4.5, 0, 1.05]]) k.ball(x, y, z, r, y > 3.2 ? '#ffd0e0' : '#ffa9c8', { sy: 0.72 }); }); }); },
   pavilion(k) { hall(k, 0, 0, 1.9, 1.7, 1.2, { y: 0.4, rh: 1.1, over: 1.4, lit: 0.4 }); },
   parkTree: (k, x, z, i, s) => i % 4 === 0 ? maple(k, x, z, s * 1.1) : i % 4 === 2 ? pine(k, x, z, s * 1.1) : k.blossom(x, z, s * 1.05),

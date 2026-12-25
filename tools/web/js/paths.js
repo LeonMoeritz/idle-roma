@@ -54,6 +54,7 @@ function buildPaths(world) {
     }
   });
   for (const id in NODES) if (Streets.deg[id] > 2) { const [x, z] = NODES[id]; around(x - 4.4, z - 4.4, x + 4.4, z + 4.4, (c, a, b) => { if (Math.hypot(a - x, b - z) < 4.4 && road[c] >= EDGE) ok[c] = 1; }); }
+  for (const e of Streets.walks) for (const p of e.pts) around(p[0] - e.foot, p[1] - e.foot, p[0] + e.foot, p[1] + e.foot, (c, x, z) => { if (road[c] >= EDGE && !ok[c] && Math.hypot(x - p[0], z - p[1]) < e.foot - 0.15 && onLand(x, z, 0.6)) { ok[c] = 1; if (road[c] > 4) lane[c] = 0; } });
   if (PIAZZA) around(PIAZZA.x - PIAZZA.r, PIAZZA.z - PIAZZA.r, PIAZZA.x + PIAZZA.r, PIAZZA.z + PIAZZA.r, (c, x, z) => { if (Math.hypot(x - PIAZZA.x, z - PIAZZA.z) < PIAZZA.r) ok[c] = 0; });
   /* roads on pillars: nobody walks through a ramp or a pillar, but under the bridge between them */
   for (const e of Streets.decks) { e.pts.forEach((p, i) => { const h = deckAt(e, i / (e.pts.length - 1) * e.len); if (h > 0.02 && h < 2.3) around(p[0] - 4, p[1] - 4, p[0] + 4, p[1] + 4, (c, x, z) => { if (Math.hypot(x - p[0], z - p[1]) < DECK.half + 0.35) ok[c] = 0; }); }); for (const q of deckPillars(e)) around(q.x - 1.2, q.z - 1.2, q.x + 1.2, q.z + 1.2, (c, x, z) => { if (Math.hypot(x - q.x, z - q.z) < 1) ok[c] = 0; }); }
