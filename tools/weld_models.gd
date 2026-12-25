@@ -10,6 +10,7 @@
 # The game looks the same without it, only slower, so the result is not in the repository: the workflow that publishes the game
 # runs it, before live_parts.gd. By hand, because tools/ is hidden from Godot:
 # cp tools/weld_models.gd models/_w.gd && godot --headless --path . --script res://models/_w.gd [folder ...] ; rm models/_w.gd
+# (The Earth is left alone: it has a shader of its own, and its alpha means something else. See tools/globe.gd.)
 extends SceneTree
 
 var before := 0
@@ -25,7 +26,7 @@ func _init() -> void:
 	for d: String in dirs:
 		if not only.is_empty() and not only.has(d.trim_suffix("/") if d else "."): continue
 		for f in DirAccess.get_files_at("res://models/" + d):
-			if f.begins_with("live_") or f.begins_with("lamps") or f.begins_with("pin_") or not f.get_extension() in ["res", "scn"]: continue
+			if f.begins_with("live_") or f.begins_with("lamps") or f.begins_with("pin_") or (f.begins_with("globe_") and f != "globe_plane.res") or not f.get_extension() in ["res", "scn"]: continue
 			_file("res://models/" + d + f)
 	print("corners: %d -> %d, triangles: %d, %d of them ready (%.0f %% of the area)" % [before, after, count, ready, 100 * area[1] / area[0]])
 	quit()
