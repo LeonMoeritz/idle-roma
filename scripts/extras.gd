@@ -5,6 +5,7 @@ class_name Extras extends Node3D
 var mat: Material
 var groups := {}                 # project -> Node3D, hidden until bought
 var boats: Array[MeshInstance3D] = []
+var _boat_aabbs: Array[AABB] = []
 var wakes: Array[MeshInstance3D] = []      # the foam behind them
 var balloons: Array[MeshInstance3D] = []
 var chariots: Array[MeshInstance3D] = []
@@ -33,7 +34,10 @@ func setup(material: Material) -> void:
 		if q[0] == "lights": part.mesh = Relief.lay(Signals.poles())     # they stand where tools/crossings.py wants them
 		Plate.still(part)
 	for i in 2:
-		if Game.has_res("boat%d" % i): boats.append(_part("boat%d" % i, groups.boats))
+		if Game.has_res("boat%d" % i):
+			var boat := _part("boat%d" % i, groups.boats)
+			boats.append(boat)
+			_boat_aabbs.append(boat.mesh.get_aabb())
 		if Game.has_res("boat2"): wakes.append(_part("boat2", groups.boats, false))
 	for i in 3:
 		if Game.has_res("balloon%d" % i): balloons.append(_part("balloon%d" % i, groups.balloon, false))
@@ -131,6 +135,7 @@ func _light_up(id: String, node: Node3D, st: Dictionary) -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(m)
 		b.sparks = m
+		b.much = -1.0
 	beacons[id] = b
 
 ## Two cones of light, one opposite the other.
@@ -162,7 +167,9 @@ func _shine(t: float) -> void:
 		var part := fposmod(Game.hour(), 1.0)       # of the hour
 		var much := smoothstep(0.5, 0.9, night) * smoothstep(0.0, 0.02, part) * (1 - smoothstep(0.26, 0.32, part))
 		b.sparks.visible = much > 0
-		b.sparks.material_override.set_shader_parameter("much", much)
+		if much != float(b.much):
+			b.much = much
+			b.sparks.material_override.set_shader_parameter("much", much)
 
 func _travel(q: Dictionary, t: float) -> void:
 	if q.mode == "water":        # it stays where it is, what flows is in its shader
@@ -199,27 +206,28 @@ func _travel(q: Dictionary, t: float) -> void:
 func _world(l: Dictionary, x: float, z: float) -> Vector2:
 	return Vector2(l.x + cos(l.ry) * x + sin(l.ry) * z, l.z - sin(l.ry) * x + cos(l.ry) * z)
 
+func _boat_at(b: Array, r: Dictionary, wide: float, s: float) -> Vector2:
+	var z: float = b[0] + b[1] * sin(s * b[2])
+	var lean: float = r.amp * r.freq * cos(r.freq * (z + r.phase))      # how far the river goes sideways per metre
+	return Vector2(r.x + r.amp * sin(r.freq * (z + r.phase)), z) + Vector2(-1, lean).normalized() * wide * cos(s * b[2])
+
 ## Each boat shuttles on its own stretch, since the bridges are too low to pass under.
 ## They go up and down their stretch of the river in a long loop: on the right-hand side both ways, and at its ends around in a curve.
 func _sail(t: float) -> void:
 	var E: Dictionary = Game.data.extras
 	var R: Dictionary = E.river
+	var wide: float = clampf((R.half - 3) * 0.45, 0.5, 1.5)      # clear of the banks
 	for i in boats.size():
 		var b: Array = E.boats[1 - i]
-		var wide: float = clampf((R.half - 3) * 0.45, 0.5, 1.5)      # clear of the banks
-		var at := func(s: float) -> Vector2:
-			var z: float = b[0] + b[1] * sin(s * b[2])
-			var lean: float = R.amp * R.freq * cos(R.freq * (z + R.phase))      # how far the river goes sideways per metre
-			return Vector2(R.x + R.amp * sin(R.freq * (z + R.phase)), z) + Vector2(-1, lean).normalized() * wide * cos(s * b[2])
-		var here: Vector2 = at.call(t)
-		var way: Vector2 = (at.call(t + 0.1) - at.call(t - 0.1)) / 0.2
-		var turn := wrapf(((at.call(t + 0.6) - here) as Vector2).angle() - way.angle(), -PI, PI)
+		var here := _boat_at(b, R, wide, t)
+		var way := (_boat_at(b, R, wide, t + 0.1) - _boat_at(b, R, wide, t - 0.1)) / 0.2
+		var turn := wrapf((_boat_at(b, R, wide, t + 0.6) - here).angle() - way.angle(), -PI, PI)
 		var ry := atan2(way.x, way.y)
 		var level: float = R.y + River.rise(here.y)
 		boats[i].position = Vector3(here.x, level - 0.2 + sin(t * 1.7 + i) * 0.035, here.y)
 		boats[i].rotation = Vector3(-atan((River.rise(here.y + 1) - River.rise(here.y - 1)) / 2 * cos(ry)) + sin(t * 1.1 + i * 2) * 0.008, ry, clampf(turn * 0.12, -0.05, 0.05) + sin(t * 0.9 + i) * 0.012)      # downhill with the water, and into the curve
 		if wakes.is_empty(): continue
-		var box := boats[i].mesh.get_aabb()
+		var box := _boat_aabbs[i]
 		wakes[i].position = Vector3(here.x, level + 0.07, here.y)
 		wakes[i].rotation = Vector3(boats[i].rotation.x, ry, 0)
 		wakes[i].scale = Vector3(box.size.x * 0.42, 1, maxf(0.05, way.length()) * box.size.z / 6.5)
@@ -280,7 +288,8 @@ func update(t: float, dt: float, dist: float, eye: Vector3, look_of: Callable) -
 		h.position = Vector3(p.x, 0.22 + absf(sin(t * 11 + i)) * 0.07, p.y)
 		h.rotation.y = ry + c.ry
 	var col: Dictionary = Game.site("colosseum")
-	var on: bool = look_of.call("colosseum") > 0 and col.stages[look_of.call("colosseum")].get("fighters", false)
+	var coll: int = look_of.call("colosseum")
+	var on: bool = coll > 0 and col.stages[coll].get("fighters", false)
 	for i in fighters.size():
 		var m := fighters[i]
 		m.visible = on

@@ -27,8 +27,18 @@ var base := 0.0          # how high the city is around the spot it looks at
 var high := 0.0          # coming down after a journey: 1 = up at the clouds, 0 = there
 var sinking := false
 var moved := true        # has the camera moved since the labels were last put in their places? A finger moves it before the frame begins (snap)
-var placed := {}
-var placed_how := []
+var _has_placed := false
+var _pl_x := 0.0
+var _pl_z := 0.0
+var _pl_dist := 0.0
+var _pl_az := 0.0
+var _pl_lift := 0.0
+var _pl_side := 0.0
+var _pl_tilt := 0.0
+var _pl_size := Vector2.ZERO
+var _pl_flying := false
+var _pl_globe := false
+var _pl_out_tilt := 0.0
 
 func _ready() -> void:
 	eye.far = 700
@@ -308,16 +318,56 @@ func _veil(n: GeometryInstance3D) -> GeometryInstance3D:
 
 ## Every frame: `now` glides towards `aim`, and the camera is put there.
 func place(dt: float) -> void:
-	for k in now: now[k] = aim[k] if absf(aim[k] - now[k]) < 0.0005 else now[k] + (aim[k] - now[k]) * (1 - exp(-dt * 7))
+	var k := 1.0 - exp(-dt * 7.0)
+	var nx: float = aim.x if absf(aim.x - now.x) < 0.0005 else now.x + (aim.x - now.x) * k
+	var nz: float = aim.z if absf(aim.z - now.z) < 0.0005 else now.z + (aim.z - now.z) * k
+	var nd: float = aim.dist if absf(aim.dist - now.dist) < 0.0005 else now.dist + (aim.dist - now.dist) * k
+	var naz: float = aim.az if absf(aim.az - now.az) < 0.0005 else now.az + (aim.az - now.az) * k
+	var nlift: float = aim.lift if absf(aim.lift - now.lift) < 0.0005 else now.lift + (aim.lift - now.lift) * k
+	var nside: float = aim.side if absf(aim.side - now.side) < 0.0005 else now.side + (aim.side - now.side) * k
+	var ntilt: float = aim.tilt if absf(aim.tilt - now.tilt) < 0.0005 else now.tilt + (aim.tilt - now.tilt) * k
 	if high > 0:
 		if sinking: high = maxf(0, high - dt / 2.0)
-		now.dist = aim.dist * (1 + smoothstep(0, 1, high) * 1.1)
+		nd = aim.dist * (1 + smoothstep(0, 1, high) * 1.1)
+	now.x = nx
+	now.z = nz
+	now.dist = nd
+	now.az = naz
+	now.lift = nlift
+	now.side = nside
+	now.tilt = ntilt
 	# nothing to work out while it stands still
-	var how := [size(), main.flying, main.globe.on, tilt]
-	if now == placed and how == placed_how: return
+	var vp_size := size()
+	var is_flying := main.flying
+	var is_globe := main.globe.on
+	if (
+		_has_placed
+		and nx == _pl_x
+		and nz == _pl_z
+		and nd == _pl_dist
+		and naz == _pl_az
+		and nlift == _pl_lift
+		and nside == _pl_side
+		and ntilt == _pl_tilt
+		and vp_size == _pl_size
+		and is_flying == _pl_flying
+		and is_globe == _pl_globe
+		and tilt == _pl_out_tilt
+	):
+		return
 	moved = true
-	placed = now.duplicate()
-	placed_how = how
+	_has_placed = true
+	_pl_x = nx
+	_pl_z = nz
+	_pl_dist = nd
+	_pl_az = naz
+	_pl_lift = nlift
+	_pl_side = nside
+	_pl_tilt = ntilt
+	_pl_size = vp_size
+	_pl_flying = is_flying
+	_pl_globe = is_globe
+	_pl_out_tilt = tilt
 	base = 0.0 if main.globe.on else Relief.around(now.x, now.z) + Ground.at(now.x, now.z)
 	var want: float = now.tilt - (0.13 * smoothstep(80, 200, now.dist) if Game.data.get("valley", false) else 0.0)
 	var free := want

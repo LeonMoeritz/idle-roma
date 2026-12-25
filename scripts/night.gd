@@ -8,6 +8,11 @@ var env: Environment
 var night := 0.0
 static var dark := 0.0      # how dark it is: 0 = day, 1 = night
 var now := []                # the light in numbers, for plate.gd: the last one says whether windows are lit
+var _last_up := Vector3(INF, INF, INF)
+var _last_down := Vector3(INF, INF, INF)
+var _last_haze := Vector3(INF, INF, INF)
+var _last_night := -1.0
+var _last_win := -1.0
 var aim := Vector3.UP         # where sun or moon stand now; scripts/sunlight.gd follows in small steps
 var power := Vector3.ONE     # how strong the sun is, compared with the light in the shadow
 var base: Image
@@ -125,15 +130,34 @@ func update(h := Game.hour(), fixed := false) -> void:
 		up = up.lerp(Vector3(0.93, 1.0, 1.13) * bright * 1.12, 0.75 * g)
 		down = down.lerp(Vector3(0.95, 1.0, 1.06) * bright * 0.62, 0.75 * g)
 		haze = haze.lerp(Color(0.52, 0.59, 0.66) * haze.get_luminance(), 0.8 * g)
-	RenderingServer.global_shader_parameter_set("g_up", up)
-	RenderingServer.global_shader_parameter_set("g_down", down)
-	RenderingServer.global_shader_parameter_set("g_haze", _vec(haze)); env.background_color = haze.linear_to_srgb()
-	RenderingServer.global_shader_parameter_set("g_night", night)
+	if up != _last_up:
+		_last_up = up
+		RenderingServer.global_shader_parameter_set("g_up", up)
+	if down != _last_down:
+		_last_down = down
+		RenderingServer.global_shader_parameter_set("g_down", down)
+	var hv := _vec(haze)
+	if hv != _last_haze:
+		_last_haze = hv
+		RenderingServer.global_shader_parameter_set("g_haze", hv)
+	var bg := haze.linear_to_srgb()
+	if env.background_color != bg: env.background_color = bg
+	if night != _last_night:
+		_last_night = night
+		RenderingServer.global_shader_parameter_set("g_night", night)
+		halos.visible = night > 0.02
 	dark = night
 	var w: Array = Game.data.windows; i = 0
 	while i < w.size() - 2 and w[i + 1][0] <= h: i += 1
-	RenderingServer.global_shader_parameter_set("g_win", lerpf(w[i][1], w[i + 1][1], (h - w[i][0]) / (w[i + 1][0] - w[i][0])))
-	halos.visible = night > 0.02
+	var win := lerpf(w[i][1], w[i + 1][1], (h - w[i][0]) / (w[i + 1][0] - w[i][0]))
+	if win != _last_win:
+		_last_win = win
+		RenderingServer.global_shader_parameter_set("g_win", win)
 	var s := _vec(sun.light_color.srgb_to_linear()) * sun.light_energy
 	power = s * 0.25 * 0.75 / down.lerp(up, 0.9).clampf(0.001, 100.0) * PI
-	now = [up.x, up.y, up.z, down.x, down.y, down.z, s.x, s.y, s.z, haze.r, haze.g, haze.b, night]
+	if now.size() != 13: now.resize(13)
+	now[0] = up.x; now[1] = up.y; now[2] = up.z
+	now[3] = down.x; now[4] = down.y; now[5] = down.z
+	now[6] = s.x; now[7] = s.y; now[8] = s.z
+	now[9] = haze.r; now[10] = haze.g; now[11] = haze.b
+	now[12] = night
