@@ -31,6 +31,8 @@ class Person:
 	var next: Buses.Stop     # and the one they get off at
 	var moving := false
 	var wob := 0.1
+	var lane := 0.5          # where across a square or a pedestrian street they walk, and what those who walk together keep between them, see _spread
+	var aside := 0.0
 	var path := PackedVector4Array()   # w = 1: step inside here
 	var sway := STRAIGHT     # the next point of it that has to be moved a little to the right, see _sway
 	var leg := 0
@@ -141,6 +143,7 @@ func setup() -> void:
 	zeb = raw.slice(gw * gh)
 	_mark(Game.data.cells, 0, 0)      # the crossings are those of tools/crossings.py
 	_mark(Game.data.paved, 1, 0)
+	_mark(Game.data.roam.get("cells", []), 2, 0)
 	for i in Game.data.stripes.size(): _mark(Game.data.stripes[i], 3, i + 1)
 	crowd = Crowd.new(self)
 	life = Life.new(self)
@@ -240,6 +243,11 @@ func off_kerb(x: float, z: float) -> bool:
 	var c := cell(x, z)
 	return c >= 0 and ok[c] < 1
 
+## A place to walk on that is no crossing
+func dry_spot(p: Vector2) -> bool:
+	var c := cell(p.x, p.y)
+	return c >= 0 and (ok[c] == 1 or ok[c] == 2)
+
 func clear(a: Vector2, b: Vector2) -> bool:
 	if cell(a.x, a.y) < 0 or cell(b.x, b.y) < 0: return false
 	var n := maxi(1, ceili(a.distance_to(b) / 0.1))
@@ -264,6 +272,7 @@ func _sway(p: Person) -> void:
 	if i >= p.path.size() - 1:
 		p.sway = STRAIGHT
 		return
+	if crowd and _spread(p, i): return
 	var at := p.path[i]
 	var a := Vector2(p.path[i - 1].x, p.path[i - 1].z)
 	var n := Vector2(p.path[i + 1].x, p.path[i + 1].z)
@@ -273,6 +282,43 @@ func _sway(p: Person) -> void:
 		if clear(a, v) and clear(v, n):
 			p.path[i] = Vector4(v.x, at.y, v.y, 0)
 			return
+
+const PIECE := 4.0           # metres: so long is a stretch of the way before the next look to both sides
+const BROAD := 3.4           # from this width on a walk is a place to stroll across, and no longer two streams
+const REACH := 7.0           # nobody looks further to one side
+const RIM := 0.45            # so much stays free at walls and kerbs
+
+## Squares and pedestrian streets are used from one side to the other: everybody has a share of the width (`lane`, 0 = left, 1 = right) that changes a little
+## on the way. Long straight parts are cut into pieces for it. False = this is a common pavement, or a crossing is near.
+func _spread(p: Person, i: int) -> bool:
+	var a := Vector2(p.path[i - 1].x, p.path[i - 1].z)
+	var at := Vector2(p.path[i].x, p.path[i].z)
+	var far := a.distance_to(at)
+	if far < 1.2 or p.path[i].w != 0.0 or p.path[i - 1].w != 0.0: return false
+	var cut := far > PIECE * 1.5
+	var c := a.lerp(at, PIECE / far) if cut else at
+	var side := Vector2(a.y - at.y, at.x - a.x) / far        # to the right
+	var left := _free(c, -side)
+	var width := left + _free(c, side)
+	if width < BROAD: return false
+	var share := clampf(p.lane + 0.16 * sin(c.x * 0.21 + p.lane * 40.0) + 0.12 * sin(c.y * 0.27 - p.lane * 25.0), 0.0, 1.0)
+	var most := a.distance_to(c) * 0.55                      # nobody turns off sharply
+	var off := clampf(clampf(RIM - left + share * (width - 2.0 * RIM) + p.aside, RIM - left, width - left - RIM), -most, most)
+	var n := at if cut else Vector2(p.path[i + 1].x, p.path[i + 1].z)
+	for k: float in [1.0, 0.6, 0.3]:
+		var v := c + side * off * k
+		if not (clear(a, v) and clear(v, n) and dry(a, v)): continue
+		var y := lerpf(p.path[i - 1].y, p.path[i].y, PIECE / far) if cut else p.path[i].y
+		if cut: p.path.insert(i, Vector4(v.x, y, v.y, 0))
+		else: p.path[i] = Vector4(v.x, y, v.y, 0)
+		return true
+	return false
+
+## So many metres can be walked from here in this direction before a wall, a kerb or a crossing
+func _free(at: Vector2, to: Vector2) -> float:
+	var d := 0.0
+	while d < REACH and dry_spot(at + to * (d + 0.3)): d += 0.3
+	return d
 
 const STRAIGHT := 1 << 30
 var transit_level := Callable()
@@ -314,6 +360,7 @@ func make(state: String, kind := "") -> Person:
 	p.size = (0.94 + randf() * 0.2) * (0.72 if randf() < 0.14 else 1.0)
 	if crowd: p.size = 0.94 + randf() * 0.2     # children do not walk through town alone, see bands.gd
 	p.fresh = 5 + randf() * (120 if kind == "local" else 70)
+	p.lane = randf()
 	p.wob = 0.42 + randf() * 0.3 if crowd else 0.03 + randf() * 0.36      # two streams on every pavement
 	var hair := 1 if randf() < 0.45 else 0
 	if kind == "local": p.looks = Color(0, randi() % 6 + 6 * (randi() % 7) + 60 * (16 + randi() % 6), [0, 1, 1, 3][randi() % 4], hair + (64 if randf() < 0.35 and p.size > 0.9 else 0))
