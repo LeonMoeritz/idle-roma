@@ -104,6 +104,7 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - Prices are meant to be believable, in euros: a visit costs what it costs in real life once the sight is at level 100 (`ticket`), about a third of that when it opens. No sight ever takes hundreds. A new town earns about 150 a day, a finished one some ten thousands.
 - **All prices stand in `data/prices.json`, kept by hand.** `Game._price()` lays them over the files of the cities, where the prices of the first web version (`unlock`, `cost`, `growth`, `income`, `guide`, `mult`, `costs`) are still exported from tools/web/js but no longer read. A new sight or project needs a line there; `tools/check_data.py` says if it is missing.
 - Income grows because more guests come (stars, transport, room, faster lines), not because each of them pays millions. So keep factors on all income small: a project 4 to 12 %, a star in another city 0.2 %.
+- Every city begins with no money (`budget`): the first comes from the visitors of its first sight. In the tutorial `FIRST_COINS` lie in the Trevi Fountain, so nobody has to wait for them.
 - After every change play it through: `godot --headless --path . res://tools/pace.tscn -- city=rome hours=8` buys the cheapest thing all the time and prints when each sight opens. Aim: the second sight after 10 to 20 minutes, the third after 1 to 2 hours, then every one or two hours another one.
 - Saves from before (without `euros`) are converted once in `Game._to_euros()`: what is built stays, the money shrinks.
 
@@ -311,7 +312,8 @@ They follow the German road traffic regulations (StVO); please add no rules of o
 - `Loading` belongs to the autoload `Game`, so it stays up while the scene is rebuilt (travelling, starting over).
 - A new game stands still behind the title screen; `Game.started` says that it has been left (once per start of the app).
 - `Game.w.tutorial`: the step, -1 when finished or skipped. Saves from before the tutorial get -1. Steps are the list `STEPS`, their words in `words()`. Only what is lit up can be touched.
-- Pictures: `title=1`, `tutorial=3` (any step), with `lang=de` and `--resolution 390x780` for a phone.
+- `scripts/tips.gd` explains the rest of the game after that, one card at a time, when something first matters (the first full waiting line, enough hearts for a policy, a new city ...) or when its page is opened. It holds nothing up and goes by itself once the player has done what it is about. A new part of the game needs a tip: a line in `ALL`, words, `_due()` and `_known()`, German in data/de.json. `Game.w.tips` = what has been explained, `Game.w.tips_on` = the switch in Settings, Help, where all of them can be read again. Card and buttons of both are in `scripts/coach.gd`.
+- Pictures: `title=1`, `tutorial=3` (any step), `tip=policies` (any tip; with `panel=` beside a panel), with `lang=de` and `--resolution 390x780` for a phone.
 
 ## Air, mirrored light, colours (scripts/look.gd, shaders/finish.gdshaderinc)
 - `finish()` is the last touch of every opaque pixel: morning mist with shafts of light, wet streets that mirror, colour grading, darker corners. It is part of drawing the city, no pass over the screen, and the resting picture (scripts/plate.gd) calls the same function, so nothing changes when the camera stops. Devices without a graphics card (`LITE`) go without it.
