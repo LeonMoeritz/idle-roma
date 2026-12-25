@@ -178,6 +178,12 @@ function buildWorld(scene) {
     if (where) { const c = Math.cos(ry), s = Math.sin(ry), roof = [[0, 0], [-0.2, 0.12], [0.22, -0.1], [0.08, 0.22]].map(([a, b]) => { const u = x + c * a * w1 + s * b * d1, v = z - s * a * w1 + c * b * d1; return [u, roofAt(from, u, v), v]; }); homes.push({ x, z, ry, w: w1, d: d1, roof, h: roof[0][1], e: where[0], i: where[1], s: where[2] }); } return true;
   };
   const row = (extra, chance) => { for (const e of town) { if (e.bridge || e.ring === 'piazza') continue; for (const s of [1, -1]) { if (e.ring && s < 0) continue; for (let i = 2; i < e.pts.length - 2;) { const p = e.pts[i], w1 = 3.5 + R() * 2.1, d1 = 3.5 + R() * 1.1, o = s * (ROAD.walk + 1 + extra + d1 / 2), ok = R() < chance && houses < T.houseMax && put(p[0] + p[2] * o, p[1] + p[3] * o, w1, d1, Math.atan2(-p[2] * s, -p[3] * s), extra ? null : [e, i, s]); i += ok ? Math.ceil((w1 + 0.5 + (R() < 0.25 ? 2.5 : 0)) / 1.2) : 1; } } } };
+  /* A house whose place is known: where = [street, spot on it, side], room = how much is kept free round it */
+  const stand = (x, z, w1, d1, ry, fl, where, o) => {
+    const from = k.pos.length; home(k, x, z, () => k.at(x, 0, z, ry, () => T.house(k, R, w1, d1, fl, o))); houses++;
+    const c = Math.cos(ry), s = Math.sin(ry), roof = [[0, 0], [-0.2, 0.12], [0.22, -0.1], [0.08, 0.22]].map(([a, b]) => { const u = x + c * a * w1 + s * b * d1, v = z - s * a * w1 + c * b * d1; return [u, roofAt(from, u, v), v]; }); if (where) homes.push({ x, z, ry, w: w1, d: d1, roof, h: roof[0][1], e: where[0], i: where[1], s: where[2] });
+  };
+  if (T.rows) T.rows({ town, free, markBox, veils, atDoor, stand, k });
   if (!T.blocks) { row(0, T.dense || 0.75); row(5.4, T.dense || 0.6); }
   if (!T.blocks) for (let i = 0; i < 1500 && houses < T.houseMax; i++) { const x = MAP.x + (R() - 0.5) * 150, z = (R() - 0.5) * 126, n = Streets.nearest(x, z); if (n.d > 17) continue; put(x, z, 3.4 + R() * 1.4, 3.4 + R(), Math.atan2(n.x - x, n.z - z)); }
 

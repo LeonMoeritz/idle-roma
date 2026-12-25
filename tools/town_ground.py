@@ -196,6 +196,22 @@ def fence(g, shore, paths, free, verge, green):
             run = []
     print(round(long_), 'metres of fence along the water')
 
+def rejoin(ok, zebra, band, step):
+    """Pavement a post, a tree or the corner of a wall cuts in two: where the ends lie less than 0.9 m apart and there is pavement in between (band), people squeeze past. Returns how many places"""
+    from scipy import ndimage
+    n = 0; r = int(round(0.9 / step / 2)) + 1; near = np.ones((2 * r + 1, 2 * r + 1), bool)
+    for _ in range(4):
+        lab, count = ndimage.label((ok > 0) | (zebra > 0)); size = np.bincount(lab.ravel()); size[0] = 0; main = size.argmax(); done = 0
+        for k in np.argsort(-size):
+            if k == main or size[k] < 24: continue
+            own = ndimage.binary_dilation(lab == k, near); gap = band & (ok == 0) & own & ndimage.binary_dilation((lab > 0) & (lab != k), near)
+            for q in range(1, ndimage.label(gap, np.ones((3, 3)))[1] + 1):
+                spot = ndimage.label(gap, np.ones((3, 3)))[0] == q; touch = set(np.unique(lab[ndimage.binary_dilation(spot)])) - {0}
+                if k in touch and len(touch) > 1: ok[spot] = 1; done += 1
+        n += done
+        if not done: break
+    return n
+
 def promenade(raw, to):
     """The walk along the river that the plan of the city draws (tools/web/js/gastein.js): out of the models, and as a shape that goes on until it meets the pavement (to)"""
     kept = raw + 'promenade.old'
@@ -241,6 +257,7 @@ def main(city):
     parks, lines_, stand = (Polygon(), [], Polygon()) if even else bays.plan(raw, T, json.load(open(f'{ROOT}/data/{city}.json')), tar, land, river, triangles)      # the kerb steps back where cars park
     if not parks.is_empty: tar = opened(closed(tar.union(parks), 0.35), 0.3).union(first).union(parks.buffer(-0.12)).simplify(0.01)
     walk = tar.buffer(WALK - LANE, quad_segs=8); behind = [Point(x - t[0] * 4, z - t[1] * 4).buffer(4, cap_style='square') for x, z, t in ends]
+    yards = unary_union([box(x - w / 2, z - d / 2, x + w / 2, z + d / 2) for x, z, w, d in T.get('yards') or []]).intersection(land)      # a market place and its lanes: pavement away from the streets
     walk = walk.difference(unary_union([Polygon([(x - t[1] * s - t[0] * d, z + t[0] * s - t[1] * d) for s, d in ((-6, 0), (6, 0), (6, 6), (-6, 6))]) for x, z, t in ends])).intersection(dry)
     # one surface for all of them, main street or lane: no line and no other shade where two meet
     beyond = [Polygon([(x - t[1] * s - t[0] * d, z + t[0] * s - t[1] * d) for s, d in ((-LANE, 0), (LANE, 0), (LANE, 4), (-LANE, 4))]) for x, z, t in ends]      # a road that leaves town goes on there
@@ -329,10 +346,12 @@ def main(city):
     low = np.concatenate(low); low = shapely.linestrings(low[:, (0, 1, 2)].reshape(-1, 3, 2)); low = low[shapely.intersects(low, town.buffer(1))]
     things = [Point(q[0], q[1]).buffer(r) for L, r in ((T['stops'], 2.3), (T.get('lamps') or [], 0.3), ([(h[0], h[2]) for h in city_['cafes']['halos']], 1.3), (city_['doors'], 0)) for q in L if r]
     things += [Point(a['post'][0], a['post'][1]).buffer(0.35) for j in city_['signals'] for a in j['arms'] if a.get('post')] + [Polygon(q['out']).buffer(0.3) for q in T['plots']]
-    paved = (walk.union(tar.buffer(PAVE).intersection(dry)) if even else walk).difference(unary_union([tar.buffer(0.3), built.buffer(0.3), hole.buffer(0.6), river.buffer(0.5), *(q.buffer(0.3) for q in beyond if even), unary_union(shapely.buffer(low, 0.25, quad_segs=1)), *things]))
-    more = shapely.contains_xy(paved, X, Z) & (ok == 0) & (zebra == 0); ok[more] = 1; np.concatenate([ok.ravel(), zebra.ravel()]).tofile(raw + 'walk.map'); print(int(more.sum()), 'more cells of pavement to walk on')
+    paved = (walk.union(tar.buffer(PAVE).intersection(dry)) if even else walk).union(yards).difference(unary_union([tar.buffer(0.3), built.buffer(0.3), hole.buffer(0.6), river.buffer(0.5), *(q.buffer(0.3) for q in beyond if even), unary_union(shapely.buffer(low, 0.25, quad_segs=1)), *things]))
+    more = shapely.contains_xy(paved, X, Z) & (ok == 0) & (zebra == 0); ok[more] = 1
+    joined = rejoin(ok, zebra, shapely.contains_xy(walk.union(yards).difference(unary_union([tar.buffer(0.12), built.buffer(0.12), hole, river.buffer(0.45)])), X, Z), D['S'])
+    np.concatenate([ok.ravel(), zebra.ravel()]).tofile(raw + 'walk.map'); print(joined, 'places where people squeeze past a post;', int(more.sum()), 'more cells of pavement to walk on')
     feet = unary_union([box(x - 0.26, z - 0.26, x + 0.26, z + 0.26) for x, z in zip(X[ok > 0], Z[ok > 0])]); used = unary_union([walk.buffer(1.6), closed(feet, 0.8).buffer(0.5), square.union(trim).buffer(0.8), built.buffer(0.55), river.buffer(1.4), hole.buffer(1.5)])
-    if even: walk = tar.buffer(PAVE, quad_segs=8).intersection(walk.union(land)); used = unary_union([walk, trodden.buffer(0.12), square.union(trim).buffer(0.25), closed(built, 0.9).buffer(0.3), hole.buffer(0.5), river.buffer(0.42), brook.buffer(0.3)])
+    if even: walk = tar.buffer(PAVE, quad_segs=8).intersection(walk.union(land)).union(yards); used = unary_union([walk, trodden.buffer(0.12), square.union(trim).buffer(0.25), closed(built, 0.9).buffer(0.3), hole.buffer(0.5), river.buffer(0.42), brook.buffer(0.3)])
     lawn = MultiPolygon([q for q in areas(opened((land.difference(tar).difference(hole) if even else free).difference(used), 0.5 if even else 0.8).simplify(0.03)) if q.area > 7])
     if even: lawn = unary_union([lawn, *(q for q in areas(opened(unary_union([river, brook]).buffer(2.2).intersection(land).difference(unary_union([tar, used, lawn])), 0.12)) if q.area > 0.8)]); lawn = MultiPolygon(areas(lawn))      # grass, not gravel, on the narrow strip between a path and the water
     border = lawn.buffer(-0.16, quad_segs=4)

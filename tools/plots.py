@@ -165,9 +165,9 @@ def apart(city):
     for f in sorted(glob.glob(f'tools/raw/{city}/static*.homes')):
         of[f[:-6]] = q = np.fromfile(f[:-6] + '.bin', np.float32); v = q[1:].reshape(-1, 3, 9)
         for a, b, x, z in np.fromfile(f, np.float32).reshape(-1, 4): H.append([f[:-6], int(a), int(b), float(x), float(z), MultiPoint(v[int(a):int(b)][:, :, [0, 2]].reshape(-1, 2)).convex_hull, 1.0])
-    now = lambda h: affinity.scale(h[5], h[6], h[6], origin=(h[3], h[4])).buffer(0.08)
+    now = lambda h, room=0.08: affinity.scale(h[5], h[6], h[6], origin=(h[3], h[4])).buffer(room)      # wall to wall in a row is no overlap
     for _ in range(16):
-        tight = {i for i in range(len(H)) for j in range(len(H)) if i != j and math.hypot(H[i][3] - H[j][3], H[i][4] - H[j][4]) < 14 and now(H[i]).intersects(now(H[j]))} | {i for i in range(len(H)) if H[i][6] > 0.8 and now(H[i]).intersects(street)}
+        tight = {i for i in range(len(H)) for j in range(len(H)) if i != j and math.hypot(H[i][3] - H[j][3], H[i][4] - H[j][4]) < 14 and now(H[i], 0.01).intersects(now(H[j], 0.01))} | {i for i in range(len(H)) if H[i][6] > 0.8 and now(H[i]).intersects(street)}
         if not tight: break
         for i in tight: H[i][6] -= 0.015
     for h in H:
