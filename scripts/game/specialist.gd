@@ -36,6 +36,7 @@ static func info(c := Game.city) -> Dictionary: return ALL[c]
 static func level(c := Game.city) -> int: return clampi(int(Game.saved(c).get("lab", 0)), 0, MAX)
 static func cost() -> float: return Game.prices.lab[mini(level(), MAX - 1)]
 static func can_improve() -> bool: return level() < MAX and Game.coins >= cost()
+static func steps() -> int: return Economy.steps(Game.prices.lab.slice(level()), Game.coins)      # so many levels there is money for
 static func improve() -> bool:
 	if level() >= MAX or not Economy.spend(cost()): return false
 	Game.s.lab = level() + 1

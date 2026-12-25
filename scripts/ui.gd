@@ -696,6 +696,7 @@ func _refresh_houses() -> void:
 		var h: Dictionary = houses[n]
 		var l := TownHall.level() if n == "hall" else Specialist.level()
 		h.medal.display(l, "" if l else "can" if Specialist.can_improve() else "lock")
+		h.medal.offer((TownHall.steps() if n == "hall" else Specialist.steps()) if l else 0)
 		var who := "" if main.preview else "item_" + TownHall.visitor() if n == "hall" and TownHall.visitor() else "spec_" + Game.city if n == "lab" and Specialist.ready() else ""
 		if h.who == who: continue
 		h.who = who

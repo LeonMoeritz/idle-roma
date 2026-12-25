@@ -21,6 +21,7 @@ static func item_places(c := Game.city) -> int: return ITEMS[level(c) - 1]
 
 static func cost() -> float: return Game.prices.hall[mini(level(), MAX - 1) - 1]
 static func can_improve() -> bool: return level() < MAX and Game.coins >= cost()
+static func steps() -> int: return Economy.steps(Game.prices.hall.slice(level() - 1), Game.coins)      # so many levels there is money for
 static func improve() -> bool:
 	if level() >= MAX or not Economy.spend(cost()): return false
 	Game.s.hall = level() + 1
