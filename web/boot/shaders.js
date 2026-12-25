@@ -36,7 +36,7 @@
 		try { low = localStorage.getItem('touristTycoonLow') === '1'; } catch (e) {}
 		const kind = (low ? 'low' : /swiftshader|llvmpipe|softpipe|basic render|software/i.test(name) ? 'none' : 'card') + (innerWidth * innerHeight * devicePixelRatio ** 2 > (low ? phone ? 2.6e6 : 3.7e6 : phone ? 1.5e6 : 2.2e6) ? '' : ' fine');
 		for (const [a, b] of list.programs[kind]) {
-			if (phone && list.texts[a].includes('#define MODE_RENDER_DEPTH\n')) continue;      // only other devices draw the depth first (project.godot)
+			if ((phone || /Mac/.test(navigator.userAgent)) && list.texts[a].includes('#define MODE_RENDER_DEPTH\n')) continue;      // only Windows and Linux draw the depth first (project.godot)
 			const k = key(list.texts[a], list.texts[b]);
 			ready.has(k) || ready.set(k, []);
 			const p = build(gl, list.texts[a], list.texts[b]);

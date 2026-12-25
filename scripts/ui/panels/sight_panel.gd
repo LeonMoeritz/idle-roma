@@ -104,7 +104,7 @@ func _numbers(fountain: bool) -> Control:
 	stats.add_theme_constant_override("v_separation", 4)
 	# the second row is measured, not worked out: how long people really stay, and how many really get in
 	w.visit = label("", 17, INK, HEAD)
-	var cells := [[Game.t("Per coin" if fountain else "Per tourist"), cash(w, "per", 17)], [Game.t("Guests/day" if fountain else "Tour time"), w.tour], [Game.t("Per day"), cash(w, "ps", 17)], [Game.t("Average visit"), w.visit]]
+	var cells := [[Game.t("Per tourist"), cash(w, "per", 17)], [Game.t("Guests/day" if fountain else "Tour time"), w.tour], [Game.t("Per day"), cash(w, "ps", 17)], [Game.t("Average visit"), w.visit]]
 	if not fountain:      # a fountain has its visitors per day in the row above
 		w.guests = label("", 17, INK, HEAD)
 		cells.append([Game.t("Guests/day"), w.guests])
