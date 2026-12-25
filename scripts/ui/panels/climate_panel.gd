@@ -56,7 +56,7 @@ func _rain() -> Array:
 	return out
 
 func _seasons() -> Array:
-	if not Game.has_seasons(): return [_note("sun", Game.t("Each season lasts one day. Here they pass without a change: guests come and spend the same all year."))]
+	if not Game.has_seasons(): return [_note("sun", Game.t("Each season lasts two days. Here they pass without a change: guests come and spend the same all year."))]
 	var out := []
 	for i in 4:
 		var id: String = CityRule.FAVOURITES[i]
@@ -66,7 +66,7 @@ func _seasons() -> Array:
 		var card := item(Game.SEASONS[i].to_lower(), Game.t(Game.SEASONS[i]), paragraph(text), Control.new())
 		w["s_%d" % i] = card
 		out.append(card)
-	out.append(paragraph(Game.t("Each season lasts one day.")))
+	out.append(paragraph(Game.t("Each season lasts two days.")))
 	return out
 
 func refresh() -> void:
@@ -79,7 +79,7 @@ func refresh() -> void:
 	var part := int(Game.year) % 4
 	w.season.texture = load("res://icons/%s.svg" % Game.SEASONS[part].to_lower())
 	w.season_l.text = Game.t(Game.SEASONS[part])
-	w.season_t.text = Game.t("%s in %d hours") % [Game.t(Game.SEASONS[(part + 1) % 4]), ceili((1.0 - fmod(Game.year, 1.0)) * 24)]
+	w.season_t.text = Game.t("%s in %d hours") % [Game.t(Game.SEASONS[(part + 1) % 4]), ceili((1.0 - fmod(Game.year, 1.0)) * 24 * Game.SEASON_DAYS)]
 	for i in 24: w.day.get_child(i).color = Color("#e2950f") if i == int(h) else Color("#ecbf6a")
 	if w.get("lit", -1) == part or not w.has("s_0"): return
 	w.lit = part
