@@ -943,6 +943,7 @@ func refresh(all := true) -> void:
 	_write("rate", "+" + Texts.fmt(Economy.per_day()) + Game.t("/day"))
 	_write("hearts", Texts.fmt(Happiness.hearts()))
 	_write("gems", str(Game.gems))
+	var row := [w.fps.visible, w.party.visible]      # what stands under the top bar: the rest of that row moves when it changes
 	w.fps.visible = show_fps and not title
 	var h := Game.hour()
 	_write("time", "%d:%d0" % [int(h), int(fmod(h, 1) * 6)])
@@ -968,6 +969,7 @@ func refresh(all := true) -> void:
 	_refresh_hotel()
 	w.party.visible = Game.w.festa > 0 and not main.globe.on
 	w.party_t.text = "2x " + Texts.fmt_time(Game.w.festa)
+	if row != [w.fps.visible, w.party.visible]: layout.call_deferred()
 	for m in dock:
 		var on: bool = main.watch.on and not main.globe.on if m == "watch" else main.globe.on if m == "world" else mode == m and not main.globe.on
 		if dock[m].get("on") == on: continue
@@ -1075,7 +1077,7 @@ func _sheet_glide(dt: float) -> void:
 	w.scroll.scroll_vertical = roundi(sheet_pos)
 
 ## While the settings are open the top bar fades out, and comes back afterwards. The bottom bar always stays, over the globe as well;
-## only the title screen and the flight to another city do without it. The eye above its right end makes way for the panels.
+## only the title screen and the flight to another city do without it. The eye under the top bar makes way for the panels.
 var bars := 1.0
 var low_bar := 1.0
 var eye := 1.0
