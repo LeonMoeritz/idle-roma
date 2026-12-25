@@ -32,10 +32,10 @@ def paris_edge(a): u = (a / PI2 % 1) * 36; i = int(u); q = PARIS_LAWN[i % 36] * 
 def spot(shore, edge):
     def at(a, t): (p, q), (r, s) = shore(a), edge(a + .3 * t * t * math.sin(a * 2 + 1.2)); return p + (r - p) * t, q + (s - q) * t
     return at
-def own(shore, edge, benches, t): f = spot(shore, edge); return {'shore': shore, 'walk': lambda a: f(a, .24), 'benches': [(*f(a, t), math.atan2(shore(a)[0] - f(a, t)[0], shore(a)[1] - f(a, t)[1])) for a in benches]}
+def own(shore, edge, benches): f = spot(shore, edge); return {'shore': shore, 'walk': lambda a: f(a, .24), 'benches': [(*f(a, t), math.atan2(shore(a)[0] - f(a, t)[0], shore(a)[1] - f(a, t)[1])) for a, t in benches]}
 COMMON = {'shore': lambda a: (6.5 * math.cos(a), 4.5 * math.sin(a)), 'walk': lambda a: (8.3 * math.cos(a), 6.3 * math.sin(a)),
           'benches': [(math.cos(a) * 7.4, math.sin(a) * 5.4, math.atan2(-math.cos(a), -math.sin(a))) for a in (.9, 2.2, 3.9)]}
-PARKS = {'rome': ((84, -55), own(rome_shore, rome_edge, (.78, 1.85, 5.2), .33)), 'paris': ((-64, 14), own(paris_shore, paris_edge, (.62, 1.62, 2.2, 3.28, 3.86), .34)),
+PARKS = {'rome': ((84, -55), own(rome_shore, rome_edge, ((1.04, .36), (1.85, .33), (5.2, .33)))), 'paris': ((-64, 14), own(paris_shore, paris_edge, [(a, .34) for a in (.62, 1.62, 2.2, 3.28, 3.86)])),
          'kyoto': ((6.5, -12.5), COMMON), 'cairo': ((62, 5), COMMON), 'berlin': ((-60, -4), COMMON)}
 HOTELS = {'gastein': ('hirt', (-4.85, 1.62))}        # the sight, and the middle one of the glass doors in its own frame (buildHirt in tools/web/js/gastein.js)
 

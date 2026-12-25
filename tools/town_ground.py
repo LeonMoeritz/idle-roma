@@ -23,6 +23,7 @@ LANE, KERB, WALK = 1.92, 0.18, 3.0               # half widths as in world.js: t
 ROUND, SOFT = 2.8, 1.2                           # corners where streets meet; corners of the pavement
 TAR_Y, KERB_Y, WALK_Y, SQUARE_Y, BASE_Y = 0.124, 0.13, 0.1, 0.1, 0.055
 PLAIN, FACETS = 0, 21
+BAY = '#8f8a83'             # the ground shader lays small dark setts where it sees this colour (made_of() in shaders/lowpoly.gdshaderinc)
 STYLE = {
     # tar: the streets; pave: the pavement; foot: the band round the houses; base: courtyards; square: around the sights
     'paris': dict(tar='#7c7e80', under='#958d82', kerb='#e3dccc', pave='#c8bda9', base='#ccb998', square='#d2c2a2', trim='#e9dfca', lawn='#7fb548', path='#e2cda0',
@@ -323,7 +324,7 @@ def main(city):
     first = cap(LANE); tar = closed(first, ROUND)
     tar = unary_union([Polygon(q.exterior, [h for h in q.interiors if Polygon(h).area > 14]) for q in areas(tar)]); tar = opened(tar, 1.0).union(first).simplify(0.01)
     if channel and water.fit: tar = opened(tar.difference(water.solid().buffer(0.85)), 0.5).union(first).simplify(0.01)      # the rounding of a corner leaves a way past the last pillar of a parapet
-    parks, lines_, stand = (Polygon(), [], Polygon()) if even else bays.plan(raw, T, json.load(open(f'{ROOT}/data/{city}.json')), tar, land, river, triangles)      # the kerb steps back where cars park
+    parks, lines_, stand, rim = (Polygon(), [], Polygon(), Polygon()) if even else bays.plan(raw, T, json.load(open(f'{ROOT}/data/{city}.json')), tar, land, river, triangles)      # the kerb steps back where cars park
     if not parks.is_empty: tar = opened(closed(tar.union(parks), 0.35), 0.3).union(first).union(parks.buffer(-0.12)).simplify(0.01)
     green = unary_union([substring(l, a, b).buffer(e['strip'], quad_segs=6) for e, l in lines for a, b in e.get('strips', [])]); tar = tar.difference(green)      # the strip between the two directions of a main street
     walk = tar.buffer(WALK - LANE, quad_segs=8).union(unary_union([l.buffer(e['front'] - 0.1, cap_style='flat') for e, l in lines if e.get('wide')])).difference(green); behind = [Point(x - t[0] * 4, z - t[1] * 4).buffer(4, cap_style='square') for x, z, t in ends]
@@ -337,7 +338,7 @@ def main(city):
     if even: g.fill(core, TAR_Y, C['tar'], FACETS)
     else:
         stand = stand.intersection(core); g.facets(core.difference(stand), TAR_Y, C['tar'], 2.2, 0.03)
-        if not stand.is_empty: g.facets(stand, TAR_Y, 0.8 * np.array(C['tar']) + 0.2 * np.array(C['pave']), 1.3, 0.03)      # where cars park the ground is a little lighter; the painted line lies on the seam
+        if not stand.is_empty: rim = rim.intersection(stand); g.fill(stand.difference(rim), TAR_Y, rgb(BAY), FACETS); g.fill(rim, TAR_Y, 0.35 * np.array(C['tar']) + 0.65 * np.array(C['kerb']))      # paved with setts, a row of kerb stones laid flat along the street
     shaft = unary_union([Polygon([(t['x'] + a * math.cos(t['ry']) + b * math.sin(t['ry']), t['z'] - a * math.sin(t['ry']) + b * math.cos(t['ry'])) for a, b in ((p['ramp'] - p['half'], p['foot'] - 1.2), (p['ramp'] + p['half'], p['foot'] - 1.2), (p['ramp'] + p['half'], p['top']), (p['ramp'] - p['half'], p['top']))])
         for t in json.load(open(f'{ROOT}/data/{city}.json')).get('transit', []) if t['kind'] == 'parking' for p in [t['ramp']] if p['deep'] > 0])      # the ramp of the car park goes down through it
     g.fill(land.buffer(0.3).difference(unary_union([shaft, *([river.buffer(0.02).difference(decks)] if channel else [])])), -0.04, C['under'])      # where facets meet there can be a pinhole: nobody shall see the sky through it
