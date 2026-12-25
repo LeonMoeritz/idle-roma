@@ -1,6 +1,6 @@
 class_name Texts extends Object
 ## Names and texts of the city in the chosen language, and how numbers and times are written.
-## Single words and sentences of the menus: Game.t("Back"). The German ones are in data/de.json.
+## Single words and sentences of the menus: Game.t("Travel"). The German ones are in data/de.json.
 
 const UNITS := ["", "K", "M", "B", "T", "aa", "ab", "ac", "ad", "ae", "af", "ag", "ah", "ai", "aj", "ak"]
 
