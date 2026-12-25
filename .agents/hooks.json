@@ -1,0 +1,10 @@
+{
+  "board": {
+    "PreInvocation": [
+      { "type": "command", "command": "python3 tools/board.py agy PreInvocation", "timeout": 30 }
+    ],
+    "Stop": [
+      { "type": "command", "command": "python3 tools/board.py agy Stop", "timeout": 30 }
+    ]
+  }
+}

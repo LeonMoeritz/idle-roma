@@ -37,8 +37,17 @@ var news := 0                # counts how often something in the city has change
 var pause := 1               # the shadows of what moves are taken in every n-th frame
 var turn := 0
 var alone := false          # nothing that moves throws a shadow (pause = 0)
-var told := [Vector3.ZERO, Color(), -1.0]   # what the shaders know about the sun
-var place := []              # from where the camera looked last time
+var _told_z := Vector3.ZERO
+var _told_color := Color()
+var _told_energy := -1.0
+var _has_place := false
+var _p_xform := Transform3D()
+var _p_size := 0.0
+var _p_frustum := Vector2.ZERO
+var _p_vp_size := Vector2.ZERO
+var _p_far := 0.0
+var _p_top := 0.0
+var _p_low := 0.0
 var age := 0.0
 var aim := Vector3.ZERO      # where the sun should stand by now (scripts/night.gd). It gets there with the next still picture
 var calm := false            # the camera rests, and the last step has been faded over (scripts/plate.gd): time for another small one
@@ -172,20 +181,41 @@ func update(dt: float) -> void:
 	if not on:
 		RenderingServer.global_shader_parameter_set("g_shadow", Vector4.ZERO)
 		stale = true
-		place = []
+		_has_place = false
 		next = {}
 		held = Rect2()
 		return
 	age += dt
-	var here := [eye.global_transform, eye.size, eye.frustum_offset, eye.get_viewport().get_visible_rect().size, sun.directional_shadow_max_distance, top, low]
-	if here == place: pace.fill(Vector2.ZERO)
-	var late := _behind() > _patience()
-	if here == place and not stale and not late and age <= EVERY and next.is_empty(): return
-	place = here
+	var xform := eye.global_transform
+	var sz := eye.size
+	var frust := eye.frustum_offset
+	var vp_size := eye.get_viewport().get_visible_rect().size
 	var far := sun.directional_shadow_max_distance
+	var same := (
+		_has_place
+		and xform == _p_xform
+		and sz == _p_size
+		and frust == _p_frustum
+		and vp_size == _p_vp_size
+		and far == _p_far
+		and top == _p_top
+		and low == _p_low
+	)
+	if same: pace.fill(Vector2.ZERO)
+	var late := _behind() > _patience()
+	if same and not stale and not late and age <= EVERY and next.is_empty(): return
+	_has_place = true
+	_p_xform = xform
+	_p_size = sz
+	_p_frustum = frust
+	_p_vp_size = vp_size
+	_p_far = far
+	_p_top = top
+	_p_low = low
 	var want := _seen(far)
 	var side := maxf(want.size.x, want.size.y)
-	pace = [pace[0].lerp(want.position - seen_was.position, 0.5), pace[1].lerp(want.end - seen_was.end, 0.5)]
+	pace[0] = pace[0].lerp(want.position - seen_was.position, 0.5)
+	pace[1] = pace[1].lerp(want.end - seen_was.end, 0.5)
 	seen_was = want
 	if not held.encloses(want):                                     # too late to take it bit by bit
 		if next.is_empty() or next.basis != sun.global_basis or not next.rect.encloses(want): _begin(want, side)
@@ -199,12 +229,17 @@ func update(dt: float) -> void:
 	RenderingServer.global_shader_parameter_set("g_shadow", Vector4(SIZE, held.size.x / SIZE * 1.5, 0.05 / (2 * _depth()), far))
 
 func _tell() -> void:
-	if sun.global_basis.z != told[0] or sun.light_color != told[1] or sun.light_energy != told[2]:
-		told = [sun.global_basis.z, sun.light_color, sun.light_energy]
-		RenderingServer.global_shader_parameter_set("g_sun", sun.global_basis.z)
-		var c := sun.light_color.srgb_to_linear() * sun.light_energy
+	var bz := sun.global_basis.z
+	var lc := sun.light_color
+	var le := sun.light_energy
+	if bz != _told_z or lc != _told_color or le != _told_energy:
+		_told_z = bz
+		_told_color = lc
+		_told_energy = le
+		RenderingServer.global_shader_parameter_set("g_sun", bz)
+		var c := lc.srgb_to_linear() * le
 		RenderingServer.global_shader_parameter_set("g_sun_color", Vector3(c.r, c.g, c.b))
-		place = []
+		_has_place = false
 
 func _depth(side := held.size.x) -> float: return side * 1.5 + REACH
 

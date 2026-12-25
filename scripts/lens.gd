@@ -7,7 +7,10 @@ const FOCUS := Vector4(0.52, 0.17, 0.36, 1.65)
 var main: Node
 var strips: Array[ColorRect] = []
 var stuff := ShaderMaterial.new()
-var set_for := []        # effect, size of the menus, height of the window
+var _has_set := false
+var _set_kind := ""
+var _set_size := Vector2.ZERO
+var _set_tall := 0
 
 ## Off unless the player wants it: it costs a phone battery, and not everybody likes a soft edge
 static func kind() -> String: return Game.w.get("lens", "off")
@@ -28,16 +31,22 @@ func _process(_dt: float) -> void:
 	if not visible: return
 	var s := get_viewport().get_visible_rect().size
 	var tall := get_window().size.y
-	if set_for == [k, s, tall]: return
-	set_for = [k, s, tall]
+	if _has_set and k == _set_kind and s == _set_size and tall == _set_tall: return
+	_has_set = true
+	_set_kind = k
+	_set_size = s
+	_set_tall = tall
 	var film := k == "film"
 	stuff.set_shader_parameter("focus", Vector4(FOCUS.x, FOCUS.y, FOCUS.z, maxf(0.8, FOCUS.w + log(tall / 1080.0) / log(2.0))))      # the same on every screen, however fine it is
 	stuff.set_shader_parameter("shine", 0.9 if film else 0.0)
 	stuff.set_shader_parameter("bend", 0.02 if film else 0.0)      # signs and bubbles lie above and do not bulge with it: only a little
 	var high := (FOCUS.x - FOCUS.y) * s.y
 	var low := (FOCUS.x + FOCUS.y) * s.y
-	var where := [Rect2(0, 0, s.x, s.y if film else high), Rect2(0, low, s.x, 0.0 if film else s.y - low)]
-	for i in 2:
-		strips[i].visible = where[i].size.y > 0
-		strips[i].position = where[i].position
-		strips[i].size = where[i].size
+	var h0 := s.y if film else high
+	var h1 := 0.0 if film else s.y - low
+	strips[0].visible = h0 > 0
+	strips[0].position = Vector2.ZERO
+	strips[0].size = Vector2(s.x, h0)
+	strips[1].visible = h1 > 0
+	strips[1].position = Vector2(0.0, low)
+	strips[1].size = Vector2(s.x, h1)

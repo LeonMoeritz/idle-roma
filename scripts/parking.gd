@@ -52,6 +52,10 @@ var bays: Array = []                   # [deck, x], the first ones are open firs
 var ins: Array[Track] = []             # the way into each of them
 var outs: Array[Track] = []
 var floor_y := 0.0                     # how high the house stands on its mountain
+var _drv_x0 := INF
+var _drv_x1 := -INF
+var _drv_z0 := INF
+var _drv_z1 := -INF
 
 func setup() -> void:
 	for t in Game.data.get("transit", []):
@@ -70,6 +74,26 @@ func setup() -> void:
 	down.gate = total - down.gate
 	_sweep(up)
 	_sweep(down)
+	# Include both swept cells and the ramp-mouth box corners (plus max moving pad 0.15)
+	var half_w: float = float(q.half) + 1.35
+	var z_min: float = float(q.d) / 2.0 - 0.55
+	var z_max: float = float(q.d) / 2.0 + 2.45
+	var ramp_x: float = float(q.ramp)
+	for sx: float in [-half_w, half_w]:
+		for sz: float in [z_min, z_max]:
+			var wp := tr * Vector3(ramp_x + sx, 0.0, sz)
+			_drv_x0 = minf(_drv_x0, wp.x)
+			_drv_x1 = maxf(_drv_x1, wp.x)
+			_drv_z0 = minf(_drv_z0, wp.z)
+			_drv_z1 = maxf(_drv_z1, wp.z)
+	var pad_cell: float = people.gs + 0.16
+	for c: int in strip:
+		var cx: float = people.gx + (c % people.gw + 0.5) * people.gs
+		var cz: float = people.gz + (int(c / people.gw) + 0.5) * people.gs
+		_drv_x0 = minf(_drv_x0, cx - pad_cell)
+		_drv_x1 = maxf(_drv_x1, cx + pad_cell)
+		_drv_z0 = minf(_drv_z0, cz - pad_cell)
+		_drv_z1 = maxf(_drv_z1, cz + pad_cell)
 	var kinds := ["berlina", "cinque", "van"].filter(func(k): return Game.data.cars.has(k))
 	if q.has("house"):
 		house = q.house
@@ -79,6 +103,9 @@ func setup() -> void:
 		for b in bays:
 			ins.append(_way_in(tr, b[0], b[1]))
 			outs.append(_way_out(tr, b[0], b[1]))
+	var car_mat := ShaderMaterial.new()
+	car_mat.shader = preload("res://shaders/tinted.gdshader")
+	car_mat.set_shader_parameter("drives", 1.0)
 	for i in _fleet(FLEET.size() - 1):
 		var g := Guest.new()
 		var kind: String = kinds[i % kinds.size()]
@@ -92,9 +119,7 @@ func setup() -> void:
 		mm.set_instance_transform(0, Transform3D.IDENTITY)
 		mm.set_instance_color(0, Color.WHITE)
 		g.node.multimesh = mm
-		g.node.material_override = ShaderMaterial.new()
-		g.node.material_override.shader = preload("res://shaders/tinted.gdshader")
-		g.node.material_override.set_shader_parameter("drives", 1.0)
+		g.node.material_override = car_mat
 		g.c = traffic.add_guest(kind, g.node, Game.data.cars[kind].len / 2 * Glide.SCALE, Game.data.cars[kind].speed)
 		Sunlight.moves(g.node)
 		add_child(g.node)
@@ -291,8 +316,33 @@ func blocked(x: float, z: float) -> bool:
 
 ## Who stands still right beside it waits for the car: if the car waited for them as well, nobody would ever go.
 func _clear() -> bool:
+	var x0 := _drv_x0
+	var x1 := _drv_x1
+	var z0 := _drv_z0
+	var z1 := _drv_z1
+	var cr := people.crowd
+	if cr != null and cr.always:
+		var wide := Crowd.WIDE
+		var cx0 := clampi(floori((x0 + 160.0) * 0.25), 0, wide - 1)
+		var cx1 := clampi(floori((x1 + 160.0) * 0.25), 0, wide - 1)
+		var cz0 := clampi(floori((z0 + 160.0) * 0.25), 0, wide - 1)
+		var cz1 := clampi(floori((z1 + 160.0) * 0.25), 0, wide - 1)
+		for gx in range(cx0, cx1 + 1):
+			var base := gx * wide
+			for gz in range(cz0, cz1 + 1):
+				var id := cr.head[base + gz]
+				while id >= 0:
+					var px := cr.px_a[id]
+					var pz := cr.pz_a[id]
+					if px >= x0 and px <= x1 and pz >= z0 and pz <= z1:
+						var o := cr.by_id[id]
+						if o.state != "gone" and not o.hidden and _on_drive(px, pz, 0.15 if o.moving else 0.0): return false
+					id = cr.next_p[id]
+		return true
 	for o in people.list:
-		if o.state != "gone" and not o.hidden and _on_drive(o.pos.x, o.pos.z, 0.15 if o.moving else 0.0): return false
+		var p3 := o.pos
+		if p3.x < x0 or p3.x > x1 or p3.z < z0 or p3.z > z1: continue
+		if o.state != "gone" and not o.hidden and _on_drive(p3.x, p3.z, 0.15 if o.moving else 0.0): return false
 	return true
 
 ## A round through some other street and back to the ramp.
@@ -315,7 +365,22 @@ func _round() -> Array[Traffic.Way]:
 			rounds = rounds.slice(0, 5)
 	return rounds.pick_random() if not rounds.is_empty() else [] as Array[Traffic.Way]
 
-func _others(g: Guest, state: String) -> Array: return guests.filter(func(o): return o != g and o.state == state)
+func _count_others(g: Guest, state: String) -> int:
+	var n := 0
+	for o in guests:
+		if o != g and o.state == state: n += 1
+	return n
+
+func _has_other(g: Guest, state: String) -> bool:
+	for o in guests:
+		if o != g and o.state == state: return true
+	return false
+
+func _down_clear(g: Guest) -> bool:
+	var limit := down.gate + 6.0
+	for o in guests:
+		if o != g and o.state == "down" and not (house and o.s > limit): return false
+	return true
 
 ## Is somebody on the drive already?
 func _busy() -> bool:
@@ -336,8 +401,8 @@ func update(dt: float) -> void:
 				g.t -= dt
 				if house: g.node.visible = bays[g.bay][0] <= l
 				if g.t > 0 or i >= _fleet(l): continue
-				if house and _others(g, "drive").size() + _others(g, "up").size() > l / 2 + 1: continue      # some always stay
-				if not _deck_free(g) if house else not _others(g, "up").is_empty(): continue
+				if house and _count_others(g, "drive") + _count_others(g, "up") > l / 2 + 1: continue      # some always stay
+				if not _deck_free(g) if house else _has_other(g, "up"): continue
 				g.state = "up"
 				g.s = 0.0
 				g.v = 0.0
@@ -364,7 +429,7 @@ func update(dt: float) -> void:
 				if g.c.segs.is_empty():        # it was stuck for too long and has left the streets
 					_below(g, 8)
 					continue
-				var can: bool = g.c.arrived and _others(g, "down").all(func(o): return house and o.s > down.gate + 6) and not _busy() and traffic.room_ahead(g.c, 1.9)
+				var can: bool = g.c.arrived and _down_clear(g) and not _busy() and traffic.room_ahead(g.c, 1.9)
 				g.waits = g.waits + dt if can else 0.0
 				if look and can and _clear():
 					g.waits = 0.0
@@ -384,7 +449,15 @@ func update(dt: float) -> void:
 
 ## On its way out it already knows where it will stand next: any bay that nobody has.
 func _choose(g: Guest, l: int) -> void:
-	var some := range(bays.size()).filter(func(b): return bays[b][0] <= l and guests.all(func(o): return o == g or o.bay != b))
+	var some: Array[int] = []
+	for b in bays.size():
+		if bays[b][0] > l: continue
+		var taken := false
+		for o in guests:
+			if o != g and o.bay == b:
+				taken = true
+				break
+		if not taken: some.append(b)
 	if not some.is_empty(): g.bay = some.pick_random()
 
 func _move(g: Guest, w: Track, dt: float, out: bool, stop := INF) -> void:

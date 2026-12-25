@@ -10,7 +10,11 @@ const REST := 6              # frames between two pictures while nothing moves
 var eye: Camera3D
 var pic := SubViewport.new()
 var paint := ShaderMaterial.new()
-var place := []
+var _has_place := false
+var _p_xform := Transform3D()
+var _p_size := 0.0
+var _p_frustum := Vector2.ZERO
+var _p_screen := Vector2.ZERO
 var wait := 0
 
 func setup(camera: Camera3D) -> void:
@@ -31,10 +35,17 @@ func setup(camera: Camera3D) -> void:
 func update() -> void:
 	if not Sunlight.used or not Look.shafts or Quality.STEPS[Quality.step][2]: return
 	var screen := eye.get_viewport().get_visible_rect().size
-	var here := [eye.global_transform, eye.size, eye.frustum_offset, screen]
+	var xform := eye.global_transform
+	var sz := eye.size
+	var frust := eye.frustum_offset
+	var same := _has_place and xform == _p_xform and sz == _p_size and frust == _p_frustum and screen == _p_screen
 	wait -= 1
-	if here == place and wait > 0: return
-	place = here
+	if same and wait > 0: return
+	_has_place = true
+	_p_xform = xform
+	_p_size = sz
+	_p_frustum = frust
+	_p_screen = screen
 	wait = REST
 	var wide := clampi(roundi(HIGH * screen.x / screen.y), 64, 512)
 	if pic.size != Vector2i(wide * 2, HIGH): pic.size = Vector2i(wide * 2, HIGH)      # left: the beams, right: the light in the mist
