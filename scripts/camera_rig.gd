@@ -250,7 +250,8 @@ func _dissolve() -> void:
 	if Time.get_ticks_msec() > looked:
 		looked = Time.get_ticks_msec() + 5000
 		steep.clear()
-		for n: GeometryInstance3D in main.plate.town:
+		var all: Array = main.plate.town + main.decor.high()
+		for n: GeometryInstance3D in all:
 			if not is_instance_valid(n) or n.material_override == main.land or not n.material_override is ShaderMaterial or not n.material_override.shader in [FAR_OFF, CLOSE, TREES[0], TREES[1]]: continue
 			var b := n.global_transform * n.get_aabb()
 			if b.end.y > 2.5: steep.append([n, b.get_center(), b.size / 2])

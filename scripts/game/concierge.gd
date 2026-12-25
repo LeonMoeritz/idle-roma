@@ -54,7 +54,7 @@ static func _ideas(t: Tourism.Tourist) -> Array:
 		all.append(["tour", id])
 		if Economy.can_fast(id): all.append(["line", id])
 	if Hotel.exists() and Daily.on() and not t.room and t.nights == 0 and Game.hour() >= 14 and Game.hour() < 22: all.append(["room", ""])
-	for q in Gems.DECOR: all.append(["decor", q.id])
+	for q in Gems.list(): all.append(["decor", q.id])
 	return all
 
 ## One wish, first the kind and then what: most of the time one that can come true, now and then a hint at what the city lacks.

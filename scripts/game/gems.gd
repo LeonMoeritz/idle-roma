@@ -16,7 +16,28 @@ const DECOR := [
 	{"id": "fireworks", "cost": 200, "points": 25, "icon": "festa", "name": "Fireworks", "text": "Every evening from 21:00 to 23:00."},
 	{"id": "statue", "cost": 300, "points": 30, "icon": "statue", "name": "Golden statue", "text": "%s in gold, on a pedestal of marble."},
 ]
-const STATUES := {"rome": "The she-wolf", "paris": "The proud rooster", "cairo": "The cat of the pharaohs", "kyoto": "The fox of the shrines", "gastein": "The ibex", "berlin": "The Berlin bear", "shanghai": "The golden dragon"}
+## Rome has decorations of its own (scripts/decor_rome.gd), each for one spot of the city.
+const ROME := [
+	{"id": "bridge", "cost": 40, "points": 6, "icon": "spring", "name": "Flower bridge", "text": "Arches of flowers over a bridge across the Tiber."},
+	{"id": "umbrellas", "cost": 60, "points": 8, "icon": "umbrella", "name": "Umbrella sky", "text": "A street under a roof of colourful umbrellas."},
+	{"id": "lights", "cost": 80, "points": 10, "icon": "lights", "name": "Tent of lights", "text": "Strings of lights from the obelisk down to the roundabout."},
+	{"id": "riverbars", "cost": 110, "points": 14, "icon": "spritz", "name": "Bars on the Tiber", "text": "Four little bars that hang from the river wall, right over the water."},
+	{"id": "carousel", "cost": 120, "points": 14, "icon": "carousel", "name": "Carousel", "text": "Eight white horses go round beside the Colosseum."},
+	{"id": "cinema", "cost": 130, "points": 14, "icon": "cinema", "name": "Floating cinema", "text": "Films on the Tiber. The seats float, too."},
+	{"id": "pool", "cost": 140, "points": 16, "icon": "pool", "name": "Rooftop pool", "text": "A swim high above the obelisk, with palms and a flamingo."},
+	{"id": "rooftop", "cost": 150, "points": 18, "icon": "cocktail", "name": "Rooftop bar", "text": "Drinks under strings of lights, with a view over the whole city."},
+]
+const STATUES := {"paris": "The proud rooster", "cairo": "The cat of the pharaohs", "kyoto": "The fox of the shrines", "gastein": "The ibex", "berlin": "The Berlin bear", "shanghai": "The golden dragon"}
+
+## What can be put up in the city on screen
+static func list() -> Array: return ROME if Game.city == "rome" else DECOR
+
+## Decorations this city no longer has (Rome had those of the other cities) are paid back in full.
+static func settle() -> void:
+	for id: String in Game.s.decor.keys():
+		if list().any(func(q): return q.id == id): continue
+		for q in DECOR + ROME: if q.id == id: Game.gems += int(q.cost)
+		Game.s.decor.erase(id)
 
 static func text(q: Dictionary) -> String: return Game.t(q.text) % Game.t(STATUES[Game.city]) if q.id == "statue" else Game.t(q.text)
 
@@ -40,7 +61,7 @@ static func promote() -> bool:
 	return true
 
 # ---- decorations ----
-static func decor(id: String) -> Dictionary: return DECOR[DECOR.find_custom(func(q): return q.id == id)]
+static func decor(id: String) -> Dictionary: return list()[list().find_custom(func(q): return q.id == id)]
 static func has(id: String) -> bool: return Game.s.get("decor", {}).has(id)
 static func is_up(id: String) -> bool: return int(Game.s.get("decor", {}).get(id, 0)) == 1
 
