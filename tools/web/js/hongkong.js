@@ -272,6 +272,29 @@ function hkEstate(k, r) {
 /* What fills the open ground, see places.js: tea stalls, night markets, tai chi, containers turned into bars, small gardens */
 const HK_SPOTS = [
   { n: 34, w: 6.4, d: 6.4, gap: 11.5, tall: true, make: (k, r) => hkEstate(k, r) },
+  { n: 2, w: 7.4, d: 6.4, gap: 60, make(k, r) {      /* the old Man Mo Temple between the towers: grey walls, green tiles, red doors, coils of incense under the porch, a bronze urn in the yard */
+    FLOOR(k, 7.4, 6.4, 0.1, '#b4b0a6'); const W = '#9aa3a0', J = HK.jade, D = '#6fae8a';
+    for (const [x, w, h] of [[0, 3.1, 2.5], [-2.55, 1.9, 1.95], [2.55, 1.9, 1.95]]) {
+      k.box(x, 0.08, -1.5, w + 0.2, 0.34, 3, '#c9c6bd'); k.box(x, 0.42, -1.65, w, h, 2.5, W); for (let j = 1; j < 5; j++) k.box(x, 0.42 + h * j / 5, -0.395, w, 0.025, 0.01, '#7f8886');
+      k.box(x, 0.42 + h, -1.5, w + 0.15, 0.16, 2.9, '#e9e2d0'); k.jroof(x, 0.56 + h, -1.5, w + 0.9, 3.7, x ? 0.85 : 1.15, '#4f8f72', { trim: J, ridge: w * 0.85, under: '#a8382c', up: 0.35, tip: C.gold });
+    }
+    const y = 4.45; for (const e of [-1, 1]) { k.beam([e * 0.25, y, -1.5], [e * 0.95, y + 0.32, -1.5], 0.14, D); k.beam([e * 0.95, y + 0.32, -1.5], [e * 1.2, y + 0.7, -1.5], 0.1, D); } k.ball(0, y + 0.18, -1.5, 0.17, '#ff5a3a', { detail: 0 });      // two dragons and the pearl on the ridge
+    for (const e of [-1, 1]) { k.cyl(e * 1.15, 0.42, 0.1, 0.11, 0.13, 2.4, 7, HK.red); k.box(e * 0.36, 0.42, -0.37, 0.66, 1.65, 0.06, '#c8322a'); k.box(e * 0.36, 1.2, -0.33, 0.12, 0.12, 0.03, C.gold); } k.box(0, 2.35, -0.3, 1.9, 0.42, 0.08, '#2a2a30'); neon(k, 0, 2.56, -0.24, 1.6, 0.32, '#ffb01f', 0, 1.1);
+    for (const e of [-1, 1]) k.lit(-0.2, () => { k.cyl(e * 2.55, 1.35, -0.4, 0.42, 0.42, 0.03, 10, '#ffcf8a', { rx: Math.PI / 2 }); }); for (let i = 0; i < 3; i++) k.box(0, 0.08 + i * 0.12, 0.95 - i * 0.26, 2.2, 0.12, 0.3, '#dcd9d0');
+    for (const x of [-0.62, 0, 0.62]) for (let j = 0; j < 4; j++) k.torus(x, 2.5 - j * 0.13, 0.35, 0.07 + j * 0.075, 0.022, 9, j % 2 ? '#e8b85a' : '#d9a03a');      // the coils burn for days
+    k.cyl(0, 0.08, 1.9, 0.42, 0.5, 0.16, 8, '#c9c6bd'); k.cyl(0, 0.24, 1.9, 0.42, 0.28, 0.46, 9, HK.bronze); k.torus(0, 0.7, 1.9, 0.42, 0.05, 10, HK.bronzeL); for (let i = 0; i < 6; i++) { const a = i * 1.05, x = Math.cos(a) * 0.2, z = 1.9 + Math.sin(a) * 0.2; k.beam([x, 0.66, z], [x * 1.3, 1.15, z], 0.025, HK.red); k.lit(0.8, () => k.box(x * 1.3, 1.15, z, 0.05, 0.05, 0.05, '#ff8a3a')); }
+    for (const e of [-1, 1]) { k.lantern(e * 1.75, 2.15, 0.2, 0.2); k.at(e * 1.7, 0.08, 1.35, 0, () => { k.box(0, 0, 0, 0.42, 0.36, 0.5, '#c9c6bd'); k.ball(0, 0.6, 0, 0.22, '#b9b5aa', { detail: 0 }); k.ball(0, 0.88, 0.12, 0.17, '#b9b5aa', { detail: 0 }); }); k.box(e * 3.3, 0.08, 2.2, 0.3, 0.5, 1.7, '#8f9996'); k.box(e * 3.3, 0.58, 2.2, 0.42, 0.12, 1.8, '#4f8f72'); }
+    k.bamboo(-3, 0.75, 0.55, 0.1); bauhinia(k, 3, 0.8, 0.5, 0.1); k.mark(0, 2.1, 0.8, '#ff9a4a', 1.1); k.mark(0, 1.1, 2.1, '#ff7a3a', 0.6);
+  } },
+  { n: 3, w: 9.4, d: 3, gap: 44, make(k, r) {      /* the escalators of Mid-Levels: up through a tube of glass onto a landing, a bar under it */
+    const c = HK.neon[Math.floor(r() * 5)], P = (t) => [-4.3 + 6 * t, 0.12 + 2.9 * t]; FLOOR(k, 9.4, 3, 0.1, '#a2a7b0'); k.box(3.1, 0.08, 0, 2.8, 0.12, 2.3, '#8a5a3a'); k.box(3.1, 2.9, 0, 3.1, 0.24, 2.5, '#d9dde2'); for (const [x, z] of [[1.75, 1], [1.75, -1], [4.45, 1], [4.45, -1]]) k.box(x, 0.08, z, 0.16, 5, 0.16, HK.steel);
+    const n = 12; for (let i = 0; i < n; i++) { const [x, y] = P((i + 0.5) / n); k.box(x, y - 0.16, 0, 6 / n + 0.02, 0.24, 0.74, i % 2 ? '#4a4f5a' : '#5a606c'); k.box(x, y - 0.12, 0.72, 6 / n + 0.02, 0.2, 0.62, i % 2 ? '#b9bec6' : '#a9afb8'); }
+    for (const z of [-0.42, 0.38, 1.08]) { const [x0, y0] = P(0), [x1, y1] = P(1); k.beam([x0, y0 + 0.72, z], [x1, y1 + 0.72, z], 0.07, '#2a2e38'); k.beam([x0, y0 + 0.4, z], [x1, y1 + 0.4, z], 0.04, '#8fd0e4'); }
+    for (let i = 0; i <= 5; i++) { const [x, y] = P(i / 5); for (const z of [-0.62, 1.22]) k.box(x, Math.max(0.08, y - 0.4), z, 0.09, Math.min(y + 2.02, 2.42), 0.09, HK.steel); } { const [x0, y0] = P(0), [x1, y1] = P(1); for (const [z, q] of [[-0.35, '#dfe6ec'], [0.3, '#bfe6f2'], [0.95, '#dfe6ec']]) k.beam([x0 - 0.3, y0 + 1.95, z], [x1, y1 + 2.05, z], 0.62, q); SHINE(k, 1.5, () => { for (const z of [-0.68, 1.28]) k.beam([x0 - 0.3, y0 + 1.72, z], [x1, y1 + 1.82, z], 0.07, c); }); }
+    k.box(3.1, 5.05, 0, 3.4, 0.14, 2.8, '#eef2f5'); tube(k, 3.1, 5, 1.42, 3.4, 0.08, 0.05, c, 1.5); for (const z of [-1.15, 1.15]) { k.box(3.1, 3.9, z, 3, 0.05, 0.05, HK.steel); for (let i = 0; i < 6; i++) k.box(1.8 + i * 0.52, 3.14, z, 0.04, 0.78, 0.04, HK.steel); }
+    hbMan(k, -1.6, P(0.45)[1] + 0.05, 0, 0); hbMan(k, 0.1, P(0.73)[1] + 0.05, 0, 1); hbMan(k, 2.7, 3.12, 0.5, 2); hbMan(k, 3.9, 3.12, -0.4, 3); k.box(3.1, 0.2, -0.85, 2.6, 2.5, 0.12, '#3a4152'); k.lit(-0.2, () => k.box(3.1, 1.2, -0.76, 2.1, 0.8, 0.05, '#ffdca0')); k.box(3.1, 0.2, -0.1, 2, 0.8, 0.35, '#b98a5c'); neon(k, 3.1, 2.45, 1.02, 2.3, 0.45, c); k.box(3.1, 2.2, 0.96, 2.4, 0.5, 0.05, HK.dark); for (let i = 0; i < 3; i++) k.cyl(2.4 + i * 0.7, 0.2, 0.45, 0.15, 0.05, 0.5, 7, HK.steel);
+    k.mark(3.1, 1.8, 0.7, '#ffbe6a', 1); k.mark(-1, 2.4, 0.4, c, 0.8);
+  } },
   { n: 8, w: 7.8, d: 5, gap: 26, make(k, r) {      /* a piece of the night market: two rows of stalls under cloth, a lane between them, bulbs and red lanterns over it */
     FLOOR(k, 7.8, 5, 0.1, '#a9adb6'); const T = ['#d8322a', '#2f6fc0', '#e8a02e', '#2f9e7c', '#8a4ac0'], o = Math.floor(r() * 5), G = ['#ff9a4a', '#7db84c', '#e8476a', '#ffd36a', '#19a3c0', '#f4f1ea'];
     for (const e of [-1, 1]) for (let i = 0; i < 4; i++) {

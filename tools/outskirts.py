@@ -12,7 +12,7 @@ import heapq, glob, json, math, os, random, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 import alps as cliffs
-import peak_tram, ropeway, shapely, street_net, town_ground
+import peak_tram, ridge_walk, ropeway, shapely, street_net, town_ground
 from shapely.geometry import LineString, Point, Polygon, box as rect
 from shapely.ops import unary_union
 from scipy import ndimage
@@ -1164,13 +1164,13 @@ def jungle(D, S, dist, ways, tree, free_at, reserve):
     hall = D['sites']['peak']; tram = peak_tram.build(Mesh, rgb, at, lambda x, z: dist(x, z) > 9 and all(W.query((x + u, z + v))[0] > 8 and at(x + u, z + v) < 2.5 and free_at(x + u, z + v) for u, v in ((0, 0), (5, 0), (-5, 0), (0, 5), (0, -5))), free_at, (hall['x'], hall['z']), stand)
     if tram: small.v += tram[0].v; D['extras']['peak_tram'] = tram[1]; D['tram_lamps'] = tram[3]; peak_tram.car(Mesh, rgb).save(f'tools/raw/hongkong/peak_car.bin'); stand = stand + tram[2]; D['rope_room'] = list(stand)
     for spot in stand: reserve(*spot)
-    def path(P, wide, col):                   # a way along the slope, a little raised, with sides that go down into the leaves
+    def path(P, wide, col, side=None):                   # a way along the slope, a little raised, with sides that go down into the leaves
         L_ = []
         for i, (x, z) in enumerate(P):
             u, v = P[min(i + 1, len(P) - 1)]; s, t = P[max(i - 1, 0)]; l = math.hypot(u - s, v - t) or 1; d = -(v - t) / l * wide / 2, (u - s) / l * wide / 2; y_ = max(at(x + d[0] * k, z + d[1] * k) for k in (-1.6, 0, 1.6)) + 0.45; L_.append(((x + d[0], y_, z + d[1]), (x - d[0], y_, z - d[1])))
         for (p, o), (p1, o1) in zip(L_, L_[1:]):
             m = Mesh(); m.quad(p, p1, o1, o, tuple(np.array(col) * q.uniform(0.96, 1.04))); down = lambda c: (c[0], c[1] - 1.7, c[2])
-            for s, t in ((p, p1), (o, o1)): m.quad(s, t, down(t), down(s), tuple(np.array(col) * 0.72))
+            for s, t in ((p, p1), (o, o1)): m.quad(s, t, down(t), down(s), tuple(np.array(col) * 0.72 if side is None else np.array(side) * q.uniform(0.9, 1.1)))
             small.v += m.outward(np.mean([p, p1, o, o1], axis=0) - [0, 1.2, 0]).v
         return L_
     best = np.unravel_index(np.argmax(np.where((e < 95) & np.all([np.hypot(X - s_[0], Z - s_[1]) > s_[2] + 22 for s_ in stand] or [free], axis=0), h, 0)), h.shape); x, z = float(a[best[1]]), float(a[best[0]]); turn = 0.0; lamps = 0; drive = []
@@ -1192,10 +1192,16 @@ def jungle(D, S, dist, ways, tree, free_at, reserve):
             box(-1, 1, 0.2, 2.3, -1, 1, wall); box(-0.86, 1.03, 0.6, 2.0, -0.86, 1.03, glass, -0.4); box(-1.08, 1.14, 2.3, 2.5, -1.08, 1.14, wall); box(-0.9, 0.35, 2.5, 4.3, -0.9, 0.7, wall); box(-0.75, 0.38, 2.9, 3.9, -0.75, 0.73, glass, -0.4); box(-0.98, 0.5, 4.3, 4.48, -0.98, 0.85, wall)
             small.v += hut.v
     if len(drive) > 2: path(drive, 1.9, rgb('#8d8f96'))
+    walk = ridge_walk.find(at, lambda x, z: 8 < dist(x, z) < 72 and all(math.hypot(x - s_[0], z - s_[1]) > s_[2] + 5 for s_ in D.get('rope_room', []) + list(stand)) and all(math.hypot(x - p_[0], z - p_[1]) > 7 for p_ in drive), dist)
+    if len(walk) > 20:                        # Dragon's Back
+        L_ = path(walk, 1.0, rgb('#c2a679'), rgb('#4c7a4a')); up = [(l[1] + r_[1]) / 2 for (l, r_) in L_]; more, view = ridge_walk.furnish(Mesh, rgb, at, walk, up); small.v += more.v; drive += walk; D['rope_room'] = D.get('rope_room', []) + [(view[0], view[2], 4.6)]
+        D['extras']['gliders'] = [[round(view[0] + u, 1), round(view[1] + v, 1), round(view[2] + w, 1), r_] for u, v, w, r_ in ((9, 7, 9, 11), (3, 11, 14, 15), (15, 9, 2, 8))]
+        for i, c in enumerate((('#ff4a3a', '#f4f1ea', '#ffb01f'), ('#19a3c0', '#f4f1ea', '#e8476a'), ('#ffb01f', '#8a5bff', '#f4f1ea'))): ridge_walk.glider(Mesh, rgb, c).save(f'tools/raw/hongkong/glider{i}.bin')
+    print('hongkong ridge walk', len(walk), 'steps', walk[::8], [round(dist(*p_)) for p_ in walk[::8]], [round(at(*p_)) for p_ in walk[::8]])
     crowns = []                               # the roof of the forest: crown beside crown where it is near enough to be seen
     for _ in range(30000):
         x, z = q.uniform(-170, 120), q.uniform(-170, 120); w = at(x, z)
-        if w < 2 or dist(x, z) > 100 or len(crowns) > 1700 or any(abs(x - a_) < 2.7 and abs(z - b_) < 2.7 for a_, b_ in crowns) or any(math.hypot(x - q_[0], z - q_[1]) < q_[2] + 1.5 for q_ in stand) or any(math.hypot(x - q_[0], z - q_[1]) < 3.2 for q_ in drive) or any(math.hypot(x - q_[0], z - q_[1]) < q_[2] for q_ in D['rope_room'][len(stand):]): continue
+        if w < 2 or dist(x, z) > 100 or len(crowns) > 2000 or any(abs(x - a_) < 2.7 and abs(z - b_) < 2.7 for a_, b_ in crowns) or any(math.hypot(x - q_[0], z - q_[1]) < q_[2] + 1.5 for q_ in stand) or any(math.hypot(x - q_[0], z - q_[1]) < 3.0 for q_ in drive) or any(math.hypot(x - q_[0], z - q_[1]) < q_[2] for q_ in D['rope_room'][len(stand):]): continue
         crowns.append((x, z)); r_ = q.uniform(1.7, 2.7); t = q.uniform(0, 6.28); c = green(x, z, q.uniform(0.1, 1.3)); low = []; mid = []; top = []
         for i in range(5):
             u, v = math.cos(t + i * 1.2566), math.sin(t + i * 1.2566); k = r_ * q.uniform(0.85, 1.1); low.append((x + u * k * 0.8, at(x + u * k * 0.8, z + v * k * 0.8) - 0.35, z + v * k * 0.8)); mid.append((x + u * k, w + r_ * q.uniform(0.3, 0.42), z + v * k)); top.append((x + u * k * 0.6, w + r_ * q.uniform(0.78, 0.92), z + v * k * 0.6))
