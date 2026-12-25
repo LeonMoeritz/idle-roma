@@ -36,10 +36,8 @@ func setup() -> void:
 	ball.height = 0.32
 	ball.radial_segments = 8
 	ball.rings = 4
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/signal.gdshader")
 	_layer(lens, _front(ball), posts.size() * 3, m)
 	var g := ShaderMaterial.new()
 	g.shader = preload("res://shaders/halo.gdshader")
@@ -412,7 +410,7 @@ func update(dt: float) -> void:
 		var s := state(p[0], p[1])
 		if s == p[2]: continue
 		p[2] = s
-		for k in 3: lens.set_instance_color(i * 3 + k, Color(LIT[k] if k == s or s == 3 and k < 2 else DARK[k]))
+		for k in 3: lens.set_instance_color(i * 3 + k, Color(LIT[k] if k == s or s == 3 and k < 2 else DARK[k]).srgb_to_linear())
 		s %= 3
 		var c := Color(LIT[s]).srgb_to_linear()
 		glow.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * Roads.SIZE), p[3][s]))
