@@ -35,7 +35,7 @@ func build() -> Control:
 	w.rank = column(8, [])
 	for id in T.ranking():
 		w["x_" + id] = paragraph("", 12, SOFT)
-		var card := panel(SAND, 14, 10, 8, [column(3, [bar_line("v_" + id, Control.new(), Texts.site_name(id)), w["x_" + id]])])
+		var card := panel(SAND, 14, 10, 8, [column(3, [bar_line("v_" + id, sight_sign(id), Texts.site_name(id)), w["x_" + id]])])
 		w["card_" + id] = card
 		w.rank.add_child(card)
 	rows.add_child(w.rank)

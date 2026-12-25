@@ -10,7 +10,7 @@ func build() -> Control:
 		var price := cash(w, "price", 23, BROWN)
 		w.price.text = Texts.fmt(s.unlock)
 		w.unlock = press(row(8, [wide(label(Game.t("Open this attraction"), 21, BROWN, HEAD)), price]), 56, GOLD, GOLD2, func(): Economy.unlock(ui.land))
-		return column(8, [w.unlock, paragraph(Texts.site_fact(ui.land), 14)])
+		return column(8, [w.unlock, row(10, [sight_sign(ui.land), middle(paragraph(Texts.site_fact(ui.land), 14))])])
 	var fountain := Economy.is_fountain(ui.land)
 	var kids := [_head(), _upgrade()]
 	if fountain and not Game.guides.has(ui.land): kids.append(_collect())
@@ -25,7 +25,7 @@ func build() -> Control:
 ## Level and how many levels to buy at once.
 func _head() -> Control:
 	w.lv = label("", 20, INK, HEAD)
-	return row(8, [wide(w.lv), steps_choice()])
+	return row(10, [sight_sign(ui.land), wide(w.lv), steps_choice()])
 
 func _upgrade() -> Control:
 	w.next = label("", 21, BROWN, HEAD)
@@ -41,10 +41,10 @@ func _collect() -> Control:
 	return w.collect
 
 ## The way to the next star, without words: the stars it has, the bar, the next star with its level in it, those after it,
-## and what it brings: the new look and how many times the income.
+## and what it brings: the sign in its new colour and how many times the income.
 func _goal() -> Control:
 	w.road = middle(row(4, []))
-	w.prize = middle(row(0, []), false)
+	w.prize = middle(row(5, []), false)
 	w.goal = row(8, [w.road, w.prize])
 	return w.goal
 
@@ -72,8 +72,10 @@ func _show_goal(lv: int, next: int) -> void:
 	for i in 5 - stars - int(star): later.append(_faint(icon("star", 16)))
 	if later: w.road.add_child(row(0, later))
 	var times := middle(panel(Color("#ffe39a"), 9, 6, 0, [row(3, [icon("cash", 18), label("x%d" % (2 if lv >= 100 else int(Game.data.stageMult[Economy.stage_of(lv)])), 16, BROWN, HEAD)])]), false)
-	if Economy.stage_of(next) > Economy.stage_of(lv):
-		w.prize.add_child(picture("res://icons/%s_%s_%d.png" % [Game.city, ui.land, Economy.stage_of(next)], Vector2(58, 46)))
+	if star:
+		var won_sign := Medal.new(ui.land)
+		won_sign.display(Economy.stars_of(next))
+		w.prize.add_child(won_sign)
 	w.prize.add_child(times)
 
 ## The level to reach: in a big star, or in a plain badge where only the income grows.

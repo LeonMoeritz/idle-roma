@@ -36,7 +36,8 @@ func _go(id: String) -> void:
 	ui.sound("tap")
 	ui.show_figures(id)
 
-func refresh_prices() -> void: if inner: inner.refresh_prices()
+func refresh_prices() -> void:
+	if inner: inner.refresh_prices()
 
 func refresh() -> void:
 	if inner:
@@ -58,6 +59,8 @@ func refresh() -> void:
 	for i in TOP:
 		w["top_%d" % i].visible = i < best.size()
 		if i >= best.size(): continue
+		w["sign_%d" % i].become(best[i])
+		_show_sign(w["sign_%d" % i], best[i])
 		w["name_%d" % i].text = Texts.site_name(best[i])
 		w["earn_%d" % i].text = Texts.fmt(T.site_per_day(best[i]))
 		w["earn_%d_bar" % i].value = T.site_per_day(best[i]) / most
@@ -76,7 +79,8 @@ func _overview() -> Control:
 		var name := line(label("", 15, INK))
 		w["name_%d" % i] = name
 		w["earn_%d" % i] = label("", 16, INK, HEAD)
-		w["top_%d" % i] = column(2, [row(6, [name, w["earn_%d" % i]]), meter("earn_%d_bar" % i)])
+		w["sign_%d" % i] = Medal.new("sight")
+		w["top_%d" % i] = row(9, [w["sign_%d" % i], middle(column(2, [row(6, [name, w["earn_%d" % i]]), meter("earn_%d_bar" % i)]))])
 		best.add_child(w["top_%d" % i])
 	return column(8, [
 		row(8, [_cell("coins", "cash", "Money"), _cell("per_day", "cash", "Income per day")]),
