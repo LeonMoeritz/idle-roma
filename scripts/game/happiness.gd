@@ -63,12 +63,12 @@ static func spend(own := -1.0) -> float:
 	var m := mood()
 	return lerpf(SPEND[0], SPEND[1], m if own < 0 else (m + own) / 2)
 
-## Hearts per minute to be expected: so many guests go home in a minute, and so many hearts each of them leaves on average.
-## Worked out, not counted: hearts are few, and a count over the last minute would jump about. Below 0 before anybody went home.
-static func per_minute() -> float:
+## Hearts per day to be expected: so many guests come in a day, and so many hearts each of them leaves on average.
+## Worked out, not counted: hearts are few, and a count would jump about. Below 0 before anybody went home.
+static func per_day() -> float:
 	if not int(Game.s.stats.get("left", 0)): return -1.0
 	var each := float(Game.s.stats.get("love", chance(mood())))
-	return 60.0 * Game.tourism.in_city() / maxf(1.0, Game.tourism.avg_stay()) * each * Policies.effect("hearts")
+	return Game.tourism.arrivals_per_day() * each * Policies.effect("hearts")
 
 static func hearts() -> int: return int(Game.s.get("hearts", 0))
 

@@ -52,4 +52,7 @@ static func fmt_time(sec: float) -> String:
 	var s_int := ceili(sec); var h := s_int / 3600; var m := (s_int / 60) % 60
 	return Game.t("%dh %dm") % [h, m] if h else Game.t("%dm %02ds") % [m, s_int % 60] if m else Game.t("%ds") % s_int
 
+## A stretch of time in hours of the game, which the clock at the top shows.
+static func fmt_hours(sec: float) -> String: return Game.t("%s h") % ("%.1f" % (sec / float(Game.data.day.hour))).replace(".", "," if Game.lang == "de" else ".")
+
 static func clock_text(h: float) -> String: return "%d:00" % (int(h) % 24)

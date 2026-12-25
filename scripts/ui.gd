@@ -12,6 +12,8 @@ const PANELS := {
 	"gems": preload("res://scripts/ui/panels/gems_panel.gd"),
 	"attract": preload("res://scripts/ui/panels/attract_panel.gd"),
 	"interest": preload("res://scripts/ui/panels/interest_panel.gd"),
+	"money": preload("res://scripts/ui/panels/money_panel.gd"),
+	"climate": preload("res://scripts/ui/panels/climate_panel.gd"),
 	"stats": preload("res://scripts/ui/panels/stats_panel.gd"),
 	"settings": preload("res://scripts/ui/panels/settings_panel.gd"),
 	"away": preload("res://scripts/ui/panels/away_panel.gd"),
@@ -152,22 +154,13 @@ func _teach(dt: float) -> void:
 		front.add_child(tutor)
 
 # ---- top of the screen ----
-## One bar: what the player can spend (money, hearts, gems) and the settings, and below them the state of the city.
-## On a wide screen it is a single line.
+## One bar: what the player can spend (money, hearts, gems) and the settings, and below them the state of the city: weather and season,
+## tourists, beds. On a wide screen it is a single line. Every field opens the panel about it.
 func _toggle(m: String) -> void:
 	sound("tap")
 	world.close()
 	if mode == m: close()
 	else: show_panel(m)
-
-## The page of Build with all sights.
-func _toggle_sights() -> void:
-	var there := mode == "projects" and tab == "sights"
-	tab = "sights"
-	if there or mode != "projects": _toggle("projects")
-	else:
-		sound("tap")
-		render()
 
 func _stripe(size: Vector2) -> ColorRect:
 	var c := ColorRect.new()
@@ -184,15 +177,17 @@ func _part(content: Control, height: int, m: String, color := Color.TRANSPARENT)
 	var b := Button.new()
 	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
-	b.pressed.connect(_toggle_sights if m == "sights" else _toggle.bind(m))
+	b.pressed.connect(_toggle.bind(m))
 	p.add_child(b)
 	return p
 
-func _fact(n: String, pic: TextureRect, m: String) -> Control:
+## One of the facts about the city: its picture, its number (kept in `w` as n) and perhaps something more.
+func _fact(n: String, pic: TextureRect, m: String, more: Control = null) -> Control:
 	w[n] = UiKit.label("", 17, Color.WHITE, UiKit.HEAD)
 	var r := UiKit.row(6, [pic, w[n]])
+	if more: r.add_child(more)
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
-	return UiKit.wide(_part(r, 30, m))
+	return UiKit.wide(_part(r, 34, m, Color(0, 0, 0, 0.24)))
 
 ## Something the player can spend, on a darker field of its own.
 func _purse(content: Control, m: String) -> PanelContainer: return _part(content, 42, m, Color(0, 0, 0, 0.24))
@@ -209,7 +204,6 @@ func _make_top() -> void:
 	var gear := _part(cog, 42, "settings")
 	w.split = _stripe(Vector2(1, 22))   # between the gems and the city, on one line only
 	w.sun = UiKit.icon("sun", 24)
-	w.facts = UiKit.row(0, [_fact("time", w.sun, "sights"), _fact("tourists_l", UiKit.icon("person", 21), "stats"), _fact("attract", UiKit.icon("crown", 22), "attract")])
 	w.season_i = UiKit.icon("winter", 22)
 	w.season_l = UiKit.label("", 15, Color.WHITE, UiKit.HEAD)
 	var line := Control.new()   # how much of the season has passed
@@ -224,9 +218,9 @@ func _make_top() -> void:
 	w.season = UiKit.panel(Color("#4a86c5"), 11, 8, 2, [UiKit.column(1, [both, line])])
 	w.season.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	w.season.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	w.facts.add_child(w.season)
-	w.facts.move_child(w.season, 1)
-	w.first = UiKit.row(5, [UiKit.wide(_purse(money, "stats")), _purse(UiKit.row(5, [w.purse_i[1], w.hearts]), "interest"),
+	w.facts = UiKit.row(5, [_fact("time", w.sun, "climate", w.season), _fact("tourists_l", UiKit.icon("person", 21), "stats")])
+	if Hotel.exists(): w.facts.add_child(_fact("beds_l", UiKit.icon("bed", 24), "hotel"))
+	w.first = UiKit.row(5, [UiKit.wide(_purse(money, "money")), _purse(UiKit.row(5, [w.purse_i[1], w.hearts]), "interest"),
 		_purse(UiKit.row(5, [w.purse_i[2], w.gems]), "gems"), w.split, gear])
 	w.lines = UiKit.column(3, [w.first, w.facts])
 	w.top = UiKit.panel(Color(UiKit.NIGHT, 0.96), 20, 6, 5, [w.lines])
@@ -373,7 +367,7 @@ func safe_area() -> Rect2:   # what the notch and the home bar leave free
 func _fit(room: float) -> void:
 	w.top.custom_minimum_size.x = 0
 	for step in 5:
-		for n in ["time", "tourists_l", "attract"]: w[n].add_theme_font_size_override("font_size", [17, 15, 16, 14, 12][step])
+		for n in ["time", "tourists_l", "beds_l"]: if w.has(n): w[n].add_theme_font_size_override("font_size", [17, 15, 16, 14, 12][step])
 		w.season_l.visible = step < 2
 		for n in ["hearts", "gems"]: w[n].add_theme_font_size_override("font_size", [20, 20, 19, 17, 15][step])
 		w.coins.add_theme_font_size_override("font_size", [22, 22, 21, 19, 17][step])
@@ -690,27 +684,6 @@ func _talk(dt: float) -> void:
 			b.label.text = lines.pick_random()
 		if b.p: _put(b.node, main.people.seen_at(b.p, main.clock) + Vector3.UP * 1.3 * b.p.size, Vector2(0.5, 1.3), true)
 
-## Somebody in the street was tapped: who are they?
-func ask(p: People.Person) -> void:
-	var text := Game.t("I live here.")
-	if p.trip:
-		var t: Tourism.Tourist = p.trip
-		var next := Game.t("Now I am going home.") if t.state == "leave" else Game.t("I am waiting for %s.") % Texts.site_name(t.goal) if t.state == "queue" else Game.t("I am visiting %s.") % Texts.site_name(t.goal) if t.state in ["visit", "out"] else Game.t("A walk in the park, how nice!") if t.goal.begins_with("p:") else Game.t("Off to bed. I am staying until tomorrow.") if t.goal.begins_with("h:") else Game.t("My next stop: %s.") % Texts.site_name(t.goal)
-		if t.state == "meet" or p.hold: next = Game.t("I am waiting for the others.")
-		elif t.group and t.group.kind == "tour" and t.group.members[0] == t: next = Game.t("Follow me, please!")
-		if p.rest: next = Game.t(["A coffee in the shade!", "My feet need a rest.", "Smile!", "", "Cheese!"][p.rest.seat.kind] if p.rest.seat else "Which flavour should I take?")
-		elif int(p.looks.a) & Life.ICE: next = Game.t("Best ice cream ever!")
-		text = Game.t(SpecialGuests.KINDS[t.guest] if t.guest else "Tourist") + ": " + next + ("\n" + (Game.t("1 sight so far") if t.done.size() == 1 else Game.t("%d sights so far") % t.done.size()) if t.done else "")
-	for b in bubbles:
-		b.p = null
-		b.node.visible = false
-		b.next = 6.0
-	var b: Dictionary = bubbles[0]
-	b.p = p
-	b.next = 4.0
-	b.label.text = text
-	sound("tap")
-
 # ---- panels ----
 func open(id: String) -> void:
 	sound("tap")
@@ -804,17 +777,22 @@ func render() -> void:
 		get_tree().process_frame.connect(layout, CONNECT_ONE_SHOT)   # again once wrapped text knows its height
 
 # ---- numbers ----
+## The picture for the weather and the time of day.
+static func sky_icon() -> String:
+	var h := Game.hour()
+	return "storm" if Weather.wet() and Weather.storm > 0.5 else "rain" if Weather.wet() else "moon" if h < 6 or h >= 19.5 else "sun"
+
 var rounds := -1
 ## Five times a second. all = also what hardly ever changes, or is slow to count
 func refresh(all := true) -> void:
 	w.coins.text = Texts.fmt(Game.coins)
-	w.rate.text = Texts.fmt(Economy.income_now()) + Game.t("/min")
+	w.rate.text = "+" + Texts.fmt(Economy.per_day()) + Game.t("/day")
 	w.hearts.text = Texts.fmt(Happiness.hearts())
 	w.gems.text = str(Game.gems)
 	w.fps.visible = show_fps and not title
 	var h := Game.hour()
 	w.time.text = "%d:%d0" % [int(h), int(fmod(h, 1) * 6)]
-	w.sun.texture = load("res://icons/%s.svg" % ("storm" if Weather.wet() and Weather.storm > 0.5 else "rain" if Weather.wet() else "moon" if h < 6 or h >= 19.5 else "sun"))
+	w.sun.texture = load("res://icons/%s.svg" % sky_icon())
 	var part := int(Game.year) % 4
 	if w.get("season_now", -1) != part or w.season_l.text != Game.t(Game.SEASONS[part]):
 		w.season_now = part
@@ -828,7 +806,7 @@ func refresh(all := true) -> void:
 		w.season_passed = passed
 		w.season_bar.queue_redraw()
 	w.tourists_l.text = "%d/%d" % [Game.tourism.in_city(), Game.tourism.city_cap()]
-	w.attract.text = str(SpecialGuests.attractiveness())
+	if w.has("beds_l"): w.beds_l.text = "%d/%d" % [Game.tourism.sleepers(), Hotel.beds()] if Hotel.level() else "-"
 	if w.facts.visible == main.globe.on or w.top.get_combined_minimum_size().x > w.top.custom_minimum_size.x + 1: layout()
 	for id in tags: _refresh_tag(id)
 	for id in hubs: _refresh_hub(id)

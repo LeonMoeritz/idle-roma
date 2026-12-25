@@ -40,7 +40,7 @@ func refresh() -> void:
 		w["do_" + id].text = Game.t("Upgrade +%d") % n if l else Game.t("Open")
 		w["cost_" + id].text = Texts.fmt(c)
 		w["act_" + id].disabled = Game.coins < c
-		w["info_" + id].text = Game.t("Lv %d") % l + " · " + Texts.fmt(Game.tourism.site_rate(id)) + Game.t("/min") if l else Game.t("Not open yet")
+		w["info_" + id].text = Game.t("Lv %d") % l + " · " + Texts.fmt(Game.tourism.site_per_day(id)) + Game.t("/day") if l else Game.t("Not open yet")
 		w["stars_" + id].text = str(Economy.site_stars(id))
 		for i in 2: w["under_" + id].get_child(i).visible = l > 0
 		w["moon_" + id].visible = l > 0 and not Game.is_open(id)

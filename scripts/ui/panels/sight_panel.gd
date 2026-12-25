@@ -102,10 +102,10 @@ func _numbers(fountain: bool) -> Control:
 	stats.add_theme_constant_override("v_separation", 4)
 	# the second row is measured, not worked out: how long people really stay, and how many really get in
 	w.visit = label("", 17, INK, HEAD)
-	var cells := [[Game.t("Per coin" if fountain else "Per tourist"), cash(w, "per", 17)], [Game.t("Tourists/min" if fountain else "Tour time"), w.tour], [Game.t("Per minute"), cash(w, "ps", 17)], [Game.t("Average visit"), w.visit]]
-	if not fountain:      # a fountain has its visitors per minute in the row above
-		w.let_in = label("", 17, INK, HEAD)
-		cells.append([Game.t("Let in/min" if Economy.has_queue(ui.land) else "Tourists/min"), w.let_in])
+	var cells := [[Game.t("Per coin" if fountain else "Per tourist"), cash(w, "per", 17)], [Game.t("Guests/day" if fountain else "Tour time"), w.tour], [Game.t("Per day"), cash(w, "ps", 17)], [Game.t("Average visit"), w.visit]]
+	if not fountain:      # a fountain has its visitors per day in the row above
+		w.guests = label("", 17, INK, HEAD)
+		cells.append([Game.t("Guests/day"), w.guests])
 	for q in cells: stats.add_child(wide(column(-3, [label(q[0], 12, SOFT), q[1]])))
 	w.crowd_l = line(label("", 13))
 	w.oh_icon = icon("sun", 18)
@@ -183,10 +183,10 @@ func refresh() -> void:
 		w.collect.disabled = Economy.pot(ui.land) < 1
 	# how it is doing
 	w.per.text = Texts.fmt(T.price(ui.land) * T.spend(ui.land))
-	w.tour.text = str(T.visitors_per_minute(ui.land)) if Economy.is_fountain(ui.land) else "%ss" % str(Economy.tour_time(ui.land)).trim_suffix(".0")
-	w.ps.text = Texts.fmt(T.site_rate(ui.land))
+	w.tour.text = Texts.fmt(T.visits_per_day(ui.land)) if Economy.is_fountain(ui.land) else "%ss" % str(Economy.tour_time(ui.land)).trim_suffix(".0")
+	w.ps.text = Texts.fmt(T.site_per_day(ui.land))
 	w.visit.text = "%ds" % roundi(T.avg_visit(ui.land))
-	if w.has("let_in"): w.let_in.text = str(T.let_in_per_minute(ui.land) if Economy.has_queue(ui.land) else T.visitors_per_minute(ui.land))
+	if w.has("guests"): w.guests.text = Texts.fmt(T.visits_per_day(ui.land))
 	var inside: int = main.people.shown(ui.land)
 	if Economy.has_queue(ui.land): w.crowd_l.text = Game.t("%d/%d inside · %d waiting") % [inside, T.cap_of(ui.land), main.people.waiting(ui.land)]
 	else: w.crowd_l.text = Game.t("%d/%d visitors") % [inside, T.cap_of(ui.land)]

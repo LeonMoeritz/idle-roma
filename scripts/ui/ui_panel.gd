@@ -91,3 +91,63 @@ func service_facts() -> Control:
 		brings.append(fact("heart", "Per call", "+%d" % CityService.REWARD[l - 1] if l else "", "+%d" % CityService.REWARD[l] if more else ""))
 		brings.append(fact("cash", "Or double pay", "%ds" % CityService.RUSH[l - 1] if l else "", "%ds" % CityService.RUSH[l] if more else ""))
 	return facts(brings)
+
+# ---- numbers and bars of the statistics ----
+## A number in a box, with what it is below it. Two of them stand side by side.
+func cell(n: String, caption: String) -> Control:
+	w[n] = label("", 22, INK, HEAD)
+	return wide(panel(SAND, 14, 10, 8, [column(-2, [w[n], paragraph(Game.t(caption), 12, SOFT)])]))
+
+func heading(t: String) -> Control: return label(Game.t(t), 19, INK, HEAD)
+
+func meter(n: String, color := GOLD) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 10)
+	bar.max_value = 1
+	bar.step = 0.001
+	bar.add_theme_stylebox_override("background", style(Color("#ecd5aa"), 5))
+	bar.add_theme_stylebox_override("fill", style(color, 5))
+	w[n] = bar
+	return bar
+
+## A line of a list: a picture, a name, a number (kept in `w` as n) and below them a bar (n + "_bar").
+func bar_line(n: String, pic: Control, name: String, color := GOLD, small: Control = null) -> Control:
+	w[n] = label("", 16, INK, HEAD)
+	var kids := [row(6, [line(label(name, 15, INK)), w[n]]), meter(n + "_bar", color)]
+	if small: kids.append(small)
+	return row(9, [pic, middle(column(2, kids))])
+
+## Bars side by side, the last one is now.
+func chart(n: String, color: Color, many: int) -> Control:
+	var box := HBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	box.custom_minimum_size = Vector2(0, 64)
+	for i in many:
+		var r := ColorRect.new()
+		r.color = color
+		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.size_flags_vertical = Control.SIZE_SHRINK_END
+		r.custom_minimum_size = Vector2(0, 2)
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(r)
+	w[n] = box
+	return panel(SAND, 14, 10, 8, [box])
+
+func draw_chart(n: String, vals: Array) -> void:
+	var peak := 0.001
+	for v in vals: peak = maxf(peak, float(v))
+	var box: HBoxContainer = w[n]
+	for i in box.get_child_count():
+		var k := vals.size() - box.get_child_count() + i
+		box.get_child(i).custom_minimum_size.y = 2.0 + 60.0 * (float(vals[k]) if k >= 0 else 0.0) / peak
+
+static var found := 0
+## The camera goes to one special guest after the other.
+func find_guest() -> void:
+	var list := SpecialGuests.in_town().filter(func(t): return t.body and not t.body.hidden)
+	if list.is_empty(): return
+	ui.sound("tap")
+	found += 1
+	var at: Vector3 = list[found % list.size()].body.pos
+	main.camera.look(at.x, at.z, 34.0)
