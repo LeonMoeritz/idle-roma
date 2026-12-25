@@ -73,14 +73,30 @@ func refresh() -> void:
 	var h := Game.hour()
 	var night := h < 6 or h >= 19.5
 	var state := "Thunderstorm" if Weather.wet() and Weather.storm > 0.5 else "Rain" if Weather.wet() else "Clouds are gathering" if Weather.gloom > 0.3 and Weather.damp < 0.1 else "Clear night" if night else "Sunny"
-	w.sky.texture = load("res://icons/%s.svg" % GameUI.sky_icon())
-	w.sky_l.text = Game.t(state)
-	w.sky_t.text = "%d:%02d" % [int(h), int(fmod(h, 1) * 60)]
+	var sky_k: String = GameUI.sky_icon()
+	if w.get("sky_k", "") != sky_k:
+		w.sky_k = sky_k
+		w.sky.texture = UiKit.tex("res://icons/%s.svg" % sky_k)
+	var state_t: String = Game.t(state)
+	if w.sky_l.text != state_t:
+		w.sky_l.text = state_t
+	var clock_t: String = "%d:%02d" % [int(h), int(fmod(h, 1) * 60)]
+	if w.sky_t.text != clock_t:
+		w.sky_t.text = clock_t
 	var part := int(Game.year) % 4
-	w.season.texture = load("res://icons/%s.svg" % Game.SEASONS[part].to_lower())
-	w.season_l.text = Game.t(Game.SEASONS[part])
-	w.season_t.text = Game.t("%s in %d hours") % [Game.t(Game.SEASONS[(part + 1) % 4]), ceili((1.0 - fmod(Game.year, 1.0)) * 24 * Game.SEASON_DAYS)]
-	for i in 24: w.day.get_child(i).color = Color("#e2950f") if i == int(h) else Color("#ecbf6a")
+	if w.get("season_k", -1) != part:
+		w.season_k = part
+		w.season.texture = UiKit.tex("res://icons/%s.svg" % Game.SEASONS[part].to_lower())
+		var season_name: String = Game.t(Game.SEASONS[part])
+		if w.season_l.text != season_name:
+			w.season_l.text = season_name
+	var next_t: String = Game.t("%s in %d hours") % [Game.t(Game.SEASONS[(part + 1) % 4]), ceili((1.0 - fmod(Game.year, 1.0)) * 24 * Game.SEASON_DAYS)]
+	if w.season_t.text != next_t:
+		w.season_t.text = next_t
+	var h_idx: int = int(h)
+	if w.get("hour_k", -1) != h_idx:
+		w.hour_k = h_idx
+		for i in 24: w.day.get_child(i).color = Color("#e2950f") if i == h_idx else Color("#ecbf6a")
 	if w.get("lit", -1) == part or not w.has("s_0"): return
 	w.lit = part
 	for i in 4: w["s_%d" % i].add_theme_stylebox_override("panel", style(Color("#ffe08a") if i == part else SAND, 14, 11, 8))

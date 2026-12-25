@@ -62,53 +62,121 @@ func _guests() -> Control:
 			ui.sound("tap")
 			ui.show_panel("attract"))])
 
+func _set_text(l: Label, text: String) -> void:
+	if l.text != text:
+		l.text = text
+
+func _set_val(bar: ProgressBar, val: float) -> void:
+	if bar.value != val:
+		bar.value = val
+
 func refresh() -> void:
 	var T := Game.tourism
 	var st := T.stats()
 	var n := T.in_city()
-	w.now.text = "%d / %d" % [n, T.city_cap()]
-	w.came.text = Texts.fmt(T.arrivals_per_day())
-	w.live.text = Game.t("%d would like to come, there is room for %d.") % [T.wanted(), T.city_cap()]
-	for q in [["d_", DOING, T.count(Tourism.doing)], ["p_", PLANS, T.count(Tourism.plan)]]:
-		for x in q[1]:
-			var many := int(q[2].get(x[0], 0))
-			w[q[0] + x[0]].text = str(many)
-			w[q[0] + x[0] + "_bar"].value = float(many) / maxi(1, n)
-	_show_guests()
+	_set_text(w.now, "%d / %d" % [n, T.city_cap()])
+	_set_text(w.came, Texts.fmt(T.arrivals_per_day()))
+	_set_text(w.live, Game.t("%d would like to come, there is room for %d.") % [T.wanted(), T.city_cap()])
+	# Single pass matching Tourism.doing(), Tourism.plan(), and SpecialGuests.in_town() without Callable/lambda or array allocations.
+	var d_counts: Dictionary[String, int] = {}
+	var p_counts: Dictionary[String, int] = {}
+	var guest_total: int = 0
+	var guest_kinds: Dictionary[String, int] = {}
+	var can_find_guest: bool = false
+	for t: Tourism.Tourist in T.all:
+		var p: People.Person = t.body
+		var ts: String = t.state
+		var dk: String
+		if ts == "sleep" or ts == "inn":
+			dk = "bed"
+		elif (p != null and p.rest) or ts == "bar":
+			dk = "rest"
+		elif ts == "visit" or ts == "out":
+			dk = "sight"
+		elif ts == "queue":
+			dk = "line"
+		elif ts == "park" or ts == "meet":
+			dk = ts
+		elif p != null and (p.state == "to_stop" or p.state == "wait" or p.state == "board" or p.state == "ride"):
+			dk = "bus"
+		else:
+			dk = "walk"
+		d_counts[dk] = d_counts.get(dk, 0) + 1
+		var pk: String
+		if ts == "sleep" or ts == "inn" or t.goal.begins_with("h:"):
+			pk = "stay"
+		elif ts == "leave":
+			pk = "home"
+		elif t.done.is_empty() and ts == "walk":
+			pk = "new"
+		else:
+			pk = "see"
+		p_counts[pk] = p_counts.get(pk, 0) + 1
+		if t.guest != "":
+			guest_total += 1
+			guest_kinds[t.guest] = guest_kinds.get(t.guest, 0) + 1
+			if p != null and not p.hidden:
+				can_find_guest = true
+	var denom: float = float(maxi(1, n))
+	for x in DOING:
+		var many: int = d_counts.get(x[0], 0)
+		_set_text(w["d_" + x[0]], str(many))
+		_set_val(w["d_" + x[0] + "_bar"], float(many) / denom)
+	for x in PLANS:
+		var many: int = p_counts.get(x[0], 0)
+		_set_text(w["p_" + x[0]], str(many))
+		_set_val(w["p_" + x[0] + "_bar"], float(many) / denom)
+	_show_guests(guest_total, guest_kinds, can_find_guest)
 	var left := int(st.left) > 0
-	w.stay.text = Texts.fmt_hours(T.avg_stay()) if left else "-"
-	w.sights.text = "%.1f" % T.avg_sights() if left else "-"
-	w.spend.text = Texts.money(T.avg_spend()) if left else "-"
-	w.total.text = Texts.fmt(float(int(st.left) + n))
+	_set_text(w.stay, Texts.fmt_hours(T.avg_stay()) if left else "-")
+	_set_text(w.sights, "%.1f" % T.avg_sights() if left else "-")
+	_set_text(w.spend, Texts.money(T.avg_spend()) if left else "-")
+	_set_text(w.total, Texts.fmt(float(int(st.left) + n)))
 	var came := 0
 	var turned := 0
 	for m in Tourism.MODES:
 		came += int(st.arrived[m])
 		turned += int(st.turned[m])
+	var came_denom: float = float(maxi(1, came))
+	var has_train: bool = Economy.transit_level("termini") > 0
+	var has_plane: bool = Economy.transit_level("airport") > 0
 	for m in Tourism.MODES:
-		w["a_" + m + "_bar"].value = float(st.arrived[m]) / maxi(1, came)
+		_set_val(w["a_" + m + "_bar"], float(st.arrived[m]) / came_denom)
 		var extra := "  (%d/%d P)" % [T.parked, T.garage_slots()] if m == "car" else ""
-		if m == "train" and not Economy.transit_level("termini") or m == "plane" and not Economy.transit_level("airport"): extra = "  (-)"
-		w["a_" + m].text = Texts.fmt(int(st.arrived[m])) + extra
-	w.turned.text = Game.t("%d could not come: the town or the garage was full.") % turned
+		if (m == "train" and not has_train) or (m == "plane" and not has_plane): extra = "  (-)"
+		_set_text(w["a_" + m], Texts.fmt(int(st.arrived[m])) + extra)
+	_set_text(w.turned, Game.t("%d could not come: the town or the garage was full.") % turned)
 	var ranked := T.ranking()
 	var top := 1
 	for id in ranked: top = maxi(top, int(st.visits.get(id, 0)))
+	var top_f: float = float(top)
 	for i in ranked.size():
 		var id: String = ranked[i]
 		if not w.has("card_" + id): continue
 		if w["card_" + id].get_index() != i: w.rank.move_child(w["card_" + id], i)
 		var many := int(st.visits.get(id, 0))
-		w["v_" + id + "_bar"].value = float(many) / top
-		w["v_" + id].text = Game.t("%s a day") % Texts.fmt(T.visits_per_day(id))
-		w["x_" + id].text = Game.t("%s visits so far, %d skipped for the queue, %d gave up. Now %d inside, %d waiting.") % [Texts.fmt(many), int(st.skipped.get(id, 0)), int(st.gave_up.get(id, 0)), main.people.shown(id), main.people.waiting(id)]
-	draw_chart("chart", st.hist_tou)
+		_set_val(w["v_" + id + "_bar"], float(many) / top_f)
+		_set_text(w["v_" + id], Game.t("%s a day") % Texts.fmt(T.visits_per_day(id)))
+		_set_text(w["x_" + id], Game.t("%s visits so far, %d skipped for the queue, %d gave up. Now %d inside, %d waiting.") % [Texts.fmt(many), int(st.skipped.get(id, 0)), int(st.gave_up.get(id, 0)), main.people.shown(id), main.people.waiting(id)])
+	var hist: Array = st.hist_tou
+	var prev_hist: Array = w.get("hist_prev", [])
+	var hist_changed: bool = prev_hist.size() != hist.size()
+	if not hist_changed:
+		for i: int in hist.size():
+			if prev_hist[i] != hist[i]:
+				hist_changed = true
+				break
+	if hist_changed:
+		w.hist_prev = hist.duplicate()
+		draw_chart("chart", hist)
 
-func _show_guests() -> void:
-	var here := SpecialGuests.in_town()
-	w.guests.text = str(here.size())
-	var kinds := {}
-	for t in here: kinds[t.guest] = int(kinds.get(t.guest, 0)) + 1
-	var names: Array = kinds.keys().map(func(k): return Game.t(SpecialGuests.KINDS[k]) + (" x%d" % kinds[k] if kinds[k] > 1 else ""))
-	w.who.text = ", ".join(names) if names else Game.t("Nobody special in town just now.")
-	w.find.disabled = not here.any(func(t): return t.body and not t.body.hidden)
+func _show_guests(total: int, kinds: Dictionary[String, int], can_find: bool) -> void:
+	_set_text(w.guests, str(total))
+	var names := PackedStringArray()
+	for k: String in kinds:
+		var count_k: int = kinds[k]
+		names.append(Game.t(SpecialGuests.KINDS[k]) + (" x%d" % count_k if count_k > 1 else ""))
+	_set_text(w.who, ", ".join(names) if not names.is_empty() else Game.t("Nobody special in town just now."))
+	var disabled: bool = not can_find
+	if w.find.disabled != disabled:
+		w.find.disabled = disabled
