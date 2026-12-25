@@ -72,6 +72,10 @@ func _init() -> void:
 			if FileAccess.file_exists(raw + city + "/boat%d.bin" % i): _model(raw + city + "/boat%d.bin" % i, "res://models/%s/boat%d.res" % [city, i])
 		quit()
 		return
+	if only.has("trains"):   # just what exportTrains() in tools/export.js makes
+		for city: String in world.cities: if only.has(city): _trains(city, raw + city + "/")
+		quit()
+		return
 	if only.has("sights"):   # just what exportSights() in tools/export.js makes: the looks of the attractions and their light
 		for city: String in world.cities:
 			if not only.has(city): continue
@@ -132,9 +136,20 @@ func _init() -> void:
 			for s in q.looks.size():
 				var p: Array = q.looks[s].patch
 				_lamps(from + "lamps_%s_%d.f32" % [q.id, s], to + "lamps_%s_%d.res" % [q.id, s], int(p[2]), int(p[3]))
+		_trains(city, from)
 		print(city, " built")
 	print("models built")
 	quit()
+
+## The trains of a city, and what scripts/rail.gd has to know about them (tools/web/js/trains.js)
+func _trains(city: String, from: String) -> void:
+	for f in DirAccess.get_files_at(from): if f.begins_with("train_") and f.ends_with(".bin"): _model(from + f, "res://models/%s/%s.res" % [city, f.get_basename()])
+	var path := "res://data/trains.json"
+	var all: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else {}
+	all[city] = JSON.parse_string(FileAccess.get_file_as_string(from + "trains.json"))
+	var out := FileAccess.open(path, FileAccess.WRITE)
+	out.store_string(JSON.stringify(all))
+	print(city, " trains built")
 
 ## Only meshes with houses in them. Some of what the web version has stands too close to the border and is gone since tools/outskirts.py:
 ## a new house is only built where one stands already, and of the rest only what is there now comes back.

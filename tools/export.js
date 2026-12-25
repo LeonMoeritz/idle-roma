@@ -121,6 +121,8 @@ async function exportLook(P, l, q) {
    models, pictures and light. Then tools/sights.py puts the numbers into data/<city>.json and `_b.gd -- sights <city>` makes the models. */
 /* only the boats: `node tools/browser.js boats <city>`, then `_b.gd -- boats <city>` */
 async function exportBoats() { const G = view.world.group.boats.children; for (let i = 0; i < G.length; i++) await X.mesh(`${CITY.id}/boat${i}`, [[G[i].geometry, null]]); return G.length; }
+/* only the trains: `node tools/browser.js trains <city>`, then `_b.gd -- trains <city>` */
+async function exportTrains() { const all = railModels(); for (const [n, k] of all) await X.mesh(`${CITY.id}/${n}`, [[k.geometry(), null]]); await X.send(`tools/raw/${CITY.id}/trains.json`, JSON.stringify(railData())); return all.map(([n, k]) => `${n} ${k.pos.length / 9}`); }
 async function exportSights(ids) {
   const P = CITY.id, D = {};
   for (const l of LANDMARKS) {
@@ -184,7 +186,7 @@ async function exportCity(to) {
     if (W.parking) { const q = W.parking, T = view.traffic, [a, b] = q.s > 0 ? [q.e.a, q.e.b] : [q.e.b, q.e.a], l = T.lane(a, b), at = (x) => T.nearest(l, ...q.at(x, PARK.d / 2 + 4 - ROAD.off)); Object.assign(D.transit.at(-1), { lane: { a, b }, in: r3(at(PARK.ramp + PARK.lane + PARK.run)), out: r3(at(PARK.ramp - PARK.lane - PARK.run)), ramp: PARK }); }
   }
   if (TRANSIT[P]) {
-    const a = new Kit(93); buildTrain(a); await mesh(M('train'), [[a.geometry(), null]]); trLook().fleet.forEach((c, i) => { const q = new Kit(94); buildPlane(q, ...c); planes[i] = q; }); for (let i = 0; i < 3; i++) await mesh(M('plane' + i), [[planes[i].geometry(), null]]); { const q = new Kit(95); apronPush(q, trLook().accent); await mesh(M('push'), [[q.geometry(), null]]); }
+    await exportTrains(); trLook().fleet.forEach((c, i) => { const q = new Kit(94); buildPlane(q, ...c); planes[i] = q; }); for (let i = 0; i < 3; i++) await mesh(M('plane' + i), [[planes[i].geometry(), null]]); { const q = new Kit(95); apronPush(q, trLook().accent); await mesh(M('push'), [[q.geometry(), null]]); }
   }
   /* ---- city services: the places where something could happen (the services themselves are gone from the game) ---- */
   const S = view.services, posts = Object.values(S.posts), pth = view.people.paths; D.services = {};

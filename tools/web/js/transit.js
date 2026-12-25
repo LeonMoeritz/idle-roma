@@ -257,15 +257,6 @@ function apronPush(k, col) {   // pushes planes back: flat enough to get under a
   k.lit(0.5, () => k.cyl(-0.3, 0.4, 0.8, 0.05, 0.06, 0.09, 6, '#ffa52e')); k.lit(-2.2, () => { for (const x of [-0.33, 0.33]) k.box(x, 0.32, 1.05, 0.15, 0.07, 0.03, '#fff2c4'); }); apronWheels(k, 0.44, [0.72, -0.82], 0.15);
 }
 function apronTrain(k, col, carts) { apronTug(k, col); for (let i = 0; i < carts; i++) k.at(0, 0, -1.75 - i * 1.42, 0, () => apronCart(k, i % 2 ? col : C.white, 4 + (i * 3 + carts) % 5)); }
-function buildTrain(k) {   // three cars, the front at z = 0 pointing to +z
-  const L = trLook(), [body, band] = L.train;
-  for (let c = 0; c < 3; c++) k.at(0, 0, -c * 5.1 - 2.4, c === 2 ? Math.PI : 0, () => {
-    k.box(0, 0.45, 0, 1.9, 1.75, 4.8, body); k.box(0, 0.4, 0, 1.96, 0.5, 4.86, band); k.box(0, 2.2, 0, 1.6, 0.16, 4.5, '#aab4bf'); k.box(0, 0.2, 0, 1.5, 0.3, 4, TR.dark); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) k.lit(-1.5, () => k.box(s * 0.95, 1.25, -1.65 + i * 1.1, 0.08, 0.6, 0.75, '#7fb8cc'));
-    if (c === 1) { k.beam([0, 2.3, 0.5], [0, 3.4, 0], 0.07, TR.dark); k.box(0, 3.4, 0, 1.3, 0.07, 0.12, TR.dark); return; }
-    if (L.sleek) { /* the long nose of a bullet train */ k.ao = false; const P = [[2.4, 0.95, 2.2], [3.3, 0.85, 1.75], [4.1, 0.6, 1.05]]; for (let i = 0; i < 2; i++) { const [z, w, y] = P[i], [q, v, h] = P[i + 1]; for (const e of [-1, 1]) { const a = [e * w, 0.4, z], b = [e * v, 0.4, q], c = [e * v, h, q], d = [e * w, y, z]; e > 0 ? k.raw([...a, ...c, ...b, ...a, ...d, ...c], i ? band : body) : k.raw([...a, ...b, ...c, ...a, ...c, ...d], i ? band : body); } k.quad([-w * 0.96, y, z], [w * 0.96, y, z], [v * 0.96, h, q], [-v * 0.96, h, q], i ? body : TR.dark); k.quad([-w, y - 0.02, z], [w, y - 0.02, z], [v, h - 0.02, q], [-v, h - 0.02, q], body); } k.box(0, 0.4, 4.05, 1.2, 0.62, 0.1, band); k.ao = true; k.lit(-2, () => { for (const x of [-0.4, 0.4]) k.box(x, 0.7, 4.12, 0.22, 0.16, 0.06, '#fff2c4'); }); return; }
-    k.box(0, 0.45, 2.5, 1.7, 1.1, 0.5, band, { taper: 0.8 }); k.box(0, 1.35, 2.42, 1.5, 0.7, 0.16, TR.dark); k.lit(-2, () => { for (const x of [-0.55, 0.55]) k.box(x, 0.75, 2.75, 0.24, 0.18, 0.06, '#fff2c4'); });
-  });
-}
 /* The number at the end of a runway, 2.6 m high, made of bars; to = which way (along x) the plane goes that reads it. */
 function runwayNumber(k, text, x, to) {
   const on = { 0: 'abcdef', 2: 'abged', 7: 'abc', 9: 'abcdfg' }, bars = { a: [1.15, 0, 1], d: [-1.15, 0, 1], g: [0, 0, 1], b: [0.575, 0.5, 0], c: [-0.575, 0.5, 0], e: [-0.575, -0.5, 0], f: [0.575, -0.5, 0] };

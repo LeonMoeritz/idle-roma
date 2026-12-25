@@ -4,8 +4,8 @@ class_name Transit extends Node3D
 ## Everything is described in data/<city>.json under "transit"; cities without that list simply have none.
 
 const TRACKS := [0.0, -5.0, 5.0]   # the platforms, in the order they come into use
-const FAR := -230.0                # where trains appear and vanish, down the line
-const STOP := -0.8                 # where the first car halts
+const FAR := -210.0                # where trains appear and vanish, down the line
+const STOP := -0.8                 # where the front of a train halts
 
 class Place:
 	var id := ""
@@ -18,13 +18,16 @@ class Place:
 	var flow: Node3D                # what moves on the water
 	var tr: Transform3D             # from the building's own frame to the city
 
-## A train that runs through the whole town, on a line with a tunnel at each end.
+## A train on a line that goes through the town and out again at the other end (scripts/rail.gd has track, journey and vehicles).
 class Through:
-	var node: MeshInstance3D
-	var x := 0.0
-	var dir := 1.0                  # 1 = towards +z
-	var t := 0.0                    # seconds since it set off inside the mountain; below zero = still waiting
-	var dwell := 0.0                # how long it stands at the platform, 0 = runs through
+	var there: Rail.Track           # the way it drives; on a single track one train takes it, the next one the way back
+	var back: Rail.Track
+	var stop: Vector3               # the middle of the platform, on its track
+	var train: Rail.Convoy
+	var other: Rail.Convoy          # the same with the engine at the end
+	var run: Rail.Run
+	var x := 0.0                    # its track, metres beside the middle of the line
+	var t := 0.0                    # seconds since it set off; below zero = still waiting
 	var trip: Tourism.Trip          # those who get off here
 
 class Barrier:
@@ -35,11 +38,17 @@ class Barrier:
 	var turn := 0.0                 # which way the arm points: 0 = towards +z
 
 class Train:
-	var node: MeshInstance3D
+	var track: Rail.Track           # from far away to the buffers
+	var train: Rail.Convoy
+	var run: Rail.Run
 	var x := 0.0
-	var state := "gone"             # gone, in, wait, out
-	var t := 0.0
-	var trip: Tourism.Trip          # those who get off here
+	var t := 0.0                    # as above
+	var trip: Tourism.Trip
+
+	## Where its front will be in so many seconds, in metres before (+) or behind the halt. It goes back the way it came.
+	func ahead(soon := 0.0) -> float:
+		var s := run.front(t + soon) - run.halt
+		return -s if t + soon > run.arrives() else s
 
 var main: Main
 var mat: ShaderMaterial
@@ -59,9 +68,6 @@ var barriers: Array[Barrier] = []
 var growing := false               # one of the buildings, right now
 var closed := {}                   # crossing -> a train is near
 
-const PACE := 12.0
-const BRAKE := 2.4
-const LONG := 15.4
 
 func setup(material: ShaderMaterial) -> void:
 	mat = material
@@ -86,9 +92,12 @@ func setup(material: ShaderMaterial) -> void:
 		elif d.kind == "train":
 			for i in TRACKS.size():
 				var q := Train.new()
-				q.node = _part("train")
 				q.x = TRACKS[i]
-				q.t = 1.0 + i * 5.0
+				q.track = Rail.Track.new(PackedVector3Array([p.tr * Vector3(q.x, Rail.TOP, FAR), p.tr * Vector3(q.x, Rail.TOP, 4)]))
+				q.train = Rail.convoy(_part, i, i % 2 == 1)
+				q.run = Rail.Run.new(15.0, 8.5, 10.0)
+				q.run.halt = STOP - FAR
+				q.t = -1.0 - i * 5.0
 				trains.append(q)
 			crossing = Game.data.around.get("rails", {})
 			_lay_crossing()
@@ -121,19 +130,24 @@ func _ways(p: Place, pts: Array) -> PackedVector4Array:
 
 func _busy(q: Tourism.Trip) -> bool: return q != null and main.people.alighting(q)
 
-## Three doors in each train, one in the middle of every car
 func _arrive_terminus(p: Place, q: Train, i: int) -> void:
 	var side := (1.0 if randf() < 0.5 else -1.0) if q.x == 0 else -signf(q.x)
 	var doors: Array[Vector3] = []
-	for k in 3: doors.append(Vector3(q.x + side * 0.7, FLOOR, STOP - 2.4 - 5.1 * k))
+	for d in q.train.ways_out(): if d < _platform(p): doors.append(Vector3(q.x + side * 0.7, FLOOR, STOP - d))
 	var beside := q.x + side * 1.75
 	q.trip = Game.tourism.arrive("train", "train%d" % i, _off_train(p, doors, Vector3(beside, 0, INF), Vector3(beside, FLOOR, 0.8)))
 
+## How long the platforms are: they grow with the station (`long` in buildTermini(), tools/web/js/transit.js)
+func _platform(p: Place) -> float: return 12.0 + p.look
+
 ## The line through the town: the platform lies between the track and the house
 func _arrive_line(p: Place, q: Through) -> void:
-	var track: float = (p.tr.affine_inverse() * Vector3(q.x, 0, line.stop)).z
+	var inv := p.tr.affine_inverse()
+	var track: float = (inv * q.stop).z
 	var doors: Array[Vector3] = []
-	for k in [-1, 0, 1]: doors.append(Vector3(k * 5.1, FLOOR, track + 1.45))
+	for d in q.train.ways_out():
+		var at := inv * q.there.at(q.run.halt - d)
+		if absf(at.x) < 8.0: doors.append(Vector3(at.x, FLOOR, track + 1.45))
 	q.trip = Game.tourism.arrive("train", "train", _off_train(p, doors, Vector3(INF, 0, track + 2.6), Vector3(Doors._middle(p.d, p.look), FLOOR, 6.3)))
 
 ## Down the stairs, across the apron and in at the back of the terminal; it grows with its stars (W in buildAirport(), tools/web/js/transit.js)
@@ -233,8 +247,15 @@ func _lay_line(d: Dictionary) -> void:
 	line = d.line
 	for i in line.tracks.size():
 		var q := Through.new()
-		q.node = _part("train")
-		q.x = line.x + line.tracks[i]
+		q.x = line.tracks[i]
+		q.stop = Vector3(line.x + q.x, 0.31 + Relief.rise(line.x, line.stop), line.stop)
+		var a := Vector3(q.stop.x, q.stop.y, line.portals[0] - 34)
+		var b := Vector3(q.stop.x, q.stop.y, line.portals[1] + 34)
+		q.there = Rail.Track.new(PackedVector3Array([a, b]))
+		q.back = Rail.Track.new(PackedVector3Array([b, a]))
+		q.train = Rail.convoy(_part, i)
+		q.other = Rail.convoy(_part, i, true)
+		q.run = Rail.Run.new(12.0, 7.0, 8.5)
 		q.t = -2.0
 		runs.append(q)
 	for c in line.cross: closed[c] = false
@@ -266,46 +287,40 @@ func _move_barrier(b: Barrier, shut_: bool, dt: float) -> void:
 	b.up = move_toward(b.up, 0.0 if shut_ else 1.0, dt * (0.45 if shut_ else 0.7))
 	b.arm.basis = Basis(Vector3.UP, b.turn) * Basis(Vector3.RIGHT, -1.35 * smoothstep(0, 1, b.up))
 
-## Where the front of a train is, measured along its way from the middle of the platform, t seconds after it set off.
-func _front(q: Through, t: float) -> float:
-	var from: float = (line.portals[0] - line.stop if q.dir > 0 else line.stop - line.portals[1]) - 24.0
-	if q.dwell <= 0: return from + PACE * t
-	var slow := PACE * PACE / 2 / BRAKE
-	var halt := LONG / 2
-	var there: float = (halt - slow - from) / PACE       # when it starts to brake
-	if t < there: return from + PACE * t
-	t -= there
-	var need := PACE / BRAKE
-	if t < need: return halt - slow + PACE * t - BRAKE * t * t / 2
-	t -= need + q.dwell
-	if t < 0: return halt
-	return halt + (BRAKE * t * t / 2 if t < need else slow + PACE * (t - need))
+## Its doors are open while it stands, and it does not leave before everybody is off.
+func _stand(train: Rail.Convoy, run: Rail.Run, t: float, busy: bool, dt: float) -> void:
+	if busy and run.dwell > 0 and t > run.leaves() - 2.6 and t < run.leaves() - 1.6: run.dwell += dt
+	train.doors(run.stands(t) and t > run.arrives() + 0.6 and t < run.leaves() - 1.6, dt)
 
 func _run_line(p: Place, dt: float) -> void:
 	for c in closed: closed[c] = false
-	for i in runs.size():
-		var q := runs[i]
-		if q.t < 0 and q.t + dt >= 0: q.dwell = 6.0 + randf() * 4 if p.look >= 1 else 0.0
-		if q.t >= 0 and q.dwell > 0:
-			var here := _front(q, q.t) == LONG / 2
-			if here and not q.trip: _arrive_line(p, q)
-			elif here and _busy(q.trip): q.dwell += dt
-			elif not here: q.trip = null
+	for q in runs:
+		if q.t < 0 and q.t + dt >= 0:
+			q.run.dwell = 8.0 + randf() * 4 if p.look >= 1 else 0.0
+			q.run.halt = q.there.near(q.stop) + q.train.long / 2
+			q.trip = null
 		q.t += dt
-		var s := _front(q, q.t)
-		var end: float = (line.portals[1] - line.stop if q.dir > 0 else line.stop - line.portals[0]) + LONG + 2
-		if s > end:                                   # a single track: the next one comes the other way
-			q.t = -(2.5 + randf() * 4 + (6 - maxi(p.look, 0)) * 3)
-			q.dir = -q.dir
-			s = _front(q, q.t)
-		q.node.visible = q.t >= 0
-		if q.node.visible: q.node.transform = Transform3D(Basis(Vector3.UP, 0.0 if q.dir > 0 else PI), Vector3(q.x, 0.24 + Relief.rise(line.x, line.stop), line.stop + s * q.dir))
+		if q.t >= 0 and not q.trip and q.run.stands(q.t): _arrive_line(p, q)
+		_stand(q.train, q.run, q.t, _busy(q.trip), dt)
+		if q.t > 0 and q.run.front(q.t) > q.there.length + 2:      # a single track: the next one comes the other way
+			q.t = -(1.5 + randf() * 4 + (6 - maxi(p.look, 0)) * 3)
+			q.train.show(false)
+			var way := q.there
+			q.there = q.back
+			q.back = way
+			if randf() < 0.5:
+				var train := q.train
+				q.train = q.other
+				q.other = train
+			q.run.halt = q.there.near(q.stop) + q.train.long / 2
+		q.train.show(q.t >= 0)
+		if q.t >= 0: q.train.place(q.there, q.run.front(q.t))
 		if q.t < -8: continue
 		for c in closed:                              # the barriers go down in time for everybody to get off the track
-			var at: float = (c - line.stop) * q.dir
+			var at := q.there.near(Vector3(q.stop.x, q.stop.y, c))
 			for k in 17:
-				var f := _front(q, q.t + k * 0.5)
-				if q.t + k * 0.5 >= 0 and f > at - 5 and f - LONG < at + 5: closed[c] = true
+				var f := q.run.front(q.t + k * 0.5)
+				if q.t + k * 0.5 >= 0 and f > at - 5 and f - q.train.long < at + 5: closed[c] = true
 	for b in barriers: _move_barrier(b, closed[b.z], dt)
 
 ## Is this on the track while the barriers are down?
@@ -321,59 +336,37 @@ func before_rails(at: Vector3, dx: float) -> bool:
 ## Is something of this size in the way of a train right now? (only for the test in dev/simulation.gd)
 func under_train(x: float, z: float, half: float) -> bool:
 	for q in runs:
-		var f := _front(q, q.t)
-		var at: float = (z - line.stop) * q.dir
-		if q.t >= 0 and absf(x - q.x) < 1.2 + half and at < f + 0.3 and at > f - LONG - 0.3: return true
+		if q.t < 0: continue
+		for c in q.train.cars:
+			var at := c.node.transform.affine_inverse() * Vector3(x, c.node.position.y, z)
+			if absf(at.x) < 1.2 + half and absf(at.z) < c.long / 2 + 0.3: return true
 	return false
 
 ## One platform in use at the start, all three from two stars on; the breaks between trains get shorter.
 func _run_trains(p: Place, dt: float) -> void:
 	for i in trains.size():
 		var q := trains[i]
-		q.t -= dt
-		if q.t <= 0 and q.state == "wait" and _busy(q.trip): q.t = 0.5       # not before everybody is off
-		if q.t <= 0:
-			match q.state:
-				"gone":
-					if p.look > i:
-						q.state = "in"
-						q.t = 9.0
-					else: q.t = 2.0
-				"in":
-					q.state = "wait"
-					q.t = 7.0 + randf() * 5
-					_arrive_terminus(p, q, i)
-				"wait":
-					q.state = "out"
-					q.t = 9.0
-				"out":
-					q.state = "gone"
-					q.t = 3.0 + randf() * 5 + (6 - p.look) * 3
-		q.node.visible = q.state != "gone"
-		if q.node.visible: q.node.transform = p.tr * Transform3D(Basis(), Vector3(q.x, 0.06, _along(q, 0)))
+		if q.t < 0 and q.t + dt >= 0:
+			if p.look <= i:
+				q.t = -2.0
+				continue
+			q.run.dwell = 9.0 + randf() * 5
+			q.trip = null
+		q.t += dt
+		if q.t >= 0 and not q.trip and q.run.stands(q.t): _arrive_terminus(p, q, i)
+		_stand(q.train, q.run, q.t, _busy(q.trip), dt)
+		if q.t > q.run.leaves() and q.run.halt + q.ahead() < 0: q.t = -(1.5 + randf() * 4 + (6 - p.look) * 3)
+		q.train.show(q.t >= 0)
+		if q.t >= 0: q.train.place(q.track, q.run.halt + q.ahead())
 	if crossing.is_empty(): return
 	var near := trains.any(_nears)
 	for b in barriers: _move_barrier(b, near, dt)
 
-## Where the front of a train will be in so many seconds, along the track (the city is at +z).
-func _along(q: Train, soon: float) -> float:
-	var t := q.t - soon
-	var state := q.state
-	if t < 0:                       # it will have gone on to what comes next
-		if state == "in": return STOP
-		if state != "wait": return FAR
-		state = "out"
-		t += 9.0
-	var u := t / 9.0                # 1 far away, 0 at the platform; the other way round when leaving
-	if state == "in": return lerpf(STOP, FAR, u * u)
-	if state == "out": return lerpf(STOP, FAR, (1 - u) * (1 - u))
-	return STOP if state == "wait" else FAR
-
 ## Is it on the crossing, or will it be before the barriers are down?
 func _nears(q: Train) -> bool:
 	for k in 6:
-		var front := _along(q, k * 0.5)
-		if front > -crossing.to - 1 and front - LONG < -crossing.from + 1: return true
+		var front := STOP + q.ahead(k * 0.5)
+		if q.t + k * 0.5 >= 0 and front > -crossing.to - 1 and front - q.train.long < -crossing.from + 1: return true
 	return false
 
 ## How many seconds the plane is into its round, -1 = none is there.

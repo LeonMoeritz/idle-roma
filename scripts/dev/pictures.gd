@@ -124,6 +124,13 @@ func frame() -> void:
 			simulation.run(6000, func(): return main.people.list.filter(off).size() >= int(shot.get("many", "3")))
 			print("getting off: ", main.people.list.filter(off).map(func(q): return q.pos.snappedf(0.1)))
 			simulation.run(int(float(shot.get("later", "0")) / 0.05))
+		if shot.has("rail"):   # rail=stands, brakes or leaves: until the first train (track=1: the second) does that; later=2: so many seconds on; film= and gap= for more pictures from there on
+			var on: Array = main.transit.runs if main.transit.trains.is_empty() else main.transit.trains
+			var q = on[int(shot.get("track", "0"))]
+			simulation.run(6000, func(): return q.t < 0)
+			simulation.run(6000, func(): return q.t >= 0 and q.t >= {"brakes": q.run.arrives() - q.run.brake, "stands": q.run.arrives() + 2, "leaves": q.run.leaves()}[shot.rail])
+			simulation.run(int(float(shot.get("later", "0")) / 0.05))
+			Engine.time_scale = 0
 		if shot.has("plane"):   # plane=30: until the plane is that many seconds into its round (scripts/flight.gd); with film= and gap= more pictures from there on
 			simulation.run(20000, func(): return main.transit.second() >= float(shot.plane) and main.transit.second() < float(shot.plane) + 1)
 			Engine.time_scale = 0
