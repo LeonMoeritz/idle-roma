@@ -1,17 +1,6 @@
 /* The harbour of Hong Kong: what lies moored along the quays. One model of its own (outer_harbour), made by exportOuter() in tools/export.js. It stands still, so it is part of the picture of the resting town.
    The boats that sail (scripts/extras.gd) keep to 2.7 m on both sides of the middle: everything here stays 4 m or more away from it. */
-const HB = { level: -1.5, tarp: ['#2f7a66', '#c8402e', '#2f6fae', '#d9a03a', '#6a7f92'], hull: [['#3f2a1e', '#d9a441', '#7a4a2e', '#4a2c1e'], ['#1f4a5f', '#f1ead8', '#2f7f9a', '#1c3f50'], ['#7a2a22', '#f1ead8', '#b8443a', '#5f201a'], ['#24563f', '#e8d9a8', '#3a8a63', '#1c4532']] };
-/* The hull of a boat at rest: like boHull() in boats.js, with a fifth of its triangles */
-function hbHull(k, o) {
-  const N = 6, [low, stripe, side, rim] = o.cols, S = []; for (let i = 0; i <= N; i++) { const u = i / N, w = Math.max(0.05, o.W / 2 * (u < 0.45 ? o.stern + (1 - o.stern) * Math.sin(u / 0.45 * Math.PI / 2) : Math.pow(Math.max(0, 1 - Math.pow((u - 0.45) / 0.55, o.sharp)), 0.8))), y = o.H + o.bow * Math.pow(Math.max(0, u * 2 - 1), 2) + o.back * Math.pow(Math.max(0, 1 - u / 0.35), 2), z = o.L * (u - 0.5), l = o.lean * Math.pow(Math.max(0, (u - 0.6) / 0.4), 2); S.push([[w * 0.62, -0.2, z - l], [w * 0.9, 0.3, z - l * 0.5], [w * 0.95, 0.42, z - l * 0.4], [w, y, z], [Math.max(0.02, w - 0.09), y, z], [Math.max(0.02, w - 0.09), o.deck, z]]); }
-  const col = [low, stripe, side, rim, o.inner]; for (let r = 0; r < 5; r++) { const a = []; for (let i = 0; i < N; i++) for (const d of [1, -1]) { const [A, B, C, D] = [S[i][r], S[i + 1][r], S[i + 1][r + 1], S[i][r + 1]].map(([x, y, z]) => [x * d, y, z]); a.push(...(d > 0 ? [A, C, B, A, D, C] : [A, B, C, A, C, D]).flat()); } k.raw(a, col[r]); }
-  const e = []; for (let i = 0; i < N; i++) { const [x, y, z] = S[i][5], [X, , Z] = S[i + 1][5]; e.push(-x, y, z, X, y, Z, x, y, z, -x, y, z, -X, y, Z, X, y, Z); } k.raw(e.map((v, i) => v), '#cf9f66'); for (let r = 0; r < 3; r++) { const A = S[0][r], B = S[0][r + 1]; k.raw([-A[0], A[1], A[2], B[0], B[1], B[2], A[0], A[1], A[2], -A[0], A[1], A[2], -B[0], B[1], B[2], B[0], B[1], B[2]], col[r]); }
-}
-const hbMan = (k, x, y, z, i) => { k.box(x, y, z, 0.3, 0.36, 0.22, '#46566e'); k.box(x, y + 0.36, z, 0.38, 0.44, 0.25, ['#e0527a', '#f4f1ea', '#2f8fae', '#ffb01f'][i % 4]); k.box(x, y + 0.82, z, 0.24, 0.26, 0.24, '#e8b48c'); k.hip(x, y + 1.02, z, 0.6, 0.2, 0.6, '#e8cf8f', {}); };
-/* a roof of cloth or mats, bent over hoops: along z from a to b */
-function hbTilt(k, a, b, w, y, h, color) {
-  const n = 5, P = (i) => { const t = i / n * Math.PI; return [-Math.cos(t) * w / 2, y + Math.sin(t) * h]; }; for (let i = 0; i < n; i++) { const [x, u] = P(i), [X, U] = P(i + 1); k.raw([x, u, a, x, u, b, X, U, b, x, u, a, X, U, b, X, U, a], i % 2 ? color : shadeHex(color, 1.1)); k.raw([x, u - 0.05, a, X, U - 0.05, b, x, u - 0.05, b, x, u - 0.05, a, X, U - 0.05, a, X, U - 0.05, b], shadeHex(color, 0.6)); }
-}
+const HB = { tarp: ['#2f7a66', '#c8402e', '#2f6fae', '#d9a03a', '#6a7f92'], hull: [['#3f2a1e', '#d9a441', '#7a4a2e', '#4a2c1e'], ['#1f4a5f', '#f1ead8', '#2f7f9a', '#1c3f50'], ['#7a2a22', '#f1ead8', '#b8443a', '#5f201a'], ['#24563f', '#e8d9a8', '#3a8a63', '#1c4532']] };
 /* a sampan: flat, open, half of it under a roof; crates, a lamp, sometimes somebody at the oar */
 function hbSampan(k, i) {
   const c = HB.hull[i % 4]; hbHull(k, { L: 4, W: 1.3, H: 0.5, bow: 0.3, back: 0.22, stern: 0.55, deck: 0.32, sharp: 2.6, lean: 0.4, n: 8, cols: c, inner: '#b98a5c' }); hbTilt(k, -1.3, 0.5, 1.16, 0.55, 0.62, HB.tarp[(i * 2 + 1) % 5]);
@@ -51,19 +40,36 @@ function hbPalace(k) {
   k.at(3.05, 0, 0, Math.PI / 2, () => { k.box(0, 3.15, 0, 4.4, 1.1, 0.14, '#5a1712'); neon(k, 0, 3.7, 0.12, 4.1, 0.9, '#ffb01f'); }); for (const e of [-1, 1]) { k.box(2.9, 1.26, e * 1.5, 0.2, 1.9, 0.2, G); k.at(0, 0, e * 8.75, e > 0 ? 0 : Math.PI, () => { k.box(0, 1.26, 0, 3, 1.9, 0.12, '#5a1712'); neon(k, 0, 2.3, 0.1, 2.4, 1.1, '#ff3b5c'); }); }
   for (const z of [-7, -3.5, 0, 3.5, 7]) { k.mark(3.4, 1.2, z, '#ffb45a', 1.6); k.mark(-0.8, 4 + (z ? 0 : 3), z * 0.9, '#ff9a3c', 1.5); }
 }
-const hbBuoy = (k, c) => { k.cyl(0, -0.1, 0, 0.34, 0.4, 0.42, 8, c); k.cyl(0, 0.32, 0, 0.06, 0.2, 0.75, 6, shadeHex(c, 0.8)); SHINE(k, 2.2, () => k.ball(0, 1.2, 0, 0.13, c, { detail: 0 })); };
-const hbRaft = (k, z, n) => { k.box(0, 0.08, z, 1.5, 0.16, n, '#b99a6e'); for (let i = 0; i < n; i++) k.box(0, 0.24, z - n / 2 + 0.5 + i, 1.5, 0.015, 0.06, '#8a6f4c'); for (const e of [-1, 1]) k.cyl(0.62, 0, z + e * (n / 2 - 0.2), 0.08, 0.08, 1.1, 6, '#5d4a38'); };
-/* a lamp for afar: a real lantern has ten times the triangles */
-const hbLamp = (k, x, y, z, r) => { k.mark(x, y, z, '#ff7a45', 0.35 + r); k.lit(0.55, () => k.ball(x, y, z, r * 1.1, '#ff5340', { detail: 0 })); };
+/* The promenade of the stars: a deck out over the water in front of the quay wall, 3 m a piece so that it follows the bend. The quay is at -x. Its edge glows, plates with golden stars lie in it, statues of the film stand on it */
+const hbStarPts = (r, x = 0, z = 0) => Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5, q = i % 2 ? r * 0.42 : r; return [x + Math.sin(a) * q, z + Math.cos(a) * q]; });
+const HB_GLOW = ['#19e3ff', '#3a9bff', '#7a6bff', '#c04dff', '#ff2f8e', '#ff5a6a', '#ffb01f', '#2dff9a'];
+/* a figure of bronze on a plinth: arms and legs as pairs of ends */
+function hbStatue(k, x, y, z, ry, arms, legs) {
+  k.at(x, y, z, ry, () => { const B = '#b98a3a'; k.box(0, 0, 0, 0.8, 0.34, 0.8, '#5b616b'); k.box(0, 0.34, 0, 0.66, 0.06, 0.66, '#e0b04a'); for (const l of legs) k.beam([l[0], 0.4, l[1]], [l[0] * 0.35, 0.98, 0], 0.15, B); k.box(0, 0.94, 0, 0.3, 0.56, 0.2, B, { taper: 1.25 }); k.ball(0, 1.68, 0, 0.17, B, { detail: 1 }); for (const q of arms) k.beam([q[0] > 0 ? 0.16 : -0.16, 1.44, 0], q, 0.1, B); }); k.mark(x + 0.3, y + 0.5, z, '#ffd98a', 0.7);
+}
+function hbStars(k, j, n) {
+  const y = 1.6, c = HB_GLOW[j % 8]; k.box(0, y - 0.18, 0, 2.7, 0.18, 3.1, '#c2c6cd'); k.box(0, y, 0, 1.1, 0.012, 2.7, '#8d929c'); for (const z of [-1.1, 1.1]) k.cyl(0.9, -0.6, z, 0.13, 0.16, y + 0.45, 6, '#6d6358'); k.beam([0.9, 0.6, -1.1], [0.9, 1.3, 1.1], 0.07, '#6d6358');
+  k.slab(hbStarPts(0.44, 0, -0.75), y + 0.02, 0.012, '#ffcf4a'); k.slab(hbStarPts(0.44, 0, 0.75), y + 0.02, 0.012, '#ffcf4a'); tube(k, 1.37, y - 0.14, 0, 0.05, 0.1, 3.1, c, 1.5); k.mark(1.5, y - 0.4, 0, c, 1.1);
+  for (const z of [-1.5, 0]) k.box(1.24, y, z, 0.06, 0.66, 0.06, HK.steel); k.box(1.24, y + 0.1, 0, 0.025, 0.46, 3.1, '#9fd0dc'); k.box(1.24, y + 0.62, 0, 0.09, 0.06, 3.1, HK.steel); if (!j || j === n - 1) { const e = j ? 1.5 : -1.5; k.box(0.3, y + 0.1, e, 1.9, 0.46, 0.025, '#9fd0dc'); k.box(0.3, y + 0.62, e, 1.95, 0.06, 0.09, HK.steel); }
+  const what = 'pmsvgvdmp'[j]; if (what === 'p') { k.box(-0.7, y, 0, 0.9, 0.36, 0.9, '#5d6675'); k.palm(-0.7, 0, 0.62, y + 0.3); }
+  if (what === 'm') { hbMan(k, 0.75, y, -0.6, j); hbMan(k, 0.72, y, 0.1, j + 1); k.box(-0.75, y, 0.3, 0.4, 0.3, 1.4, '#8a6a48'); }
+  if (what === 's') { hbStatue(k, -0.65, y, 0, 0.9, [[0.5, 1.5, 0.3], [-0.45, 1.75, 0.1]], [[0.22, 0.1], [-0.3, -0.1]]); }       /* an actress who waves */
+  if (what === 'd') hbStatue(k, -0.65, y, 0, 0.6, [[0.62, 1.52, 0.12], [-0.34, 1.32, 0.34]], [[0.42, 0.24], [-0.16, -0.1]]);      /* a fighter, one arm out */
+  if (what === 'v') { hbMan(k, 0.7, y, 0.3, j * 3); k.at(-0.7, y, 0, 0.7, () => { const B = '#b98a3a'; k.box(0, 0, 0, 0.8, 0.3, 0.8, '#5b616b'); for (const [a, b] of [[0.3, 0.25], [-0.3, 0.25], [0, -0.34]]) k.beam([a, 0.3, b], [0, 1.05, 0], 0.07, B); k.box(0, 1.05, 0, 0.3, 0.34, 0.62, B); k.cyl(0, 1.12, 0.31, 0.1, 0.1, 0.2, 8, '#8a6426', { rx: Math.PI / 2 }); for (const z of [-0.14, 0.16]) k.torus(0, 1.56, z, 0.17, 0.06, 10, B, { ry: Math.PI / 2 }); }); }       /* a film camera */
+  if (what === 'g') { k.at(-0.35, y, 0, Math.PI / 4, () => { k.cyl(0, 0, 0, 0.7, 0.85, 0.3, 10, '#5b616b'); k.box(0, 0.3, 0, 0.14, 0.9, 0.14, HK.steelD); const P = hbStarPts(1.15); SHINE(k, 1.7, () => { for (let i = 0; i < 10; i++) { const a = P[i], b = P[(i + 1) % 10]; k.beam([a[0], 2.25 + a[1], 0], [b[0], 2.25 + b[1], 0], 0.09, '#ffcf4a'); } }); const Q = hbStarPts(0.8); SHINE(k, 1.5, () => { for (let i = 0; i < 10; i++) { const a = Q[i], b = Q[(i + 1) % 10]; k.beam([a[0], 2.25 + a[1], 0], [b[0], 2.25 + b[1], 0], 0.05, '#ff2f8e'); } }); }); k.mark(0.3, y + 1.6, 0.4, '#ffcf4a', 1.6); }
+}
 function hkHarbour(k) {
-  const HALF = RIVER_HALF, on = (z, off, turn, fn, y = -0.2) => { const lean = Math.atan((riverX(z + 0.5) - riverX(z - 0.5))); k.at(riverX(z), HB.level + y, z, lean, () => k.at(off, 0, 0, turn, () => fn(k))); };
+  const HALF = RIVER_HALF, on = hbOn(k);
   on(36.5, -HALF + 2.75, 0, hbPier, 0.02); on(78, -HALF + 3.9, 0, hbPalace, 0);
   /* a jetty of planks with boats on both its sides: [z, side, kinds] */
   const KIND = { s: hbSampan, h: hbHome, j: hbJunk }; let n = 0;
-  for (const [z, e, list] of [[39, 1, 'sss'], [5, 1, 'ss'], [-6, -1, 'ss'], [-33, 1, 'shs'], [-40, -1, 'ssh'], [64, 1, 'hsj'], [84, 1, 'shhs'], [94, 1, 'ss'], [-62, 1, 'jhs'], [-66, -1, 'hsh'], [-84, 1, 'hssj'], [-88, -1, 'shj'], [122, -1, 'jsh'], [126, 1, 'hhs']]) {
+  for (const [z, e, list] of [[39, 1, 'sss'], [5, 1, 'ss'], [-33, 1, 'shs'], [-40, -1, 'ssh'], [64, 1, 'hsj'], [84, 1, 'shhs'], [94, 1, 'ss'], [-62, 1, 'jhs'], [-66, -1, 'hsh'], [-84, 1, 'hssj'], [-88, -1, 'shj'], [122, -1, 'jsh'], [126, 1, 'hhs']]) {
     const L = { s: 4.6, h: 6.7, j: 7.7 }, all = [...list].reduce((a, c) => a + L[c], 0); let at = z - all / 2; on(z, e * (HALF - 0.95), 0, () => hbRaft(k, 0, Math.round(all * 0.8)), 0);
     for (const c of list) { const m = at + L[c] / 2; at += L[c]; n++; on(m, e * (HALF - (c === 's' ? 2.6 : 3)), n % 3 ? 0 : Math.PI, (q) => KIND[c](q, n)); }
   }
+  for (let j = 0; j < 9; j++) on(-17 + j * 3, -(HALF - 1.3), 0, () => hbStars(k, j, 9), 0);
+  /* a ribbon of light under the edge of the quays, its colour runs along the river */
+  for (let z = -100; z < 130; z += 3) for (const e of [-1, 1]) { if ([-104, -52, 50, 103].some((q) => Math.abs(z - q) < 6.5) || (e < 0 && z > -20 && z < 10)) continue; on(z, e * (HALF - 0.2), 0, () => tube(k, 0, 1.2, 0, 0.06, 0.07, 3.04, HB_GLOW[Math.floor((z + 100) / 12 + (e > 0 ? 3 : 0)) % 8], 1.35), 0); }
   for (const [z, e] of [[27, -1], [45, 1], [-28, -1], [-46, 1], [57, 1], [92, -1], [-57, -1], [-96, 1]]) on(z, e * 5, 0, (q) => hbBuoy(q, e > 0 ? '#ff4a3a' : '#2dff9a'));
 }
 HK_THEME.harbour = hkHarbour;

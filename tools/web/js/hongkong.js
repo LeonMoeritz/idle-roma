@@ -258,6 +258,21 @@ function hkEstate(k, r) {
 /* What fills the open ground, see places.js: tea stalls, night markets, tai chi, containers turned into bars, small gardens */
 const HK_SPOTS = [
   { n: 34, w: 6.4, d: 6.4, gap: 11.5, tall: true, make: (k, r) => hkEstate(k, r) },
+  { n: 8, w: 7.8, d: 5, gap: 26, make(k, r) {      /* a piece of the night market: two rows of stalls under cloth, a lane between them, bulbs and red lanterns over it */
+    FLOOR(k, 7.8, 5, 0.1, '#a9adb6'); const T = ['#d8322a', '#2f6fc0', '#e8a02e', '#2f9e7c', '#8a4ac0'], o = Math.floor(r() * 5), G = ['#ff9a4a', '#7db84c', '#e8476a', '#ffd36a', '#19a3c0', '#f4f1ea'];
+    for (const e of [-1, 1]) for (let i = 0; i < 4; i++) {
+      const x = -2.85 + i * 1.9, z = e * 1.75, c = T[(o + i + (e > 0 ? 2 : 0)) % 5]; k.box(x, 0.08, z, 1.6, 0.62, 0.95, '#6b4a34'); k.box(x, 0.7, z, 1.7, 0.05, 1.05, '#c79a63'); for (const q of [-0.78, 0.78]) k.box(x + q, 0.08, z + e * 0.45, 0.05, 1.9, 0.05, HK.steelD);
+      for (let j = 0; j < 4; j++) k.box(x - 0.66 + j * 0.44, 1.92, z, 0.44, 0.05, 1.5, j % 2 ? '#f4f1ea' : c, { rx: e * 0.2 }); const what = (i + o + (e > 0 ? 1 : 0)) % 4;
+      if (what === 0) for (let j = 0; j < 8; j++) k.ball(x - 0.56 + (j % 4) * 0.37, 0.86, z - 0.2 + (j >> 2) * 0.4, 0.15, G[(j + i) % 4], { detail: 0 });
+      else if (what === 1) for (let j = 0; j < 4; j++) { k.cyl(x - 0.54 + j * 0.36, 0.75, z, 0.15, 0.15, 0.2, 7, '#c9a06a'); k.cyl(x - 0.54 + j * 0.36, 0.95, z, 0.16, 0.14, 0.05, 7, '#e8d0a0'); }
+      else if (what === 2) { k.beam([x - 0.7, 1.6, z + e * 0.4], [x + 0.7, 1.6, z + e * 0.4], 0.03, HK.steelD); for (let j = 0; j < 5; j++) k.box(x - 0.56 + j * 0.28, 1.08, z + e * 0.4, 0.22, 0.5, 0.05, G[(j + o) % 6]); for (let j = 0; j < 3; j++) k.box(x - 0.45 + j * 0.45, 0.75, z, 0.34, 0.1, 0.5, G[(j + 3) % 6]); }
+      else for (let j = 0; j < 6; j++) k.box(x - 0.5 + (j % 3) * 0.5, 0.75, z - 0.2 + Math.floor(j / 3) * 0.42, 0.3, 0.14 + (j % 3) * 0.08, 0.26, G[(j * 2 + i) % 6]);
+      k.lit(-1.9, () => k.ball(x, 1.66, z - e * 0.2, 0.1, '#ffe6a8', { detail: 0 }));
+    }
+    for (const x of [-3.7, 3.7]) { for (const z of [-0.95, 0.95]) k.box(x, 0.08, z, 0.09, 2.9, 0.09, HK.steelD); k.box(x, 2.98, 0, 0.09, 0.09, 2, HK.steelD); } const c = HK.neon[o]; k.box(3.7, 2.45, 0, 0.08, 0.62, 1.7, HK.dark); k.at(3.75, 0, 0, Math.PI / 2, () => neon(k, 0, 2.76, 0.03, 1.6, 0.52, c));
+    for (const z of [-0.8, 0.8]) { let q = null; for (let j = 0; j <= 8; j++) { const t = j / 8, p = [-3.7 + t * 7.4, 2.95 - 1.4 * t * (1 - t), z]; if (q) k.beam(q, p, 0.02, '#3a3f48'); q = p; if (j && j < 8) k.lit(-1.75, () => k.ball(p[0], p[1] - 0.14, z, j % 2 ? 0.15 : 0.08, j % 2 ? '#ff4a35' : '#ffe2a0', { detail: 0, sy: j % 2 ? 0.85 : 1 })); } }
+    for (const x of [-2, 2]) k.mark(x, 1.7, 0, '#ff9a4a', 1.15); k.mark(3.9, 2.2, 0, c, 0.8);
+  } },
   { n: 9, w: 6, d: 4.4, gap: 24, make(k, r) {      /* a food stall under a roof of sheets, with round tables, light in it and a sign over it */
     FLOOR(k, 6, 4.4, 0.1, '#a9adb6'); const c = HK.neon[Math.floor(r() * 5)]; k.box(-1.2, 0.08, -1.1, 3, 0.95, 1.4, '#2f7a66'); k.box(-1.2, 1.03, -1.1, 3.1, 0.08, 1.5, '#e4e8ec'); for (const x of [-2.7, 0.3]) for (const z of [-1.8, -0.4]) k.box(x, 0.08, z, 0.08, 2.2, 0.08, HK.steelD); k.box(-1.2, 2.28, -0.9, 3.5, 0.08, 2.4, '#c8402e', { rx: 0.08 });
     k.lit(-0.2, () => k.box(-1.2, 1.12, -1.6, 2.6, 0.9, 0.06, '#ffe0a0')); neon(k, -1.2, 2.72, -0.1, 2.6, 0.6, c); k.box(-1.2, 2.4, -0.16, 2.7, 0.7, 0.06, HK.dark); k.mark(-1.2, 1.9, -0.4, '#ffb45a', 0.9); for (let i = 0; i < 4; i++) k.cyl(-2.2 + i * 0.6, 1.11, -0.9, 0.16, 0.13, 0.2, 8, i % 2 ? HK.steel : '#b98a5c');
