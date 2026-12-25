@@ -225,6 +225,11 @@ class Kit {
     const P = (a, b) => [x + a * r[0] + b * u[0], y + a * r[1] + b * u[1], z + a * r[2] + b * u[2]], unit = (v) => { const l = Math.hypot(...v); return v.map((q) => q / l); };
     return this.shape(kind, [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)], [x, y, z], unit(r), unit(u), color);
   }
+  /* ... and for four corners anywhere (first bottom left, then anticlockwise): a side of a tower that turns or gets narrower. What is on it is that of a rectangle of the mean size. */
+  skin(kind, q, color) {
+    const S = 50 * Kit._s.setFromMatrixScale(this.m).x, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), a = Math.min(511, Math.round((d(q[0], q[1]) + d(q[3], q[2])) / 4 * S)), b = Math.min(511, Math.round((d(q[0], q[3]) + d(q[1], q[2])) / 4 * S));
+    const n = this.tags.length, ao = this.ao; this.ao = false; this.raw([0, 1, 2, 0, 2, 3].flatMap((i) => q[i]), color); this.ao = ao; [0, 1, 2, 0, 2, 3].forEach((i, j) => { this.tags[n + j] = kind * 1048576 + a * 2048 + b * 4 + (i === 1 || i === 2 ? 2 : 0) + (i > 1 ? 1 : 0); }); return this;
+  }
 
   /* ---- shared props ---- */
   flag(x, y, z, h, color, o = {}) {

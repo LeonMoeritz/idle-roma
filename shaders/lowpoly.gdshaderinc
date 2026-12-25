@@ -190,7 +190,7 @@ float made_of(vec3 s, int kind, float sways, vec3 wn) {
 		else k = int(over_ground > 0.105 && light < 0.58 ? g_ways.x : over_ground < 0.075 ? g_ways.z : g_ways.y);
 	}
 	else if (kind == 12) k = WOOD;
-	else if (kind > 0 && kind < 6 || kind > 8 && kind < 14) return 0.0;        // glass, railings, flowers: they are drawn already
+	else if (kind > 0 && kind < 6 || kind > 8 && kind < 14 || kind > 15 && kind < 20) return 0.0;        // glass, railings, flowers: they are drawn already
 	else if (kind == 0) {
 		if (green) return 0.0;                                  // meadows, firs, hedges
 		if (s.b > s.r && light > 0.87 && up > 0.2) k = SNOW;
@@ -597,6 +597,11 @@ void vertex() {
 	// People and cars: MODEL_MATRIX is a message from scripts/glide.gd, "from here to there in so many milliseconds".
 	float own = fract(MODEL_MATRIX[3].z), sec = floor(MODEL_MATRIX[3].z) * 0.001, way = clamp((g_time - MODEL_MATRIX[2].z) / max(sec, 0.001), 0.0, 1.0);
 	float yaw = mix(MODEL_MATRIX[2].x, MODEL_MATRIX[2].y, way), size = mix(MODEL_MATRIX[3].x, MODEL_MATRIX[3].y, way);
+#ifdef TINTED
+	vec2 tilt = floor(MODEL_MATRIX[3].xy * 0.1 + 0.5);        // on a ramp: how steep, see tilted() in glide.gd
+	size = mix(MODEL_MATRIX[3].x - tilt.x * 10.0, MODEL_MATRIX[3].y - tilt.y * 10.0, way);
+	float climbs = mix(tilt.x, tilt.y, way) * 0.002;
+#endif
 	float pace = length(MODEL_MATRIX[1].xz - MODEL_MATRIX[0].xz) / max(sec, 0.001);   // metres per second
 	pace *= 1.0 - smoothstep(0.05, 0.35, g_time - MODEL_MATRIX[2].z - sec);     // whoever has arrived and hears nothing new stands still
 #ifdef PERSON
@@ -852,6 +857,9 @@ void vertex() {
 	turn = mat3(turn[0], cross(along, turn[0]), along);
 #else
 	here.y += rise(here.xz);
+#endif
+#ifdef TINTED
+	if (climbs != 0.0) { vec3 up_ = normalize(turn[2] + vec3(0.0, climbs, 0.0)); turn = mat3(turn[0], cross(up_, turn[0]), up_); }      // the ramp of a road on pillars
 #endif
 #ifdef PERSON
 	float lean = swing * 0.05 + sways, up = 0.42 + rises + mix(sin(g_time * 2.0 + own * 40.0) * 0.012, abs(cos(gait)) * 0.07, walks);

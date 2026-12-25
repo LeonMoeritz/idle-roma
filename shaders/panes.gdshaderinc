@@ -137,6 +137,59 @@ vec3 painted(vec3 c, vec3 wn, vec3 eye, float px, float id, out float glass, out
 		float bars = max(max(rule(every(p.x + h.x, w), 0.05, px), rule(q.y - h.y + 0.05, 0.055, px)), rule(p.y - h.y * 0.3, 0.032, px));
 		return mix(vec3(0.82, 0.77, 0.66) * mix(1.0, 0.9, smoothstep(0.35, 0.0, h.y - p.y)), c, bars);      // the eaves shade the top
 	}
+	// ---- Hong Kong: a whole front of a tower, a neon sign, a wall of light on two triangles each. They have a glow below -1 (light at night only); what is not
+	// lit gets darker by night instead. The digits behind the comma of the glow are the number of the house.
+	if (kind == 16 || kind == 17) {
+		bool flats = kind == 17;
+		vec2 n = max(vec2(1.0), floor(2.0 * h / (flats ? vec2(0.74, 0.78) : vec2(0.52, 0.78)) + 0.5)), s = 2.0 * h / n, k = floor((p + h) / s), f = p + h - (k + 0.5) * s;
+		float a = hash1(k + id), b = hash1(k * 1.7 + id + 3.0), see = seen_by(s.x, px), up = clamp((p.y + h.y) / (2.0 * h.y), 0.0, 1.0);
+		vec2 o = flats ? vec2(0.21, 0.2) : vec2(s.x * 0.5 - 0.03, s.y * 0.5 - 0.1);
+		float hole = cover(o.x - abs(f.x), px) * cover(o.y - abs(f.y - (flats ? 0.05 : 0.0)), px), on = step(a, flats ? 0.5 : 0.36 + 0.2 * step(0.8, hash1(vec2(k.y, id))));      // some floors work late
+		vec3 room_ = b < (flats ? 0.7 : 0.42) ? vec3(1.0, 0.62, 0.26) : b < 0.9 ? vec3(0.72, 0.86, 1.0) : vec3(0.35, 0.95, 1.0), wall = c, pane_;
+		if (flats) {
+			pane_ = vec3(0.03, 0.045, 0.06) * (0.8 + 0.8 * b);
+			wall *= 1.0 - 0.22 * rule(f.y + s.y * 0.5, 0.03, px) - 0.1 * step(0.5, fract(k.x * 0.25 + 0.1)) * see;
+			float box = cover(0.13 - abs(f.x + 0.06), px) * cover(0.055 - abs(f.y + 0.235), px) * step(0.45, b);      // the cooler under the window
+			wall = mix(wall, vec3(0.62, 0.64, 0.64), box);
+			float cloth = cover(0.2 - abs(f.x), px) * cover(0.06 - abs(f.y + 0.24), px) * step(b, 0.2);              // washing on a pole
+			wall = mix(wall, a < 0.3 ? vec3(0.72, 0.1, 0.09) : a < 0.6 ? vec3(0.85) : vec3(0.1, 0.32, 0.62), cloth);
+		} else {
+			vec3 r = reflect(normalize(at - eye), wn);
+			pane_ = mix(c * 0.55, vec3(0.5, 0.68, 0.86), clamp(0.18 + 0.4 * up + 0.35 * r.y + 0.1 * (a - 0.5), 0.0, 0.8));      // the sky in the glass, a little different in each
+			wall = mix(c, vec3(0.75, 0.8, 0.86), 0.35);
+		}
+		vec3 night = mix(pane_ * 0.25, room_ * (0.45 + 0.55 * b), on), day = mix(wall, pane_, hole);
+		vec3 dark = mix(wall * 0.22, night, hole);
+		float share = o.x * o.y / (s.x * s.y) * 4.0;                       // from far away: the mean of it all
+		day = mix(mix(wall, pane_, share), day, see);
+		dark = mix(mix(wall * 0.22, vec3(0.8, 0.66, 0.5) * 0.36, share), dark, see);
+		return mix(day, dark, g_night);
+	}
+	if (kind == 18) {       // a sign: a tube of light round it, and characters that look like writing
+		bool tall = h.y > h.x; float w = tall ? h.x : h.y, l = tall ? h.y : h.x, n = max(1.0, floor(l / w + 0.3)), s = 2.0 * l / n, t = (tall ? -p.y : p.x) + l, k = floor(t / s);
+		vec2 u = (tall ? vec2(p.x, -(t - (k + 0.5) * s)) : vec2(t - (k + 0.5) * s, p.y)) / w;       // -1 .. 1 in the square of this character
+		float q1 = hash1(vec2(k, id)), q2 = hash1(vec2(k, id + 5.0)), q3 = hash1(vec2(k, id + 9.0)), e = px / w, th = 0.075, ink = 0.0;
+		ink = max(ink, rule(u.y - 0.52, th, e) * cover(0.6 - 0.3 * q2 - abs(u.x), e));
+		ink = max(ink, rule(u.y - 0.12 + 0.2 * q1, th, e) * cover(0.45 + 0.15 * q3 - abs(u.x), e));
+		ink = max(ink, rule(u.y + 0.5, th, e) * cover(0.62 - 0.35 * q1 - abs(u.x), e));
+		ink = max(ink, rule(u.x - (q1 < 0.5 ? 0.0 : 0.3), th, e) * cover(0.62 - abs(u.y), e));
+		ink = max(ink, step(0.4, q2) * rule(u.x + 0.4, th, e) * cover(0.35 - abs(u.y + 0.15), e));
+		ink = max(ink, step(q3, 0.6) * rule(abs(u.x * 0.8) + u.y * 0.7 - 0.05, th * 0.9, e) * cover(0.0 - u.y, e) * cover(u.y + 0.6, e));
+		float tube = max(rule(q.x - h.x + 0.07 * w + 0.02, 0.03 * w + 0.008, px), rule(q.y - h.y + 0.07 * w + 0.02, 0.03 * w + 0.008, px)), see = seen_by(w * 0.5, px);
+		vec3 hot = mix(c, vec3(1.0), 0.45);
+		vec3 day = mix(c * 0.55 + 0.02, mix(c, vec3(1.0), 0.75), max(ink, tube)), dark = mix(c * 0.12, hot, max(ink, tube * 0.9));
+		dark += c * 0.25 * (1.0 - ink) * exp(-1.6 * abs(length(u) - 0.35));      // the air glows between the tubes
+		return mix(mix(c * 0.75, mix(day, c * 0.5, 0.0), see), mix(c * 0.6, dark, see), g_night);
+	}
+	if (kind == 19) {       // a wall of light: large shapes that run into each other, in rows of lamps
+		vec2 u = p / max(h.x, h.y);
+		float a = sin(u.x * 3.1 + id) + sin(u.y * 2.7 - u.x * 1.9 + id * 1.3), b = smoothstep(-0.7, 0.8, sin(a * 2.2 + u.y * 2.0));
+		vec3 other = mix(c.brg, vec3(0.1, 0.65, 1.0), 0.4), show = mix(c, other, b) * (0.75 + 0.35 * smoothstep(0.2, 0.9, sin(a * 5.0)));
+		vec2 f = abs(fract(p / 0.16) - 0.5);
+		show *= mix(1.0, 1.15 - 0.6 * smoothstep(0.25, 0.5, max(f.x, f.y)), seen_by(0.16, px));
+		float rim_ = max(cover(q.x - h.x + 0.08, px), cover(q.y - h.y + 0.08, px));
+		return mix(show * mix(0.62, 1.0, g_night), vec3(0.05, 0.055, 0.07) * mix(1.0, 0.3, g_night), rim_);
+	}
 	// ---- the ground (tools/town_ground.py): facets like those of the water, and what years of wheels, feet and rain have left on them ----
 	if ((kind == 21 || kind == 22) && g_floor_box.z > 0.0) {
 		vec2 worn = texture(g_floor, (at.xz - g_floor_box.xy) * g_floor_box.zw).rg;

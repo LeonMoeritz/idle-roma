@@ -58,7 +58,7 @@ function buildTraffic(scene, people, world) {
   /* Two turns clash when their paths come closer than a car's width. */
   const clashes = (a, b) => { if (a.from === b.from) return false; const key = a.key < b.key ? a.key + b.key : b.key + a.key; if (clash[key] == null) clash[key] = a.pts.some((p) => b.pts.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.75)); return clash[key]; };
 
-  const out = {}; for (const e of Streets.edges) { (out[e.a] = out[e.a] || []).push([e.b, e.len]); if (!e.oneway) (out[e.b] = out[e.b] || []).push([e.a, e.len]); }
+  const out = {}; for (const e of Streets.roads) { (out[e.a] = out[e.a] || []).push([e.b, e.len]); if (!e.oneway) (out[e.b] = out[e.b] || []).push([e.a, e.len]); }
   function route(a, b) {
     const dist = { [a]: 0 }, prev = {}, todo = new Set(Object.keys(NODES));
     while (todo.size) { let u = null; for (const n of todo) if (dist[n] != null && (u == null || dist[n] < dist[u])) u = n; if (u == null || u === b) break; todo.delete(u); for (const [v, l] of out[u] || []) { const d = dist[u] + l; if (dist[v] == null || d < dist[v]) { dist[v] = d; prev[v] = u; } } }

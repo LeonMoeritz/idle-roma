@@ -3,7 +3,7 @@
    into the wall. (This web version has no such shader and shows plain rectangles.) Triangles go only into what stands out against
    the sky or throws a shadow: ledges, balconies, dormers, chimneys, awnings, roofs.
    A house has a plan at(u, v): u runs along its front, v from the front (0) to the back (1). */
-const PANE = { window: 1, shutters: 2, shop: 3, door: 4, rail: 5, stone: 6, tiles: 7, zinc: 8, paper: 9, lattice: 10, flowers: 11, boards: 12, awning: 13, beams: 14, plain: 15 };
+const PANE = { window: 1, shutters: 2, shop: 3, door: 4, rail: 5, stone: 6, tiles: 7, zinc: 8, paper: 9, lattice: 10, flowers: 11, boards: 12, awning: 13, beams: 14, plain: 15, tower: 16, flats: 17, sign: 18, screen: 19 };
 
 /* One side of a house from a to b, seen from outside: t runs from its left end to the right, off = how far in front of the wall. */
 function wallOf(k, a, b, c) {

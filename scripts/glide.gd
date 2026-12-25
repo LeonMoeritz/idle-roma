@@ -50,13 +50,22 @@ func _init(m: MultiMesh) -> void:
 static func say(from: Vector3, to: Vector3, yaw0: float, yaw1: float, t: float, size0: float, size1: float, sec: float, own: float) -> Transform3D:
 	return Transform3D(from, to, Vector3(yaw0, yaw1, t), Vector3(size0, size1, floorf(sec * 1000) + own))
 
+## A car on a ramp: how steep it goes up in front travels with its size, in steps of two thousandths (TILT in lowpoly.gdshaderinc). The size alone is what_size().
+const TILT := 0.002
+static func tilted(size: float, slope: float) -> float: return size + 10 * roundf(slope / TILT)
+static func slope_of(x: float) -> float: return floorf(x / 10 + 0.5) * TILT
+static func size_of(x: float) -> float: return x - 10 * floorf(x / 10 + 0.5)
+
 ## How much of the way is done at time t
 static func part(x: Transform3D, t: float) -> float: return clampf((t - x.basis.z.z) * 1000 / maxf(1, floorf(x.origin.z)), 0, 1)
 
 ## The real transform at time t, for models that are nodes of their own
 static func pose(x: Transform3D, t: float) -> Transform3D:
 	var u := part(x, t)
-	return Transform3D(Basis(Vector3.UP, lerpf(x.basis.z.x, x.basis.z.y, u)).scaled(Vector3.ONE * lerpf(x.origin.x, x.origin.y, u)), x.basis.x.lerp(x.basis.y, u))
+	var turned := Basis(Vector3.UP, lerpf(x.basis.z.x, x.basis.z.y, u))
+	var slope := lerpf(slope_of(x.origin.x), slope_of(x.origin.y), u)
+	if slope != 0: turned = turned * Basis(Vector3.RIGHT, -atan(slope))
+	return Transform3D(turned.scaled(Vector3.ONE * lerpf(size_of(x.origin.x), size_of(x.origin.y), u)), x.basis.x.lerp(x.basis.y, u))
 
 func put(o: Object, x: Transform3D, look := Color.WHITE) -> void:
 	var n: int = place.get(o, -1)

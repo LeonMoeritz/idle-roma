@@ -1,0 +1,226 @@
+/* Hong Kong: towers and neon on both sides of a wide harbour, the Peak behind them, roads on three levels.
+   Built in stages, see task 127 on the board. In the west the Island, in the east Kowloon: the camera looks to the north-west, so the towers stand
+   in front of the hills and their lights lie in the water. */
+const HONGKONG_HILLS = [[-88, -14, 40, 74, 0, 11], [-60, -74, 46, 26, 0, 8], [98, -84, 34, 26, 0, 6]];
+
+/* The streets are those of the real town, much simplified: Connaught Road along the quay of the Island, Des Voeux Road with the tram, Queen's Road and
+   Hollywood Road above them, Peak Road up the hill; in Kowloon Salisbury Road along the promenade, Nathan Road from end to end, and what crosses it. */
+function hongkongPlan() {
+  const river = { x: 4, amp: 5, freq: 0.022, phase: 20, half: 9.6, level: -1.5 }, { bridges, end } = riverPoints(river, [-52, 50]), P = { x: -34, z: 34, r: 7.5 }, G = (d) => ringPoint(d, 94, 80);
+  const X = (z) => river.x + river.amp * Math.sin(river.freq * (z + river.phase)), L = (z) => river.amp * river.freq * Math.cos(river.freq * (z + river.phase)), quay = (z, side) => [X(z) + side * (river.half + 4.15 * Math.hypot(1, L(z))), z], E = (z) => quay(z, 1), W = (z) => quay(z, -1);
+  return {
+    map: { x: 0, z: 0, a: 94, b: 80, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[-14, 8, 0.1], [12, 11, 0.08], [30, 9, 0.12]], park: [-56, -40], hills: HONGKONG_HILLS, balloons: [[62, 30, 30], [-52, 34, 20], [60, 30, -46]],
+    nodes: {
+      gateNW: G(-128), gateN: [W(-79)[0], -79], gateQn: [E(-79)[0], -79], gateNE: G(-38), gateE: G(4), gateSE: G(52), gateQs: [E(79)[0], 79], gateS: [W(79)[0], 79], gateSW: G(150), gateW: G(176),
+      gE: ringAt(P, 0), gN: ringAt(P, -90), gW: ringAt(P, 180), gS: ringAt(P, 90),
+      bW1: end(0, -1), bE1: end(0, 1), bW2: end(1, -1), bE2: end(1, 1),
+      cw: W(-22), cc: W(10), cs: W(34), qn: [-34, -53], qw: [-34, -22], qc: [-34, 9], qs: [-34, 57], hn: [-62, -54], hw: [-62, -22], hc: [-62, 10], hs: [-62, 36], peak: [-80, 9], airport: [-54, 57.5], wheel: W(22), buddha: [-63, -38], monster: [-48, 9.6], temple: [33, 28.3],
+      tn: E(-24), tst: E(4), hung: E(28), nn: [46, -53], jordan: [46, -24], yau: [46, 3], nr: [46, 28], ns: [46, 52], kn: [74, -51], kw: [74, -24], ke: [74, 3], ks: [74, 29], termini: [74, 53], fn: [60.5, -53.4], fs: [60.5, 52.4]
+    },
+    streets: [
+      { name: 'Connaught Road', rank: 1, pave: 9, pts: ['gateN', W(-66), 'bW1', W(-38), 'cw', W(-6), 'cc', 'wheel', 'cs', 'bW2', W(64), 'gateS'] },
+      { name: "Queen's Road", rank: 1, pave: 9, pts: ['qn', [-34.6, -38], 'qw', [-33.6, -6], 'qc', 'gN'] },
+      { name: 'Des Voeux Road', rank: 1, pave: 9, pts: ['gS', 'qs'] },
+      { name: 'Hollywood Road', pave: 9, pts: ['gateNW', 'hn', 'buddha', 'hw', [-61.4, -6], 'hc', [-62.6, 23], 'hs', [-60, 47], 'airport'] },
+      { name: 'Eastern Street', pave: 9, pts: ['hn', 'qn', 'bW1'] },
+      { name: 'Pottinger Street', pave: 9, pts: ['hw', 'qw', 'cw'] },
+      { name: 'Ice House Street', pave: 9, pts: ['hc', 'monster', 'qc', 'cc'] },
+      { name: 'Hennessy Road', rank: 1, pave: 10, pts: ['hs', 'gW'] }, { name: 'Harcourt Road', rank: 1, pave: 10, pts: ['gE', 'cs'] },
+      { name: 'Causeway Road', pave: 9, pts: ['airport', 'qs', 'bW2'] },
+      { name: 'Peak Road', pave: 9, pts: ['hc', 'peak', 'gateW'] }, { name: 'Repulse Bay Road', pave: 9, pts: ['hs', 'gateSW'] },
+      { name: 'Salisbury Road', rank: 1, pave: 9, pts: ['gateQn', E(-66), 'bE1', E(-38), 'tn', E(-10), 'tst', E(16), 'hung', E(40), 'bE2', E(64), 'gateQs'] },
+      { name: 'Nathan Road', rank: 1, pave: 10, pts: ['nn', [45.4, -38], 'jordan', [46.8, -10], 'yau', [45.4, 16], 'nr', [46, 40], 'ns'] },
+      { name: 'Boundary Street', pave: 9, pts: ['bE1', 'nn', 'fn', 'kn', 'gateNE'] },
+      { name: 'Jordan Road', pave: 9, pts: ['tn', 'jordan', 'kw'] },
+      { name: 'Mody Road', pave: 9, pts: ['tst', 'yau', 'ke', 'gateE'] },
+      { name: 'Austin Road', pave: 9, pts: ['hung', 'temple', 'nr', 'ks'] },
+      { name: 'Cheong Wan Road', pave: 9, pts: ['bE2', 'ns', 'fs', 'termini'] },
+      { name: 'Chatham Road', pave: 9, pts: ['kn', [75.4, -38], 'kw', [73, -10], 'ke', [75, 16], 'ks', [73.4, 41], 'termini', 'gateSE'] },
+      { name: 'West Kowloon Corridor', rank: 1, pave: 0, air: 3.7, pts: ['fn', [60.5, -38], [59.6, -10], [61.2, 16], [60.5, 40], 'fs'] },
+      { name: 'Western Harbour Bridge', pave: 0, bridge: true, pts: ['bW1', 'bE1'] }, { name: 'Eastern Harbour Bridge', pave: 0, bridge: true, pts: ['bW2', 'bE2'] },
+      { name: 'Causeway Circle', pave: 10, ring: 'piazza', c: P, pts: ['gE', 'gN', 'gW', 'gS'] }
+    ],
+    entrances: ['gateNW', 'gateN', 'gateQn', 'gateNE', 'gateE', 'gateSE', 'gateQs', 'gateS', 'gateSW', 'gateW', 'termini', 'airport'],
+    bus: ['gE', 'cs', 'cc', 'cw', 'bW1', 'bE1', 'tn', 'tst', 'hung', 'bE2', 'bW2', 'qs', 'gS']
+  };
+}
+
+/* ---------- colours ---------- */
+const HK = { neon: ['#ff2f8e', '#19e3ff', '#ffb01f', '#8a5bff', '#2dff9a', '#ff4a3a'], wall: ['#b9c2cc', '#c9c4ba', '#a9b6bd', '#cdb9a4', '#b7c7b9', '#c7a9a2', '#d8d3c6'], glass: ['#2f6f9c', '#2a8a96', '#4a5f9e', '#6a7f92', '#2f5f7c', '#8a6f4e'], steel: '#c6ced8', steelD: '#7f8a99', dark: '#2b3140', paver: '#b3b5ba', red: '#d8322a', jade: '#2f9e7c', roof: '#e0a02c', roofD: '#b9761e', bronze: '#8f7a52', bronzeL: '#b39a68', granite: '#a7a6a4' };
+Object.assign(PLOTS, { peak: { w: 20, d: 16, rf: 4, rb: 4, tone: 'neon' }, wheel: { w: 17, d: 11, rf: 3.5, rb: 3, tone: 'neon' }, temple: { w: 17, d: 15, rf: 3.5, rb: 3, tone: 'incense' }, monster: { w: 20, d: 16, rf: 3, rb: 3, tone: 'neon' }, buddha: { w: 18, d: 17, rf: 4, rb: 5, tone: 'incense' } });
+TONES.neon = { field: ['#8f929b', '#9b9ea6', '#a7aab2', '#b0b3ba', '#b9bcc3'], line: ['#8792a6', '#6f9fc0', '#58c6dc'], side: '#6c7079', top: ['#b4b7be', '#cfd2d8'], old: ['#a3a6ae', '#7f828c', '#9396a0'], fine: ['#bfc2c9', '#a0a3ac', '#adb0b8'], plain: true, weed: ['#7fbb57', '#92cc66'], rail: 'iron' };
+TONES.incense = { field: ['#b7ae9f', '#beb5a6', '#c6beb0', '#cdc6b9', '#d3cdc1'], line: ['#a99c86', '#b77f5a', C.goldDark], side: '#8d8475', top: ['#cbc3b4', '#dcd6c9'], old: ['#c6bcab', '#a89e8d', '#b5ab9a'], fine: ['#d9d2c5', '#beb6a7', '#cac2b4'], plain: true, weed: ['#7fbb57', '#92cc66'], rail: 'stone' };
+const SHINE = (k, g, fn) => k.lit(-1 - g, fn);          // gives light by night only
+/* A sign on two triangles, seen from the front only: x, y = its middle */
+const neon = (k, x, y, z, w, h, color, ry = 0, g = 1.5) => SHINE(k, g + (Math.floor(k.rand() * 60) + 1) / 4096, () => k.at(x, y, z, ry, () => k.pane(PANE.sign, [0, 0, 0], [w / 2, 0, 0], [0, h / 2, 0], color)));
+/* ... and one that hangs out over the pavement, with writing on both sides */
+function hangingSign(k, x, y, z, w, h, color) {
+  k.box(x, y - h / 2 - 0.05, z + w / 2, 0.1, h + 0.1, w + 0.1, HK.dark); for (const e of [-1, 1]) neon(k, x + e * 0.062, y, z + w / 2, w, h, color, e * Math.PI / 2, 1.7); k.box(x, y + h / 2 - 0.12, z - 0.12, 0.05, 0.06, 0.3, HK.steelD); k.box(x, y - h / 2 + 0.1, z - 0.12, 0.05, 0.06, 0.3, HK.steelD);
+}
+/* The four sides of a tower from y0 up to y1, each a pane that shaders/panes.gdshaderinc fills with windows; w x d in plan */
+function facade(k, kind, w, d, y0, y1, color, o = {}) {
+  const n = Math.max(1, Math.ceil((y1 - y0) / 18)), h = (y1 - y0) / n, id = (Math.floor(k.rand() * 900) + 1) / 4096 / 4;
+  SHINE(k, 0.8 + id, () => { for (let i = 0; i < n; i++) for (const [f, half, off] of [[0, w, d], [1, d, w], [2, w, d], [3, d, w]]) k.at(o.x || 0, 0, o.z || 0, f * Math.PI / 2, () => k.pane(kind, [0, y0 + h * (i + 0.5), off / 2], [half / 2, 0, 0], [0, h / 2, 0], color)); });
+}
+/* A line of light up an edge or round a crown */
+const tube = (k, x, y, z, w, h, d, color, g = 1.3) => SHINE(k, g, () => k.box(x, y, z, w, h, d, color));
+const ring4 = (k, w, d, y, t, color, g) => { for (const e of [-1, 1]) { tube(k, 0, y, e * d / 2, w + t, t, t, color, g); tube(k, e * w / 2, y, 0, t, t, d - t, color, g); } };
+
+/* ---------- houses ---------- */
+/* How high a house may be here: Central rises to the hill behind it, Kowloon is lower with a few giants; nothing may stand between the camera and a sight. */
+function hkHeight(x, z, r) {
+  const west = x < riverX(z), core = west ? Math.exp(-(((x + 24) / 22) ** 2) - ((z + 14) / 40) ** 2) : 0.42 * Math.exp(-(((x - 60) / 18) ** 2) - ((z + 36) / 26) ** 2) + 0.12;
+  let h = (west ? 6 : 5) + core * (11 + 15 * r) + r * 3; for (const l of LANDMARKS) { const c = Math.cos(l.ry), s = Math.sin(l.ry); for (let t = 2; t < h * 1.25; t += 0.8) { const dx = x - 0.707 * t - l.x, dz = z - 0.707 * t - l.z; if (Math.abs(c * dx - s * dz) < l.w / 2 && Math.abs(s * dx + c * dz) < l.d / 2) { h = Math.max(2.4, t / 1.25); break; } } }
+  for (const e of Streets.decks) for (const p of e.pts) { const dx = p[0] - x, dz = p[1] - z, t = -(dx + dz) * 0.707, off = Math.abs(dx - dz) * 0.707; if (t > 0 && off < 2.5 && t < h * 1.2) h = Math.max(3.2, t / 1.2 + 2.6); }
+  return h;
+}
+/* What stands on a flat roof: water tank, coolers, masts, a garden */
+function roofTop(k, w, d, y, R, tall) {
+  const q = R(); k.box(-w * 0.2, y, -d * 0.18, w * 0.34, 0.75, d * 0.3, HK.steelD); k.box(-w * 0.2, y + 0.75, -d * 0.18, w * 0.36, 0.08, d * 0.32, HK.steel);
+  if (q < 0.4) { k.cyl(w * 0.22, y, -d * 0.16, 0.42, 0.42, 0.7, 8, '#4f86a8'); k.cyl(w * 0.22, y + 0.7, -d * 0.16, 0.08, 0.44, 0.14, 8, '#6fa3c0'); } else if (q < 0.7) for (let i = 0; i < 3; i++) { k.box(w * (0.06 + i * 0.14), y, d * 0.22, 0.36, 0.34, 0.42, '#d5d8dc'); k.cyl(w * (0.06 + i * 0.14), y + 0.34, d * 0.22, 0.13, 0.13, 0.04, 6, HK.dark); }
+  else { k.box(w * 0.1, y, d * 0.2, w * 0.5, 0.16, d * 0.28, '#7d6a55'); for (const e of [-0.1, 0.08, 0.26]) k.ball(w * e, y + 0.32, d * 0.2, 0.26, e > 0 ? '#5fae55' : '#79c25f', { detail: 0 }); }
+  if (tall) { k.cyl(-w * 0.2, y + 0.8, -d * 0.18, 0.03, 0.08, 2.6, 5, HK.steel); SHINE(k, 2.4, () => k.ball(-w * 0.2, y + 3.45, -d * 0.18, 0.12, '#ff4a3a', { detail: 0 })); }
+}
+/* Shops along the pavement, their light, and signs over them */
+function hkShops(k, w, z, R, row) {
+  const n = Math.max(1, Math.round(w / 1.7)), b = w / n; for (let i = 0; i < n; i++) { const x = -w / 2 + b * (i + 0.5); k.lit(dusk(0.02, 0.4), () => k.pane(PANE.shop, [x, 0.85, z + 0.02], [b / 2 - 0.08, 0, 0], [0, 0.72, 0], ['#8a2f3a', '#1f5a6a', '#3a3f6a', '#6a4a24', '#23594a'][Math.floor(R() * 5)])); }
+  k.box(0, 1.62, z + 0.32, w, 0.1, 0.7, '#d7dade'); k.box(0, 1.5, z + 0.64, w, 0.13, 0.06, HK.steelD);
+}
+function hkHouse(k, R0, w, d, fl, row) {
+  const e = k.m.elements, X = e[12], Z = e[14], R = diceFor(k, 0, 0), ry = Math.atan2(e[8], e[10]), shy = Math.sin(ry) + Math.cos(ry) < -0.3, west = X < riverX(Z), r = R(), neonOf = () => HK.neon[Math.floor(R() * HK.neon.length)], z = d / 2;
+  let H = hkHeight(X, Z, R()); if (shy) H = Math.min(H, 3.6 + r * 1.6); H = Math.max(2.5, Math.round((H - 1.9) / 0.78) * 0.78 + 1.9);
+  const kind = H > 11 && r < 0.72 ? 'glass' : H > 6.5 ? (r < 0.45 ? 'flats' : 'glass') : 'old', old = k.rand; k.rand = R; const wall = HK.wall[Math.floor(R() * HK.wall.length)];
+  k.box(0, 0, 0, w, 1.9, d, kind === 'glass' ? '#8b93a2' : wall); hkShops(k, w - 0.1, z, R, row);
+  if (kind === 'old') {
+    const y = 1.9; facade(k, PANE.flats, w, d, y, H, wall); k.box(0, H - 0.02, 0, w + 0.12, 0.3, d + 0.12, HK.steel); k.slab([[-w / 2 + 0.1, -d / 2 + 0.1], [w / 2 - 0.1, -d / 2 + 0.1], [w / 2 - 0.1, d / 2 - 0.1], [-w / 2 + 0.1, d / 2 - 0.1]], H + 0.29, 0, '#8f949c'); roofTop(k, w, d, H + 0.28, R, false);
+    if (!shy || r < 0.5) { const c = neonOf(), tall = Math.min(2.6, H - 2.2); if (tall > 1.2) hangingSign(k, (R() - 0.5) * (w - 0.8), 1.95 + tall / 2, z + 0.12, 0.62, tall, c); neon(k, 0, 1.98, z + 0.68, w * 0.72, 0.5, neonOf()); }
+  } else if (kind === 'flats') {
+    /* a cross of flats: a slab with a deeper one through it */
+    const a = w - 0.25, b = d - 0.35; facade(k, PANE.flats, a, b * 0.72, 1.9, H, wall); facade(k, PANE.flats, a * 0.56, b, 1.9, H + 0.8, shadeHex(wall, 0.93)); k.slab([[-a / 2, -b * 0.36], [a / 2, -b * 0.36], [a / 2, b * 0.36], [-a / 2, b * 0.36]], H, 0, '#989da6'); k.box(0, H + 0.76, 0, a * 0.56 + 0.1, 0.16, b + 0.1, HK.steel);
+    k.slab([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]], 1.91, 0, '#9aa0a8'); roofTop(k, a * 0.5, b * 0.8, H + 0.9, R, H > 14); const c = neonOf(); if (!shy) { neon(k, 0, 1.98, z + 0.68, w * 0.7, 0.5, c); if (R() < 0.7) hangingSign(k, (R() < 0.5 ? -1 : 1) * (w / 2 - 0.35), 3.7, z + 0.12, 0.72, 3, neonOf()); }
+    if (R() < 0.5) for (const s of [-1, 1]) tube(k, s * a * 0.28, 1.9, b / 2 + 0.02, 0.09, H - 1.1, 0.09, c, 0.9);
+  } else {
+    const glass = HK.glass[Math.floor(R() * HK.glass.length)], c = neonOf(), a = w - 0.4, b = d - 0.45, top = R(), steps = H > 13 && top < 0.45; k.slab([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]], 1.91, 0, '#9aa0a8');
+    const Y = steps ? 1.9 + Math.round((H - 1.9) * 0.62 / 0.78) * 0.78 : H; facade(k, PANE.tower, a, b, 1.9, Y, glass); k.box(0, Y, 0, a + 0.08, 0.14, b + 0.08, HK.steel);
+    if (steps) { facade(k, PANE.tower, a * 0.7, b * 0.7, Y + 0.14, H, glass); k.box(0, H, 0, a * 0.7 + 0.08, 0.14, b * 0.7 + 0.08, HK.steel); ring4(k, a, b, Y + 0.12, 0.09, c, 1.2); }
+    const A = steps ? a * 0.7 : a, B = steps ? b * 0.7 : b;
+    /* the crown: a slanted blade, a lantern of light, fins, or a round helipad */
+    if (top < 0.28) { for (const s of [-1, 1]) k.box(s * (A / 2 - 0.06), H + 0.14, 0, 0.12, 1.5, B * 0.9, HK.steel); SHINE(k, 1.1, () => k.box(0, H + 0.3, 0, A - 0.5, 0.9, B * 0.6, c)); k.box(0, H + 1.2, 0, A - 0.4, 0.1, B * 0.66, HK.steelD); }
+    else if (top < 0.6) { k.slab([[-A / 2, -B / 2], [A / 2, -B / 2], [A / 2, B / 2], [-A / 2, B / 2]], H + 0.14, 0, '#7c8494'); const q = [[-A / 2, B / 2], [A / 2, B / 2], [A / 2, -B / 2], [-A / 2, -B / 2]].map(([x, y]) => [x, y]); const hi = 2.2, P = (i, y) => [q[i][0], y, q[i][1]]; k.quad(P(0, H + 0.14), P(1, H + 0.14), P(2, H + hi), P(3, H + hi), glass); k.raw([...P(1, H + 0.14), ...P(2, H + 0.14), ...P(2, H + hi), ...P(0, H + 0.14), ...P(3, H + hi), ...P(3, H + 0.14)], shadeHex(glass, 1.2)); k.raw([...P(2, H + 0.14), ...P(3, H + 0.14), ...P(3, H + hi), ...P(2, H + 0.14), ...P(3, H + hi), ...P(2, H + hi)], shadeHex(glass, 0.8)); tube(k, 0, H + hi - 0.04, -B / 2, A, 0.1, 0.1, c); }
+    else if (top < 0.8 && Math.min(A, B) > 2.2) { roofTop(k, A, B, H + 0.14, R, true); }
+    else { k.cyl(0, H + 0.14, 0, Math.min(A, B) * 0.3, Math.min(A, B) * 0.42, 0.7, 10, HK.steel); k.cyl(0, H + 0.84, 0, Math.min(A, B) * 0.5, Math.min(A, B) * 0.5, 0.12, 12, '#5d6675'); SHINE(k, 1.4, () => k.cyl(0, H + 0.97, 0, Math.min(A, B) * 0.3, Math.min(A, B) * 0.3, 0.02, 12, c)); }
+    /* light up the corners, and a wall of light over the shops */
+    const mode = R(); if (mode < 0.62) for (const [x, y] of mode < 0.3 ? [[-1, 1], [1, 1], [1, -1]] : [[1, 1]]) tube(k, x * a / 2, 1.9, y * b / 2, 0.1, Y - 1.9, 0.1, c); else if (mode < 0.8) for (let y = 4; y < Y - 1; y += 3.12) ring4(k, a, b, y, 0.07, c, 1);
+    if (!shy && w > 3 && R() < 0.45 && H > 7) SHINE(k, 0.95 + Math.floor(R() * 60) / 4096, () => k.pane(PANE.screen, [0, 3.7, b / 2 + 0.06], [a * 0.38, 0, 0], [0, 1.4, 0], c)); else neon(k, 0, 1.98, z + 0.68, w * 0.6, 0.46, neonOf());
+  }
+  k.rand = old;
+}
+
+/* ---------- the sights: five looks each, front to +z ---------- */
+/* Palms, bauhinias, a planter: what grows here */
+function bauhinia(k, x, z, s = 1, y = 0.02) { return k.at(x, y, z, k.rand() * 6, () => { k.beam([0, 0, 0], [0.12, 1.2, 0], 0.2, '#6d5647'); k.beam([0.12, 1.1, 0], [0.6, 1.8, 0.1], 0.11, '#6d5647'); k.wave(0.03, () => { k.ball(0, 2.05, 0, 0.92, '#5fae55', { sy: 0.8 }); k.ball(0.66, 1.9, 0.25, 0.62, '#d85fa8', { sy: 0.75, detail: 0 }); k.ball(-0.5, 2.35, -0.2, 0.58, '#e884c0', { sy: 0.75, detail: 0 }); k.ball(-0.55, 1.75, 0.3, 0.5, '#79c25f', { detail: 0 }); }); }, s); }
+function planter(k, x, z, w, d, y = 0.12) { k.box(x, y, z, w, 0.42, d, '#8d929c'); const n = Math.max(2, Math.round(w / 0.6)); k.wave(0.015, () => { for (let i = 0; i < n; i++) k.ball(x - w / 2 + (i + 0.5) * w / n, y + 0.56, z, 0.3, i % 3 === 1 ? '#e884c0' : i % 2 ? '#79c25f' : '#5fae55', { detail: 0, sy: 0.8 }); }); }
+/* A slim post with a line of light */
+function lightPost(k, x, z, h, color, y = 0.12) { k.box(x, y, z, 0.22, h, 0.22, HK.steelD); tube(k, x, y + 0.3, z + 0.12, 0.08, h - 0.4, 0.03, color, 1.4); k.mark(x, y + h * 0.7, z, color, 0.7); }
+
+/* Peak Tower: the open bowl on its two legs, and the Peak Tram that climbs up behind it */
+function buildPeak(k, s, out) {
+  plaza(k, 'peak', s); const wall = [0, '#a39f98', '#bcb9b3', '#cfd3d8', '#dfe4e9', '#f1f4f7'][s], glass = s >= 4 ? '#2f7fae' : '#4a6f86', glow = s >= 5 ? '#19e3ff' : '#ffd9a0', z0 = -1.8;
+  k.box(0, 0.1, z0, 12.4, 0.5, 7.2, '#8b8f97'); for (let i = 0; i < 3; i++) k.box(0, 0.1 + i * 0.17, z0 + 4.4 - i * 0.35, 5, 0.17, 0.7, '#a4a8b0');
+  if (s === 1) { for (const e of [-1, 1]) { k.box(e * 3.6, 0.6, z0, 1.7, 3.1, 4.2, wall); for (const y of [1.6, 2.7]) k.box(e * 3.6, y, z0 + 2.12, 1.2, 0.5, 0.04, HK.dark); } k.box(-1.6, 3.7, z0, 5.8, 0.4, 4.4, wall, { rz: -0.05 }); for (const x of [-5.6, -2, 1.6, 5.2]) k.box(x, 0.1, z0 + 3.4, 0.1, 5.4, 0.1, '#7a5238'); for (const y of [2, 4]) k.box(-0.2, y, z0 + 3.4, 11, 0.1, 0.34, '#b98a5c'); k.rubble(4.6, 3.6, 1.5, 9, '#8b8f97'); k.bush(-6.6, 2.6, 1); out.h = 6.4; return; }
+  const H = [0, 0, 4.4, 5.4, 6, 6.4][s];
+  /* legs and the hall between them */
+  for (const e of [-1, 1]) { k.box(e * 3.5, 0.6, z0, 1.9, H - 0.6, 4.6, wall); facade(k, PANE.tower, 1.94, 4.64, 1.2, H - 0.4, glass, { x: e * 3.5, z: z0 }); }
+  k.box(0, 0.6, z0 - 0.5, 5.2, 2.5, 3.2, wall); k.lit(-0.06, () => k.pane(PANE.shop, [0, 1.6, z0 + 1.12], [2.3, 0, 0], [0, 0.95, 0], '#3a4f63')); neon(k, 0, 3.5, z0 + 1.15, 4.4, 0.62, s >= 4 ? '#ffb01f' : '#ff4a3a');
+  /* the bowl: wide above, narrow below, both ends turned up */
+  const N = 12, W = 7.4, prof = (t) => H + 2.3 * Math.abs(t) ** 2.4, top = H + 3.1, D = 2.9; const P = (i, y, z) => [(-1 + 2 * i / N) * W * (y > top - 0.01 ? 1.04 : 1), y, z0 + z];
+  for (let i = 0; i < N; i++) { const a = prof(-1 + 2 * i / N), b = prof(-1 + 2 * (i + 1) / N); for (const f of [1, -1]) { const q = [P(i, a, f * D), P(i + 1, b, f * D), P(i + 1, top, f * D), P(i, top, f * D)], r = f > 0 ? q : [q[1], q[0], q[3], q[2]]; k.raw([...r[0], ...r[1], ...r[2], ...r[0], ...r[2], ...r[3]], wall); } k.raw([...P(i, a, -D), ...P(i + 1, b, -D), ...P(i + 1, b, D), ...P(i, a, -D), ...P(i + 1, b, D), ...P(i, a, D)], shadeHex(wall, 0.72)); }
+  for (const e of [-1, 1]) { const i = e < 0 ? 0 : N, a = prof(e), q = [P(i, a, D * e), P(i, a, -D * e), P(i, top, -D * e), P(i, top, D * e)]; k.raw([...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]], wall); }
+  SHINE(k, 0.8 + 77 / 16384, () => { for (const f of [0, Math.PI]) k.at(0, 0, z0, f, () => k.pane(PANE.tower, [0, top - 0.72, D + 0.03], [W * 0.9, 0, 0], [0, 0.52, 0], glass)); });
+  k.box(0, top, z0, W * 2.08, 0.16, D * 2 + 0.1, '#8d929c'); for (const f of [1, -1]) k.rail(-W, z0 + f * D, W, z0 + f * D, top + 0.1, 0.55, HK.steel, { gap: 1.2, post: 0.06, cap: 0.06, capW: 0.08 });
+  if (s >= 3) { k.box(0, top + 0.16, z0 - 0.4, 5, 1, 2.4, wall); facade(k, PANE.tower, 5.04, 2.44, top + 0.3, top + 1.1, glass, { z: z0 - 0.4 }); k.box(0, top + 1.16, z0 - 0.4, 5.5, 0.14, 2.9, HK.steel); for (const x of [-5.4, 5.4]) { k.box(x, top + 0.16, z0, 0.1, 1.2, 0.1, HK.steelD); k.cyl(x, top + 1.3, z0, 0, 1, 0.36, 8, x < 0 ? '#ff9a3a' : '#e8553f'); } }
+  if (s >= 4) { for (const f of [1, -1]) for (let i = 0; i < N; i++) { const a = P(i, prof(-1 + 2 * i / N) + 0.08, f * (D + 0.05)), b = P(i + 1, prof(-1 + 2 * (i + 1) / N) + 0.08, f * (D + 0.05)); SHINE(k, 1.4, () => k.beam(a, b, 0.11, glow)); } for (const x of [-7.8, 7.8]) lightPost(k, x, 5.4, 2.2, glow); }
+  if (s >= 5) { for (const e of [-1, 1]) { k.cyl(e * W * 0.98, top + 0.1, z0, 0.05, 0.12, 3, 6, HK.steel); SHINE(k, 2.2, () => k.ball(e * W * 0.98, top + 3.2, z0, 0.2, '#ff2f8e', { detail: 0 })); } ring4(k, 5.5, 2.9, top + 1.32, 0.1, '#ff2f8e', 1.4); }
+  /* the tram: a steep track beside the tower with a car on it */
+  const x = 8.4; for (let i = 0; i < 9; i++) k.box(x, 0.12 + i * 0.36, 1.6 - i * 0.85, 1.5, 0.12, 0.24, '#6d5a48'); for (const e of [-0.45, 0.45]) k.beam([x + e, 0.3, 2.1], [x + e, 3.5, -5.6], 0.1, HK.steelD); k.at(x, 1.42, -0.8, 0, () => { k.box(0, 0.12, 0, 1.3, 0.62, 2.8, s >= 4 ? '#1f7a4a' : HK.red); k.lit(-0.1, () => { for (const e of [-1, 1]) k.box(e * 0.62, 0.74, 0, 0.04, 0.5, 2.6, '#a8d8e8'); k.box(0, 0.74, 1.38, 1.1, 0.5, 0.04, '#a8d8e8'); }); k.box(0, 0.74, 0, 1.2, 0.52, 2.7, '#e9e2cf'); k.box(0, 1.26, 0, 1.36, 0.12, 2.9, '#f1efe6'); }, 1, 0.4);
+  planter(k, -7.2, 3.4, 2.6, 0.8); bauhinia(k, -8.4, -5, 1); bauhinia(k, -8.6, 0.6, 0.85); if (s >= 3) { k.bench(-3.6, 5.2, 0); k.bench(3.6, 5.2, 0); planter(k, 5.8, 3.4, 2.2, 0.8); } out.h = top + (s >= 5 ? 4 : 2.2);
+}
+
+/* The wheel at the harbour: twenty round cabins */
+function buildWheel(k, s, out) {
+  plaza(k, 'wheel', s); const steel = [0, '#8f8a86', '#b9bec6', '#d8dee5', '#eef2f6', '#ffffff'][s], R = [0, 5.2, 5.6, 6, 6.3, 6.6][s], Y = R + 1.7, c = ['', '', '#ffd9a0', '#ffd9a0', '#19e3ff', '#ff2f8e'][s];
+  k.box(0, 0.1, -0.4, 9.4, 0.34, 4.8, '#8b8f97'); for (const f of [-1, 1]) for (const e of [-1, 1]) { k.beam([e * 3.4, 0.4, -0.4 + f * 1.9], [0, Y, -0.4 + f * 0.75], 0.34, steel); k.box(e * 3.4, 0.4, -0.4 + f * 1.9, 0.9, 0.3, 0.9, HK.steelD); } k.cyl(0, Y, -1.35, 0.42, 0.42, 1.9, 10, HK.steelD, { rx: Math.PI / 2 });
+  const n = s === 1 ? 12 : 20, wheel = (q) => {
+    for (const z of [-0.3, 0.3]) { q.torus(0, 0, z, R, 0.08, 32, steel, { rx: Math.PI / 2 }); if (s >= 2) q.torus(0, 0, z, R * 0.86, 0.045, 28, steel, { rx: Math.PI / 2 }); }
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, x = Math.cos(a), y = Math.sin(a); if (s === 1 && i % 5 === 2) continue; q.beam([x * 0.3, y * 0.3, 0], [x * R, y * R, i % 2 ? 0.3 : -0.3], 0.045, steel); q.beam([x * R, y * R, -0.3], [x * R, y * R, 0.3], 0.07, steel); if (s === 1 && i % 3) continue; q.lit(s >= 3 ? 0.18 : 0, () => q.ball(x * (R + 0.42), y * (R + 0.42), 0, 0.42, s >= 5 ? HK.neon[i % 5] : s >= 3 ? (i % 2 ? '#d8f1ff' : '#ffffff') : '#c9cdd2', { detail: 0 })); }
+    if (s >= 3) SHINE(q, 1.5, () => { for (const z of [-0.36, 0.36]) q.torus(0, 0, z, R * 0.93, 0.06, 32, c, { rx: Math.PI / 2 }); if (s >= 5) for (let i = 0; i < n; i += 2) { const a = i / n * Math.PI * 2; q.beam([Math.cos(a) * 1.1, Math.sin(a) * 1.1, 0.34], [Math.cos(a) * R * 0.84, Math.sin(a) * R * 0.84, 0.34], 0.07, '#8a5bff'); } }); q.cyl(0, 0, -0.5, 0.55, 0.55, 1, 12, s >= 5 ? C.gold : HK.steel, { rx: Math.PI / 2 });
+  };
+  if (s === 1) k.at(0, Y, -0.4, 0, () => wheel(k), 1, 0, 0.3); else spinner(k, out, 0, Y, -0.4, 0, 0.09, wheel);
+  /* where one gets on */
+  if (s >= 2) { k.box(0, 0.44, 1.9, 5, 0.2, 1.6, HK.steel); for (const x of [-2.4, 2.4]) k.box(x, 0.6, 2.4, 0.1, 1.9, 0.1, HK.steelD); k.box(0, 2.5, 2, 5.4, 0.12, 1.8, s >= 4 ? '#2f7fae' : '#6a7f92'); neon(k, 0, 2.92, 2.92, 3.6, 0.62, s >= 4 ? '#ff2f8e' : '#ffb01f'); k.box(0, 2.6, 2.84, 3.8, 0.7, 0.1, HK.dark); }
+  else { k.rubble(-5, 2, 1.4, 8, '#8f8a86'); k.box(5.6, 0.1, 1.6, 1.6, 1.1, 0.9, '#b98a5c'); }
+  if (s >= 3) { for (const x of [-6.6, 6.6]) { k.box(x, 0.12, -1.6, 2, 1.7, 1.8, '#f1efe6'); k.lit(-0.05, () => k.pane(PANE.shop, [x, 1, -0.68], [0.85, 0, 0], [0, 0.6, 0], x < 0 ? '#b8323f' : '#1f6a8a')); k.box(x, 1.82, -1.4, 2.3, 0.12, 2.4, x < 0 ? HK.red : '#19a3c0'); } planter(k, -5.4, 3.2, 2.6, 0.7); planter(k, 5.4, 3.2, 2.6, 0.7); }
+  if (s >= 4) for (const x of [-7.4, 7.4]) lightPost(k, x, 4.2, 2.6, c); else bauhinia(k, -7, -3.6, 0.8); out.h = Y + R + 1.4;
+}
+
+/* A temple hall: red columns, golden double roof with raised ends, green beams */
+function hkHall(k, x, z, w, d, h, s, tiers = 2) {
+  const roof = [0, '#8a7358', '#a8803c', '#cf9430', HK.roof, '#f0b43a'][s], red = [0, '#8a5a50', '#a8483c', '#c03c30', HK.red, '#e8402f'][s]; k.box(x, 0.12, z, w + 1.4, 0.7, d + 1.4, '#c9c6bd'); k.box(x, 0.82, z, w + 1, 0.1, d + 1, '#dcd9d0'); k.box(x, 0.9, z - 0.4, w - 0.6, h, d - 1.2, s >= 3 ? '#a8382c' : '#93655a');
+  const n = Math.max(3, Math.round(w / 1.7)); for (let i = 0; i <= n; i++) for (const e of [-1, 1]) k.cyl(x - w / 2 + w * i / n, 0.9, z + e * d / 2, 0.17, 0.2, h, 7, red); for (let i = 0; i < n; i++) { const a = x - w / 2 + w * (i + 0.5) / n; k.lit(s >= 3 ? dusk(0.02, 0.4) : 0, () => k.pane(PANE.lattice, [a, 0.9 + h * 0.42, z + d / 2 - 0.98], [w / n / 2 - 0.2, 0, 0], [0, h * 0.4, 0], '#8a4a24')); }
+  k.box(x, 0.9 + h - 0.34, z + d / 2, w + 0.3, 0.32, 0.22, s >= 3 ? HK.jade : '#5f7a6a'); if (s >= 4) for (let i = 0; i < n; i++) k.box(x - w / 2 + w * (i + 0.5) / n, 0.9 + h - 0.3, z + d / 2 + 0.13, 0.5, 0.22, 0.03, C.gold);
+  let y = 0.9 + h; for (let t = 0; t < tiers; t++) { const q = 1 - t * 0.3, last = t === tiers - 1; k.jroof(x, y, z, (w + 2.6) * q, (d + 2.4) * q, last ? 1.5 : 0.95, roof, { trim: s >= 4 ? HK.jade : HK.roofD, ridge: last ? w * 0.42 : w * 0.6, under: red, up: 0.5, tip: s >= 4 ? C.gold : undefined }); y += last ? 1.5 : 0.8; if (!last) { k.box(x, y, z, w * 0.72, 0.8, d * 0.6, red); y += 0.75; } }
+  return y;
+}
+/* Wong Tai Sin: gate, courtyard with incense, main hall */
+function buildTemple(k, s, out) {
+  plaza(k, 'temple', s); const red = s >= 3 ? HK.red : '#9a5a4e';
+  if (s === 1) { k.box(0, 0.12, -2.6, 10, 0.7, 6, '#a8a49a'); for (const [x, h] of [[-4, 2.4], [-1.4, 1.2], [1.6, 2.7], [4, 1.8]]) k.cyl(x, 0.82, -0.2, 0.17, 0.2, h, 7, '#8a5a50'); k.box(0.4, 0.82, -3.8, 7.4, 2, 2.6, '#93655a'); k.at(0.4, 2.9, -3.8, 0, () => k.jroof(0, 0, 0, 9, 4.6, 1.2, '#8a7358', { up: 0.4 }), 1, 0, 0.07); k.rubble(-5.6, 2.6, 1.7, 10, '#8a7358'); k.bush(6.4, 1.6, 1.2); k.bush(-6.6, -4.4, 1.3); out.h = 5.6; return; }
+  const y = hkHall(k, 0, -3, 9.4, 4.6, 2.5, s); if (s >= 3) for (const e of [-1, 1]) hkHall(k, e * 6.9, 0.4, 1.9, 2.6, 1.5, s, 1);
+  for (let i = 0; i < 4; i++) k.box(0, 0.12 + i * 0.18, 1.1 - i * 0.3, 3.4, 0.18, 0.5, '#dcd9d0');
+  /* the gate with three ways through */
+  if (s >= 3) { for (const x of [-3, -1.15, 1.15, 3]) { k.box(x, 0.12, 5.9, 0.5, 0.5, 0.5, '#c9c6bd'); k.cyl(x, 0.6, 5.9, 0.14, 0.16, Math.abs(x) < 2 ? 3 : 2.4, 7, red); } k.box(0, 3, 5.9, 2.7, 0.5, 0.2, HK.jade); for (const e of [-1, 1]) { k.box(e * 2.1, 2.5, 5.9, 1.9, 0.4, 0.18, HK.jade); k.jroof(e * 2.1, 2.95, 5.9, 2.6, 1.3, 0.55, s >= 4 ? HK.roof : HK.roofD, { up: 0.3, tip: s >= 4 ? C.gold : undefined }); } k.jroof(0, 3.62, 5.9, 3.7, 1.6, 0.75, s >= 4 ? HK.roof : HK.roofD, { up: 0.4, tip: s >= 4 ? C.gold : undefined }); neon(k, 0, 3.26, 6.02, 1.9, 0.42, '#ffb01f', 0, s >= 5 ? 1.7 : 0.8); }
+  /* the bronze urn full of incense */
+  k.cyl(0, 0.12, 3.2, 0.7, 0.8, 0.2, 10, '#c9c6bd'); k.cyl(0, 0.32, 3.2, 0.62, 0.4, 0.62, 10, HK.bronze); k.torus(0, 0.92, 3.2, 0.6, 0.07, 12, HK.bronzeL); for (let i = 0; i < 7; i++) { const a = i * 0.9; k.cyl(Math.cos(a) * 0.3, 0.9, 3.2 + Math.sin(a) * 0.3, 0.02, 0.02, 0.6, 4, HK.red); k.lit(0.8, () => k.box(Math.cos(a) * 0.3, 1.5, 3.2 + Math.sin(a) * 0.3, 0.05, 0.05, 0.05, '#ff8a3a')); }
+  const L = s >= 4 ? 5 : s >= 3 ? 3 : 2; for (let i = 0; i < L; i++) { const x = (i - (L - 1) / 2) * 1.8; k.lantern(x, 3, -0.4, 0.27); }
+  if (s >= 4) { for (const e of [-1, 1]) { k.at(e * 2.6, 0.12, 2.6, 0, () => { k.box(0, 0, 0, 0.8, 0.6, 0.9, '#c9c6bd'); k.ball(0, 1, 0, 0.36, HK.bronzeL, { detail: 1 }); k.ball(0, 1.42, 0.2, 0.28, HK.bronzeL, { detail: 1 }); k.box(0, 0.6, 0.2, 0.5, 0.5, 0.3, HK.bronzeL); }); for (let i = 0; i < 3; i++) k.lantern(e * 5.2, 1.6 + i * 0.62, 4.2, 0.22); k.box(e * 5.2, 0.12, 4.2, 0.12, 3.5, 0.12, red); } }
+  if (s >= 5) { ring4(k, 11.2, 6.4, 3.5, 0.08, '#ffb01f', 1.2); for (const e of [-1, 1]) lightPost(k, e * 7.7, 6.2, 2.3, '#ff4a3a'); }
+  k.bamboo(-7.6, -5.4, 0.9, 0.1); bauhinia(k, 7.5, -5.2, 0.9); pine(k, -7.4, 5, 0.75, 0.1); if (s === 2) { k.box(5.4, 0.1, 1.4, 0.1, 4.2, 0.1, '#7a5238'); k.box(5.4, 0.1, -1.4, 0.1, 4.2, 0.1, '#7a5238'); k.box(5.2, 3, 0, 0.7, 0.1, 3.2, '#b98a5c'); } out.h = y + 1.2;
+}
+
+/* The Monster Building: a courtyard between walls of balconies, stacked as in a yard for containers */
+function buildMonster(k, s, out) {
+  plaza(k, 'monster', s); const n = [0, 5, 7, 8, 9, 10][s], F = 1.02, cols = s >= 3 ? ['#e8b04a', '#5fa8b8', '#d9705a', '#7fb07a', '#e6dcc4', '#b98ac0'] : ['#b7ab98', '#9aa6a4', '#b0988a', '#a3a890'], wall = s >= 3 ? '#cfc8ba' : '#aaa59b', R = k.rand;
+  const wing = (x, z, w, d, floors, ry) => k.at(x, 0.12, z, ry, () => {
+    k.box(0, 0, 0, w, 1.8, d, '#8f8b86'); const m = Math.max(2, Math.round(w / 1.25)), b = w / m; for (let i = 0; i < m; i++) { k.lit(dusk(0.02, 0.4), () => k.pane(PANE.shop, [-w / 2 + b * (i + 0.5), 0.88, d / 2 + 0.02], [b / 2 - 0.07, 0, 0], [0, 0.74, 0], cols[i % cols.length])); }
+    const top = 1.8 + floors * F; facade(k, PANE.flats, w, d, 1.8, top, wall); for (let f = 0; f < floors; f++) for (let i = 0; i < m; i++) { const y = 1.8 + f * F, X = -w / 2 + b * (i + 0.5), q = R(); if (q < 0.16) continue; const c = cols[Math.floor(R() * cols.length)]; k.box(X, y + 0.06, d / 2 + 0.2, b - 0.16, 0.44, 0.42, c); if (q > 0.55) k.box(X + 0.2, y + 0.5, d / 2 + 0.34, 0.34, 0.24, 0.24, '#d5d8dc'); if (q > 0.8 && s >= 2) k.wave(0.02, () => { for (const [e, t] of [[-0.3, '#ffffff'], [-0.05, HK.neon[Math.floor(R() * 5)]]]) k.box(X + e, y + 0.12, d / 2 + 0.56, 0.2, 0.36, 0.02, t); }); }
+    k.box(0, top, 0, w + 0.14, 0.22, d + 0.14, s >= 3 ? '#e3ddd0' : '#96928a'); roofTop(k, w, d, top + 0.22, R, false); if (s >= 4) tube(k, 0, 1.86, d / 2 + 0.44, w, 0.08, 0.05, HK.neon[floors % 5], 1.5);
+  });
+  wing(0, -5, 16.4, 3.4, n, 0); wing(-7.2, 0.4, 7, 3, n - 1, Math.PI / 2); wing(7.2, 0.4, 7, 3, Math.max(3, n - 3), -Math.PI / 2);
+  if (s === 1) { for (const x of [-5, -1.6, 1.8, 5]) k.box(x, 0.1, -2.8, 0.1, 6, 0.1, '#7a5238'); for (const y of [2.4, 4.4]) k.box(0, y, -2.8, 10.6, 0.08, 0.4, '#b98a5c'); k.rubble(2.8, 3, 1.4, 8, '#8f8b86'); out.h = 8; return; }
+  /* the courtyard */
+  k.lit(0.1, () => k.box(0, 0.14, 1, 5.4, 0.02, 5, s >= 4 ? '#5a6d8a' : '#9aa0a8')); if (s >= 3) { for (const [x, c] of [[-2, '#e8553f'], [2, '#19a3c0']]) { k.box(x, 0.14, 2.2, 1.5, 0.8, 0.9, '#b98a5c'); k.box(x, 0.94, 2.2, 1.3, 0.14, 0.7, x < 0 ? '#ff9a4a' : '#7db84c'); for (const e of [-0.7, 0.7]) k.box(x + e, 0.14, 1.7, 0.07, 2, 0.07, HK.steelD); k.box(x, 2.1, 2.1, 1.9, 0.1, 1.7, c); } hangingSign(k, -5.45, 4, 2.6, 0.8, 3.2, '#ff2f8e'); hangingSign(k, 5.45, 3.6, 2.4, 0.8, 2.6, '#19e3ff'); }
+  if (s >= 4) { neon(k, 0, 5.4, -2.7, 5.6, 1, '#ffb01f', 0, 1.6); for (const e of [-1, 1]) neon(k, e * 5, 6.4, -2.7, 0.9, 3.6, e < 0 ? '#2dff9a' : '#8a5bff', 0, 1.6); for (let i = 0; i < 4; i++) { const z = -1.6 + i * 1.5; k.beam([-5.6, 3.6, z], [0, 3.1, z], 0.03, HK.dark); k.beam([0, 3.1, z], [5.6, 3.6, z], 0.03, HK.dark); for (let j = -3; j <= 3; j++) SHINE(k, 1.6, () => k.ball(j * 1.4, 3.02 + 0.055 * Math.abs(j) * Math.abs(j) / 1.6, z, 0.09, '#ffd98a', { detail: 0 })); } }
+  if (s >= 5) { k.at(0, 0.12, -5, 0, () => { ring4(k, 16.6, 3.6, 1.8 + n * F + 0.25, 0.12, '#ff2f8e', 1.5); }); SHINE(k, 0.95, () => k.pane(PANE.screen, [0, 8, -2.68], [3, 0, 0], [0, 1.5, 0], '#ff2f8e')); }
+  planter(k, -3.4, 6, 2.6, 0.7); planter(k, 3.4, 6, 2.6, 0.7); out.h = 2.2 + n * F + 1.8;
+}
+
+/* The great Buddha on his lotus, high above a flight of steps */
+function buildBuddha(k, s, out) {
+  plaza(k, 'buddha', s); const br = [0, '#6f6d62', '#7f7257', HK.bronze, '#a08a56', '#c9a54a'][s], bl = shadeHex(br, 1.18), st = s >= 3 ? '#d6d2c8' : '#aaa69c', z0 = -2.4, B = [0, 1.2, 2, 2.6, 3, 3.2][s];
+  for (const [r, y, h] of [[5.6, 0.1, B * 0.4], [4.6, 0.1 + B * 0.4, B * 0.35], [3.7, 0.1 + B * 0.75, B * 0.25]]) { k.cyl(0, y, z0, r, r + 0.12, h, 20, st); k.cyl(0, y + h, z0, r + 0.08, r + 0.08, 0.08, 20, shadeHex(st, 0.86)); }
+  const n = Math.round(B / 0.2); for (let i = 0; i < n; i++) k.box(0, 0.1, z0 + 3.5 + (n - i) * 0.3 - 0.1, 3, (i + 1) * B / n, 0.31, i % 2 ? st : shadeHex(st, 0.93)); for (const e of [-1, 1]) k.box(e * 1.65, 0.1, z0 + 3.5 + n * 0.15, 0.24, B * 0.6 + 0.4, n * 0.3, shadeHex(st, 0.9));
+  const y = 0.1 + B; if (s === 1) { k.cyl(0, y, z0, 2, 2.3, 0.7, 12, br); k.ball(0, y + 1.3, z0, 1.6, br, { sy: 0.75, detail: 1 }); for (const x of [-2.8, 0, 2.8]) k.box(x, y, z0 + 2.2, 0.1, 5, 0.1, '#7a5238'); for (const t of [1.8, 3.8]) k.box(0, y + t, z0 + 2.2, 6.4, 0.1, 0.4, '#b98a5c'); k.rubble(5, 3.6, 1.4, 8, '#aaa69c'); k.bush(-6.4, 3, 1.2); out.h = 7; return; }
+  /* the lotus */
+  k.cyl(0, y, z0, 2.4, 2.1, 0.4, 16, br); for (const [r, h, m, o] of [[2.5, 0.25, 14, 0], [2.3, 0.6, 14, 0.5]]) for (let i = 0; i < m; i++) { const a = (i + o) / m * Math.PI * 2; k.ball(Math.sin(a) * r, y + h, z0 + Math.cos(a) * r, 0.5, i % 2 ? br : bl, { sy: 0.8, detail: 0 }); } k.cyl(0, y + 0.4, z0, 2.2, 2.4, 0.5, 16, bl);
+  const Y = y + 0.9; /* crossed legs, robe, arms: one hand raised, the other open on the knee */
+  k.at(0, Y, z0, 0, () => {
+    k.loft([[-2, 0.42, 0.55, 0.42, 0.4], [-1.2, 0.46, 0.95, 0.62, 0.46], [0, 0.42, 1.12, 0.72, 0.42], [1.2, 0.46, 0.95, 0.62, 0.46], [2, 0.42, 0.55, 0.42, 0.4]].map(([x, yy, z, a, b]) => [x, yy, z, a, b]), br, 8); k.ball(0, 0.5, 0, 1.9, br, { sy: 0.42, detail: 1 });
+    k.loft([[0, 0.4, -0.1, 1.25, 0.95, 1.57], [0, 1.3, -0.12, 1.12, 0.8, 1.57], [0, 2.2, -0.1, 1.3, 0.78, 1.57], [0, 2.75, -0.1, 0.95, 0.6, 1.57], [0, 3.02, -0.06, 0.4, 0.38, 1.57]], br, 10); k.beam([-1.02, 2.5, 0.35], [0.7, 0.9, 0.82], 0.26, bl); k.beam([-0.8, 2.6, 0.3], [0.95, 1.2, 0.74], 0.16, bl);
+    k.beam([1.15, 2.45, 0], [1.55, 1.3, 0.35], 0.56, br); k.beam([1.55, 1.35, 0.3], [0.95, 1.95, 1.05], 0.44, br); k.box(0.92, 1.9, 1.08, 0.36, 0.72, 0.16, bl); k.beam([-1.15, 2.45, 0], [-1.6, 1.25, 0.35], 0.56, br); k.beam([-1.6, 1.3, 0.3], [-1.1, 0.95, 1.2], 0.44, br); k.box(-1.05, 0.92, 1.4, 0.4, 0.16, 0.66, bl);
+    k.cyl(0, 2.95, -0.05, 0.36, 0.42, 0.4, 9, br); k.ball(0, 3.75, 0, 0.72, bl, { sy: 1.16 }); k.ball(0, 4.1, -0.06, 0.74, shadeHex(br, 0.72), { sy: 0.78 }); k.ball(0, 4.66, -0.08, 0.32, shadeHex(br, 0.72), { detail: 1 }); for (const e of [-1, 1]) { k.box(e * 0.72, 3.4, -0.02, 0.12, 0.62, 0.24, bl); k.box(e * 0.25, 3.76, 0.68, 0.26, 0.05, 0.05, shadeHex(br, 0.6)); } k.box(0, 3.55, 0.68, 0.15, 0.3, 0.14, bl); k.box(0, 3.4, 0.68, 0.28, 0.05, 0.06, shadeHex(br, 0.6)); k.lit(s >= 4 ? 0.6 : 0, () => k.ball(0, 4.02, 0.66, 0.06, '#fff3bd', { detail: 0 }));
+  });
+  if (s >= 3) for (const e of [-1, 1]) for (const [x, z] of [[4.6, 2], [6.4, -1.4], [5, -5.4]]) { k.box(e * x, 0.12, z, 0.7, 0.5, 0.7, st); k.statue(e * x, 0.6, z, 0.72, bl, { base: false }); }
+  if (s >= 4) { SHINE(k, 1.1, () => k.torus(0, y + 0.16, z0, 2.95, 0.07, 28, '#ffb01f')); for (const e of [-1, 1]) { k.cyl(e * 2.6, 0.12, 5.8, 0.42, 0.3, 0.6, 9, HK.bronze); out.flames && out.flames.push([e * 2.6, 0.7, 5.8]); } }
+  if (s >= 5) { k.at(0, Y + 3.7, z0 - 0.95, 0, () => { SHINE(k, 1.3, () => { k.torus(0, 0, 0, 1.7, 0.09, 28, '#ffd36a', { rx: Math.PI / 2 }); k.torus(0, 0, 0, 1.35, 0.05, 24, '#19e3ff', { rx: Math.PI / 2 }); }); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; k.beam([Math.cos(a) * 1.72, Math.sin(a) * 1.72, 0], [Math.cos(a) * 2.05, Math.sin(a) * 2.05, 0], 0.07, C.gold); } }); for (const x of [-7.6, 7.6]) lightPost(k, x, 6, 2.2, '#ffb01f'); }
+  bauhinia(k, -7.4, -5.6, 1); k.bamboo(7.4, -6, 0.9, 0.1); pine(k, -7.2, 3.4, 0.8, 0.1); pine(k, 7.2, 3.6, 0.7, 0.1); out.h = Y + (s >= 5 ? 6.4 : 5.4);
+}
