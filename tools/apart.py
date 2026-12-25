@@ -21,6 +21,7 @@ def overlap(a, b):
 def cut(h, n, by):
     """the wall of h that faces n steps back so that h reaches `by` less in that direction"""
     u = sides(h); k = 0 if abs(u[0] @ n) >= abs(u[1] @ n) else 1; f = abs(u[k] @ n); by = by / f; s = 1 if u[k] @ n > 0 else -1; h[3 + k] -= by; h[0] -= u[k][0] * s * by / 2; h[1] -= u[k][1] * s * by / 2
+def least(h): return LEAST if min(h[3:5]) >= LEAST - .05 else 2.6      # a pencil in a gap (Hong Kong) is narrower from the start, and gives way first
 def pairs(H):
     P = cKDTree(np.array([h[:2] for h in H])); return [(i, j, *q) for i, j in P.query_pairs(13) for q in [overlap(H[i], H[j])] if q[0] > 0.01]
 
@@ -37,7 +38,7 @@ def main(city):
         out = set()
         for i, j, e, d in sorted(P, key=lambda q: -q[2]):
             if i in out or j in out: continue
-            if e > 2.6 or min(min(H[a][3:5]) for a in (i, j)) - e / 2 < LEAST: out.add(max((i, j), key=lambda a: (need[a], -H[a][3] * H[a][4]))); continue
+            if e > 2.6 or min(min(H[a][3:5]) - least(H[a]) for a in (i, j)) - e / 2 < 0: out.add(max((i, j), key=lambda a: (least(H[a]) < LEAST, need[a], -H[a][3] * H[a][4]))); continue
             cut(H[i], d, e / 2); cut(H[j], -d, e / 2)
         gone += len(out); H = [h for i, h in enumerate(H) if i not in out]
     for name in A: A[name] = [round(v, 3) if k < 6 else v for h in H if h[7] == name for k, v in enumerate(h[:7])]

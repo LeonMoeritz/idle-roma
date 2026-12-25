@@ -1757,15 +1757,16 @@ def build(city):
                 if dist(q[i], q[i + 1]) < 0: homes.setdefault(name, []).extend(q[i:i + 7]); built.append((q[i], q[i + 1]))
     for level in () if AGAIN else (-4.6, -11.0, -20.4, -26.8, -33.2, -39.6):
         if level < -BAND[city] - 2: break
-        line = ring(level, True); gone = 9
+        line = ring(level, True); gone = 9; dense = city == 'hongkong'
+        if dense: line = [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for a, b in zip(line, line[1:]) for t in np.arange(0, 1, 0.12 / max(0.12, math.dist(a, b)))]      # wall to wall: to the hand's breadth
         for a, b in zip(line, line[1:]):
             gone += math.dist(a, b)
-            if gone < (9.5 if wild else 6.6): continue
-            nx, nz = slope(*b); w = 6.3 + R.random() * 0.4; deep = 5.6 + R.random() * 0.6
+            if gone < (9.5 if wild else 6.5 if dense else 6.6): continue
+            nx, nz = slope(*b); w = 6.54 if dense else 6.3 + R.random() * 0.4; deep = 5.6 + R.random() * 0.6
             if wild: w, deep = 7.8, 7.4
-            if not fits(*b, nx, nz, w, deep): gone = 5; continue
+            if not fits(*b, nx, nz, w - 0.4 * dense, deep): gone = 6.4 if dense else 5; continue
             gone = 0
-            if R.random() < 0.06: continue
+            if not dense and R.random() < 0.06: continue
             built.append(b)
             home(*b, math.atan2(nx, nz), w, (S['high'][0] + R.random() * (S['high'][1] - S['high'][0])) * 0.85, deep)
             ink2 = [(b[0] - nz * s * w / 2 + nx * t * deep / 2, b[1] + nx * s * w / 2 + nz * t * deep / 2) for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
@@ -1778,6 +1779,18 @@ def build(city):
             if not w: continue
             built.append((x, z)); home(x, z, math.atan2(nx, nz), w, (S['high'][0] + R.random() * (S['high'][1] - S['high'][0])) * 0.8, w * 0.88)
             q = Image.fromarray(busy); ImageDraw.Draw(q).polygon([px(x - nz * s * w / 2 + nx * t * w * 0.45, z + nx * s * w / 2 + nz * t * w * 0.45) for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))], fill=1); busy = np.array(q)
+    def pencils(busy):                      # Hong Kong: narrow towers in what gaps are left, wall to wall as far as one sees
+        n = 0
+        for w, deep in ((3.6, 5.2), (3.1, 4.6)):
+            for z in np.arange(-150, 151, 0.8):
+                for x in np.arange(-150, 151, 0.8):
+                    if taken(x, z, busy) or not -BAND[city] - 2 < dist(x, z) < -3.4 or (np.hypot(groves[:, 0] - x, groves[:, 1] - z) < 8).sum() > 2: continue
+                    nx, nz = slope(x, z); way = next((t for t in ((nx, nz), (-nz, nx)) if all(not taken(x - t[1] * a + t[0] * b, z + t[0] * a + t[1] * b, busy) for a in np.linspace(-w / 2, w / 2, 6) for b in np.linspace(-deep / 2, deep / 2, 8))), None)
+                    if not way: continue
+                    nx, nz = way; n += 1; built.append((x, z)); home(x, z, math.atan2(nx, nz), w, 10, deep)
+                    q = Image.fromarray(busy); ImageDraw.Draw(q).polygon([px(x - nz * s * w / 2 + nx * t * deep / 2, z + nx * s * w / 2 + nz * t * deep / 2) for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))], fill=1); busy = np.array(q)
+        print('hongkong', n, 'pencils in the gaps'); return busy
+    if city == 'hongkong' and not AGAIN: busy = pencils(busy)
     near_built = lambda x, z: any(abs(x - p[0]) < 4.6 and abs(z - p[1]) < 4.6 for p in built)
     row = []; R2 = random.Random(11); bank_trees = []
     for way, k, pts in streets:                 # houses that look over the road at the river, and trees along the wall
