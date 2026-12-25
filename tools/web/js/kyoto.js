@@ -150,8 +150,8 @@ function kyotoPlan() {
       gE: ringAt(P, -6), gN: ringAt(P, -88), gW: ringAt(P, 180), gS: ringAt(P, 88),
       bW1: end(0, -1), bE1: end(0, 1), bW2: end(1, -1), bE2: end(1, 1), bW3: end(2, -1), bE3: end(2, 1),
       nk: [-63, -57], kk: [-9, -64], rk: W(-62), ni: [-66, -30], kinkaku: [-46, -30.5], hi: [-28, -30], ki: [-8.5, -30], ns: [-67, 6], castle: [-46, 6.4], hs: [-27.5, 6], ks: [-8, 6],
-      ng: [-66, 32], zen: [-46, 32.4], hg: [-27, 32], kg: [-7.5, 32.4], airport: [-50, 55], kj: [-8, 56.5], rj: W(57),
-      higashi: [51, -33], shira: [71, -34], keage: [73, 3], gojo: [54.5, 34.5], pagoda: [67, 34], termini: [70, 50], inari: [42, 65], sj: E(63)
+      ng: [-66, 32], zen: [-46, 32.4], hg: [-27, 32], kg: [-7.5, 32.4], airport: [-50, 55], termini: [-8, 50.5], rj: W(51),
+      higashi: [51, -33], shira: [71, -34], keage: [73, 3], gojo: [54.5, 34.5], pagoda: [67, 34], fushimi: [70, 50], inari: [42, 65], sj: E(63)
     },
     streets: [
       { name: 'Kitaoji-dori', pave: 9, pts: ['nk', [-46, -65], [-26, -66], 'kk', 'rk'] },
@@ -159,11 +159,11 @@ function kyotoPlan() {
       { name: 'Shijo-dori', rank: 1, pave: 10, pts: ['gateW', 'ns', 'castle', 'hs', 'ks', 'bW2'] },
       { name: 'Gion', rank: 1, pave: 10, pts: ['bE2', 'gW'] },
       { name: 'Gojo-dori', rank: 1, pave: 9, pts: ['ng', 'zen', 'hg', 'kg', 'bW3'] },
-      { name: 'Kujo-dori', pave: 9, pts: ['airport', [-39, 55], [-28, 54.8], 'kj', 'rj'] },
+      { name: 'Kujo-dori', pave: 9, pts: ['airport', [-39, 54.6], [-27, 52], 'termini', 'rj'] },
       { name: 'Nishioji-dori', rank: 1, pave: 9, pts: ['gateNW', 'nk', [-65.5, -44], 'ni', [-67.5, -12], 'ns', [-67.5, 19], 'ng', [-64, 45], [-59, 52], 'airport'] },
       { name: 'Horikawa-dori', pave: 9, pts: ['hi', [-28.6, -12], 'hs', [-27.2, 19], 'hg'] },
-      { name: 'Karasuma-dori', rank: 1, pave: 9, pts: ['gateN', 'kk', [-9.4, -47], 'ki', [-8, -12], 'ks', [-7.6, 19], 'kg', [-8.2, 45], 'kj'] },
-      { name: 'Kawaramachi-dori', rank: 1, pave: 9, pts: ['gateQn', 'rk', W(-46), 'bW1', W(-18), W(-6), 'bW2', W(20), 'bW3', W(46), 'rj', 'gateS'] },
+      { name: 'Karasuma-dori', rank: 1, pave: 9, pts: ['gateN', 'kk', [-9.4, -47], 'ki', [-8, -12], 'ks', [-7.6, 19], 'kg', [-8, 42], 'termini'] },
+      { name: 'Kawaramachi-dori', rank: 1, pave: 9, pts: ['gateQn', 'rk', W(-46), 'bW1', W(-18), W(-6), 'bW2', W(20), 'bW3', W(42), 'rj', 'gateS'] },
       { name: 'Kawabata-dori', pave: 9, pts: ['gateQe', E(-62), E(-46), 'bE1', E(-18), E(-6), 'bE2', E(20), 'bE3', E(48), 'sj', 'gateQs'] },
       { name: 'Imadegawa Higashi', pave: 9, pts: ['bE1', 'higashi', 'shira', 'gateNE'] },
       { name: 'Higashioji-dori', rank: 1, pave: 9, pts: ['higashi', [53.5, -18], 'gN'] },
@@ -172,11 +172,13 @@ function kyotoPlan() {
       { name: 'Fushimi Road', pave: 9, pts: ['inari', [45, 71], 'gateSE'] },
       { name: 'Shirakawa-dori', pave: 9, pts: ['shira', [76.5, -21], [76, -8], 'keage'] },
       { name: 'Sanjo-dori', pave: 9, pts: ['gE', 'keage', 'gateE'] },
-      { name: 'Shiokoji-dori', pave: 9, pts: ['pagoda', [68.5, 42], 'termini', [60, 61], 'inari', 'sj'] },
+      { name: 'Shiokoji-dori', pave: 9, pts: ['pagoda', [68.5, 42], 'fushimi', [60, 61], 'inari', 'sj'] },
       { name: 'Senbon-dori', pave: 9, pts: ['ng', 'gateSW'] },
       { name: 'Imadegawa Bridge', pave: 0, bridge: true, pts: ['bW1', 'bE1'] }, { name: 'Shijo Bridge', pave: 0, bridge: true, pts: ['bW2', 'bE2'] }, { name: 'Gojo Bridge', pave: 0, bridge: true, pts: ['bW3', 'bE3'] },
       { name: 'Gion Circle', pave: 10, ring: 'piazza', c: P, pts: ['gE', 'gN', 'gW', 'gS'] }
     ],
+    /* the Shinkansen: in from Osaka past the airport, over Kujo-dori into the station, across the Kamo and above Shiokoji-dori out to the east */
+    viaduct: { stop: [-8, 65.5], foot: 3.1, way: [[-235, 22], [-160, 36], [-100, 50], [-76, 55.5], 'airport', [-39, 54.6], [-30, 58], [-22, 65.5], [-8, 65.5], [12, 65.5], [20, 64], 'sj', 'inari', 'fushimi', [78, 40], [92, 30], [140, 24], [235, 40]], look: { steel: '#b4b6b2', dark: '#8f938f', light: '#d9dad5', brick: '#c3c1b8', deep: '#a5a39a', stone: '#dedcd2', gravel: '#a59f95', wood: '#cfccc2', plain: '#d2d0c8' } },
     entrances: ['gateN', 'gateQn', 'gateQe', 'gateNE', 'gateE', 'gateSE', 'gateQs', 'gateS', 'gateSW', 'gateW', 'gateNW', 'termini', 'airport'],
     bus: ['gW', 'gS', 'gojo', 'bE3', 'bW3', 'kg', 'ks', 'bW2', 'bE2']
   };

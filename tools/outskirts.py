@@ -1527,7 +1527,7 @@ def build(city):
                 what[what == 2] = 0      # the country roads of the export go: the net below lays them anew from the gate on, and what was left of them lay in and over the new ones
                 if (abs(lo - 0.124) < 1e-3).sum() > 50: what[(lo > 0.06) & (hi > 0.118) & (hi < 0.142)] = 0      # their kerbs slope; not in the piece of land with the railway: its rails are as high
                 solid &= what == 1
-            if high: up = (hi > 0.3) & (near > -40) & (shapely.distance(shapely.multilinestrings([LineString(q) for q in high]), shapely.points(mid[:, 0], mid[:, 2])) < 4.4) & (hi > lo.min()) & (lo > -9); what[up] = 3; solid |= up      # the viaduct goes on out of town: 3 = build_models.gd does not cut it at the border
+            if high and (abs(lo - 5.9) + abs(hi - 5.9) < 1e-3).sum() > 200: up = (near > -40) & (shapely.distance(shapely.multilinestrings([LineString(q) for q in high]), shapely.points(mid[:, 0], mid[:, 2])) < 4.4) & (hi > lo.min()) & (lo > -9); what[up] = 3; solid |= up      # the viaduct goes on out of town: 3 = build_models.gd does not cut it at the border
             what.tofile(f[:-4] + '.what')
         for t in v[solid]:
             if max(dist(p[0], p[2]) for p in t) > -60: ink.polygon([px(p[0], p[2]) for p in t], fill=255)
@@ -1725,7 +1725,7 @@ def build(city):
     lanes = [([bend(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n + 1)], w) for a, b, w in cuts for n in [max(8, round(math.dist(a, b) / 4))]]
     net = None
     if not wild:                                # all of them together, see tools/street_net.py
-        main_ = np.array([p for n, q in enumerate(roads) if n not in own.values() for p in q]); L = LineString(river); w_ = r['half']; tracks = [Polygon([away(t)(a, b) for a, b in ((0, -9), (200, -9), (200, 9), (0, 9))]) for t in rail] + [LineString(q).buffer(3) for q in high]
+        main_ = np.array([p for n, q in enumerate(roads) if n not in own.values() for p in q]); L = LineString(river); w_ = r['half']; tracks = [Polygon([away(t)(a, b) for a, b in ((0, -9), (200, -9), (200, 9), (0, 9))]) for t in rail] + [LineString(q).buffer(4.2) for q in high]
         net = street_net.Net(avenue, dist, SEEN - 4, laid)
         for pts in lines_: net.road(pts)
         for way, k, pts in streets:
