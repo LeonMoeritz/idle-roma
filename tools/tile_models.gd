@@ -20,7 +20,7 @@ func _tile(city: String) -> void:
 	var buckets := {}   # "i,j,cast" -> {v, n, c, uv, uv2, idx, map}
 	var before := 0
 	for q in data.statics + [{"name": "around_ground", "cast": false}]:
-		var cell := AROUND if q.name == "around_ground" else CELL
+		var cell := AROUND if q.name == "around_ground" else CELL * 2 if q.has("project") else CELL
 		var up := "res://models/%s/up_%s.res" % [city, q.name]      # laid onto a mountain (tools/relief.sh)
 		var m: Mesh = load(up if ResourceLoader.exists(up) else "res://models/%s/%s.res" % [city, q.name])
 		if ResourceLoader.exists(up): DirAccess.remove_absolute(ProjectSettings.globalize_path(up))
@@ -31,7 +31,7 @@ func _tile(city: String) -> void:
 			before += idx.size() / 3
 			for t in range(0, idx.size(), 3):
 				var mid := (v[idx[t]] + v[idx[t + 1]] + v[idx[t + 2]]) / 3.0
-				var key := "%s%d,%d,%d" % ["g" if cell == AROUND else "", floori(mid.x / cell), floori(mid.z / cell), 1 if q.cast else 0]
+				var key := "%s%d,%d,%d" % ["g" if q.name == "around_ground" else "p_%s_" % q.project if q.has("project") else "", floori(mid.x / cell), floori(mid.z / cell), 1 if q.cast else 0]
 				if not buckets.has(key):
 					buckets[key] = {"v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedColorArray(), "uv": PackedVector2Array(), "uv2": PackedVector2Array(), "idx": PackedInt32Array(), "map": {}}
 				var b: Dictionary = buckets[key]

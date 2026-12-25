@@ -46,7 +46,7 @@ function buildTraffic(scene, people, world) {
   const at = (s, d) => { const { pts, cum } = s; d = Math.max(0, Math.min(s.len, d)); let lo = 0, hi = pts.length - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; cum[m] <= d ? lo = m : hi = m - 1; } const a = pts[lo], b = pts[lo + 1], t = (d - cum[lo]) / (cum[lo + 1] - cum[lo] || 1); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, b[0] - a[0], b[1] - a[1]]; };
   const lanes = {}, turns = {}, clash = {}, all = [];
   const lane = (a, b) => lanes[a + '>' + b] || (lanes[a + '>' + b] = (() => {
-    const l = Streets.link(a, b), off = l.e.ring || l.e.alley ? 0 : ROAD.off + l.e.wide, back = (n) => deg[n] < 3 ? 0 : l.e.ring ? 2.3 : Math.max(4.1 + Streets.wider(n, l.e), ((l.e.cross || [])[n === l.e.b ? 1 : 0] || 0) + 1.15), s = path(Streets.cut(l.pts, back(a), back(b)).map((p) => [p[0] + p[2] * off, p[1] + p[3] * off]), { a, b, ring: l.e.ring, outer: l.e.outer }); all.push(s); return s;
+    const l = Streets.link(a, b), off = l.e.ring || l.e.alley ? 0 : l.e.twin ? KINDS.grand.off : ROAD.off + l.e.wide, back = (n) => deg[n] < 3 ? 0 : l.e.ring ? 2.3 : Math.max(4.1 + Streets.wider(n, l.e), ((l.e.cross || [])[n === l.e.b ? 1 : 0] || 0) + 1.15), s = path(Streets.cut(l.pts, back(a), back(b)).map((p) => [p[0] + p[2] * off, p[1] + p[3] * off]), { a, b, ring: l.e.ring, outer: l.e.outer }); all.push(s); return s;
   })());
   const turn = (a, n, b) => turns[a + '>' + n + '>' + b] || (turns[a + '>' + n + '>' + b] = (() => {
     const A = lane(a, n), B = lane(n, b), p = at(A, A.len), q = at(B, 0), u = Math.hypot(p[2], p[3]) || 1, v = Math.hypot(q[2], q[3]) || 1, dx = q[0] - p[0], dz = q[1] - p[1], x = (p[2] * q[3] - p[3] * q[2]) / u / v; let h = Math.hypot(dx, dz) * 0.42, g = h; const pts = [];

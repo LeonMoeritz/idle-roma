@@ -4,14 +4,16 @@ class_name CameraRig extends Node
 
 const TILT := 0.74        # how steeply it looks down at the start ...
 const FLAT := Vector2(0.4, 0.62)       # ... how flat it can be laid from close by, and from far away, where the end of the world would come into the picture ...
+const EYE_LEVEL := 0.1     # right among the people it lies nearly level
 const STEEP := 1.36      # ... and how steep: nearly straight from above
 const FAR_OFF := preload("res://shaders/lowpoly.gdshader")
 const CLOSE := preload("res://shaders/near.gdshader")
 const VEIL := preload("res://shaders/veil.gdshader")
+const TREES := [preload("res://shaders/tree.gdshader"), preload("res://shaders/tree_near.gdshader"), preload("res://shaders/tree_veil.gdshader")]
 var steep := []          # [node, middle, half size] of all that reaches high
 var veils := {}          # node -> its double that fades, drawn over the city
 var looked := 0           # when that was last put together
-const NEAREST := 23.0    # closer than this the camera would cut into roofs
+const NEAREST := 18.0
 const RIM := 50.0        # so far past the border of the town the picture may reach: beyond it the haze and the ends of the models begin
 const BESIDE := 20.0     # so far past the middle of a station or an airport one can look, from any distance
 
@@ -130,7 +132,7 @@ func farthest() -> float: return 270.0 if Game.city == "shanghai" else 225.0 if 
 func limit() -> void:
 	var m: Dictionary = Game.data.map
 	aim.dist = clampf(aim.dist, NEAREST, farthest())
-	aim.tilt = clampf(wish, lerpf(FLAT.x, FLAT.y, smoothstep(35, 170, aim.dist)), STEEP)
+	aim.tilt = clampf(wish, flattest(), STEEP)
 	var west: float = m.x - m.a + 8
 	for id in Game.data.sites: west = minf(west, Game.site(id).get("view", {}).get("x", west + 14) - 14)   # a sight up in the mountains
 	var seen := _reach()
@@ -176,6 +178,7 @@ func _reach() -> Rect2:
 	if Game.data.get("valley", false): return all.expand(out * cos(aim.tilt) * aim.dist)
 	var half := fov() / 2
 	for t: float in [aim.tilt - half, aim.tilt + half]:       # upper and lower edge of the picture
+		t = maxf(t, 0.15)      # looking along the ground it would reach to the end of the world
 		var ray: float = sin(aim.tilt) * aim.dist / sin(t)
 		var wide := ray * sin(half) * size().x / size().y
 		var mid: Vector2 = out * (cos(aim.tilt) * aim.dist - ray * cos(t))
@@ -199,6 +202,9 @@ func ground(p: Vector2) -> Vector3:
 ## The spot under a comes to lie under b.
 func pan_from(a: Vector2, b: Vector2) -> void:
 	var w := ground(a) - ground(b)
+	if tilt < FLAT.x:      # near the horizon a finger's breadth is a hundred metres
+		var d: Vector2 = (a - b) * eye.size / eye.near * now.dist / size().y
+		w = eye.global_basis.x * d.x + Vector3(sin(now.az), 0, cos(now.az)) * d.y / sin(FLAT.x)
 	aim.x += w.x
 	aim.z += w.z
 	limit()
@@ -206,8 +212,13 @@ func pan_from(a: Vector2, b: Vector2) -> void:
 
 ## Lays the camera flatter or lets it look down more steeply. Never further than the picture allows
 func lean(by: float) -> void:
-	wish = clampf(aim.tilt + by, FLAT.x, STEEP)
+	wish = clampf(aim.tilt + by, flattest(), STEEP)
 	limit()
+
+func flattest() -> float: return lerpf(lerpf(EYE_LEVEL, FLAT.x, smoothstep(26, 60, aim.dist)), FLAT.y, smoothstep(35, 170, aim.dist))
+
+## 1 = it looks along the streets, 0 = down on the roofs
+func level() -> float: return smoothstep(FLAT.x, 0.2, tilt)
 
 ## While a finger is down the camera follows it at once instead of gliding after it.
 func snap() -> void:
@@ -231,8 +242,9 @@ func _blocked(t: float) -> bool:
 ## What stands so close to the camera that it would be cut open dissolves softly instead (g_near in lowpoly.gdshaderinc). Only the
 ## materials of what reaches up there wear the shader that can leave it out: it is a little slower. What fades is drawn as a veil.
 func _dissolve() -> void:
-	var gone := eye.near * 1.2
-	var starts := eye.near * 2.4
+	# seen level, half the way to what it looks at is cleared of houses
+	var gone := lerpf(eye.near * 1.2, now.dist * 0.42, level())
+	var starts := lerpf(eye.near * 2.4, now.dist * 0.62, level())
 	var off: bool = main.globe.on or not Sunlight.used
 	RenderingServer.global_shader_parameter_set("g_near", Vector3.ZERO if off else Vector3(gone, starts, now.dist * 0.8))
 	if Time.get_ticks_msec() > looked:
@@ -240,9 +252,9 @@ func _dissolve() -> void:
 		steep.clear()
 		var all: Array = main.plate.town + main.decor.high()
 		for n: GeometryInstance3D in all:
-			if not is_instance_valid(n) or n.material_override == main.land or not n.material_override is ShaderMaterial or not n.material_override.shader in [FAR_OFF, CLOSE]: continue
+			if not is_instance_valid(n) or n.material_override == main.land or not n.material_override is ShaderMaterial or not n.material_override.shader in [FAR_OFF, CLOSE, TREES[0], TREES[1]]: continue
 			var b := n.global_transform * n.get_aabb()
-			if b.end.y > 7: steep.append([n, b.get_center(), b.size / 2])
+			if b.end.y > 2.5: steep.append([n, b.get_center(), b.size / 2])
 	var ahead := -eye.global_basis.z
 	var flat := ahead.abs()
 	var from := eye.global_position
@@ -260,7 +272,7 @@ func _dissolve() -> void:
 			veils[n].visible = near
 			if near and n is MeshInstance3D: veils[n].mesh = n.mesh
 	for m: ShaderMaterial in want:
-		var s: Shader = CLOSE if want[m] else FAR_OFF
+		var s: Shader = (TREES[1] if want[m] else TREES[0]) if m.shader in TREES else CLOSE if want[m] else FAR_OFF
 		if m.shader != s: m.shader = s
 
 ## The box of a whole square of the town, as high as its highest tower, reaches up to the camera far more often than the town does: what counts is
@@ -284,7 +296,7 @@ func _tops(n: GeometryInstance3D) -> PackedVector3Array:
 		var high := {}
 		for s in n.mesh.get_surface_count():
 			for v: Vector3 in n.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
-				if v.y < 5.0: continue
+				if v.y < 2.0: continue
 				var k := Vector2i(floori(v.x / SPOT), floori(v.z / SPOT))
 				if v.y > high.get(k, 0.0): high[k] = v.y
 		for k: Vector2i in high: kept.append(n.global_transform * Vector3((k.x + 0.5) * SPOT, high[k], (k.y + 0.5) * SPOT))
@@ -296,7 +308,7 @@ func _veil(n: GeometryInstance3D) -> GeometryInstance3D:
 	if n is MultiMeshInstance3D: v.multimesh = n.multimesh
 	var m: Array[ShaderMaterial] = [ShaderMaterial.new(), ShaderMaterial.new()]
 	for i in 2:
-		m[i].shader = VEIL
+		m[i].shader = TREES[2] if n.material_override.shader in TREES else VEIL
 		m[i].render_priority = i - 2
 		m[i].set_shader_parameter("veil", float(i))
 		m[i].set_shader_parameter("flood", n.material_override.get_shader_parameter("flood"))
@@ -324,6 +336,13 @@ func place(dt: float) -> void:
 	var free := want
 	if Game.data.has("relief") and not main.globe.on:   # look down more steeply where the camera would sink into the mountains
 		while want < 1.36 and _blocked(want): want += 0.04
+	if not main.globe.on:      # nor does it go under the ground of a hill
+		while want < 1.36:
+			var far: float = cos(want) * now.dist
+			var x: float = now.x + sin(now.az) * far
+			var z: float = now.z + cos(now.az) * far
+			if base + sin(want) * now.dist > Relief.rise(x, z) + Ground.at(x, z) + 1.4: break
+			want += 0.04
 	var more := want - free
 	over = more if absf(more - over) < 0.0002 else over + (more - over) * (1 - exp(-dt * (9 if more > over else 3)))
 	tilt = free + over

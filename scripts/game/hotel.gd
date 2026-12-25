@@ -14,6 +14,7 @@ static func level() -> int: return clampi(int(Game.s.get("hotel", 0)), 0, MAX) i
 static func beds(l := level()) -> int: return BEDS[l]
 static func cost() -> float: return Game.prices.hotel[mini(level(), MAX - 1)]
 static func can_improve() -> bool: return exists() and level() < MAX and Game.coins >= cost()
+static func steps() -> int: return Economy.steps(Game.prices.hotel.slice(level(), MAX), Game.coins) if exists() else 0      # so many stars there is money for
 
 static func improve() -> bool:
 	if not exists() or level() >= MAX or not Economy.spend(cost()): return false

@@ -28,6 +28,7 @@ class Stage:
 	var t := 0.0
 	var case: MeshInstance3D           # the open guitar case in front of them
 	var tip: People.Person             # who is at the hat right now
+	var ends := false                  # the last song has been played
 
 class Stall:
 	var cart: Life.Cart
@@ -164,10 +165,9 @@ func update(t: float, dt: float) -> void:
 ## One song after the other. In between the audience claps.
 func _play(s: Stage, dt: float) -> void:
 	if not during(MUSIC) or Weather.wet():
-		if s.who: s.who.state = "gone"
-		s.who = null
-		s.plays = false
+		_finish(s)
 		return
+	s.ends = false
 	if not s.who:
 		s.who = _hire("plays", s.at, s.ry)
 		if not s.who: return
@@ -179,6 +179,22 @@ func _play(s: Stage, dt: float) -> void:
 	s.t = SONG * (0.8 + randf() * 0.5) if s.plays else APPLAUSE + 1.5 + randf() * 2
 	pose(s.who, PLAYS if s.plays else 1.0)
 	for q in audience(s): if q.looks.r == LISTENS or q.looks.r == CLAPS: pose(q, LISTENS if s.plays else CLAPS)
+
+## The last song is over: applause, the audience goes its way, and only then the musician packs up.
+func _finish(s: Stage) -> void:
+	s.plays = false
+	if not s.who: return
+	var crowd := audience(s)
+	if not s.ends:
+		s.ends = true
+		pose(s.who, 1.0)
+		for q: People.Person in crowd:
+			pose(q, CLAPS)
+			q.t = 0.8 + randf() * 2.2
+			q.rest.acts = []
+	if not crowd.is_empty() or s.tip: return
+	s.who.state = "gone"
+	s.who = null
 
 func audience(s: Stage) -> Array:
 	var n := stages.find(s)

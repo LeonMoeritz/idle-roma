@@ -1497,6 +1497,26 @@
           "name": "Busverkehr",
           "text": "Busse bringen Gäste zu Haltestellen an jeder Sehenswürdigkeit."
         },
+        "market": {
+          "name": "Straßenmarkt",
+          "text": "Stände in jeder Gasse. Irgendwer feilscht immer."
+        },
+        "greens": {
+          "name": "Grüne Straßen",
+          "text": "Hecken, Blumen und junge Bäume zwischen den Spuren."
+        },
+        "lanterns": {
+          "name": "Lampion-Gassen",
+          "text": "Rote Lampions von Wand zu Wand."
+        },
+        "bustle": {
+          "name": "Straßenleben",
+          "text": "Roller, Automaten, Kisten und Blumentöpfe an jeder Ecke."
+        },
+        "neon": {
+          "name": "Neonhimmel",
+          "text": "Große Namen über den Gassen und Lichtstrahlen von den Türmen."
+        },
         "metro": {
           "name": "Magnetbahn-Ring",
           "text": "Sie schwebt über der Schiene und über jedem Stau."

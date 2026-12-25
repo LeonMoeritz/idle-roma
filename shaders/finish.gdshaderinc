@@ -25,6 +25,12 @@ vec4 heights_at(vec2 p) {
 	float high = h.y * 64.0, tree = (1.0 - h.z) * 16.0 + 0.04, from = (floor(tree) - 1.0) * 0.5;
 	return vec4(h.x * h.x * 32.0, high, tree < 1.0 ? 0.0 : from + 7.5 * max(0.0, floor((high - from) / 7.5)), max(0.0, fract(tree) - 0.14) * 1.3);
 }
+// The pictures of the town from above end where it ends; what is read beyond that is their last row, pulled out into long stripes. 1 = in the picture, 0 = outside
+float pictured(vec2 p, vec4 box) {
+	vec2 u = (p - box.xy) * box.zw;
+	u = smoothstep(vec2(0.0), vec2(0.04), min(u, 1.0 - u));
+	return u.x * u.y;
+}
 vec3 top_at(vec2 p) { return textureLod(g_tops, (p - g_hollow_box.xy) * g_hollow_box.zw, 0.0).rgb; }
 // Follows a ray over the picture of heights, from metre t on, and adds up what it runs into. rgb = the colours, a = how much of the ray they take.
 // Each step looks at one spot, but asks how much of the way up to the next one lies within what stands there: so nothing flat is missed.
@@ -106,7 +112,8 @@ vec3 mirrored(vec3 seen, vec3 wn, float much, vec3 eye, float clear) {
 #ifdef WATER
 	from.y = level + fall(at.z);
 	from.xz += wn.xz * 0.6;
-	if (g_hollow_box.z > 0.0) {
+	float seen_ = g_hollow_box.z > 0.0 ? pictured(at.xz, g_hollow_box) : 0.0;
+	if (seen_ > 0.0) {
 		float bank;
 		hit = quay(from, way, bank);
 		if (hit.a < 0.97) {
@@ -116,6 +123,7 @@ vec3 mirrored(vec3 seen, vec3 wn, float much, vec3 eye, float clear) {
 			hit = vec4(mix(more.rgb * more.a, hit.rgb, hit.a), 1.0 - (1.0 - hit.a) * (1.0 - more.a));
 			hit.rgb /= max(hit.a, 0.001);
 		}
+		hit.a *= seen_;
 	}
 	much_ *= mix(1.0, 1.0 + 0.3 * flat_, hit.a);
 #else
@@ -128,12 +136,13 @@ vec3 mirrored(vec3 seen, vec3 wn, float much, vec3 eye, float clear) {
 	float wave = 0.0;
 	if (g_night > 0.0) {
 		vec2 u = (at.xz + way.xz * 5.0 - g_box.xy) * g_box.zw;
-		light += sqrt(textureLod(g_lamps, u, 0.0).rgb) * 0.55 * g_night;
+		float lit = pictured(at.xz, g_box);
+		light += sqrt(textureLod(g_lamps, u, 0.0).rgb) * 0.55 * g_night * lit;
 #ifdef WATER
 		// The lights of the town stand in the water as long streaks: what shines within thirty metres behind the bank
 		vec2 far = way.xz * (1.0 + 0.3 * sway.x) * g_box.zw;      // the ripples run the lamps into each other
 		streaks = textureLod(g_lamps, u + far * 5.0, 0.0).rgb * 0.8 + textureLod(g_lamps, u + far * 12.0, 1.0).rgb * 0.7 + textureLod(g_lamps, u + far * 20.0, 1.0).rgb * 0.55;
-		streaks = sqrt(max(streaks * 1.6 - dot(streaks, vec3(0.2)), vec3(0.0))) * g_night; wave = sway.y;      // colours first: white light would only make the water grey
+		streaks = sqrt(max(streaks * 1.6 - dot(streaks, vec3(0.2)), vec3(0.0))) * g_night * lit; wave = sway.y;      // colours first: white light would only make the water grey
 #endif
 	}
 	vec3 sky = mix(g_air_color, vec3(0.55, 0.74, 0.92) * light, 0.5);
@@ -186,13 +195,15 @@ vec3 finish(vec3 c, vec3 wn, vec2 uv, vec3 eye, vec3 ahead) {
 	if (g_border == 0.0) return min(c, vec3(1.0));            // the globe
 	vec3 look = at - eye;
 #ifndef WATER
-	if (g_wet * g_grade.w > 0.02) {                 // streets in the rain
+	// (seen flat from far away a wet plain would be nothing but glare)
+	float wet_ = g_wet * g_grade.w > 0.02 ? g_wet * g_grade.w * pictured(at.xz, g_hollow_box) * smoothstep(210.0, 120.0, length(look)) : 0.0;
+	if (wet_ > 0.0) {                 // streets in the rain
 		float over = at.y - ground_at(at.xz).r - rise(at.xz);
 		if (over < 0.3 && over > -0.3 && (wn.y > 0.9 || wn == vec3(0.0))) {
 			// puddles: water gathers in the hollows of the pavement. They grow from the middle, dry at the edge, and drops draw rings that bend what they mirror
 			vec2 p = at.xz;
 			float pool = dot(waves(vec3(p.x * 0.7 + p.y * 0.31, p.y * 0.83 - p.x * 0.4, (p.x - p.y) * 0.23)), vec3(0.34)), fine = dot(waves(vec3(p.x * 2.3 - p.y * 1.1, p.y * 2.9 + p.x * 1.3, p.x * 4.3 + p.y * 3.7)), vec3(0.3, 0.3, 0.12));
-			float deep = pool + 0.24 * fine - mix(0.95, 0.56, g_wet), film = smoothstep(0.0, 0.14, deep), near_ = smoothstep(85.0, 35.0, length(look));      // from afar single drops would only be specks
+			float deep = pool + 0.24 * fine - mix(0.95, 0.56, g_wet), film = smoothstep(0.0, 0.14, deep) * smoothstep(0.0, 0.3, wet_), near_ = smoothstep(85.0, 35.0, length(look));      // from afar single drops would only be specks
 			vec3 up = vec3(0.0, 1.0, 0.0);
 			if (film > 0.0) {
 				float ring = 0.0;
@@ -205,8 +216,8 @@ vec3 finish(vec3 c, vec3 wn, vec2 uv, vec3 eye, vec3 ahead) {
 					}
 				}
 				c = c * mix(0.84, 0.6, film) + 0.05 * max(0.0, ring);      // dark ground under it
-			} else c *= 1.0 - 0.16 * smoothstep(-0.2, 0.0, deep);      // soaked around it
-			c = mirrored(c, up, g_wet * g_grade.w * (0.45 + 0.35 * smoothstep(-0.5, 0.0, deep) + 0.25 * film), eye, film * 0.45);
+			} else c *= 1.0 - 0.16 * smoothstep(-0.2, 0.0, deep) * smoothstep(0.0, 0.3, wet_);      // soaked around it
+			c = mirrored(c, up, wet_ * (0.45 + 0.35 * smoothstep(-0.5, 0.0, deep) + 0.25 * film), eye, film * 0.45);
 		}
 	}
 #endif

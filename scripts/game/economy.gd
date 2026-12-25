@@ -139,6 +139,20 @@ static func can_buy(id: String) -> int:
 	var n := maxi(0, floori(log(Game.s.coins * (g - 1) / c + 1) / log(g) + 1e-9))
 	return n - 1 if n and cost(id, n) > Game.s.coins else n      # (rounded up to a whole euro it may just be too much)
 
+## Is there money enough to take the sight to its next star?
+static func star_ready(id: String) -> bool:
+	var next := next_star(lv(id))
+	return lv(id) > 0 and next > 0 and can_buy(id) >= next - lv(id)
+
+## How many of these prices, one after the other from the first, can be paid out of this purse?
+static func steps(list: Array, purse: float) -> int:
+	var n := 0
+	for c in list:
+		purse -= c
+		if purse < 0: break
+		n += 1
+	return n
+
 static func amount(id: String, mode: String) -> int:
 	return maxi(1, can_buy(id)) if mode == "max" else int(mode)
 
@@ -269,6 +283,9 @@ static func can_improve_transit(id: String) -> bool: return transit_level(id) < 
 static func transit_cost(id: String) -> float:
 	var list: Array = Game.prices.transit[transit_info(id).kind]
 	return list[clampi(transit_stars(id), 0, list.size() - 1)]
+
+## So many stars there is money for.
+static func transit_steps(id: String) -> int: return steps(Game.prices.transit[transit_info(id).kind].slice(transit_stars(id)), Game.coins)
 
 static func build_transit(id: String) -> bool:
 	if transit_level(id) >= transit_max(id) or not spend(transit_cost(id)): return false

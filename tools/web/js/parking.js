@@ -8,11 +8,12 @@ const PARK = { w: 16, d: 8.8, ramp: -4.3, half: 2.6, top: 3.9, foot: -2.7, deep:
 function placeParking(free, markBox, veils, zebras) {
   const own = CITY.theme.garage, style = own || CITY.theme.carPark; for (const n in PARK) delete PARK[n]; Object.assign(PARK, PARK_BELOW, own ? own.size : style ? style.size : null);
   const mid = own ? own.at : PIAZZA ? [PIAZZA.x, PIAZZA.z] : [MAP.x, MAP.z], list = [];
-  for (const e of Streets.edges) { if (e.stub || e.alley || e.main || underMetro(e)) continue;
+  for (const e of Streets.edges) { if (e.stub || e.alley || e.main) continue; const feet = underMetro(e) && window.metro ? window.metro.feet : [];
     if (e.outer || e.ring || e.bridge || (e.a + e.b).includes('gate')) continue; const n = e.pts.length - 1;
     for (let i = 3; i < n - 2; i++) for (const s of [1, -1]) {
       const p = e.pts[i], o = s * (4 + PARK.d / 2), x = p[0] + p[2] * o, z = p[1] + p[3] * o, ry = Math.atan2(-p[2] * s, -p[3] * s), front = Math.sin(ry) + Math.cos(ry); if (front < 0.1 || !free(x, z, PARK.w + 0.2, PARK.d, ry) || (!own && veils(x, z, 4))) continue;
       const at = (a, b) => [x + Math.cos(ry) * a + Math.sin(ry) * b, z - Math.sin(ry) * a + Math.cos(ry) * b], g = at(PARK.ramp, PARK.d / 2 + 3); if (zebras.some((q) => Math.hypot(q[0] - g[0], q[1] - g[1]) < 6.1)) continue;
+      if (feet.some((q) => { const u = q[0] - x, v = q[1] - z, a = Math.cos(ry) * u - Math.sin(ry) * v, b = Math.sin(ry) * u + Math.cos(ry) * v; return b < PARK.d / 2 + 6 && b > -PARK.d / 2 - 1 && (Math.abs(a - PARK.ramp) < PARK.half + 0.8 || Math.abs(a - PARK.door) < 1.6 || Math.abs(a) < PARK.w / 2 && b < PARK.d / 2 + 0.5); })) continue;      // no foot of the line over the street in the drive or before the door
       const near = Streets.nearest(...g), bend = Math.abs(p[2] * e.pts[i + 3][3] - p[3] * e.pts[i + 3][2]) + Math.abs(p[2] * e.pts[i - 3][3] - p[3] * e.pts[i - 3][2]); if (bend > 0.35 || near.d > 1.6) continue;
       const d = e.len * i / n + PARK.ramp * (s > 0 ? -1 : 1); if (d < streetEnd(e, 0) + 6 || d > e.len - streetEnd(e, 1) - 6) continue;
       list.push({ x, z, ry, e, i, s, at, score: Math.hypot(x - mid[0], z - mid[1]) + bend * 25 - front * 4 });
