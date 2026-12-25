@@ -1,14 +1,23 @@
 extends UiPanel
-## City projects, transport, policies and decorations.
+## The sights, city projects, transport, policies and decorations.
+
+const Sights := preload("res://scripts/ui/panels/sights_panel.gd")
+var sights: Sights           # the page with the sights, while it is open
 
 func title() -> String: return Game.t("Build")
 
 func build() -> Control:
-	var tabs := choice([["projects", Game.t("Projects")], ["transit", Game.t("Transport")], ["policies", Game.t("Policies")], ["decor", Game.t("Decor")]], ui.tab, func(v):
+	var tabs := choice([["sights", Game.t("dock_list") if Game.lang == "de" else Game.t("Sights")], ["projects", Game.t("Projects")], ["transit", Game.t("Transport")], ["policies", Game.t("Policies")], ["decor", Game.t("Decor")]], ui.tab, func(v):
 		ui.tab = v
 		ui.sound("tap")
 		ui.render())
 	var rows := column(8, [tabs])
+	if ui.tab == "sights":
+		sights = Sights.new()
+		sights.ui = ui
+		sights.main = main
+		rows.add_child(sights.build())
+		return rows
 	if ui.tab == "projects":
 		for t in Economy.transit_list():
 			if t.kind == "falls": rows.add_child(_hub_card(t))
@@ -29,7 +38,6 @@ func build() -> Control:
 			if t.kind == "parking": rows.add_child(_bus_card())
 		return rows
 	if ui.tab == "decor":
-		rows.add_child(_attractive())
 		for q in Gems.DECOR: rows.add_child(_decor_card(q))
 		return rows
 	w.hearts = label("", 24, INK, HEAD)
@@ -98,41 +106,11 @@ func _policy_card(id: String) -> Control:
 	if on: card.add_theme_stylebox_override("panel", style(Color("#ffe08a"), 14, 11, 8))
 	return card
 
-## How attractive the city is, and what that brings.
-func _attractive() -> Control:
-	var n := SpecialGuests.attractiveness()
-	var bar := ProgressBar.new()
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, 12)
-	bar.max_value = 100
-	bar.value = n
-	bar.add_theme_stylebox_override("background", style(Color("#ecd5aa"), 6))
-	bar.add_theme_stylebox_override("fill", style(GOLD, 6))
-	w.guests = paragraph("", 14, INK)
-	w.find = press(label(Game.t("Find"), 15, BROWN, HEAD), 36, GOLD, GOLD2, _find_guest, 12, 12)
-	w.find.custom_minimum_size.x = 84
-	return panel(Color("#fde9b0"), 14, 12, 9, [column(6, [row(8, [icon("crown", 34), wide(label(Game.t("Attractiveness"), 18, INK, HEAD)), label("%d / 100" % n, 20, INK, HEAD)]), bar,
-		paragraph(Game.t("%s of the arrivals are special guests. They pay %d times as much.") % [_share(n), int(SpecialGuests.SPENDS)]),
-		row(8, [w.guests, w.find])])])
-
-## The share of special guests at so many points.
-func _share(points: int) -> String: return ("%.1f%%" % (SpecialGuests.chance(points) * 100)).replace(".", "," if Game.lang == "de" else ".")
-
-var found := 0
-## The camera goes to one after the other.
-func _find_guest() -> void:
-	var list := SpecialGuests.in_town().filter(func(t): return t.body and not t.body.hidden)
-	if list.is_empty(): return
-	ui.sound("tap")
-	found += 1
-	var at: Vector3 = list[found % list.size()].body.pos
-	main.camera.look(at.x, at.z, 34.0)
-
 func _decor_card(q: Dictionary) -> Control:
 	var n := SpecialGuests.attractiveness()
 	var more := n + int(q.points)
 	var up := Gems.is_up(q.id)
-	var text := column(4, [paragraph(Gems.text(q)), facts([fact("crown", "Attractiveness", "+%d" % int(q.points))] if up else [fact("crown", "Attractiveness", str(n), str(more)), fact("bag", "Special guests", _share(n), _share(more))])])
+	var text := column(4, [paragraph(Gems.text(q)), facts([fact("crown", "Attractiveness", "+%d" % int(q.points))] if up else [fact("crown", "Attractiveness", str(n), str(more)), fact("bag", "Special guests", SpecialGuests.share(n), SpecialGuests.share(more))])])
 	if not Gems.has(q.id): return item(q.icon, Game.t(q.name), text, price_button(str(int(q.cost)), q.cost, func():
 		if Gems.buy(q.id):
 			ui.sound("up")
@@ -143,10 +121,9 @@ func _decor_card(q: Dictionary) -> Control:
 			ui.render())]), label(Game.t("Bought"), 16, Color("#35a05a"), HEAD))
 
 func refresh() -> void:
-	if w.has("guests"):
-		var here := SpecialGuests.in_town()
-		w.guests.text = Game.t("In town now: %d") % here.size()
-		w.find.disabled = not here.any(func(t): return t.body and not t.body.hidden)
+	if sights:
+		sights.refresh()
+		return
 	for p in Game.data.city.projects:      # what they earn changes all the time
 		if not w.has("ps_" + p.id): continue
 		var now := Economy.income_now()

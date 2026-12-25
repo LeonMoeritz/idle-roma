@@ -1,5 +1,5 @@
 class_name UiPanel extends UiKit
-## One panel of the game (Sights, Build, Goals ...). ui.gd draws the frame with title and scroll bar around it.
+## One panel of the game (Build, Staff, Goals ...). ui.gd draws the frame with title and scroll bar around it.
 ## A new panel: a file in scripts/ui/panels with title(), build() and, if its numbers change, refresh(); then one line in PANELS in ui.gd.
 ## A panel is built anew whenever something big changes, so it keeps nothing but its widgets. What has to last is in ui.gd.
 

@@ -16,7 +16,7 @@ class Waterside:
     def __init__(self, g, T, S, inside, fit=False):
         """g = the ground (tools/town_ground.py), T = town.json, S = colours: stone, cap, moss. inside(x, z) = is it in town?
         fit = the parapets of the bridges end at the wall of the quay, not all at the same length: their last pillars stood in the pavement of the corners. What a city
-        puts on those pillars itself has to follow (`bridge()` in tools/web/js/rome.js)"""
+        puts on those pillars itself has to follow (`bridgeEnd()` in tools/web/js/streets.js)"""
         self.fit = fit; self.g, self.r, self.S, self.inside = g, T['river'], {k: rgb(v) for k, v in S.items()}, inside; self.level = T['river']['y']; self.over = []; self.deck, self.piece = DECK, 4      # quarters of a metre that make one piece of wall
         for e in T['edges']:
             if not e['bridge']: continue

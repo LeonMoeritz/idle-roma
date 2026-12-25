@@ -5,7 +5,7 @@ class_name Tutorial extends Control
 ## kind: "info" waits for the button on the card, "look" for a move of the map, "sight" for a tap on the first sight
 ## (at a fountain also for the coins to be collected),
 ## "upgrade" for an upgrade, "dock" for a tap on a button of the bottom bar.
-## at: what is lit up. panel: what has to be open. part: which of the dots it belongs to.
+## at: what is lit up. panel: what has to be open, tab: at which page. part: which of the dots it belongs to.
 const STEPS := [
 	{"kind": "info", "part": 0, "go": "Let's go"},
 	{"kind": "look", "part": 1},
@@ -13,10 +13,9 @@ const STEPS := [
 	{"kind": "upgrade", "part": 3, "at": "buy", "panel": "land"},
 	{"kind": "info", "part": 3, "at": "stars", "panel": "land"},
 	{"kind": "info", "part": 4, "at": "top"},
-	{"kind": "dock", "part": 5, "at": "list"},
-	{"kind": "info", "part": 5, "at": "sheet", "panel": "list"},
-	{"kind": "dock", "part": 6, "at": "projects"},
-	{"kind": "info", "part": 6, "at": "sheet", "panel": "projects"},
+	{"kind": "dock", "part": 5, "at": "projects"},
+	{"kind": "info", "part": 5, "at": "sheet", "panel": "projects", "tab": "sights"},
+	{"kind": "info", "part": 6, "at": "sheet", "panel": "projects", "tab": "projects"},
 	{"kind": "dock", "part": 7, "at": "goals"},
 	{"kind": "info", "part": 7, "at": "sheet", "panel": "goals"},
 	{"kind": "info", "part": 8, "go": "Start playing"}]
@@ -84,9 +83,12 @@ func go(to: int) -> void:
 	if s.has("panel"):
 		if s.panel == "land":
 			if ui.land != id: ui.open(id)
-		elif ui.mode != s.panel: ui.show_panel(s.panel)
+		elif ui.mode != s.panel or ui.tab != s.get("tab", ui.tab):
+			ui.tab = s.get("tab", ui.tab)
+			ui.show_panel(s.panel)
 	elif ui.sheet: ui.close()
 	match s.kind:
+		"dock": if s.at == "projects": ui.tab = "sights"
 		"look":
 			was = main.camera.aim.duplicate()
 			looked = 0.0
@@ -127,10 +129,9 @@ func words() -> Array:
 		7:
 			for k in Game.sites: if not Economy.lv(k): return [Game.t("More sights"), Game.t("Next: %s, for %s bank notes. New sights earn far more.") % [Texts.site_name(k), Texts.fmt(Game.site(k).unlock)]]
 			return [Game.t("More sights"), Game.t("Every sight here is open. Tap one to go there.")]
-		8: return [Game.t("Build up the city"), Game.t("Tap here to build.")]
-		9: return [Game.t("Build up the city"), Game.t("Projects raise all income. Transport brings more tourists.")]
-		10: return [Game.t("Goals and gems"), Game.t("Tap here to see what to do next.")]
-		11: return [Game.t("Goals and gems"), Game.t("Goals earn gems. Spend them on a Festa for double income.")]
+		8: return [Game.t("Build up the city"), Game.t("Projects raise all income. Transport brings more tourists.")]
+		9: return [Game.t("Goals and gems"), Game.t("Tap here to see what to do next.")]
+		10: return [Game.t("Goals and gems"), Game.t("Goals earn gems. Spend them on a Festa for double income.")]
 	return [Game.t("The city is yours"), Game.t("Sights earn while you are away. Stars open new cities. Have fun!")]
 
 func _make_card() -> void:
