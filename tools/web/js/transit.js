@@ -42,7 +42,7 @@ TR_LOOK.rome = { ...TR_ROME, ground: { pave: '#d8bd92', gravel: '#b3a294', earth
 const trLook = () => TR_LOOK[CITY.id] || TR_ROME;
 /* Flat, empty ground for railways and airports, as points: hills, fields and woods stay away from them */
 function transitKeep() {
-  const out = []; for (const t of TRANSIT[CITY.id] || []) { const box = t.kind === 'train' && !t.line ? [-9, 9, -300, 4] : t.kind === 'plane' ? [-60, 32, -4, 44] : null; if (box) for (let a = box[0]; a <= box[1]; a += 5) for (let b = box[2]; b <= box[3]; b += 5) out.push(toWorld(t, a, b)); } return out;
+  const out = []; for (const t of TRANSIT[CITY.id] || []) { const box = t.kind === 'train' && !t.line && !t.rail ? [-9, 9, -300, 4] : t.kind === 'plane' ? [-60, 32, -4, 44] : null; if (box) for (let a = box[0]; a <= box[1]; a += 5) for (let b = box[2]; b <= box[3]; b += 5) out.push(toWorld(t, a, b)); } return out;
 }
 
 /* Rounded/chamfered rectangle outline in XZ for forecourts, aprons, and clearings. */
@@ -257,15 +257,6 @@ function apronPush(k, col) {   // pushes planes back: flat enough to get under a
   k.lit(0.5, () => k.cyl(-0.3, 0.4, 0.8, 0.05, 0.06, 0.09, 6, '#ffa52e')); k.lit(-2.2, () => { for (const x of [-0.33, 0.33]) k.box(x, 0.32, 1.05, 0.15, 0.07, 0.03, '#fff2c4'); }); apronWheels(k, 0.44, [0.72, -0.82], 0.15);
 }
 function apronTrain(k, col, carts) { apronTug(k, col); for (let i = 0; i < carts; i++) k.at(0, 0, -1.75 - i * 1.42, 0, () => apronCart(k, i % 2 ? col : C.white, 4 + (i * 3 + carts) % 5)); }
-function buildTrain(k) {   // three cars, the front at z = 0 pointing to +z
-  const L = trLook(), [body, band] = L.train;
-  for (let c = 0; c < 3; c++) k.at(0, 0, -c * 5.1 - 2.4, c === 2 ? Math.PI : 0, () => {
-    k.box(0, 0.45, 0, 1.9, 1.75, 4.8, body); k.box(0, 0.4, 0, 1.96, 0.5, 4.86, band); k.box(0, 2.2, 0, 1.6, 0.16, 4.5, '#aab4bf'); k.box(0, 0.2, 0, 1.5, 0.3, 4, TR.dark); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) k.lit(-1.5, () => k.box(s * 0.95, 1.25, -1.65 + i * 1.1, 0.08, 0.6, 0.75, '#7fb8cc'));
-    if (c === 1) { k.beam([0, 2.3, 0.5], [0, 3.4, 0], 0.07, TR.dark); k.box(0, 3.4, 0, 1.3, 0.07, 0.12, TR.dark); return; }
-    if (L.sleek) { /* the long nose of a bullet train */ k.ao = false; const P = [[2.4, 0.95, 2.2], [3.3, 0.85, 1.75], [4.1, 0.6, 1.05]]; for (let i = 0; i < 2; i++) { const [z, w, y] = P[i], [q, v, h] = P[i + 1]; for (const e of [-1, 1]) { const a = [e * w, 0.4, z], b = [e * v, 0.4, q], c = [e * v, h, q], d = [e * w, y, z]; e > 0 ? k.raw([...a, ...c, ...b, ...a, ...d, ...c], i ? band : body) : k.raw([...a, ...b, ...c, ...a, ...c, ...d], i ? band : body); } k.quad([-w * 0.96, y, z], [w * 0.96, y, z], [v * 0.96, h, q], [-v * 0.96, h, q], i ? body : TR.dark); k.quad([-w, y - 0.02, z], [w, y - 0.02, z], [v, h - 0.02, q], [-v, h - 0.02, q], body); } k.box(0, 0.4, 4.05, 1.2, 0.62, 0.1, band); k.ao = true; k.lit(-2, () => { for (const x of [-0.4, 0.4]) k.box(x, 0.7, 4.12, 0.22, 0.16, 0.06, '#fff2c4'); }); return; }
-    k.box(0, 0.45, 2.5, 1.7, 1.1, 0.5, band, { taper: 0.8 }); k.box(0, 1.35, 2.42, 1.5, 0.7, 0.16, TR.dark); k.lit(-2, () => { for (const x of [-0.55, 0.55]) k.box(x, 0.75, 2.75, 0.24, 0.18, 0.06, '#fff2c4'); });
-  });
-}
 /* The number at the end of a runway, 2.6 m high, made of bars; to = which way (along x) the plane goes that reads it. */
 function runwayNumber(k, text, x, to) {
   const on = { 0: 'abcdef', 2: 'abged', 7: 'abc', 9: 'abcdfg' }, bars = { a: [1.15, 0, 1], d: [-1.15, 0, 1], g: [0, 0, 1], b: [0.575, 0.5, 0], c: [-0.575, 0.5, 0], e: [-0.575, -0.5, 0], f: [0.575, -0.5, 0] };
@@ -354,14 +345,15 @@ const TRANSIT = { rome: [
   { id: 'airport', name: 'Fiumicino Airport', kind: 'plane', x: -84, z: 90, ry: 0, box: [-3, 0, 48, 14], tall: [3, 9, 10, 11, 12, 13, 14], node: 'airport', glow: '#dfeaff', costs: [2.5e5, 5e6, 2e8, 8e9, 3e11, 1e13],
     text: 'Planes bring guests from all over the world.', build: buildAirport }
 ] };
-/* The other cities have a terminus at the eastern edge of town and an airport in the south west. The front of the station is 13.7 metres from the middle of its street, that of the airport 10.6. */
-const hubPair = (x, z, ax, az, ry, station, airport) => [
-  { id: 'termini', name: station[0], kind: 'train', x: x + 13.7, z, ry: -Math.PI / 2, box: [0, -0.4, 27, 21], tall: [3, 7, 7.6, 8.2, 8.8, 9.6, 10.6], node: 'termini', glow: '#ffd9a0', costs: [5e3, 6e4, 1.5e6, 6e7, 3e9, 1.5e11], text: station[1], build: buildTermini },
+/* The airport of every city lies in the south; the station stands where the lines of its own town come in, `side` = the way it looks (0 south, 90 east, -90 west). Its front is 13.7 metres
+   from the middle of its street, that of the airport 10.6. */
+const hubPair = (x, z, ax, az, ry, station, airport, side = -90) => [
+  { id: 'termini', name: station[0], kind: 'train', x: x - 13.7 * Math.round(Math.sin(side * Math.PI / 180)), z: z - 13.7 * Math.round(Math.cos(side * Math.PI / 180)), ry: side * Math.PI / 180, box: [0, -0.4, 27, 21], tall: [3, 7, 7.6, 8.2, 8.8, 9.6, 10.6], node: 'termini', glow: '#ffd9a0', costs: [5e3, 6e4, 1.5e6, 6e7, 3e9, 1.5e11], text: station[1], build: buildTermini },
   { id: 'airport', name: airport[0], kind: 'plane', x: ax + 10.6 * Math.sin(ry), z: az + 10.6 * Math.cos(ry), ry, box: [-3, 0, 48, 14], tall: [3, 9, 10, 11, 12, 13, 14], node: 'airport', glow: '#dfeaff', costs: [2.5e5, 5e6, 2e8, 8e9, 3e11, 1e13], text: airport[1], build: buildAirport }];
-TRANSIT.paris = hubPair(77, 33, 38, 70, 0.2, ['Gare du Nord', 'Fast trains bring guests from London, Brussels and all over France.'], ['Charles de Gaulle Airport', 'Planes bring guests from all over the world.']);
-TRANSIT.berlin = hubPair(70, -36, -50, 53, -0.1, ['Berlin Hauptbahnhof', 'Trains cross on two levels and bring guests from Hamburg, Munich and Warsaw.'], ['Berlin Brandenburg Airport', 'Opened late. Planes are on time.']);
-TRANSIT.cairo = hubPair(70, -36, -50, 53, -0.1, ['Ramses Station', 'Trains bring guests along the Nile, from Alexandria to Aswan.'], ['Cairo International Airport', 'Planes bring guests from all over the world.']);
-TRANSIT.kyoto = hubPair(70, 50, -50, 56.4, -0.06, ['Kyoto Station', 'The bullet train brings guests from Tokyo and Osaka.'], ['Kansai Airport', 'Planes bring guests from all over the world.']);
+TRANSIT.paris = hubPair(-71, -10, 38, 70, 0.2, ['Gare Montparnasse', 'Fast trains bring guests from Bordeaux, Brittany and the Atlantic.'], ['Charles de Gaulle Airport', 'Planes bring guests from all over the world.'], 90);
+TRANSIT.berlin = [{ id: 'termini', name: 'Berlin Hauptbahnhof', kind: 'train', x: 16, z: -51, ry: 0, box: [0, -0.2, 28, 17], tall: [3, 9, 11, 14.5, 15.5, 16.5, 17], node: 'termini', glow: '#ffe6c0', costs: [5e3, 6e4, 1.5e6, 6e7, 3e9, 1.5e11], text: 'A hall of glass high over the street. Trains from Hamburg and Warsaw meet in it and go on right through the town.', build: (k, s) => buildHauptbahnhof(k, s), rail: true }, hubPair(70, -36, -50, 53, -0.1, ['Berlin Hauptbahnhof', 'Trains cross on two levels and bring guests from Hamburg, Munich and Warsaw.'], ['Berlin Brandenburg Airport', 'Opened late. Planes are on time.'])[1]];      // rail: its trains go through the town on the viaduct of the plan (viaduct.js)
+TRANSIT.cairo = hubPair(31, -57.5, -50, 53, -0.1, ['Ramses Station', 'Trains bring guests along the Nile, from Alexandria to Aswan.'], ['Cairo International Airport', 'Planes bring guests from all over the world.'], 0);
+TRANSIT.kyoto = [{ id: 'termini', name: 'Kyoto Station', kind: 'train', x: -8, z: 63.5, ry: Math.PI, box: [0, -0.9, 28, 18.4], tall: [3, 8, 9.5, 11, 12, 13, 13.5], node: 'termini', glow: '#ffe6c0', costs: [5e3, 6e4, 1.5e6, 6e7, 3e9, 1.5e11], text: 'The bullet trains from Tokyo and Osaka meet high over the street, in a hall of steel and glass.', build: (k, s) => buildKyotoStation(k, s), rail: true }, hubPair(70, 50, -50, 56.4, -0.06, ['', ''], ['Kansai Airport', 'Planes bring guests from all over the world.'])[1]];
 TRANSIT.hongkong = hubPair(74, 53, -54, 57.5, 0, ['West Kowloon Station', 'Fast trains glide in from the mainland, under the hills and into the light.'], ['Hong Kong Airport', 'Planes bring guests from all over the world.']);
 /* Bad Gastein: a line along the edge of the mountain, high above the town, out of one tunnel and into the next (line: where it lies, its single track, where the tunnels begin, where trains stop) */
 TRANSIT.gastein = [{ id: 'termini', name: 'Bad Gastein Station', kind: 'train', x: -72, z: -10, ry: Math.PI / 2, box: [0, 7.2, 25, 7.8], tall: [3, 6, 6.6, 8, 8.4, 11, 11.6], node: 'termini', glow: '#ffd9a0', costs: [6e3, 8e4, 2e6, 8e7, 4e9, 2e11], text: 'Trains come through the tunnels from all over the Alps.', build: buildBahnhof,

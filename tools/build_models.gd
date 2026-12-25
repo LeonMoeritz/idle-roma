@@ -72,6 +72,10 @@ func _init() -> void:
 			if FileAccess.file_exists(raw + city + "/boat%d.bin" % i): _model(raw + city + "/boat%d.bin" % i, "res://models/%s/boat%d.res" % [city, i])
 		quit()
 		return
+	if only.has("trains"):   # just what exportTrains() in tools/export.js makes
+		for city: String in world.cities: if only.has(city): _trains(city, raw + city + "/")
+		quit()
+		return
 	if only.has("sights"):   # just what exportSights() in tools/export.js makes: the looks of the attractions and their light
 		for city: String in world.cities:
 			if not only.has(city): continue
@@ -132,9 +136,20 @@ func _init() -> void:
 			for s in q.looks.size():
 				var p: Array = q.looks[s].patch
 				_lamps(from + "lamps_%s_%d.f32" % [q.id, s], to + "lamps_%s_%d.res" % [q.id, s], int(p[2]), int(p[3]))
+		_trains(city, from)
 		print(city, " built")
 	print("models built")
 	quit()
+
+## The trains of a city, and what scripts/rail.gd has to know about them (tools/web/js/trains.js)
+func _trains(city: String, from: String) -> void:
+	for f in DirAccess.get_files_at(from): if f.begins_with("train_") and f.ends_with(".bin"): _model(from + f, "res://models/%s/%s.res" % [city, f.get_basename()])
+	var path := "res://data/trains.json"
+	var all: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else {}
+	all[city] = JSON.parse_string(FileAccess.get_file_as_string(from + "trains.json"))
+	var out := FileAccess.open(path, FileAccess.WRITE)
+	out.store_string(JSON.stringify(all))
+	print(city, " trains built")
 
 ## Only meshes with houses in them. Some of what the web version has stands too close to the border and is gone since tools/outskirts.py:
 ## a new house is only built where one stands already, and of the rest only what is there now comes back.
@@ -225,7 +240,7 @@ func _model(from: String, to: String, cut := false) -> void:
 				var u := func(q: PackedFloat32Array) -> Vector3: return Vector3(q[0], q[1], q[2])
 				n = (u.call(tri[1]) - u.call(tri[0])).cross(u.call(tri[2]) - u.call(tri[0])).normalized()
 			var parts := [tri]
-			if cut: parts = _cut(tri)
+			if cut and what[t] != 3: parts = _cut(tri)      # 3: a viaduct runs on over the border
 			if cut and what[t] == 2: parts = _pave(parts)
 			elif cut and band > 40 and maxf(tri[0][1], maxf(tri[1][1], tri[2][1])) < 0.02 and absf(tri[0][3] - paved.r) + absf(tri[0][4] - paved.g) + absf(tri[0][5] - paved.b) < 0.08: parts = _mown(parts)
 			for part in parts:

@@ -713,8 +713,8 @@
           "text": "Gäste stellen ihr Auto unter der Stadt ab."
         },
         "termini": {
-          "name": "Gare du Nord",
-          "text": "Schnellzüge bringen Gäste aus London, Brüssel und ganz Frankreich."
+          "name": "Gare Montparnasse",
+          "text": "Schnellzüge bringen Gäste aus Bordeaux, der Bretagne und vom Atlantik."
         },
         "airport": {
           "name": "Flughafen Charles de Gaulle",
@@ -959,7 +959,7 @@
         },
         "termini": {
           "name": "Bahnhof Kyoto",
-          "text": "Der Shinkansen bringt Gäste aus Tokio und Osaka."
+          "text": "Die Shinkansen aus Tokio und Osaka treffen sich hoch über der Straße in einer Halle aus Stahl und Glas."
         },
         "airport": {
           "name": "Flughafen Kansai",
@@ -1207,7 +1207,7 @@
         },
         "termini": {
           "name": "Berlin Hauptbahnhof",
-          "text": "Züge kreuzen sich auf zwei Ebenen und bringen Gäste aus Hamburg, München und Warschau."
+          "text": "Eine Halle aus Glas hoch über der Straße. Züge aus Hamburg und Warschau treffen sich darin und fahren weiter mitten durch die Stadt."
         },
         "airport": {
           "name": "Flughafen Berlin Brandenburg",

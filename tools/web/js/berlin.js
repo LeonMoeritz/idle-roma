@@ -287,7 +287,7 @@ function berlinPlan() {
       sE: ringAt(P, 4), sN: ringAt(P, -84), sW: ringAt(P, 178), sS: ringAt(P, 92),
       bW1: end(0, -1), bE1: end(0, 1), bW2: end(1, -1), bE2: end(1, 1), bW3: end(2, -1), bE3: end(2, 1),
       reichstag: [-42.5, -26.6], tor: [-37, 11.8], potsdam: [-74, 23], check: [-38, 33],
-      oran: [40, -42], termini: [70, -36], dom: [25, 10.4], hacke: [41, 12.6], alex: [58, 16.2], prenz: [77, 13], gallery: [36, 48], ost: [58, 48], warschau: [76, 41], airport: [-50, 53]
+      oran: [40, -42], termini: [16, -38], nordbahn: [70, -36], dom: [25, 10.4], hacke: [41, 12.6], alex: [58, 16.2], prenz: [77, 13], gallery: [36, 48], ost: [58, 48], warschau: [76, 41], airport: [-50, 53]
     },
     streets: [
       { name: 'Reichstagufer', rank: 1, pave: 9, pts: ['gateQn', N(-62), N(-46), 'bE1', N(-16), N(-4), 'bE2', N(20), N(32), 'bE3', N(58), 'gateSr'] },
@@ -298,11 +298,11 @@ function berlinPlan() {
       { name: 'Hofjägerallee', rank: 1, pave: 9, pts: ['sS', [-74, -10], [-77, 6], 'potsdam'] },
       { name: 'Unter den Linden', rank: 1, pave: 10, pts: ['bW2', [-24, 10.4], 'tor', [-54, 14.5], 'potsdam'] },
       { name: 'Karl-Liebknecht-Straße', rank: 1, pave: 10, pts: ['bE2', 'dom', 'hacke', 'alex', 'prenz', 'gateE'] },
-      { name: 'Invalidenstraße', rank: 1, pave: 9, pts: ['bE1', [10, -34], [26, -40.5], 'oran', [56, -41.5], 'termini'] },
+      { name: 'Invalidenstraße', rank: 1, pave: 9, pts: ['bE1', [4, -35.4], 'termini', [28, -39.8], 'oran', [56, -41.5], 'nordbahn'] },
       { name: 'Chausseestraße', pave: 9, pts: ['oran', [39, -57], 'gateN'] },
       { name: 'Rosenthaler Straße', pave: 9, pts: ['oran', [41.6, -28], [41.4, -8], 'hacke'] },
-      { name: 'Heidestraße', pave: 9, pts: ['termini', [67, -48], 'gateNE'] },
-      { name: 'Schönhauser Allee', rank: 1, pave: 9, pts: ['termini', [73, -25], [76.6, -10], 'prenz'] },
+      { name: 'Heidestraße', pave: 9, pts: ['nordbahn', [67, -48], 'gateNE'] },
+      { name: 'Schönhauser Allee', rank: 1, pave: 9, pts: ['nordbahn', [73, -25], [76.6, -10], 'prenz'] },
       { name: 'Karl-Marx-Allee', rank: 1, pave: 10, pts: ['alex', [58.6, 32], 'ost'] },
       { name: 'Danziger Straße', pave: 9, pts: ['prenz', [80, 27], 'warschau'] },
       { name: 'Mühlenstraße', rank: 1, pave: 10, pts: ['bE3', 'gallery', 'ost', 'warschau', 'gateSE'] },
@@ -318,6 +318,8 @@ function berlinPlan() {
       { name: 'Oberbaumbrücke', pave: 0, bridge: true, pts: ['bW3', 'bE3'] },
       { name: 'Großer Stern', pave: 10, ring: 'piazza', c: P, pts: ['sE', 'sN', 'sW', 'sS'] }
     ],
+    /* the city railway: in from Spandau, over the Spree into the main station, above Rosenthaler Straße to Alexanderplatz and on to the east */
+    viaduct: { stop: [16, -53], way: [[-235, -38], [-160, -51], [-100, -58], [-68, -61], [-46, -63], [-28, -60.5], [-6, -53], [16, -53], [39.4, -53], 'oran', 'hacke', 'alex', 'ost', [61.5, 62], [67, 82], [80, 125], [104, 230]] },
     entrances: ['gateQs', 'gateQn', 'gateN', 'gateNE', 'gateE', 'gateSE', 'gateS', 'gateSr', 'gateSW', 'gateW', 'gateNW', 'termini', 'airport'],
     bus: ['bW2', 'tor', 'check', 'bW3', 'bE3', 'bE2']
   };

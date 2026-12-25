@@ -23,6 +23,7 @@ function buildWorld(scene) {
   for (const e of Streets.edges) for (const p of e.pts) markDisc(p[0], p[1], e.front - 0.55);
   for (const e of Streets.decks) for (const p of e.pts) markDisc(p[0], p[1], DECK.half + 1.7);
   for (const e of Streets.walks) for (const p of e.pts) markDisc(p[0], p[1], e.foot - 0.55);
+  const via = plan.viaduct ? viaductLine(plan.viaduct) : null; if (via) viaductRoom(via, markDisc);
   if (PIAZZA) markDisc(PIAZZA.x, PIAZZA.z, PIAZZA.r); for (const r of RINGS) markDisc(r.x, r.z, r.r);
   /* Things on the camera side of an attraction would hide it. */
   const veils = (x, z, reach) => LANDMARKS.some((l) => { const c = Math.cos(l.ry), s = Math.sin(l.ry); for (let t = 0; t <= reach; t += 1) { const dx = x - 0.707 * t - l.x, dz = z - 0.707 * t - l.z; if (Math.abs(c * dx - s * dz) < l.w / 2 && Math.abs(s * dx + c * dz) < l.d / 2) return true; } return false; });
@@ -219,8 +220,8 @@ function buildWorld(scene) {
     for (let q = 0; q < N * N; q++) if (out[q] && !seen[q]) { const all = [q]; seen[q] = 1; for (let i = 0; i < all.length; i++) for (const w of [all[i] - 1, all[i] + 1, all[i] - N, all[i] + N]) if (w >= 0 && w < N * N && out[w] && !seen[w]) { seen[w] = 1; all.push(w); } if (all.length * S * S < 14) for (const w of all) out[w] = 0; }
     return (x, z) => !!out[at(x, z)];
   })();
-  const metro = T.metro ? metroLine(T.metro, stops.map((q) => [q.x, q.z, 3.2])) : null; window.metro = metro;      // its portals stand in the row of the lamps
-  const lamps = [], alley = [], roomAt = (x, z, r) => pavement(x, z) && !(metro && metro.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2])) && !atDoor(x, z) && !inStream(x, z, 0.7) && !inRiver(x, z, 0.15) && Streets.nearest(x, z).d > 2.42 && !nearLight(x, z) && !stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.9) && !cafes.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.2)
+  const metro = T.metro ? metroLine(T.metro, stops.map((q) => [q.x, q.z, 3.2])) : null; window.metro = metro; const line = window.viaduct = via && viaductLine(plan.viaduct, stops.map((q) => [q.x, q.z, 3.2])), legs = [...metro ? metro.feet : [], ...line ? line.feet : []];      // its portals stand in the row of the lamps
+  const lamps = [], alley = [], roomAt = (x, z, r) => pavement(x, z) && !legs.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2]) && !atDoor(x, z) && !inStream(x, z, 0.7) && !inRiver(x, z, 0.15) && Streets.nearest(x, z).d > 2.42 && !nearLight(x, z) && !stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.9) && !cafes.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.2)
     && !LANDMARKS.some((l) => { const [a, b] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); return Math.hypot(a - x, b - z) < 4.4; }) && !cafeHit([x, z], r, 0.35, 3.4, dressFrom) && ![...lamps, ...alley].some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.3);
   if (T.alley) for (const e of town) if (!e.bridge && !e.alley && !e.main) {
     const len = e.pts.length, gap = e.rank === 1 ? 3.4 : 4.4, n = Math.floor((e.len - 9) / gap); if (n < 1) continue;
@@ -244,8 +245,9 @@ function buildWorld(scene) {
   for (let i = 0; i < 1500 * area; i++) { const x = MAP.x + (R() - 0.5) * 2 * MAP.a, z = (R() - 0.5) * 2 * MAP.b, q = R(), s = 0.75 + R() * 0.45; if (!free(x, z, 1.8, 1.8) || T.grove && (veils(x, z, 6) || !T.grove(x, z))) continue; if (veils(x, z, 6)) { if (q < 0.5) { bed(x, z, 0.85); k.bush(x, z, s * 1.1, 0.02, q < 0.12 ? C.pink : null); markDisc(x, z, 1.7); } continue; } bed(x, z, 1.05); T.tree(k, x, z, q, s); markDisc(x, z, 1.4); }
   const lamp0 = new Kit(62); for (const [x, z] of lamps) T.lamp ? T.lamp(lamp0, x, z) : lamp0.lamp(x, z); const lampMesh = lamp0.mesh(); scene.add(lampMesh);
   if (Streets.decks.length) { const q = new Kit(92); buildDecks(q, T.deck); extraKits.push(q); }
-  if (T.blocks && T.blocks.lane && Streets.walks.length) { const q = new Kit(94); for (const e of Streets.walks) T.blocks.lane(q, e, { house: (x, z) => used[cell(x, z)] === 2, feet: metro ? metro.feet : [], atDoor }); extraKits.push(q); }
-  if (T.blocks && T.blocks.road) { const q = new Kit(96); for (const e of town) if (e.main || e.alley) T.blocks.road(q, e, { house: (x, z) => used[cell(x, z)] === 2, feet: metro ? metro.feet : [], atDoor, zebras, stops }); extraKits.push(q); }      // what stands in the streets for people
+  if (T.blocks && T.blocks.lane && Streets.walks.length) { const q = new Kit(94); for (const e of Streets.walks) T.blocks.lane(q, e, { house: (x, z) => used[cell(x, z)] === 2, feet: legs, atDoor }); extraKits.push(q); }
+  if (T.blocks && T.blocks.road) { const q = new Kit(96); for (const e of town) if (e.main || e.alley) T.blocks.road(q, e, { house: (x, z) => used[cell(x, z)] === 2, feet: legs, atDoor, zebras, stops }); extraKits.push(q); }      // what stands in the streets for people
+  if (line) { const q = new Kit(97); buildViaduct(q, line, plan.viaduct.look); extraKits.push(q); }
   if (metro) { const q = new Kit(93); buildMetro(q, metro, T.metro.look); extraKits.push(q); }
   const build = k.mesh(), solid = [build, lampMesh], glows = [...k.glows, ...lamp0.glows]; scene.add(build);
   for (const q of extraKits) { const m = q.mesh(); solid.push(m); scene.add(m); glows.push(...q.glows); }
@@ -258,7 +260,7 @@ function buildWorld(scene) {
   for (const t of TRANSIT[CITY.id] || []) if (t.walls) { const b = new Kit(8); b.at(t.x, 0, t.z, t.ry, () => t.walls(b)); solid.push(b.mesh()); }
   if (stations.length) { const b = new Kit(8); for (const q of stations) b.at(q.x, 0, q.z, q.ry, () => b.box(0, 0.1, 0, STATION.w - 0.1, 2.4, 5.9, C.white)); solid.push(b.mesh()); }
   /* the railway is always there; station and airport are drawn half way up here, the exporter takes every look */
-  if (TRANSIT[CITY.id]) { const r = new Kit(91), [t] = TRANSIT[CITY.id]; r.ao = false; if (!t.line) { r.at(t.x, 0, t.z, t.ry, () => buildRails(r)); scene.add(r.mesh({ cast: false })); }
+  if (TRANSIT[CITY.id]) { const r = new Kit(91), [t] = TRANSIT[CITY.id]; r.ao = false; if (t.rail) ; else if (!t.line) { r.at(t.x, 0, t.z, t.ry, () => buildRails(r)); scene.add(r.mesh({ cast: false })); }
     else { /* nobody walks along the line, only over its crossings; the rails and tunnels are made by tools/outskirts.py */ const q = t.line, b = new Kit(8), stops = [-MAP.b - 6, ...q.cross, MAP.b + 6]; for (let i = 1; i < stops.length; i++) { const z0 = stops[i - 1] + (i > 1 ? 6 : 0), z1 = stops[i] - (i < stops.length - 1 ? 6 : 0); b.box(q.x, 0.1, (z0 + z1) / 2, q.half * 2, 2.4, z1 - z0, C.white); } solid.push(b.mesh()); }
     for (const q of TRANSIT[CITY.id]) { const m = new Kit(92); m.at(q.x, 0, q.z, q.ry, () => q.build(m, 3)); const o = m.mesh(); o.userData.transit = q.id; transit.push(o); scene.add(o); } }
   const land = buildLand(scene);
