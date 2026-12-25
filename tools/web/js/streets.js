@@ -16,6 +16,10 @@ const inStream = (x, z, pad = 0) => !!STREAM && streamAt(x, z).d < pad;
 const riverX = (z) => RIVER.x + RIVER.amp * Math.sin(RIVER.freq * (z + RIVER.phase));
 const riverTilt = (z) => Math.atan(RIVER.amp * RIVER.freq * Math.cos(RIVER.freq * (z + RIVER.phase)));
 
+/* How far from the middle of bridge n the last pillar of its parapet stands, which is at the wall of the quay: `end()` in tools/waterside.py, with the same numbers.
+   e = which end (-1, 1), d = which side. What a city puts on those pillars stands 3.27 to the side and 1.04 high. */
+function bridgeEnd(n, e, d) { const b = BRIDGES[n], u = [Math.cos(b.ry), -Math.sin(b.ry)]; let s = RIVER_HALF; for (let i = 0; i < 30; i++) { const x = b.x + u[0] * e * s - u[1] * d * 3.27, z = b.z + u[1] * e * s + u[0] * d * 3.27; s -= 0.7 * e * (x - riverX(z) - e * RIVER_HALF) / u[0]; } return s + 0.1; }
+
 /* Handy points for writing a plan. */
 const ringAt = (c, deg) => [c.x + c.r * Math.cos(deg * Math.PI / 180), c.z + c.r * Math.sin(deg * Math.PI / 180)];
 function riverPoints(r, zs) {
