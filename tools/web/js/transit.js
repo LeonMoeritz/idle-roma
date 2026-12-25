@@ -264,13 +264,6 @@ function runwayNumber(k, text, x, to) {
 }
 /* ---------- The terminals. W long (x), 7.4 deep, H high, their front with the door at z = -3.7, planes at the back. Nothing solid stands in front of the door,
    so that one sees who comes out. ---------- */
-const GLYPH = { A: [[0, 0, 1, 3, 2, 0], [0.4, 1.1, 1.6, 1.1]], B: [[0, 0, 0, 3, 1.6, 3, 1.6, 1.6, 0, 1.6], [1.6, 1.6, 2, 1.4, 2, 0, 0, 0]], C: [[2, 3, 0, 3, 0, 0, 2, 0]], D: [[0, 0, 0, 3, 1.3, 3, 2, 2.2, 2, 0.8, 1.3, 0, 0, 0]], E: [[2, 3, 0, 3, 0, 0, 2, 0], [0, 1.6, 1.6, 1.6]], F: [[2, 3, 0, 3, 0, 0], [0, 1.6, 1.6, 1.6]], G: [[2, 3, 0, 3, 0, 0, 2, 0, 2, 1.5, 1.1, 1.5]], I: [[1, 0, 1, 3]], K: [[0, 0, 0, 3], [2, 3, 0, 1.4, 2, 0]], O: [[0, 0, 0, 3, 2, 3, 2, 0, 0, 0]], P: [[0, 0, 0, 3, 2, 3, 2, 1.5, 0, 1.5]], R: [[0, 0, 0, 3, 2, 3, 2, 1.6, 0, 1.6], [0.9, 1.6, 2, 0]], V: [[0, 3, 1, 0, 2, 3]], X: [[0, 0, 2, 3], [0, 3, 2, 0]] };
-/* The three letters of an airport standing on its roof, turned (ry) to where the camera looks from: 0 = to be read from +z; u = a third of their height */
-function airLetters(k, text, px, y, pz, ry, u, col) { k.at(px, 0, pz, ry, () => {
-  const x = 0, z = 0, dir = 1;
-  k.box(x, y - 0.1, z, text.length * 3 * u + 0.2, 0.1, 0.2, TR.steel);
-  k.lit(-0.8, () => [...text].forEach((g, i) => { const at = (i - (text.length - 1) / 2) * 3 * u - u; for (const l of GLYPH[g]) for (let j = 0; j + 3 < l.length; j += 2) k.beam([x + dir * (at + l[j] * u), y + l[j + 1] * u + 0.05, z], [x + dir * (at + l[j + 2] * u), y + l[j + 3] * u + 0.05, z], u * 0.46, col, 0.2); }));
-}); }
 /* A roof drawn as a line [z, y] from the front to the back and led along x, in stripes of two colours, with a rim all round */
 function airRoof(k, W, line, a, b, rim, n = Math.round(W / 2.4), bow = () => 0, pane = () => false) {
   for (let i = 0; i < n; i++) { const x = -W / 2 + W * i / n, q = x + W / n, u = bow(x / W * 2), v = bow(q / W * 2); for (let j = 0; j + 1 < line.length; j++) { const [z, y] = line[j], [t, h] = line[j + 1]; const f = pane(i, j, n); k.lit(f ? -0.5 : 0, () => k.quad([x, y + u, z], [q, y + v, z], [q, h + v, t], [x, h + u, t], f ? (j % 2 ? '#7fb4c8' : '#8fc3d4') : i % 2 ? a : b)); } for (const [z, y] of [line[0], line.at(-1)]) k.beam([x, y + u, z], [q, y + v, z], 0.2, rim); }
@@ -285,10 +278,10 @@ function airHall(k, W, H, base, frame, pane = ['#5f97b0', '#6ea6bd'], step = 1.6
 }
 function airDoor(k, frame, z = -3.72) { k.lit(-0.9, () => k.box(0, 0.12, z, 2.7, 1.9, 0.14, '#ffe9bd')); k.box(0, 0.12, z - 0.04, 1.5, 1.75, 0.12, '#4a4f5c'); for (const e of [-1, 1]) { k.box(e * 1.45, 0.1, z - 0.06, 0.18, 2.1, 0.26, frame); k.box(e * 0.95, 0.12, z - 0.12, 0.5, 1.72, 0.06, TR.glass); } k.box(0, 2.1, z - 0.06, 3.1, 0.24, 0.3, frame); }
 /* Where the camera sees a terminal from behind (`exit` in TRANSIT), its guests come out at the end that is turned towards it: a door of light under a small roof */
-function airGable(k, e, W, frame) { k.at(e * W / 2, 0, -0.5, -e * Math.PI / 2, () => airDoor(k, frame, -0.1)); k.box(e * (W / 2 + 0.7), 2.45, -0.5, 1.5, 0.14, 4.2, C.white); k.box(e * (W / 2 + 1.42), 2.38, -0.5, 0.12, 0.26, 4.2, frame); }
-/* The control tower at the left end: h high, r = [foot, neck], what it is made of */
+function airGable(k, e, W, frame) { const x = e * (W / 2 + 1.7); k.slab(trChamfer(x, -3.1, 3.8, 8.6, 0.8, true, true), 0.104, 0.06, trLook().court[0], trLook().court[1]); k.at(e * W / 2, 0, -0.5, -e * Math.PI / 2, () => airDoor(k, frame, -0.1)); k.box(e * (W / 2 + 0.7), 2.45, -0.5, 1.5, 0.14, 4.2, C.white); k.box(e * (W / 2 + 1.42), 2.38, -0.5, 0.12, 0.26, 4.2, frame); }
+/* The control tower at the left end, or at the right one (`at`: 1) where it would stand between the camera and the door: h high, r = [foot, neck], what it is made of */
 function airTower(k, W, s, o) {
-  const h = 5.6 + s * 0.9, x = -W / 2 - 4, z = 0.5, n = o.seg || 9;
+  const h = 5.6 + s * 0.9, x = (o.at || -1) * (W / 2 + 4), z = 0.5, n = o.seg || 9;
   k.cyl(x, 0, z, o.neck, o.foot, h, n, o.wall); if (o.bands) for (let i = 1; i < 4; i++) k.cyl(x, h * i / 4, z, o.neck + (o.foot - o.neck) * (1 - i / 4) + 0.06, o.neck + (o.foot - o.neck) * (1 - i / 4) + 0.08, 0.3, n, o.bands);
   k.cyl(x, h, z, 1.9, o.neck, 0.7, n, o.cup || TR.steel); k.lit(-1.5, () => k.cyl(x, h + 0.7, z, 2, 1.75, 1, n, '#7fc4dc')); k.cyl(x, h + 1.7, z, o.cone ? 0.2 : 1.6, 2.15, o.cone ? 1.1 : 0.35, n, o.top); k.cyl(x, h + 2, z, 0.04, 0.07, 1.8, 5, TR.dark); k.lit(-2.5, () => k.ball(x, h + 3.8, z, 0.17, '#ff5a4a', { detail: 0 }));
 }
@@ -299,7 +292,6 @@ const TERMINAL = {
     const n = Math.max(2, Math.round(W / 5.5)); for (let i = 0; i <= n; i++) { const x = -W / 2 + W * i / n; if (Math.abs(x) < 1.4) continue; for (const e of [-0.9, 0.9]) k.beam([x, 0.1, -4.2], [x + e, H + 0.9, -4.8], 0.15, C.white); k.box(x, 0.1, -3.75, 0.5, H + 0.2, 0.3, C.travLight); k.box(x, 0.1, 3.75, 0.5, H + 0.4, 0.3, C.travLight); }
     if (s >= 2) { const x = -W / 2 + 2.6; k.cyl(x, 0.1, -6.2, 0.62, 0.7, 0.5, 9, C.travLight); k.torus(x, 1.72, -6.2, 0.85, 0.05, 18, C.bronze, { rx: Math.PI / 2 }); k.statue(x, 0.6, -6.2, 0.9, C.bronze, { base: false, pose: 'raise' }); }
     if (s >= 1) for (const [x, z] of [[W / 2 + 2.6, -2.6], [W / 2 + 3.2, 1.6]]) k.umbrellaPine(x, z, 0.85, 0.06);
-    if (s >= 1) { airLetters(k, 'FCO', 0, H + 1.2, -4.9, Math.PI, 0.6, L.accent); }
     airTower(k, W, s, { foot: 1.15, neck: 0.8, wall: C.white, bands: L.accent, top: trim });
   },
   /* Charles de Gaulle: the round concrete drum of Terminal 1 with its open well, on both sides the long vaults of Terminal 2 with their rows of small windows */
@@ -311,9 +303,8 @@ const TERMINAL = {
     k.cyl(0, 0.1, cz, R, R, h, n, '#6b8fa0'); for (let i = 0; i < 3 + (s > 2); i++) k.cyl(0, 0.1 + i * (h - 0.42) / (2 + (s > 2)), cz, R + 0.16, R + 0.16, 0.44, n, i % 2 ? d : g); for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * Math.PI * 2; if (Math.sin(a) < -0.9) continue; k.box(Math.cos(a) * (R + 0.08), 0.1, cz + Math.sin(a) * (R + 0.08), 0.2, h, 0.34, g, { ry: -a }); }
     k.cyl(0, h + 0.1, cz, R + 0.16, R + 0.16, 0.12, n, '#c9c4b8'); k.cyl(0, h + 0.2, cz, 2.0, 2.0, 0.1, 16, '#59616b'); k.torus(0, h + 0.28, cz, 2.05, 0.16, 16, trim); if (s >= 2) for (const a of [0.6, 2.7, 4.7]) k.beam([Math.cos(a) * 1.9, h + 0.36, cz + Math.sin(a) * 1.9], [-Math.cos(a + 0.4) * 1.9, h + 0.36, cz - Math.sin(a + 0.4) * 1.9], 0.3, TR.glass);
     airDoor(k, L.main, -3.86); k.box(0, 2.4, -4.6, 4.2, 0.14, 1.6, '#ffffff'); for (const e of [-1.9, 1.9]) k.cyl(e, 0.1, -5.2, 0.06, 0.06, 2.3, 6, TR.steel);
-    if (s >= 1) airLetters(k, 'CDG', 0, h + 0.3, cz + 3.3, 0, 0.56, L.main);
     airGable(k, -1, W, L.main)
-    airTower(k, W, s, { foot: 0.95, neck: 0.62, wall: g, bands: d, cup: g, top: trim, cone: true, seg: 12 });
+    airTower(k, W, s, { foot: 0.95, neck: 0.62, wall: g, bands: d, cup: g, top: trim, cone: true, seg: 12, at: 1 });
   },
   /* Cairo: sandstone with pointed arches, a gate like that of a temple with the winged sun, pyramids of glass on the roof, palms */
   cairo(k, L, s, W, H, trim) {
@@ -322,27 +313,27 @@ const TERMINAL = {
     for (const e of [-1, 1]) { k.box(e * 2.85, 0.1, -3.4, 2.1, H + 1.5, 1.7, EG.pale, { taper: 0.84 }); k.box(e * 2.85, H + 1.6, -3.4, 2.0, 0.26, 1.7, EG.stoneD); for (let i = 0; i < 3; i++) k.box(e * 2.85, 0.8 + i * (H - 0.3) / 2.6, -4.2 + i * 0.03, 1.1, 0.34, 0.08, i % 2 ? C.gold : EG.turq); }
     k.box(0, H - 0.1, -3.7, 3.8, 1, 0.9, EG.stoneL); k.box(0, H + 0.9, -3.7, 4, 0.24, 1.1, EG.stoneD); k.cyl(0, H + 0.42, -4.16, 0.36, 0.36, 0.14, 12, C.gold, { rx: Math.PI / 2 }); for (const e of [-1, 1]) for (let i = 0; i < 3; i++) k.box(e * (0.72 + i * 0.1), H + 0.52 - i * 0.16, -4.18, 0.9 - i * 0.16, 0.13, 0.08, i % 2 ? C.gold : EG.turq); airDoor(k, EG.turq);
     const m = [1, 1, 2, 2, 3, 3][s]; for (const e of [-1, 1]) for (let i = 0; i < m; i++) { const x = e * (W / 2 - 1.7 - i * 3.5), u = i ? 1.25 : 1.6; if (Math.abs(x) < 3.2) continue; k.box(x, H + 0.4, 0.4, u * 2 + 0.3, 0.16, u * 2 + 0.3, EG.stoneD); k.lit(-0.5, () => k.cyl(x, H + 0.55, 0.4, 0, u * 1.36, u * 1.25, 4, '#7cc7d6', { ry: Math.PI / 4 })); k.ball(x, H + 0.6 + u * 1.25, 0.4, 0.14, C.gold, { detail: 0 }); }
-    if (s >= 1) airLetters(k, 'CAI', -W / 2 + 0.5, H + 0.5, 0, -Math.PI / 2, 0.56, EG.turq); if (s >= 1) for (const [x, z] of [[W / 2 + 2.4, -3.4], [W / 2 + 2.8, 1.2]]) k.palm(x, z, 0.9, 0.06);
-    airTower(k, W, s, { foot: 1.35, neck: 0.75, wall: EG.pale, bands: EG.turq, cup: C.gold, top: EG.turq, seg: 8 });
+    airGable(k, -1, W, EG.turq); k.at(-W / 2 - 0.02, 0.5, 2.55, -Math.PI / 2, () => k.lit(dusk(0.02, 0.25), () => k.raw([-0.5, 0, 0.09, 0.5, 0, 0.09, 0.5, H * 0.38, 0.09, -0.5, 0, 0.09, 0.5, H * 0.38, 0.09, -0.5, H * 0.38, 0.09, -0.5, H * 0.38, 0.09, 0.5, H * 0.38, 0.09, 0, H * 0.62, 0.09], '#58b4c2')));
+    if (s >= 1) for (const [x, z] of [[W / 2 + 2.4, -3.9], [W / 2 + 6.4, 2.6]]) k.palm(x, z, 0.9, 0.06);
+    airTower(k, W, s, { foot: 1.35, neck: 0.75, wall: EG.pale, bands: EG.turq, cup: C.gold, top: EG.turq, seg: 8, at: 1 });
   },
   /* Kansai: one long wing of steel, high at the front and running out low towards the planes, its white bows on the outside */
   kyoto(k, L, s, W, H, trim) {
     airHall(k, W, H * 0.8, '#8fa3b5', C.white, ['#6fa3b8', '#86b6c8'], 1.3);
-    const w = W + 2.6, line = [[-5.9, H * 0.86], [-4.6, H + 0.55], [-2.6, H + 1.15], [-0.4, H + 1.25], [2.2, H + 0.85], [4.2, H + 0.1], [5.6, H * 0.74]], bow = (u) => -0.5 * u * u, n = Math.max(4, Math.round(w / 3)); airRoof(k, w, line, '#d3dbe1', '#e6ecf0', s >= 5 ? C.gold : C.white, Math.round(w / 1.5), bow);
-    for (let i = 0; i <= n; i++) { const x = -w / 2 + w * i / n, u = bow(x / w * 2); for (let j = 0; j + 1 < line.length; j++) k.beam([x, line[j][1] + u + 0.14, line[j][0]], [x, line[j + 1][1] + u + 0.14, line[j + 1][0]], 0.16, C.white); if (Math.abs(x) > 1.8) { k.beam([x, 0.1, -5], [x, line[0][1] + u, -5.8], 0.14, trim); } }
+    const w = W + 2.6, line = [[-5.1, H + 1.1], [-3.9, H + 1.3], [-2.4, H + 1.42], [-0.4, H + 1.3], [2.2, H + 0.85], [4.2, H + 0.1], [5.6, H * 0.74]], bow = (u) => -0.5 * u * u, n = Math.max(4, Math.round(w / 3)); airRoof(k, w, line, '#d3dbe1', '#e6ecf0', s >= 5 ? C.gold : C.white, Math.round(w / 1.5), bow);
+    for (let i = 0; i <= n; i++) { const x = -w / 2 + w * i / n, u = bow(x / w * 2); for (let j = 0; j + 1 < line.length; j++) k.beam([x, line[j][1] + u + 0.14, line[j][0]], [x, line[j + 1][1] + u + 0.14, line[j + 1][0]], 0.16, C.white); if (Math.abs(x) > 1.8) { k.beam([x, 0.1, -4.2], [x, line[0][1] + u, -5], 0.14, trim); } }
     for (const e of [-1, 1]) for (let j = 1; j + 2 < line.length; j++) { const [z, y] = line[j], [t, v] = line[j + 1], x = e * W / 2, b = H * 0.8, u = bow(W / w) - 0.05; k.raw(e > 0 ? [x, b, z, x, y + u, z, x, v + u, t, x, b, z, x, v + u, t, x, b, t] : [x, b, z, x, v + u, t, x, y + u, z, x, b, z, x, b, t, x, v + u, t], '#86b6c8'); }
-    if (s >= 1) airLetters(k, 'KIX', 0, H + 1.4, -2.2, Math.PI, 0.6, L.main); if (s >= 1) { k.blossom(W / 2 + 2.6, -3, 0.85, 0.06); pine(k, W / 2 + 2.8, 1.4, 1, 0.06); } if (s >= 3) k.torii(0, -7.2, 4.6, 3.1, KY.red);
+    if (s >= 1) { k.blossom(W / 2 + 2.6, -3, 0.85, 0.06); pine(k, W / 2 + 2.8, 1.4, 1, 0.06); } if (s >= 3) k.torii(0, -7.2, 4.6, 3.1, KY.red);
     airTower(k, W, s, { foot: 0.8, neck: 0.7, wall: '#e9eef2', bands: '#c3ced6', top: trim, seg: 6 });
   },
-  /* Berlin Brandenburg: strict and flat. A wide thin roof on rows of slender posts, glass between bronze bars, walnut behind it, red letters */
+  /* Berlin Brandenburg: strict and flat. A wide thin roof on rows of slender posts, glass between bronze bars, walnut behind it */
   berlin(k, L, s, W, H, trim) {
     const br = '#6b5a4a'; airHall(k, W, H, '#8d857a', br, ['#5b7f8e', '#688c9a'], 1.1); k.box(0, 0.5, 0, W * 0.8, H - 0.5, 7.2, '#8a5a3a');
     const w = W + 1.2, n = Math.round(w / 2.2); k.box(0, H + 0.22, 0, w, 0.36, 11.4, '#efece4'); k.box(0, H + 0.12, 0, w - 0.5, 0.12, 10.9, '#cfc8ba'); for (let i = 0; i <= n; i++) { const x = -w / 2 + 0.35 + (w - 0.7) * i / n; for (const z of [-5.4, 5.4]) if (z > 0 || Math.abs(x) > 1.3) k.box(x, 0.1, z, 0.16, H + 0.1, 0.16, br); }
     const m = Math.round(W / 2.6); for (let i = 0; i < m; i++) for (const z of [-3.3, 0, 3.3]) { const x = (i + 0.5) / m * W - W / 2; if (s >= 3 && !z && Math.abs(x) < W * 0.24 + 0.8) continue; k.box(x, H + 0.58, z, 1.35, 0.1, 1.35, '#bdb7ab'); k.lit(-0.5, () => k.box(x, H + 0.66, z, 1.1, 0.06, 1.1, '#7fa9b8')); }
     if (s >= 3) { k.box(0, H + 0.58, 0, W * 0.48, 1.1, 2.7, br); k.lit(dusk(0.02, 0.25), () => { for (const z of [-1.37, 1.37]) k.box(0, H + 0.8, z, W * 0.46, 0.66, 0.06, '#688c9a'); }); k.box(0, H + 1.66, 0, W * 0.48 + 0.7, 0.16, 3.3, '#efece4'); }
-    if (s >= 1) airLetters(k, 'BER', 0, H + 0.72, 5.2, 0, 0.62, BLN.red);
     airGable(k, 1, W, br)
-    if (s >= 1) for (const z of [-2.6, 2.4]) k.poplar(W / 2 + 3.8, z, 0.85, 0.06);
+    if (s >= 1) for (const z of [-2.6, 2.4]) k.poplar(W / 2 + 5, z, 0.85, 0.06);
     const h = 5.6 + s * 0.9, x = -W / 2 - 4; k.box(x, 0, 0.5, 1.7, h, 1.7, '#e4dfd4'); for (let i = 1; i < 5; i++) k.box(x, h * i / 5, 0.5, 1.76, 0.2, 1.76, br); k.box(x, h, 0.5, 3, 0.3, 3, '#e4dfd4'); k.lit(-1.5, () => k.box(x, h + 0.3, 0.5, 2.7, 1, 2.7, '#7fc4dc')); k.box(x, h + 1.3, 0.5, 3.2, 0.26, 3.2, trim); k.cyl(x, h + 1.5, 0.5, 0.04, 0.07, 1.8, 5, TR.dark); k.lit(-2.5, () => k.ball(x, h + 3.4, 0.5, 0.17, '#ff5a4a', { detail: 0 }));
   },
   /* Pudong: a seagull that opens its wings, two swinging roofs of steel hung from white masts */
@@ -350,7 +341,7 @@ const TERMINAL = {
     airHall(k, W, H, '#9aa3b0', C.white, ['#4f86b8', '#68a0cc'], 1.3); const w = W + 2.6, bow = (u) => 0.75 * u * u, n = Math.max(3, Math.round(W / 4.6));
     airRoof(k, w, [[-6.3, H + 1.7], [-4.6, H + 0.95], [-2.6, H + 0.5], [-0.4, H + 0.4]], '#f4f7fa', '#cfdbe6', trim, Math.round(w / 1.8), bow); airRoof(k, w, [[-0.6, H + 1.35], [1.2, H + 0.85], [3.2, H + 0.75], [5.6, H + 1.35]], '#dfe8f0', '#b9cadb', trim, Math.round(w / 1.8), bow);
     for (let i = 0; i <= n; i++) { const x = -W / 2 + W * i / n, u = bow(x / w * 2); k.beam([x, H, -0.5], [x, H + 3 + u, -0.5], 0.16, C.white); k.beam([x, H + 2.9 + u, -0.5], [x, H + 1.35 + u, -5.6], 0.06, C.white); k.beam([x, H + 2.9 + u, -0.5], [x, H + 1.15 + u, 4.9], 0.06, C.white); if (Math.abs(x) > 1.8) k.beam([x, 0.1, -4.8], [x, H + 1.35 + u, -5.7], 0.14, C.white); }
-    if (s >= 1) airLetters(k, 'PVG', 0, H + 1.5, 4.9, 0, 0.6, L.main); if (s >= 1) for (const z of [-3, 1.4]) k.tree(W / 2 + 2.6, z, 0.9, 0.06);
+    if (s >= 1) for (const z of [-3, 1.4]) k.tree(W / 2 + 2.6, z, 0.9, 0.06);
     airTower(k, W, s, { foot: 1.2, neck: 0.6, wall: '#eef2f5', bands: '#19b4d8', top: trim, seg: 12 });
   }
 };
@@ -490,10 +481,10 @@ const TRANSIT = { rome: [
    from the middle of its street, that of the airport 10.6. */
 const hubPair = (x, z, ax, az, ry, station, airport, side = -90, exit = 0) => [
   { id: 'termini', name: station[0], kind: 'train', x: x - 13.7 * Math.round(Math.sin(side * Math.PI / 180)), z: z - 13.7 * Math.round(Math.cos(side * Math.PI / 180)), ry: side * Math.PI / 180, box: [0, -0.4, 27, 21], tall: [3, 7, 7.6, 8.2, 8.8, 9.6, 10.6], node: 'termini', glow: '#ffd9a0', costs: [5e3, 6e4, 1.5e6, 6e7, 3e9, 1.5e11], text: station[1], build: buildTermini },
-  { id: 'airport', name: airport[0], kind: 'plane', x: ax + 10.6 * Math.sin(ry), z: az + 10.6 * Math.cos(ry), ry, box: [-3, 0, 48, 14], tall: [3, 9, 10, 11, 12, 13, 14], node: 'airport', glow: '#dfeaff', costs: [2.5e5, 5e6, 2e8, 8e9, 3e11, 1e13], text: airport[1], build: buildAirport, ...(exit ? { exit } : {}) }];
+  { id: 'airport', name: airport[0], kind: 'plane', x: ax + 10.6 * Math.sin(ry), z: az + 10.6 * Math.cos(ry), ry, box: [-1, 0, 52, 14], tall: [3, 9, 10, 11, 12, 13, 14], node: 'airport', glow: '#dfeaff', costs: [2.5e5, 5e6, 2e8, 8e9, 3e11, 1e13], text: airport[1], build: buildAirport, ...(exit ? { exit } : {}) }];
 TRANSIT.paris = hubPair(-71, -10, 75.6, 21, Math.PI / 2, ['Gare Montparnasse', 'Fast trains bring guests from Bordeaux, Brittany and the Atlantic.'], ['Charles de Gaulle Airport', 'Planes bring guests from all over the world.'], 90, -1);
 TRANSIT.berlin = [{ id: 'termini', name: 'Berlin Hauptbahnhof', kind: 'train', x: 16, z: -51, ry: 0, box: [0, -0.2, 28, 17], tall: [3, 9, 11, 14.5, 15.5, 16.5, 17], node: 'termini', glow: '#ffe6c0', costs: [5e3, 6e4, 1.5e6, 6e7, 3e9, 1.5e11], text: 'A hall of glass high over the street. Trains from Hamburg and Warsaw meet in it and go on right through the town.', build: (k, s) => buildHauptbahnhof(k, s), rail: true }, hubPair(70, -36, 65.5, 56.5, Math.PI / 4, ['Berlin Hauptbahnhof', 'Trains cross on two levels and bring guests from Hamburg, Munich and Warsaw.'], ['Berlin Brandenburg Airport', 'Opened late. Planes are on time.'], -90, 1)[1]];      // rail: its trains go through the town on the viaduct of the plan (viaduct.js)
-TRANSIT.cairo = hubPair(31, -57.5, 69, -50, Math.PI * 0.75, ['Ramses Station', 'Trains bring guests along the Nile, from Alexandria to Aswan.'], ['Cairo International Airport', 'Planes bring guests from all over the world.'], 0);
+TRANSIT.cairo = hubPair(31, -57.5, 69, -50, Math.PI * 0.75, ['Ramses Station', 'Trains bring guests along the Nile, from Alexandria to Aswan.'], ['Cairo International Airport', 'Planes bring guests from all over the world.'], 0, -1);
 TRANSIT.kyoto = [{ id: 'termini', name: 'Kyoto Station', kind: 'train', x: -8, z: 63.5, ry: Math.PI, box: [0, -0.9, 28, 18.4], tall: [3, 8, 9.5, 11, 12, 13, 13.5], node: 'termini', glow: '#ffe6c0', costs: [5e3, 6e4, 1.5e6, 6e7, 3e9, 1.5e11], text: 'The bullet trains from Tokyo and Osaka meet high over the street, in a hall of steel and glass.', build: (k, s) => buildKyotoStation(k, s), rail: true }, hubPair(70, 50, -68, 17, -Math.PI / 2, ['', ''], ['Kansai Airport', 'Planes bring guests from all over the world.'])[1]];
 TRANSIT.shanghai = hubPair(95, 61, -62, 67, 0, ['Hongqiao Station', 'Fast trains glide in from all over the country, one every few minutes.'], ['Pudong Airport', 'Planes bring guests from all over the world.']);
 /* Bad Gastein: a line along the edge of the mountain, high above the town, out of one tunnel and into the next (line: where it lies, its single track, where the tunnels begin, where trains stop) */

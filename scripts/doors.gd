@@ -5,11 +5,12 @@ class_name Doors extends RefCounted
 
 const SIDE := 0.28   # in on one side of the door, out on the other
 const TERMINAL := [12, 17, 22, 27, 32, 35]   # how long the terminal is with its stars (W in buildAirport())
+const GABLE := 2.6    # so far beside the end of the building one walks, clear of the roof (the paving of airGable())
 
 ## Where the walking ways of a building start: on the forecourt in front of its door.
 static func front(d: Dictionary) -> Vector2:
 	if d.has("exit"):
-		var q := _frame(d) * Vector3(d.exit * (TERMINAL[-1] / 2.0 + 1.4), 0, -7.6)
+		var q := _frame(d) * Vector3(d.exit * (TERMINAL[-1] / 2.0 + GABLE), 0, -7.6)
 		return Vector2(q.x, q.z)
 	var p := _frame(d) * Vector3(_middle(d, 6), 0, {"parking": 5.4 + _step(d), "plane": -7.6}.get(d.kind, 13.4 if d.has("line") else 10.8))
 	return Vector2(p.x, p.z)
@@ -50,14 +51,14 @@ static func way_out(d: Dictionary, look: int) -> PackedVector4Array:
 	for i in out.size(): out[i] -= Vector4(across.x, 0, across.z, 0)
 	return out
 
-## An airport whose front the camera cannot see (Paris, Berlin): its door is at one end (`exit`: 1 = at +x, airGable() in transit.js), and from there
+## An airport whose front the camera cannot see well (Paris, Berlin, Cairo): its door is at one end (`exit`: 1 = at +x, airGable() in transit.js), and from there
 ## one walks round the corner and along the front to where the walking ways start.
 static func _gable(d: Dictionary, look: int, side: float) -> PackedVector4Array:
 	var e: float = d.exit
 	var x: float = TERMINAL[clampi(look, 1, 6) - 1] / 2.0
-	var last: float = TERMINAL[-1] / 2.0 + 1.4
+	var last: float = TERMINAL[-1] / 2.0 + GABLE
 	var out := PackedVector4Array()
-	var pts := [Vector3(last, 0.12, -5.6), Vector3(x + 1.4, 0.19, -5.6), Vector3(x + 1.4, 0.19, -0.5), Vector3(x - 0.6, 0.19, -0.5)]
+	var pts := [Vector3(last, 0.12, -5.6), Vector3(x + GABLE, 0.19, -5.6), Vector3(x + GABLE, 0.19, -0.5), Vector3(x - 0.6, 0.19, -0.5)]
 	if look >= 6: pts.remove_at(0)
 	for q: Vector3 in pts:
 		var p := _frame(d) * Vector3(e * (q.x + side), 0, q.z + side)
