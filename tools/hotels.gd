@@ -1,4 +1,5 @@
-# Takes the houses off the plot of the hotel (data/<city>_hotel.json, tools/hotels.py): out of models/<city>/plots.res, and the very same
+# Takes the houses off the plot of the hotel (data/<city>_hotel.json, tools/hotels.py), of the town hall and of the house of the
+# specialist (data/halls.json, tools/halls.py): out of models/<city>/plots.res, and the very same
 # triangles out of the tiles in town.scn, so whatever has been corrected in those by hand stays. Doing it twice changes nothing.
 # tools/ is hidden from Godot, so: cp tools/hotels.gd models/_p.gd && godot --headless --path . --script res://models/_p.gd -- [city ...] ; rm models/_p.gd*
 extends SceneTree
@@ -8,16 +9,20 @@ const HALF := Vector2(5.0, 4.0)      # half the plot, with its eaves, as in tool
 func _init() -> void:
 	var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
 	var only := OS.get_cmdline_user_args()
+	var halls: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/halls.json"))
 	for city: String in world.cities:
+		if not only.is_empty() and not only.has(city): continue
+		var plots_of: Array = halls.get(city, {}).values()
 		var file := "res://data/%s_hotel.json" % city
-		if not FileAccess.file_exists(file) or not only.is_empty() and not only.has(city): continue
-		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
-		var inv := Transform3D(Basis(Vector3.UP, d.ry), Vector3(d.x, 0, d.z)).affine_inverse()
+		if FileAccess.file_exists(file): plots_of.append(JSON.parse_string(FileAccess.get_file_as_string(file)))
+		var invs := plots_of.map(func(d): return Transform3D(Basis(Vector3.UP, d.ry), Vector3(d.x, 0, d.z)).affine_inverse())
 		var gone := {}
 		var path := "res://models/%s/plots.res" % city
 		var plots := _without(load(path), func(a: Vector3, b: Vector3, c: Vector3) -> bool:
-			var p := inv * ((a + b + c) / 3.0)
-			if absf(p.x) > HALF.x or absf(p.z) > HALF.y: return false
+			var m := (a + b + c) / 3.0
+			if not invs.any(func(inv: Transform3D) -> bool:
+				var p := inv * m
+				return absf(p.x) <= HALF.x and absf(p.z) <= HALF.y): return false
 			gone[_key(a, b, c)] = true
 			return true)
 		if gone.is_empty():
@@ -54,6 +59,7 @@ func _without(m: ArrayMesh, drop: Callable) -> ArrayMesh:
 		var keep := PackedInt32Array()
 		for t in range(0, all.size(), 3):
 			if not drop.call(v[all[t]], v[all[t + 1]], v[all[t + 2]]): keep.append_array(all.slice(t, t + 3))
+		if keep.is_empty(): continue
 		if keep.size() < all.size():      # corners nobody uses any more go as well
 			var to := {}
 			var used := PackedInt32Array()

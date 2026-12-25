@@ -162,5 +162,10 @@ func _tap(p: Vector2) -> void:
 	if Hotel.exists() and main.hotel_at(from, dir) < near:
 		main.ui.open_hotel()
 		return
+	var house := main.halls.place_at(from, dir)
+	if house[1] < near:
+		if house[0] == "hall": main.ui.open_hall()
+		else: main.ui.open_lab()
+		return
 	if best == "": main.ui.close()
 	else: main.ui.tap_site(best)

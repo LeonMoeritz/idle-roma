@@ -1,12 +1,12 @@
 extends UiPanel
-## The people who work for the player, one below the other, paid in gems: the town manager, the marketing manager, the concierge
-## and the archaeologist. Below each of them is what they are at.
+## The people who work for the player, one below the other, paid in gems: the town manager, the marketing manager and
+## the concierge. The specialists of the cities have a house of their own (lab_panel.gd). Below each of them is what they are at.
 ## A new one: a line in build().
 
 func title() -> String: return Game.t("Staff")
 
 func build() -> Control:
-	var people := {"manager": column(8, [_manager()]), "marketing": column(8, _marketing()), "concierge": column(8, _concierge()), "digs": column(8, _digs())}
+	var people := {"manager": column(8, [_manager()]), "marketing": column(8, _marketing()), "concierge": column(8, _concierge())}
 	if people.has(ui.staff): _scroll_to(people[ui.staff])
 	ui.staff = ""
 	return column(16, people.values())
@@ -81,7 +81,6 @@ func _changed(sound: String) -> void:
 ## How much room there is just now, for whoever looks for a sight to put on the poster.
 func refresh() -> void:
 	if w.has("wishes"): _refresh_wishes()
-	_refresh_dig()
 	if w.has("result"):
 		var r := Marketing.result()
 		w.result.visible = not r.is_empty()
@@ -147,100 +146,3 @@ func _wish(q: Dictionary, busy: bool) -> Control:
 	var lines: Array = [label(Game.t(SpecialGuests.KINDS[q.guest]), 16, INK, HEAD), paragraph(Concierge.text(q), 13, INK)]
 	if lacks: lines.append(paragraph(lacks, 13, RED2))
 	return panel(Color("#ffe39a") if busy else SAND, 14, 11, 7, [row(9, [icon(Gems.decor(q.what).icon if q.kind == "decor" else Concierge.ICONS[q.kind], 32), middle(column(0, lines)), middle(right, false)])])
-
-# ---- the archaeologist, the dig and the collection of the city (game/archaeology.gd) ----
-func _digs() -> Array:
-	var l := Archaeology.level()
-	var most := Archaeology.COSTS.size()
-	var pips: Array = []
-	for i in most: pips.append(panel(GOLD2 if i < l else Color("#dcc193"), 3, 9, 3, []))
-	var nose := func(n: int) -> String: return "%d%%" % roundi(Archaeology.NOSE[n] * 100)
-	var body := column(5, [row(3, pips), paragraph(Game.t("Digs for finds, also while you are away. A new find makes its sight famous for a day: more guests, who pay 50% more.")),
-		fact("dig", "Goes for what is missing", nose.call(l - 1) if l else "", nose.call(l) if l < most else "")])
-	var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), HEAD) if l >= most else price_button(str(Archaeology.COSTS[l]), Archaeology.COSTS[l], func():
-		if Archaeology.promote(): _changed("up"), true)
-	var kids: Array = [item("dig", Game.t("Archaeologist"), body, right)]
-	if not l: return kids
-	if not Archaeology.last.is_empty(): kids.append(_found())
-	if Archaeology.busy(): kids.append(_dig())
-	elif Archaeology.idle(): kids.append(_start())
-	if not Archaeology.finds().is_empty(): kids.append(_collection())
-	return kids
-
-## Three digs to choose from, and what each of them may bring.
-func _start() -> Control:
-	var rows: Array = []
-	for i in Archaeology.HOURS.size():
-		var odds := row(10, [])
-		for r in 3:
-			var x := roundi(Archaeology.CHANCES[i][r] * 100)
-			if x: odds.add_child(label("%s %d%%" % [Game.t(Archaeology.RARE[r]), x], 13, _tone(r)))
-		rows.append(press(row(8, [wide(column(-2, [label(Game.t("%d hours" if Archaeology.HOURS[i] > 1 else "%d hour") % Archaeology.HOURS[i], 17, BROWN, HEAD), odds])), label("›", 22, BROWN, HEAD)]), 54, GOLD, GOLD2, func():
-			if Archaeology.start(i): _changed("tap")))
-	return group(Game.t("Dig in %s") % Texts.city_name(), rows)
-
-func _tone(rare: int) -> Color: return [BROWN, Color("#1f5fae"), Color("#a81f2d")][rare]
-
-func _dig() -> Control:
-	var q := Archaeology.dig()
-	w.dig_ready = Archaeology.ready()
-	if w.dig_ready:
-		return press(row(9, [icon("dig", 32), wide(column(-3, [label(Game.t("The archaeologist is back!"), 17, BROWN, HEAD), label(Texts.city_name(q.city), 13, BROWN)])), label(Game.t("Show me"), 16, BROWN, HEAD)]), 56, GOLD, GOLD2, func():
-			if Archaeology.collect(): ui.render())
-	w.dig_left = label("", 18, INK, HEAD)
-	var bar := ProgressBar.new()
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, 12)
-	bar.max_value = 1
-	bar.step = 0.001
-	bar.add_theme_stylebox_override("background", style(Color("#ecd5aa"), 6))
-	bar.add_theme_stylebox_override("fill", style(GOLD, 6))
-	w.dig_bar = bar
-	return panel(Color("#fde9b0"), 14, 12, 9, [column(7, [row(8, [line(label(Game.t("Digging in %s") % Texts.city_name(q.city), 16, INK, HEAD)), w.dig_left]), bar,
-		text_button(Game.t("Sure? Nothing will be found.") if ui.sure else Game.t("Call off"), func():
-			if ui.sure: Archaeology.call_off()
-			ui.sure = not ui.sure
-			_changed("tap"))])])
-
-## What has just been found.
-func _found() -> Control:
-	var q: Dictionary = Archaeology.last.find
-	var lines: Array = [label(Game.t("New find!" if Archaeology.last.new else "Found once more"), 14, RED2, HEAD), named(Game.t(q.name))]
-	if Archaeology.last.new: lines.append(paragraph(Game.t("Now in the collection of %s.") % Texts.city_name(Archaeology.last.city), 13, INK))
-	else: lines.append(paragraph(Game.t("Another museum gives you %d gems for it.") % Archaeology.AGAIN[q.rare], 13, INK))
-	if Archaeology.last.whole: lines.append(paragraph(Game.t("The collection is complete! +%d gems, and guests are happier here from now on.") % Archaeology.PRIZE, 13, Color("#2c8a4c")))
-	return panel(Color("#ffe39a"), 14, 12, 9, [row(11, [icon("find_" + q.icon, 58), middle(column(0, lines))])])
-
-func _collection() -> Control:
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
-	var all := Archaeology.finds()
-	for q in all:
-		var has := Archaeology.has(q.id)
-		var pic := icon("find_" + q.icon, 46)
-		if not has: pic.modulate = Color(0.25, 0.16, 0.12, 0.22)
-		var name := paragraph(Game.t(q.name) if has else "?", 12, INK if has else SOFT)
-		var rare := label(Game.t(Archaeology.RARE[q.rare]), 11, _tone(q.rare) if has else SOFT)
-		for t: Label in [name, rare]: t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var c := panel(SAND, 12, 5, 7, [column(1, [pic, name, rare])])
-		c.custom_minimum_size.x = 90
-		grid.add_child(wide(c))
-	var kids: Array = [grid]
-	w.famous = paragraph("", 14, INK)
-	kids.push_front(w.famous)
-	kids.append(paragraph(Game.t("Complete: guests are happier here.") if Archaeology.whole() else Game.t("All six: %d gems, and guests are happier here for good.") % Archaeology.PRIZE))
-	return group(Game.t("Collection of %s") % Texts.city_name() + "  %d/%d" % [all.filter(func(q): return Archaeology.has(q.id)).size(), all.size()], kids)
-
-func _refresh_dig() -> void:
-	if w.has("dig_ready") and w.dig_ready != Archaeology.ready():
-		ui.render()
-		return
-	if w.has("dig_left") and Archaeology.busy():
-		w.dig_left.text = Texts.fmt_time(Archaeology.left())
-		w.dig_bar.value = 1.0 - Archaeology.left() / maxf(1.0, float(Archaeology.dig().until) - float(Archaeology.dig().from))
-	if w.has("famous"):
-		var on := Archaeology.famous()
-		w.famous.visible = on != ""
-		if on: w.famous.text = Game.t("Famous now: %s, for %s") % [Texts.site_name(on), Texts.fmt_time(Game.s.famous.t)]

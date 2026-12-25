@@ -49,6 +49,12 @@ func _init() -> void:
 				if f.begins_with("service_") and f.ends_with(".bin"): _model(raw + city + "/" + f, "res://models/%s/%s.res" % [city, f.get_basename()])
 		quit()
 		return
+	if only.has("halls"):   # just what tools/halls.py makes: the town halls and the houses of the specialists
+		for city: String in world.cities:
+			for f in DirAccess.get_files_at(raw + city + "/"):
+				if (f.begins_with("hall_") or f.begins_with("lab_")) and f.ends_with(".bin"): _model(raw + city + "/" + f, "res://models/%s/%s.res" % [city, f.get_basename()])
+		quit()
+		return
 	if only.has("hotel"):   # just what tools/hotels.py makes, with its light
 		for city: String in world.cities:
 			var made := "res://data/%s_hotel.json" % city
