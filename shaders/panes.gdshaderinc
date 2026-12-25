@@ -144,12 +144,16 @@ vec3 painted(vec3 c, vec3 wn, vec3 eye, float px, float id, out float glass, out
 		bool flats = kind == 17, old_ = id > 796.5 && id < 871.5;      // an old house of few floors
 		vec2 want = old_ ? vec2(0.86, 1.4) : flats ? vec2(0.78, 1.4) : vec2(0.45, 1.4);      // a storey is as high as in tools/web/js/skyline.js: a little more than a person
 		float style = flats ? 0.0 : floor(4.0 * hash1(vec2(id, 7.0)));      // 0 = all glass, 1 = ribbons of windows, 2 = fins from top to bottom, 3 = a frame every third pane
-		vec2 n = max(vec2(1.0), floor(2.0 * h / want + 0.5)), s = 2.0 * h / n, k = floor((p + h) / s), f = p + h - (k + 0.5) * s;
+		vec2 n = max(vec2(1.0), floor(2.0 * h / want + 0.5)), s = 2.0 * h / n;
+		// On a front with a slanting edge the metres of the model run askew, and the floors with them: there the spot in the city counts
+		float slant = abs(dFdx(p.y) * dFdy(at.y) - dFdy(p.y) * dFdx(at.y));
+		if (slant > 0.2 * length(vec2(dFdx(at.y), dFdy(at.y))) * length(vec2(dFdx(p.y), dFdy(p.y)))) { s = want; p = vec2(dot(at.xz, vec2(wn.z, -wn.x)), at.y) - h; }
+		vec2 k = floor((p + h) / s), f = p + h - (k + 0.5) * s;
 		vec2 room_ = vec2(flats ? k.x : floor((k.x + floor(3.0 * hash1(vec2(k.y, id + 5.0)))) / (2.0 + floor(2.0 * hash1(vec2(id, 41.0))))), k.y);      // two or three panes are one room
 		float a = hash1(room_ + id), b = hash1(k * 1.7 + id + 3.0), see = seen_by(s.x, px), up = clamp((at.y - 1.5) / 26.0, 0.0, 1.0), floor_ = hash1(vec2(k.y, id));
 		vec2 o = flats ? s * vec2(0.3, 0.27) : vec2(s.x * 0.5 - (style == 1.0 ? 0.006 : style == 2.0 ? 0.05 : 0.016), s.y * (style == 1.0 ? 0.31 : 0.36));
 		// What gives a tall front its scale from afar: floors full of machines behind louvres, and piers from top to bottom. Both stand out: a lit side, and a shadow beside them
-		float every_ = 8.0 + floor(4.0 * hash1(vec2(id, 21.0))), plant = flats || old_ ? 0.0 : step(mod(floor(at.y / s.y) + floor(9.0 * hash1(vec2(id, 23.0))), every_), 0.5), bay = (style == 2.0 ? 4.0 : style == 1.0 ? 7.0 : 5.0) * s.x;
+		float every_ = 15.0 + floor(6.0 * hash1(vec2(id, 21.0))), plant = flats || old_ || style == 0.0 || at.y < 14.0 ? 0.0 : step(mod(floor((at.y - f.y) / s.y) + floor(9.0 * hash1(vec2(id, 23.0))), every_), 0.5), bay = (style == 2.0 ? 4.0 : style == 1.0 ? 7.0 : 5.0) * s.x;
 		float to_pier = every(p.x + h.x, bay), side_ = dot(g_sun, vec3(wn.z, 0.0, -wn.x)) > 0.0 ? 1.0 : -1.0, pier = flats || old_ || n.x < 5.0 ? 0.0 : rule(to_pier, 0.05, px), beside = flats || old_ || n.x < 5.0 ? 0.0 : clamp(1.0 - (-to_pier * side_ - 0.05) / 0.13, 0.0, 1.0) * step(0.05, -to_pier * side_);
 		float rise_ = flats ? s.y * 0.06 : s.y * 0.48 - o.y, hole = cover(o.x - abs(f.x), px) * cover(o.y - abs(f.y - rise_), px);
 		hole *= 1.0 - max(pier, plant);
@@ -199,7 +203,7 @@ vec3 painted(vec3 c, vec3 wn, vec3 eye, float px, float id, out float glass, out
 			if (style == 0.0 || style == 3.0) wall = mix(wall, pane_ * 0.62, cover(s.x * 0.5 - 0.016 - abs(f.x), px) * step(f.y, rise_ - o.y - 0.03) * step(0.03 - s.y * 0.5, f.y));
 			pane_ *= 1.0 - 0.35 * rule(f.y - rise_ + o.y * 0.45, 0.016, px);
 		}
-		if (plant > 0.0) wall = c * 0.2 + vec3(0.05, 0.055, 0.065) + 0.07 * rule(every(f.y, 0.16), 0.035, px);
+		if (plant > 0.0) wall *= mix(1.0, 0.72 + 0.4 * rule(every(f.y, 0.2), 0.05, px), seen_by(0.2, px));      // the colour of the frame, or it would be a black gap in the front
 		wall = mix(wall, mix(c, vec3(0.80, 0.84, 0.88), 0.72), pier);
 		// each pane sits a little behind the frame, which throws a shadow on it from above and from the side of the sun
 		float inset = flats ? 0.09 : 0.06, sunk = max(clamp(1.0 - (o.y - (f.y - rise_)) / inset, 0.0, 1.0), clamp(1.0 - (o.x - f.x * side_) / inset, 0.0, 1.0)) * see;
@@ -207,8 +211,8 @@ vec3 painted(vec3 c, vec3 wn, vec3 eye, float px, float id, out float glass, out
 		vec3 day = mix(wall, pane_, hole);
 		vec3 night = (flats ? pane_ * 0.18 : dusk_ * 0.55) + lamp * (on * much * clamp(room, 0.3, 1.3));
 		float share = o.x * o.y / (s.x * s.y) * 4.0;                       // from far away: the mean of it all
-		bool show_ = !flats && !old_ && hash1(vec2(id, 31.0)) < 0.5;      // a tower with strips of lamps: dark but for them
-		vec3 wall_ = (wall * vec3(0.075, 0.085, 0.13) + dusk_ * 0.3) * (show_ ? 0.22 : 0.5), dark = mix(wall_, night, hole);
+		bool show_ = !flats && !old_ && mod(id, 3.0) < 0.5;      // every third tower has strips of lamps and is dark but for them; led() in sights_sh.js picks its number
+		vec3 wall_ = (wall * vec3(0.075, 0.085, 0.13) + dusk_ * 0.3) * (show_ ? 0.22 : 0.5), dark = mix(wall_, night, hole) + plant * vec3(0.030, 0.045, 0.075) * (0.7 + 0.6 * smoothstep(-0.5, 0.5, f.y / s.y));
 		day = mix(mix(wall, pane_, share), day, see);
 		dark = mix(mix(wall_, (flats ? vec3(0.3, 0.22, 0.15) : dusk_ * 0.5 + vec3(0.07, 0.1, 0.15)), share), dark, see);
 		// Two sides of a tower never have the same light: the one towards the sun or the moon, and the other. Down between the houses it gets darker

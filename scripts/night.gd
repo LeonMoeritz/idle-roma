@@ -6,6 +6,7 @@ const POWER := [0.0, 0.2, 0.29, 0.37, 0.44, 0.52]
 var sun: DirectionalLight3D
 var env: Environment
 var night := 0.0
+static var dark := 0.0      # how dark it is: 0 = day, 1 = night
 var now := []                # the light in numbers, for plate.gd: the last one says whether windows are lit
 var aim := Vector3.UP         # where sun or moon stand now; scripts/sunlight.gd follows in small steps
 var power := Vector3.ONE     # how strong the sun is, compared with the light in the shadow
@@ -128,6 +129,7 @@ func update(h := Game.hour(), fixed := false) -> void:
 	RenderingServer.global_shader_parameter_set("g_down", down)
 	RenderingServer.global_shader_parameter_set("g_haze", _vec(haze)); env.background_color = haze.linear_to_srgb()
 	RenderingServer.global_shader_parameter_set("g_night", night)
+	dark = night
 	var w: Array = Game.data.windows; i = 0
 	while i < w.size() - 2 and w[i + 1][0] <= h: i += 1
 	RenderingServer.global_shader_parameter_set("g_win", lerpf(w[i][1], w[i + 1][1], (h - w[i][0]) / (w[i + 1][0] - w[i][0])))

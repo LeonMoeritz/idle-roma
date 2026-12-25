@@ -1,6 +1,6 @@
 // Opens the web version once and writes down every shader program that Godot has built by the time the city is on screen,
 // so that the page can give them to the graphics card at once, while the game is being downloaded (web/boot/shaders.js).
-// Four lists: with a graphics card and without, drawn as fine as the screen and less fine (Quality.PIXELS): the shaders differ.
+// Six lists: with a graphics card, without, and for "low" (Quality.LOW), drawn as fine as the screen and less fine (Quality.PIXELS): the shaders differ.
 // The page must have been through tools/stamp.py, which afterwards puts the list beside it.
 // It is also the test that the game runs in a browser: it ends with 2 if a script is broken there, as when our small engine lacks a class (tools/engine).
 // node tools/shader_list.js <folder of the page> <list.json> [path of Chrome]      needs playwright or playwright-core
@@ -32,11 +32,12 @@ function record(card) {     // runs in the page, before anything else
 }
 
 let broken = false;
-async function look(browser, url, card, fine) {
+async function look(browser, url, card, fine, low) {
 	const page = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: fine ? 1 : 3.5 });
 	page.on('pageerror', (e) => console.log(String(e).slice(0, 300)));
 	page.on('console', (m) => { if (/SCRIPT ERROR|is disabled|Unknown class/.test(m.text())) { broken = true; console.log(m.text().slice(0, 300)); } });
 	await page.addInitScript(record, card);
+	await page.addInitScript((yes) => localStorage.setItem('touristTycoonLow', yes ? '1' : '0'), low);
 	const start = Date.now();
 	await page.goto(url);
 	for (;;) {
@@ -58,8 +59,8 @@ async function look(browser, url, card, fine) {
 	await new Promise((r) => server.listen(0, '127.0.0.1', r));
 	const browser = await chromium.launch({ executablePath: chrome, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 	const all = { context: null, texts: [], programs: {} };
-	for (const kind of ['card fine', 'card', 'none fine', 'none']) {
-		const { context, texts, programs } = await look(browser, `http://127.0.0.1:${server.address().port}/`, kind.startsWith('card'), kind.endsWith('fine'));
+	for (const kind of ['card fine', 'card', 'none fine', 'none', 'low fine', 'low']) {
+		const { context, texts, programs } = await look(browser, `http://127.0.0.1:${server.address().port}/`, !kind.startsWith('none'), kind.endsWith('fine'), kind.startsWith('low'));
 		if (broken) process.exit(2);     // it does not even run: nothing to publish
 		if (!context || programs.length < 40) throw new Error(`only ${programs.length} programs`);
 		all.context = context;

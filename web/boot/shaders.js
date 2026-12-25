@@ -32,8 +32,11 @@
 		// they differ where the processor has to draw (Quality.no_card()), and where the city is drawn less fine than the screen (PIXELS and handheld() in scripts/quality.gd)
 		const card = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
 		const phone = /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
-		const kind = (/swiftshader|llvmpipe|softpipe|basic render|software/i.test(name) ? 'none' : 'card') + (innerWidth * innerHeight * devicePixelRatio ** 2 > (phone ? 1.5e6 : 2.2e6) ? '' : ' fine');
+		let low = false;            // no effects at all: the player chose so last time
+		try { low = localStorage.getItem('touristTycoonLow') === '1'; } catch (e) {}
+		const kind = (low ? 'low' : /swiftshader|llvmpipe|softpipe|basic render|software/i.test(name) ? 'none' : 'card') + (innerWidth * innerHeight * devicePixelRatio ** 2 > (low ? phone ? 2.6e6 : 3.7e6 : phone ? 1.5e6 : 2.2e6) ? '' : ' fine');
 		for (const [a, b] of list.programs[kind]) {
+			if (phone && list.texts[a].includes('#define MODE_RENDER_DEPTH\n')) continue;      // only other devices draw the depth first (project.godot)
 			const k = key(list.texts[a], list.texts[b]);
 			ready.has(k) || ready.set(k, []);
 			const p = build(gl, list.texts[a], list.texts[b]);

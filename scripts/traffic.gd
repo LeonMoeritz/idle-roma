@@ -281,6 +281,7 @@ func setup() -> void:
 		mm.use_custom_data = true
 		mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
 		mm.mesh = load(vehicle("car_" + id))
+		Far.add(mm, vehicle("car_" + id))
 		mm.instance_count = int(k.n)
 		for i in mm.instance_count: mm.set_instance_color(i, Color.WHITE)
 		sets[id] = mm

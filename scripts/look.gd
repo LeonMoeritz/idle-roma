@@ -15,10 +15,13 @@ const MIRROR := 1.0          # how much water and wet streets mirror
 static var on := true        # off to compare
 static var force := -1.0     # for pictures: how thick the mist is
 
+static var shafts := false      # is there any light in the air to be worked out (scripts/beams.gd)?
+
 static func update(h: float, night: float, sun: DirectionalLight3D) -> void:
 	var t: Dictionary = TOWNS.get(Game.city, TOWNS.rome)
 	var set_ := RenderingServer.global_shader_parameter_set
 	if not on:
+		shafts = false
 		for q in [["g_air", Vector4(0, 6, 0, 0)], ["g_rays", Vector4.ZERO], ["g_low", Vector3.ONE], ["g_high", Vector3.ONE], ["g_grade", Vector4(0, 1, 0, 0)]]: set_.call(q[0], q[1])
 		return
 	# thickest around sunrise, a little in the evening, and once more when a shower is over and the wet streets steam
@@ -42,6 +45,7 @@ static func update(h: float, night: float, sun: DirectionalLight3D) -> void:
 	var beams := (0.16 + 0.5 * gold + 0.25 * Weather.damp) * clampf(sunny, 0, 1) * (1 - 0.8 * Weather.gloom) * (1 - night)
 	var tone := Color("#fff2dc").lerp(Color("#ffc37a"), gold)
 	set_.call("g_rays", Vector4(tone.r * beams, tone.g * beams, tone.b * beams, t.get("beams", 16.0) if beams > 0.01 else 0.0))
+	shafts = beams > 0.01 or thick > 0 and sunny > 0.05
 	var low := Vector3(t.low[0], t.low[1], t.low[2]).lerp(Vector3(0.90, 0.95, 1.16), night)
 	var high := Vector3(t.high[0], t.high[1], t.high[2]).lerp(Vector3(1.06, 1.0, 0.90), 0.6 * gold).lerp(Vector3(1.04, 1.0, 0.97), night)
 	set_.call("g_low", low)

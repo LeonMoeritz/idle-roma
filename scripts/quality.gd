@@ -12,11 +12,16 @@ const STEPS := [   # smooth edges, sharpness, shadows with simpler edges (web bu
 	[Viewport.MSAA_DISABLED, 1.0, false, 1],
 	[Viewport.MSAA_DISABLED, 1.0, true, 2],
 	[Viewport.MSAA_DISABLED, 0.75, true, 2],
-	[Viewport.MSAA_DISABLED, 0.5, true, 2]]
+	[Viewport.MSAA_DISABLED, 0.5, true, 2],
+	[Viewport.MSAA_DISABLED, 1.0, true, 0]]      # "low": every pixel, but no effects at all, see _build()
+const LOW := 5
 const PIXELS := 2.2e6    # a phone has twice as many, too small to tell apart: the city is drawn with this many at most (signs and numbers with all), except with "high"
-const PIXELS_PHONE := 1.5e6    # the same for phones and tablets; web/boot/shaders.js knows both numbers
+const PIXELS_PHONE := 1.5e6    # the same for phones and tablets; web/boot/shaders.js knows these numbers
+const PIXELS_LOW := 3.7e6      # with "low" the picture stays sharp: a pixel costs hardly anything there ...
+const PIXELS_LOW_PHONE := 2.6e6
+const DENSE := 4e6             # a screen with so many pixels needs only half as many samples for smooth edges
 const FEWEST := 5e5      # and there never fewer than this, whatever the step
-const FIXED := {"high": 0, "medium": 2, "low": 4}
+const FIXED := {"high": 0, "medium": 2, "low": LOW}
 const NO_CARD := 2       # when the processor has to draw: straight to this one, and no further (a smaller picture hardly saves it anything)
 const LAST := 3          # "auto" never gets coarser than this
 const LAST_PHONE := 4    # ... but on a phone that is still below POOR there
@@ -67,6 +72,7 @@ func setup(s: DirectionalLight3D, l: Sunlight, allowed: bool) -> void:
 	auto = allowed
 	lame = no_card(chip())
 	phone = phone or handheld()
+	if allowed and not Game.w.has("quality") and OS.has_feature("web") and JavaScriptBridge.eval("localStorage.getItem('touristTycoonLow')", true) == "1": Game.w.quality = "low"      # tools/shader_list.js asks for it like this
 	get_window().size_changed.connect(_sharpen)
 	choose(Game.w.get("quality", "auto"), false)
 	limit()
@@ -89,19 +95,19 @@ func choose(q: String, restart := true) -> void:
 		Glide.calm = CALM if q == "low" else 1.0
 	elif restart: step = 0
 	elif auto and Game.now() - float(Game.w.get("step_at", 0.0)) < DAY:   # what it found out last time
-		step = clampi(int(Game.w.get("step", 0)), 0, _last())
+		step = LOW if phone and int(Game.w.get("step", 0)) == LOW else clampi(int(Game.w.get("step", 0)), 0, _last())
 		Glide.calm = CALM if Game.w.get("calm", false) else 1.0
 	if phone and not FIXED.has(q): step = maxi(step, FIRST_PHONE)
 	if auto and not FIXED.has(q) and lame:
 		step = NO_CARD
 		Glide.calm = CALM
+	if auto and OS.has_feature("web"): JavaScriptBridge.eval("try{localStorage.setItem('touristTycoonLow','%d')}catch(e){}" % int(step == LOW), true)      # web/boot/shaders.js has to know before the game starts
 	apply()
 
 func apply() -> void:
 	var vp := get_viewport()
-	vp.msaa_3d = STEPS[step][0]
 	_sharpen()
-	sunlight.pause = 2 if Glide.calm > 1 else STEPS[step][3]
+	sunlight.pause = 0 if step == LOW else 2 if Glide.calm > 1 else STEPS[step][3]
 	sun.shadow_enabled = not covered
 	RenderingServer.global_shader_parameter_set("g_lite", 1.0 if STEPS[step][2] else 0.0)
 	_build()
@@ -112,10 +118,12 @@ func wait(sec: float) -> void: _again(sec)
 
 func _sharpen() -> void:
 	var s := get_window().size
-	var most := 1.0 if Game.w.get("quality", "auto") == "high" else minf(1, sqrt((PIXELS_PHONE if phone else PIXELS) / maxf(1, s.x * s.y)))
+	var limit_: float = INF if Game.w.get("quality", "auto") == "high" else (PIXELS_LOW_PHONE if phone else PIXELS_LOW) if step == LOW else PIXELS_PHONE if phone else PIXELS
+	var most := minf(1, sqrt(limit_ / maxf(1, s.x * s.y)))
 	sharp = most * STEPS[step][1]
 	if phone: sharp = maxf(sharp, minf(most, sqrt(FEWEST / maxf(1, s.x * s.y))))
 	var vp := get_viewport()
+	vp.msaa_3d = Viewport.MSAA_2X if STEPS[step][0] == Viewport.MSAA_4X and s.x * s.y * sharp * sharp > DENSE else STEPS[step][0]
 	if is_equal_approx(vp.scaling_3d_scale, sharp): return
 	vp.scaling_3d_scale = sharp
 	if Sunlight.used and Engine.get_frames_drawn() > 0: _skip.call_deferred()
@@ -136,9 +144,10 @@ func _again(wait: float) -> void:
 	since = Time.get_ticks_usec() / 1e6 + wait
 
 ## Where the processor does the drawing, the shaders leave out what is not needed right now. Nowhere else: building them takes a phone
-## so long that the game would stop for a moment, and a graphics card skips what does not apply anyway.
+## so long that the game would stop for a moment, and a graphics card skips what does not apply anyway. But "low" is chosen by hand and stays:
+## there the shaders have no effects in them at all, always the same ones, so that the web page can order them in advance.
 func _build() -> void:
-	var want := "#define LITE\n" + ("#define NIGHT\n" if night else "") + ("#define SEASON\n" if Game.data.id != "cairo" else "") if lame and Sunlight.used and STEPS[step][2] else ""
+	var want := "#define LITE\n#define NIGHT\n#define SEASON\n" if step == LOW and Sunlight.used else "#define LITE\n" + ("#define NIGHT\n" if night else "") + ("#define SEASON\n" if Game.data.id != "cairo" else "") if lame and Sunlight.used and STEPS[step][2] else ""
 	if want == defined: return
 	if full.is_empty(): for s: Shader in CITY + PLATE: full.append(s.code)
 	defined = want
@@ -223,7 +232,7 @@ static func _slow() -> float:
 	return SLOW_SAVING if beat != null and beat > 25 else SLOW
 
 func _process(_dt: float) -> void:
-	if not auto or step >= _last() and from < 0 or Game.w.get("quality", "auto") != "auto": return
+	if not auto or step >= _last() and from < 0 and not (phone and step < LOW and Game.w.get("step", 0) != LOW) or Game.w.get("quality", "auto") != "auto": return
 	var now := Time.get_ticks_usec() / 1e6
 	var before := gap
 	gap = now - last
@@ -253,6 +262,10 @@ func _process(_dt: float) -> void:
 			_remember()
 			_again(AGAIN)
 			return
+	if step >= _last() and phone and from < 0 and fps < POOR and Game.w.get("step", 0) != LOW:      # too slow even so: next time it starts without any effects. Not now, for the new shaders would stop the game
+		Game.w.step = LOW
+		Game.w.step_at = Game.now()
+		return
 	if step >= _last() or step >= LAST and fps >= POOR: return
 	if from < 0:
 		from = step

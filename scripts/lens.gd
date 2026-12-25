@@ -24,7 +24,7 @@ func _init() -> void:
 
 func _process(_dt: float) -> void:
 	var k := kind()
-	visible = k != "off" and not main.quality.covered      # the globe is no model town
+	visible = k != "off" and Quality.step != Quality.LOW and not main.quality.covered      # the globe is no model town
 	if not visible: return
 	var s := get_viewport().get_visible_rect().size
 	var tall := get_window().size.y

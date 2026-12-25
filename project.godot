@@ -29,7 +29,8 @@ window/handheld/orientation=6
 [rendering]
 
 renderer/rendering_method="mobile"
-driver/depth_prepass/enable.web=false
+driver/depth_prepass/enable.web_android=false
+driver/depth_prepass/enable.web_ios=false
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=2
 lights_and_shadows/directional_shadow/size=4096
@@ -68,6 +69,10 @@ g_win={
 g_time={
 "type": "float",
 "value": 0.0
+}
+g_beams={
+"type": "sampler2D",
+"value": ""
 }
 g_lamps={
 "type": "sampler2D",

@@ -9,6 +9,8 @@ var touches := {}      # finger -> where it is
 var moved := 0.0       # how far the finger or the mouse has gone since it came down
 var pinch := {}        # distance, angle and middle of two fingers at the last step
 var twist := 0.0       # turning starts only after a clear twist, so zooming never turns the map by accident
+var began := {}        # where two fingers came down, until it is clear what they are at
+var leaning := false   # both slide up or down side by side: that tilts the camera
 var last_touch := -9999
 var down_at := Vector2.ZERO   # where the finger came down
 
@@ -31,6 +33,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			touches.erase(e.index)
 		pinch = {}
 		twist = 0
+		leaning = false
+		began = touches.duplicate() if touches.size() == 2 else {}
 	elif e is InputEventScreenDrag:
 		last_touch = Time.get_ticks_msec()
 		if not touches.has(e.index): return
@@ -46,7 +50,20 @@ func _unhandled_input(e: InputEvent) -> void:
 		var a: Vector2 = f[0]
 		var b: Vector2 = f[1]
 		var now := {"d": a.distance_to(b), "an": (b - a).angle(), "c": (a + b) / 2}
-		if not pinch.is_empty():
+		if touches.size() == 2 and not began.is_empty():
+			var ids: Array = touches.keys()
+			var u: Vector2 = a - began[ids[0]]
+			var v: Vector2 = b - began[ids[1]]
+			if maxf(u.length(), v.length()) < _slop() * 1.6: return      # too little to tell what is meant
+			var side: Vector2 = began[ids[1]] - began[ids[0]]
+			leaning = u.y * v.y > 0 and minf(absf(u.y), absf(v.y)) > _slop() * 0.4 and absf(u.x) + absf(v.x) < 0.7 * absf(u.y + v.y) and absf(side.x) > absf(side.y)
+			began = {}
+			pinch = {}
+		if leaning:
+			if not pinch.is_empty():
+				camera.lean((now.c.y - pinch.c.y) / camera.size().y * 2.2)
+				camera.snap()
+		elif not pinch.is_empty():
 			camera.aim.dist *= pinch.d / maxf(1.0, now.d)
 			var q := angle_difference(pinch.an, now.an)
 			twist += q
@@ -64,7 +81,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: camera.aim.dist *= 1.15
 		camera.limit()
 	elif e is InputEventMouseMotion:
-		if e.button_mask & MOUSE_BUTTON_MASK_RIGHT: camera.aim.az -= e.relative.x * 0.008
+		if e.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE):
+			camera.aim.az -= e.relative.x * 0.008
+			camera.lean(e.relative.y * 0.005)
 		elif e.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			moved += e.relative.length()
 			if moved >= 7: camera.pan_from(e.position - e.relative, e.position)
@@ -72,6 +91,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.keycode == KEY_ESCAPE: main.ui.close()
 		if e.keycode == KEY_Q: camera.aim.az += PI / 4
 		if e.keycode == KEY_E: camera.aim.az -= PI / 4
+		if e.keycode == KEY_R: camera.lean(0.15)
+		if e.keycode == KEY_F: camera.lean(-0.15)
 		if e.keycode >= KEY_1 and e.keycode <= KEY_5: main.ui.dock_key(e.keycode - KEY_1)
 
 ## Drag turns the globe, two fingers or the wheel bring it closer, a tap picks a city.

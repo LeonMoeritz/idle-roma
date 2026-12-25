@@ -151,6 +151,7 @@ func setup() -> void:
 	mm.use_custom_data = true
 	mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
 	mm.mesh = load("res://models/person.res")
+	Far.add(mm, "res://models/person.res")
 	var most := maxi(Game.RUSH_PEOPLE if Game.full else MAX, Game.stress.people + LOCALS + 40) + int(MORE.get(Game.city, 0))
 	mm.instance_count = most
 	for i in most: mm.set_instance_color(i, Color.WHITE)

@@ -44,7 +44,7 @@ func _settings_game() -> Control:
 			ui.render()), paragraph(Game.t("Miniature: soft in front and behind, like a photo of a model. Cinema: lights shine and the picture bulges a little as well."))]),
 		_size(),
 		group(Game.t("Your city"), [link(Game.t("Tourist statistics"), func(): ui.sound("tap"); ui.show_panel("stats"))]),
-		group(Game.t("Controls"), [paragraph(Game.t("Drag to move, pinch to zoom, twist two fingers to turn the map." if DisplayServer.is_touchscreen_available() else "Drag to move, scroll to zoom, right-click drag or Q and E to turn. 1 to 5 open menus, Esc closes."), 14)]),
+		group(Game.t("Controls"), [paragraph(Game.t("Drag to move, pinch to zoom, twist two fingers to turn the map. Slide both fingers up or down to look from higher up or from the side." if DisplayServer.is_touchscreen_available() else "Drag to move, scroll to zoom, right-click drag to turn and tilt (or Q, E and R, F). 1 to 5 open menus, Esc closes."), 14)]),
 		group(Game.t("Progress"), [link(Game.t("Show the tutorial again"), func():
 			ui.sound("tap")
 			Game.w.tutorial = 0

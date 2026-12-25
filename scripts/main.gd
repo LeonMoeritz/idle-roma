@@ -36,6 +36,7 @@ var quality := Quality.new()
 var sunlight := Sunlight.new()
 var hollows := Hollows.new()
 var light_show := LightShow.new()
+var beams := Beams.new()
 var metro := Metro.new()
 var ropeway := Ropeway.new()
 var peak_tram := PeakTram.new()
@@ -122,7 +123,7 @@ func _ready() -> void:
 	pictures.main = self
 	pictures.simulation.main = self
 	await _build_town()
-	for n in [night, light_show, metro, ropeway, peak_tram, gliders, people, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, plate, blend]: add_child(n)
+	for n in [night, light_show, metro, ropeway, peak_tram, gliders, people, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, beams, plate, blend]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	wildlife.setup()
@@ -196,6 +197,7 @@ func _ready() -> void:
 	people.populate()
 	sunlight.setup(sun, camera.eye)
 	hollows.setup(sunlight)
+	beams.setup(camera.eye)
 	plate.setup(camera.eye, sunlight)
 	blend.setup(plate, hollows.box, not quality.lame or not shot.is_empty())
 	Game.upgraded.connect(_on_upgrade)
@@ -323,6 +325,7 @@ func _outer(t: Transform3D, homes: Dictionary) -> void:
 	homes.get_or_add(i, []).append(Transform3D(t.basis.orthonormalized() * Basis.from_scale(Vector3(size.x / 6.5, clampf(size.y / high, 0.94, 1.14), size.z / 5.85)), t.origin))
 
 func _build_town() -> void:
+	Far.kinds.clear()
 	Ground.open(Game.city)
 	# The still city in squares (tools/tile_models.gd): only what the camera or the sun can see is drawn.
 	var town_at := "res://models/%s/town.scn" % Game.city
@@ -393,13 +396,16 @@ func _build_town() -> void:
 			var a: Array = q.at.slice(i * 16, i * 16 + 16)
 			xforms.append(Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10])), Vector3(a[12], a[13], a[14])))
 		var made := _tiled(Game.res(q.name), xforms, [], mat if q.name.begins_with("around_low") else leafy, not q.name.begins_with("around_low"))   # grass and flowers throw no shadow
+		if not q.name.begins_with("around_low"): for n in made: Far.add(n.multimesh, "res://models/%s/%s.res" % [Game.city, q.name])
 		if q.has("when"): slope[q.when].append_array(made)
 	for q in Game.data.get("parked", []):      # cars that nobody drives (tools/parked.py)
 		var xforms := []
 		for i in q.at.size() / 16:
 			var a: Array = q.at.slice(i * 16, i * 16 + 16)
 			xforms.append(Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10])), Vector3(a[12], a[13], a[14])))
-		for n in _tiled(load(Traffic.vehicle(q.car if q.car == "bus" else "car_" + q.car)), xforms, q.paint.map(func(c): return Color(Color(c).srgb_to_linear(), 0)), tinted, true): Plate.still(n)
+		for n in _tiled(load(Traffic.vehicle(q.car if q.car == "bus" else "car_" + q.car)), xforms, q.paint.map(func(c): return Color(Color(c).srgb_to_linear(), 0)), tinted, true):
+			Plate.still(n)
+			if q.car != "bus": Far.add(n.multimesh, Traffic.vehicle("car_" + q.car))
 	await _built(0.48)
 	for i in Game.data.clouds.size(): clouds.append(mesh("res://models/cloud%d.res" % (i % 3), self, false))
 	birds.transform_format = MultiMesh.TRANSFORM_3D
@@ -813,6 +819,8 @@ func _process(real: float) -> void:
 	sunlight.calm = plate.ready_to_turn()
 	sunlight.update(dt)
 	hollows.update(dt)
+	if not globe.on: beams.update()
+	Far.update(camera.now.dist)
 	light_show.update(dt, not globe.on)
 	metro.update(dt, not globe.on)
 	ropeway.update(dt, not globe.on)

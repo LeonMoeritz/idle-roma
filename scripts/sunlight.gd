@@ -36,6 +36,7 @@ var stale := true:
 var news := 0                # counts how often something in the city has changed
 var pause := 1               # the shadows of what moves are taken in every n-th frame
 var turn := 0
+var alone := false          # nothing that moves throws a shadow (pause = 0)
 var told := [Vector3.ZERO, Color(), -1.0]   # what the shaders know about the sun
 var place := []              # from where the camera looked last time
 var age := 0.0
@@ -163,7 +164,11 @@ func update(dt: float) -> void:
 		held = Rect2()
 	_tell()
 	turn += 1
-	if on and (turn % pause == 0 or stale): moving.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if (pause == 0) != alone:                                     # only what stands still throws a shadow: the other picture is emptied once and left alone
+		alone = pause == 0
+		(moving.get_child(0) as Camera3D).cull_mask = 0 if alone else MOVES
+		moving.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if on and not alone and (turn % pause == 0 or stale): moving.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if not on:
 		RenderingServer.global_shader_parameter_set("g_shadow", Vector4.ZERO)
 		stale = true

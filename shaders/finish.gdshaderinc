@@ -1,6 +1,7 @@
 // The last touch of every picture, for all that is opaque: air, mirrored light, colours (scripts/look.gd says how much of each).
 // It is part of drawing the city, no further pass over the screen: a phone need not read and write the whole picture once more, and
 // the city looks the same while the camera moves and while it rests (scripts/plate.gd).
+global uniform sampler2D g_beams : filter_linear, repeat_disable;
 global uniform vec4 g_air;             // mist: how thick, how high it reaches above .z (metres), and .w: how much of the sun is seen in it
 global uniform vec3 g_air_color;       // its colour in the shade, ready for the screen ...
 global uniform vec3 g_air_sun;         // ... and what the sun adds
@@ -170,6 +171,16 @@ vec3 graded(vec3 c, vec2 uv) {
 	return c * (1.0 - g_grade.z * smoothstep(0.12, 0.5, dot(uv, uv)));
 }
 
+#ifndef LITE
+// What the light does on its way through the air, from the small picture of scripts/beams.gd. deep = how far down through it: 0 = above, 1 = at the ground
+float through(vec2 uv, float half_, float deep) {
+	if (deep <= 0.0) return 0.0;
+	vec4 q = textureLod(g_beams, vec2(half_ + clamp(uv.x, 0.003, 0.997) * 0.5, uv.y), 0.0);
+	deep = min(deep, 1.0) * 4.0;
+	return deep < 1.0 ? q.x * deep : deep < 2.0 ? mix(q.x, q.y, deep - 1.0) : deep < 3.0 ? mix(q.y, q.z, deep - 2.0) : mix(q.z, q.w, deep - 3.0);
+}
+#endif
+
 // c = the picture so far, wn = which way the face looks (0 = not known), uv = where on the screen, eye = the camera, ahead = where it looks
 vec3 finish(vec3 c, vec3 wn, vec2 uv, vec3 eye, vec3 ahead) {
 	if (g_border == 0.0) return min(c, vec3(1.0));            // the globe
@@ -214,38 +225,15 @@ vec3 finish(vec3 c, vec3 wn, vec2 uv, vec3 eye, vec3 ahead) {
 		if (g_night > 0.0) color += sqrt(textureLod(g_lamps, (mid.xz - g_box.xy) * g_box.zw, 0.0).rgb) * 0.5 * g_night;      // it glows around the lamps
 #ifndef LITE
 		if (g_air.w > 0.0 && g_shadow.x > 0.0) {             // shafts of light: is there sun on the way through the mist?
-			float open = 1.0;
-			if (!SIMPLE) {
-				open = 0.0;
-				for (int i = 0; i < 4; i++) {
-					vec3 q = (g_sun_map * vec4(at - way * len * (0.14 + 0.24 * float(i)), 1.0)).xyz;
-					open += 0.25 * step(q.z - g_shadow.z, depth_in(texelFetch(g_still, ivec2(clamp(q.xy, vec2(0.0), vec2(0.9999)) * g_shadow.x), 0)));
-				}
-			}
+			float open = SIMPLE ? 1.0 : through(uv, 0.5, 1.0 - (at.y - g_air.z) / g_air.y);
 			color += g_air_sun * open * (0.75 + 0.5 * max(0.0, dot(normalize(way.xz + vec2(1e-4)), -normalize(g_sun.xz + vec2(1e-4)))));      // brighter towards the sun
 		}
 #endif
 		c = mix(c, color, clamp(much, 0.0, 0.62));
 	}
 #ifndef LITE
-	// Sunbeams: how much of the way from the eye down to here lies in the sun? Only where houses or trees leave some of it in the shade are there beams; high quality only
-	float up_ = g_air.z + g_rays.w - at.y;
-	if (g_rays.w > 0.0 && up_ > 0.0 && g_shadow.x > 0.0 && !SIMPLE) {
-		vec3 way = normalize(look);
-		float len = min(up_ / max(-way.y, 0.2), 42.0), off = fract(52.9829 * fract(dot(uv * vec2(1913.0, 1079.0), vec2(0.06711, 0.00584)))), open = 0.0;
-		vec4 a = g_sun_map * vec4(at, 1.0), b = g_sun_map * vec4(-way * len, 0.0);
-		for (int i = 0; i < 9; i++) {
-			float t = (float(i) + off) / 9.0;
-			vec3 q = a.xyz + b.xyz * t;
-			open += (1.0 - 0.75 * t) * step(q.z - g_shadow.z, depth_in(texelFetch(g_still, ivec2(clamp(q.xy, vec2(0.0), vec2(0.9999)) * g_shadow.x), 0)));
-		}
-		open /= 5.95;
-		// they are not all alike: leaves, wires and clouds cut them up. Measured across both the sun and the view, so that each stays one straight beam
-		float x = dot(at, normalize(cross(g_sun, ahead)));
-		vec3 w = waves(vec3(x * 0.9 + g_time * 0.03, x * 2.3 - g_time * 0.05, x * 0.31));
-		float part = 0.3 + 0.7 * smoothstep(-0.5, 0.8, w.x * 0.5 + w.y * 0.35 + w.z * 0.4), beam = open * (1.9 - 1.8 * open) * part * (0.7 + 0.6 * max(0.0, dot(way, g_sun)));
-		c += g_rays.rgb * beam * (1.0 - 0.75 * c);
-	}
+	// Sunbeams: where houses or trees leave some of the way from the eye down to here in the shade; high quality only
+	if (g_rays.w > 0.0 && g_shadow.x > 0.0 && !SIMPLE) c += g_rays.rgb * through(uv, 0.0, 1.0 - (at.y - g_air.z) / g_rays.w) * (1.0 - 0.75 * c);
 #endif
 	return min(graded(c, uv), vec3(1.0));
 }

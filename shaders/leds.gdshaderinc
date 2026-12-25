@@ -1,41 +1,47 @@
 // The towers of Hong Kong as one screen: thin strips of lamps along their floors (where they are says painted() in panes.gdshaderinc) that all show a part of the same
-// picture, as in Shenzhen and Chongqing. Six pictures take turns. Worked out for the spot in the city, so that it moves on while the camera rests as well
-// (the sheet of scripts/plate.gd knows from the blue of its deep picture where strips are). In the colours of the screen.
-const float SCENE = 15.0;       // seconds of each picture
-vec3 neon_(float x) { return mix(mix(vec3(0.0, 0.68, 1.0), vec3(1.0, 0.04, 0.5), smoothstep(0.0, 0.5, abs(fract(x) - 0.5))), vec3(0.32, 0.08, 1.0), 0.45 * smoothstep(0.32, 0.0, abs(fract(x) - 0.25))); }
-vec3 leds(vec3 p) {
-	float t = g_time, now_ = floor(t / SCENE), s = t - now_ * SCENE, u = (p.x - p.z) * 0.7071, v = p.y;
-	int which = int(mod(now_, 6.0));
-	vec3 c = vec3(0.0);
-	if (which == 0) {            // waves of colour that climb the towers
-		float w = v * 0.055 - s * 0.32 + 0.12 * sin(u * 0.11 + s * 0.5);
-		c = neon_(w) * (0.25 + 0.75 * smoothstep(0.1, 0.9, fract(w * 3.0)));
-	} else if (which == 1) {     // rain of light
-		float k = floor(u / 0.9), h = fract(sin(k * 12.9898) * 43758.5453), fall = fract((v + s * (7.0 + 7.0 * h)) / 21.0 + h * 7.0);
-		c = mix(vec3(0.1, 0.8, 1.0), vec3(1.0, 0.25, 0.7), step(0.78, h)) * pow(1.0 - fall, 5.0) + vec3(0.8, 0.95, 1.0) * smoothstep(0.03, 0.0, fall);
-	} else if (which == 2) {     // rings that open like fireworks, one after the other
-		for (int i = 0; i < 3; i++) {
-			float a = s * 0.42 + float(i) * 0.333, n = floor(a), f = a - n, h = fract(sin((n + float(i) * 7.0) * 78.233) * 43758.5453), far = length(vec2(u + 28.0 - 56.0 * h, (v - 12.0 - 12.0 * fract(h * 17.0)) * 1.3));
-			c += neon_(h) * (1.0 - f) * (smoothstep(2.2, 0.0, abs(far - f * 34.0)) + 0.25 * smoothstep(f * 34.0, 0.0, far) * f);
-		}
-	} else if (which == 3) {     // a golden dragon that winds through the town
-		float head = 62.0 - s * 10.5, d = u - head, way_ = 15.0 + 5.0 * sin(u * 0.17 + s * 0.9), wide = 2.9 * smoothstep(0.0, 3.0, d) * smoothstep(58.0, 16.0, d) + 1.2 * smoothstep(3.0, 0.0, abs(d - 3.0)), in_ = wide - abs(v - way_);
-		float scale = abs(fract(d * 0.42 + 0.35 * abs(v - way_)) - 0.5) * 2.0;
-		c = mix(vec3(1.0, 0.16, 0.06), vec3(1.0, 0.76, 0.2), scale) * smoothstep(0.0, 0.5, in_) * step(0.0, d) + vec3(1.0, 0.5, 0.1) * smoothstep(1.5, 0.0, abs(v - way_ - wide - 0.7)) * step(0.55, fract(d * 0.33)) * step(1.0, d) * step(d, 50.0);
-		c += vec3(0.02, 0.07, 0.2) * (0.6 + 0.4 * sin(v * 0.5 - s * 2.0)) * (1.0 - smoothstep(-0.5, 0.5, in_));
-	} else if (which == 4) {     // the name of the town in its own writing
-		vec2 q = vec2(u + 52.0 - s * 6.0, v - 6.0) / 17.0;
-		float k = floor(q.x), n = mod(k, 3.0);
-		c = vec3(0.10, 0.02, 0.16) + vec3(0.0, 0.1, 0.22) * smoothstep(0.0, 30.0, v);
-		if (n < 1.5 && q.y > 0.0 && q.y < 1.0) {
-			float no = n < 0.5 ? 164.0 : 165.0;
-			vec2 cell = vec2(fract(q.x), 1.0 - q.y);
-			float ink = textureLod(g_detail, vec3((vec2(mod(no, 8.0), floor(mod(no, 64.0) / 8.0)) + clamp(cell, 0.03, 0.97)) / 8.0, 9.0), 0.0).b;
-			c = mix(c, mix(vec3(0.2, 0.85, 1.0), vec3(1.0, 0.3, 0.75), q.y) * 1.15, smoothstep(0.46, 0.54, ink));
-		}
-	} else {                     // bars that dance to the music
-		float k = floor(u / 2.4), h = fract(sin(k * 91.17) * 43758.5453), high = 7.0 + 26.0 * abs(sin(s * (1.3 + h) + h * 6.0)) * (0.55 + 0.45 * sin(s * 2.1 + k * 0.6));
-		c = mix(vec3(0.1, 0.8, 1.0), vec3(1.0, 0.12, 0.6), clamp(v / 30.0, 0.0, 1.0)) * smoothstep(0.4, 0.0, v - high) * smoothstep(0.5, 0.38, abs(fract(u / 2.4) - 0.5)) + vec3(1.0) * smoothstep(0.5, 0.0, abs(v - high - 0.9));
+// picture, as in Shanghai and Shenzhen. Calm, as there: slow washes of colour that run into one another, and each picture melts into the next. Worked out for the spot in the
+// city, so that it moves on while the camera rests as well (the sheet of scripts/plate.gd knows from the blue of its deep picture where strips are). In the colours of the screen.
+const float SCENE = 45.0;       // seconds of each picture ...
+const float MELT = 9.0;         // ... of which so many belong to the change
+// one round of colour: deep blue, violet, magenta, rose gold, back through violet. No jumps, and never green
+vec3 neon_(float x) {
+	float a = 0.5 - 0.5 * cos(x * TAU), b = 0.5 - 0.5 * cos(x * TAU * 0.5 + 0.9);
+	return mix(mix(vec3(0.04, 0.42, 0.95), vec3(0.42, 0.14, 0.95), smoothstep(0.0, 0.6, a)), mix(vec3(0.92, 0.10, 0.55), vec3(1.0, 0.55, 0.26), b), smoothstep(0.45, 1.0, a));
+}
+vec3 led_scene(int which, float s, float u, float v) {
+	if (which == 0) {            // the whole town glows in one wash of colour that wanders through it
+		float w = u * 0.0065 + v * 0.007 - s * 0.022;
+		return neon_(w) * (0.62 + 0.22 * waves(vec3(v * 0.09 - s * 0.35 + 0.8 * sin(u * 0.03), 0.0, 0.0)).x);
 	}
-	return min(c, vec3(1.3)) * smoothstep(0.0, 1.2, s) * smoothstep(SCENE, SCENE - 1.2, s) * g_night;
+	if (which == 1) {            // light that climbs the towers like slow breath
+		float w = v * 0.045 - s * 0.055 + 0.35 * sin(u * 0.045);
+		return neon_(0.12 + u * 0.004 + s * 0.012) * (0.28 + 0.62 * pow(0.5 + 0.5 * cos(w * TAU), 1.6));
+	}
+	if (which == 2) {            // the river mirrored on the walls: soft ripples in blue and gold
+		vec3 w = waves(vec3(u * 0.13 + v * 0.05 - s * 0.32, v * 0.21 - u * 0.04 + s * 0.23, (u + v) * 0.07 - s * 0.17));
+		float r = 0.5 + 0.5 * dot(w, vec3(0.4, 0.35, 0.25));
+		return mix(vec3(0.02, 0.16, 0.48), vec3(0.12, 0.62, 0.95), smoothstep(0.25, 0.8, r)) + vec3(0.85, 0.5, 0.18) * smoothstep(0.72, 0.98, r) * 0.7;
+	}
+	if (which == 3) {            // a golden dragon that glides through the town
+		float head = 66.0 - s * 4.2, d = u - head, way_ = 15.0 + 4.5 * sin(u * 0.12 + s * 0.3), wide = 3.0 * smoothstep(0.0, 4.0, d) * smoothstep(62.0, 14.0, d), in_ = wide - abs(v - way_);
+		vec3 c = mix(vec3(0.95, 0.22, 0.08), vec3(1.0, 0.72, 0.24), 0.5 + 0.5 * sin(d * 0.9)) * smoothstep(-0.3, 1.1, in_) * smoothstep(0.0, 1.5, d);
+		return c + mix(vec3(0.03, 0.08, 0.26), vec3(0.10, 0.05, 0.28), 0.5 + 0.5 * sin(u * 0.02 + s * 0.08)) * (1.0 - 0.8 * smoothstep(-1.5, 0.5, in_));
+	}
+	vec2 q = vec2(u + 60.0 - s * 2.4, v - 6.0) / 17.0;      // the name of the town in its own writing
+	float k = floor(q.x), n = mod(k, 3.0);
+	vec3 c = mix(vec3(0.05, 0.06, 0.24), vec3(0.16, 0.05, 0.26), smoothstep(0.0, 34.0, v));
+	if (n < 1.5 && q.y > 0.0 && q.y < 1.0) {
+		float no = n < 0.5 ? 164.0 : 165.0;
+		vec2 cell = vec2(fract(q.x), 1.0 - q.y);
+		float ink = textureLod(g_detail, vec3((vec2(mod(no, 8.0), floor(mod(no, 64.0) / 8.0)) + clamp(cell, 0.03, 0.97)) / 8.0, 9.0), 0.0).b;
+		c = mix(c, neon_(0.05 + q.y * 0.35 + s * 0.012) * 1.1, smoothstep(0.4, 0.6, ink));
+	}
+	return c;
+}
+vec3 leds(vec3 p) {
+	float now_ = floor(g_time / SCENE), s = g_time - now_ * SCENE, u = (p.x - p.z) * 0.7071;
+	int which = int(mod(now_, 5.0));
+	vec3 c = led_scene(which, s + MELT, u, p.y);
+	if (s > SCENE - MELT) c = mix(c, led_scene((which + 1) % 5, s - SCENE + MELT, u, p.y), smoothstep(SCENE - MELT, SCENE, s));
+	return min(c, vec3(1.2)) * 0.85 * g_night;
 }
