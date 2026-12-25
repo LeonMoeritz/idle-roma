@@ -270,7 +270,7 @@ func _make_top() -> void:
 const DOCK := [["projects", "crane", "Build"], ["staff", "staff", "Staff"], ["world", "globe", "World"], ["festa", "festa", "Festa"], ["goals", "goals", "Goals"]]
 const SINK := 34.0          # so far a panel reaches down over the bar, which fades out meanwhile
 const HIGH := 82.0          # of a button; less on a low window, see layout()
-const WATCH := ["watch", "watch", "Watch"]      # lights up all tourists: last on the rail of a computer, above the right end of the bar on a phone
+const WATCH := ["watch", "watch", "Watch"]      # lights up all tourists: last on the rail of a computer, under the right end of the top bar on a phone
 var dock := {}
 
 func _dock_text(id: String, fallback: String) -> String:
@@ -581,7 +581,11 @@ func layout() -> void:
 	else:
 		bar.position = Vector2((s.x - bar.size.x) / 2, s.y - low - bar.size.y)
 		w.watch.reset_size()
-		w.watch.position = Vector2(bar.position.x + bar.size.x - w.watch.size.x, bar.position.y - w.watch.size.y - 10)
+		w.watch.position = Vector2(w.top.position.x + bar_w - w.watch.size.x, under)
+		# the city service makes room for it, and goes under what stands on the left if it has to
+		w.alarm.position.x = minf(w.alarm.position.x, w.watch.position.x - w.alarm.size.x - 6)
+		for n in ["party", "fps"]:
+			if w[n].visible and w.alarm.get_rect().intersects(w[n].get_rect()): w.alarm.position.y = w[n].position.y + w[n].size.y + 6
 	for m in dock: dock[m].badge.position = Vector2(minf(dock[m].button.custom_minimum_size.x / 2 + 14, dock[m].button.custom_minimum_size.x - 23), -4)
 	board_new = 2
 	if not sheet: return
