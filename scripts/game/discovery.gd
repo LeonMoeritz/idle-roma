@@ -38,6 +38,13 @@ static var look := 0.0
 static func knows(id: String) -> bool: return Game.full or id in Game.w.get("known", [])
 static func goal(kind: String) -> bool: return not GOALS.has(kind) or knows(GOALS[kind])
 
+## For what is there but locked: how many stars it needs, and how many there are.
+static func needs(id: String) -> String:
+	var most: int = STEPS[id].stars
+	var have := Economy.stars()
+	if have >= most: return Game.t("Opens in a moment.")      # one new thing at a time, see PAUSE
+	return Game.t("Opens with 1 star. You have %d.") % have if most == 1 else Game.t("Opens with %d stars. You have %d.") % [most, have]
+
 ## The line of STEPS, with what differs from city to city.
 static func step(id: String) -> Dictionary:
 	if id == "service" and CityService.exists():

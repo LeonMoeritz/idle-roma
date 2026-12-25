@@ -2,7 +2,7 @@ extends UiPanel
 ## The page of Build (build_panel.gd) with all sights of the city, each with a button that upgrades or opens it on the spot. A tap beside the button leads to the sight.
 
 func build() -> Control:
-	var rows := column(6, [row(8, [wide(label(Game.t("Upgrade by"), 15, SOFT)), steps_choice()])] if Discovery.knows("guide") else [])
+	var rows := column(6, [row(8, [wide(label(Game.t("Upgrade by"), 15, SOFT)), steps_choice()])])
 	for id in Game.sites: rows.add_child(_sight(id))
 	return rows
 

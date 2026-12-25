@@ -58,6 +58,21 @@ static func named(title: String) -> Label: return paragraph(title, 17, INK, HEAD
 static func icon(n: String, size := 24) -> TextureRect:
 	return picture(icon_file(n), Vector2(size, size))
 
+## Something that opens later: its picture grey, with a small lock on it. The lock is there from the start and shown by set_lock().
+static func add_lock(t: TextureRect) -> TextureRect:
+	var side := t.custom_minimum_size.x
+	var lock := icon("lock", roundi(side * 0.52))
+	lock.name = "Lock"
+	lock.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	lock.position += Vector2(side * 0.2, side * 0.16)
+	t.add_child(lock)
+	set_lock(t, false)
+	return t
+
+static func set_lock(t: TextureRect, on: bool) -> void:
+	t.get_node("Lock").visible = on
+	t.self_modulate = Color(0.5, 0.45, 0.5, 0.85) if on else Color.WHITE
+
 ## Every city has its own bank note, for its money is only good there: "cash" is that of the city on screen, or of the one named.
 ## icons/cash.svg is Rome's, and that of a city without one.
 static func icon_file(n: String, city := Game.city) -> String:

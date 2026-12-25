@@ -58,7 +58,7 @@ func _items() -> Array:
 	if rest.is_empty() and here.is_empty(): kids.append(paragraph(Game.t("No items yet. Your specialist goes looking for them, and special people come to cities that are praised and attractive."), 14))
 	elif rest: kids.append(group(Game.t("Depot, for all cities"), [tiles(rest, _card)]))
 	var others: Array = [paragraph(Game.t("Items work in the city whose town hall they stand in. Moving them costs nothing."), 13)]
-	if Discovery.knows("lab"): others.append(link(Game.t(Specialist.info().house) + " – " + Game.t(Specialist.info().name), ui.open_lab))
+	others.append(link(Game.t(Specialist.info().house) + " – " + Game.t(Specialist.info().name), ui.open_lab) if Discovery.knows("lab") else locked("lab"))
 	return kids + others
 
 ## A free place, or one that a higher level opens.
