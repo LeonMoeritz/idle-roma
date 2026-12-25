@@ -10,6 +10,8 @@ const MANY := 0.06              # ... and in one that has them all
 
 static var always := -1.0       # for pictures: this share instead
 
+static var wanted := false      # from the developer page: the next one who arrives
+
 static func attractiveness() -> int:
 	return Gems.DECOR.reduce(func(sum, q): return sum + (int(q.points) if Gems.is_up(q.id) else 0), 0)
 
@@ -20,7 +22,8 @@ static func share(points := attractiveness()) -> String: return ("%.1f%%" % (cha
 
 ## "" for nearly everybody. With a concierge one comes at least every few minutes.
 static func draw() -> String:
-	if randf() >= chance() and not Concierge.due(): return ""
+	if not wanted and randf() >= chance() and not Concierge.due(): return ""
+	wanted = false
 	Concierge.since = 0.0
 	return KINDS.keys().pick_random()
 

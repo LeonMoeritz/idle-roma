@@ -22,7 +22,7 @@ static func stars() -> int:
 
 static func is_open_city(c: String) -> bool: return Game.w.openAll or Game.w.cities.has(c) or stars() >= Game.meta(c).stars
 
-static func fame(c := Game.city) -> float: return 1 + Game.world.starBonus * (stars() - stars_in(c))
+static func fame(c := Game.city) -> float: return 1 + Game.prices.starBonus * (stars() - stars_in(c))
 
 # ---- who would like to come ----
 ## How strong the stream of people is who set out for the city. Only its stars count; transport carries them (Tourism.rate)
@@ -55,11 +55,19 @@ static func next_look(level: int) -> int:
 	return (int(level / Game.data.lateStep) + 1) * int(Game.data.lateStep)
 
 # ---- what a sight earns ----
+## A visit costs what it costs in real life ("ticket" in data/prices.json) once the sight is at level FULL. Until then it is cheaper,
+## after that a little dearer. More income comes from more guests, not from guests with millions in their pockets.
+const FULL := 100
+
+## The step in the price a new look brings, or every further lateStep: 0.1 = a tenth more.
+static func look_gain(level: int) -> float: return (Game.prices.late if level > FULL else Game.prices.stage) - 1.0
+
 static func level_mult(level: int) -> float:
-	var m := 1.0
-	for i in Game.world.stageLevels.size():
-		if level >= Game.world.stageLevels[i]: m *= Game.world.stageMult[i]
-	return m * pow(2, maxi(0, floori((level - 100) / Game.world.lateStep)))
+	var late := maxi(0, floori((level - FULL) / Game.world.lateStep))
+	return pow(level / float(FULL), Game.prices.ticketGrowth) * pow(Game.prices.stage, stage_of(level) - stage_of(FULL)) * pow(Game.prices.late, late)
+
+## The ticket at this level, before projects, mood and policies. Works for every city, also those that are not on screen.
+static func ticket(c: String, id: String, level: int) -> float: return Game.meta(c).sites[id].ticket * level_mult(level) if level > 0 else 0.0
 
 static func city_mult() -> float:
 	var m := fame() * transit_mult()
@@ -67,26 +75,16 @@ static func city_mult() -> float:
 		if Game.s.projects.has(p.id): m *= p.mult
 	return m * (Game.data.festa.mult if Game.w.festa > 0 else 1.0)
 
-static func payout(id: String, level := -1) -> float:
-	var l := lv(id) if level < 0 else level
-	return Game.site(id).income * l * level_mult(l) * city_mult() * Game.busy()
-
 static func tour_time(id: String) -> float: return Game.site(id).time / (2.0 if Game.s.guides.has(id) and not is_fountain(id) and not sells(id) else 1.0)
 
-static func rate(id: String) -> float: return payout(id) / tour_time(id) if lv(id) and Game.is_open(id) else 0.0
-
-static func per_sec() -> float:      # the sum of all rates; what they have in common is worked out only once
-	var t := 0.0
-	for id in Game.sites:
-		var l := lv(id)
-		if l and Game.is_open(id): t += Game.site(id).income * l * level_mult(l) / tour_time(id)
-	return t * city_mult() * Game.busy()
+## The most a sight of the city on screen can take in a second.
+static func rate(id: String) -> float: return Game.tourism.price(id) * Game.tourism.most_visits(id) if lv(id) else 0.0
 
 ## What a city earns in a day of the game: the one on screen as counted, the others worked out, as if somebody were there.
 static func per_day(c := Game.city) -> float:
 	return Game.tourism.per_day() if c == Game.city else income_in(c) * efficiency(c) * float(Game.world.day.seconds)
 
-## Per second, worked out.
+## Per second, worked out: all sights as full as they can be while they are open. How much of that really comes in is efficiency().
 static func income_in(c: String) -> float:
 	var q := Game.saved(c)
 	if q.is_empty(): return 0
@@ -96,12 +94,16 @@ static func income_in(c: String) -> float:
 	var t := 0.0
 	for id in Game.meta(c).order:
 		var l := int(q.levels.get(id, 0))
+		if not l: continue
 		var x: Dictionary = Game.meta(c).sites[id]
-		if l: t += x.income * l * level_mult(l) * m * Game.day_share(x) / (x.time / (2.0 if q.get("guides", {}).has(id) and not is_fountain(id) and not sells(id) else 1.0))
+		var twice: bool = q.get("guides", {}).has(id) and not is_fountain(id) and not sells(id)
+		var visits: float = Game.tourism.cap_of(id, l) / (x.time / (2.0 if twice else 1.0) + 2 * Tourism.YARD)
+		if has_queue(id): visits = minf(visits, (2 if q.get("desks", {}).has(id) else 1) / Tourism.desk_time(int(q.get("lines", {}).get(id, 0))))
+		t += ticket(c, id, l) * visits * m * Game.day_share(x)
 	return t
 
 static func efficiency(c := Game.city) -> float:
-	return float(Game.saved(c).get("stats", {}).get("eff", 0.75))
+	return float(Game.saved(c).get("stats", {}).get("eff", Tourism.EFF))
 
 static func waiting_in(c: String) -> float:
 	if not Game.w.cities.has(c) or c == Game.city: return 0
@@ -126,16 +128,16 @@ static func take(id: String, c: float) -> void:
 	earn(c); Game.paid.emit(id, c)
 
 # ---- what can be bought for a sight ----
-## What the next level of a waiting line costs, compared with the first upgrades of its sight.
-const LINE_COSTS := [12.0, 90.0, 900.0, 12000.0, 200000.0]
-
+## All prices are in data/prices.json. A waiting line and a second desk cost so many times the first upgrade of their sight.
+## In whole euros.
 static func cost(id: String, n := 1) -> float:
 	var g: float = Game.site(id).growth
-	return Game.site(id).cost * pow(g, lv(id) - 1) * (pow(g, n) - 1) / (g - 1)
+	return ceilf(Game.site(id).cost * pow(g, lv(id) - 1) * (pow(g, n) - 1) / (g - 1) - 1e-6)
 
 static func can_buy(id: String) -> int:
 	var g: float = Game.site(id).growth; var c: float = Game.site(id).cost * pow(g, lv(id) - 1)
-	return maxi(0, floori(log(Game.s.coins * (g - 1) / c + 1) / log(g) + 1e-9))
+	var n := maxi(0, floori(log(Game.s.coins * (g - 1) / c + 1) / log(g) + 1e-9))
+	return n - 1 if n and cost(id, n) > Game.s.coins else n      # (rounded up to a whole euro it may just be too much)
 
 static func amount(id: String, mode: String) -> int:
 	return maxi(1, can_buy(id)) if mode == "max" else int(mode)
@@ -155,7 +157,8 @@ static func hire(id: String) -> bool:
 	if Game.s.guides.has(id) or not lv(id) or not spend(Game.site(id).guide): return false
 	Game.s.guides[id] = 1; Game.hired.emit(id); return true
 
-static func line_cost(id: String) -> float: return Game.site(id).cost * LINE_COSTS[mini(Game.tourism.line_level(id), LINE_COSTS.size() - 1)]
+static func line_cost(id: String) -> float: return line_price(id, Game.tourism.line_level(id))
+static func line_price(id: String, level: int) -> float: return Game.site(id).cost * Game.prices.lines[mini(level, Game.prices.lines.size() - 1)]
 
 static func upgrade_line(id: String) -> bool:
 	var l := Game.tourism.line_level(id)
@@ -166,9 +169,8 @@ static func upgrade_line(id: String) -> bool:
 
 ## A second ticket desk: twice as many tickets, once the line has got to level DESK_FROM.
 const DESK_FROM := 3
-const DESK_COST := 300000.0          # compared with the first upgrades of its sight, like LINE_COSTS
 static func has_desk(id: String) -> bool: return Game.s.get("desks", {}).has(id)
-static func desk_cost(id: String) -> float: return Game.site(id).cost * DESK_COST
+static func desk_cost(id: String) -> float: return Game.site(id).cost * Game.prices.desk
 static func second_desk(id: String) -> bool:
 	if has_desk(id) or not has_queue(id) or Game.tourism.line_level(id) < DESK_FROM or not spend(desk_cost(id)): return false
 	Game.s.desks[id] = 1
@@ -201,7 +203,7 @@ static func is_fountain(id: String) -> bool: return id in FOUNTAINS
 
 static func pot(id: String) -> float: return float(Game.s.get("pots", {}).get(id, 0.0))
 
-static func pot_cap(id: String) -> float: return payout(id) / tour_time(id) * POT_SECONDS
+static func pot_cap(id: String) -> float: return maxf(10.0, rate(id) * POT_SECONDS)
 
 static func collect(id: String) -> float:
 	var c := pot(id)
@@ -234,9 +236,6 @@ static func build(id: String) -> bool:
 # ---- parking garage, station and airport ----
 const HUB_MAX := 5                  # opening the station, the airport or the bus service gives the first star, like the hotel
 const OPEN_MAX := 6                 # the car park and the waterfall are there from the start: open, then five stars
-## What the stars after the first cost, by kind. Opening costs the first of the "costs" in the data.
-const HUB_STAR_COSTS := {"train": [300000.0, 20000000.0, 1500000000.0, 150000000000.0], "plane": [20000000.0, 1500000000.0, 120000000000.0, 10000000000000.0]}
-const PARKING_STAR_COSTS := [1500.0, 25000.0, 600000.0, 20000000.0, 900000000.0]   # parking starts open at level 1
 
 static func transit_list() -> Array:
 	var out: Array = Game.data.get("transit", []).duplicate()
@@ -265,13 +264,10 @@ static func transit_look(id: String) -> int:
 
 static func can_improve_transit(id: String) -> bool: return transit_level(id) < transit_max(id) and Game.coins >= transit_cost(id)
 
+## The price of the next star: of station and airport the first one opens them, car park and waterfall are open already.
 static func transit_cost(id: String) -> float:
-	var l := transit_level(id)
-	if id == "parking":
-		return 0.0 if l < 1 else PARKING_STAR_COSTS[clampi(l - 1, 0, PARKING_STAR_COSTS.size() - 1)]
-	var t := transit_info(id)
-	if l < 1 or not HUB_STAR_COSTS.has(t.kind): return t.costs[mini(l, OPEN_MAX - 1)]
-	return HUB_STAR_COSTS[t.kind][mini(l, HUB_MAX - 1) - 1]
+	var list: Array = Game.prices.transit[transit_info(id).kind]
+	return list[clampi(transit_stars(id), 0, list.size() - 1)]
 
 static func build_transit(id: String) -> bool:
 	if transit_level(id) >= transit_max(id) or not spend(transit_cost(id)): return false
@@ -281,16 +277,13 @@ static func build_transit(id: String) -> bool:
 
 # ---- the bus service ----
 ## A project in the data and in the save, where its number is that of its stars, 1 to 5. In the game it stands with the transport.
-const BUS_STAR_COSTS := [300000.0, 20000000.0, 1200000000.0, 100000000000.0]      # after the first
 const BUS_SEATS := [9, 12, 16, 20, 24]      # in each bus, per star (more would not get through the doors within Buses.HOLD)
 
 static func bus_level() -> int: return int(Game.s.projects.get("bus", 0))
 
 static func bus_seats(level := -1) -> int: return BUS_SEATS[clampi((bus_level() if level < 0 else level) - 1, 0, BUS_SEATS.size() - 1)]
 
-static func bus_cost() -> float:
-	var l := bus_level()
-	return project("bus").cost if l < 1 else BUS_STAR_COSTS[mini(l, BUS_STAR_COSTS.size()) - 1]
+static func bus_cost() -> float: return Game.prices.bus[mini(bus_level(), HUB_MAX - 1)]
 
 static func can_improve_bus() -> bool: return bus_level() < HUB_MAX and Game.coins >= bus_cost()
 

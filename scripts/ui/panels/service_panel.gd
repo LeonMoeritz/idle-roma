@@ -11,7 +11,7 @@ func build() -> Control:
 	var pips: Array = []
 	for i in CityService.MAX: pips.append(panel(GOLD2 if i < l else Color("#dcc193"), 3, 14, 3, []))
 	var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), HEAD)
-	if l == 0: right = price_button("service_c", CityService.COST, CityService.improve)
+	if l == 0: right = price_button("service_c", CityService.cost(), CityService.improve)
 	elif l < CityService.MAX:
 		right = press(row(5, [icon("heart", 24), label(str(CityService.HEARTS[l]), 16, BROWN, HEAD)]), 42, GOLD, GOLD2, CityService.improve, 13, 10)
 		right.custom_minimum_size.x = 104

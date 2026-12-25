@@ -1,0 +1,88 @@
+{
+  "about": "Everything that has to do with money, in euros, kept by hand. ticket = what a sight takes at level 100, close to the real price. Measure every change with tools/pace.tscn. See PORTING.md, Money.",
+  "ticketGrowth": 0.25,
+  "budget": 100,
+  "stage": 1.1,
+  "late": 1.05,
+  "growth": 1.03,
+  "starBonus": 0.002,
+  "lines": [10, 40, 150, 500, 1500],
+  "desk": 2500,
+  "service": 8000,
+  "projects": {
+    "gelato": {"cost": 200, "mult": 1.05},
+    "bus": {"cost": 350, "mult": 1},
+    "lights": {"cost": 2500, "mult": 1.08},
+    "signals": {"cost": 6000, "mult": 1.04},
+    "vespa": {"cost": 15000, "mult": 1.08},
+    "metro": {"cost": 30000, "mult": 1.08},
+    "boats": {"cost": 60000, "mult": 1.1},
+    "balloon": {"cost": 150000, "mult": 1.12}
+  },
+  "bus": [350, 2000, 10000, 40000, 150000],
+  "transit": {
+    "train": [600, 3500, 15000, 60000, 200000],
+    "plane": [5000, 20000, 70000, 220000, 600000],
+    "parking": [100, 700, 4000, 18000, 70000],
+    "falls": [100, 900, 5000, 22000, 90000]
+  },
+  "hotel": [700, 4000, 18000, 70000, 250000],
+  "night": [40, 60, 80, 105, 130],
+  "sites": {
+    "rome": {
+      "trevi": {"ticket": 5, "unlock": 0, "cost": 1.2, "guide": 80},
+      "steps": {"ticket": 6, "unlock": 60, "cost": 2.4, "guide": 160},
+      "pantheon": {"ticket": 8, "unlock": 180, "cost": 5, "guide": 500},
+      "forum": {"ticket": 14, "unlock": 600, "cost": 11, "guide": 1600},
+      "colosseum": {"ticket": 20, "unlock": 2200, "cost": 24, "guide": 5000},
+      "castel": {"ticket": 22, "unlock": 8000, "cost": 50, "guide": 14000},
+      "circus": {"ticket": 25, "unlock": 18000, "cost": 95, "guide": 30000},
+      "peter": {"ticket": 28, "unlock": 45000, "cost": 160, "guide": 70000}
+    },
+    "shanghai": {
+      "pearl": {"ticket": 6, "unlock": 0, "cost": 1.2, "guide": 80},
+      "garden": {"ticket": 6, "unlock": 60, "cost": 2.4, "guide": 160},
+      "bund": {"ticket": 8, "unlock": 180, "cost": 5, "guide": 500},
+      "jingan": {"ticket": 10, "unlock": 600, "cost": 11, "guide": 1600},
+      "trees": {"ticket": 14, "unlock": 2200, "cost": 24, "guide": 5000},
+      "stars": {"ticket": 16, "unlock": 8000, "cost": 50, "guide": 14000},
+      "dream": {"ticket": 45, "unlock": 18000, "cost": 95, "guide": 30000},
+      "tower": {"ticket": 26, "unlock": 45000, "cost": 160, "guide": 70000}
+    },
+    "paris": {
+      "moulin": {"ticket": 6, "unlock": 0, "cost": 1.2, "guide": 80},
+      "arc": {"ticket": 14, "unlock": 60, "cost": 3, "guide": 200},
+      "dame": {"ticket": 16, "unlock": 300, "cost": 9, "guide": 800},
+      "louvre": {"ticket": 22, "unlock": 2200, "cost": 30, "guide": 4000},
+      "eiffel": {"ticket": 36, "unlock": 15000, "cost": 85, "guide": 20000}
+    },
+    "berlin": {
+      "gallery": {"ticket": 5, "unlock": 0, "cost": 1.2, "guide": 80},
+      "tor": {"ticket": 6, "unlock": 60, "cost": 3, "guide": 200},
+      "reichstag": {"ticket": 10, "unlock": 300, "cost": 9, "guide": 800},
+      "berlinerdom": {"ticket": 15, "unlock": 2200, "cost": 30, "guide": 4000},
+      "fernsehturm": {"ticket": 27, "unlock": 15000, "cost": 85, "guide": 20000}
+    },
+    "cairo": {
+      "sphinx": {"ticket": 5, "unlock": 0, "cost": 1.2, "guide": 80},
+      "khan": {"ticket": 7, "unlock": 60, "cost": 3, "guide": 200},
+      "simbel": {"ticket": 13, "unlock": 300, "cost": 9, "guide": 800},
+      "citadel": {"ticket": 15, "unlock": 2200, "cost": 30, "guide": 4000},
+      "giza": {"ticket": 27, "unlock": 15000, "cost": 85, "guide": 20000}
+    },
+    "kyoto": {
+      "inari": {"ticket": 5, "unlock": 0, "cost": 1.2, "guide": 80},
+      "zen": {"ticket": 6, "unlock": 48.0, "cost": 2.4, "guide": 160.0},
+      "kinkaku": {"ticket": 9, "unlock": 210.0, "cost": 6.3, "guide": 560.0},
+      "pagoda": {"ticket": 13, "unlock": 1540.0, "cost": 21.0, "guide": 2800.0},
+      "castle": {"ticket": 18, "unlock": 10500.0, "cost": 59.5, "guide": 14000.0}
+    },
+    "gastein": {
+      "therme": {"ticket": 8, "unlock": 0, "cost": 2, "guide": 80},
+      "stollen": {"ticket": 28, "unlock": 200, "cost": 14, "guide": 600},
+      "ski": {"ticket": 42, "unlock": 3500, "cost": 55, "guide": 5000},
+      "steg": {"ticket": 32, "unlock": 20000, "cost": 130, "guide": 25000},
+      "hirt": {"ticket": 20, "unlock": 80, "cost": 4, "guide": 250}
+    }
+  }
+}
