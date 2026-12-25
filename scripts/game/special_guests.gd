@@ -15,6 +15,9 @@ static func attractiveness() -> int:
 
 static func chance(points := attractiveness()) -> float: return always if always >= 0 else lerpf(FEW, MANY, points / 100.0)
 
+## The same as text: "0.5%".
+static func share(points := attractiveness()) -> String: return ("%.1f%%" % (chance(points) * 100)).replace(".", "," if Game.lang == "de" else ".")
+
 ## "" for nearly everybody. With a concierge one comes at least every few minutes.
 static func draw() -> String:
 	if randf() >= chance() and not Concierge.due(): return ""
