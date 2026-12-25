@@ -88,6 +88,15 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
   - Pictures: `service=2 call=louvre send=hearts crew=1` (at work), `crew=drive` (on the road).
 - Pictures: `desks=1` opens all of them, `hearts=300`, `panel=hall page=policies`, `panel=interest`.
 
+## Comforts: time asleep, buying, what waits, the save on another device
+- A phone or browser that puts the game to sleep starts nothing anew: `Game.wake()` (every frame, and before every save) finds that the last save is more than `offline.min` seconds old, pays the time like time away and emits `woke`. The panel comes from five minutes on (`GREET` in ui.gd). Whoever holds the game up for a minute on purpose sets `s.last` afterwards, as `_open()` in main.gd does.
+- `Game.away` and `away_for` gather until they have been shown (`forget_away()`).
+- One tap buys `Economy.amount(id, mode)` levels: "1", "10" (fewer if there is not money for ten), "star" (all up to the next star, never fewer), "max". The choice is kept in the save (`w.buy`). `UiKit.hold()` lets a button go on while it is held; the panel is drawn anew at a star, and there it ends.
+- A price that cannot be paid yet says when it can ("in 12m", `Economy.seconds_to`, `Texts.soon`): `price_button` does it by itself, other buttons take `price_tag` and `show_soon`.
+- What waits in other cities (specialist back, or no more money comes in) is `WorldMenu.waits(c)`: the number on World, the sign on the globe and the lines in "Welcome back" ask it. The famous guest has a crown over the head, a sound, the number on Festa and a button Find there.
+- The save as text: `SaveFile.pack()` and `unpack()` (gzip and base64 behind `TOURIST1:`; {} if it is damaged). On the web it is a file, since a page may not read the clipboard freely; elsewhere it is copied. `Game.device()` lists what belongs to the device and stays.
+- `XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tools/check_rules.tscn` tries the rules (runs in check_cities.sh).
+
 ## Discovery: a new game opens step by step
 - A new game has the sights and the goals, nothing else: too many systems at once confused new players. `STEPS` in scripts/game/discovery.gd says with how many stars (of all cities together) each thing comes: Festa, projects, waiting lines, transport, hearts, world ... the town hall and the specialist last. One at a time (`PAUSE`), with news under the top bar (`_tell` in ui.gd) and a "!" on its button until it has been looked at.
 - Whatever shows a system asks `Discovery.knows(id)`: button, page of Build, field of the top bar, sign over the city, goal (`GOALS`), number on a button. The rules go on underneath (hearts are collected before they are shown). A new system needs a line in `STEPS`, one in `used()`, and those questions.
