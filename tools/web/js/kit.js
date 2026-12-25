@@ -250,13 +250,13 @@ class Kit {
   }
   statue(x, y, z, s, color, o = {}) {
     return this.at(x, y, z, o.ry || 0, (k) => {
-      if (o.base !== false) k.box(0, 0, 0, 0.9, 0.35, 0.9, o.baseColor || C.travLight);
-      const b = o.base === false ? 0 : 0.35;
-      k.cyl(0, b, 0, 0.2, 0.34, 0.85, 6, color);
-      k.box(0, b + 0.75, 0, 0.52, 0.5, 0.3, color);
-      k.ball(0, b + 1.45, 0, 0.2, color, { detail: 0 });
-      k.box(0.3, b + 1.0, 0.05, 0.13, 0.62, 0.13, color, { rz: o.pose === 'raise' ? -0.5 : 2.7 });
-      k.box(-0.3, b + 1.2, 0.02, 0.13, 0.6, 0.13, color, { rz: 3.0 });
+      if (o.base !== false) { const c = o.baseColor || C.travLight; k.box(0, 0, 0, 0.9, 0.12, 0.9, c); k.box(0, 0.12, 0, 0.72, 0.17, 0.72, c); k.box(0, 0.29, 0, 0.82, 0.06, 0.82, c); }
+      const b = o.base === false ? 0 : 0.35;      // a robe with a fold thrown over the shoulder, weight on one leg
+      k.loft([[0.02, b, 0, 0.33, 0.27, 1.57], [0.03, b + 0.5, 0.01, 0.23, 0.19, 1.57], [0, b + 0.82, 0, 0.18, 0.14, 1.57], [0, b + 1.12, 0.01, 0.25, 0.16, 1.57], [0, b + 1.26, 0, 0.12, 0.1, 1.57]], color, 7);
+      k.beam([0.2, b + 1.2, 0.06], [-0.2, b + 0.72, 0.15], 0.13, color, 0.09); k.beam([-0.2, b + 0.72, 0.13], [-0.16, b + 0.08, 0.24], 0.11, color, 0.08); k.cyl(0, b + 1.2, 0, 0.07, 0.09, 0.14, 6, color);
+      k.ball(0, b + 1.46, 0.01, 0.16, color, { detail: 1, sy: 1.2 }); k.ball(0, b + 1.52, -0.04, 0.165, color, { detail: 0, sy: 1.05 });
+      if (o.pose === 'raise') { k.beam([0.22, b + 1.14, 0], [0.42, b + 1.32, 0.08], 0.12, color); k.beam([0.42, b + 1.32, 0.08], [0.5, b + 1.68, 0.1], 0.1, color); } else { k.beam([0.23, b + 1.14, 0], [0.36, b + 0.84, 0.02], 0.12, color); k.beam([0.36, b + 0.84, 0.02], [0.3, b + 0.86, 0.3], 0.1, color); }
+      k.beam([-0.23, b + 1.14, 0], [-0.33, b + 0.86, 0.04], 0.12, color); k.beam([-0.33, b + 0.86, 0.04], [-0.12, b + 0.8, 0.2], 0.1, color);
       if (o.staff) k.cyl(0.62, b, 0.05, 0.04, 0.04, 2.1, 5, o.staff);
       if (o.wings) for (const d of [-1, 1]) k.box(d * 0.42, b + 0.72, -0.2, 0.62, 0.8, 0.08, o.wings, { rz: d * -0.55, ry: d * 0.35, taper: 0.45 });
     }, s);
@@ -293,7 +293,7 @@ class Kit {
     this.mark(x, y + h + 0.2, z); return this.cyl(x, y + h + 0.36, z, 0.03, 0.26, 0.2, 6, C.iron);
   }
   bench(x, z, ry = 0, y = 0.1) {
-    return this.at(x, y, z, ry, (k) => { k.box(0, 0.32, 0, 1.5, 0.1, 0.5, C.ochre); for (const d of [-0.6, 0.6]) k.box(d, 0, 0, 0.12, 0.34, 0.42, C.iron); });
+    return this.at(x, y, z, ry, (k) => { for (const d of [-0.17, 0, 0.17]) k.box(0, 0.36, d, 1.5, 0.06, 0.14, C.ochre); for (const d of [-0.58, 0.58]) { k.box(d, 0.3, 0, 0.08, 0.06, 0.48, C.iron); for (const e of [-1, 1]) k.beam([d, 0, e * 0.21], [d, 0.31, e * 0.13], 0.07, C.iron); } });
   }
   pot(x, y, z, s = 1, flower) {
     return this.at(x, y, z, 0, (k) => {
