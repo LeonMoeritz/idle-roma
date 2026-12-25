@@ -19,10 +19,11 @@ const PANELS := {
 	"away": preload("res://scripts/ui/panels/away_panel.gd"),
 	"service": preload("res://scripts/ui/panels/service_panel.gd"),
 	"hotel": preload("res://scripts/ui/panels/hotel_panel.gd"),
+	"sights": preload("res://scripts/ui/panels/sight_figures_panel.gd"),
 	"figures": preload("res://scripts/ui/panels/figures_panel.gd"),
 }
 ## These have no frame of their own: they are pages of the statistics (figures_panel.gd).
-const FIGURES := ["money", "interest", "gems", "climate", "stats"]
+const FIGURES := ["sights", "money", "interest", "gems", "climate", "stats"]
 
 var main: Main
 var root := Control.new()

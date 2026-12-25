@@ -4,7 +4,7 @@ extends UiPanel
 
 ## page -> [picture, name]
 const PAGES := {
-	"overview": ["chart", "Overview"], "money": ["cash", "Income"], "interest": ["heart", "Public interest"], "gems": ["gem", "Gems"],
+	"overview": ["chart", "Overview"], "sights": ["temple", "Sights"], "money": ["cash", "Income"], "interest": ["heart", "Public interest"], "gems": ["gem", "Gems"],
 	"climate": ["sun", "Weather and season"], "stats": ["person", "Tourists"], "hotel": ["bed", "Hotel"]}
 
 var inner: UiPanel      # the page, if it is a panel of its own
