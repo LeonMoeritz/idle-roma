@@ -92,7 +92,10 @@ WHITE, DARK, WOOD = rgb('#fbf4e4'), rgb('#4a3a34'), rgb('#9a6a42')
 def desk(a, kind, c):
     c = rgb(c); d = shade(c, 0.72)
     if kind == 'desk':          # a small counter with a lamp
-        a.box(0, 0, 1.0, 0.5, G, G + 0.78, WOOD); a.box(0, 0, 1.12, 0.6, G + 0.78, G + 0.86, shade(WOOD, 0.7)); a.box(0, 0.27, 0.7, 0.05, G + 0.2, G + 0.62, c); a.post(-0.36, 0, 0.03, G + 0.86, G + 1.16, DARK); a.box(-0.36, 0, 0.22, 0.22, G + 1.16, G + 1.34, rgb('#ffe9ae'), 0.1, 0.1, 0.5)
+        a.box(0, 0, 1.06, 0.56, G, G + 0.08, shade(WOOD, 0.6)); a.box(0, 0, 0.98, 0.48, G + 0.08, G + 0.78, WOOD); a.box(0, 0, 1.14, 0.62, G + 0.78, G + 0.85, shade(WOOD, 0.7))
+        for x in (-0.32, 0.0, 0.32): a.box(x, 0.25, 0.26, 0.04, G + 0.18, G + 0.68, shade(WOOD, 1.18)); a.box(x, 0.275, 0.18, 0.03, G + 0.24, G + 0.62, c if x == 0 else shade(WOOD, 0.85))
+        a.post(-0.4, 0, 0.09, G + 0.85, G + 0.88, d, None, 8); a.post(-0.4, 0, 0.025, G + 0.88, G + 1.12, DARK); a.box(-0.4, 0, 0.24, 0.24, G + 1.1, G + 1.28, rgb("#ffe9ae"), 0.1, 0.1, 0.5)
+        a.box(0.02, 0.02, 0.3, 0.2, G + 0.85, G + 0.88, WHITE); a.box(0.02, 0.02, 0.02, 0.21, G + 0.85, G + 0.89, d); a.box(0.38, -0.02, 0.2, 0.26, G + 0.85, G + 1.0, d); a.post(0.24, 0.18, 0.05, G + 0.85, G + 0.9, (0.93, 0.7, 0.25), None, 8)
     elif kind == 'parasol':
         a.box(0, 0, 0.9, 0.5, G, G + 0.76, WHITE); a.box(0, 0.27, 0.9, 0.05, G + 0.24, G + 0.6, c); a.post(0, -0.32, 0.04, G, G + 2.2, DARK)
         for i in range(8):

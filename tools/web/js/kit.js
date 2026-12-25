@@ -261,18 +261,28 @@ class Kit {
       if (o.wings) for (const d of [-1, 1]) k.box(d * 0.42, b + 0.72, -0.2, 0.62, 0.8, 0.08, o.wings, { rz: d * -0.55, ry: d * 0.35, taper: 0.45 });
     }, s);
   }
+  /* a rounded body along a line of rings [x, y, z, half width, half height, leans by]: animals */
+  loft(rings, color, n = 6) {
+    const at = rings.map(([x, y, z, w, h, t = 0]) => Array.from({ length: n }, (_, i) => { const a = (i + 0.5) / n * Math.PI * 2, u = Math.sin(a) * h; return [x + Math.cos(a) * w, y + u * Math.cos(t), z - u * Math.sin(t)]; }));
+    const out = [], side = (a, b, c, m) => { const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]), d = [0, 1, 2].reduce((t, i) => t + (u[(i + 1) % 3] * w[(i + 2) % 3] - u[(i + 2) % 3] * w[(i + 1) % 3]) * (a[i] + b[i] + c[i] - 3 * m[i]), 0); out.push(...a, ...(d < 0 ? c : b), ...(d < 0 ? b : c)); };
+    for (let r = 0; r + 1 < at.length; r++) { const m = [0, 1, 2].map((i) => (rings[r][i] + rings[r + 1][i]) / 2); for (let i = 0; i < n; i++) { const q = (i + 1) % n; side(at[r][i], at[r][q], at[r + 1][q], m); side(at[r][i], at[r + 1][q], at[r + 1][i], m); } }
+    for (const [r, m] of [[at[0], rings[1]], [at.at(-1), rings.at(-2)]]) for (let i = 1; i + 1 < n; i++) side(r[0], r[i], r[i + 1], m);
+    return this.raw(out, color);
+  }
+  /* rear: 1 = on its hind legs, stand: 1 = on all four, else at a gallop */
   horse(x, y, z, s, color, o = {}) {
     return this.at(x, y, z, o.ry || 0, (k) => {
-      const rear = o.rear ? -0.5 : 0;
+      const rear = o.rear ? -0.5 : 0, mane = o.mane || C.dark;
       k.at(0, 0.75, 0, 0, () => {
-        k.box(0, 0, 0, 0.42, 0.45, 1.1, color);
-        k.box(0, 0.25, 0.55, 0.26, 0.75, 0.32, color, { rx: 0.45 });
-        k.box(0, 0.85, 0.95, 0.24, 0.26, 0.55, color, { rx: 0.35 });
-        k.box(0, 0.35, 0.42, 0.1, 0.72, 0.16, o.mane || C.dark, { rx: 0.45 });
-        k.box(0, -0.2, -0.62, 0.12, 0.55, 0.12, o.mane || C.dark, { rx: 0.3 });
-        for (const a of [-1, 1]) {
-          k.box(a * 0.14, -0.72, 0.42 + (rear ? 0.3 : 0), 0.12, 0.8, 0.14, color, { rx: rear ? -0.9 : a * 0.35 });
-          k.box(a * 0.14, -0.75, -0.42, 0.12, 0.8, 0.14, color, { rx: rear ? 0.3 : a * -0.35 });
+        k.loft([[0, 0.22, -0.62, 0.1, 0.12], [0, 0.24, -0.46, 0.21, 0.24], [0, 0.2, -0.08, 0.2, 0.21], [0, 0.22, 0.3, 0.21, 0.25], [0, 0.32, 0.52, 0.13, 0.19]], color);
+        k.loft([[0, 0.3, 0.42, 0.14, 0.21, 0.8], [0, 0.66, 0.66, 0.1, 0.15, 0.9], [0, 0.96, 0.8, 0.085, 0.12, 0.9]], color);
+        k.loft([[0, 1.05, 0.76, 0.08, 0.1, 0.45], [0, 0.97, 0.94, 0.1, 0.12, 0.45], [0, 0.82, 1.16, 0.065, 0.075, 0.45], [0, 0.77, 1.25, 0.06, 0.06, 0.45]], color);
+        for (const a of [-1, 1]) k.cyl(a * 0.055, 1.1, 0.76, 0.002, 0.035, 0.13, 4, color);
+        for (let i = 0; i < 4; i++) k.box(0, 0.52 + i * 0.16, 0.44 + i * 0.09, 0.06, 0.2, 0.15, mane, { rx: 0.45 });
+        k.beam([0, 0.36, -0.6], [0, 0.18, -0.86], 0.1, mane); k.beam([0, 0.2, -0.85], [0, -0.28, -0.96], 0.12, mane);
+        for (const a of [-1, 1]) for (const f of [1, -1]) {      // hip, knee, hoof
+          const go = o.stand ? 0 : rear ? (f > 0 ? 0.5 : -0.05) : a * f * 0.34, hip = [a * 0.13, 0.12, f * 0.4], knee = [a * 0.14, rear && f > 0 ? -0.12 : -0.3, f * 0.4 + go * 0.75 + (f > 0 ? 0.05 : -0.04)], hoof = [a * 0.14, rear && f > 0 ? -0.4 : -0.68, f * 0.4 + go * (rear && f > 0 ? 0.5 : 1)];
+          k.beam(hip, knee, 0.15, color); k.beam(knee, hoof, 0.09, color); k.box(hoof[0], hoof[1] - 0.05, hoof[2] + 0.02, 0.12, 0.09, 0.15, mane);
         }
       }, 1, rear);
     }, s);
