@@ -38,7 +38,7 @@ func build() -> Control:
 			if t.kind == "parking": rows.add_child(_bus_card())
 		return rows
 	if ui.tab == "decor":
-		for q in Gems.DECOR: rows.add_child(_decor_card(q))
+		for q in Gems.list(): rows.add_child(_decor_card(q))
 		return rows
 	w.hearts = label("", 24, INK, HEAD)
 	w.places = paragraph("", 14, INK)

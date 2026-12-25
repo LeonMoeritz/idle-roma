@@ -267,6 +267,7 @@ func enter(c: String, travelling := false) -> void:
 		_free_falls()
 		for i in int(s.transit.get("airport", 0)): s.coins += OLD_AIRPORT[mini(i, 5)]
 		s.transit.erase("airport")
+	Gems.settle()
 	if c == "gastein" and s.projects.erase("balloon"): s.coins += OLD_BALLOONS
 	if s.levels.has(data.hotel.get("id", "")): _from_sight(data.hotel.id)
 	tours = {}
