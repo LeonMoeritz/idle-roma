@@ -135,6 +135,7 @@ func _city_state(c: String) -> String:
 	var t: String = Game.t("%d of %d stars") % [Economy.stars_in(c), Game.meta(c).order.size() * 5]
 	if Game.w.cities.has(c): t += Game.t(",  %s per minute") % Texts.fmt(60.0 * Economy.income_in(c) * (1.0 if c == Game.city else Gems.rate() * (1.0 + Marketing.away(c))))
 	if Marketing.city() == c: t += "\n" + Game.t("The marketing manager is here.")
+	if Archaeology.dig().get("city", "") == c: t += "\n" + Game.t("The archaeologist is back with a find." if Archaeology.ready() else "The archaeologist digs here.")
 	return t
 
 func _city_button(c: String) -> String:

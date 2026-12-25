@@ -34,12 +34,12 @@ def build(Mesh, rgb, at, ok, free, near, top):
         bar(a - 0.16, a + 0.16, -0.16, 0.16, h + 0.75, h + 1.1, rgb('#ff4a3a'), -2.7)
     for a, out in ((0.0, -1), (L, 1)):        # both stations: a floor on a base, glass, a long white wing of a roof that is open towards the ropes
         h = high[0 if a == 0 else -1]; f = h - 3.3; q = sorted((a - out * 3.2, a + out * 6.4)); r = sorted((a - out * 0.4, a + out * 5.8)); base = min(land(a + i, j) for i in (-4, 0, 6) for j in (-4, 0, 4)) - 2
-        body((q[0], q[1], -4, 4), (q[0], q[1], -3.7, 3.7), base, f, stone); bar(q[0] - 0.15, q[1] + 0.15, -3.9, 3.9, f, f + 0.22, white); bar(*r, -3.1, 3.1, f + 0.22, f + 3.0, glass, -0.35)
+        body((q[0], q[1], -4, 4), (q[0], q[1], -3.7, 3.7), base, f, stone); bar(q[0] - 0.15, q[1] + 0.15, -3.9, 3.9, f, f + 0.22, white); bar(*r, -3.1, 3.1, f + 0.22, f + 3.0, glass, -1.6)
         for i in range(5):
             x = r[0] + (r[1] - r[0]) * i / 4
             for o in (-3.15, 3.15): bar(x - 0.09, x + 0.09, o - 0.09, o + 0.09, f + 0.2, f + 4.1, white)
         w = sorted((a - out * 3.9, a + out * 6.9)); body((w[0], w[1], -4.4, 4.4), (w[0] + 0.3, w[1] - 0.3, -1.2, 1.2), f + 4.1, f + 5.3, white); bar(w[0] - 0.05, w[1] + 0.05, -4.45, 4.45, f + 3.95, f + 4.12, rgb('#19e3ff'), -2.4)
-        for k in range(int((f - base) / 2.4)): bar(q[0] + 0.7, q[1] - 0.7, -3.98, 3.98, base + 1.2 + k * 2.4, base + 2.2 + k * 2.4, rgb('#8fa3b3'), -0.4)
+        for k in range(int((f - base) / 2.4)): bar(q[0] + 0.7, q[1] - 0.7, -3.98, 3.98, base + 1.2 + k * 2.4, base + 2.2 + k * 2.4, rgb('#8fa3b3'), -1.3)
     step = np.linspace(-1.5, L + 1.5, round((L + 3) / 3) + 1); T = 0.045
     for o in (-SIDE, SIDE):
         for a, b in zip(step, step[1:]):

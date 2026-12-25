@@ -107,6 +107,7 @@ func _ready() -> void:
 	for t in Game.data.get("transit", []): _make_hub(t)
 	if CityService.exists(): _make_service()
 	for i in Concierge.MOST: marks.append(_tap_label(UiKit.panel(UiKit.GOLD, 20, 6, 6, [UiKit.icon("concierge", 26)]), open_wishes))
+	digging = _tap_label(UiKit.panel(UiKit.GOLD, 22, 6, 6, [UiKit.icon("dig", 30)]), open_dig)
 	if Hotel.exists(): _make_hotel()
 	_make_top()
 	add_child(sounds)
@@ -625,6 +626,13 @@ func open_wishes() -> void:
 	staff = "concierge"
 	show_panel("staff")
 
+## The mark over the sight where the archaeologist digs. A tap leads to them.
+var digging: PanelContainer
+func open_dig() -> void:
+	sound("tap")
+	staff = "digs"
+	show_panel("staff")
+
 ## A number rising from the map: bank notes, hearts, or gems when kind is "gem", "heart" or "smile".
 func float_text(at: Vector3, t: String, kind := "") -> void:
 	var f: Dictionary = floats.reduce(func(a, b): return b if b.t > a.t else a)
@@ -716,6 +724,13 @@ func _place_labels() -> void:
 		inn.node.visible = Hotel.level() > 0 or Game.coins >= Hotel.cost() * 0.25      # not before it is within reach
 		var q: Dictionary = Game.data.hotel
 		if inn.node.visible and _put(inn.node, Vector3(q.x, main.height(q.id) + 0.6, q.z), Vector2(0.5, 1.1)): _below_bar(inn.node)
+	var dig := Archaeology.dig()
+	digging.visible = dig.get("city", "") == Game.city
+	if digging.visible:
+		var on := Archaeology.site_of(Game.city, Archaeology.find(Game.city, dig.find))
+		if _put(digging, Vector3(Game.site(on).x, main.height(on) + 0.6, Game.site(on).z), Vector2(0.5, 1.1)):
+			digging.position.y -= tags[on].node.size.y + 4 + (service.mark.size.y + 4 if not service.is_empty() and CityService.job.get("site", "") == on else 0.0)
+			_below_bar(digging)
 	for i in marks.size():
 		var p: People.Person = Concierge.wishes[i].t.body if i < Concierge.wishes.size() else null
 		marks[i].visible = p != null and not p.hidden and main.camera.now.dist < FADE_SMALL.x
@@ -921,7 +936,7 @@ func refresh(all := true) -> void:
 func _refresh_badges() -> void:
 	var badges := {
 		"list": Game.sites.filter(func(id): return not Economy.lv(id) and Game.coins >= Game.site(id).unlock).size(),
-		"staff": int(Gems.can_promote()) + int(Marketing.can_promote()) + int(Marketing.here() and Marketing.poster() == "") + int(Concierge.can_promote()) + Concierge.wishes.filter(Concierge.can_grant).size(),
+		"staff": int(Gems.can_promote()) + int(Marketing.can_promote()) + int(Marketing.here() and Marketing.poster() == "") + int(Concierge.can_promote()) + Concierge.wishes.filter(Concierge.can_grant).size() + int(Archaeology.can_promote()) + int(Archaeology.ready() or Archaeology.idle()),
 		"projects": Game.data.city.projects.filter(func(p): return p.id != "bus" and not Economy.has_project(p.id) and Game.coins >= p.cost).size() + (1 if Economy.can_improve_bus() else 0) + (1 if Hotel.can_improve() else 0) + Economy.transit_list().filter(func(t): return Economy.can_improve_transit(t.id)).size() + (1 if Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Happiness.hearts() >= Policies.cost(id)) else 0),
 		"world": Game.cities.keys().filter(func(c): return not Game.w.cities.has(c) and Economy.is_open_city(c)).size(),
 		"goals": Goals.open().filter(func(o): return o.done).size()}

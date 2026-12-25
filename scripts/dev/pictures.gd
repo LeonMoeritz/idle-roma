@@ -68,7 +68,13 @@ func read_args() -> void:
 		Game.w.marketing = {"level": int(shot.get("campaign", "3")), "city": Game.city, "since": Game.now()}
 		Marketing.show(shot.poster)
 	if shot.has("concierge"): Game.w.concierge = int(shot.concierge)      # concierge=2: hired, at this level; with guests=0.3 there are wishes soon; grant=1: and sees to them, one after the other
-	if shot.has("staff"): main.ui.staff = shot.staff      # with panel=staff: manager, marketing or concierge
+	if shot.has("digs"):      # digs=2: the archaeologist at this level; finds=4: the city has so many, and the last one is new; dig=4: digs for so many hours, dig=0: is back
+		Game.w.archaeologist = int(shot.digs)
+		for q in Archaeology.finds().slice(0, int(shot.get("finds", "0"))):
+			Game.w.dig = {"city": Game.city, "find": q.id, "from": 0, "until": 1}
+			Archaeology.collect()
+		if shot.has("dig"): Game.w.dig = {"city": Game.city, "find": Archaeology.finds()[-1].id, "from": Game.now() - 1800, "until": Game.now() + int(shot.dig) * 3600 - 1800}
+	if shot.has("staff"): main.ui.staff = shot.staff      # with panel=staff: manager, marketing, concierge or digs
 	if shot.has("tab"): main.ui.tab = shot.tab      # which page of Build: projects, transit or policies
 	Game.tourism.begin()      # as many tourists as belong to this hour and these sights
 	for k in main.camera.now:
@@ -218,9 +224,6 @@ func frame() -> void:
 	if shot.has("cabin"):     # so much time has passed that the city has moved the camera
 		for k in main.camera.now: if shot.has(k): main.camera.now[k] = float(shot[k]); main.camera.aim[k] = main.camera.now[k]
 	if shot.has("nohud"): main.ui.visible = false         # nohud=1: only the city, without buttons and labels
-	if shot.has("move"):
-		_roll()
-		return
 	if shot.has("who"):
 		for k in ["x", "z"]: main.camera.aim[k] = shot.who.pos[k]
 		main.camera.aim.az = shot.who.ry + float(shot.get("turn", "0.4"))
@@ -284,45 +287,6 @@ func _beside() -> void:
 	cam.eye.far = 500
 	cam.eye.size = 2 * cam.eye.near * tan(deg_to_rad(float(shot.get("wide", "28"))) / 2)
 	RenderingServer.global_shader_parameter_set("g_fog", Vector2(v[2] + 40, v[2] + 260))
-	Glide.look(cam.eye, cam.size(), at.y)
-
-## A scene for the film of the loading screen, see tools/title_film.py (needs --fixed-fps 30 and noplate=1):
-## move=turned,tilt,dist,height;turned,tilt,dist,height: the camera glides from the first to the second, all around x and z or around whom find= or scene= has found
-## (then `turned` counts from where they face). secs=3, wide=28 (degrees of the picture), x2 and z2: where it looks at the end. Writes <name>_0000.jpg ...
-const WAIT := 45       # pictures until the shadows are there
-func _roll() -> void:
-	main.ui.visible = false
-	var cam := main.camera
-	var all := int(float(shot.get("secs", "3")) * 30)
-	var k: int = shot.n - WAIT
-	if k > 0: main.get_viewport().get_texture().get_image().save_jpg(shot.shot.replace(".jpg", "_%04d.jpg" % (k - 1)), 0.96)
-	if k >= all:
-		main.get_tree().quit()
-		return
-	var u := clampf(float(k) / all, 0, 1)
-	var ends: PackedStringArray = shot.move.split(";")
-	var a := ends[0].split_floats(",")
-	var b := ends[-1].split_floats(",")
-	var at := Vector3(lerpf(cam.aim.x, float(shot.get("x2", str(cam.aim.x))), u), 0, lerpf(cam.aim.z, float(shot.get("z2", str(cam.aim.z))), u))
-	var turned := lerpf(a[0], b[0], u)
-	if shot.has("who"):
-		if not shot.has("ry"): shot.ry = shot.who.ry
-		at = shot.who.pos if not shot.has("held") else shot.held.lerp(shot.who.pos, 0.12)      # a hand that holds the camera
-		shot.held = at
-		turned += shot.ry
-		cam.aim.x = at.x
-		cam.aim.z = at.z
-	var tilt := lerpf(a[1], b[1], u)
-	var dist := lerpf(a[2], b[2], u)
-	cam.aim.dist = dist
-	for i in cam.now: cam.now[i] = cam.aim[i]
-	cam.place(0)
-	at.y = Relief.around(at.x, at.z) + Ground.at(at.x, at.z) + lerpf(a[3], b[3], u)
-	cam.eye.look_at_from_position(at + Vector3(sin(turned) * cos(tilt), sin(tilt), cos(turned) * cos(tilt)) * dist, at)
-	cam.eye.near = maxf(0.5, dist * 0.08)
-	cam.eye.far = 500
-	cam.eye.size = 2 * cam.eye.near * tan(deg_to_rad(float(shot.get("wide", "28"))) / 2)
-	RenderingServer.global_shader_parameter_set("g_fog", Vector2(dist + 40, dist + 260))
 	Glide.look(cam.eye, cam.size(), at.y)
 
 ## check=<file>: every placed thing of the scene as triangles, for tools/scene_check.py (things inside houses, floating, sunk).
