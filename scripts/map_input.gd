@@ -165,18 +165,5 @@ func _tap(p: Vector2) -> void:
 	if Hotel.exists() and main.hotel_at(from, dir) < near:
 		main.ui.open_hotel()
 		return
-	if best == "" or main.ui.mode == "":      # somebody walking there? They are small, so the nearest within a finger's width
-		var who: People.Person = null
-		var least := 30.0 * get_window().content_scale_factor * (1.0 if best == "" else 0.6)
-		if camera.now.dist < 60:
-			for q in main.people.list:
-				if q.hidden or q.state == "gone" or q.kind not in ["", "local"] or q.state == "guide": continue
-				var d := camera.eye.unproject_position(Ground.on(q.pos) + Vector3(0, 0.6, 0)).distance_to(p)
-				if d < least:
-					least = d
-					who = q
-		if who:
-			main.ui.ask(who)
-			return
 	if best == "": main.ui.close()
 	else: main.ui.tap_site(best)

@@ -40,7 +40,7 @@ const PARKING_CAPS := [12, 24, 40, 60, 85, 115, 150]   # car guests by parking l
 const FILL := 55.0           # seconds an empty town takes to fill up, however many want to come
 const ROOM := 0.35           # with less than this share of the town free, fewer and fewer set out
 const STAYS := 20            # so many visits make the average the panel of a sight shows
-const KEEP := 30             # minutes in the charts
+const KEEP := 24             # minutes in the charts: two days of the game, two hours each
 const TAXI := 1.5             # they leave by the nearest edge of town if their own door is this much further
 const NEAR := 2.2             # how much they like to go on to a sight nearby
 const REST := 55.0            # seconds for the line and the breaks, on top of the way to a sight and the visit
@@ -108,9 +108,6 @@ class Spot:
 	var selling := 0                 # how many of the first in line are being served
 	var fast_in := 0.0               # seconds until the fast lane takes the next one
 	var booked := 0                  # places for the rest of a group whose first ones are here
-	var income := Meter.new()
-	var visits := Counter.new()
-	var let_in := Counter.new()      # those out of the waiting line only, not the fast lane
 	var stays: Array[float] = []     # seconds from the desk until out again, of the last STAYS visitors
 
 ## A train at its platform or a plane at its stand, from the first passenger to the last (scripts/transit.gd).
@@ -120,33 +117,6 @@ class Trip:
 	var left := 0                    # so many are still to come
 	var doors: Array[PackedVector4Array] = []     # the way from each door into the building
 	func door(t: Tourist) -> int: return absi((t.group if t.group else t).get_instance_id() >> 4) % doors.size()    # a family uses the same one
-
-## Visitors per minute, counted over the last SPAN seconds. Until so much time has passed it is worked out from what there is.
-class Counter:
-	const SPAN := 60
-	const LEAST := 10                # so the very first visitor does not count as a crowd
-	var now := 0                     # in the second that is running
-	var _last: Array[int] = []       # in each of the last seconds
-	func second() -> void:
-		_last.append(now)
-		if _last.size() > SPAN: _last.pop_front()
-		now = 0
-	func per_minute() -> int:
-		return roundi(_last.reduce(func(a, b): return a + b, 0) * 60.0 / maxi(LEAST, _last.size()))
-
-## Income per minute as the labels show it: what came in during the last SPAN seconds, brought up to date once a second.
-## Until so much time has passed it is worked out from what there is. Tickets are few and dear: a shorter time would jump with each of them.
-class Meter:
-	const SPAN := 60
-	const LEAST := 10                # so the very first ticket does not count as a rush
-	var shown := 0.0
-	var earned := 0.0                # in the second that is running
-	var _coins: Array[float] = []    # of each of the last seconds
-	func second() -> void:
-		_coins.append(earned)
-		if _coins.size() > SPAN: _coins.pop_front()
-		earned = 0.0
-		shown = _coins.reduce(func(a, b): return a + b, 0.0) * 60.0 / maxi(LEAST, _coins.size())
 
 var spots := {}
 var all: Array[Tourist] = []
@@ -159,8 +129,8 @@ var aboard := {"train": 0, "plane": 0}      # those on their way in the next tra
 var trips: Array[Trip] = []   # those that stand there and let people off
 var tide := {}                # by mode: [how busy just now, where that is heading, seconds until it turns]
 var parked := 0
-var rate_now := 0.0           # total tourist income per second, smoothed; the labels show income.shown
-var income := Meter.new()
+var rate_now := 0.0           # total tourist income per second, smoothed; the menus show per_day()
+var book := DayBook.new()
 var _second := 0.0
 var _earned := 0.0
 var _bucket := 0.0
@@ -169,7 +139,7 @@ var _turn := 0
 
 static func fresh_stats() -> Dictionary:
 	return {"visits": {}, "income": {}, "skipped": {}, "gave_up": {}, "arrived": {"car": 0, "train": 0, "plane": 0}, "turned": {"car": 0, "train": 0, "plane": 0},
-		"left": 0, "stay": 0.0, "sights": 0, "wanted": 0, "spent": 0.0, "peak": 0, "longest": 0.0, "eff": 0.75, "hours": [], "hist_inc": [], "hist_tou": [], "minutes": 0.0, "total_visits": 0, "nights": 0}
+		"left": 0, "stay": 0.0, "sights": 0, "wanted": 0, "spent": 0.0, "peak": 0, "longest": 0.0, "eff": 0.75, "hours": [], "hist_inc": [], "hist_tou": [], "book": {}, "minutes": 0.0, "total_visits": 0, "nights": 0}
 
 func stats() -> Dictionary: return Game.s.stats
 
@@ -188,7 +158,9 @@ func begin() -> void:
 	acc = 0.0
 	parked = 0
 	rate_now = 0.0
-	income = Meter.new()
+	book = DayBook.new(stats().book)
+	book.when = _counted()
+	book.show()
 	_second = 0.0
 	_earned = 0.0
 	_bucket = 0.0
@@ -316,12 +288,30 @@ func more_arrivals(mode: String) -> float:
 func in_city() -> int: return all.size()
 func inside(id: String) -> int: return spots[id].inside.size() if spots.has(id) else 0
 func queue_len(id: String) -> int: return spots[id].queue.size() if spots.has(id) else 0
-## What a sight takes in per minute.
-func site_rate(id: String) -> float: return spots[id].income.shown if spots.has(id) else 0.0
-func visitors_per_minute(id: String) -> int: return spots[id].visits.per_minute() if spots.has(id) else 0
 
-## How many the waiting line has let in within the last minute.
-func let_in_per_minute(id: String) -> int: return spots[id].let_in.per_minute() if spots.has(id) else 0
+# ---- per day, see game/day_book.gd ----
+## What is counted: "c:" + sight = its tickets, "x:" what the city service adds there, "t:" what is spent in the street on the way to it,
+## "v:" its visits; the nights in the hotel, and everybody who comes to town. Everything about money is counted in tickets of the sight.
+const NIGHTS := [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 3, 2]      # when they go to bed, roughly
+
+func _counted() -> Dictionary:
+	var out := {"came": Daily.COMING, "nights": NIGHTS}
+	for id in Game.sites:
+		if not Economy.lv(id): continue
+		var open := range(24).map(func(h): return Daily.GUESTS[h] if Game.is_open(id, h + 0.5) else 0.0)
+		for k in ["c:", "x:", "t:", "v:"]: out[k + id] = Daily.GUESTS if k == "t:" else open
+	return out
+
+func site_per_day(id: String) -> float: return book.per_day("c:" + id) * price(id)
+func visits_per_day(id: String) -> int: return roundi(book.per_day("v:" + id))
+func arrivals_per_day() -> int: return roundi(book.per_day("came"))
+func nights_per_day() -> float: return book.per_day("nights")
+func hotel_per_day() -> float: return nights_per_day() * Hotel.price()
+## The market, the ice cream, the musicians.
+func street_per_day() -> float: return _all_sights("t:")
+func service_per_day() -> float: return _all_sights("x:")
+func _all_sights(k: String) -> float: return Game.sites.reduce(func(sum, id): return sum + book.per_day(k + id) * price(id), 0.0)
+func per_day() -> float: return _all_sights("c:") + street_per_day() + service_per_day() + hotel_per_day()
 ## Seconds a visitor spends in the sight, ways in and out included. Worked out until the first one is out again.
 func avg_visit(id: String) -> float:
 	var last: Array = spots[id].stays if spots.has(id) else []
@@ -375,16 +365,11 @@ func _step(dt: float) -> void:
 		t.t -= dt
 		if t.t <= 0: arrived(t)
 	rate_now += (_earned / dt - rate_now) * minf(1.0, dt / 12.0)
-	income.earned += _earned
 	_second += dt
 	if _second >= 1.0:
 		_second -= 1.0
-		income.second()
+		book.second(_counted(), int(Game.hour()) % 24, 1.0 / float(Game.data.day.hour))
 		_income = Economy.income_in(Game.city)
-		for id in spots:
-			spots[id].income.second()
-			spots[id].visits.second()
-			spots[id].let_in.second()
 	var st := stats()
 	st.peak = maxi(int(st.peak), all.size())
 	_bucket += dt
@@ -525,6 +510,7 @@ func _spawn(mode: String, count_arrival := true) -> Tourist:
 	all.append(t)
 	if count_arrival: stats().arrived[mode] = int(stats().arrived[mode]) + 1
 	if t.guest == "": _join_in(t)
+	if count_arrival: book.add("came", t.group.members.size() if t.group else 1)
 	_next(t)
 	if t.group: for m in t.group.members: if m != t: _next(m)
 	return t
@@ -687,6 +673,7 @@ func _sleep(t: Tourist) -> void:
 	t.spent += c
 	_earned += c
 	stats().nights = int(stats().nights) + 1
+	if Hotel.price() > 0: book.add("nights", c / Hotel.price())
 	Economy.earn(c)
 	Game.slept.emit(c)
 	if people: people.home(t)
@@ -985,7 +972,6 @@ func _run(id: String, dt: float) -> void:
 	while not s.queue.is_empty() and s.queue[0].sold >= 1.0 and s.inside.size() < cap:
 		var t: Tourist = s.queue.pop_front()
 		s.selling -= 1
-		s.let_in.now += 1
 		_pay(t, id)
 		_enter(t, id)
 	Game.tours[id] = float(s.inside.size()) / maxi(1, cap)
@@ -997,8 +983,10 @@ func _pay(t: Tourist, id: String) -> void:
 	st.visits[id] = int(st.visits.get(id, 0)) + 1
 	st.income[id] = float(st.income.get(id, 0.0)) + c
 	st.total_visits = int(st.total_visits) + 1
-	spots[id].income.earned += c
-	spots[id].visits.now += 1
+	var own := c / (CityService.care() * CityService.boost(id))      # the rest is thanks to the city service
+	book.add("c:" + id, own / price(id))
+	if c > own: book.add("x:" + id, (c - own) / price(id))
+	book.add("v:" + id)
 	_earned += c
 	Economy.take(id, c)
 	if t.guest: Game.splurged.emit(t, c)
@@ -1008,9 +996,36 @@ func treat(t: Tourist, share: float) -> void:
 	var id := t.goal if Game.data.sites.has(t.goal) else t.done[-1] if t.done else ""
 	if id == "": return
 	var c := price(id) * t.budget * share
+	book.add("t:" + id, t.budget * share)
 	t.spent += c
 	_earned += c
 	Economy.earn(c)
+
+# ---- what everybody is at, for the statistics ----
+## Right now: sight, line, walk, bus, rest, park, meet (waits for the others) or bed.
+static func doing(t: Tourist) -> String:
+	var p: People.Person = t.body
+	if t.state in ["sleep", "inn"]: return "bed"
+	if p and p.rest: return "rest"
+	match t.state:
+		"visit", "out": return "sight"
+		"queue": return "line"
+		"park", "meet": return t.state
+	return "bus" if p and p.state in ["to_stop", "wait", "board", "ride"] else "walk"
+
+## And what for: new (on the way to their first sight), see, stay (to bed in the hotel) or home.
+static func plan(t: Tourist) -> String:
+	if t.state in ["sleep", "inn"] or t.goal.begins_with("h:"): return "stay"
+	if t.state == "leave": return "home"
+	return "new" if t.done.is_empty() and t.state == "walk" else "see"
+
+## How many are at each of these.
+func count(what: Callable) -> Dictionary:
+	var out := {}
+	for t in all:
+		var k: String = what.call(t)
+		out[k] = int(out.get(k, 0)) + 1
+	return out
 
 # ---- numbers for the statistics ----
 func avg_stay() -> float:
