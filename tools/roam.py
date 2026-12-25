@@ -46,6 +46,9 @@ for s in D['sites'].values():
     if len(line) > 1: pen.line(line, fill=1, width=round(1.5 / S))
 for t in D['transit']: box(t['x'], t['z'], t['w'] + 1, t['d'] + 1, t['ry'])
 if D.get('service'): box(D['service']['x'], D['service']['z'], 9, 9, D['service']['ry'])
+for w in D['traffic']['paths']:            # nor does anybody stroll where the cars turn into a yard
+    q = [((x - X0) / S, (z - Z0) / S) for x, z in w['pts']]
+    if len(q) > 1 and not any(w.get('up') or []): pen.line(q, fill=1, width=round(2.6 / S), joint='curve')
 no = np.asarray(no) > 0
 
 free = (floor == 1) & ~binary_dilation(way, disk(0.3)) & ~binary_dilation(floor == 2, disk(0.5)) & ~no

@@ -6,15 +6,36 @@ extends SceneTree
 const FEET := 0.24           # what is lower can be stepped on ...
 const HEAD := 1.6            # ... and what is higher can be walked under
 var out := PackedFloat32Array()
+var hill := PackedByteArray()      # Bad Gastein lies on a slope: heights are those over the ground, as in scripts/relief.gd
+var side := 0
+var wide := 4.0
+var half := 200.0
+
+func _rise(p: Vector3) -> Vector3:
+	if side == 0: return p
+	var a := clampf((p.x + half) / wide, 0, side - 1.001)
+	var b := clampf((p.z + half) / wide, 0, side - 1.001)
+	var k := int(b) * side + int(a)
+	a -= int(a)
+	b -= int(b)
+	var h := func(q: int) -> float: return hill.decode_u16(q * 2) / 100.0
+	return p - Vector3.UP * (h.call(k + side + 1) * (a + b - 1) + h.call(k + 1) * (1 - b) + h.call(k + side) * (1 - a) if a + b > 1 else h.call(k) * (1 - a - b) + h.call(k + 1) * a + h.call(k + side) * b)
 
 func _init() -> void:
 	var city: String = OS.get_cmdline_user_args()[0]
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % city))
 	d.merge(JSON.parse_string(FileAccess.get_file_as_string("res://data/%s_streets.json" % city)), true)
+	if d.has("rise"):
+		hill = FileAccess.get_file_as_bytes("res://data/%s_rise.bin" % city)
+		side = int(d.rise.n)
+		wide = d.rise.S
+		half = d.rise.half
 	var at := "res://models/%s/" % city
-	for t in load(at + "town.scn").instantiate().get_children(): _mesh(t.mesh, t.transform)
-	for n: String in ["cafes", "gelato", "lamps", "lights", "bus_stops", "plots", "signals", "hotel_5"]: _model(at + n, Transform3D())
-	for f in DirAccess.get_files_at(at): if f.begins_with("hall_") or f.begins_with("lab_"): _model(at + f.get_basename(), Transform3D())
+	for t in load(at + "town.scn").instantiate().get_children(): _mesh(t.mesh, t.transform, true)
+	for n: String in ["cafes", "gelato", "lamps", "lights", "bus_stops", "plots", "signals"]: _model(at + n, Transform3D())
+	var homes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/halls.json")).get(city, {}).duplicate()
+	if FileAccess.file_exists("res://data/%s_hotel.json" % city): homes.hotel = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s_hotel.json" % city))
+	for id in homes: for k in 6: if homes[id].has("x"): _model(at + "%s_%d" % [id, k], Transform3D(Basis(Vector3.UP, homes[id].ry), Vector3(homes[id].x, 0, homes[id].z)))
 	for id in d.sites:
 		var s: Dictionary = d.sites[id]
 		for k in ["_5", "_1", "_0", "_frame", "_closed", "_desk", "_fast"]: _model(at + id + k, Transform3D(Basis(Vector3.UP, s.ry), Vector3(s.x, 0, s.z)))
@@ -44,7 +65,7 @@ func _model(path: String, at: Transform3D) -> void:
 	var m = load(path + ".res")
 	if m is Mesh: _mesh(m, at)
 
-func _mesh(m: Mesh, at: Transform3D) -> void:
+func _mesh(m: Mesh, at: Transform3D, up := false) -> void:
 	if m == null: return
 	for s in m.get_surface_count():
 		var a := m.surface_get_arrays(s)
@@ -56,6 +77,10 @@ func _mesh(m: Mesh, at: Transform3D) -> void:
 			var p := at * v[idx[t]]
 			var q := at * v[idx[t + 1]]
 			var r := at * v[idx[t + 2]]
+			if up and side:
+				p = _rise(p)
+				q = _rise(q)
+				r = _rise(r)
 			var low := minf(p.y, minf(q.y, r.y))
 			var high := maxf(p.y, maxf(q.y, r.y))
 			if low > HEAD or high < -3.0: continue

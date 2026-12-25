@@ -43,4 +43,5 @@ if [ "$n" -le 10 ]; then      # the park and the door of the hotel, after everyt
 fi
 if [ "$n" -le 10 ]; then OUT="$T/lights" G lights _l -- "$c"; python3 tools/lights.py "$c" "$T/lights"; fi      # every light has a source
 if [ "$n" -le 10 ]; then G wide_lamps _w -- "$c"; python3 tools/bars.py "$c"; python3 tools/stripes.py "$c" || echo "^ a crossing is in the wrong place"; python3 tools/deck_clear.py "$c" || echo "^ something sticks through a road on pillars"; python3 tools/lanes_on_road.py "$c" || echo "^ cars drive where there is no road"; python3 tools/one_line.py "$c" || echo "^ streets that lie in each other, or road without a street"; fi      # the stripes of the crossings, no further than the kerb
+OUT="$T/roam.bin" G roam_ground _o -- "$c"; python3 tools/roam.py "$c" "$T/roam.bin"      # squares, courts and lanes people may walk over, on the finished city
 echo "== $c is built"
