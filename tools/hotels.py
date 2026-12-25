@@ -294,7 +294,7 @@ def hongkong(l):                          # a slim tower that grows with its sta
     return s
 
 W_, W_HK = W, 4.4
-STYLE = {'rome': (rome, '#e6d2aa'), 'paris': (paris, '#d8d0be'), 'cairo': (cairo, '#ead2a4'), 'kyoto': (kyoto, '#d9d6cc'), 'berlin': (berlin, '#a8a192'), 'hongkong': (hongkong, '#a9adb5')}
+STYLE = {'rome': (rome, '#e6d2aa'), 'paris': (paris, '#d8d0be'), 'cairo': (cairo, '#ead2a4'), 'kyoto': (kyoto, '#d9d6cc'), 'berlin': (berlin, '#bab2a4'), 'hongkong': (hongkong, '#a9adb5')}
 
 # ---- its light in the street, added to that of the town (scripts/night.gd) ----
 def lamps(city, data, plot, l):

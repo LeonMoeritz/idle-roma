@@ -473,7 +473,7 @@ const BERLIN_CAR_PARK = {
 const BERLIN_THEME = {
   carPark: BERLIN_CAR_PARK,
   calm: { trim: '#c9c1b0', square: '#a59d8f' }, spots: BERLIN_SPOTS, water: ['#3f6f6a', '#4c7a74', '#5f8f86', '#9dbab2', '#dde8e2'],
-  grass: '#8a9f55', blobs: ['#97a85c', '#7c9149'], pave: '#aca596', stones: ['#b8b1a2', '#9a9384', '#afa798'], walk: '#b9b2a3', slabs: ['#a8a192', '#bdb6a8'], kerb: '#8f8a7e', tar: '#6f7175', setts: ['#67696d', '#7a7c80'], bank: '#a59d8c', wall: '#bfb6a4', flowers: [C.red, '#ffffff', BLN.yellow, C.pink],
+  grass: '#8a9f55', blobs: ['#97a85c', '#7c9149'], pave: '#b6aea0', stones: ['#c0b8aa', '#a39c90', '#b7afa1'], walk: '#bab2a4', slabs: ['#a8a192', '#bdb6a8'], kerb: '#8f8a7e', tar: '#6f7175', setts: ['#67696d', '#7a7c80'], bank: '#a59d8c', wall: '#bfb6a4', flowers: [C.red, '#ffffff', BLN.yellow, C.pink],
   blocks: BERLIN_BLOCKS, floors: (R, town) => town && R() < 0.6 ? 3 : 2, houseMax: 96,
   house(k, R, w, d, fl) { berlinHouse(k, boxPlan(w, d), w, d, fl * 1.55 + 0.3, { fl, front: true, back: true, start: true, end: true, wall: shadeOf(k, BERLIN_WALLS), base: '#a39880', roof: shadeOf(k, BERLIN_BLOCKS.roofs), cloth: '#a83a34', trim: '#d9d1be', shop: false, balcony: true }); },
   gate: (k) => gateArch(k, { wall: BLN.brick, trim: BLN.sandL, tower: BLN.brickD, flag: BLN.red, stripe: '#ffffff', roof: (q, x) => { q.cyl(x, 5.7, 0, 0, 1.6, 2.6, 8, BLN.copper); } }),
