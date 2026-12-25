@@ -16,6 +16,7 @@ var around := SubViewport.new()
 var box := Rect2()
 var had := -1
 var step := 0
+var with := ""               # Quality.defined when it was taken: the simple shaders of "low" leave this picture empty
 var on := false             # not where the processor draws: it would take many seconds
 
 func setup(p: Plate, b: Rect2, able: bool) -> void:
@@ -63,7 +64,8 @@ func update() -> void:
 		RenderingServer.global_shader_parameter_set("g_blend_box", Vector4(box.position.x, box.position.y, 1.0 / box.size.x, 1.0 / box.size.y))
 		plate.place = []         # its pictures show the ground without this
 		step = 0
-	elif had < 0 or had != plate.sunlight.news and plate.checked == plate.sunlight.news and plate.todo.is_empty():      # a sight has changed, and its double as well
+	elif had < 0 or with != Quality.defined or had != plate.sunlight.news and plate.checked == plate.sunlight.news and plate.todo.is_empty():      # a sight has changed, and its double as well
 		had = plate.sunlight.news
+		with = Quality.defined
 		ground.render_target_update_mode = SubViewport.UPDATE_ONCE
 		step = 1

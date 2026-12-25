@@ -352,6 +352,8 @@ Every city goes through the year, only Bad Gastein with snow (`"valley"` in its 
   An iPad calls itself a Macintosh, so for Godot it is `web_macos`, not `web_ios`: whatever is switched off for `web_ios` has to be off for `web_macos` too.
   Without a graphics card (`lame`) the shaders are built anew with `LITE`: there a branch that is not taken costs as well, so that
   way through `fragment()` has none. Such a browser can be had with Chromium's `--use-angle=swiftshader`. Measure both ways.
+  The quality "low" uses `LITE` as well, on real graphics cards too. The resting picture (`PLATE`) must go through the same sums there (`ONLY_READY`), or the city changes its light and its
+  details whenever the camera stops. Compare after a change in either: `quality=low phone=1 frames=60 rest=45 views=24,-26,75 hour=23.5` with and without `noplate=1`, and the same with `quality=medium`.
 - `tools/weld_models.gd` runs in the deployment only: corners are put on a grid of half a millimetre (packs far better) and shared, and each face keeps its direction in its last corner. So the
   shader works out the light once per face (`READY` in lowpoly.gdshaderinc). In the editor the models are as they are in the repository.
 - A shader is built when it is first drawn, and that stops the game for up to a second. So all of them are drawn once while loading:
