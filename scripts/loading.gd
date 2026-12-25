@@ -241,7 +241,7 @@ func finish() -> void:
 	name = "Going"
 	var least := ((JOURNEY if skies else SHORTEST) + (700 if note.text else 0) - (Time.get_ticks_msec() - since)) / 1000.0
 	var t := create_tween()
-	t.tween_interval(maxf(0.2, least))
+	if least > 0.0: t.tween_interval(least)
 	if skies:
 		t.tween_callback(func():
 			veil.mouse_filter = Control.MOUSE_FILTER_IGNORE      # the city can be touched already

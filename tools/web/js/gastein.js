@@ -743,9 +743,9 @@ function congress(k, w, d) {
   for (const [x, z] of [[0.38, -0.3], [0.43, 0], [0.38, 0.3], [-0.42, 0.25]]) { k.cyl(x * w, y, z * d, 0.22, 0.22, 0.5, 8, '#ffffff'); k.cyl(x * w, y + 0.5, z * d, 0.34, 0.34, 0.12, 8, '#e8e6de'); }
 }
 /* the Grand Hotel de l'Europe: for a hundred years the largest house of the town. A long front with a gable in the middle that carries the name */
-function europe(k, w, d) {
-  const o = { town: true, fh: 1.45, wall: '#f4e6c2', roof: '#5a4a46', awning: '#8f2f33' }; for (const e of [-1, 1]) k.at(e * w * 0.33, 0, 0, 0, () => grandHotel(k, w * 0.34, d, 7, o)); k.at(0, 0, 0.35, 0, () => grandHotel(k, w * 0.34, d, 8, o));
-  const H = 0.4 + 8 * 1.45; k.at(0, 0, 0.35 + d / 2, 0, () => { k.box(0, H - 0.3, 0.08, 2.6, 1.3, 0.3, '#fffaf0'); k.gable(0, H + 1, 0.08, 3, 1.1, 0.34, '#fffaf0'); k.ao = false; k.lit(-1.6, () => { lettering(k, 'EUROPE', 0, H + 0.22, 0.27, 0.095, '#8a2f35'); }); k.ao = true; k.flag(0, H + 2, 0, 1.7, C.red, { stripe: '#ffffff', w: 1, fh: 0.6 }); });
+function europe(k, w, d, fl = 8) {
+  const o = { town: true, fh: 1.45, wall: '#f4e6c2', roof: '#5a4a46', awning: '#8f2f33' }; for (const e of [-1, 1]) k.at(e * w * 0.33, 0, 0, 0, () => grandHotel(k, w * 0.34, d, fl - 1, o)); k.at(0, 0, 0.35, 0, () => grandHotel(k, w * 0.34, d, fl, o));
+  const H = 0.4 + fl * 1.45; k.at(0, 0, 0.35 + d / 2, 0, () => { k.box(0, H - 0.3, 0.08, 2.6, 1.3, 0.3, '#fffaf0'); k.gable(0, H + 1, 0.08, 3, 1.1, 0.34, '#fffaf0'); k.ao = false; k.lit(-1.6, () => { lettering(k, 'EUROPE', 0, H + 0.22, 0.27, 0.095, '#8a2f35'); }); k.ao = true; k.flag(0, H + 2, 0, 1.7, C.red, { stripe: '#ffffff', w: 1, fh: 0.6 }); });
 }
 /* the car park at the waterfall, across the street from the congress centre: open decks of concrete between long parapets, a stair tower with the blue P.
    Every star puts one more deck on top. The cars really drive in it (scripts/parking.gd): in through the hall, up the ramps along the back, once around each deck and into a bay.
@@ -922,17 +922,17 @@ const GASTEIN_THEME = {
   dress(k, { free, markBox, markDisc }) {
     const put = (x, z, w, d, ry, fn) => { k.at(x, 0, z, ry, () => { k.box(0, 0, d / 2 + 0.45, 1.7, 0.14, 0.9, GA.stone); fn(); }); markBox(x, z, w + 1.6, d + 2.4, ry); }, G = (w, d, fl, wall, o = {}) => () => grandHotel(k, w, d, fl, Object.assign({ town: true, fh: 1.45, wall, roof: GA.slate, awning: '#b8433a' }, o));
     { const c = Math.cos(1.2), s = Math.sin(1.2), a = -2.5, b = -20; markBox(-48.2 + a * c + b * s, 19.4 - a * s + b * c, 26, 20, 1.2); }   // the mountain that comes down to the rock spa: tools/outskirts.py
-    /* left of the falls: the Straubinger at the bridge. Beside and behind the falls stands their mountain (hillock() in tools/outskirts.py): no houses north of z = -40 between the road and x = 35 */
+    /* left of the falls: the Straubinger at the bridge. Beside and behind the falls stands their mountain (hillock() in tools/outskirts.py): no houses north of z = -37 between the road and the healing tunnel */
     put(12.4, -37.2, 5.4, 5, -0.2, () => straubinger(k, 5.4, 5));
-    /* right of them: the Sponfeldner at the edge of the gorge, the hotel that closed long ago, the Europe */
-    put(27.2, -33.4, 5, 4.4, -0.25, () => sponfeldner(k, 5, 4.4)); put(LOST.x, LOST.z, LOST.w, LOST.d, LOST.ry, () => lostHotel(k)); put(41, -43.4, 10.4, 5.4, 0.05, () => europe(k, 10.4, 5.4));
+    /* right of them: the Sponfeldner at the edge of the gorge, the hotel that closed long ago */
+    put(27.2, -33.4, 5, 4.4, -0.25, () => sponfeldner(k, 5, 4.4)); put(LOST.x, LOST.z, LOST.w, LOST.d, LOST.ry, () => lostHotel(k)); markBox(44, -45, 26, 11, 0);      // behind the car park the slope begins, no house stands there
     /* on the tongue of land between the gorge and the lower falls: the Villa Solitude, which really hangs over the water like that */
     put(8.5, -19.5, 4.4, 3.8, 2.6, () => { grandHotel(k, 4.4, 3.8, 3, { town: true, fh: 1.5, wall: '#f3d999', roof: '#7a4a40', awning: '#3f7d5c' }); });
     /* where the park was: hotels in the bend of the street up to the station */
     put(-41.4, -12, 5.4, 4.4, 0.1, G(5.4, 4.4, 5, '#f6e3a6', { roof: '#7a5548' })); put(-48.2, -9, 4.8, 4.4, 0.5, G(4.8, 4.4, 5, '#fbfaf5', { roof: '#4f6b58' })); put(-43.6, -4.1, 5.6, 4.6, 0.25, G(5.6, 4.6, 6, '#f0cfb4', { tower: true })); put(-37, -6.9, 4.6, 4.4, 0.35, G(4.6, 4.4, 4, '#dfe4d2')); put(-43.7, -18, 4.8, 4.2, 0.4, G(4.8, 4.2, 4, '#f3dfae', { roof: '#7a5548' }));
-    /* below the bridge: the power house with its round terrace, the congress centre and the long white front of the Haus Austria */
+    /* below the bridge: the power house with its round terrace, the congress centre and the Grand Hotel de l'Europe */
     put(22.3, -14.2, 5.2, 4.2, 0.1, () => powerHouse(k)); k.at(18.8, 0, -9.6, 0, () => terrace(k, 3.3)); markDisc(18.8, -9.6, 4); markDisc(21, -11.6, 2.4);
-    put(36.8, -13.8, 9, 6.3, 0, () => congress(k, 9, 6.3)); put(38.2, -4, 10.4, 4.2, 0, G(10.4, 4.2, 4, '#fbfaf5', { roof: '#4a4f5c' }));
+    put(36.8, -13.8, 9, 6.3, 0, () => congress(k, 9, 6.3)); put(38.2, -4, 10.4, 4.2, 0, () => europe(k, 10.4, 4.2, 5));
     /* in the bend behind the northern bridge */
     put(-11.8, -55.2, 5.2, 4.4, 0.05, G(5.2, 4.4, 5, '#fbf1dc', { roof: '#4f6b58' })); put(-18.8, -54.4, 5.4, 4.6, 0.35, G(5.4, 4.6, 6, '#f0cfb4', { tower: true })); put(-25.4, -51.4, 4.8, 4.4, 0.6, G(4.8, 4.4, 5, '#dfe4d2'));
     /* and down the street from there: a hotel and the tower, which once stood in the way of the mountain behind the falls. South of them, at (-20.4, -24.4), is a plot */
