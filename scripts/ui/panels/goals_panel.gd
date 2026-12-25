@@ -9,7 +9,12 @@ func build() -> Control:
 		ui.sound("tap")
 		ui.show_panel("gems"))
 	if list.is_empty(): return column(8, [paragraph(Game.t("Every goal reached. %s is yours.") % Texts.city_name(), 15, INK), spend])
-	var rows := column(8, [])
+	w.sum = label("", 18, BROWN, HEAD)
+	w.all = press(row(6, [wide(label(Game.t("Claim all"), 18, BROWN, HEAD)), icon("gem", 26), w.sum]), 46, GOLD, GOLD2, func():
+		if Goals.claim_all():
+			ui.sound("vip")
+			ui.render())
+	var rows := column(8, [w.all])
 	for o in list:
 		var bar := ProgressBar.new()
 		bar.show_percentage = false
@@ -31,6 +36,10 @@ func build() -> Control:
 	return rows
 
 func refresh() -> void:
+	if not w.has("all"): return
+	var ready := Goals.ready()
+	w.all.visible = ready.size() > 1
+	w.sum.text = "+%d" % ready.reduce(func(sum, o): return sum + int(o.q.gems), 0)
 	for o in Goals.open():
 		if not w.has("qb_%d" % o.i): continue
 		w["qb_%d" % o.i].value = float(o.have) / o.want

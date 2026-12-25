@@ -141,6 +141,7 @@ func _ready() -> void:
 	metro.setup(self)
 	people.traffic = traffic
 	people.buses = buses
+	people.metro = metro
 	traffic.buses = buses
 	traffic.signals = signals
 	people.stage_of = stage
@@ -165,6 +166,7 @@ func _ready() -> void:
 	if shot.has("crowd") and Game.stress.people != int(shot.crowd):   # crowd=2000: so many tourists, as on the developer page
 		Game.stress.people = int(shot.crowd)
 		Game.enter(Game.city)
+		_built_up_cache.clear()
 	people.setup()
 	watch.setup(people.clothes, people.mm.instance_count)
 	weather.setup()
@@ -178,6 +180,7 @@ func _ready() -> void:
 	traffic.setup()
 	await _built(0.78)
 	buses.setup(people, traffic)
+	metro.open(people)
 	transit.main = self
 	traffic.shut = transit.shut
 	transit.setup(mat)
@@ -232,6 +235,7 @@ func _ready() -> void:
 	Game.tossed.connect(_on_tossed)
 	Game.splurged.connect(func(t, c): if t.body and not globe.on and not ui.title: ui.float_text(t.body.pos + Vector3(0, 2, 0), "+" + Texts.money(c)))
 	Game.collected.connect(_on_collected)
+	Game.woke.connect(ui.welcome)
 	_open()
 
 ## Everything is built: raise the curtain. The first pictures take longest, so they are drawn behind it.
@@ -240,6 +244,7 @@ func _open() -> void:
 		await _built(0.96)
 		await Quality.programs(get_tree())
 	get_viewport().disable_3d = false
+	Game.s.last = Game.now()      # building the city took its time: that is no time away
 	set_process(true)
 	if not Game.started and (shot.is_empty() or shot.has("title")): ui.open_title()
 	elif Game.away > 0: ui.show_panel("away")
@@ -283,6 +288,17 @@ func start_over() -> void:
 	await veil.covered()
 	if await veil.fetch("rome"): Game.reset()
 	else: await veil.sorry()     # nothing is erased
+	get_tree().reload_current_scene()
+
+## Go on with the save of another device.
+func take_over(d: Dictionary) -> void:
+	if flying: return
+	flying = true
+	var c: String = d.city if Game.cities.has(d.city) else "rome"
+	var veil := Loading.open(c, true)
+	await veil.covered()
+	if await veil.fetch(c): Game.take_over(d)
+	else: await veil.sorry()     # nothing is changed
 	get_tree().reload_current_scene()
 
 func mesh(model: String, parent: Node3D = self, cast := true, material: Material = mat) -> MeshInstance3D:
@@ -467,7 +483,20 @@ func stage(id: String) -> int: return preview if preview else Hotel.level() if i
 
 ## The hotel is drawn like a sight, though it is none: what counts for both goes through these.
 func _hotel() -> Array: return [Hotel.id()] if Hotel.exists() else []
-func _built_up() -> Array: return Game.sites + _hotel()
+var _built_up_cache: Array[String] = []
+var _built_up_city := ""
+var _built_up_count := -1
+var _plate_power := Vector3(INF, INF, INF)
+var _plate_glow: Array[float] = []
+func _built_up() -> Array[String]:
+	var count: int = Game.sites.size()
+	if _built_up_cache.is_empty() or _built_up_city != Game.city or _built_up_count != count:
+		_built_up_cache.clear()
+		for id: String in Game.sites: _built_up_cache.append(id)
+		if Hotel.exists(): _built_up_cache.append(Hotel.id())
+		_built_up_city = Game.city
+		_built_up_count = count
+	return _built_up_cache
 
 func refresh(id: String) -> bool:
 	var v: Site = sites[id]
@@ -549,7 +578,8 @@ func _projects() -> void:
 	light_show.allowed = not layers.has("neon") or _has("neon")
 	for k in ["vespa", "bus"]: traffic.show_kind(k, _has(k))
 	buses.on = _has("bus")
-	metro.run(Metro.TRAINS if _has("metro") else 1)
+	metro.bought = _has("metro")
+	metro.run(Metro.TRAINS if metro.bought else 1)
 	signals.show_all(_has("signals"))
 	traffic.roads.lights(_has("signals"))
 
@@ -707,7 +737,7 @@ func _added(id: String) -> Array:
 			var p := traffic.at(c.segs[c.si], minf(c.d + 8, c.segs[c.si].length))
 			return flat.call(p.x, p.y))
 		"bus": return buses.stops.map(func(q): return flat.call(q.stand.x, q.stand.y))
-		"metro": return metro.stations()
+		"metro": return metro.places()
 		"boats": return extras.sailing(clock + 3).map(func(p): return flat.call(p.x, p.z))      # the camera gets there first, then they pass by
 		"balloon": return Game.data.extras.balloons.map(func(q): return Vector3(q.x, maxf(0, q.y - Relief.around(q.x, q.z) - Ground.at(q.x, q.z)), q.z))
 	if layers.has(id): return Game.data.layers[id].spots.map(func(q): return flat.call(q[0], q[1]))
@@ -790,6 +820,7 @@ func _process(real: float) -> void:
 	var dt := minf(real, 0.05)
 	clock += dt
 	RenderingServer.global_shader_parameter_set("g_time", clock)
+	Game.wake()
 	if shot.is_empty() and (Game.w.seen or not ui.title): Game.tick(minf(real, 60))   # a new game does not begin before its title screen is left
 	if ui.title: camera.aim.az += dt * 0.05
 	slow_in -= real
@@ -833,6 +864,7 @@ func _process(real: float) -> void:
 		if vip_in <= 0:
 			people.spawn_vip()
 			vip_in = 90
+			if people.vip and not globe.on and not ui.title: ui.sound("vip")
 	fx.update(clock, jets, flames)
 	wildlife.update(clock)
 	extras.update(clock, dt, camera.now.dist, camera.eye.position, stage)
@@ -859,8 +891,10 @@ func _process(real: float) -> void:
 	light_show.update(dt, not globe.on)
 	metro.update(dt, not globe.on)
 	blend.update()
-	plate.paint.set_shader_parameter("power", night.power)
-	plate.update(dt, flying or growing or transit.growing or camera.high > 0, mood.season + [Weather.damp] + night.now)
+	if night.power != _plate_power:
+		_plate_power = night.power
+		plate.paint.set_shader_parameter("power", _plate_power)
+	plate.update(dt, flying or growing or transit.growing or camera.high > 0, _fill_plate_glow())
 	quality.rests = plate.shown
 	ui.update(dt)
 	camera.moved = false
@@ -869,6 +903,22 @@ func _process(real: float) -> void:
 		save_in = 5
 		Game.save()
 	if not shot.is_empty(): pictures.frame()
+
+func _fill_plate_glow() -> Array[float]:
+	var s_arr: Array = mood.season
+	var n_arr: Array = night.now
+	var total: int = s_arr.size() + 1 + n_arr.size()
+	if _plate_glow.size() != total: _plate_glow.resize(total)
+	var idx := 0
+	for i in s_arr.size():
+		_plate_glow[idx] = float(s_arr[i])
+		idx += 1
+	_plate_glow[idx] = Weather.damp
+	idx += 1
+	for i in n_arr.size():
+		_plate_glow[idx] = float(n_arr[i])
+		idx += 1
+	return _plate_glow
 
 ## A sight with all five stars shimmers with gold.
 var gleam_in := 0.0
