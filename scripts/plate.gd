@@ -154,7 +154,7 @@ func update(dt: float, busy: bool, glow: Array) -> void:
 	if not Sunlight.used: return
 	var vp := eye.get_viewport()
 	var now := [eye.global_transform, eye.near, eye.far, eye.size, eye.frustum_offset, vp.size, Quality.step, Quality.sharp, vp.msaa_3d, sunlight.on, sunlight.news, sunlight.moved, Quality.defined]
-	if busy or not on or Quality.step == 0 or now != place:      # the finest step always shows the real city: puddles, mirrored light and shadows stay as they are
+	if busy or not on or Quality.step == 0 or Weather.damp > 0.02 and Quality.step != Quality.LOW or now != place:      # the finest step always shows the real city, and so does a wet one: on some graphics cards puddles and mirrored light were missing in the pictures
 		place = now
 		calm = 0
 		due.clear()

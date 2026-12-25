@@ -11,9 +11,13 @@ func _init() -> void:
 func _folder(at: String) -> void:
 	for f in DirAccess.get_files_at(at):
 		if not f.ends_with(".res") or f.ends_with("_far.res") or f.ends_with("_dot.res"): continue
-		var tree := f == "alley.res" or f.begins_with("tree")
+		var tree := f == "alley.res" or f.begins_with("tree") and f.substr(4, 1).is_valid_int()
 		if f != "person.res" and not f.begins_with("car_") and not tree: continue
 		var m: ArrayMesh = load(at + f)
+		if tree:
+			if FileAccess.file_exists(at + f.get_basename() + "_far.res"): DirAccess.remove_absolute(at + f.get_basename() + "_far.res")
+			_tree(m, at, f)
+			continue
 		var im := ImporterMesh.new()
 		for i in m.get_surface_count(): im.add_surface(Mesh.PRIMITIVE_TRIANGLES, m.surface_get_arrays(i), [], {}, null, "", m.surface_get_format(i))
 		im.generate_lods(60, 60, [])
@@ -27,11 +31,69 @@ func _folder(at: String) -> void:
 				for l in im.get_surface_lod_count(i):
 					var q := im.get_surface_lod_indices(i, l)
 					if absf(q.size() - all * want[1]) < absf(best.size() - all * want[1]): best = q
-				if tree: _facets(out, a, best, m.surface_get_format(i))
-				else: _put(out, a, best, m.surface_get_format(i))
+				_put(out, a, best, m.surface_get_format(i))
 				n += best.size() / 3
 			ResourceSaver.save(out, at + f.get_basename() + want[0] + ".res", ResourceSaver.FLAG_COMPRESS)
 			print(at.get_file(), f, want[0], " ", n)
+
+## Leaving out corners makes a crown shrink. So each round part of a tree becomes a ball of twenty faces whose corners are the outermost ones
+## of that part: the outline stays. Small and thin parts stay as they are.
+func _tree(m: ArrayMesh, at: String, f: String) -> void:
+	var out := ArrayMesh.new()
+	var n := 0
+	for i in m.get_surface_count():
+		var a := m.surface_get_arrays(i)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var index: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] else PackedInt32Array(range(v.size()))
+		var best := PackedInt32Array()
+		for part: PackedInt32Array in _parts(v, index): best.append_array(_ball(v, part) if part.size() > 3 * FEW else part)
+		_facets(out, a, best, m.surface_get_format(i))
+		n += best.size() / 3
+	ResourceSaver.save(out, at + f.get_basename() + "_dot.res", ResourceSaver.FLAG_COMPRESS)
+	print(at.get_file(), f, "_dot ", n, " ", m.get_aabb().size.snappedf(0.1), " -> ", out.get_aabb().size.snappedf(0.1))
+
+const FEW := 26
+
+## The triangles that hang together, by the places of their corners
+func _parts(v: PackedVector3Array, index: PackedInt32Array) -> Array:
+	var id := {}
+	var up: Array[int] = []
+	var of := PackedInt32Array()
+	for k in index:
+		var key := Vector3i((v[k] * 1000.0).round())
+		if not id.has(key):
+			id[key] = up.size()
+			up.append(up.size())
+		of.append(id[key])
+	var top := func(x: int) -> int:
+		while up[x] != x: x = up[x]
+		return x
+	for i in range(0, of.size(), 3): for j in [1, 2]: up[top.call(of[i + j])] = top.call(of[i])
+	var parts := {}
+	for i in range(0, of.size(), 3): parts.get_or_add(top.call(of[i]), []).append_array([index[i], index[i + 1], index[i + 2]])
+	return parts.values().map(func(q): return PackedInt32Array(q))
+
+func _ball(v: PackedVector3Array, part: PackedInt32Array) -> PackedInt32Array:
+	var box := AABB(v[part[0]], Vector3.ZERO)
+	for k in part: box = box.expand(v[k])
+	var mid := box.get_center()
+	var size := box.size.max(Vector3.ONE * 0.01)
+	var g := (1.0 + sqrt(5.0)) / 2.0
+	var ways: Array[Vector3] = []
+	for s: float in [-1.0, 1.0]: for q: float in [-g, g]: ways.append_array([Vector3(0, s, q), Vector3(s, q, 0), Vector3(q, 0, s)])
+	var far: Array[int] = []
+	for w in ways:
+		var pick := part[0]
+		for k in part: if ((v[k] - mid) / size).dot(w) > ((v[pick] - mid) / size).dot(w): pick = k
+		far.append(pick)
+	var out := PackedInt32Array()
+	for i in 12: for j in range(i + 1, 12): for k in range(j + 1, 12):
+		if maxf(ways[i].distance_to(ways[j]), maxf(ways[j].distance_to(ways[k]), ways[i].distance_to(ways[k]))) > 2.01: continue
+		var a := v[far[i]]
+		var face := (v[far[k]] - a).cross(v[far[j]] - a)
+		if face.length() < 1e-5: continue
+		out.append_array([far[i], far[j], far[k]] if (ways[k] - ways[i]).cross(ways[j] - ways[i]).dot(ways[i]) > 0.0 else [far[i], far[k], far[j]])
+	return out
 
 ## Every triangle flat, with corners of its own, as in the finest one: a crown of facets stays one.
 func _facets(out: ArrayMesh, a: Array, index: PackedInt32Array, format: int) -> void:

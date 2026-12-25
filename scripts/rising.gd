@@ -15,8 +15,9 @@ var puffs: Array[Array] = []   # spot, seconds until then
 var fx: Fx
 
 func start(nodes: Array, spots: Array, at: Vector3) -> void:
-	for n: MeshInstance3D in nodes:
-		if n.mesh == null: continue
+	for q: Node in nodes:
+		var n := q as MeshInstance3D
+		if n == null or n.mesh == null: continue
 		var box := n.mesh.get_aabb()
 		var far := Vector2(box.get_center().x - at.x, box.get_center().z - at.z).length() if box.size.x < 60 else 0.0
 		n.scale = Vector3(1, 0.001, 1)
@@ -28,7 +29,7 @@ func start(nodes: Array, spots: Array, at: Vector3) -> void:
 func busy() -> bool: return not parts.is_empty()
 
 func update(dt: float) -> void:
-	for p in parts: 
+	for p in parts:
 		p[1] -= dt
 		var u: float = clampf(-p[1] / TAKES, 0, 1)
 		p[0].scale.y = maxf(0.001, up(u))
