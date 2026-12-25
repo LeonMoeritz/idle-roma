@@ -58,6 +58,7 @@ var mood := Mood.new()
 var weather := Weather.new()
 var transit := Transit.new()
 var parking := Parking.new()
+var halls := Halls.new()         # the town hall and the house of the specialist
 var services := Services.new()   # the station of the city service, its vehicle and crew
 var globe := Globe.new()
 var flying := false
@@ -128,7 +129,7 @@ func _ready() -> void:
 	pictures.simulation.main = self
 	await _build_town()
 	rising.fx = fx
-	for n in [firmament, afar, night, light_show, metro, people, watch, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, beams, plate, blend]: add_child(n)
+	for n in [firmament, afar, night, light_show, metro, people, watch, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, halls, globe, quality, sunlight, hollows, beams, plate, blend]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	wildlife.setup()
@@ -187,6 +188,8 @@ func _ready() -> void:
 	parking.setup()
 	services.main = self
 	services.setup(mat)
+	halls.main = self
+	halls.setup(mat)
 	await _built(0.85)
 	fx.setup()
 	decor.main = self
@@ -220,7 +223,11 @@ func _ready() -> void:
 	Game.service_done.connect(_on_helped)
 	Game.wish_made.connect(func(_q): ui.sound("vip"))
 	Game.wish_granted.connect(_on_wish)
-	Game.found.connect(func(_c, _q): ui.sound("stage"))
+	Game.found.connect(func(c, _list): if c == Game.city and halls.houses.has("lab"): halls.cheer("lab"))
+	Game.hall_built.connect(_on_house.bind("hall"))
+	Game.lab_built.connect(_on_house.bind("lab"))
+	Game.visitor_came.connect(func(_id): ui.sound("vip"))
+	Game.gem_made.connect(func(): if halls.houses.has("hall") and not globe.on and not ui.title: ui.float_text(halls.top("hall"), "+1", "gem"))
 	Game.tossed.connect(_on_tossed)
 	Game.splurged.connect(func(t, c): if t.body and not globe.on and not ui.title: ui.float_text(t.body.pos + Vector3(0, 2, 0), "+" + Texts.money(c)))
 	Game.collected.connect(_on_collected)
@@ -527,6 +534,7 @@ func set_preview(s: int) -> void:
 	_projects()
 	transit.refresh()
 	services.refresh()
+	halls.refresh()
 	for id in _built_up():
 		if refresh(id): sites[id].pop = 0
 	people.clear_all()
@@ -557,6 +565,11 @@ func _on_transit(id: String) -> void:
 	var d: Dictionary = Economy.transit_info(id)
 	fx.burst(Vector3(d.cx, 0.3, d.cz), 110, DUST, {"w": 20.0, "d": 20.0, "speed": 2.8, "life": 1.0, "size": 0.5, "g": 0.4, "puff": true, "up": 0.6})
 	fx.burst(Vector3(d.cx, transit.height(id) * 0.6, d.cz), 150, CONFETTI, {"w": 16.0, "d": 16.0, "speed": 11.0, "spread": 0.45, "life": 3.0, "size": 0.32, "drag": 1.1, "g": 8.0})
+
+## The town hall or the house of the specialist has a new level.
+func _on_house(n: String) -> void:
+	ui.sound("stage")
+	halls.grown(n)
 
 ## The city service has opened or got better.
 func _on_service() -> void:
@@ -812,6 +825,7 @@ func _process(real: float) -> void:
 	transit.update(dt)
 	parking.update(dt)
 	services.update(dt)
+	halls.update(dt)
 	services.show_legs(clock)
 	if not people.vip:
 		vip_in -= dt

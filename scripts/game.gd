@@ -25,7 +25,12 @@ signal splurged(t, coins: float)      # this Tourism.Tourist is a special guest 
 signal decorated(id: String)      # a decoration was bought, put up or put away, see game/gems.gd
 signal wish_made(wish: Dictionary)         # a special guest would like something, see game/concierge.gd
 signal wish_granted(wish: Dictionary, thanks: String)
-signal found(city: String, find: Dictionary)      # a dig has ended, see game/archaeology.gd
+signal found(city: String, items: Array)      # a specialist is back with these, see game/specialist.gd
+signal lab_built                   # the house of the specialist has opened or got better
+signal hall_built                  # the town hall has got a level, see game/town_hall.gd
+signal visitor_came(id: String)    # somebody special waits at the town hall
+signal items_changed               # what the player has, or what stands in a town hall, see game/items.gd
+signal gem_made                    # an item has brought a gem
 signal hotel_built                 # the hotel has opened or won a star, see game/hotel.gd
 signal slept(coins: float)         # a guest has paid for a night there
 signal service_built               # the city service has opened or got better, see game/city_service.gd
@@ -125,8 +130,8 @@ func ask_city(c: String) -> void: if page and not has_city(c): page.ask(c)
 func city_part(c: String) -> float: return float(page.state(c)) if page else -1.0
 
 # ---- saving ----
-func fresh_world() -> Dictionary: return {"v": 2, "euros": true, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "de" if OS.get_locale_language() == "de" else "en", "manager": 0, "cities": {}}
-func fresh_city(c: String) -> Dictionary: return {"coins": float(prices.budget), "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "hub_stars": true, "stats": {}, "mood": Happiness.START, "hearts": 0, "hotel": 0, "service": 0, "helped": 0, "policies": {}, "active": [], "desks": {}, "fast": {}, "quests": {}, "vips": 0, "decor": {}, "pots": {}, "last": now()}
+func fresh_world() -> Dictionary: return {"v": 2, "euros": true, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "de" if OS.get_locale_language() == "de" else "en", "manager": 0, "items": {}, "cities": {}}
+func fresh_city(c: String) -> Dictionary: return {"coins": float(prices.budget), "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "hub_stars": true, "stats": {}, "mood": Happiness.START, "hearts": 0, "hotel": 0, "service": 0, "helped": 0, "hall": 1, "lab": 0, "items": [], "policies": {}, "active": [], "desks": {}, "fast": {}, "quests": {}, "vips": 0, "decor": {}, "pots": {}, "last": now()}
 
 func _load() -> void:
 	w = fresh_world()
@@ -137,6 +142,8 @@ func _load() -> void:
 		_to_shanghai(d)
 		if not d.has("euros"): _to_euros(d)
 		w.merge(d, true)
+	if w.has("archaeologist") or w.has("dig") or w.cities.values().any(func(q): return q.has("finds")): Specialist.from_archaeologist(w)
+	for id in w.items.keys(): if not Items.all.has(id): w.items.erase(id)      # one that is no longer in data/items.json
 	for k in ["tutorial", "tips", "tips_on"]: w.erase(k)      # the game had a tutorial until December 2026
 	if w.get("lang", "en") not in ["en", "de"]: w.lang = "en"
 	if not cities.has(w.city): w.city = "rome"
@@ -260,6 +267,9 @@ func enter(c: String, travelling := false) -> void:
 	if full: _fill(fresh)
 	for k in data.traffic.counts: if k != "vespa": data.traffic.counts[k] *= RUSH if full else stress.cars
 	s = fresh
+	if not old.is_empty() and not old.has("hall"): s.hall = TownHall.from_stars(Economy.stars_in(c))
+	s.items = s.items.filter(func(id): return Items.has(id)).slice(0, TownHall.item_places())
+	Items.forget()
 	for k in ["levels", "guides", "lines", "transit", "policies"]:
 		for id in s[k]: s[k][id] = int(s[k][id])
 	if int(s.transit.get("parking", 0)) < 1: s.transit.parking = 1
@@ -291,6 +301,8 @@ func _fill(q: Dictionary) -> void:
 	for p in data.city.projects: if p.id != "signals": q.projects[p.id] = 1      # (lights: look=5)
 	q.projects["bus"] = Economy.HUB_MAX
 	q.hotel = Hotel.MAX
+	q.hall = TownHall.MAX
+	q.lab = Specialist.MAX
 	for t in data.get("transit", []): q.transit[t.id] = Economy.transit_max(t.id)
 	for i in data.city.goals.size(): q.quests[str(i)] = 1
 	for i in Goals.MORE_GOALS.size(): q.quests[str(Goals.EXTRA + i)] = 1
@@ -308,7 +320,7 @@ func _welcome_back(travelling: bool) -> void:
 	if not travelling: w.day = fmod(w.day + gap, data.day.seconds); w.year = fmod(year + gap / season_seconds(), 4.0)
 	if gap < (1.0 if travelling else float(data.offline.min)) or not w.seen: return
 	if not travelling: w.festa = maxf(0, w.festa - gap)   # the party clock already ran in the other city
-	var c: float = Economy.income_in(city) * Economy.efficiency() * worth
+	var c: float = Economy.income_in(city) * Economy.efficiency() * worth * (1.0 + Items.sum("away"))
 	if c > 0:
 		Economy.earn(c)
 		away = c
@@ -364,7 +376,8 @@ func tick(dt: float) -> void:
 	tourism.tick(dt)
 	CityService.tick(dt)
 	Concierge.tick(dt)
-	Archaeology.tick(dt)
+	Specialist.tick(dt)
+	TownHall.tick(dt)
 	if w.festa > 0:
 		w.festa = maxf(0, w.festa - dt)
 		if w.festa == 0: festa_ended.emit()

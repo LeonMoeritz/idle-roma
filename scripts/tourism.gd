@@ -60,7 +60,7 @@ class Tourist:
 	var let_down := false           # one of them was the one on the poster, see Marketing
 	var sold := 0.0                 # how far their ticket is, 0 to 1
 	var fast := false               # goes in by the fast lane
-	func heat() -> float: return 1.0 + (hot / waits * CityService.guard("cairo") if waits > 0 else 0.0)      # waits in the heat count twice
+	func heat() -> float: return 1.0 + (hot / waits * CityService.guard("cairo") * TownHall.effect("heat") if waits > 0 else 0.0)      # waits in the heat count twice
 	var goal := ""                   # a sight, "p:0" = the park by that gate, or "h:hirt" = to bed in that hotel
 	var began := 0.0                 # the hour their day began ...
 	var since := 0.0                # ... on the clock of this script ...
@@ -223,13 +223,13 @@ func city_cap() -> int:
 	for id in Game.sites:
 		if Economy.lv(id): n += 1
 	var hubs := hub_room(Economy.transit_level("termini")) + hub_room(Economy.transit_level("airport")) + HUB_ROOM * Economy.transit_stars("falls")
-	return roundi(mini(MOST, TOWN_ROOM + SIGHT_ROOM * n + hubs + PARKING_ROOM * (parking_level() - 1) + hub_room(Economy.bus_level(), BUS_FIRST)) * Policies.effect("room"))
+	return mini(MOST, roundi(mini(MOST, TOWN_ROOM + SIGHT_ROOM * n + hubs + PARKING_ROOM * (parking_level() - 1) + hub_room(Economy.bus_level(), BUS_FIRST)) * TownHall.effect("room")))
 
 ## The room a station, an airport or the bus service makes with so many stars.
 static func hub_room(stars: int, first := HUB_FIRST) -> int: return first + HUB_ROOM * (stars - 1) if stars else 0
 
 ## How many would like to be in town by day: a matter of the stars of its sights.
-func wanted() -> int: return WANT + WANT_STAR * Economy.stars_in(Game.city)
+func wanted() -> int: return roundi((WANT + WANT_STAR * Economy.stars_in(Game.city)) * TownHall.effect("arrive"))
 
 ## So many are in town when it is busy: those who would like to, as far as there is room.
 func crowd() -> int: return city_cap() if Game.stress.people or Game.full else mini(city_cap(), wanted())
@@ -240,7 +240,10 @@ func garage_slots(level := -1) -> int:
 
 ## How many tourists a sight holds at once. Grows with upgrades, look stages and stars.
 func cap_of(id: String, level := -1) -> int:
-	var l := Economy.lv(id) if level < 0 else level
+	return roundi(plain_cap(id, Economy.lv(id) if level < 0 else level) * TownHall.effect("cap", 1.0, id))
+
+## The same without the items of the town hall, for a sight in any city.
+func plain_cap(id: String, l: int) -> int:
 	if l <= 0: return 0
 	var st := Economy.stage_of(l)
 	var sr := Economy.stars_of(l)
@@ -253,7 +256,7 @@ func line_level(id: String) -> int: return int(Game.s.get("lines", {}).get(id, 0
 func max_queue(id: String, level := -1) -> int:
 	return 0 if not Economy.has_queue(id) else mini(Game.site(id).slots.size(), 6 + 2 * (line_level(id) if level < 0 else level))
 ## Seconds to sell one ticket.
-func ticket_time(id: String, level := -1) -> float: return desk_time(line_level(id) if level < 0 else level) / Policies.effect("desk")
+func ticket_time(id: String, level := -1) -> float: return desk_time(line_level(id) if level < 0 else level) / TownHall.effect("desk", 1.0, id)
 static func desk_time(level: int) -> float: return TICKET_TIME * pow(LINE_FASTER, level)
 func desks(id: String) -> int: return 2 if Economy.has_desk(id) else 1
 ## How far the ticket of this one in line is, or -1 when they are not served. Runs on between two steps, so the circle turns smoothly.
@@ -263,10 +266,10 @@ func most_visits(id: String) -> float:
 	var room := cap_of(id) / (visit_time(id) + 2 * YARD)
 	return minf(room, desks(id) / ticket_time(id)) if Economy.has_queue(id) else room
 
-func visit_time(id: String) -> float: return Economy.tour_time(id) * Policies.effect("visit")
+func visit_time(id: String) -> float: return Economy.tour_time(id) * TownHall.effect("visit", 1.0, id)
 
 ## Tourists per second arriving by each transport mode, driven by its level, the stars of the city and time of day.
-func demand() -> float: return 0.0 if opened().is_empty() else (Economy.pull() / 40.0) * Game.busy()
+func demand() -> float: return 0.0 if opened().is_empty() else (Economy.pull() / 40.0) * Game.busy() * TownHall.effect("arrive")
 ## more: with so many stars more than there are.
 func rate(mode: String, demand := demand(), more := 0) -> float:
 	match mode:
@@ -331,7 +334,7 @@ func price(id: String, level := -1) -> float:
 func attraction(id: String) -> float:
 	var l := Economy.lv(id)
 	if l <= 0: return 0.0
-	return (1.0 + 0.8 * Economy.stage(id) + 0.65 * Economy.site_stars(id)) * (1.0 + 0.012 * mini(l, 120)) * CityRule.pull(id) * Marketing.pull(id) * Archaeology.pull(id)
+	return (1.0 + 0.8 * Economy.stage(id) + 0.65 * Economy.site_stars(id)) * (1.0 + 0.012 * mini(l, 120)) * CityRule.pull(id) * Marketing.pull(id) * Specialist.pull(id) * TownHall.effect("pull", 1.0, id)
 
 # ---- simulation step ----
 func tick(dt: float) -> void:
@@ -782,7 +785,7 @@ func _pick(t: Tourist) -> String:
 
 ## What a visitor pays here right now, on average: the price, and how much the mood, the hour and the policies make of it.
 func spend(id: String) -> float: return Happiness.spend() * _extras(id)
-func _extras(id: String) -> float: return CityService.care() * CityService.boost(id) * CityRule.spend(id) * Archaeology.spend(id) * Policies.effect("spend") * Policies.hour_effect(Game.hour())
+func _extras(id: String) -> float: return CityService.care() * CityService.boost(id) * CityRule.spend(id) * Specialist.spend(id) * TownHall.effect("spend", 1.0, id) * TownHall.hour_effect(Game.hour())
 
 ## At the end of the line of the sight they picked, or back where they came from.
 func arrived(t: Tourist) -> void:
@@ -974,7 +977,7 @@ func _run(id: String, dt: float) -> void:
 	Game.tours[id] = float(s.inside.size()) / maxi(1, cap)
 
 func _pay(t: Tourist, id: String) -> void:
-	var c := price(id) * t.budget * Happiness.spend(Happiness.so_far(t)) * _extras(id) * (1.0 + Policies.effect("seen", 0.0) * t.done.size()) * (FAST_PRICE if t.fast else 1.0)
+	var c := price(id) * t.budget * Happiness.spend(Happiness.so_far(t)) * _extras(id) * (1.0 + TownHall.effect("seen", 0.0, id) * t.done.size()) * (FAST_PRICE if t.fast else 1.0)
 	var st := stats()
 	t.spent += c
 	st.visits[id] = int(st.visits.get(id, 0)) + 1

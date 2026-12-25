@@ -11,7 +11,7 @@ const BEDS := [0, 8, 14, 22, 32, 45]
 static func exists() -> bool: return not Game.data.get("hotel", {}).is_empty()
 static func id() -> String: return Game.data.hotel.id if exists() else ""
 static func level() -> int: return clampi(int(Game.s.get("hotel", 0)), 0, MAX) if exists() else 0
-static func beds(l := level()) -> int: return BEDS[l]
+static func beds(l := level()) -> int: return roundi(BEDS[l] * TownHall.effect("beds"))
 static func cost() -> float: return Game.prices.hotel[mini(level(), MAX - 1)]
 static func can_improve() -> bool: return exists() and level() < MAX and Game.coins >= cost()
 static func steps() -> int: return Economy.steps(Game.prices.hotel.slice(level(), MAX), Game.coins) if exists() else 0      # so many stars there is money for
@@ -23,4 +23,4 @@ static func improve() -> bool:
 	return true
 
 ## What a night costs: by its stars, and like a ticket more in a city that has more to offer.
-static func price(l := level()) -> float: return Game.prices.night[l - 1] * Economy.city_mult() if l > 0 else 0.0
+static func price(l := level()) -> float: return Game.prices.night[l - 1] * Economy.city_mult() * TownHall.effect("night") if l > 0 else 0.0

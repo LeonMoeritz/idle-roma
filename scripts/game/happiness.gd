@@ -21,7 +21,7 @@ static func mood() -> float: return clampf(float(Game.s.get("mood", START)), 0.0
 
 static func wait_loss(t: Tourism.Tourist) -> float:
 	var each := t.waits / maxi(1, t.lines)
-	return minf(WAIT, WAIT * maxf(0.0, each - EASY) / HARD * Policies.effect("wait") * t.heat() * CityService.guard("paris") * CityService.guard("shanghai"))
+	return minf(WAIT, WAIT * maxf(0.0, each - EASY) / HARD * TownHall.effect("wait") * t.heat() * CityService.guard("paris") * CityService.guard("shanghai"))
 
 static func skip_loss(t: Tourism.Tourist) -> float: return minf(SKIPS, SKIP * t.full)
 
@@ -34,7 +34,7 @@ static func unseen_loss(t: Tourism.Tourist) -> float:
 static func so_far(t: Tourism.Tourist) -> float: return clampf(1.0 - wait_loss(t) - skip_loss(t) + extra(t), 0.0, 1.0)
 
 ## What the city itself adds or takes away.
-static func extra(t: Tourism.Tourist) -> float: return Policies.effect("mood", 0.0) + CityRule.mood(t) + Marketing.mood(t) + Archaeology.mood()
+static func extra(t: Tourism.Tourist) -> float: return TownHall.effect("mood", 0.0) + CityRule.mood(t) + Marketing.mood(t) + Specialist.mood()
 
 ## How likely somebody with this rating leaves a heart.
 static func chance(r: float) -> float: return MOST * pow(clampf(inverse_lerp(HEART, 1.0, r), 0.0, 1.0), CURVE)
@@ -52,7 +52,7 @@ static func rate(t: Tourism.Tourist) -> void:
 	var likely := 0.0 if t.done.is_empty() else chance(r)      # (who has seen nothing has nothing to thank for)
 	Game.s.stats.love = lerpf(float(Game.s.stats.get("love", likely)), likely, 1.0 / SLOW)
 	if randf() >= likely: return
-	var more := Policies.effect("hearts")
+	var more := TownHall.effect("hearts")
 	var n := int(more) + (1 if randf() < fmod(more, 1.0) else 0)
 	Game.s.hearts = hearts() + n
 	Game.s.hearts_ever = int(Game.s.get("hearts_ever", 0)) + n
@@ -68,7 +68,7 @@ static func spend(own := -1.0) -> float:
 static func per_day() -> float:
 	if not int(Game.s.stats.get("left", 0)): return -1.0
 	var each := float(Game.s.stats.get("love", chance(mood())))
-	return Game.tourism.arrivals_per_day() * each * Policies.effect("hearts")
+	return Game.tourism.arrivals_per_day() * each * TownHall.effect("hearts")
 
 static func hearts() -> int: return int(Game.s.get("hearts", 0))
 

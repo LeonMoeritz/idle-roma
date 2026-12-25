@@ -1,11 +1,10 @@
 class_name Policies extends Object
-## City policies: bought and improved with hearts, up to three of them in force at once. Each has a price of its own, so
+## City policies: bought and improved with hearts, as many in force at once as the town hall has places (town_hall.gd). Each has a price of its own, so
 ## which ones are best depends on the city. Changing them costs nothing.
 ## Saved per city: Game.s.policies = level by name, Game.s.active = the names of those in force.
 
 const MAX := 3
 const COSTS := [50, 400, 2500]         # hearts for levels 1 to 3
-const SLOTS := [0, 8, 16]               # stars in the city for the first, second and third place
 
 ## good: what gets better with each level; bad: the price of it, always the same. Factors, except "mood", which is added.
 const ALL := {
@@ -29,11 +28,9 @@ static func level(id: String) -> int: return int(Game.s.get("policies", {}).get(
 static func active() -> Array: return Game.s.get("active", [])
 static func is_on(id: String) -> bool: return id in active()
 
-static func slots() -> int:
-	var stars := Economy.stars_in(Game.city)
-	return SLOTS.filter(func(n): return stars >= n).size()
+static func slots() -> int: return TownHall.policy_places()
 
-## All policies in force together: a factor, or a sum if it starts at 0.
+## All policies in force together: a factor, or a sum if it starts at 0. The items count as well: whoever wants to know asks TownHall.effect().
 static func effect(what: String, start := 1.0) -> float:
 	var x := start
 	for id in active():
@@ -42,9 +39,6 @@ static func effect(what: String, start := 1.0) -> float:
 		for v in [p.bad.get(what), p.good[what][clampi(level(id), 1, MAX) - 1] if p.good.has(what) else null]:
 			if v != null: x = x + v if start == 0.0 else x * v
 	return x
-
-## What the hour of the day does to spending.
-static func hour_effect(h: float) -> float: return effect("evening") if h >= 18.0 else effect("morning") if h >= 6.0 and h < 12.0 else 1.0
 
 static func cost(id: String) -> int: return COSTS[mini(level(id), MAX - 1)]
 

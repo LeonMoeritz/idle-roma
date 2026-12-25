@@ -17,7 +17,10 @@ const MORE_GOALS := [
 	{"text": "Open 2 fast lanes", "kind": "fast", "want": 2, "gems": 20}, {"text": "Bring a policy to level 3", "kind": "policy", "want": 3, "gems": 30},
 	{"text": "Open the station of the city service", "kind": "service", "want": 1, "gems": 10}, {"text": "Let the crew help 10 times", "kind": "helped", "want": 10, "gems": 20},
 	{"text": "Open the hotel", "kind": "hotel", "want": 1, "gems": 8}, {"text": "Let 100 guests stay the night", "kind": "nights", "want": 100, "gems": 15},
-	{"text": "Give the hotel 5 stars", "kind": "hotel", "want": 5, "gems": 40}]
+	{"text": "Give the hotel 5 stars", "kind": "hotel", "want": 5, "gems": 40},
+	{"text": "Build a house for the specialist", "kind": "lab", "want": 1, "gems": 8}, {"text": "Put 2 items in the town hall", "kind": "items", "want": 2, "gems": 8},
+	{"text": "Bring the town hall to level 3", "kind": "hall", "want": 3, "gems": 15}, {"text": "Find 6 items of this city", "kind": "finds", "want": 6, "gems": 20},
+	{"text": "Bring the town hall to level 5", "kind": "hall", "want": 5, "gems": 40}]
 
 static func goal(i: int) -> Dictionary: return MORE_GOALS[i - EXTRA] if i >= EXTRA else Game.data.city.goals[i]
 
@@ -50,6 +53,10 @@ static func count(q: Dictionary) -> Array:
 		"hearts": have = int(Game.s.get("hearts_ever", 0))
 		"service": have = CityService.level()
 		"hotel": have = Hotel.level()
+		"lab": have = Specialist.level()
+		"hall": have = TownHall.level()
+		"items": have = Items.placed().size()
+		"finds": have = Items.things_of(Game.city).filter(func(q): return Items.has(q.id)).size()
 		"nights": have = int(Game.s.stats.get("nights", 0))
 		"helped": have = int(Game.s.get("helped", 0))
 		"desks": have = Game.s.desks.size()
