@@ -434,23 +434,23 @@ function parisPlan() {
   return {
     map: { x: 0, z: -5, a: 92, b: 85, p: 2.8 }, river, bridges, piazza: P, rings: [E], boats: [[9, 11.5, 0.1], [-36, 11, 0.08]], park: [-64, 14], hills: PARIS_HILLS, balloons: [[62, 24, -24], [-50, 26, -46], [24, 23, 44]],
     nodes: {
-      gateW: G(-70), gateNW: G(-45), gateNE: G(46), gateSE: [N(79)[0], 79], gateIv: [S(77)[0], 77], gateSO: G(186), gateSW: G(-137), gateQs: [S(-86)[0], -86], gateQn: [N(-88)[0], -88],
+      gateW: G(-70), gateNW: G(-45), gateNE: G(46), gateSE: [N(79)[0], 79], gateIv: [S(77)[0], 77], gateSO: G(161), gateSW: G(-137), gateQs: [S(-86)[0], -86], gateQn: [N(-88)[0], -88],
       /* Place de la Concorde and the Etoile, both in driving order */
       cE: ring(62), cN: ring(4), cW: ring(-56), cQw: ring(-118), cS: head, cQe: ring(122),
       eNW: ringAt(E, -20), eW: ringAt(E, -95), eS: ringAt(E, 195), eSE: ringAt(E, 122), eE: ringAt(E, 66), arc: ringAt(E, 36),
       bW1: end(0, -1), bE1: end(0, 1), bW2: end(1, -1), bW3: end(2, -1), bE3: end(2, 1), bW4: end(3, -1), bE4: end(3, 1),
-      clichy: [71, -8], moulin: [73, 9], termini: [77, 33], louvre: [41, 18], chatelet: [35, 41], dame: [22, 57], bastille: [10, 70], airport: [38, 70],
-      alma: S(-31), eiffel: [-24, -29], ecole: [-48, -31], bac: [-26, 3], odeon: [-43, 17], michel: [-57, 38], montparnasse: [-71, -10], royal: [-80, 30]
+      clichy: [71, -8], moulin: [73, 9], nord: [77, 33], louvre: [41, 18], chatelet: [35, 41], dame: [22, 57], bastille: [10, 70], airport: [38, 70],
+      alma: S(-31), eiffel: [-24, -29], ecole: [-48, -31], bac: [-26, 3], odeon: [-43, 17], michel: [-57, 38], termini: [-71, -10], royal: [-76, 31]
     },
     streets: [
       { name: 'Avenue des Champs-Élysées', rank: 1, pave: 10, pts: ['cW', 'eSE'] },
       { name: 'Avenue de la Grande Armée', rank: 1, pave: 9, pts: ['eNW', 'gateNW'] },
       { name: 'Avenue Foch', pave: 9, pts: ['eW', 'gateW'] },
       { name: 'Avenue Kléber', pave: 9, pts: ['eS', [18, -62], 'bE1'] },
-      { name: 'Grands Boulevards', rank: 1, pave: 10, pts: ['eE', [67, -26], 'clichy', 'moulin', [76, 21], 'termini', [75, 45], 'gateNE'] },
+      { name: 'Grands Boulevards', rank: 1, pave: 10, pts: ['eE', [67, -26], 'clichy', 'moulin', [76, 21], 'nord', [75, 45], 'gateNE'] },
       { name: 'Rue Royale', pave: 10, pts: ['cN', [48, -12], 'clichy'] },
       { name: 'Rue de Rivoli', rank: 1, pave: 10, pts: ['cE', [37.5, 6], 'louvre', [40.5, 30], 'chatelet', 'dame', 'bastille'] },
-      { name: 'Boulevard de Sébastopol', rank: 1, pave: 10, pts: ['bE3', [8, 38], 'chatelet', [54, 41], 'termini'] },
+      { name: 'Boulevard de Sébastopol', rank: 1, pave: 10, pts: ['bE3', [8, 38], 'chatelet', [54, 41], 'nord'] },
       { name: 'Boulevard Henri IV', pave: 9, pts: ['bE4', [-9, 70], 'bastille'] },
       { name: 'Avenue Gambetta', pave: 9, pts: ['bastille', [24, 72], 'airport', [51, 66], 'gateNE'] },
       { name: 'Voie Georges Pompidou', rank: 1, pave: 8, pts: ['gateQn', N(-78), N(-69), 'bE1', N(-48), N(-38), N(-29), 'cQw'] },
@@ -460,9 +460,9 @@ function parisPlan() {
       { name: 'Boulevard Saint-Michel', rank: 1, pave: 9, pts: ['bW3', [-39, 28.5], 'michel', [-69, 37], 'royal'] },
       { name: 'Rue de Grenelle', pave: 9, pts: ['bac', [-34, -12], 'ecole'] },
       { name: 'Avenue Bosquet', pave: 9, pts: ['alma', 'eiffel', 'ecole'] },
-      { name: 'Boulevard du Montparnasse', rank: 1, pave: 9, pts: ['ecole', [-62, -23], 'montparnasse', [-79, 8], 'royal', [-78, 47], [-65, 59], 'bW4'] },
+      { name: 'Boulevard du Montparnasse', rank: 1, pave: 9, pts: ['ecole', [-62, -23], 'termini', [-71.5, 5], [-74, 18], 'royal', [-78, 47], [-65, 59], 'bW4'] },
       { name: 'Avenue de Suffren', pave: 9, pts: ['ecole', [-56, -43], 'gateSW'] },
-      { name: 'Avenue du Maine', pave: 8, pts: ['montparnasse', 'gateSO'] },
+      { name: 'Avenue du Maine', pave: 8, pts: ['royal', 'gateSO'] },
       { name: 'Pont d’Iéna', pave: 0, bridge: true, pts: ['bW1', 'bE1'] },
       { name: 'Pont de la Concorde', pave: 0, bridge: true, pts: ['bW2', 'cS'] },
       { name: 'Pont Saint-Michel', pave: 0, bridge: true, pts: ['bW3', 'bE3'] },
