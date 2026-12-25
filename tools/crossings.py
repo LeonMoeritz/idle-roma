@@ -88,9 +88,13 @@ mids = np.array([p for q in paths for i in range(1, len(q['pts'])) for a, b in [
                  for k in [max(1, round(np.hypot(*(b - a)) / .2))] for p in [a + (b - a) * j / k for j in range(k)]])
 cars = cKDTree(mids)
 paved = np.zeros_like(walk)
+shapes = os.path.join(ROOT, '..', 'tools', 'raw', city, 'shapes.json'); shapes = json.load(open(shapes)) if os.path.exists(shapes) else {}
+gx, gz = np.meshgrid(X0 + (np.arange(W) + .5) * S, Z0 + (np.arange(H) + .5) * S); stone, corners = (shapely.contains_xy(shapely.from_wkt(shapes.get(k, 'POLYGON EMPTY')), gx, gz) for k in ('stone', 'corners'))      # parapets and walls at the river; the pavement round the last pillars of a bridge
 # where people stand in line for a sight: nobody walks through there
 queues = cKDTree(np.array([a + (b - a) * k / 6 for q in D['sites'].values() for w in [np.array([q['head']] + [v[:2] for v in q['slots']] + [q['tail']], float)]
                            for a, b in zip(w[:-1], w[1:]) for k in range(7)]))
+zz, xx = np.nonzero(corners & ~walk & ~stone); far_ = np.c_[X0 + (xx + .5) * S, Z0 + (zz + .5) * S]
+if len(zz): m = (cars.query(far_)[0] >= .9) & (queues.query(far_)[0] > .4); paved[zz[m], xx[m]] = True; walk |= paved
 part_, n_ = label(walk, np.ones((3, 3)))
 trees = {}
 for i in range(1, n_ + 1):
@@ -108,7 +112,7 @@ for i in trees:
             cx, cz = cell(*v)
             for y in range(cz - 1, cz + 2):
                 for x in range(cx - 1, cx + 2):
-                    if not walk[y, x] and cars.query((X0 + (x + .5) * S, Z0 + (y + .5) * S))[0] >= .95 and queues.query((X0 + (x + .5) * S, Z0 + (y + .5) * S))[0] > .4: paved[y, x] = True
+                    if not walk[y, x] and not stone[y, x] and cars.query((X0 + (x + .5) * S, Z0 + (y + .5) * S))[0] >= .95 and queues.query((X0 + (x + .5) * S, Z0 + (y + .5) * S))[0] > .4: paved[y, x] = True
 ok[paved] = 1; walk |= paved
 def pave(v):
     x, z = cell(*v)

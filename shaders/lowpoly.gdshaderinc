@@ -632,9 +632,13 @@ void vertex() {
 			turned = mat3(vec3(c.y, 0.0, -s.y), vec3(0.0, 1.0, 0.0), vec3(s.y, 0.0, c.y)) * mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, c.x, s.x), vec3(0.0, -s.x, c.x)) * mat3(vec3(c.z, s.z, 0.0), vec3(-s.z, c.z, 0.0), vec3(0.0, 0.0, 1.0));
 		}
 	} else if (kind == 1) {
-		float sec = MODEL_MATRIX[2].x, u = fract(g_time / sec + MODEL_MATRIX[2].y) * sec, s = (0.11 + 0.06 * u / sec) * (MODEL_MATRIX[2].z < 0.0 ? 0.55 : 1.0);
-		size = vec3(s, s * 1.3, s);
-		here = vec3(here.x + v.x * u, max(0.3 + MODEL_MATRIX[2].z, here.y + v.y * u - 4.5 * u * u), here.z + v.z * u);
+		// a drop: slim along its way, longer the faster it is; where it meets the water it runs out as a flat ring
+		float sec = MODEL_MATRIX[2].x, u = fract(g_time / sec + MODEL_MATRIX[2].y) * sec, s = (0.055 + 0.025 * fract(MODEL_MATRIX[2].y * 7.3)) * (MODEL_MATRIX[2].z < 0.0 ? 0.6 : 1.0);
+		float floor_ = 0.3 + MODEL_MATRIX[2].z, land = (v.y + sqrt(max(0.0, v.y * v.y + 18.0 * (here.y - floor_)))) / 9.0, a = min(u, land), on = (u - land) / max(0.05, sec - land);
+		vec3 way_ = normalize(vec3(v.x, v.y - 9.0 * a, v.z) + vec3(1e-4, 0.0, 0.0)), side = normalize(cross(way_, vec3(0.0, 0.0, 1.0)));
+		here = vec3(here.x + v.x * a, max(floor_, here.y + v.y * a - 4.5 * a * a), here.z + v.z * a);
+		if (on < 0.0) { size = vec3(s, s * (1.5 + 0.35 * abs(v.y - 9.0 * a)), s); turned = mat3(side, way_, cross(side, way_)); }
+		else size = vec3(s * (1.5 + 3.0 * on), s * 0.35 * (1.0 - on), s * (1.5 + 3.0 * on)) * step(on, 0.98);
 	} else {
 		float i = v.x, big = v.y, u = fract(g_time * 1.5 + i * 0.25 + abs(here.x)), s = 0.21 * (1.0 - u) * (0.8 + sin(g_time * 20.0 + i) * 0.2) * big;
 		size = vec3(s, s * 1.4, s);

@@ -15,7 +15,7 @@ from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import unary_union
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from heights import Hills
-from waterside import Waterside
+from waterside import Waterside, THICK as WALL
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LANE, KERB, WALK = 1.92, 0.18, 3.0               # half widths as in world.js: the carriageway; the kerb stone; everything
@@ -252,8 +252,13 @@ def main(city):
         for k, i in ((e['a'], 0), (e['b'], -1)):
             if k.startswith('gate'): a, b = l.coords[i], l.coords[1 if i == 0 else -2]; d = math.dist(a, b); ends.append((*a, ((b[0] - a[0]) / d, (b[1] - a[1]) / d)))
     decks = unary_union([l.buffer(3.4, cap_style='flat') for e, l in lines if e['bridge']]); dry = land.union(decks)
+    near = town.buffer(1.2); water = Waterside(g, T, S['river'], lambda x, z: near.contains(Point(x, z)), fit=city == 'rome') if channel else None
+    # parapets and pillars with 0.2 m to spare, and the walls of the quays: nobody walks there. With more the pavements lose a row of cells and get too narrow for the crossings
+    # at Ponte Sant'Angelo (tools/crossings.py): the way to the Castel became 120 m longer
+    stone = water.solid().buffer(0.2, quad_segs=2).union(river.buffer(WALL + 0.09).difference(unary_union([l.buffer(3.15, cap_style='square') for e, l in lines if e['bridge']]))) if channel and water.fit else Polygon()      # the other cities: once their bridges end at the quay as well, or the way over them is cut
     first = cap(LANE); tar = closed(first, ROUND)
     tar = unary_union([Polygon(q.exterior, [h for h in q.interiors if Polygon(h).area > 14]) for q in areas(tar)]); tar = opened(tar, 1.0).union(first).simplify(0.01)
+    if channel and water.fit: tar = opened(tar.difference(water.solid().buffer(0.85)), 0.5).union(first).simplify(0.01)      # the rounding of a corner leaves a way past the last pillar of a parapet
     parks, lines_, stand = (Polygon(), [], Polygon()) if even else bays.plan(raw, T, json.load(open(f'{ROOT}/data/{city}.json')), tar, land, river, triangles)      # the kerb steps back where cars park
     if not parks.is_empty: tar = opened(closed(tar.union(parks), 0.35), 0.3).union(first).union(parks.buffer(-0.12)).simplify(0.01)
     walk = tar.buffer(WALK - LANE, quad_segs=8); behind = [Point(x - t[0] * 4, z - t[1] * 4).buffer(4, cap_style='square') for x, z, t in ends]
@@ -324,7 +329,7 @@ def main(city):
         trail = promenade(raw, tar.buffer(PAVE, quad_segs=8)); on_trail = (ok > 0) & shapely.contains_xy(trail.buffer(-0.05), X, Z) if not trail.is_empty else ok < 0
         ok[~(footways(ok > 0, D, zebra, tar, plaza, X, Z, keys)[0] | on_trail)] = 0
         lab_ = unary_union([box(x - 0.13, z - 0.13, x + 0.13, z + 0.13) for x, z in zip(X[ok > 0], Z[ok > 0])]); trodden = closed(lab_, 0.4).union(trail.difference(river.buffer(0.3)))
-    post = np.array(T.get('lamps') or np.zeros((0, 2))); on |= (ok > 0) & (shapely.distance(shapely.multipoints(post), shapely.points(X, Z)) < 0.3) if len(post) else False; ok[on] = 0; np.concatenate([ok.ravel(), zebra.ravel()]).tofile(raw + 'walk.map')
+    post = np.array(T.get('lamps') or np.zeros((0, 2))); on |= (ok > 0) & (shapely.distance(shapely.multipoints(post), shapely.points(X, Z)) < 0.3) if len(post) else False; on |= (ok > 0) & (zebra == 0) & shapely.contains_xy(stone, X, Z); ok[on] = 0; np.concatenate([ok.ravel(), zebra.ravel()]).tofile(raw + 'walk.map')
     # what stands there: walls near the ground
     own = f"static{T['ground']}.bin"; walls = []; low = []; tall = []
     for f in sorted(os.listdir(raw)):
@@ -346,9 +351,9 @@ def main(city):
     low = np.concatenate(low); low = shapely.linestrings(low[:, (0, 1, 2)].reshape(-1, 3, 2)); low = low[shapely.intersects(low, town.buffer(1))]
     things = [Point(q[0], q[1]).buffer(r) for L, r in ((T['stops'], 2.3), (T.get('lamps') or [], 0.3), ([(h[0], h[2]) for h in city_['cafes']['halos']], 1.3), (city_['doors'], 0)) for q in L if r]
     things += [Point(a['post'][0], a['post'][1]).buffer(0.35) for j in city_['signals'] for a in j['arms'] if a.get('post')] + [Polygon(q['out']).buffer(0.3) for q in T['plots']]
-    paved = (walk.union(tar.buffer(PAVE).intersection(dry)) if even else walk).union(yards).difference(unary_union([tar.buffer(0.3), built.buffer(0.3), hole.buffer(0.6), river.buffer(0.5), *(q.buffer(0.3) for q in beyond if even), unary_union(shapely.buffer(low, 0.25, quad_segs=1)), *things]))
+    paved = (walk.union(tar.buffer(PAVE).intersection(dry)) if even else walk).union(yards).difference(unary_union([tar.buffer(0.3), built.buffer(0.3), hole.buffer(0.6), river.buffer(0.5), stone, *(q.buffer(0.3) for q in beyond if even), unary_union(shapely.buffer(low, 0.25, quad_segs=1)), *things]))
     more = shapely.contains_xy(paved, X, Z) & (ok == 0) & (zebra == 0); ok[more] = 1
-    joined = rejoin(ok, zebra, shapely.contains_xy(walk.union(yards).difference(unary_union([tar.buffer(0.12), opened(built, 0.35).buffer(0.12), hole, river.buffer(0.45)])), X, Z), D['S'])      # opened: a lamp that touches the hedge of a house is no wall
+    joined = rejoin(ok, zebra, shapely.contains_xy(walk.union(yards).difference(unary_union([tar.buffer(0.12), opened(built, 0.35).buffer(0.12), hole, stone, river.buffer(0.45)])), X, Z), D['S'])      # opened: a lamp that touches the hedge of a house is no wall
     np.concatenate([ok.ravel(), zebra.ravel()]).tofile(raw + 'walk.map'); print(joined, 'places where people squeeze past a post;', int(more.sum()), 'more cells of pavement to walk on')
     feet = unary_union([box(x - 0.26, z - 0.26, x + 0.26, z + 0.26) for x, z in zip(X[ok > 0], Z[ok > 0])]); used = unary_union([walk.buffer(1.6), closed(feet, 0.8).buffer(0.5), square.union(trim).buffer(0.8), built.buffer(0.55), river.buffer(1.4), hole.buffer(1.5)])
     if even: walk = tar.buffer(PAVE, quad_segs=8).intersection(walk.union(land)).union(yards); used = unary_union([walk, trodden.buffer(0.12), square.union(trim).buffer(0.25), closed(built, 0.9).buffer(0.3), hole.buffer(0.5), river.buffer(0.42), brook.buffer(0.3)])
@@ -389,12 +394,12 @@ def main(city):
     # the banks of the river are kept
     old = triangles(raw + own) if not os.path.exists(raw + 'ground.old') else triangles(raw + 'ground.old')
     if not os.path.exists(raw + 'ground.old'): os.rename(raw + own, raw + 'ground.old')
-    if channel: shore = town.buffer(1.2); Waterside(g, T, S['river'], lambda x, z: shore.contains(Point(x, z))).build(m['z'] - m['b'] - 1, m['z'] + m['b'] + 1)
+    if channel: water.build(m['z'] - m['b'] - 1, m['z'] + m['b'] + 1)
     else:
         bank = old[old[:, :, 1].min(1) < -0.05]
         if even: y_ = np.round(bank[:, :, 1], 2); bank = bank[~(np.abs(y_[:, :, None] - np.array([0.0, -0.3, -1.15])) < 0.006).any(2).all(1)]      # tools/relief.py builds its walls anew, of rock (walls())
         g.v += [tuple(q) for q in bank.reshape(-1, 9).tolist()]
-    json.dump({k: shapely.to_wkt(v, rounding_precision=3) for k, v in dict(tar=tar, walk=walk, built=houses, lawn=lawn, river=river, decks=decks, square=square, town=town, court=court, **({'brook': brook, 'rim': rim, 'way': way, 'trail': trail} if even else {})).items()}, open(raw + 'shapes.json', 'w'))
+    json.dump({k: shapely.to_wkt(v, rounding_precision=3) for k, v in dict(tar=tar, walk=walk, built=houses, lawn=lawn, river=river, stone=stone, corners=water.pillars().buffer(1.3).intersection(walk).difference(unary_union([stone, tar.buffer(0.05)])) if channel else Polygon(), decks=decks, square=square, town=town, court=court, **({'brook': brook, 'rim': rim, 'way': way, 'trail': trail} if even else {})).items()}, open(raw + 'shapes.json', 'w'))
     g.save(raw + own); print(len(old), 'triangles before,', len(g.v) // 3, 'now; lawns', round(lawn.area), 'square metres, houses', round(built.area))
     return locals()
 
