@@ -56,7 +56,7 @@ func build() -> Control:
 	if ui.tab == "hall":
 		_show(Hall.new(), rows)
 		return rows
-	for q in Gems.DECOR: rows.add_child(_decor_card(q))
+	for q in Gems.list(): rows.add_child(_decor_card(q))
 	return rows
 
 func _show(p: UiPanel, rows: Container) -> void:

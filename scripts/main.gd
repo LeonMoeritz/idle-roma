@@ -675,6 +675,7 @@ func _on_built(id: String) -> void:
 
 ## A decoration is up: show it. Fireworks begin with a salute, whatever the hour is.
 func _on_decorated(id: String) -> void:
+	_relight()
 	if not Gems.is_up(id): return
 	if id == "fireworks": decor.salute = 5
 	camera.visit(decor.spots(id))
