@@ -75,7 +75,10 @@ static func city_mult() -> float:
 		if Game.s.projects.has(p.id): m *= p.mult
 	return m * (Game.data.festa.mult if Game.w.festa > 0 else 1.0)
 
-static func tour_time(id: String) -> float: return Game.site(id).time / (2.0 if Game.s.guides.has(id) and not is_fountain(id) and not sells(id) else 1.0)
+## Seconds everybody looks around, on top of the "time" of the sight: without them a small sight was over after three seconds.
+const LOOK := 10.0
+static func tour_time(id: String) -> float: return look_time(Game.site(id), Game.s.guides.has(id) and not is_fountain(id) and not sells(id))
+static func look_time(site: Dictionary, twice: bool) -> float: return (site.time + LOOK) / (2.0 if twice else 1.0)
 
 ## The most a sight of the city on screen can take in a second.
 static func rate(id: String) -> float: return Game.tourism.price(id) * Game.tourism.most_visits(id) if lv(id) else 0.0
@@ -97,7 +100,7 @@ static func income_in(c: String) -> float:
 		if not l: continue
 		var x: Dictionary = Game.meta(c).sites[id]
 		var twice: bool = q.get("guides", {}).has(id) and not is_fountain(id) and not sells(id)
-		var visits: float = Game.tourism.plain_cap(id, l) / (x.time / (2.0 if twice else 1.0) + 2 * Tourism.YARD)
+		var visits: float = Game.tourism.plain_cap(id, l) / (look_time(x, twice) + 2 * Tourism.YARD)
 		if has_queue(id): visits = minf(visits, (2 if q.get("desks", {}).has(id) else 1) / Tourism.desk_time(int(q.get("lines", {}).get(id, 0))))
 		t += ticket(c, id, l) * visits * m * Game.day_share(x)
 	return t
