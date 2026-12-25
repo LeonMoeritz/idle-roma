@@ -16,7 +16,17 @@ func head() -> Control: return null
 ## Five times a second: bring the numbers up to date.
 func refresh() -> void: pass
 
+var waits := {}             # what is still locked in this panel -> the label that says how many stars it needs
+## The place of something that opens later (game/discovery.gd): its picture with a lock, its name and how many stars it needs.
+func locked(id: String, pic := "", name := "") -> Control:
+	var q := Discovery.step(id)
+	waits[id] = paragraph(Discovery.needs(id))
+	var p := add_lock(icon(pic if pic else q.icon, 36))
+	set_lock(p, true)
+	return panel(Color("#f3e2bf"), 14, 11, 8, [row(10, [middle(p, false), middle(column(0, [label(name if name else Game.t(q.name), 16, SOFT, HEAD), waits[id]]))])])
+
 func refresh_prices() -> void:
+	for id in waits: waits[id].text = Discovery.needs(id)
 	for id in signs: _show_sign(signs[id], id)
 	for q in prices:
 		if not q[2]:
@@ -45,12 +55,15 @@ func price_button(n: String, price: float, action: Callable, gems := false) -> B
 	return b
 
 ## How many levels one tap on an upgrade button buys. The same choice counts in every panel.
+## Grey until guides are known: then a tap says when it comes.
 func steps_choice() -> Control:
 	var c := choice([["1", Game.t("x1")], ["10", Game.t("x10")], ["star", "", "star"], ["max", Game.t("Max")]], ui.buy, func(v):
+		if ui._later("guide", Game.t("Upgrade by")): return
 		ui.buy = v
 		ui.sound("tap")
 		ui.render(), 28)
 	c.custom_minimum_size.x = 168
+	c.modulate.a = 1.0 if Discovery.knows("guide") else 0.5
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return c
 

@@ -18,10 +18,8 @@ func build() -> Control:
 			ui.hall_page = "items"
 			_go("hall")],
 		"festa": ["Festa", _go.bind("festa")]}
-	var known := uses.keys().filter(Discovery.knows)
-	if known: rows.add_child(label(Game.t("What gems are good for"), 19, INK, HEAD))
-	else: rows.add_child(paragraph(Game.t("Win your first star to find out what gems are good for."), 14))
-	for id in known: rows.add_child(link(Game.t(uses[id][0]), uses[id][1]))
+	rows.add_child(label(Game.t("What gems are good for"), 19, INK, HEAD))
+	for id in uses: rows.add_child(link(Game.t(uses[id][0]), uses[id][1]) if Discovery.knows(id) else locked(id, "", Game.t(uses[id][0])))
 	return rows
 
 func _staff(who: String) -> void:

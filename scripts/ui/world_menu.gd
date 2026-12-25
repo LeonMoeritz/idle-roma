@@ -44,9 +44,6 @@ func open() -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.root.add_child(box)
 	ui.root.move_child(box, ui.labels.get_index() + 1)   # under the counters
-	w.stars = label("", 21, Color.WHITE, HEAD)
-	w.how = panel(NIGHT, 16, 12, 3, [row(5, [icon("star", 24), w.stars])])
-	box.add_child(w.how)
 	dots = Control.new()
 	dots.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -128,8 +125,6 @@ func _city_button(c: String) -> String:
 
 func refresh() -> void:
 	if not box: return
-	var all := Economy.stars()
-	w.stars.text = "%d %s" % [all, Game.t("star" if all == 1 else "stars")]
 	for c in pin_tags:
 		var been: bool = Game.w.cities.has(c)
 		pin_tags[c].name.text = Texts.city_name(c)
@@ -152,10 +147,7 @@ func update() -> void:
 	if not box: return
 	var s: Vector2 = main.camera.size()
 	var a := ui.safe_area()
-	var how: Control = w.how
-	how.reset_size()
 	var wide_screen := s.x > s.y * 1.2
-	how.position = Vector2(a.position.x + 10, ui.w.fps.position.y + (ui.w.fps.size.y + 6 if ui.w.fps.visible else 0.0)) if wide_screen else Vector2((s.x - how.size.x) / 2, ui.w.top.position.y + ui.w.top.size.y + 7)
 	var x0 := maxf(12.0, a.position.x + 8)
 	var x1 := minf(s.x - 12, a.end.x - 8)
 	var dock: Rect2 = ui.w.dock.get_rect()      # the bar of the menus stays: beside its rail, or above the bar
@@ -177,7 +169,7 @@ func update() -> void:
 	main.globe.band = foot - hb - 12
 	# every city has its sign over it; the chosen one also its name beside it, on the first side where nothing is in the way
 	dot_at = {}
-	var top: float = (hb if wide_screen else how.position.y + how.size.y) + 4
+	var top: float = hb + 4
 	for c in pin_tags:
 		var p: Array = main.globe.spot(c)
 		var solid := smoothstep(Globe.FRONT, Globe.FRONT + 0.15, p[1]) if not main.flying else 0.0
