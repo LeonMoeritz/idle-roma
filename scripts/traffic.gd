@@ -290,6 +290,7 @@ func setup() -> void:
 		node.custom_aabb = BOX
 		node.material_override = ShaderMaterial.new()
 		node.material_override.shader = SHADER
+		node.material_override.set_shader_parameter("drives", 1.0)
 		Sunlight.moves(node)
 		add_child(node)
 		for i in int(k.n):
@@ -326,7 +327,7 @@ func setup() -> void:
 		owns.append(c)
 	_make_beams()
 
-var mat: Material
+var mat: ShaderMaterial
 ## A vehicle with a model of its own, parked out of sight until it is needed.
 ## A city may have vehicles of its own (tools/fleet.gd); the others drive what all share.
 static func vehicle(name: String) -> String:

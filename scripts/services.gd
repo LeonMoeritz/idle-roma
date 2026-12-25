@@ -49,7 +49,7 @@ func setup(mat: Material) -> void:
 	Plate.still(body)
 	add_child(body)
 	add_child(node)
-	car = _part("service_car", mat, node)
+	car = _part("service_car", main.traffic.mat, node)
 	if Game.has_res("service_legs0"): for i in 2: legs.append(_part("service_legs%d" % i, mat, node))
 	crew = _part("service_crew", mat, self)
 	crew.visible = false
