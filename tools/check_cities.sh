@@ -23,7 +23,7 @@ check() {   # name, then the arguments for the game
 	echo "ok      $name: $(grep "^traffic" "$log") $(grep "^lights" "$log")"
 }
 
-python3 tools/check_textures.py || exit 1
+python3 tools/check_textures.py && python3 tools/check_data.py || exit 1
 
 jobs=()
 for city in rome paris cairo kyoto gastein berlin shanghai; do
