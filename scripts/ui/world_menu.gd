@@ -203,6 +203,11 @@ func update() -> void:
 	var y: float = foot - w.back.size.y
 	var x0 := maxf(12.0, a.position.x + 8)
 	var x1 := minf(s.x - 12, a.end.x - 8)
+	var dock: Rect2 = ui.w.dock.get_rect()      # the bar of the menus stays: beside its rail, and above the bar if there is no room beside it
+	if ui.desktop(): x0 = dock.end.x + 14
+	elif x0 + w.back.size.x + 6 > dock.position.x or x1 - w.cities.size.x - 6 < dock.end.x:
+		foot = dock.position.y - 6
+		y = foot - w.back.size.y
 	w.back.position = Vector2(x0, y)
 	w.cities.position = Vector2(x1 - w.cities.size.x, y)
 	main.globe.side = 0.0

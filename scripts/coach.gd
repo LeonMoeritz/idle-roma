@@ -41,10 +41,8 @@ func _text_width(b: Button) -> float: return b.get_child(0).get_child(0).get_min
 func place_card(light := Rect2()) -> void:
 	var a := ui.safe_area()
 	var left := maxf(10, a.position.x + 8)
-	if ui.desktop() and not (ui.sheet and ui.in_middle()): left = ui.w.dock.get_rect().end.x + 12   # beside the rail of the menus
+	if ui.desktop() and not ui.sheet: left = ui.w.dock.get_rect().end.x + 12   # beside the rail of the menus
 	var right := minf(size.x - 10, a.end.x - 8)
-	var beside: bool = ui.sheet and size.x >= 900 and not ui.in_middle()      # the panel stands on the right
-	if beside: right = minf(right, ui.sheet.position.x - 12)
 	var w := minf(right - left, 440)
 	card.custom_minimum_size.x = w
 	card.reset_size()
@@ -52,7 +50,7 @@ func place_card(light := Rect2()) -> void:
 	var h := card.size.y
 	var top: float = ui.w.top.position.y + ui.w.top.size.y + 14
 	var low: float = (size.y if ui.desktop() else minf(ui.w.dock.position.y, size.y)) - h - 14
-	var taken := [ui.sheet.get_rect() if ui.sheet else Rect2(), ui.w.top.get_rect(), ui.w.alarm.get_rect() if ui.w.alarm.visible else Rect2()]
+	var taken := [ui.sheet.get_rect() if ui.sheet else Rect2(), ui.w.top.get_rect(), ui.w.alarm.get_rect() if ui.w.alarm.visible else Rect2(), ui.w.dock.get_rect() if ui.w.dock.visible else Rect2()]
 	var best := INF
 	var y := top
 	var spots := [low, top, (size.y - h) / 2, a.position.y + 6, size.y - h - 6]
