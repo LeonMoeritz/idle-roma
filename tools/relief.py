@@ -17,19 +17,20 @@ from scipy.sparse.csgraph import connected_components
 
 S, HALF = 2, 200                 # metres between two knots of the net, and how far it goes: with 4 every street, 6 m wide, got kinks
 N = 2 * HALF // S + 1
-# Metres above the river at the corners of the streets (gasteinPlan() in tools/web/js/gastein.js), in between it rises softly (profile())
-NODES = {'gastein': {'gateN': 6, 'bE1': 5.2, 'bW1': 5.2, 'falls': 6.6, 'n1': 6.6, 'stollen': 10, 'hirt': 7, 'se': 5, 'gN': 4.6, 'gE': 4.6, 'gW': 3.8, 'gS': 3.8, 'bE2': 3, 'bW2': 3,
-                     'bE3': 1.2, 'bW3': 1.2, 'mid': 2.2, 'inn': 3.2, 'w1': 4, 'ski': 10, 'termini': 11.2, 'therme': 7.4, 'steg': 6.4}}
-SITES = {'gastein': {'termini': 12, 'ski': 10, 'stollen': 10.4, 'hirt': 7.6, 'therme': 8.4, 'steg': 7, 'falls': 6.6, 'parking': 7.6}}
+# Every street of the town lies on one level, so many metres above the flat city, and every sight with it: slopes in the streets left too many faults (kerbs, markings, doors, plots that lean).
+# The height of the town is beside its streets: the banks of the river, some houses above the falls (SPOTS), and the mountains. profile() and VIA still allow streets that climb
+LEVEL = {'gastein': 3}
+NODES = {'gastein': dict.fromkeys(('gateN', 'bE1', 'bW1', 'falls', 'n1', 'stollen', 'hirt', 'se', 'gN', 'gE', 'gW', 'gS', 'bE2', 'bW2', 'bE3', 'bW3', 'mid', 'inn', 'w1', 'ski', 'termini', 'therme', 'steg'), LEVEL['gastein'])}
+SITES = {'gastein': dict.fromkeys(('termini', 'ski', 'stollen', 'hirt', 'therme', 'steg', 'falls', 'parking'), LEVEL['gastein'])}
 
-VIA = {'gastein': {('termini', 'therme'): (0.27, 9), ('stollen', 'hirt'): (0.42, 8.5)}}      # on the way from a to b: how far, and how high it is there
+VIA = {'gastein': {}}            # {(a, b): (0.4, 9)}: on the way from a to b: how far, and how high it is there
 
 # Houses of its own that stand higher or lower than the ground would be there: x, z, half width, half depth, how high
-SPOTS = {'gastein': [(18.8, -9.6, 3, 3, 3.4), (22.3, -14.2, 2.6, 2.2, 4), (8.5, -19.5, 2, 1.8, 5), (14, -12, 2.4, 1.4, 2.6), (17.6, -14.4, 1.2, 0.8, 2.8), (36.8, -13.8, 4.6, 3.3, 5.8), (38.2, -4, 5.3, 2.2, 5.2), (41, -43.4, 5.2, 2.8, 9.6), (31, -41.6, 2.4, 2.3, 8.8), (31.8, -50, 2.7, 2.4, 11.6), (39.4, -50.2, 2.7, 2.4, 12),
-                      (44.6, 29.8, 6, 4, 4.4), (12.4, -37.2, 2.6, 2.4, 6.6), (12.3, -45.4, 2.4, 2.3, 8.8), (12.8, -53.4, 2.5, 2.5, 11)]}
+SPOTS = {'gastein': [(18.8, -9.6, 3, 3, 3), (22.3, -14.2, 2.6, 2.2, 3), (8.5, -19.5, 2, 1.8, 3), (14, -12, 2.4, 1.4, 2.4), (17.6, -14.4, 1.2, 0.8, 2.6), (36.8, -13.8, 4.6, 3.3, 3), (38.2, -4, 5.3, 2.2, 3), (41, -43.4, 5.2, 2.8, 4.2), (31, -41.6, 2.4, 2.3, 4.2), (31.8, -50, 2.7, 2.4, 6.6), (39.4, -50.2, 2.7, 2.4, 7),
+                      (44.6, 29.8, 6, 4, 3), (12.4, -37.2, 2.6, 2.4, 3.8), (12.3, -45.4, 2.4, 2.3, 5.4), (12.8, -53.4, 2.5, 2.5, 7)]}
 # The river comes down the valley with the town, so that it never lies deep below its meadows: from z to z it falls by so many metres, and it is level under the bridges.
 # Written into the data (extras.river.fall) for scripts/river.gd; the lowest stretch lies as high as in the flat city
-FALL = {'gastein': [(-90, -53, 1.6), (-43, -5, 2.2), (2, 33, 1.65)]}
+FALL = {'gastein': [(-90, -53, 1.2), (-43, -19, 0.6)]}      # below the falls it is level, so that they stay as high as they can be
 def fall(city, z):
     t = [(np.clip((np.asarray(z, float) - a) / (b - a), 0, 1), y) for a, b, y in FALL[city]]; return sum(y * (1 - u * u * (3 - 2 * u)) for u, y in t)
 FREE = 5.6                       # so far from the middle of a street its own height counts and nothing else: its pavements and one more knot of the net
@@ -122,6 +123,7 @@ def field(city):
     G = sparse.vstack([sparse.csr_matrix((np.r_[np.ones(len(a)), -np.ones(len(a))], (np.r_[np.arange(len(a))] * 2 if False else np.r_[np.arange(len(a)), np.arange(len(a))], np.r_[a, b])), (len(a), n)) for a, b in E])
     L = G.T @ G; rows = np.array(rows); k, w = corners(rows[:, 0], rows[:, 1]); much = np.array(much, float); C = sparse.csr_matrix((w.ravel(), (np.repeat(np.arange(len(rows)), 3), k.ravel())), (len(rows), n)); W = sparse.diags(much)
     A = L * 0.25 + L @ L * 0.6 * (4 / S) ** 2 + C.T @ W @ C + sparse.identity(n) * 1e-7; h = spsolve(A.tocsc(), C.T @ (much * np.array(want))); h = np.clip(h, 0, None)
+    h[own] = y[own]                                          # exactly: a street that is level is level to its last kerb
     # the fine net is for the streets: away from them each second knot lies between its neighbours, which leaves faces twice as wide
     H = h.reshape(N, N).copy(); F = H.copy(); F[::2, 1::2] = (H[::2, :-1:2] + H[::2, 2::2]) / 2; F[1::2, ::2] = (H[:-1:2, ::2] + H[2::2, ::2]) / 2; F[1::2, 1::2] = (H[:-1:2, 2::2] + H[2::2, :-1:2]) / 2; h = np.where(level(road, X.ravel(), Z.ravel())[1] < FREE + 1.5, h, F.ravel())
     for y in set(SITES[city].values()): h[np.abs(h - y) < 0.06] = y        # level is level

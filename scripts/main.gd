@@ -141,7 +141,9 @@ func _ready() -> void:
 	traffic.signals = signals
 	people.stage_of = stage
 	traffic.people = people
-	traffic.mat = mat
+	traffic.mat = ShaderMaterial.new()
+	traffic.mat.shader = mat.shader
+	traffic.mat.set_shader_parameter("drives", 1.0)
 	var gold := ShaderMaterial.new()   # the famous guest has no label: a shimmer gives him away
 	gold.shader = mat.shader
 	gold.set_shader_parameter("shine", 1.0)

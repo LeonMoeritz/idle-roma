@@ -26,6 +26,7 @@ global uniform sampler2D g_blend : filter_linear, repeat_disable;     // what li
 global uniform vec4 g_blend_box;                 // from where in the city, and 1 / its size; 0 = none
 uniform vec4 flood = vec4(0.0, 0.0, 0.0, 1.0);   // floodlight colour, and how high it reaches
 uniform float shade = 1.0;                        // 0 = shadows of others do not fall on it
+uniform float drives = 0.0;                       // 1 = a vehicle: its glass has the same bit of sky all over. The glint of sky_glass() stays where it is in the city and would run over the panes
 uniform float shine = 0.0;                        // a band of gold runs over it: the famous guest
 uniform vec4 squash = vec4(1.0, 1.0, 0.0, 0.0);   // a building that wobbles (Main.wobble): how wide, how high, and around which point of the model. Its light and its shadow stay those of the building at rest
 #include "res://shaders/ground.gdshaderinc"
@@ -537,6 +538,9 @@ vec3 river_corner(float i, float j) {
 }
 #endif
 
+// The bit of sky in glass: blue by day, warm at dusk and dawn
+vec3 sky_now() { return mix(vec3(0.42, 0.6, 0.82), vec3(1.0, 0.6, 0.36), clamp(g_night * 5.0, 0.0, 1.0)); }
+
 #ifdef BACKDROP
 void vertex() {
 	vec4 p = INV_PROJECTION_MATRIX * vec4(VERTEX.xy * 2.0, 0.0, 1.0);
@@ -904,6 +908,13 @@ void vertex() {
 #ifdef WATER
 	paint = tone;
 #endif
+#ifndef PLATE
+	if (drives > 0.5 && UV.y < 0.0 && UV.y > -1.0005 && lamp_on < 0.5) {      // from here on it is a face like any other, whose light is worked out once and not for every pixel
+		paint = mix(paint, sky_now(), (1.0 - g_night) * 0.21);
+		UV.y = 0.0;
+		glow = 0.0;
+	}
+#endif
 #endif
 #ifdef STUFF
 #ifdef PANES
@@ -1003,8 +1014,7 @@ float glitter(vec2 xz, float t) {
 // By day glass mirrors a little sky, with a diagonal glint running over the panes; at dusk and dawn the sky is warm.
 vec3 sky_glass(vec3 c, float dark) {
 	float glint = step(0.62, fract((at.x + at.z) * 0.55 + at.y * 0.8));
-	vec3 sky = mix(vec3(0.42, 0.6, 0.82), vec3(1.0, 0.6, 0.36), clamp(g_night * 5.0, 0.0, 1.0));
-	return mix(c, sky, (1.0 - g_night) * dark * (0.14 + 0.18 * glint));
+	return mix(c, sky_now(), (1.0 - g_night) * dark * (0.14 + 0.18 * glint));
 }
 
 #if defined(OPENGL) && !defined(DEPTH)
@@ -1290,7 +1300,7 @@ void fragment() {
 		add = room() * lamp_on * lit;
 		if (glow < 0.0) c = sky_glass(c, (1.0 - lamp_on) * glass);
 	}
-	else if (glow > -1.0005) c = sky_glass(c, 1.0);   // glass that never lights up: cars, buses
+	else if (glow > -1.0005) c = sky_glass(c, 1.0);   // glass that never lights up; that of vehicles is done in vertex()
 	else f += (-glow - 1.0) * g_night;
 	if (shine > 0.0) {
 		float k = shine * (0.3 + 0.7 * pow(0.5 + 0.5 * sin(g_time * 3.0 - at.y * 2.6 + at.x * 0.9), 4.0));
