@@ -15,7 +15,7 @@ const WAIT := 4              # frames to stand still first; the shadows are up t
 const EVERY := 1.0           # seconds after which the pictures are taken again at night, when windows light up and go out
 const STEP := 0.004          # as soon as the light has changed by this much (of the brightest it can be), too
 
-static var on := false       # off until it is proven on real phones: there the city still went dark at rest, though the browser test with 16 texture units was fine. Only the speed test and tools turn it on
+static var on := true        # off to compare, and where _compare() finds something wrong
 var eye: Camera3D
 var sunlight: Sunlight
 var pics: Array[SubViewport] = []
@@ -37,6 +37,10 @@ var live := {}               # a piece of the city -> the part of it that sways 
 var mats := {}               # material -> the one of the double
 var todo: Array[MeshInstance3D] = []
 var checked := -1
+const SPOTS := 1200          # so many pixels are compared ...
+const WRONG := 0.12          # ... which differ if a colour is this far off ...
+const MANY := 0.3            # ... and if so many do, it is not only what moves
+var trust := 2               # so many times is still compared: the first one, and once more later
 
 ## Marks a piece of the city that stands still.
 static func still(n: Node) -> void: n.set_meta("town", true)
@@ -165,7 +169,9 @@ func update(dt: float, busy: bool, glow: Array) -> void:
 	if calm < WAIT: return
 	if not due.is_empty():
 		due.pop_front().render_target_update_mode = SubViewport.UPDATE_ONCE
-		if due.is_empty(): _show(true)
+		if due.is_empty():
+			if trust > 0 and OS.has_feature("web"): _compare()
+			else: _show(true)
 		return
 	if fade < 1:
 		fade = minf(1, fade + dt / FADE)
@@ -182,6 +188,34 @@ func update(dt: float, busy: bool, glow: Array) -> void:
 	if other or age > EVERY and glow[-1] > 0:
 		_take(glow[-1] > 0)
 		light = glow
+
+## Graphics cards differ, and one that mixes up the pictures shows a dark or a striped city as soon as the camera rests. So the first times the screen is
+## read before and after the change. It takes a moment, but nobody moves the camera right then.
+func _compare() -> void:
+	trust -= 1
+	var tex := eye.get_viewport().get_texture()
+	var where := place
+	await RenderingServer.frame_post_draw
+	var was := tex.get_image()
+	if place != where: return
+	_show(true)
+	for i in 2: await RenderingServer.frame_post_draw
+	if place != where or not shown: return
+	var part := differ(was, tex.get_image())
+	print("resting picture: %d %% differs" % roundi(part * 100))
+	if part < MANY: return
+	on = false
+	push_warning("the resting picture of the city is wrong on this graphics card, it stays off: ", RenderingServer.get_video_adapter_name())
+
+## How much of two pictures differs: 0 to 1
+static func differ(a: Image, b: Image) -> float:
+	if a == null or b == null or a.is_empty() or a.get_size() != b.get_size(): return 0.0
+	var n := 0
+	for i in SPOTS:
+		var p := Vector2i(int(fposmod(i * 0.754877666, 1.0) * a.get_width()), int(fposmod(i * 0.569840291, 1.0) * a.get_height()))
+		var c := a.get_pixelv(p) - b.get_pixelv(p)
+		if maxf(absf(c.r), maxf(absf(c.g), absf(c.b))) > WRONG: n += 1
+	return float(n) / SPOTS
 
 ## The sun has moved on: the new shadows are taken into a second picture, and the first one fades into it.
 func _turn() -> void:
