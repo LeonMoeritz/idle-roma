@@ -122,6 +122,7 @@ var list: Array[Person] = []
 var places: Dictionary[String, Place] = {}
 var traffic: Traffic
 var buses: Buses
+var metro: Metro
 var stage_of: Callable       # id -> look on screen
 var before_rails: Callable   # (where, dx) -> between a barrier that is down and the rails, on the way to them?
 var blocked: Callable        # (x, z) -> is this the driveway of a garage in use?
@@ -550,7 +551,7 @@ func send(t: Tourism.Tourist) -> void:
 	elif fresh and t.woke:                           # or of their hotel, in the morning
 		pts = reversed(points3(Game.data.hotel.way))
 		porch = pts.size()
-	if t.group and t.group.kind == "tour" or not _by_bus(p, t, to, pts):
+	if t.group and t.group.kind == "tour" or not _by_metro(p, t, to, pts) and not _by_bus(p, t, to, pts):
 		var n := pts.size()
 		pts.append_array(bands.way(t, to) if t.group else way(t.here, to))
 		if p.state == "meet": pts = shortcut(p, pts)
@@ -614,6 +615,23 @@ func _by_bus(p: Person, t: Tourism.Tourist, to: String, pts: PackedVector4Array)
 	go(p, pts, n)
 	return true
 
+## Up to the platform of the loop, if that is quicker than walking and somebody has a mind to.
+func _by_metro(p: Person, t: Tourism.Tourist, to: String, pts: PackedVector4Array) -> bool:
+	if metro.stations.is_empty() or not metro.serves() or Game.tourism.far(t.here, to) < Tourism.BUS_FROM or (t.group.dice(t.step + 57) if t.group else randf()) < 0.15: return false
+	var pair := metro.between(t.here, to)
+	if pair.is_empty(): return false
+	var a: Metro.Station = pair[0]
+	var spot := metro.join(a, p)
+	if spot == Vector4.INF: return false
+	p.next = pair[1]
+	pts.append_array(bands.way(t, "s:" + a.id) if t.group else way(t.here, "s:" + a.id))
+	var n := pts.size()
+	pts.append_array(a.up)
+	pts.append(spot)
+	p.state = "to_stop"
+	go(p, pts, n)
+	return true
+
 ## Is somebody still getting off?
 func alighting(q: Tourism.Trip) -> bool:
 	if q.left > 0: return true
@@ -638,10 +656,10 @@ func _walk_in(p: Person) -> bool:
 	return true
 
 ## The bus has brought them to their stop, or they have waited long enough and walk after all (steps = the way out of the bus).
-func from_bus(p: Person, steps: PackedVector4Array, wait := 0.0) -> void:
+func from_bus(p: Person, steps: PackedVector4Array, wait := 0.0, down := PackedVector4Array()) -> void:
 	var t: Tourism.Tourist = p.trip
 	var to := Tourism.place(t)
-	var pts := steps.duplicate()
+	var pts := steps + down
 	var w := way("s:" + p.next.id, to)
 	if w.is_empty():         # no bus came: the stop only knows the way to its own sight, so back there and on from there
 		w = way("s:" + p.next.id, t.here)
@@ -649,9 +667,9 @@ func from_bus(p: Person, steps: PackedVector4Array, wait := 0.0) -> void:
 	pts.append_array(w)
 	p.next = null
 	p.state = t.state
-	go(p, pts, steps.size())
+	go(p, pts, steps.size() + down.size())
+	p.porch = steps.size() + down.size()
 	if steps.is_empty(): return
-	p.porch = steps.size()
 	put_at(p, xyz(pts[0]))
 	p.hidden = true          # they get up inside the bus one after the other
 	p.show = 0
@@ -1463,7 +1481,7 @@ func _think(p: Person, t: float, dt: float) -> void:
 				p.stop.waiting.erase(p)
 				p.next = p.stop
 				p.stop = null
-				from_bus(p, PackedVector4Array())
+				from_bus(p, PackedVector4Array(), 0.0, p.next.out(p))
 		"ride":
 			p.t -= dt
 			if p.t < -50.0:                     # the bus is stuck somewhere: they get off and walk the rest
@@ -1517,7 +1535,7 @@ func _there(p: Person) -> void:
 		"board":                              # on the bus: out of sight until it gets there
 			p.state = "ride"
 			p.hidden = true
-			p.t = Game.tourism.far("t:" + p.stop.id if p.stop.hub == "" else "g:" + p.stop.hub, "t:" + p.next.id if p.next.hub == "" else "g:" + p.next.hub) / 7.0
+			p.t = p.stop.ride(p.next)
 			p.stop = null
 			p.next.riders.append(p)
 		"to_break", "break": life.arrived(p)
@@ -1726,6 +1744,7 @@ func cheer(id: String, sec: float) -> void:
 
 func clear_all() -> void:
 	if buses: buses.reset()
+	if metro: metro.reset()
 	while not list.is_empty(): drop(list[0])
 	for id in places: places[id].guide = null
 	if scenes: scenes.clear()

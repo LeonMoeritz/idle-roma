@@ -141,6 +141,7 @@ func _ready() -> void:
 	metro.setup(self)
 	people.traffic = traffic
 	people.buses = buses
+	people.metro = metro
 	traffic.buses = buses
 	traffic.signals = signals
 	people.stage_of = stage
@@ -179,6 +180,7 @@ func _ready() -> void:
 	traffic.setup()
 	await _built(0.78)
 	buses.setup(people, traffic)
+	metro.open(people)
 	transit.main = self
 	traffic.shut = transit.shut
 	transit.setup(mat)
@@ -576,7 +578,8 @@ func _projects() -> void:
 	light_show.allowed = not layers.has("neon") or _has("neon")
 	for k in ["vespa", "bus"]: traffic.show_kind(k, _has(k))
 	buses.on = _has("bus")
-	metro.run(Metro.TRAINS if _has("metro") else 1)
+	metro.bought = _has("metro")
+	metro.run(Metro.TRAINS if metro.bought else 1)
 	signals.show_all(_has("signals"))
 	traffic.roads.lights(_has("signals"))
 
@@ -734,7 +737,7 @@ func _added(id: String) -> Array:
 			var p := traffic.at(c.segs[c.si], minf(c.d + 8, c.segs[c.si].length))
 			return flat.call(p.x, p.y))
 		"bus": return buses.stops.map(func(q): return flat.call(q.stand.x, q.stand.y))
-		"metro": return metro.stations()
+		"metro": return metro.places()
 		"boats": return extras.sailing(clock + 3).map(func(p): return flat.call(p.x, p.z))      # the camera gets there first, then they pass by
 		"balloon": return Game.data.extras.balloons.map(func(q): return Vector3(q.x, maxf(0, q.y - Relief.around(q.x, q.z) - Ground.at(q.x, q.z)), q.z))
 	if layers.has(id): return Game.data.layers[id].spots.map(func(q): return flat.call(q[0], q[1]))

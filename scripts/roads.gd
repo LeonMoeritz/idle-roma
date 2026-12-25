@@ -110,14 +110,20 @@ func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: M
 		var w: Traffic.Way = lanes[k]
 		if w.ring or w.outer: continue
 		if not main.has(k) and deg[w.a] > 2 and (arms.has(w.a) or ring.has(w.a)): _zone(st, w, ok)
+		if w.beyond: _lanes(st[2], w, deg[w.b] > 2)
 		if deg[w.b] < 3: continue
-		if lanes.has(w.b + ">" + w.a): _middle_line(st[2], w, lanes[w.b + ">" + w.a])
+		if w.beyond: pass
+		elif lanes.has(w.b + ">" + w.a): _middle_line(st[2], w, lanes[w.b + ">" + w.a])
 		var light: bool = posts.has(k)
-		if light: _stop_line(st[4], w)
+		if light:
+			_stop_line(st[4], w)
+			if w.beyond: _stop_line(st[4], w.beyond)
 		var round_: bool = ring.has(w.b)
 		if not round_ and not arms.has(w.b): continue
 		var first := not round_ and has_priority(w.b, w.a)
-		if not first: _waiting_line(st[3 if light else 2], w)
+		if not first:
+			_waiting_line(st[3 if light else 2], w)
+			if w.beyond: _waiting_line(st[3 if light else 2], w.beyond)
 		var at := _place(w, posts.get(k), ok)
 		if at == Transform3D():
 			missing.append(k)
@@ -360,6 +366,46 @@ func _middle_line(st: SurfaceTool, w: Traffic.Way, o: Traffic.Way) -> void:
 		var mid := (p + m) / 2
 		if old != Vector2.INF: _stripe(st, old, mid, 0.11, 0.1505)
 		old = mid
+
+## Two lanes one way: strokes between them (sign 340), without gaps near the junction (295), where nobody may change over any more,
+## and in every lane arrows for where it leads (297).
+const STROKE := 1.3
+const SOLID := 8.0
+func _lanes(st: SurfaceTool, w: Traffic.Way, junction: bool) -> void:
+	var o := w.beyond
+	var end := minf(w.halt, w.length) if junction else w.length + 0.6
+	var mid := func(d: float) -> Vector2: return (_on(w, d) + _on(o, d * o.length / w.length)) / 2
+	var free := func(a: float, b: float) -> bool: return not w.zebras.any(func(z): return z[1] > a - 1.3 and z[1] < b + 1.3)
+	var d := 0.4
+	while d < end - 0.6:
+		var solid := junction and d > end - SOLID
+		var to := minf(d + STROKE, end - 0.1)
+		if free.call(d, to): _stripe(st, mid.call(d), mid.call(to), 0.11, 0.1505)
+		d = to if solid else d + STROKE * 2.4 if not junction or d + STROKE * 2.4 < end - SOLID else maxf(to, end - SOLID)
+	if not junction: return
+	for lane: Traffic.Way in [w, o]:
+		var says := {}
+		for t in lane.turns: says[t.says] = true
+		if says.is_empty(): continue
+		for back: float in [2.6, 9.5]:
+			var a := minf(lane.halt, lane.length) - back
+			if a > 3 and free.call(a - 1.2, a + 1.2): _arrow(st, _on(lane, a), (_on(lane, a + 0.5) - _on(lane, a - 0.5)).normalized(), says)
+
+## says: 0 straight on, 1 left, 2 right, as in Way.says
+func _arrow(st: SurfaceTool, at: Vector2, f: Vector2, says: Dictionary) -> void:
+	var right := Vector2(-f.y, f.x)
+	var p := func(along: float, side: float) -> Vector2: return at + f * along + right * side
+	var head := func(tip: Vector2, dir: Vector2) -> void:
+		var n := dir.orthogonal() * 0.27
+		_flat(st, tip, tip, tip - dir * 0.62 + n, tip - dir * 0.62 - n, 0.1505, WHITE)
+	_stripe(st, p.call(-1.1, 0), p.call(0.5 if says.has(0) else 0.02, 0), 0.13, 0.1505)
+	if says.has(0): head.call(p.call(1.1, 0), f)
+	for k in [1, 2]:
+		if not says.has(k): continue
+		var s := 1.0 if k == 2 else -1.0
+		var from: float = -0.45 if says.has(0) else 0.0
+		_stripe(st, p.call(from - 0.04, 0), p.call(from + 0.2, 0.24 * s), 0.13, 0.1505)
+		head.call(p.call(from + 0.44, 0.72 * s), (f * 0.42 + right * s).normalized())
 
 ## The grooved rails of the trams, let into the lanes of their round.
 func _rails(st: SurfaceTool, round_: Array) -> void:
