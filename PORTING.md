@@ -118,7 +118,7 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - Tourists come one by one and without a beat (`_arrivals()`): random gaps, quieter and busier spells (`_tide()`), fewer the fuller the town is (`ROOM`), and an empty town takes at least `FILL` seconds to fill up. A new city begins with four of them.
 - Pictures: `open=1` opens all sights, `lines=N` the level of the lines, `transit=N` the stations.
 - Goals: `data.city.goals` first, then `MORE_GOALS` in goals.gd, which are the same in every city and are saved under `EXTRA + i`.
-- The settings have two pages, Game and Developer. The developer page is there in Godot and on the web page, not in the app of a store (`_dev()` in ui/panels/settings_panel.gd).
+- The settings have the pages Game, Graphics, Help and Developer (City, Progress, Performance). The developer page is there in Godot and on the web page, not in the app of a store (`_dev()` in ui/panels/settings_panel.gd).
 
 ## Speed on the web (OpenGL mode)
 - What moves says "from here to there in so many milliseconds" about ten times a second (scripts/glide.gd); the shader or `Glide.pose()` fills in the frames between. Anything new that rides or walks should do the same.
@@ -292,7 +292,7 @@ They follow the German road traffic regulations (StVO); please add no rules of o
 
 ### Full load, for checking
 - `full=1` on the command line (`Game.full`) builds everything in any city, with always the busiest hour, `RUSH` times the cars and up to `RUSH_PEOPLE` people. Nothing of it is saved. Signs without `look=5`, lights with it. Try new rules for traffic and people out this way first.
-- In the game: Settings > Developer > Stress test (`Game.stress`).
+- In the game: Settings > Developer > Performance > Stress test (`Game.stress`).
 
 ## Start, loading screen and tutorial
 - Order: web page (`web/shell.html`, shows the download) > `scripts/loading.gd` > `scripts/title.gd` > offline earnings > `scripts/tutorial.gd`.
@@ -351,7 +351,7 @@ Every city goes through the year, only Bad Gastein with snow (`"valley"` in its 
   those of the resting picture by `_warm_up` in plate.gd, all others by `Quality.warm_up()`. A few per picture, so that the page keeps answering. A new `.gdshader` belongs in `CITY` or `LATER` there.
 - Soft shade (scripts/hollows.gd) sees the city from above. A gap between the bars of a lattice looked like a deep pit to it and left black specks under the Eiffel Tower: with something high on nearly every side within a metre it stays light (hollows.gdshader).
 - The shadow picture of the still city (scripts/sunlight.gd) is taken in quarters, one per frame, before the camera gets to its edge.
-- Settings > Developer > Speed test (scripts/perf_test.gd) shows on the very device what costs how much. In the browser it waits for
+- Settings > Developer > Performance > Speed test (scripts/perf_test.gd) shows on the very device what costs how much. In the browser it waits for
   the graphics card (`readPixels`, see `head_include` in export_presets.cfg). Judge changes by that: software rendering says little
   about a phone.
 - 60 pictures a second at most, unless switched off in the settings (`Game.w.uncapped`, `Quality.limit()`): on the web the page counts
