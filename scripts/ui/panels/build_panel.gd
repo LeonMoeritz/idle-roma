@@ -53,13 +53,10 @@ func _service_card() -> Control:
 	b.custom_minimum_size.x = 104
 	return item(q.icon, Game.t(q.name), column(4, [paragraph(Game.t(q.text)), service_facts()] if l == 0 else [service_facts()]), b)
 
-## What a project does to all income, and what that would be right now.
+## What a project does to all income, green as long as it is not built.
 func _income(p: Dictionary, done: bool) -> Control:
 	var times := percent(p.mult - 1.0)
-	if done: return facts([fact("cash", "All income", times)])
-	var now := fact("cash", "Per day", " ", " ", INK, "ps_" + p.id)
-	w["ps_box_" + p.id] = now
-	return facts([fact("cash", "All income", "", times), now])
+	return facts([fact("cash", "All income", times if done else "", "" if done else times)])
 
 ## What a policy changes: picture and name of everything in Policies.ALL.
 const EFFECTS := {
@@ -125,12 +122,6 @@ func refresh() -> void:
 		sights.refresh_prices()
 		sights.refresh()
 		return
-	for p in Game.data.city.projects:      # what they earn changes all the time
-		if not w.has("ps_" + p.id): continue
-		var now := Economy.per_day()
-		w["ps_box_" + p.id].visible = now > 0
-		w["ps_" + p.id].text = Texts.fmt(now)
-		w["ps_" + p.id + "_next"].text = Texts.fmt(now * p.mult)
 	if not w.has("hearts"): return
 	w.hearts.text = Texts.fmt(Happiness.hearts())
 	w.places.text = Game.t("%d of %d policies in force") % [Policies.active().size(), Policies.slots()]

@@ -114,21 +114,7 @@ func _help() -> Control:
 		lines.add_child(row(8, [paragraph(Game.t(q[0]), 14, INK), paragraph(Game.t(q[1]), 14)]))
 	return column(16, [
 		group(Game.t("Controls"), [panel(SAND, 14, 14, 10, [lines])]),
-		_go("guide", Game.t("Show the tutorial again"), func():
-			Game.w.tutorial = 0
-			ui.close()),
-		group(Game.t("Tips"), _tips()),
 		group(Game.t("Maps"), [paragraph(Game.t("The streets follow the real cities, much simplified. Map data: © OpenStreetMap contributors (ODbL)."))])])
-
-## What the tips (tips.gd) have explained so far, to be read again.
-func _tips() -> Array:
-	var kids: Array = [switch(Game.t("Explain new things while I play"), Tips.on(), func():
-		_keep("tips_on", not Tips.on())
-		_again())]
-	for id in Tips.read():
-		var t := Tips.words(id)
-		kids.append(item(Tips.picture(id), t[0], paragraph(t[1]), Control.new()))
-	return kids
 
 # ---- for developers: what is to be seen in the city ----
 ## A line that does something at once.

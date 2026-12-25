@@ -39,7 +39,7 @@ var current: UiPanel               # what is inside it
 var mode := ""                     # which one is open, a key of PANELS
 var land := ""                     # the sight it is about
 var tab := "sights"                # which page of Build is open: sights, projects, transit, policies or decor
-var staff := "manager"             # and which page of Staff
+var staff := ""                    # and whom Staff scrolls to when it opens, "" = nobody
 var page := "game"                 # which page of the settings is open: game, graphics, help or dev
 var dev := "city"                  # and which one of the developer page: city, progress or speed
 var figure := "overview"          # and which page of the statistics, a key of PAGES in figures_panel.gd
@@ -53,8 +53,6 @@ var show_fps := true    # frame rate top left; can be hidden in the settings
 var fps_n := 0
 var fps_t := 0.0
 var title: Title          # the title screen, while it is up
-var tutor: Tutorial       # the tutorial, while it runs
-var tips := Tips.new()    # and what explains the rest of the game later on
 var front := CanvasLayer.new()   # for all of them: over all panels
 var seen := 1.0           # how solid the labels over the city are; none on the title screen
 
@@ -77,15 +75,14 @@ const SIZES := {"s": 0.85, "m": 1.0, "l": 1.15, "xl": 1.3}
 ## A phone or a tablet: fingers, not a mouse.
 static func touch() -> bool: return OS.has_feature("mobile") or OS.has_feature("web_ios") or OS.has_feature("web_android")
 
-## A computer with a window large enough for the desktop layout: the menus as a rail on the left, the open panel as a sidebar on the right.
+## A computer with a window large enough for the desktop layout: the menus as a rail on the left instead of a bar along the bottom.
 func desktop() -> bool:
 	var s: Vector2 = main.camera.size()
 	return not touch() and s.x >= 900 and s.y >= 520
 
 ## The keys 1 to 5 press the buttons of the menu bar, 6 the one with the eye.
 func dock_key(i: int) -> void:
-	var hidden := sheet != null and mode != "settings" and not main.globe.on      # the bar is only out of the way of a panel
-	if (w.dock.visible or hidden) and not title: dock[DOCK[i][0] if i < DOCK.size() else "watch"].button.pressed.emit()
+	if w.dock.visible and not title: dock[DOCK[i][0] if i < DOCK.size() else "watch"].button.pressed.emit()
 
 func _ready() -> void:
 	add_child(root)
@@ -125,9 +122,6 @@ func _ready() -> void:
 	show_fps = Game.w.get("fps", true)
 	world.ui = self
 	world.main = main
-	tips.ui = self
-	tips.main = main
-	front.add_child(tips)
 	Game.lang_changed.connect(_apply_lang)
 	get_window().size_changed.connect(func(): fit(get_window()); layout())   # browser zoom, or the window moved to another screen
 	layout()
@@ -136,10 +130,11 @@ func _ready() -> void:
 func sound(note: String) -> void:
 	if main.shot.is_empty(): sounds.play_note(note)
 
-# ---- title screen and tutorial ----
+# ---- title screen ----
 func open_title() -> void:
 	bars = 0.0
 	low_bar = 0.0
+	eye = 0.0
 	seen = 0.0
 	main.camera.title_view(true)
 	title = Title.new()
@@ -150,30 +145,19 @@ func open_title() -> void:
 func _leave_title() -> void:
 	title = null
 	Game.started = true
-	Game.w.seen = true
 	sound("stage")
 	main.camera.title_view(false)
+	if not Game.w.seen:      # a new game begins at the first sight, with something in the fountain to collect
+		var first: String = Game.sites[0]
+		main.camera.focus(first)
+		if Economy.is_fountain(first): Game.s.pots[first] = Economy.FIRST_COINS
+	Game.w.seen = true
 	if Game.away > 0: show_panel("away")
 	Game.save()
 
-var card_room := 0.0      # what layout() has left for the card
-## The tutorial starts as soon as nothing else is open, and goes on where it was left.
-func _teach(dt: float) -> void:
-	if tutor and tutor.gone: tutor = null
-	if tutor: tutor.update(dt)
-	elif Game.w.tutorial >= 0 and not title and mode == "" and not main.globe.on and not main.flying and (main.shot.is_empty() or main.shot.has("tutorial")):
-		tutor = Tutorial.new()
-		tutor.ui = self
-		tutor.main = main
-		front.add_child(tutor)
-	tips.update(dt)
-	if sheet and in_middle() and card_room != _card_room():
-		card_room = _card_room()
-		layout()
-
 # ---- top of the screen ----
 ## One bar: what the player can spend (money, hearts, gems) and the settings, and below them the state of the city: weather and season,
-## tourists, beds. On a wide screen it is a single line. A tap anywhere opens the statistics, on a field at the page about it.
+## tourists, beds. On a wide screen it is a single line, on a phone a grid (_fit_grid). A tap anywhere opens the statistics, on a field at the page about it.
 func _toggle(m: String) -> void:
 	sound("tap")
 	world.close()
@@ -243,10 +227,13 @@ func _make_top() -> void:
 	w.fact_i = [w.sun, UiKit.icon("person", 21), UiKit.icon("bed", 24)]
 	w.facts = UiKit.row(5, [_fact("time", w.sun, "climate", w.season), _fact("tourists_l", w.fact_i[1], "stats")])
 	if Hotel.exists(): w.facts.add_child(_fact("beds_l", w.fact_i[2], "hotel"))
-	w.first = UiKit.row(5, [UiKit.wide(_purse(money, "money")), _purse(UiKit.row(5, [w.purse_i[1], w.hearts]), "interest"),
-		_purse(UiKit.row(5, [w.purse_i[2], w.gems]), "gems"), w.split, gear])
-	w.lines = UiKit.column(3, [w.first, w.facts])
-	w.top = UiKit.panel(Color(UiKit.NIGHT, 0.96), 20, 6, 5, [w.lines])
+	w.first = UiKit.row(5, [UiKit.wide(_purse(money, "money")), _purse(UiKit.row(6, [w.purse_i[1], w.hearts]), "interest"),
+		_purse(UiKit.row(6, [w.purse_i[2], w.gems]), "gems"), w.split])
+	w.above = w.first.get_children().slice(0, 3)      # the fields of the grid, column by column
+	w.below = w.facts.get_children()
+	w.gear = gear
+	w.lines = UiKit.column(GAP, [w.first, w.facts])
+	w.top = UiKit.panel(Color(UiKit.NIGHT, 0.96), 20, 6, 6, [UiKit.row(GAP, [UiKit.wide(w.lines), gear])])
 	w.top.mouse_filter = Control.MOUSE_FILTER_STOP
 	w.top.gui_input.connect(func(e: InputEvent):      # between the fields
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _toggle("overview"))
@@ -265,9 +252,8 @@ func _make_top() -> void:
 
 # ---- bottom bar ----
 const DOCK := [["projects", "crane", "Build"], ["staff", "staff", "Staff"], ["world", "globe", "World"], ["festa", "festa", "Festa"], ["goals", "goals", "Goals"]]
-const SINK := 34.0          # so far a panel reaches down over the bar, which fades out meanwhile
 const HIGH := 82.0          # of a button; less on a low window, see layout()
-const WATCH := ["watch", "watch", "Watch"]      # lights up all tourists: last on the rail of a computer, above the right end of the bar on a phone
+const WATCH := ["watch", "watch", "Watch"]      # lights up all tourists: last on the rail of a computer, under the right end of the top bar on a phone
 var dock := {}
 
 func _dock_text(id: String, fallback: String) -> String:
@@ -402,19 +388,71 @@ func safe_area() -> Rect2:   # what the notch and the home bar leave free
 	var k := get_window().content_scale_factor
 	return Rect2(r.position / k, r.size / k)
 
-## A narrow phone: smaller letters, the season without its name, at last smaller icons, until the top bar fits. On two lines each
-## line on its own: what the player can spend, and the facts about the city.
+## The room left and right in the fields of the top bar, and in the sign of the season.
+func _pads(field_pad: int, season_pad: int) -> void:
+	for field in w.above + w.below + [w.season]:
+		var box: StyleBoxFlat = field.get_theme_stylebox("panel")
+		box.content_margin_left = season_pad if field == w.season else field_pad
+		box.content_margin_right = box.content_margin_left
+
+## Smaller letters, the season without its name, at last smaller icons, until the top bar fits.
 func _fit(room: float) -> void:
 	w.top.custom_minimum_size.x = 0      # what is written in the fields does not count, see _reserve()
 	var one: bool = w.facts.get_parent() == w.first
+	for i in w.above.size() + w.below.size():
+		var field: PanelContainer = (w.above + w.below)[i]
+		field.custom_minimum_size = Vector2(0, 40 if not one else 42 if i < w.above.size() else 34)
+	for field in w.below:
+		field.get_child(0).alignment = BoxContainer.ALIGNMENT_CENTER if one else BoxContainer.ALIGNMENT_BEGIN
+		field.size_flags_horizontal = Control.SIZE_EXPAND_FILL if one or field == w.below[0] else Control.SIZE_FILL      # in the grid the first column takes the odd pixels, in both lines
+	w.season.size_flags_horizontal = Control.SIZE_FILL if one else Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+	w.gear.add_theme_stylebox_override("panel", UiKit.style(Color.TRANSPARENT if one else Color(0, 0, 0, 0.24), 13, 6 if one else 4))
+	if not one:
+		_fit_grid(room)
+		return
+	_pads(8, 8)
+	for field in w.above + w.below: field.get_child(0).add_theme_constant_override("separation", 6)
+	w.season_i.custom_minimum_size.x = 22
 	for step in 7:
 		_fit_facts(step)
-		if one: _fit_purse(step)
-		if (w.top if one else w.facts).get_combined_minimum_size().x <= room - (0.0 if one else 12.0): break
-	if one: return
-	for step in 7:
 		_fit_purse(step)
 		if w.top.get_combined_minimum_size().x <= room: return
+
+const GAP := 5      # between the fields of the top bar, across and down
+## A phone: what the player can spend above, the facts about the city below, in the same three columns. In a column the pictures and
+## the numbers stand exactly below each other. The settings are a fourth column as high as both lines.
+func _fit_grid(room: float) -> void:
+	w.first.add_theme_constant_override("separation", GAP)
+	w.facts.add_theme_constant_override("separation", GAP)
+	var wide: Array[float] = []
+	var free := 0.0
+	for step in 9:
+		var size: int = [18, 18, 17, 16, 15, 14, 13, 12, 11][step]
+		var pic_size: int = [26, 26, 24, 24, 22, 20, 18, 16, 16][step]
+		var pad: int = [8, 8, 7, 6, 6, 5, 5, 4, 3][step]
+		for n in ["hearts", "gems", "time", "tourists_l", "beds_l"]: if w.has(n): letters[n] = size
+		letters.coins = size + 2
+		letters.rate = clampi(size - 3, 9, 12)
+		w.season_l.visible = step == 0
+		for i in 3:
+			for pic in [w.purse_i[i], w.fact_i[i]]: pic.custom_minimum_size.x = pic_size
+		w.season_i.custom_minimum_size.x = pic_size - 4
+		w.cog.custom_minimum_size.x = pic_size + 2
+		_pads(pad, maxi(pad - 2, 2))
+		for field in w.above + w.below: field.get_child(0).add_theme_constant_override("separation", pad - 1)
+		_reserve()
+		wide.clear()
+		free = room - 12 - GAP * w.above.size() - w.gear.get_combined_minimum_size().x
+		for i in w.above.size():
+			var most: float = w.above[i].get_combined_minimum_size().x
+			if i < w.below.size(): most = maxf(most, w.below[i].get_combined_minimum_size().x)
+			wide.append(most)
+			free -= most
+		if free >= 0: break
+	for i in w.above.size():      # what is left over goes to all columns alike
+		var x := wide[i] + floorf(maxf(free, 0) / w.above.size())
+		w.above[i].custom_minimum_size.x = x
+		if i < w.below.size(): w.below[i].custom_minimum_size.x = x
 
 func _fit_facts(step: int) -> void:
 	for n in ["time", "tourists_l", "beds_l"]: if w.has(n): letters[n] = [17, 15, 16, 14, 12, 12, 11][step]
@@ -464,24 +502,16 @@ func _squeeze(n: String) -> void:
 	while size > 6 and l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > l.custom_minimum_size.x: size -= 1
 	if l.get_theme_font_size("font_size") != size: l.add_theme_font_size_override("font_size", size)
 
-## Panels about the whole game stand in the middle, and the camera stays where it is. Those about a place in the city leave it in sight.
+## Every panel stands in the middle, between the bars. With those about the whole game the camera stays where it is; those about a place
+## in the city shift the picture, so that the place is seen beside the panel, or above it on a phone held upright.
 var of_place := false      # Build was opened by a tap on the station or the like
-func in_middle() -> bool: return mode in ["settings", "figures"] or DOCK.any(func(q): return q[0] == mode) and not of_place
-
-## The room a card of the tutorial or the tips needs above a panel in the middle.
-func _card_room() -> float:
-	var c: Coach = tutor if tutor and not tutor.gone else tips
-	return c.card.size.y + 14 if c.visible and c.card else 0.0
+func _about_place() -> bool: return of_place or mode in ["land", "hotel", "service"]
 
 func layout() -> void:
 	var a := safe_area()
 	var top := maxf(10, a.position.y)
 	var desk := desktop()
-	var alone := in_middle()      # at the settings the bars are gone and the panel may use their room
 	var s: Vector2 = main.camera.size()
-	# on a computer the open panel is a sidebar from under the top bar to the bottom of the window, and the bars never move
-	var side_w := clampf(s.x * 0.3, 400, 480)
-	var side := side_w + 24 if desk and sheet and not alone else 0.0
 	var bar_w := minf(a.size.x - 16, 480)
 	var one := a.size.x >= 800   # everything fits on one line
 	if one != (w.facts.get_parent() == w.first):
@@ -505,17 +535,17 @@ func layout() -> void:
 	w.fps.position = Vector2(a.position.x + 10, top if w.top.position.x > a.position.x + 120 else under)
 	if w.party.visible and w.fps.position.y == under: w.fps.position.y = under + w.party.size.y + 6
 	w.alarm.reset_size()
-	w.alarm.position = Vector2(a.position.x + (a.size.x - side - w.alarm.size.x) / 2, under)
+	w.alarm.position = Vector2(a.position.x + (a.size.x - w.alarm.size.x) / 2, under)
 	if w.fps.visible and w.alarm.get_rect().intersects(w.fps.get_rect()): w.alarm.position.y = w.fps.position.y + w.fps.size.y + 6
 	var narrow := s.x < 900
 	var low := maxf(8, s.y - a.end.y)   # room the home bar needs
-	# bottom bar: buttons share a phone's width, and on a wide screen it stays clear of the side panel
+	# bottom bar: buttons share a phone's width
 	var bw := minf(96, (s.x - 12) / DOCK.size()) if s.x < 560 else 78.0
 	for m in dock: dock[m].button.custom_minimum_size.x = bw
 	var bar: BoxContainer = w.dock
 	bar.vertical = desk   # on a computer a rail down the left side, on a phone a bar along the bottom
 	if desk != (w.watch.get_parent() == bar): w.watch.reparent(bar if desk else board, false)
-	var each := clampf((s.y - under - 76) / dock.size(), 62, HIGH) if desk else HIGH
+	var each := clampf((s.y - under - 76) / dock.size(), 62, HIGH) if desk else clampf(s.y * 0.16, 62, HIGH)      # lower on a phone held sideways: the panels need the room
 	for m in dock:
 		dock[m].button.custom_minimum_size.y = each
 		dock[m].pic.custom_minimum_size.y = each - 24
@@ -528,38 +558,37 @@ func layout() -> void:
 	else:
 		bar.position = Vector2((s.x - bar.size.x) / 2, s.y - low - bar.size.y)
 		w.watch.reset_size()
-		w.watch.position = Vector2(bar.position.x + bar.size.x - w.watch.size.x, bar.position.y - w.watch.size.y - 10)
+		w.watch.position = Vector2(w.top.position.x + bar_w - w.watch.size.x, under)
+		# the city service makes room for it, and goes under what stands on the left if it has to
+		w.alarm.position.x = minf(w.alarm.position.x, w.watch.position.x - w.alarm.size.x - 6)
+		for n in ["party", "fps"]:
+			if w[n].visible and w.alarm.get_rect().intersects(w[n].get_rect()): w.alarm.position.y = w[n].position.y + w[n].size.y + 6
 	for m in dock: dock[m].badge.position = Vector2(minf(dock[m].button.custom_minimum_size.x / 2 + 14, dock[m].button.custom_minimum_size.x - 23), -4)
 	board_new = 2
 	if not sheet: return
-	var wdt := minf(460, s.x - 20) if narrow else 410.0
-	var tall := minf(s.y * 0.6, 560) if narrow else s.y - 90
-	if desk:
-		wdt = side_w
-		tall = s.y - under - 12
-	if alone:
-		tall = minf(a.size.y - 24, 720)
-		if desk: wdt = 520.0
-		if mode != "settings":      # the top bar stays
-			under += _card_room()
-			tall = minf(a.end.y - under - 12, 680)
+	var wdt := 520.0 if desk else minf(460, s.x - 20)
+	var from := a.position.y + 12 if mode == "settings" else under      # at the settings the top bar is gone and the panel may use its room
+	var to := a.end.y - 12 if desk else bar.position.y - 6
+	var tall := minf(to - from, 720 if mode == "settings" else 680)
+	if narrow and s.y > s.x and _about_place(): tall = minf(tall, s.y * 0.6)      # the place is seen above it
 	var body: ScrollContainer = w.scroll
 	if w.sheet_head: tall -= w.sheet_head.get_combined_minimum_size().y
 	sheet.custom_minimum_size = Vector2(wdt, 0)
-	var fixed: bool = mode not in ["festa", "goals", "staff"] if alone else desk
-	var inside: float = tall - 76 if fixed else minf(w.body.get_combined_minimum_size().y, tall - 76)   # the sidebar always reaches the bottom, and statistics and settings are as large on every page; staff, party and goals need only a little room
+	var fixed: bool = mode in ["settings", "figures", "projects"]      # as large on every page; the others need only the room for what is in them
+	var inside: float = tall - 76 if fixed else minf(w.body.get_combined_minimum_size().y, tall - 76)
 	body.custom_minimum_size = Vector2(wdt - 15, inside)
 	sheet.reset_size()
 	sheet.size.x = wdt
-	sheet.position = Vector2((s.x - sheet.size.x) / 2, bar.position.y + SINK - sheet.size.y) if narrow else Vector2(s.x - sheet.size.x - 18, s.y - sheet.size.y - 18)
-	if desk: sheet.position = Vector2(s.x - wdt - 12, under)
-	if alone: sheet.position = a.position + (a.size - sheet.size) / 2
-	if alone and mode != "settings": sheet.position.y = maxf(sheet.position.y, under)
+	sheet.position = a.position + (a.size - sheet.size) / 2
+	sheet.position.y = maxf(minf(sheet.position.y, to - sheet.size.y), from)
 	w.scroll.scroll_vertical = roundi(sheet_pos)
 	# centre the attraction in what the panel leaves free
-	main.camera.aim.side = 0.0 if narrow or alone else 212.0
-	if desk and not alone: main.camera.aim.side = (side - bar.size.x - 10) / 2
-	main.camera.aim.lift = maxf(0, (s.y / 2 - (80 + sheet.position.y) / 2) / s.y * 2 * tan(main.camera.fov() / 2) / sin(main.camera.tilt)) if narrow and not alone else 0.0
+	var aim: Dictionary = main.camera.aim
+	aim.side = 0.0
+	aim.lift = 0.0
+	if not _about_place(): return
+	if s.x > s.y: aim.side = (s.x - (bar.get_rect().end.x if desk else a.position.x) - sheet.position.x) / 2
+	else: aim.lift = maxf(0, (s.y / 2 - (under + sheet.position.y) / 2) / s.y * 2 * tan(main.camera.fov() / 2) / sin(main.camera.tilt))
 
 # ---- labels over the attractions ----
 ## Every place has a round sign with a symbol of it, in the colour of its grade (ui/medal.gd). Prices, stars and opening hours are in its panel.
@@ -616,7 +645,7 @@ func _tap_label(p: PanelContainer, action: Callable) -> PanelContainer:
 
 func _refresh_service() -> void:
 	var c := CityService.job
-	var needed: bool = CityService.exists() and not c.is_empty() and c.state == "open" and mode not in ["service", "figures"] and not main.globe.on and not title and not tutor and bars > 0.01
+	var needed: bool = CityService.exists() and not c.is_empty() and c.state == "open" and mode not in ["service", "figures"] and not main.globe.on and not title and bars > 0.01
 	var text: String = Game.t("We are needed!") if needed else ""
 	if w.alarm.visible != needed or w.alarm_l.text != text:
 		w.alarm.visible = needed
@@ -729,7 +758,6 @@ func update(dt: float) -> void:
 		f.node.modulate.a = ((1.3 - f.t) / 0.4 if f.t > 0.9 else 1.0) * small
 	_talk(dt)
 	world.update()
-	_teach(dt)
 	_draw_board()
 
 var dots := 1.0      # pixels of the screen for one of the layout
@@ -915,6 +943,7 @@ func refresh(all := true) -> void:
 	_write("rate", "+" + Texts.fmt(Economy.per_day()) + Game.t("/day"))
 	_write("hearts", Texts.fmt(Happiness.hearts()))
 	_write("gems", str(Game.gems))
+	var row := [w.fps.visible, w.party.visible]      # what stands under the top bar: the rest of that row moves when it changes
 	w.fps.visible = show_fps and not title
 	var h := Game.hour()
 	_write("time", "%d:%d0" % [int(h), int(fmod(h, 1) * 6)])
@@ -940,6 +969,7 @@ func refresh(all := true) -> void:
 	_refresh_hotel()
 	w.party.visible = Game.w.festa > 0 and not main.globe.on
 	w.party_t.text = "2x " + Texts.fmt_time(Game.w.festa)
+	if row != [w.fps.visible, w.party.visible]: layout.call_deferred()
 	for m in dock:
 		var on: bool = main.watch.on and not main.globe.on if m == "watch" else main.globe.on if m == "world" else mode == m and not main.globe.on
 		if dock[m].get("on") == on: continue
@@ -1046,26 +1076,28 @@ func _sheet_glide(dt: float) -> void:
 	sheet_pos = clampf(sheet_pos, 0.0, sheet_max())
 	w.scroll.scroll_vertical = roundi(sheet_pos)
 
-## While the settings are open there is nothing else on the screen: the bars fade out and come back afterwards.
-## Any other panel only sends away the bottom bar. The rail of a computer stays: it is beside the panels.
+## While the settings are open the top bar fades out, and comes back afterwards. The bottom bar always stays, over the globe as well;
+## only the title screen and the flight to another city do without it. The eye under the top bar makes way for the panels.
 var bars := 1.0
 var low_bar := 1.0
+var eye := 1.0
 func _fade_bars(dt: float) -> void:
 	var to := 0.0 if mode == "settings" or title else 1.0
-	var to_low := to if desktop() or mode == "" else 0.0
-	var there: bool = not main.globe.on
-	if bars == to and low_bar == to_low and w.dock.visible == (low_bar > 0.01 and there): return
+	var to_low := 0.0 if title or main.flying else 1.0
+	var apart: bool = w.watch.get_parent() == board
+	var to_eye := to_low if not apart or mode == "" and not main.globe.on else 0.0
+	if bars == to and low_bar == to_low and eye == to_eye and w.dock.visible == (low_bar > 0.01) and w.watch.visible == (eye > 0.01): return
 	var step := dt * (6 if Game.started else 2)
 	bars = move_toward(bars, to, step)
 	low_bar = move_toward(low_bar, to_low, step)
+	eye = move_toward(eye, to_eye, step)
 	board_new = 2
 	for n in ["top", "party"]: w[n].modulate.a = bars
 	w.dock.modulate.a = low_bar
-	var apart: bool = w.watch.get_parent() == board
-	w.watch.modulate.a = low_bar if apart else 1.0
+	w.watch.modulate.a = eye if apart else 1.0
 	w.top.visible = bars > 0.01
-	w.dock.visible = low_bar > 0.01 and there
-	w.watch.visible = w.dock.visible or not apart
+	w.dock.visible = low_bar > 0.01
+	w.watch.visible = eye > 0.01
 
 func _input(e: InputEvent) -> void:
 	if sheet and not world.box: _sheet_input(e)
