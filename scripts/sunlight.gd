@@ -39,8 +39,13 @@ var turn := 0
 var told := [Vector3.ZERO, Color(), -1.0]   # what the shaders know about the sun
 var place := []              # from where the camera looked last time
 var age := 0.0
+var aim := Vector3.ZERO      # where the sun should stand by now (scripts/night.gd). It gets there with the next still picture
+var calm := false            # the camera rests, and the last step has been faded over (scripts/plate.gd): time for another small one
+var turned := 0              # counts these steps
+var moved := 0               # counts how often the still picture shows another part of the city
 var twins := {}              # what throws a shadow -> its double, seen by the sun only
 var flat := ShaderMaterial.new()
+var flat_trees := {}         # mesh of a tree -> the same shader, told where its crown begins
 var flat_house := ShaderMaterial.new()
 var flat_person := ShaderMaterial.new()
 var flat_car := ShaderMaterial.new()
@@ -113,7 +118,7 @@ func _sort(n: Node) -> void:
 	t.extra_cull_margin = n.extra_cull_margin
 	t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var shader: Shader = n.material_override.shader if n.material_override is ShaderMaterial else null
-	t.material_override = flat_person if shader == People.SHADER else flat_car if shader == Traffic.SHADER else flat_pet if shader == Scenes.SHADER else flat_house if shader == preload("res://shaders/tinted.gdshader") else flat
+	t.material_override = flat_person if shader == People.SHADER else flat_car if shader == Traffic.SHADER else flat_pet if shader == Scenes.SHADER else flat_house if shader == preload("res://shaders/tinted.gdshader") else _tree(n.multimesh.mesh) if n is MultiMeshInstance3D and shader == preload("res://shaders/tree.gdshader") else flat
 	t.layers = MOVES if n.has_meta("moves") else STILL
 	twins[n] = t
 	n.tree_exiting.connect(func(): twins.erase(n))
@@ -125,14 +130,38 @@ func _sort(n: Node) -> void:
 	top = clampf(box.end.y, top, REACH)
 	low = clampf(box.position.y, -30, low)
 
+## How far the sun may be behind before the still picture is taken anew, in degrees. While the camera travels nothing can be faded over: rarely then.
+func _patience() -> float: return 6.0 if Quality.lame else 2.5 if not calm else 0.7 if Quality.step < 2 else 1.4
+
+func _behind() -> float: return rad_to_deg(aim.angle_to(sun.global_basis.z)) if aim != Vector3.ZERO else 0.0
+
+func _aimed() -> Basis: return Basis.looking_at(-aim) if aim != Vector3.ZERO else sun.global_basis
+
+## Seen from above a tree is as solid as a tower. For mirrored light (scripts/hollows.gd) the picture also tells where the crown begins:
+## at the lowest corner far from the trunk, but for the earth around its foot.
+func _tree(mesh: Mesh) -> ShaderMaterial:
+	if flat_trees.has(mesh): return flat_trees[mesh]
+	var m := ShaderMaterial.new()
+	m.shader = flat.shader
+	var box := mesh.get_aabb()
+	var wide := minf(box.size.x, box.size.z) * 0.25
+	var crown := box.end.y
+	for i in mesh.get_surface_count():
+		for v: Vector3 in mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+			if v.y > box.end.y * 0.12 and v.y < crown and Vector2(v.x, v.z).length() > wide: crown = v.y
+	m.set_shader_parameter("crown_from", crown)
+	flat_trees[mesh] = m
+	return m
+
 func update(dt: float) -> void:
-	if not used: return
-	if sun.global_basis.z != told[0] or sun.light_color != told[1] or sun.light_energy != told[2]:
-		told = [sun.global_basis.z, sun.light_color, sun.light_energy]
-		RenderingServer.global_shader_parameter_set("g_sun", sun.global_basis.z)
-		var c := sun.light_color.srgb_to_linear() * sun.light_energy
-		RenderingServer.global_shader_parameter_set("g_sun_color", Vector3(c.r, c.g, c.b))
-		place = []
+	if not used:
+		if _behind() > 0.1: sun.basis = _aimed()
+		return
+	if _behind() > 12 or held.size.x == 0 and _behind() > 0:      # a new city, or the moon for the sun: all at once
+		sun.basis = _aimed()
+		next = {}
+		held = Rect2()
+	_tell()
 	turn += 1
 	if on and (turn % pause == 0 or stale): moving.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if not on:
@@ -145,7 +174,8 @@ func update(dt: float) -> void:
 	age += dt
 	var here := [eye.global_transform, eye.size, eye.frustum_offset, eye.get_viewport().get_visible_rect().size, sun.directional_shadow_max_distance, top, low]
 	if here == place: pace.fill(Vector2.ZERO)
-	if here == place and not stale and age <= EVERY and next.is_empty(): return
+	var late := _behind() > _patience()
+	if here == place and not stale and not late and age <= EVERY and next.is_empty(): return
 	place = here
 	var far := sun.directional_shadow_max_distance
 	var want := _seen(far)
@@ -153,20 +183,28 @@ func update(dt: float) -> void:
 	pace = [pace[0].lerp(want.position - seen_was.position, 0.5), pace[1].lerp(want.end - seen_was.end, 0.5)]
 	seen_was = want
 	if not held.encloses(want):                                     # too late to take it bit by bit
-		if next.is_empty() or not next.rect.encloses(want): _begin(want, side)
+		if next.is_empty() or next.basis != sun.global_basis or not next.rect.encloses(want): _begin(want, side)
 		while step < 4: _quarter()
 		_finish()
 	elif not next.is_empty():
 		if step < 4: _quarter()
 		else: _finish()                                             # the last quarter was taken in the frame before
+	elif late: _begin(_seen(far, _aimed()), 0, _aimed())
 	elif stale or age > EVERY or held.size.x > side * 1.7 or not held.encloses(_soon(want)): _begin(want, side)
 	RenderingServer.global_shader_parameter_set("g_shadow", Vector4(SIZE, held.size.x / SIZE * 1.5, 0.05 / (2 * _depth()), far))
+
+func _tell() -> void:
+	if sun.global_basis.z != told[0] or sun.light_color != told[1] or sun.light_energy != told[2]:
+		told = [sun.global_basis.z, sun.light_color, sun.light_energy]
+		RenderingServer.global_shader_parameter_set("g_sun", sun.global_basis.z)
+		var c := sun.light_color.srgb_to_linear() * sun.light_energy
+		RenderingServer.global_shader_parameter_set("g_sun_color", Vector3(c.r, c.g, c.b))
+		place = []
 
 func _depth(side := held.size.x) -> float: return side * 1.5 + REACH
 
 ## The part of the city in the picture, up to where shadows end, as the sun sees it.
-func _seen(far: float) -> Rect2:
-	var b := sun.global_basis
+func _seen(far: float, b := sun.global_basis) -> Rect2:
 	var s := eye.get_viewport().get_visible_rect().size
 	var r := Rect2()
 	for i in 4:
@@ -185,16 +223,17 @@ func _seen(far: float) -> Rect2:
 	return r.grow(0.5)
 
 ## The next picture of what stands still, a little larger than needed, so that small steps of the camera do not call for another.
-func _begin(want: Rect2, side: float) -> void:
+func _begin(want: Rect2, side: float, b := sun.global_basis) -> void:
 	for n in twins: if n is MeshInstance3D and twins[n].mesh != n.mesh: twins[n].mesh = n.mesh   # a building has grown
 	var r := held
-	if held.size.x > side * 1.7 or not held.encloses(_soon(want)):
+	var turns := b != sun.global_basis
+	if turns: side = maxf(want.size.x, want.size.y)
+	if turns or held.size.x > side * 1.7 or not held.encloses(_soon(want)):
 		side = pow(1.1, ceilf(log(side * 1.15) / log(1.1)))
 		var pixel := side / SIZE     # whole pixels: the edges of the shadows stay where they are
 		var room := (Vector2.ONE * side - want.size) * 0.45
 		var mid := want.get_center() + ((pace[0] + pace[1]) * 30).clamp(-room, room)   # more room where the camera is heading
 		r = Rect2((mid / pixel).round() * pixel - Vector2.ONE * side / 2, Vector2.ONE * side)
-	var b := sun.global_basis
 	var mid := r.get_center()
 	var at := b.x * mid.x + b.y * mid.y
 	at -= b.z * at.y / b.z.y         # on the ground
@@ -219,6 +258,11 @@ func _quarter() -> void:
 	step += 1
 
 func _finish() -> void:
+	if next.basis != sun.global_basis:
+		sun.basis = next.basis
+		_tell()
+		turned += 1
+	elif held != next.rect: moved += 1
 	held = next.rect
 	var d := _depth()
 	_aim(moving, Vector2.ZERO, held.size.x, d)

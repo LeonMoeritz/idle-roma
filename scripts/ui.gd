@@ -680,7 +680,7 @@ func _below_bar(node: Control) -> bool:
 	node.visible = not w.top.get_rect().intersects(node.get_rect())
 	return node.visible
 
-const FADE := Vector2(185, 215)        # the labels: past CameraRig.farthest(), so only a journey through the clouds hides them
+const FADE := Vector2(235, 270)        # the labels: past CameraRig.farthest(), so only a journey through the clouds hides them
 const FADE_SMALL := Vector2(118, 138)  # rising numbers and the rings over the people: only clutter from farther away
 ## High above the city the labels fade away, the small pop-ups sooner.
 func update(dt: float) -> void:

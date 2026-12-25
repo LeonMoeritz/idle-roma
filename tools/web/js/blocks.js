@@ -6,7 +6,7 @@ const BLOCK_LOOK = {
   roofs: [['#e58a5a', '#dc8253'], ['#d6714a', '#cd6a44'], ['#efb273', '#e7a96a'], ['#c9654c', '#c05f47'], ['#eba27a', '#e39a72'], ['#e39a5c', '#da9154']], shutters: ['#3f7f62', '#2f6f7a', '#8a4a35', '#5c7f45', '#7a5238'], cloth: ['#c8362f', '#e8b23c', '#f7efe0', '#3d7f8a', '#d9703a']
 };
 function buildBlocks(o) {
-  const { R, town, used, cell, mark, markDisc, markBox, inRiver, free, veils, atDoor } = o, L = o.look && o.look.walls ? o.look : BLOCK_LOOK, FH = 1.55, FRONT = 4, pick = (a) => a[Math.floor(R() * a.length)], homes = [], zones = new Map(); let houses = 0, seen = 0;
+  const { R, town, used, cell, mark, markDisc, markBox, inRiver, free, veils, atDoor } = o, L = o.look && o.look.walls ? o.look : BLOCK_LOOK, FH = 1.55, FRONT = 4, HOUSE = 2, EAVES = L.eaves ?? (L.mansard ? 0.2 : 0.75), pick = (a) => a[Math.floor(R() * a.length)], homes = [], zones = new Map(); let houses = 0, seen = 0;
   /* one mesh per part of town, so parts outside the picture cost nothing */
   const kitAt = (x, z) => { const q = Math.floor((x + 120) / 60) + '|' + Math.floor((z + 92) / 62); if (!zones.has(q)) zones.set(q, new Kit(300 + zones.size)); return zones.get(q); };
   const open = (x, z) => onLand(x, z, 1.2) && !inRiver(x, z, 0.7) && !used[cell(x, z)] && !atDoor(x, z);
@@ -21,6 +21,11 @@ function buildBlocks(o) {
   /* ---- a few temples and little squares first, each beside a street and well apart ---- */
   const special = [], spots = []; for (const e of town) { if (e.bridge || e.ring) continue; for (let i = 7; i < e.pts.length - 7; i += 2) for (const s of [1, -1]) spots.push([e, i, s, R()]); } spots.sort((a, b) => a[3] - b[3]);
   const claim = (n, w, d, gap, make, stands) => { for (const [e, i, s] of spots) { if (!n) return; const p = e.pts[i], q = s * (FRONT + d / 2), x = p[0] + p[2] * q, z = p[1] + p[3] * q, ry = Math.atan2(-p[2] * s, -p[3] * s); if (Math.sin(ry) + Math.cos(ry) < -0.2 || special.some(([a, b]) => Math.hypot(a - x, b - z) < gap) || !free(x, z, w + 0.6, d + 0.4, ry) || veils(x, z, 7)) continue; special.push([x, z]); markBox(x, z, w + 0.5, d + 0.5, ry); kitAt(x, z).at(x, 0, z, ry, (k) => stands ? k.upright(x, z, () => make(k, n)) : make(k, n)); n--; } };
+  /* houses with a place of their own: [width, depth, [x, z] where it should stand, build(k, x, z), fits(x, z) 0..1 = how well, name]; each takes the best plot near there, front to the street */
+  window.towers = []; for (const [w, d, at, make, fits, id] of L.towers || []) {
+    let best = null, top = -1e9; for (const [e, i, s] of spots) { const p = e.pts[i], q = s * (FRONT + d / 2), x = p[0] + p[2] * q, z = p[1] + p[3] * q, far = Math.hypot(x - at[0], z - at[1]); if (far > 50) continue; const ry = Math.atan2(-p[2] * s, -p[3] * s), v = -far * 0.03 + 2.2 * fits(x, z) + (Math.sin(ry) + Math.cos(ry) > -0.2 ? 0.5 : 0); if (v > top && free(x, z, w + 0.4, d + 0.3, ry)) { top = v; best = [x, z, ry]; } }
+    if (!best) { window.towers.push([id]); continue; } const [x, z, ry] = best; special.push([x, z]); markBox(x, z, w + 0.4, d + 0.4, ry); kitAt(x, z).at(x, 0, z, ry, (k) => make(k, x, z)); window.towers.push([id, Math.round(x), Math.round(z), +fits(x, z).toFixed(2)]);
+  }
   if (L.shrine) claim(4, ...L.shrine, true);
   else if (!L.mansard) claim(4, 7.4, 9.4, 38, (k, n) => {
     k.box(0, 0.02, 0, 7.2, 0.35, 9.2, C.travDark); k.box(0, 0.37, 0, 6.6, 0.35, 8.6, C.trav); k.box(0, 0.7, -1.2, 4.6, 3.2, 5.6, ['#fff6e4', '#fdeed0'][n % 2]); for (const x of [-2.4, -0.8, 0.8, 2.4]) k.column(x, 0.7, 3.4, 0.27, 3.2, C.marble, { seg: 7 }); for (const z of [1.6, -0.4, -2.4]) for (const x of [-2.75, 2.75]) k.column(x, 0.7, z, 0.24, 3.2, C.marble, { seg: 6 });
@@ -41,6 +46,8 @@ function buildBlocks(o) {
       const fits = (d0, d1, deep) => {
         const m = Math.ceil((d1 - d0) / 0.42), q = Math.ceil(deep / 0.42), A = point(d0, s * (FRONT + deep)), B = point(d1, s * (FRONT + deep)); if (Math.hypot(A[0] - B[0], A[1] - B[1]) < (d1 - d0) * 0.45) return false;
         for (let i = 0; i <= m; i++) for (let j = 0; j <= q; j++) { const [x, z] = point(d0 + (d1 - d0) * i / m, s * (FRONT + 0.1 + (deep - 0.1) * j / q)); if (!open(x, z)) return false; }
+        /* the eaves stand out: behind the house and beside it there is room for them and for those of the next one, or roofs grow into each other */
+        for (let u = d0 - EAVES; u <= d1 + EAVES + 0.01; u += 0.35) for (let t = FRONT + 0.4; t <= FRONT + deep + EAVES + 0.01; t += 0.35) { if (u > d0 && u < d1 && t < FRONT + deep) continue; const c = Math.max(0, Math.min(e.len, u)), [x, z] = point(c, s * t); if (used[cell(x, z)] === HOUSE) return false; }
         const [vx, vz] = point((d0 + d1) / 2, s * (FRONT + deep / 2)); return !veils(vx, vz, 6);
       };
       for (let d = 1; d < e.len - 1;) {
@@ -54,7 +61,7 @@ function buildBlocks(o) {
         const shy = Math.sin(ry) + Math.cos(ry) < -0.3, inner = Math.hypot(x - 10, z * 1.2) < 62, r = R(), fl = shy ? (r < 0.45 && !L.floors ? 1 : 2) : L.floors ? L.floors[Math.floor(r * L.floors.length)] : inner ? (r < 0.3 ? 2 : r < 0.82 ? 3 : 4) : r < 0.12 ? 1 : r < 0.7 ? 2 : 3, h = fl * FH + 0.3 + R() * (L.mansard ? 0.16 : 0.45), last = i === q.length - 1;
         const st = Object.assign(style(), { fl, front: true, back: true, start: !i, end: last, shop: R() < (inner ? 0.6 : 0.35), balcony: R() < (L.mansard ? 0.6 : 0.24), flat: L.flat !== 0 && i > 0 && !last && fl < 4 && R() < 0.1 }); if (i && R() < 0.5) st.roof = q[i - 1].roof; v.roof = st.roof;
         house(kitAt(x, z), at, w, v.deep, h, st); houses++; backs.push({ point, v, s, w, fl });
-        for (let a = 0; a <= 1.001; a += 0.4 / w) for (let b = 0; b <= 1.001; b += 0.4 / v.deep) mark(...at(a, b));
+        for (let a = 0; a <= 1.001; a += 0.4 / w) for (let b = 0; b <= 1.001; b += 0.4 / v.deep) { const q = at(a, b), c = cell(...q); if (c >= 0) used[c] = HOUSE; }
         if (!st.flat && i && !last && !(seen++ % 3)) { const rh = Math.min(1.5, v.deep * 0.22), roof = [[0.5, 0.5], [0.3, 0.62], [0.72, 0.4], [0.58, 0.72]].map(([a, b]) => { const [px, pz] = at(a, b); return [px, h + rh * (1 - Math.abs(b - 0.5) * 2), pz]; }); homes.push({ x, z, ry, w, d: v.deep, roof, h: roof[0][1], e, i: Math.min(n, Math.round(dm / step)), s }); }
       });
     }
@@ -64,7 +71,7 @@ function buildBlocks(o) {
     if (R() < 0.35 || w < 3) continue; const half = Math.min(0.62, 2.7 / w), left = R() < 0.5 ? 0 : 1 - half, off = FRONT + v.deep; let long = 0;
     for (let q = 0.6; q <= 6.6; q += 0.4) { let ok = true; for (let a = 0; a <= 1; a += 0.2) if (!open(...point(v.d0 + w * (left + half * a), s * (off + q)))) ok = false; if (!ok) break; long = q; }
     if (long < 2.4) continue; const len = Math.min(long, 3.2 + R() * 3.2), at = (u, t) => point(v.d0 + w * (left + half * t), s * (off - 0.35 + (len + 0.35) * u)), [x, z] = at(0.5, 0.5); if (veils(x, z, 6)) continue;
-    house(kitAt(x, z), at, len, w * half, Math.max(1, fl - 1) * FH + 0.15 + R() * 0.2, Object.assign(style(), { fl: Math.max(1, fl - 1), front: true, back: true, start: false, end: true, shop: false, balcony: R() < 0.2 })); houses++; for (let a = 0; a <= 1.001; a += 0.4 / len) for (let b = 0; b <= 1.001; b += 0.15) mark(...at(a, b));
+    house(kitAt(x, z), at, len, w * half, Math.max(1, fl - 1) * FH + 0.15 + R() * 0.2, Object.assign(style(), { fl: Math.max(1, fl - 1), front: true, back: true, start: false, end: true, shop: false, balcony: R() < 0.2 })); houses++; for (let a = 0; a <= 1.001; a += 0.4 / len) for (let b = 0; b <= 1.001; b += 0.15) { const q = at(a, b), c = cell(...q); if (c >= 0) used[c] = HOUSE; }
   }
   if (o.spots) fillTown(o.spots, kitAt, o);   // gardens, markets and tables first, courtyards in what is left
   /* ---- the courtyards: paving, wells, washing lines and vines ---- */

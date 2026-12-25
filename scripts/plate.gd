@@ -26,6 +26,10 @@ var calm := 0
 var place := []
 var light := []
 var age := 0.0
+const FADE := 1.7           # seconds in which the shadows go over to where they are after the sun has moved on
+var turned := 0
+var before: SubViewport      # what the sun added before its last step
+var fade := 1.0
 var due: Array[SubViewport] = []   # still to be taken, one in each frame
 var town: Array[GeometryInstance3D] = []
 var twins := {}              # a piece of the city -> its double, seen by the three cameras only
@@ -115,7 +119,7 @@ func _add(n: GeometryInstance3D) -> void:
 	twins[n] = t
 
 func _make_pics() -> void:
-	for k: int in [DIM, SUN, DEEP]:
+	for k: int in [DIM, SUN, DEEP, SUN]:
 		var v := SubViewport.new()
 		v.positional_shadow_atlas_size = 0
 		v.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -130,6 +134,7 @@ func _make_pics() -> void:
 		add_child(v)
 		c.current = true
 		pics.append(v)
+	before = pics.pop_back()
 	paint.set_shader_parameter("dim_pic", pics[0].get_texture())
 	paint.set_shader_parameter("sun_pic", pics[1].get_texture())
 	paint.set_shader_parameter("deep_pic", pics[2].get_texture())
@@ -143,7 +148,7 @@ func _show(yes: bool) -> void:
 func update(dt: float, busy: bool, glow: Array) -> void:
 	if not Sunlight.used: return
 	var vp := eye.get_viewport()
-	var now := [eye.global_transform, eye.near, eye.far, eye.size, eye.frustum_offset, vp.size, Quality.step, Quality.sharp, vp.msaa_3d, sunlight.on, sunlight.news, sunlight.held, Quality.defined]
+	var now := [eye.global_transform, eye.near, eye.far, eye.size, eye.frustum_offset, vp.size, Quality.step, Quality.sharp, vp.msaa_3d, sunlight.on, sunlight.news, sunlight.moved, Quality.defined]
 	if busy or not on or now != place:
 		place = now
 		calm = 0
@@ -152,13 +157,23 @@ func update(dt: float, busy: bool, glow: Array) -> void:
 		return
 	calm += 1
 	age += dt
+	if turned != sunlight.turned:
+		turned = sunlight.turned
+		if shown: _turn()
+		elif not due.is_empty(): _take(true)
+		return
 	if calm < WAIT: return
 	if not due.is_empty():
 		due.pop_front().render_target_update_mode = SubViewport.UPDATE_ONCE
 		if due.is_empty(): _show(true)
 		return
+	if fade < 1:
+		fade = minf(1, fade + dt / FADE)
+		paint.set_shader_parameter("fade", fade)
 	if not shown:
 		if not _ready_to_go(): return
+		fade = 1.0
+		paint.set_shader_parameter("fade", 1.0)
 		_take(true)
 		light = glow
 		return
@@ -167,6 +182,21 @@ func update(dt: float, busy: bool, glow: Array) -> void:
 	if other or age > EVERY and glow[-1] > 0:
 		_take(glow[-1] > 0)
 		light = glow
+
+## The sun has moved on: the new shadows are taken into a second picture, and the first one fades into it.
+func _turn() -> void:
+	var v := before
+	before = pics[1]
+	pics[1] = v
+	paint.set_shader_parameter("sun_pic", v.get_texture())
+	paint.set_shader_parameter("sun_was", before.get_texture())
+	fade = 0.0
+	paint.set_shader_parameter("fade", 0.0)
+	due.erase(before)
+	due.append(v)
+	if _set_up(v): due.append(v)
+
+func ready_to_turn() -> bool: return shown and fade >= 1 and due.is_empty()
 
 func _size() -> Vector2i:
 	return Vector2i(Vector2(eye.get_viewport().size) * Quality.sharp)
@@ -182,22 +212,28 @@ func _take(all: bool) -> void:
 	var anew := false          # new buffers: the first picture in them can come out black, so it is taken a second time before anybody sees it
 	for v in pics:
 		if v == pics[2] and not all: continue
-		if v.size != _size():
-			v.size = _size()
-			anew = true
-		var smooth := eye.get_viewport().msaa_3d if v != pics[2] else Viewport.MSAA_DISABLED   # distances cannot be blended
-		if v.msaa_3d != smooth:
-			v.msaa_3d = smooth
-			anew = true
-		var c: Camera3D = v.get_child(0)
-		c.projection = eye.projection
-		c.near = eye.near
-		c.far = eye.far
-		c.size = eye.size
-		c.frustum_offset = eye.frustum_offset
-		c.global_transform = eye.global_transform
+		if _set_up(v): anew = true
 		due.append(v)
 	if anew: due.append_array(due.duplicate())
+
+## The size and the camera of a picture as they are on the screen. true = it has new buffers
+func _set_up(v: SubViewport) -> bool:
+	var anew := false
+	if v.size != _size():
+		v.size = _size()
+		anew = true
+	var smooth := eye.get_viewport().msaa_3d if v != pics[2] else Viewport.MSAA_DISABLED   # distances cannot be blended
+	if v.msaa_3d != smooth:
+		v.msaa_3d = smooth
+		anew = true
+	var c: Camera3D = v.get_child(0)
+	c.projection = eye.projection
+	c.near = eye.near
+	c.far = eye.far
+	c.size = eye.size
+	c.frustum_offset = eye.frustum_offset
+	c.global_transform = eye.global_transform
+	return anew
 
 # ---- what sways ----
 ## Trees are not part of the city, but some of its pieces have grass, flags or water in them. A few of them in each frame.

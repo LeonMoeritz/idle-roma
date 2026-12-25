@@ -6,8 +6,6 @@ class_name Transit extends Node3D
 const TRACKS := [0.0, -5.0, 5.0]   # the platforms, in the order they come into use
 const FAR := -230.0                # where trains appear and vanish, down the line
 const STOP := -0.8                 # where the first car halts
-const RUNWAY := 27.0               # all in the airport's own frame
-const STAND := Vector2(-31, 10.6)
 
 class Place:
 	var id := ""
@@ -49,7 +47,7 @@ var places := {}
 var trains: Array[Train] = []
 var planes: Array[MeshInstance3D] = []
 var plane: MeshInstance3D
-var phase := 0
+var tug: MeshInstance3D           # pushes it back
 var trip: Tourism.Trip             # those who get off the plane
 var stairs: MeshInstance3D         # at its door while it stands there
 var clock := 0.0
@@ -96,6 +94,7 @@ func setup(material: ShaderMaterial) -> void:
 			_lay_crossing()
 		elif d.kind == "plane":
 			for i in 3: planes.append(_part("plane%d" % i))
+			tug = _part("push")
 	for id in places: if places[id].d.kind in ["train", "plane"]: main.people.carriers.append(places[id].d.kind)
 	refresh()
 
@@ -141,7 +140,7 @@ func _arrive_line(p: Place, q: Through) -> void:
 const TERMINAL := [12, 17, 22, 27, 32, 35]
 const HATCH := Vector3(0.65, 1.0, -1.9)       # the door of the plane, seen from its stand
 func _arrive_plane(p: Place) -> void:
-	var door := Vector3(STAND.x, 0, STAND.y) + HATCH
+	var door := Vector3(Flight.STAND.x, 0, Flight.STAND.y) + HATCH
 	var into := Vector3(-TERMINAL[clampi(p.look, 1, 6) - 1] / 2.0 + 2.0, 0.17, 3.6)
 	var ways: Array[PackedVector4Array] = [_ways(p, [door, door + Vector3(1.7, 0.17 - HATCH.y, 0), Vector3(into.x - 2.5, 0.17, 5.6), Vector3(into.x, 0.17, 5.4), into])]
 	trip = Game.tourism.arrive("plane", "plane", ways)
@@ -377,58 +376,32 @@ func _nears(q: Train) -> bool:
 		if front > -crossing.to - 1 and front - LONG < -crossing.from + 1: return true
 	return false
 
-# The plane's round: lands, rolls to its stand, waits, turns, rolls back and takes off.
-# [seconds, from, to, nose from, nose to, ease]; nose = angle in the airport's frame, 0 looks along +z
-const PARKED := 4                  # the part of it in which it stands
-const ROUND := [
-	[7.0, Vector3(250, 62, RUNWAY), Vector3(18, 0, RUNWAY), -PI / 2, -PI / 2, "land"],
-	[4.5, Vector3(18, 0, RUNWAY), Vector3(-31, 0, RUNWAY), -PI / 2, -PI / 2, "brake"],
-	[1.4, Vector3(-31, 0, RUNWAY), Vector3(-31, 0, RUNWAY), -PI / 2, -PI, ""],
-	[4.0, Vector3(-31, 0, RUNWAY), Vector3(STAND.x, 0, STAND.y), -PI, -PI, "smooth"],
-	[9.0, Vector3(STAND.x, 0, STAND.y), Vector3(STAND.x, 0, STAND.y), -PI, -PI, ""],
-	[2.6, Vector3(STAND.x, 0, STAND.y), Vector3(STAND.x, 0, STAND.y), -PI, -TAU, ""],
-	[4.0, Vector3(STAND.x, 0, STAND.y), Vector3(-31, 0, RUNWAY), 0.0, 0.0, "smooth"],
-	[1.4, Vector3(-31, 0, RUNWAY), Vector3(-31, 0, RUNWAY), 0.0, PI / 2, ""],
-	[3.6, Vector3(-31, 0, RUNWAY), Vector3(14, 0, RUNWAY), PI / 2, PI / 2, "speed"],
-	[8.0, Vector3(14, 0, RUNWAY), Vector3(260, 70, RUNWAY), PI / 2, PI / 2, "climb"],
-]
+## How many seconds the plane is into its round, -1 = none is there.
+func second() -> float: return clock if plane else -1.0
 
+## The plane's round (scripts/flight.gd): lands, rolls to its stand, waits until everybody is off, is pushed back and takes off.
 func _fly(p: Place, dt: float) -> void:
+	var ground := p.tr * Transform3D(Basis(), Vector3(0, 0.12, 0))
+	if tug.visible != (p.look > 0) or (tug.visible and tug.position == Vector3.ZERO):
+		tug.visible = p.look > 0
+		tug.transform = ground * Flight.tug(0)
 	if not plane:
 		rest -= dt
 		if rest > 0 or p.look < 1: return
 		plane = planes.pick_random()
-		phase = 0
 		clock = 0
-	if phase != PARKED or clock < ROUND[phase][0] - 1.0 or not _busy(trip): clock += dt
-	if clock >= ROUND[phase][0]:
-		clock -= ROUND[phase][0]
-		phase += 1
-		if phase == PARKED: _arrive_plane(p)
-		if stairs: stairs.visible = phase == PARKED
-		if phase == ROUND.size():
-			plane.visible = false
-			plane = null
-			rest = 2.0 + randf() * 4 + (6 - p.look) * 5   # more stars, more flights
-			return
-	var q: Array = ROUND[phase]
-	var u: float = clock / q[0]
-	var turn := smoothstep(0, 1, u)
-	var pitch := 0.0
-	var at: Vector3
-	match q[5]:
-		"land":     # a long glide that flattens out just above the runway
-			at = (q[1] as Vector3).lerp(q[2], u)
-			at.y = q[1].y * (1 - u) * (1 - u)
-			pitch = -0.1 * smoothstep(0.7, 0.95, u) * (1 - smoothstep(0.95, 1, u))
-		"brake": at = (q[1] as Vector3).lerp(q[2], 1 - (1 - u) * (1 - u))
-		"speed": at = (q[1] as Vector3).lerp(q[2], u * u)
-		"climb":
-			at = (q[1] as Vector3).lerp(q[2], u * 0.8 + u * u * 0.2)
-			at.y = q[2].y * u * u
-			pitch = -0.26 * smoothstep(0, 0.2, u)
-		_: at = (q[1] as Vector3).lerp(q[2], turn)
-	var pos := p.tr * (at + Vector3(0, 0.12, 0))
-	var s := maxf(0.001, smoothstep(0.33, 0.56, pos.distance_to(main.camera.eye.position) / main.camera.now.dist)) if at.y > 3 else 1.0   # never right in front of the camera
-	plane.transform = Transform3D(Basis(Vector3.UP, p.d.ry + lerpf(q[3], q[4], turn)) * Basis(Vector3.RIGHT, pitch) * Basis.from_scale(Vector3.ONE * s), pos)
+	var before := clock
+	clock += dt
+	if clock > Flight.leaves - 1.0 and before < Flight.leaves and _busy(trip): clock = minf(before, Flight.leaves - 1.0)
+	if before < Flight.arrived and clock >= Flight.arrived: _arrive_plane(p)
+	if stairs: stairs.visible = clock >= Flight.arrived and clock < Flight.leaves
+	if clock >= Flight.length:
+		plane.visible = false
+		plane = null
+		rest = 2.0 + randf() * 4 + (6 - p.look) * 5   # more stars, more flights
+		return
+	var at := ground * Flight.pose(clock)
+	if clock >= Flight.tug_from: tug.transform = ground * Flight.tug(clock)
+	var s := maxf(0.001, smoothstep(0.33, 0.56, at.origin.distance_to(main.camera.eye.position) / main.camera.now.dist)) if at.origin.y > p.tr.origin.y + 3 else 1.0   # never right in front of the camera
+	plane.transform = at.scaled_local(Vector3.ONE * s)
 	plane.visible = s > 0.01

@@ -51,7 +51,7 @@ def main(city):
                     if soft: d = np.minimum(np.round(shapely.distance(green, shapely.points(o)) / 0.02), 511); f[:, 8] = FRINGE + d * 2048 + hue[of[i]] * 4 + 2      # as Ground.tag() does it, but even: a float has no odd numbers up there
                     new.append(f); src.append(i)
     # the band of stone round a house that is not there
-    solid, S = shown(raw), json.load(open(raw + 'shapes.json')); known = shapely.from_wkt(S['built']); left = known.difference(unary_union(shapely.buffer(solid.geometries, 0.05)).buffer(0.3)).buffer(-0.5).buffer(0.5); out = shown(raw, 0)
+    solid, S = shown(raw), json.load(open(raw + 'shapes.json')); known = shapely.make_valid(shapely.from_wkt(S['built'])); left = known.difference(unary_union(shapely.buffer(solid.geometries, 0.05)).buffer(0.3)).buffer(-0.5).buffer(0.5); out = shown(raw, 0)
     none = [q.buffer(0.35, join_style='mitre').intersection(known) for q in areas(left) if q.area > 3 and len(out.query(q, 'intersects'))]; drop = np.zeros(len(v), bool)      # also one that was joined to others
     if none: foot = np.flatnonzero((of == 0) & level & like('foot', 0.006) & (np.abs(y.mean(1) - 0.116) < 0.004)); drop[foot[shapely.intersects(shapely.buffer(flat(none), 0.4, join_style='mitre'), shapely.centroid(poly[foot]))]] = True; S['built'] = shapely.to_wkt(known.difference(flat(none)).buffer(-0.05).buffer(0.05), rounding_precision=3); json.dump(S, open(raw + 'shapes.json', 'w'))
     drop[at] = True; new = np.array(new, 'f4').reshape(-1, 3, 9); src = np.array(src, int)

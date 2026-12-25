@@ -21,7 +21,7 @@ static func mood() -> float: return clampf(float(Game.s.get("mood", START)), 0.0
 
 static func wait_loss(t: Tourism.Tourist) -> float:
 	var each := t.waits / maxi(1, t.lines)
-	return minf(WAIT, WAIT * maxf(0.0, each - EASY) / HARD * Policies.effect("wait") * t.heat() * CityService.guard("paris"))
+	return minf(WAIT, WAIT * maxf(0.0, each - EASY) / HARD * Policies.effect("wait") * t.heat() * CityService.guard("paris") * CityService.guard("hongkong"))
 
 static func skip_loss(t: Tourism.Tourist) -> float: return minf(SKIPS, SKIP * t.full)
 

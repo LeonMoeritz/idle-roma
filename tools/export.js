@@ -34,9 +34,25 @@ function goalOf(q) {
 
 /* Copies of small models the web version keeps out of reach inside its functions. */
 const EXTRA = {
-  chariot(i) { const color = [C.red, C.blue, '#2f9e57', C.white][i], k = new Kit(80 + i); for (const x of [-0.28, 0.28]) k.horse(x, 0, 1.1, 0.8, i % 2 ? '#8a5638' : '#f2e6d2', { mane: i % 2 ? C.dark : '#b08a5c' });
-    k.box(0, 0.3, -0.3, 0.8, 0.1, 0.8, C.woodDark); k.box(0, 0.35, 0.1, 0.8, 0.55, 0.1, color); for (const x of [-0.38, 0.38]) { k.box(x, 0.35, -0.2, 0.08, 0.4, 0.7, color); k.cyl(x * 1.25 - 0.05, 0.3, -0.3, 0.3, 0.3, 0.1, 8, C.gold, { rz: -Math.PI / 2 }); } k.box(0, 0.36, 0.6, 0.06, 0.06, 1.2, C.woodDark); k.box(0, 0.4, -0.3, 0.34, 0.75, 0.26, color); k.ball(0, 1.32, -0.3, 0.2, '#d69a6d'); k.dome(0, 1.34, -0.3, 0.23, 0.24, 7, C.gold); return k.geometry(); },
-  fighter(i) { const color = [C.red, C.blue][i], k = new Kit(90 + i); k.box(-0.1, 0, 0, 0.16, 0.42, 0.18, '#d69a6d'); k.box(0.1, 0, 0, 0.16, 0.42, 0.18, '#d69a6d'); k.box(0, 0.36, 0, 0.5, 0.2, 0.36, color); k.box(0, 0.52, 0, 0.44, 0.4, 0.28, C.goldDark); k.ball(0, 1.14, 0, 0.21, '#d69a6d'); k.dome(0, 1.16, 0, 0.25, 0.26, 8, C.gold); k.box(0, 1.36, -0.02, 0.07, 0.24, 0.4, color); k.cyl(-0.32, 0.55, 0.2, 0.3, 0.3, 0.07, 10, color, { rx: Math.PI / 2 }); k.box(0.32, 0.7, 0.34, 0.06, 0.06, 0.75, '#e8eef2'); return k.geometry(); },
+  /* two horses in harness, a curved front, wheels with spokes, the driver leaning into the reins with his cloak behind him */
+  chariot(i) { const color = [C.red, C.blue, '#2f9e57', C.white][i], skin = '#d69a6d', k = new Kit(80 + i);
+    for (const x of [-0.3, 0.3]) { k.horse(x, 0, 1.1, 0.8, i % 2 ? '#8a5638' : '#f2e6d2', { mane: i % 2 ? C.dark : '#b08a5c' }); k.box(x, 0.98, 1.28, 0.38, 0.07, 0.1, color); k.beam([x, 1.4, 1.95], [x * 0.35, 0.98, 0], 0.025, C.dark); k.cyl(x, 1.62, 1.72, 0.01, 0.05, 0.22, 5, color); }
+    k.box(0, 1.06, 1.2, 0.8, 0.06, 0.08, C.woodDark); k.beam([0, 0.34, -0.1], [0, 1.05, 1.2], 0.07, C.woodDark); k.box(0, 0.3, -0.32, 0.72, 0.07, 0.72, C.woodDark);
+    const P = (a, y) => [Math.sin(a) * 0.4, y, -0.34 + Math.cos(a) * 0.42]; for (let q = -4; q < 4; q++) { const a = q * 0.4, b = a + 0.4, h = (v) => 0.98 - Math.abs(v) * 0.2; k.quad(P(a, 0.36), P(b, 0.36), P(b, h(b)), P(a, h(a)), color); k.quad(P(b, 0.36), P(a, 0.36), P(a, h(a)), P(b, h(b)), C.woodDark); k.beam(P(a, h(a)), P(b, h(b)), 0.05, C.gold); } k.box(0, 0.6, 0.09, 0.2, 0.2, 0.03, C.gold, { rz: Math.PI / 4 });
+    for (const e of [-1, 1]) { const x = e * 0.47; for (let q = 0; q < 10; q++) { const a = q * Math.PI / 5, b = a + Math.PI / 5; k.beam([x, 0.31 + Math.sin(a) * 0.29, -0.34 + Math.cos(a) * 0.29], [x, 0.31 + Math.sin(b) * 0.29, -0.34 + Math.cos(b) * 0.29], 0.06, C.gold); if (q < 5) k.beam([x, 0.31 - Math.sin(a) * 0.27, -0.34 - Math.cos(a) * 0.27], [x, 0.31 + Math.sin(a) * 0.27, -0.34 + Math.cos(a) * 0.27], 0.035, C.woodDark); } k.cyl(x - 0.06, 0.31, -0.34, 0.07, 0.07, 0.12, 6, C.gold, { rz: -Math.PI / 2 }); }
+    for (const x of [-0.09, 0.09]) k.box(x, 0.36, -0.36, 0.12, 0.34, 0.14, skin); k.cyl(0, 0.66, -0.35, 0.17, 0.24, 0.24, 8, color); k.cyl(0, 0.88, -0.33, 0.19, 0.16, 0.34, 8, color); k.cyl(0, 0.86, -0.33, 0.19, 0.19, 0.06, 8, C.gold);
+    for (const e of [-1, 1]) { k.beam([e * 0.2, 1.16, -0.32], [e * 0.22, 0.98, -0.12], 0.09, skin); k.beam([e * 0.22, 0.98, -0.12], [e * 0.1, 1, 0.06], 0.08, skin); }
+    k.quad([-0.17, 1.2, -0.48], [0.17, 1.2, -0.48], [0.26, 0.72, -0.84], [-0.26, 0.72, -0.84], color); k.quad([0.17, 1.2, -0.5], [-0.17, 1.2, -0.5], [-0.26, 0.72, -0.86], [0.26, 0.72, -0.86], color);
+    k.ball(0, 1.38, -0.3, 0.19, skin); k.dome(0, 1.4, -0.31, 0.215, 0.22, 8, C.gold); k.box(0, 1.58, -0.33, 0.05, 0.15, 0.34, color); return k.geometry(); },
+  /* feet apart, sword up, shield before the body */
+  fighter(i) { const color = [C.red, C.blue][i], skin = '#d69a6d', k = new Kit(90 + i);
+    for (const e of [-1, 1]) { const f = e * 0.1; k.beam([e * 0.1, 0.44, 0], [e * 0.15, 0.24, f + 0.05], 0.14, skin); k.beam([e * 0.15, 0.24, f + 0.05], [e * 0.16, 0.05, f], 0.12, C.goldDark); k.box(e * 0.16, 0, f + 0.05, 0.13, 0.07, 0.24, C.woodDark); }
+    k.cyl(0, 0.36, 0, 0.17, 0.27, 0.22, 8, color); k.cyl(0, 0.55, 0, 0.18, 0.18, 0.07, 8, C.gold); k.cyl(0, 0.61, 0, 0.21, 0.16, 0.36, 8, i ? skin : C.goldDark); k.box(0, 0.9, 0, 0.46, 0.09, 0.2, C.goldDark);
+    k.beam([-0.23, 0.92, 0], [-0.3, 0.72, 0.14], 0.11, skin); k.beam([-0.3, 0.72, 0.14], [-0.22, 0.72, 0.32], 0.1, skin); k.beam([0.23, 0.92, 0], [0.36, 0.82, 0.16], 0.11, skin); k.beam([0.36, 0.82, 0.16], [0.34, 1.02, 0.34], 0.1, skin);
+    if (i) { k.cyl(-0.2, 0.72, 0.36, 0.28, 0.28, 0.05, 10, color, { rx: Math.PI / 2 }); k.cyl(-0.2, 0.72, 0.41, 0.02, 0.1, 0.06, 8, C.gold, { rx: Math.PI / 2 }); }
+    else { for (const [x, ry] of [[-0.32, -0.45], [-0.2, 0], [-0.08, 0.45]]) k.box(x, 0.4, 0.38 - Math.abs(ry) * 0.08, 0.14, 0.66, 0.04, color, { ry }); k.box(-0.2, 0.67, 0.42, 0.1, 0.12, 0.04, C.gold); }
+    k.box(0.34, 1.02, 0.35, 0.16, 0.04, 0.06, C.gold); k.beam([0.34, 1.02, 0.35], [0.3, 1.5, 0.52], 0.045, '#e8eef2', 0.02);
+    k.ball(0, 1.13, 0, 0.19, skin); k.dome(0, 1.15, -0.01, 0.225, 0.23, 8, C.gold); k.cyl(0, 1.13, 0, 0.25, 0.27, 0.035, 8, C.goldDark); k.box(0, 1.34, -0.03, 0.05, 0.16, 0.4, color); return k.geometry(); },
   bag(i) { const k = new Kit(70 + i); k.ao = false; if (i < 4) { const c = ['#3f4752', '#4b5563', '#39414c', '#566070'][i]; k.ball(0, 0.26, 0, 0.36, c, { detail: 1, sy: 0.85 }); k.cyl(0, 0.5, 0, 0.05, 0.14, 0.2, 5, c); k.box(0, 0.5, 0, 0.16, 0.05, 0.16, '#ffc629'); } else if (i === 4) { k.box(0, 0, 0, 0.6, 0.42, 0.5, '#c79a62', { ry: 0.4 }); k.box(0, 0.42, 0.05, 0.6, 0.04, 0.3, '#b08550', { ry: 0.4, rx: 0.3 }); } else { k.cyl(0, 0.05, 0, 0.1, 0.1, 0.4, 6, '#57b47a', { rx: 1.5 }); k.box(0.3, 0.02, 0.1, 0.3, 0.1, 0.2, '#e8483f', { ry: 0.6 }); k.ball(-0.25, 0.08, 0.2, 0.1, '#f0a92e', { detail: 0 }); } return k.geometry(); }
 };
 
@@ -47,10 +63,12 @@ async function openCity(to) { Game.save = () => {}; if (!to || to === CITY.id) r
 async function exportPlots(to, plots, service) { await openCity(to); const g = plotHouses(plots, service).geometry(); await X.mesh(`${CITY.id}/plots`, [[g, new THREE.Matrix4()]]); await X.send(`tools/raw/${CITY.id}/plots.homes`, new Float32Array(g.userData.homes)); return g.attributes.position.count / 3; }
 /* The houses around the town, of the same kind as those in it: OUTER of them, 6.5 x 5.85 m, every other one a floor lower. scripts/main.gd puts them
    where data/<city>.json has its "around_house", a little wider or taller each. */
-const OUTER = 8, FLOORS = { rome: [2, 3], paris: [2, 3], cairo: [2, 3], kyoto: [2, 2], gastein: [2, 3] };
+const OUTER = 8, FLOORS = { rome: [2, 3], paris: [2, 3], cairo: [2, 3], kyoto: [2, 2], gastein: [2, 3], hongkong: [3, 4] };
 async function exportOuter(to) {
   await openCity(to); const n = [];
-  for (let i = 0; i < OUTER; i++) { const k = new Kit(300 + i), x = 400 + i * 37, z = 400 + i * 53; k.at(x, 0, z, 0, () => anyHouse(k, 6.5, 5.85, FLOORS[CITY.id][i % 2])); const g = k.geometry(); n.push(g.attributes.position.count / 3); await X.mesh(`${CITY.id}/outer${i}`, [[g, new THREE.Matrix4().makeTranslation(-x, 0, -z)]]); }
+  const own = CITY.theme.outer || [];      // a town can have a set of its own (estates.js)
+  for (let i = 0; i < (own.length || OUTER); i++) { const k = new Kit(300 + i), x = 400 + i * 37, z = 400 + i * 53; k.at(x, 0, z, 0, () => own.length ? own[i].build(k, own[i].h) : anyHouse(k, 6.5, 5.85, FLOORS[CITY.id][i % 2])); const g = k.geometry(); n.push(g.attributes.position.count / 3); await X.mesh(`${CITY.id}/outer${i}`, [[g, new THREE.Matrix4().makeTranslation(-x, 0, -z)]]); }
+  if (CITY.theme.harbour) { const k = new Kit(77); CITY.theme.harbour(k); const g = k.geometry(); n.push(g.attributes.position.count / 3); await X.mesh(`${CITY.id}/outer_harbour`, [[g, null]]); }
   return n;
 }
 async function exportTown(to, plots, service) {
@@ -101,6 +119,8 @@ async function exportLook(P, l, q) {
 
 /* Only the looks of the attractions, after a change to how they are built that leaves the ways of the people alone:
    models, pictures and light. Then tools/sights.py puts the numbers into data/<city>.json and `_b.gd -- sights <city>` makes the models. */
+/* only the boats: `node tools/browser.js boats <city>`, then `_b.gd -- boats <city>` */
+async function exportBoats() { const G = view.world.group.boats.children; for (let i = 0; i < G.length; i++) await X.mesh(`${CITY.id}/boat${i}`, [[G[i].geometry, null]]); return G.length; }
 async function exportSights(ids) {
   const P = CITY.id, D = {};
   for (const l of LANDMARKS) {
@@ -113,7 +133,7 @@ async function exportSights(ids) {
     for (let q = -1; q <= 5; q++) { const k = new Kit(92), sum = blank(); k.at(t.x, 0, t.z, t.ry, () => t.build(k, q, {})); await X.mesh(`${P}/parking_${q < 0 ? 'site' : q}`, [[k.geometry(), null]]); for (const e of k.glows) pour(sum, e[0], e[2], e[4], e[3]); D.parking.looks.push({ patch: await cut(sum, `lamps_parking_${q + 1}`), halos: k.glows.map(halo) }); }
   }
   /* the station and the airport, when asked for: only how they look. Their lamps and all numbers stay */
-  for (const h of TRANSIT[P] || []) if (ids && ids.includes(h.id) && !h.back) { for (let q = -1; q <= 5; q++) { const k = new Kit(92); k.at(h.x, 0, h.z, h.ry, () => h.build(k, q, {})); await X.mesh(`${P}/${h.id}_${q < 0 ? 'site' : q}`, [[k.geometry(), null]]); } (D.hubs = D.hubs || []).push(h.id); }
+  for (const h of TRANSIT[P] || []) if (ids && ids.includes(h.id) && !h.back) { for (let q = -1; q <= 5; q++) { const k = new Kit(92); k.at(h.x, 0, h.z, h.ry, () => h.build(k, q, {})); await X.mesh(`${P}/${h.id}_${q < 0 ? 'site' : q}`, [[k.geometry(), null]]); } if (h.kind === 'plane') for (let i = 0; i < 3; i++) { const q = new Kit(94); buildPlane(q, ...trLook().fleet[i]); await X.mesh(`${P}/plane${i}`, [[q.geometry(), null]]); } if (h.kind === 'plane') { const q = new Kit(95); apronPush(q, trLook().accent); await X.mesh(`${P}/push`, [[q.geometry(), null]]); } (D.hubs = D.hubs || []).push(h.id); }
   await X.send(`tools/raw/${P}/sights.json`, JSON.stringify(D)); return Object.keys(D);
 }
 async function exportPicture(P, l, q) { UI.makeThumb(l, q); const b = await (await fetch(UI.thumbs[l.id + q])).blob(); await X.send(`icons/${P}_${l.id}_${q}.png`, b); }
@@ -127,24 +147,24 @@ async function exportCity(to) {
   const own = kids.slice(1, 1 + n), solidMeshes = own.filter((m) => m.isMesh && !m.isInstancedMesh && !carpets.includes(m) && m.material === MAT && !m.userData.transit), birds = solidMeshes.splice(-9);
   for (let i = 0; i < solidMeshes.length; i++) { if (!solidMeshes[i].geometry.attributes.position.count) continue; await mesh(M('static' + i), [[solidMeshes[i].geometry, solidMeshes[i].matrixWorld]]); if ((solidMeshes[i].geometry.userData.homes || []).length) await send(`tools/raw/${P}/static${i}.homes`, new Float32Array(solidMeshes[i].geometry.userData.homes)); await send(`tools/raw/${P}/static${i}.stands`, new Float32Array(solidMeshes[i].geometry.userData.stands || [])); D.statics.push({ name: 'static' + i, cast: solidMeshes[i].castShadow }); }
   /* the plan of the town in numbers, for tools/town_ground.py, which makes the streets, pavements, squares and gardens from it */
-  await send(`tools/raw/${P}/town.json`, JSON.stringify({ map: MAP, river: { ...RIVER, half: RIVER_HALF, y: WATER_Y }, nodes: NODES, rings: RINGS, piazza: PIAZZA || null, park: CITY.plan().park || null, hills: CITY.plan().hills || [], ground: solidMeshes.indexOf(own.find((m) => m.geometry && m.geometry === W.ground.geometry)),
-    edges: Streets.edges.filter((e) => !e.outer).map((e) => ({ a: e.a, b: e.b, ring: e.ring || null, bridge: !!e.bridge, pave: e.pave || 0, rank: e.rank || 2, pts: round(e.pts) })), hole: W.parking ? W.parking.grid.cut : null,
+  await send(`tools/raw/${P}/town.json`, JSON.stringify({ map: MAP, river: { ...RIVER, half: RIVER_HALF, y: WATER_Y }, nodes: NODES, rings: RINGS, piazza: PIAZZA || null, park: CITY.plan().park || null, hills: CITY.plan().hills || [], yards: CITY.plan().yards || [], ground: solidMeshes.indexOf(own.find((m) => m.geometry && m.geometry === W.ground.geometry)),
+    edges: Streets.edges.filter((e) => !e.outer).map((e) => ({ a: e.a, b: e.b, ring: e.ring || null, bridge: !!e.bridge, pave: e.pave || 0, rank: e.rank || 2, pts: round(e.pts) })), decks: Streets.decks.map((e) => ({ a: e.a, b: e.b, len: r3(e.len), pts: e.pts.map((p, i) => [...p.map(r3), r3(deckAt(e, i / (e.pts.length - 1) * e.len))]) })), feet: window.metro ? window.metro.feet.map((q) => q.map(r3)) : [], hole: W.parking ? W.parking.grid.cut : null,
     plots: LANDMARKS.map((l) => ({ id: l.id, inRing: !!l.inRing, out: round(plotOutline(PLOTS[l.id]).map(([x, z]) => toWorld(l, x, z))) })), homes: W.homes.map((h) => [h.x, h.z, h.w, h.d, h.ry].map(r3)), stops: W.stops.map((q) => [q.x, q.z, q.ry].map(r3)), lamps: round(W.lamps), alley: round(W.alley), carts: round(W.carts) }));
   if (W.alleyTree) await mesh(M('alley'), [[W.alleyTree, null]]);
   const trees = own.filter((m) => m.isInstancedMesh); for (let i = 0; i < trees.length; i++) { await mesh(M('tree' + i), [[trees[i].geometry, null]]); D.trees.push({ name: 'tree' + i, at: Array.from(trees[i].instanceMatrix.array, r3) }); }
-  const clouds = own.filter((m) => m.isMesh && m.material !== MAT); for (let i = 0; i < clouds.length; i++) await mesh(M('cloud' + i), [[clouds[i].geometry, null]]); D.clouds = clouds.map((m) => m.userData); await mesh(M('bird'), [[birds[0].geometry, null]]);
+  const clouds = own.filter((m) => m.isMesh && m.material !== MAT); D.clouds = clouds.map((m) => m.userData); await mesh(M('bird'), [[birds[0].geometry, null]]);
   /* ---- city projects: hidden until bought ---- */
   /* for scripts/river.gd: where the river ends, its two colours, and how wide it is if not RIVER_HALF; `mouth`: where a stream runs into it */
   const RIVER_LOOK = {
     rome: { ends: [-244, 264], water: ['#2b8a84', '#4ba89c'] }, paris: { ends: [-244, 264], water: ['#357f8c', '#569caa'] }, kyoto: { ends: [-244, 264], water: ['#3d9380', '#5db09b'] },
-    cairo: { ends: [-244, 264], water: ['#2a789a', '#4696b4'] }, gastein: { wide: 3.9, ends: [-400, 400], water: ['#2f9c93', '#4fbfb2'] } };
+    cairo: { ends: [-244, 264], water: ['#2a789a', '#4696b4'] }, hongkong: { ends: [-244, 264], water: ['#256f8c', '#3f93ab'] }, gastein: { wide: 3.9, ends: [-400, 400], water: ['#2f9c93', '#4fbfb2'] } };
   const G = W.group; D.extras = {};
   await mesh(M('gelato'), G.gelato.children.map((m) => [m.geometry, m.matrixWorld])); await mesh(M('cafes'), G.lights.children.map((m) => [m.geometry, m.matrixWorld]));
   for (let i = 0; i < G.boats.children.length; i++) await mesh(M('boat' + i), [[G.boats.children[i].geometry, null]]);
   const balloons = G.balloon ? G.balloon.children : [];      /* not every city has them */
   for (let i = 0; i < balloons.length; i++) await mesh(M('balloon' + i), [[balloons[i].geometry, null]]);
   if (P === 'gastein') { const { x, z, ry, seat: [a, b] } = LOST, q = ry + 0.5, u = a + 0.15 * Math.sin(0.5), v = b + 0.15 * Math.cos(0.5); await mesh(M('pair'), [[lostPair().geometry(), null]]); D.extras.pair = [x + u * Math.cos(ry) + v * Math.sin(ry), LOST_SEAT, z - u * Math.sin(ry) + v * Math.cos(ry), q].map(r3); }
-  const plan = CITY.plan(); D.extras.boats = plan.boats; D.extras.balloons = balloons.map((m) => m.userData); D.extras.river = { x: RIVER.x, amp: RIVER.amp, freq: RIVER.freq, phase: RIVER.phase, half: RIVER_HALF, y: WATER_Y, ...(plan.river.level != null ? { spans: BRIDGES.map((b) => [b.x, b.z, Math.cos(b.ry), -Math.sin(b.ry)].map(X.r3)) } : {}), ...RIVER_LOOK[P], ...(MOUTH ? { mouth: [...MOUTH.z, MOUTH.reach] } : {}) };
+  const plan = CITY.plan(); D.extras.boats = plan.boats; if (window.metro) { const m = window.metro; D.extras.metro = { pts: m.pts.flatMap((p) => [r3(p[0]), r3(p[1])]), stops: m.stops.map((s) => [s.i, s.side]), top: METRO.top, car: METRO.car + METRO.gap }; for (const h of [0, 1]) { const q = new Kit(94); metroCar(q, !!h); await mesh(M('metro_' + (h ? 'head' : 'car')), [[q.geometry(), null]]); } const c = new Kit(95); ropeCabin(c); await mesh(M('rope_cabin'), [[c.geometry(), null]]); } if ((window.towers || []).length) D.extras.towers = window.towers.filter((t) => t.length > 1).map(([id, x, z, f], i) => [x, r3(TOWERS[id].h * Math.min(1, f)), z, ['#27e6ff', '#ff4fd0', '#7dff9a', '#ffd23f', '#a06bff', '#5aa8ff'][i % 6]]);      /* where the beams of scripts/light_show.gd start */ D.extras.balloons = balloons.map((m) => m.userData); D.extras.river = { x: RIVER.x, amp: RIVER.amp, freq: RIVER.freq, phase: RIVER.phase, half: RIVER_HALF, y: WATER_Y, ...(plan.river.level != null ? { spans: BRIDGES.map((b) => [b.x, b.z, Math.cos(b.ry), -Math.sin(b.ry)].map(X.r3)) } : {}), ...RIVER_LOOK[P], ...(MOUTH ? { mouth: [...MOUTH.z, MOUTH.reach] } : {}) };
   /* ---- bus stops, the round that joins them in the shortest order, and the traffic lights ---- */
   await mesh(M('bus_stops'), G.bus.children.map((m) => [m.geometry, m.matrixWorld])); await mesh(M('lights'), G.signals.children.map((m) => [m.geometry, m.matrixWorld])); await mesh('bus', [[busMesh().geometry, null]]);
   { const T = view.traffic, S = W.stops.map((q) => { const [a, b] = q.s > 0 ? [q.e.a, q.e.b] : [q.e.b, q.e.a]; return { a, b, d: T.nearest(T.lane(a, b), ...q.mid) }; }), n = S.length, way = S.map((p, i) => S.map((q, j) => i === j ? null : T.plan(p, q))), cost = way.map((r, i) => r.map((s, j) => s ? s.reduce((a, q) => a + q.len, 0) - S[i].d - T.lane(S[j].a, S[j].b).len + S[j].d : 1e9));
@@ -164,7 +184,7 @@ async function exportCity(to) {
     if (W.parking) { const q = W.parking, T = view.traffic, [a, b] = q.s > 0 ? [q.e.a, q.e.b] : [q.e.b, q.e.a], l = T.lane(a, b), at = (x) => T.nearest(l, ...q.at(x, PARK.d / 2 + 4 - ROAD.off)); Object.assign(D.transit.at(-1), { lane: { a, b }, in: r3(at(PARK.ramp + PARK.lane + PARK.run)), out: r3(at(PARK.ramp - PARK.lane - PARK.run)), ramp: PARK }); }
   }
   if (TRANSIT[P]) {
-    const a = new Kit(93); buildTrain(a); await mesh(M('train'), [[a.geometry(), null]]); trLook().fleet.forEach((c, i) => { const q = new Kit(94); buildPlane(q, ...c); planes[i] = q; }); for (let i = 0; i < 3; i++) await mesh(M('plane' + i), [[planes[i].geometry(), null]]);
+    const a = new Kit(93); buildTrain(a); await mesh(M('train'), [[a.geometry(), null]]); trLook().fleet.forEach((c, i) => { const q = new Kit(94); buildPlane(q, ...c); planes[i] = q; }); for (let i = 0; i < 3; i++) await mesh(M('plane' + i), [[planes[i].geometry(), null]]); { const q = new Kit(95); apronPush(q, trLook().accent); await mesh(M('push'), [[q.geometry(), null]]); }
   }
   /* ---- city services: the places where something could happen (the services themselves are gone from the game) ---- */
   const S = view.services, posts = Object.values(S.posts), pth = view.people.paths; D.services = {};
@@ -192,18 +212,21 @@ async function exportCity(to) {
   }
   view.select(null); D.entrances = ENTRANCES;
   /* where people come into town, one spot for each side of the street, and the doors of the houses the locals come out of */
-  D.starts = {}; { const g = paths.grid, at = (c) => c < 0 ? null : [g.X0 + (c % g.W + 0.5) * g.S, g.Z0 + (Math.floor(c / g.W) + 0.5) * g.S].map(r3); for (const e of new Set([...ENTRANCES, ...(W.parking ? ['parking'] : [])])) D.starts[e] = [0, 1, 2].map((k) => at(paths.tree(e, k).start)).filter(Boolean); }
+  D.starts = {}; { const g = paths.grid, at = (c) => c < 0 ? null : [g.X0 + (c % g.W + 0.5) * g.S, g.Z0 + (Math.floor(c / g.W) + 0.5) * g.S].map(r3); for (const e of new Set([...ENTRANCES, ...(W.parking ? ['parking'] : [])])) D.starts[e] = [0, 1, 2].map((k) => at(paths.tree(e, k).start)).filter(Boolean);
+    /* cut off here, but tools/town_ground.py opens more pavement: then on its two sides */
+    for (const e in D.starts) if (!D.starts[e].length && NODES[e]) { const [x, z] = NODES[e], q = Streets.edges.find((l) => !l.outer && (l.a === e || l.b === e)), p = q.a === e ? q.pts[0] : q.pts.at(-1); D.starts[e] = [1, -1, 1].map((d) => [r3(x + p[2] * 2.5 * d), r3(z + p[3] * 2.5 * d)]); } }
   D.doors = W.homes.map((q) => [q.x + Math.sin(q.ry) * (q.d / 2 + 1.5), q.z + Math.cos(q.ry) * (q.d / 2 + 1.5)]).filter(([x, z]) => paths.stand(x, z)).map((p) => p.map(r3));
   if (view.sites.circus) { for (let i = 0; i < 4; i++) await mesh(M('chariot' + i), [[EXTRA.chariot(i), null]]); for (let i = 0; i < 2; i++) await mesh(M('fighter' + i), [[EXTRA.fighter(i), null]]); D.extras.circus = { half: CIR.half }; }
   const g = paths.grid, Z = new Uint8Array(g.W * g.H); for (let j = 0; j < g.H; j++) for (let i = 0; i < g.W; i++) Z[j * g.W + i] = paths.zebra(g.X0 + (i + 0.5) * g.S, g.Z0 + (j + 0.5) * g.S); await send(`tools/raw/${P}/walk.map`, new Blob([g.ok, Z])); D.grid = { S: g.S, X0: g.X0, Z0: g.Z0, W: g.W, H: g.H };
   /* ---- traffic ---- */
   const T = view.traffic, all = [], id = new Map(), zi = new Map(W.zebras.map((p, i) => [p, i])), add = (s, o) => { if (id.has(s)) return id.get(s); id.set(s, all.length); all.push(Object.assign({ pts: s.pts.map((p) => [r3(p[0]), r3(p[1])]), zebras: s.zebras.map((q) => [zi.get(q.z.p), r3(q.d)]) }, o)); return all.length - 1; }, dirs = [], turns = [];
-  for (const e of Streets.edges) { dirs.push([e.a, e.b, e]); if (!e.oneway) dirs.push([e.b, e.a, e]); } for (const [a, b, e] of dirs) add(T.lane(a, b), { a, b, ring: !!e.ring, outer: !!e.outer, street: r3(e.len) });
+  const high = (e, l) => ({ up: l.pts.map((p) => { let best = 1e9, at = 0; e.pts.forEach((q, i) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < best) { best = d; at = i; } }); return r3(deckAt(e, at / (e.pts.length - 1) * e.len)); }) });      // how high above the ground, for each point
+  for (const e of Streets.roads) { dirs.push([e.a, e.b, e]); if (!e.oneway) dirs.push([e.b, e.a, e]); } for (const [a, b, e] of dirs) add(T.lane(a, b), { a, b, ring: !!e.ring, outer: !!e.outer, street: r3(e.len), ...(e.air ? high(e, T.lane(a, b)) : {}) });
   for (const [a, b] of dirs) if (Streets.deg[b] > 2) for (const [c, d] of dirs) if (c === b && d !== a) { const t = T.turn(a, b, d); turns.push(t); add(t, { node: b, from: id.get(t.from), to: id.get(t.to), bend: r3(t.bend) }); }
   for (const t of turns) all[id.get(t)].clash = turns.filter((u) => u !== t && u.node === t.node && u.from !== t.from && t.pts.some((p) => u.pts.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.75))).map((u) => id.get(u)); D.traffic = { paths: all, deg: Streets.deg, zebras: W.zebras.length, counts: CITY.traffic };
   /* ---- light of the lamps: the town, the cafes and one patch per attraction and look, as in night.js ---- */
   const { LS, w, d, x0, z0, blank, pour, halo, cut } = lampLight(P); D.lamps = { w, h: d, x0, z0, S: LS };
-  const town = [...W.glows.filter((q) => !W.parkGlows.includes(q)), ...posts.map((p) => [p.q.x + p.n[0] * 3.6, 2.6, p.q.z + p.n[1] * 3.6, SERVICE_LOOK[p.id].glow, 1.15])], base = blank(); for (const q of town) pour(base, q[0], q[2], q[4], q[3]); await send(`tools/raw/${P}/lamps.f32`, base); D.halos = town.map(halo);
+  const port = new Kit(77); if (CITY.theme.harbour) CITY.theme.harbour(port); const town = [...W.glows.filter((q) => !W.parkGlows.includes(q)), ...port.glows, ...posts.map((p) => [p.q.x + p.n[0] * 3.6, 2.6, p.q.z + p.n[1] * 3.6, SERVICE_LOOK[p.id].glow, 1.15])], base = blank(); for (const q of town) pour(base, q[0], q[2], q[4], q[3]); await send(`tools/raw/${P}/lamps.f32`, base); D.halos = town.map(halo);
   const cafe = blank(); for (const q of W.cafeGlows) pour(cafe, q[0], q[2], q[4], q[3]); D.cafes = { patch: await cut(cafe, 'lamps_cafes'), halos: W.cafeGlows.map(halo) };
   if (W.parkGlows.length) { const park = blank(); for (const q of W.parkGlows) pour(park, q[0], q[2], q[4], q[3], q[5]); D.park = { patch: await cut(park, 'lamps_park'), halos: W.parkGlows.map(halo) }; }
   for (const l of LANDMARKS) for (let q = 1; q <= 5; q++) await lightSight(P, l, q, D.sites[l.id].stages[q]);
@@ -238,9 +261,8 @@ async function exportShared() {
   const trucks = {}; for (const id in TRUCKS) { const g = truckMesh(id); await mesh('truck_' + id, [[g.geometry, null]]); for (let i = 0; i < 2; i++) await mesh(`truck_${id}_lamp${i}`, [[g.userData.lamps[i].geometry, null]]); }
   for (let i = 0; i < 6; i++) await mesh('bag' + i, [[EXTRA.bag(i), null]]);
   /* ---- the globe ---- */
-  if (!Globe.scene) Globe.build(); const B = Globe.ball; B.updateMatrixWorld(true);
-  await mesh('globe', [[B.children[0].geometry, null]]); await mesh('globe_hills', [[B.children[1].geometry, null]]); await mesh('globe_plane', [[Globe.plane.geometry, null]]);
-  for (let i = 0; i < 3; i++) await mesh('globe_puff' + i, [[Globe.puffs[i].geometry, null]]);
+  if (!Globe.scene) Globe.build();
+  await mesh('globe_plane', [[Globe.plane.geometry, null]]);      // the Earth itself comes from tools/globe.py
   /* ---- icons ---- */
   for (const k in ICONS) { const box = k.startsWith('cash') ? 'width="192" height="160" viewBox="0 4 48 40"' : 'width="162" height="162" viewBox="-3 -3 54 54"', strip = (s) => s.replace(/^<svg[^>]*>/, `<svg xmlns="http://www.w3.org/2000/svg" ${box}>`); await send(`icons/${k}.svg`, strip(icon(k, 1))); if (!k.startsWith('cash_')) await send(`icons/${k}_s.svg`, strip(icon(k))); }
   /* ---- the rules ---- */

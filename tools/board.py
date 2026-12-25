@@ -10,10 +10,10 @@
    python3 tools/board.py hook <event>                         for .claude/settings.json: what is new since the last look
 Needs gh (signed in). The repo is public, so only what people with write access say is shown."""
 import json, os, re, subprocess, sys, time
-AREAS = 'rome paris cairo kyoto gastein  traffic people life weather water light sky globe ui sounds save economy  models shaders performance build ci docs'.split()
-FILES = [(r'^(?:data|models|tools/raw)/(rome|paris|cairo|kyoto|gastein)\b', None), (r'^tools/web/js/(rome|paris|cairo|kyoto|gastein)\.js', None), (r'^shaders/', 'shaders'), (r'^scripts/(traffic|roads|signals|parking|transit)', 'traffic'),
+AREAS = 'rome paris cairo kyoto gastein hongkong  traffic people life weather water light sky globe ui sounds save economy  models shaders performance build ci docs'.split()
+FILES = [(r'^(?:data|models|tools/raw)/(rome|paris|cairo|kyoto|gastein|hongkong)\b', None), (r'^tools/web/js/(rome|paris|cairo|kyoto|gastein|hongkong)\.js', None), (r'^shaders/', 'shaders'), (r'^scripts/(traffic|roads|signals|parking|transit)', 'traffic'),
          (r'^scripts/people', 'people'), (r'^scripts/life', 'life'), (r'^scripts/(weather|lightning)', 'weather'), (r'^scripts/ui', 'ui'), (r'^scripts/(globe|loading|skies)', 'globe'), (r'^\.github/', 'ci')]
-EVERY, TEAM = 180, ('OWNER', 'MEMBER', 'COLLABORATOR')      # seconds between two looks of the hook
+EVERY, TEAM = 60, ('OWNER', 'MEMBER', 'COLLABORATOR')      # seconds between two looks of the hook
 
 
 def sh(*a, check=True, **k):
@@ -119,7 +119,7 @@ def hook(event):
 
 
 def wait(secs):
-    """Looks once a minute, with the memory of the hook: nothing is told twice, nothing is lost between two of them.
+    """Looks every 20 seconds, with the memory of the hook: nothing is told twice, nothing is lost between two of them.
     That somebody takes a task, or that main moved, is kept until there is something to read"""
     end = time.time() + secs; kept = []
     while time.time() < end:
@@ -127,7 +127,7 @@ def wait(secs):
         if t:
             head, *new = json.loads(t)['hookSpecificOutput']['additionalContext'].split('\n'); kept += new
             if any(not re.search(r'I take this\.|^main has|^  changed here', l) for l in new): return print('\n'.join([head] + kept))
-        time.sleep(60)
+        time.sleep(20)
     print('\n'.join(['nothing to answer on the board'] + kept))
 
 

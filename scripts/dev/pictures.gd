@@ -123,6 +123,10 @@ func frame() -> void:
 			simulation.run(6000, func(): return main.people.list.filter(off).size() >= int(shot.get("many", "3")))
 			print("getting off: ", main.people.list.filter(off).map(func(q): return q.pos.snappedf(0.1)))
 			simulation.run(int(float(shot.get("later", "0")) / 0.05))
+		if shot.has("plane"):   # plane=30: until the plane is that many seconds into its round (scripts/flight.gd); with film= and gap= more pictures from there on
+			simulation.run(20000, func(): return main.transit.second() >= float(shot.plane) and main.transit.second() < float(shot.plane) + 1)
+			Engine.time_scale = 0
+			main.ui.visible = false
 		if shot.has("cabin"):   # cabin=1: until a guest is on the way up the Eiffel Tower; cabin=2: until two are
 			simulation.run(6000, func(): return main.people.list.filter(func(p): return p.ride and p.ride.seat >= 0 and p.ride.to > 0 and p.pos.y > 3 and p.pos.y < 6.5).size() >= int(shot.cabin))
 			print("lift: on the way up at ", main.people.list.filter(func(p): return p.ride and p.ride.seat >= 0).map(func(p): return p.pos))
@@ -208,6 +212,7 @@ func frame() -> void:
 		if shot.has("world"):
 			main.ui.world.open()
 			if shot.has("pick"): main.ui.world.pick(shot.pick)
+			if shot.has("lon"): main.globe.t_yaw = -deg_to_rad(float(shot.lon)); main.globe.t_pitch = deg_to_rad(float(shot.get("lat", "10"))); main.globe.yaw = main.globe.t_yaw; main.globe.pitch = main.globe.t_pitch      # lon=-90 lat=20: this side of the Earth
 			if shot.has("cities"):
 				main.ui.world.city_list = true
 				main.ui.world.refresh()
@@ -226,8 +231,9 @@ func frame() -> void:
 		for k in ["x", "z"]: main.camera.aim[k] = shot.who.pos[k]
 		main.camera.aim.az = shot.who.ry + float(shot.get("turn", "0.4"))
 		for k in main.camera.now: main.camera.now[k] = main.camera.aim[k]
+	if shot.has("beside"): _beside()
 	if main.flying: return
-	if shot.n == mini(30, int(shot.get("frames", "90")) - 6): shot.t0 = Time.get_ticks_usec()   # real time: the frame delta stops at 8 physics steps
+	if shot.n == clampi(int(shot.get("frames", "90")) - 6, 1, 30): shot.t0 = Time.get_ticks_usec()   # real time: the frame delta stops at 8 physics steps
 	if shot.has("storm") and shot.n == 60 and not shot.has("nobolt"):
 		main.weather.lightning.held = true
 		main.weather.strike()
@@ -241,16 +247,23 @@ func frame() -> void:
 		main.get_viewport().get_texture().get_image().save_png(shot.shot.replace(".png", "_%d.png" % k))
 		shot.taken = k + 1
 		shot.n = 70
+		if shot.has("sun"):      # sun=1 with film=8 gap=0: the way of the sun while the camera rests, 20 frames from picture to picture
+			Quality.lame = false
+			Game.day += 1.0
+			print("picture %d: hour %.2f, sun %.2f degrees behind, %d steps, resting %s, faded %.2f" % [k, Game.hour(), main.sunlight._behind(), main.sunlight.turned, main.plate.shown, main.plate.fade])
 		if shot.taken < int(shot.film):
 			simulation.run(roundi(float(shot.get("gap", "0.15")) / float(shot.get("step", "0.05"))))
 			return
-	if shot.has("views"):   # views=x,z,dist,turned;x,z,...: one picture of each, <name>_0.png ..., all from one start of the game
+	if shot.has("views"):   # views=x,z,dist,turned;x,z,...: one picture of each, <name>_0.png ..., all from one start of the game; boat0,dist,turned looks at a boat
 		var all: PackedStringArray = shot.views.split(";")
 		var k: int = shot.get("taken", -1)
 		if k >= 0: main.get_viewport().get_texture().get_image().save_png(shot.shot.replace(".png", "_%d.png" % k))
 		shot.taken = k + 1
 		if shot.taken < all.size():
 			var v := all[shot.taken].split_floats(",")
+			if all[shot.taken].begins_with("boat"):      # boat0,dist,turned: where that boat is now
+				var b: Vector3 = main.extras.boats[int(all[shot.taken][4])].position
+				v = PackedFloat64Array([b.x, b.z, v[1], v[2]])
 			for i in v.size(): main.camera.aim[["x", "z", "dist", "az"][i]] = v[i]
 			if shot.has("within"): main.camera.limit()      # within=1: only as far as a player gets
 			for i in main.camera.now: main.camera.now[i] = main.camera.aim[i]
@@ -262,6 +275,22 @@ func frame() -> void:
 	print("frame %.2f ms, script %.2f ms, people %d, cars %d, draw calls %d, triangles %d" % [shot.ms / 60, Performance.get_monitor(Performance.TIME_PROCESS) * 1000, main.people.list.size(),
 		main.traffic.cars.filter(func(c): return not c.segs.is_empty()).size(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
 	main.get_tree().quit()
+
+## beside=turned,tilt,dist or beside=turned,tilt,dist,along,up,across: the camera stands beside the plane (turned: 0 = seen from the side of the runway that looks
+## away from town), or with six numbers beside a fixed spot in the frame of the airport. wide=28: degrees of the picture. Needs noplate=1
+func _beside() -> void:
+	var v: PackedFloat64Array = shot.beside.split_floats(",")
+	var frame: Transform3D = main.transit.places.airport.tr
+	var at: Vector3 = frame * Vector3(v[3], v[4], v[5]) if v.size() > 3 else main.transit.plane.position + Vector3.UP if main.transit.plane else frame.origin
+	var cam := main.camera
+	for q in [cam.aim, cam.now]: q.x = at.x; q.z = at.z; q.dist = v[2]
+	cam.place(0)
+	cam.eye.look_at_from_position(at + frame.basis * Vector3(sin(v[0]) * cos(v[1]), sin(v[1]), cos(v[0]) * cos(v[1])) * v[2], at)
+	cam.eye.near = maxf(0.5, v[2] * 0.08)
+	cam.eye.far = 500
+	cam.eye.size = 2 * cam.eye.near * tan(deg_to_rad(float(shot.get("wide", "28"))) / 2)
+	RenderingServer.global_shader_parameter_set("g_fog", Vector2(v[2] + 40, v[2] + 260))
+	Glide.look(cam.eye, cam.size(), at.y)
 
 ## A scene for the film of the loading screen, see tools/title_film.py (needs --fixed-fps 30 and noplate=1):
 ## move=turned,tilt,dist,height;turned,tilt,dist,height: the camera glides from the first to the second, all around x and z or around whom find= or scene= has found

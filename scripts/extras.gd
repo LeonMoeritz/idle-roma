@@ -5,6 +5,7 @@ class_name Extras extends Node3D
 var mat: Material
 var groups := {}                 # project -> Node3D, hidden until bought
 var boats: Array[MeshInstance3D] = []
+var wakes: Array[MeshInstance3D] = []      # the foam behind them
 var balloons: Array[MeshInstance3D] = []
 var chariots: Array[MeshInstance3D] = []
 var fighters: Array[MeshInstance3D] = []
@@ -33,6 +34,7 @@ func setup(material: Material) -> void:
 		Plate.still(part)
 	for i in 2:
 		if Game.has_res("boat%d" % i): boats.append(_part("boat%d" % i, groups.boats))
+		if Game.has_res("boat2"): wakes.append(_part("boat2", groups.boats, false))
 	for i in 3:
 		if Game.has_res("balloon%d" % i): balloons.append(_part("balloon%d" % i, groups.balloon, false))
 	if Game.data.extras.has("circus"):
@@ -40,7 +42,7 @@ func setup(material: Material) -> void:
 		for i in 2:
 			fighters.append(_part("fighter%d" % i, self))
 			fighters[i].scale = Vector3.ONE * 1.25
-	for m in boats + balloons + chariots + fighters: Sunlight.moves(m)
+	for m in boats + wakes + balloons + chariots + fighters: Sunlight.moves(m)
 	for m in chariots + fighters: m.visible = false
 	refresh()
 
@@ -198,16 +200,29 @@ func _world(l: Dictionary, x: float, z: float) -> Vector2:
 	return Vector2(l.x + cos(l.ry) * x + sin(l.ry) * z, l.z - sin(l.ry) * x + cos(l.ry) * z)
 
 ## Each boat shuttles on its own stretch, since the bridges are too low to pass under.
+## They go up and down their stretch of the river in a long loop: on the right-hand side both ways, and at its ends around in a curve.
 func _sail(t: float) -> void:
 	var E: Dictionary = Game.data.extras
 	var R: Dictionary = E.river
 	for i in boats.size():
 		var b: Array = E.boats[1 - i]
-		var z: float = b[0] + b[1] * sin(t * b[2])
-		var turn := clampf(cos(t * b[2]) * 2.5 + 0.5, 0, 1)
-		boats[i].position = Vector3(R.x + R.amp * sin(R.freq * (z + R.phase)), R.y + River.rise(z) - 0.2 + sin(t * 2 + i) * 0.05, z)
-		boats[i].rotation.y = atan(R.amp * R.freq * cos(R.freq * (z + R.phase))) + PI * (1 - turn)
-		boats[i].rotation.x = -atan((River.rise(z + 1) - River.rise(z - 1)) / 2 * cos(boats[i].rotation.y))      # downhill with the water
+		var wide: float = clampf((R.half - 3) * 0.45, 0.5, 1.5)      # clear of the banks
+		var at := func(s: float) -> Vector2:
+			var z: float = b[0] + b[1] * sin(s * b[2])
+			var lean: float = R.amp * R.freq * cos(R.freq * (z + R.phase))      # how far the river goes sideways per metre
+			return Vector2(R.x + R.amp * sin(R.freq * (z + R.phase)), z) + Vector2(-1, lean).normalized() * wide * cos(s * b[2])
+		var here: Vector2 = at.call(t)
+		var way: Vector2 = (at.call(t + 0.1) - at.call(t - 0.1)) / 0.2
+		var turn := wrapf(((at.call(t + 0.6) - here) as Vector2).angle() - way.angle(), -PI, PI)
+		var ry := atan2(way.x, way.y)
+		var level: float = R.y + River.rise(here.y)
+		boats[i].position = Vector3(here.x, level - 0.2 + sin(t * 1.7 + i) * 0.035, here.y)
+		boats[i].rotation = Vector3(-atan((River.rise(here.y + 1) - River.rise(here.y - 1)) / 2 * cos(ry)) + sin(t * 1.1 + i * 2) * 0.008, ry, clampf(turn * 0.12, -0.05, 0.05) + sin(t * 0.9 + i) * 0.012)      # downhill with the water, and into the curve
+		if wakes.is_empty(): continue
+		var box := boats[i].mesh.get_aabb()
+		wakes[i].position = Vector3(here.x, level + 0.07, here.y)
+		wakes[i].rotation = Vector3(boats[i].rotation.x, ry, 0)
+		wakes[i].scale = Vector3(box.size.x * 0.42, 1, maxf(0.05, way.length()) * box.size.z / 6.5)
 
 ## Where the boats are at that time, also when they were bought only now.
 func sailing(t: float) -> Array:

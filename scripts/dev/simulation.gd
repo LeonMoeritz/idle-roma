@@ -68,8 +68,8 @@ func run(steps: int, until := Callable()) -> void:
 		main.transit.update(step)
 		main.parking.update(step)
 		main.services.update(step)
-		for c in main.traffic.owns:          # vehicles with a node of their own: is it on the ground? A long bus stands on its axles, its middle may be a little above a hilltop
-			if c.told and not c.racers and c.mesh.visible and absf(c.mesh.position.y - Relief.rise(c.mesh.position.x, c.mesh.position.z) - 0.125) > 0.3:
+		for c in main.traffic.owns:          # vehicles with a node of their own: is it on the ground (or on its road on pillars)? A long bus stands on its axles, its middle may be a little above a hilltop
+			if c.told and not c.racers and c.mesh.visible and absf(c.mesh.position.y - Relief.rise(c.mesh.position.x, c.mesh.position.z) - c.high - 0.125) > 0.3:
 				r["in the air"] += 1
 				if main.shot.has("where"): print("in the air: ", c.kind, " ", c.mesh.position.snappedf(0.1), " ground ", snappedf(Relief.rise(c.mesh.position.x, c.mesh.position.z), 0.1))
 		_count_greens(green, went)

@@ -8,7 +8,7 @@ const PARK = { w: 16, d: 8.8, ramp: -4.3, half: 2.6, top: 3.9, foot: -2.7, deep:
 function placeParking(free, markBox, veils, zebras) {
   const own = CITY.theme.garage, style = own || CITY.theme.carPark; Object.assign(PARK, PARK_BELOW, own ? own.size : null);
   const mid = own ? own.at : PIAZZA ? [PIAZZA.x, PIAZZA.z] : [MAP.x, MAP.z], list = [];
-  for (const e of Streets.edges) {
+  for (const e of Streets.edges) { if (e.stub || underMetro(e)) continue;
     if (e.outer || e.ring || e.bridge || (e.a + e.b).includes('gate')) continue; const n = e.pts.length - 1;
     for (let i = 3; i < n - 2; i++) for (const s of [1, -1]) {
       const p = e.pts[i], o = s * (4 + PARK.d / 2), x = p[0] + p[2] * o, z = p[1] + p[3] * o, ry = Math.atan2(-p[2] * s, -p[3] * s), front = Math.sin(ry) + Math.cos(ry); if (front < 0.1 || !free(x, z, PARK.w + 0.2, PARK.d, ry) || (!own && veils(x, z, 4))) continue;

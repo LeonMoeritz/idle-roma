@@ -26,7 +26,7 @@ VIA = {'gastein': {('termini', 'therme'): (0.27, 9), ('stollen', 'hirt'): (0.42,
 
 # Houses of its own that stand higher or lower than the ground would be there: x, z, half width, half depth, how high
 SPOTS = {'gastein': [(18.8, -9.6, 3, 3, 3.4), (22.3, -14.2, 2.6, 2.2, 4), (8.5, -19.5, 2, 1.8, 5), (14, -12, 2.4, 1.4, 2.6), (17.6, -14.4, 1.2, 0.8, 2.8), (36.8, -13.8, 4.6, 3.3, 5.8), (38.2, -4, 5.3, 2.2, 5.2), (41, -43.4, 5.2, 2.8, 9.6), (31, -41.6, 2.4, 2.3, 8.8), (31.8, -50, 2.7, 2.4, 11.6), (39.4, -50.2, 2.7, 2.4, 12),
-                      (12.4, -37.2, 2.6, 2.4, 6.6), (12.3, -45.4, 2.4, 2.3, 8.8), (12.8, -53.4, 2.5, 2.5, 11)]}
+                      (44.6, 29.8, 6, 4, 4.4), (12.4, -37.2, 2.6, 2.4, 6.6), (12.3, -45.4, 2.4, 2.3, 8.8), (12.8, -53.4, 2.5, 2.5, 11)]}
 # The river comes down the valley with the town, so that it never lies deep below its meadows: from z to z it falls by so many metres, and it is level under the bridges.
 # Written into the data (extras.river.fall) for scripts/river.gd; the lowest stretch lies as high as in the flat city
 FALL = {'gastein': [(-90, -53, 1.6), (-43, -5, 2.2), (2, 33, 1.65)]}
@@ -196,7 +196,7 @@ class Banks:
         import shapely
         r = self.r = D['extras']['river']; self.city, self.h, self.half = city, h, r['half']; self.ends = (r.get('caves') or [-187.2, 187.2]); self.z = np.linspace(self.ends[0] - 1.5, self.ends[1] + 1.5, round((self.ends[1] - self.ends[0] + 3) / 1.3) + 1); self.mouth = r.get('mouth') or [1e9, 1e9]; z = self.z
         G = {k: shapely.from_wkt(v) for k, v in json.load(open(f'tools/raw/{city}/shapes.json', encoding='utf-8')).items()}; town = G['town'].buffer(-0.4)
-        near = shapely.unary_union([G[k] for k in ('walk', 'tar', 'built', 'decks', 'square', 'court', 'way', 'trail')])      # also the walk along the river, or clip() cuts it away
+        near = shapely.unary_union([shapely.make_valid(G[k]).buffer(0) for k in ('walk', 'tar', 'built', 'decks', 'square', 'court', 'way', 'trail')])      # also the walk along the river, or clip() cuts it away
         out = np.array([p[:2] for q in D['traffic']['paths'] for p in q['pts']]); out = cKDTree(np.concatenate([out[:-1] + (out[1:] - out[:-1]) * t for t in (0, 0.5)])); shapely.prepare(near); shapely.prepare(G['lawn']); self.free, self.shore = {}, {}; self.lawn = lambda x, z: np.where(shapely.contains(G['town'], shapely.points(x, z)), 0.05, -0.08); self.under = lambda x, z: shapely.distance(G['decks'], shapely.points(x, z)) < 1.2
         for k in (-1, 1):
             O = np.arange(0.5, self.ROOM + 0.45, 0.1); X = self.mid(z)[:, None] + k * (self.half + O); Z = np.broadcast_to(z[:, None], X.shape); P = shapely.points(X, Z); inside = shapely.contains(town, P)

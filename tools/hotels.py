@@ -12,9 +12,10 @@ import numpy as np
 from queues import rgb, shade
 from stations import Plot, site, jroof, lantern, lit, person, G, NIGHT, GLASS, WHITE, DARK, GOLD, GREY, WOOD, WOODD, BLACK
 
-PLOT = {'rome': 2, 'paris': 0, 'cairo': 3, 'kyoto': 1}       # which of the "plots": near the first sights, the front to the camera; not the one in tools/stations.py
+PLOT = {'rome': 2, 'paris': 0, 'cairo': 3, 'kyoto': 1, 'hongkong': 2}       # which of the "plots": near the first sights, the front to the camera; not the one in tools/stations.py
 NAME = {'rome': ('Hotel Aurora', '#ffd9a0', 'The key is as heavy as the breakfast is late.'), 'paris': ('Hôtel Étoile', '#ffe0b0', 'The lift holds one and a half guests.'),
-        'cairo': ('Nile Palace', '#ffcf8a', 'Mint tea arrives before the luggage does.'), 'kyoto': ('Ryokan Tsuki', '#ffd2a0', 'Shoes stay at the door, worries too.')}
+        'cairo': ('Nile Palace', '#ffcf8a', 'Mint tea arrives before the luggage does.'), 'kyoto': ('Ryokan Tsuki', '#ffd2a0', 'Shoes stay at the door, worries too.'),
+        'hongkong': ('Lotus Sky Hotel', '#7fe6ff', 'The lift has a pillow. It takes that long.')}
 W, D, BACK = 7.0, 3.9, -0.75            # the house, and its middle; its front is at FRONT
 FRONT = BACK + D / 2                    # 1.2
 FACES = [(0, FRONT, 0, 1), (0, BACK - D / 2, 0, -1), (W / 2, BACK, 1, 0), (-W / 2, BACK, -1, 0)]
@@ -230,7 +231,32 @@ def kyoto(l):
     if l > 4: s.box(0, 2.4, 0.95, 0.9, G + 0.03, G + 0.06, rgb('#b8323c')); s.box(0, BACK + (d + 0.35) / 2 + 0.2, 0.9, 0.06, y + 0.12, y + 0.5, GOLD, 0.1)
     return s
 
-STYLE = {'rome': (rome, '#e6d2aa'), 'paris': (paris, '#d8d0be'), 'cairo': (cairo, '#ead2a4'), 'kyoto': (kyoto, '#d9d6cc')}
+def hongkong(l):                          # a slim tower that grows with its stars, a sky garden halfway, a crown of light
+    s = Plot(); s.floor('#a9adb5'); ST, SD, GL, W = rgb('#dfe4e9'), rgb('#3a4152'), rgb('#4f7fa6'), rgb('#f4f7f9'); CY, PK, AM = rgb('#19e3ff'), rgb('#ff2f8e'), rgb('#ffb01f'); SH = -2.5; n = (3, 5, 7, 9, 11)[l - 1]; w, d = W_HK, 3.5; y = 1.95
+    s.box(0, BACK, W_, D, G, 1.75, ST); s.box(0, BACK, W_ + 0.3, D + 0.3, 1.75, 1.95, W); s.box(0, FRONT + 0.16, W_ + 0.3, 0.05, 1.78, 1.88, CY, glow=SH)
+    for i in range(6): x = -2.9 + i * 1.16; s.box(x, FRONT + 0.02, 0.98, 0.05, 0.25, 1.55, GLASS, glow=lit())
+    s.box(0, FRONT + 0.06, 1.3, 0.08, G, 1.6, SD); s.box(0, FRONT + 0.11, 1.1, 0.04, G + 0.02, 1.5, rgb('#ffe2a8'), glow=lit()); s.box(0, FRONT + 0.75, 2.4, 1.3, 1.62, 1.75, W); [s.box(q * 1.05, FRONT + 1.25, 0.08, 0.08, G, 1.62, SD) for q in (-1, 1)]; s.box(0, FRONT + 1.41, 2.4, 0.04, 1.63, 1.73, PK, glow=SH)
+    garden = n // 2
+    for f in range(n):
+        if f == garden and l > 1:                                             # the sky garden: open on all sides, green
+            for q in (-1, 1):
+                for r in (-1, 1): s.box(q * (w / 2 - 0.15), BACK + r * (d / 2 - 0.15), 0.18, 0.18, y, y + 0.9, SD)
+            s.box(0, BACK, w * 0.4, d * 0.5, y, y + 0.9, ST); [s.k.ball(-w / 2 + 0.4 + i * (w - 0.8) / 5, y + 0.25, BACK + d / 2 - 0.35, 0.27, rgb('#e884c0' if i % 3 == 1 else '#5fae55'), 0.85) for i in range(6)]; [s.k.ball(w / 2 - 0.35, y + 0.25, BACK - d / 2 + 0.5 + i * 0.8, 0.25, rgb('#79c25f'), 0.85) for i in range(3)]; s.box(0, BACK, w + 0.1, d + 0.1, y + 0.9, y + 1.02, W); y += 1.02; continue
+        s.box(0, BACK, w, d, y, y + 0.92, GL)
+        for i in range(5): x = -w / 2 + (i + 0.5) * w / 5; s.box(x, BACK + d / 2 + 0.01, w / 5 - 0.1, 0.04, y + 0.12, y + 0.78, GLASS, glow=lit())
+        for i in range(4): z = BACK - d / 2 + (i + 0.5) * d / 4; s.box(w / 2 + 0.01, z, 0.04, d / 4 - 0.1, y + 0.12, y + 0.78, GLASS, glow=lit())
+        s.box(0, BACK, w + 0.12, d + 0.12, y + 0.86, y + 0.96, W); y += 0.96
+    for q, r in ((-1, 1), (1, 1), (1, -1)): s.box(q * (w / 2 + 0.05), BACK + r * (d / 2 + 0.05), 0.09, 0.09, 1.95, y, (CY, PK, AM, CY, PK)[l - 1], glow=SH)
+    if l > 2: s.box(0, BACK, w * 0.78, d * 0.78, y, y + 0.7, ST); s.box(0, BACK, w * 0.8, d * 0.8, y + 0.2, y + 0.5, AM, glow=SH); y += 0.7
+    s.box(0, BACK + 0.2, 2.6, 0.12, y + 0.1, y + 0.9, SD); sign(s, 0, y + 0.3, BACK + 0.3, 0.075, rgb('#ffe9b0')); [s.box(q, BACK + 0.1, 0.08, 0.2, y, y + 0.2, SD) for q in (-1, 1)]
+    if l > 3: s.post(1.2, BACK - 0.6, 0.06, y, y + 2.4, GREY, 0.02, 6); s.box(1.2, BACK - 0.6, 0.14, 0.14, y + 2.4, y + 2.54, rgb('#ff4a3a'), glow=SH)
+    stars(s, 0, 1.36, FRONT + 1.44, l)
+    for q in (-2.9, 2.9): s.box(q, 2.2, 1.1, 0.5, G, 0.42, rgb('#8d929c')); [s.k.ball(q + i * 0.35, 0.6, 2.2, 0.26, rgb('#e884c0' if i == 0 else '#5fae55'), 0.85) for i in (-1, 0, 1)]
+    if l > 4: s.box(0, 2.3, 0.95, 1.2, G + 0.03, G + 0.06, rgb('#b8323c'))
+    return s
+
+W_, W_HK = W, 4.4
+STYLE = {'rome': (rome, '#e6d2aa'), 'paris': (paris, '#d8d0be'), 'cairo': (cairo, '#ead2a4'), 'kyoto': (kyoto, '#d9d6cc'), 'hongkong': (hongkong, '#a9adb5')}
 
 # ---- its light in the street, added to that of the town (scripts/night.gd) ----
 def lamps(city, data, plot, l):
