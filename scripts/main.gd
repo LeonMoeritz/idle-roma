@@ -31,6 +31,7 @@ var selected := ""
 var sun := DirectionalLight3D.new()
 var env := Environment.new()
 var mat := ShaderMaterial.new()
+var land := ShaderMaterial.new()      # the same for the ground around the city: a hillside close to the camera must not dissolve like a tower (camera_rig.gd)
 var night := Night.new()
 var quality := Quality.new()
 var sunlight := Sunlight.new()
@@ -99,6 +100,7 @@ func _ready() -> void:
 			while not await loading.fetch(Game.city): await loading.sorry()
 			Game.enter(Game.city)
 	mat.shader = preload("res://shaders/lowpoly.gdshader")
+	land.shader = mat.shader
 	env.background_mode = Environment.BG_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
 	var we := WorldEnvironment.new()
@@ -326,7 +328,7 @@ func _build_town() -> void:
 	if ResourceLoader.exists(town_at):
 		var town: Node3D = load(town_at).instantiate()
 		for t: MeshInstance3D in town.get_children():   # each tile keeps its own shadow setting
-			t.material_override = mat
+			t.material_override = land if t.name.begins_with("tg") else mat      # tg...: the ground around the city (tools/tile_models.gd)
 			Ground.tell(t)
 			Plate.still(t)
 		if Game.data.has("bare") and not Relief.on: Roads.strip(town, Game.data.bare, Game.data.crossings)
