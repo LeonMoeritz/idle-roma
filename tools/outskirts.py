@@ -1725,7 +1725,7 @@ def build(city):
     lanes = [([bend(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n + 1)], w) for a, b, w in cuts for n in [max(8, round(math.dist(a, b) / 4))]]
     net = None
     if not wild:                                # all of them together, see tools/street_net.py
-        main_ = np.array([p for n, q in enumerate(roads) if n not in own.values() for p in q]); L = LineString(river); w_ = r['half']; tracks = [Polygon([away(t)(a, b) for a, b in ((0, -9), (200, -9), (200, 9), (0, 9))]) for t in rail] + [LineString(q).buffer(3) for q in high]
+        main_ = np.array([p for n, q in enumerate(roads) if n not in own.values() for p in q]); L = LineString(river); w_ = r['half']; tracks = [Polygon([away(t)(a, b) for a, b in ((0, -9), (200, -9), (200, 9), (0, 9))]) for t in rail] + [LineString(q).buffer(4.2) for q in high]
         net = street_net.Net(avenue, dist, SEEN - 4, laid)
         for pts in lines_: net.road(pts)
         for way, k, pts in streets:
