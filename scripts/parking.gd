@@ -79,6 +79,9 @@ func setup() -> void:
 		for b in bays:
 			ins.append(_way_in(tr, b[0], b[1]))
 			outs.append(_way_out(tr, b[0], b[1]))
+	var car_mat := ShaderMaterial.new()
+	car_mat.shader = preload("res://shaders/tinted.gdshader")
+	car_mat.set_shader_parameter("drives", 1.0)
 	for i in _fleet(FLEET.size() - 1):
 		var g := Guest.new()
 		var kind: String = kinds[i % kinds.size()]
@@ -92,9 +95,7 @@ func setup() -> void:
 		mm.set_instance_transform(0, Transform3D.IDENTITY)
 		mm.set_instance_color(0, Color.WHITE)
 		g.node.multimesh = mm
-		g.node.material_override = ShaderMaterial.new()
-		g.node.material_override.shader = preload("res://shaders/tinted.gdshader")
-		g.node.material_override.set_shader_parameter("drives", 1.0)
+		g.node.material_override = car_mat
 		g.c = traffic.add_guest(kind, g.node, Game.data.cars[kind].len / 2 * Glide.SCALE, Game.data.cars[kind].speed)
 		Sunlight.moves(g.node)
 		add_child(g.node)

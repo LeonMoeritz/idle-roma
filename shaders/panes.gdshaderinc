@@ -154,7 +154,13 @@ vec3 painted(vec3 c, vec3 wn, vec3 eye, float px, float id, out float glass, out
 		vec2 o = flats ? s * vec2(0.3, 0.27) : vec2(s.x * 0.5 - (style == 1.0 ? 0.006 : style == 2.0 ? 0.05 : 0.016), s.y * (style == 1.0 ? 0.31 : 0.36));
 		// What gives a tall front its scale from afar: floors full of machines behind louvres, and piers from top to bottom. Both stand out: a lit side, and a shadow beside them
 		float every_ = 15.0 + floor(6.0 * hash1(vec2(id, 21.0))), plant = flats || old_ || style == 0.0 || at.y < 14.0 ? 0.0 : step(mod(floor((at.y - f.y) / s.y) + floor(9.0 * hash1(vec2(id, 23.0))), every_), 0.5), bay = (style == 2.0 ? 4.0 : style == 1.0 ? 7.0 : 5.0) * s.x;
-		float to_pier = every(p.x + h.x, bay), side_ = dot(g_sun, vec3(wn.z, 0.0, -wn.x)) > 0.0 ? 1.0 : -1.0, pier = flats || old_ || n.x < 5.0 ? 0.0 : rule(to_pier, 0.05, px), beside = flats || old_ || n.x < 5.0 ? 0.0 : clamp(1.0 - (-to_pier * side_ - 0.05) / 0.13, 0.0, 1.0) * step(0.05, -to_pier * side_);
+		float to_pier = every(p.x + h.x, bay);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		float side_ = dot(g_sun, vec3(wn.z, 0.0, -wn.x)) > 0.0 ? 1.0 : -1.0;
+#else
+		float side_ = dot(normalize(vec3(-0.46, 1.0, 0.62)), vec3(wn.z, 0.0, -wn.x)) > 0.0 ? 1.0 : -1.0;
+#endif
+		float pier = flats || old_ || n.x < 5.0 ? 0.0 : rule(to_pier, 0.05, px), beside = flats || old_ || n.x < 5.0 ? 0.0 : clamp(1.0 - (-to_pier * side_ - 0.05) / 0.13, 0.0, 1.0) * step(0.05, -to_pier * side_);
 		float rise_ = flats ? s.y * 0.06 : s.y * 0.48 - o.y, hole = cover(o.x - abs(f.x), px) * cover(o.y - abs(f.y - rise_), px);
 		hole *= 1.0 - max(pier, plant);
 		vec3 d = normalize(at - eye), wall = c, pane_;
@@ -186,15 +192,21 @@ vec3 painted(vec3 c, vec3 wn, vec3 eye, float px, float id, out float glass, out
 			// ... further down what stands across the street, or the street itself
 			float far = min((at.y - 0.2) / max(-r.y, 0.12), 34.0), town = 0.0;
 			vec2 there = at.xz + r.xz * far;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 			if (g_hollow_box.z > 0.0) for (int i = 0; i < (SIMPLE ? 1 : 3); i++) {
 				float t = far * (SIMPLE ? 0.55 : 0.2 + 0.28 * float(i)); vec2 q_ = at.xz + r.xz * t;
 				float high = textureLod(g_hollow, (q_ - g_hollow_box.xy) * g_hollow_box.zw, 0.0).g * 64.0;
 				town = max(town, smoothstep(-0.8, 0.8, high - at.y - r.y * t));
 			}
+#endif
 			vec3 across = mix(vec3(0.17, 0.2, 0.25), c * 0.3 + vec3(0.05, 0.07, 0.1), 0.5) * (0.75 + 0.5 * step(0.5, fract((at.y + r.y * far * 0.5) * 1.28)) * town);
 			float open = smoothstep(0.05, 0.75, up + 0.22 * cloud - 0.3 * town + 0.25 * gone_);
 			vec3 seen_ = mix(mix(vec3(0.3, 0.34, 0.39), across, town), sky, open);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 			float sun_ = pow(max(0.0, dot(vec3(r.x, abs(r.y), r.z), g_sun)), 60.0);
+#else
+			float sun_ = pow(max(0.0, dot(vec3(r.x, abs(r.y), r.z), normalize(vec3(-0.46, 1.0, 0.62)))), 60.0);
+#endif
 			pane_ = mix(c * (0.34 + 0.12 * b), seen_, clamp(mirror + 0.24 * open, 0.0, 0.85)) + vec3(1.0, 0.9, 0.72) * sun_ * 0.8;
 			// by night it mirrors the lights of the street, colour and all
 			dusk_ = vec3(0.012, 0.022, 0.05) * (1.0 + 1.5 * up) + c * 0.05 + textureLod(g_lamps, (there - g_box.xy) * g_box.zw, 0.0).rgb * (0.1 + 0.5 * mirror) * (1.0 - 0.6 * town) * smoothstep(26.0, 3.0, far);
@@ -216,7 +228,12 @@ vec3 painted(vec3 c, vec3 wn, vec3 eye, float px, float id, out float glass, out
 		day = mix(mix(wall, pane_, share), day, see);
 		dark = mix(mix(wall_, (flats ? vec3(0.3, 0.22, 0.15) : dusk_ * 0.5 + vec3(0.07, 0.1, 0.15)), share), dark, see);
 		// Two sides of a tower never have the same light: the one towards the sun or the moon, and the other. Down between the houses it gets darker
-		float turned_ = 0.5 + 0.5 * dot(normalize(wn.xz + vec2(1e-4)), normalize(g_sun.xz + vec2(1e-4))), street = smoothstep(0.0, 14.0, at.y - ground_at(at.xz).r), shade_ = (1.0 - 0.3 * beside) * mix(0.72, 1.0, street);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		float turned_ = 0.5 + 0.5 * dot(normalize(wn.xz + vec2(1e-4)), normalize(g_sun.xz + vec2(1e-4)));
+#else
+		float turned_ = 0.5 + 0.5 * dot(normalize(wn.xz + vec2(1e-4)), normalize(vec2(-0.46, 0.62)));
+#endif
+		float street = smoothstep(0.0, 14.0, at.y - ground_at(at.xz).r), shade_ = (1.0 - 0.3 * beside) * mix(0.72, 1.0, street);
 		day *= shade_ * mix(0.78, 1.12, turned_);
 		dark *= (1.0 - 0.3 * beside) * mix(0.62, 1.22, turned_);
 		// strips of lamps along the floors, or up the piers: what they show is in leds.gdshaderinc

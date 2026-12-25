@@ -8,8 +8,11 @@ const STEEP := 1.36      # ... and how steep: nearly straight from above
 const FAR_OFF := preload("res://shaders/lowpoly.gdshader")
 const CLOSE := preload("res://shaders/near.gdshader")
 const VEIL := preload("res://shaders/veil.gdshader")
+const NEAR_PARAMS: Array[String] = ["flood", "shade", "drives", "shine", "squash"]
 var steep := []          # [node, middle, half size] of all that reaches high
 var veils := {}          # node -> its double that fades, drawn over the city
+var _base_mats := {}     # node -> original ShaderMaterial (main.mat or a site's v.mat)
+var _near_mats := {}     # original ShaderMaterial -> dedicated ShaderMaterial using CLOSE
 var looked := 0           # when that was last put together
 const NEAREST := 23.0    # closer than this the camera would cut into roofs
 const RIM := 50.0        # so far past the border of the town the picture may reach: beyond it the haze and the ends of the models begin
@@ -256,21 +259,45 @@ func _dissolve() -> void:
 	var flat := ahead.abs()
 	var from := eye.global_position
 	var open := tan(fov() / 2) * maxf(1, size().x / size().y) * starts * 1.5 + starts
-	var want := {}
 	for b: Array in steep:
 		var to: Vector3 = b[1] - from
 		var near: bool = not off and to.dot(ahead) - b[2].dot(flat) < starts and absf(to.x) < b[2].x + open and absf(to.z) < b[2].z + open and to.y + b[2].y > -starts * 1.3
 		var n: GeometryInstance3D = b[0]
 		if not is_instance_valid(n): continue
 		if near: near = _up_here(b, from, ahead, starts, open)
-		want[n.material_override] = near or want.get(n.material_override, false)
-		if near and not veils.has(n): veils[n] = _veil(n)
+		var orig: ShaderMaterial = _base_mats.get(n)
+		if orig == null:
+			orig = n.material_override
+			_base_mats[n] = orig
+		if near and not veils.has(n): veils[n] = _veil(n, orig)
+		var target: ShaderMaterial = _near_for(orig) if near else orig
+		if n.material_override != target: n.material_override = target
+		var lv: GeometryInstance3D = main.plate.live.get(n)
+		if is_instance_valid(lv) and lv.material_override != target: lv.material_override = target
 		if veils.has(n):
 			veils[n].visible = near
-			if near and n is MeshInstance3D: veils[n].mesh = n.mesh
-	for m: ShaderMaterial in want:
-		var s: Shader = CLOSE if want[m] else FAR_OFF
-		if m.shader != s: m.shader = s
+			if near:
+				if n is MeshInstance3D: veils[n].mesh = n.mesh
+				var vf: Variant = orig.get_shader_parameter("flood")
+				var vm: ShaderMaterial = veils[n].material_override
+				if vm.get_shader_parameter("flood") != vf:
+					vm.set_shader_parameter("flood", vf)
+					if vm.next_pass is ShaderMaterial: vm.next_pass.set_shader_parameter("flood", vf)
+
+func _near_for(orig: ShaderMaterial) -> ShaderMaterial:
+	var m: ShaderMaterial = _near_mats.get(orig)
+	if m == null:
+		m = ShaderMaterial.new()
+		m.shader = CLOSE
+		_near_mats[orig] = m
+	_sync_near(m, orig)
+	return m
+
+func _sync_near(dst: ShaderMaterial, src: ShaderMaterial) -> void:
+	for k: String in NEAR_PARAMS:
+		var v: Variant = src.get_shader_parameter(k)
+		if dst.get_shader_parameter(k) != v:
+			dst.set_shader_parameter(k, v)
 
 ## The box of a whole square of the town, as high as its highest tower, reaches up to the camera far more often than the town does: what counts is
 ## how high it is in every spot of a few metres. Worked out once, when the box is up here for the first time.
@@ -300,7 +327,7 @@ func _tops(n: GeometryInstance3D) -> PackedVector3Array:
 	n.set_meta("tops", kept)
 	return kept
 
-func _veil(n: GeometryInstance3D) -> GeometryInstance3D:
+func _veil(n: GeometryInstance3D, orig: ShaderMaterial) -> GeometryInstance3D:
 	var v: GeometryInstance3D = MultiMeshInstance3D.new() if n is MultiMeshInstance3D else MeshInstance3D.new()
 	if n is MultiMeshInstance3D: v.multimesh = n.multimesh
 	var m: Array[ShaderMaterial] = [ShaderMaterial.new(), ShaderMaterial.new()]
@@ -308,7 +335,7 @@ func _veil(n: GeometryInstance3D) -> GeometryInstance3D:
 		m[i].shader = VEIL
 		m[i].render_priority = i - 2
 		m[i].set_shader_parameter("veil", float(i))
-		m[i].set_shader_parameter("flood", n.material_override.get_shader_parameter("flood"))
+		m[i].set_shader_parameter("flood", orig.get_shader_parameter("flood"))
 	m[0].next_pass = m[1]
 	v.material_override = m[0]
 	v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
