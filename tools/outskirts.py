@@ -291,15 +291,15 @@ def rise(t): return 0.5 * (t - 9 * (1 - math.exp(-t / 9))) if t > 0 else -0.3
 FAR_END = -215                    # up to here cars drive on the road out of the valley
 FALL_TOP, FALL_FOOT = 8.86, 7.1  # the lip of the rock in town (gastein.js): height of the water, metres behind the middle of the plot
 class Brook:
-    """The stream above the waterfall: it springs from a cave right above the rock in town, under a wall of the mountain (summit() in alps()), and drops once on its way to the lip."""
+    """The stream above the waterfall: it springs from a cave right above the rock in town, under a wall of the mountain (summit() in alps()), and runs only a few metres to the lip. Longer, it lay on a ridge between houses and seemed to hang in the air."""
     def __init__(self, f):
         c, s = math.cos(f['ry']), math.sin(f['ry']); self.f = f; self.c, self.s = c, s
-        P = [(f['x'] - FALL_FOOT * s, f['z'] - FALL_FOOT * c), (f['x'] - 11 * s, f['z'] - 11 * c), (24.0, -51.5), (26.3, -55.2)]
+        P = [(f['x'] - b * s - o * c, f['z'] - b * c + o * s) for b, o in ((FALL_FOOT, 0), (10.5, 0.3), (14.6, 1.7))]      # it turns away from the grand hotel beside it, so that the mountain has room over the cave
         for _ in range(3): P = [P[0]] + [(a[0] * k + b[0] * (1 - k), a[1] * k + b[1] * (1 - k)) for a, b in zip(P, P[1:]) for k in (0.75, 0.25)] + [P[-1]]
         L = [0]
         for a, b in zip(P, P[1:]): L.append(L[-1] + math.dist(a, b))
         self.long = L[-1]; self.t = np.arange(0, self.long, 0.8); self.x = np.interp(self.t, L, [p[0] for p in P]); self.z = np.interp(self.t, L, [p[1] for p in P])
-        self.y = FALL_TOP + 0.05 * self.t + 1.7 * np.clip((self.t - 5.6) / 2.4, 0, 1)      # a pool behind the lip, one small fall, and the pool in front of the cave
+        self.y = FALL_TOP + 0.05 * self.t
         self.y = np.maximum.accumulate(self.y)
     def near(self, x, z):
         """distance to its middle, metres up from the lip, height of the water there"""
@@ -500,7 +500,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
     lairs = []
     for cz, k in CAVES: cx, a, b = (float(np.interp(w, bed[:, 1], bed[:, 0])) for w in (cz, cz - 2, cz + 2)); l = math.hypot(b - a, 4); lairs.append((cx, cz, k * (b - a) / l, k * 4 / l))
     a, b = (brook.x[-6], brook.z[-6]), (brook.x[-1], brook.z[-1]); l = math.dist(a, b); spring = (float(b[0]), float(b[1]), float(b[0] - a[0]) / l, float(b[1] - a[1]) / l); water_ = float(brook.y[-1])
-    PEAK = (42.0, -78.0, 0.62, -0.785, 53.0)      # the mountain behind the spring: its top, which way its ridge runs back, how high
+    PEAK = (37.0, -66.0, 0.62, -0.785, 52.0)      # the mountain behind the spring: its top, which way its ridge runs back, how high
     LOW, SEA = 2.5, -2.7                        # the caves of the river: how high they are over its water, and where that lies before tools/relief.py lifts the rock around it
     def into(c, x, z): a, b = x - c[0], z - c[1]; return a * c[2] + b * c[3], a * c[3] - b * c[2]      # metres into the mountain, metres beside the water
     def buried_(x, z): return any(into(c, x, z)[0] > 0.8 for c in lairs)
@@ -565,7 +565,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         y = min(cone, wall); w_, o_ = tunnel.of(x, z)
         if w_ < 14 and abs(o_) < 17: y = min(y, 7.4 + 1.7 * max(0, w_ - 1) + 1.8 * max(0, abs(o_) - 6) if w_ > 0 else 99)
         room = (np.hypot(solid[:, 0] - x, solid[:, 1] - z) - solid[:, 2]).min(); road = np.hypot(WAY[:, 0] - x, WAY[:, 1] - z).min()
-        return min(y, 1.5 * room - 0.45, 1.3 * (road - 9.5) + 2.2 * max(0, road - 14) - 0.45 + 2 * lump)
+        return min(y, 6.5 * (room - 0.3) - 0.45, 2.4 * (road - 8) - 0.45 + 2 * lump)      # it stands right behind the houses, as in the real town: rising gently it was too low to cover the cave
     def plain(x, z):
         e = dist(x, z)
         if np.abs(bed[:, 0] - x)[np.abs(bed[:, 1] - z).argmin()] < shore(x, z) and not buried_(x, z): return -1.9      # under the river
@@ -590,7 +590,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
             lump = 1.4 * (noise(x / 9 + 2, z / 9 + 8) - 0.5) + 2.6 * (noise(x / 19 + 40, z / 19) - 0.5)
             side = fy + 1.9 + 0.12 * min(10, max(0, fd - 4)) - 0.16 * max(0, fd - 16) - 0.009 * max(0, fd - 16) ** 2 + lump * step(4, 12, fd)
             level = step(-6.5, -0.5, lz) * (1 - step(30, 40, abs(lx))); side += (flat - side) * level      # the gardens and the terrace below the falls stay level
-            hill = max(hill, min(side, max(-0.45, room) * (0.8 + 0.6 * math.exp(-foot / 15))))
+            hill = max(hill, min(side, max(-0.45, room) * (0.8 + 1.8 * math.exp(-foot / 15))))
             bed_ = float(np.interp(ft - 3.2, brook.t, brook.y)) - 0.75; w_ = max(1.1, brook.width(ft)); gully = lambda h: h if into(spring, x, z)[0] > 0.8 else bed_ + (max(h, min(hill, fy + 1.5)) - bed_) * step(w_ + 0.5, w_ + 2.6, fd) if ft > 0.5 or lz < -FALL_FOOT else h      # as low as the water a little further down, else the coarse net of the ground would stick out of it
         if -30 < a < 21 and 0 < t < 80: return hill
         done = (lambda h: gully(h) if gully and fd < 9 else h)
@@ -735,7 +735,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
             for i in range(1, len(Q) - 1): wild.tri(Q[0], Q[i], Q[i + 1], base); first.tri(Q[0], Q[i], Q[i + 1], some); opened.tri(Q[0], Q[i], Q[i + 1], whole)
     first_ground = len(g.v); faces = []
     # where something goes into the mountain the ground is open: metres into it and beside the middle, half the width, the height (straight for what is built, round for a cave), the foot, how far down, from where to where
-    holes = [(portal, 4.2, 6.3, 0.3, True, -0.3, -2.5, 6), (tunnel.of, 4.8, 6.4, 0.3, True, -0.3, -2.5, 6), *((lambda x, z, c=c: into(c, x, z), 4.6, LOW + 0.5, SEA, False, -9, -7, 9) for c in lairs), (lambda x, z: into(spring, x, z), 2.3, 2.9, water_ - 0.4, False, water_ - 0.3, -1.6, 6)]
+    holes = [(portal, 4.2, 6.3, 0.3, True, -0.3, -2.5, 6), (tunnel.of, 4.8, 6.4, 0.3, True, -0.3, -2.5, 6), *((lambda x, z, c=c: into(c, x, z), 4.6, LOW + 0.5, SEA, False, -9, -7, 9) for c in lairs), (lambda x, z: into(spring, x, z), 2.05, 3.3, water_ - 0.4, False, water_ - 0.65, -1.6, 5.4)]
     brook.holes = holes[2:-1]
     for i in range(n):
         for j in range(n):
@@ -794,13 +794,13 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
                 while o < 1.75 and ground(q[0] + k * q[3] * o, q[2] + k * q[4] * o) < low[i] + 0.04: o += 0.1
                 both.append(1.3 if brook.t[i] < 1.5 else o + 0.25)
             reach.append(both)
-        reach = np.array(reach); reach[2:-1] = (reach[1:-2] + 2 * reach[2:-1] + reach[3:]) / 4; reach += np.array([[0.16 * math.sin(t * 1.1 + 2 * k) + 0.14 * math.sin(t * 2.3 + 5 * k) + rip.uniform(-0.1, 0.1) for k in (0, 1)] for t in brook.t]) * np.clip((brook.t - 2) / 3, 0, 1)[:, None]; C_ = 6; net = []
+        reach = np.array(reach); reach[2:-1] = (reach[1:-2] + 2 * reach[2:-1] + reach[3:]) / 4; reach += np.array([[0.16 * math.sin(t * 1.1 + 2 * k) + 0.14 * math.sin(t * 2.3 + 5 * k) + rip.uniform(-0.1, 0.1) for k in (0, 1)] for t in brook.t]) * np.clip((brook.t - 2) / 3, 0, 1)[:, None]; reach[-2:] = 2.2; C_ = 6; net = []      # in the mouth of the cave it reaches from wall to wall
         for i, q in enumerate(rows):
             calm_ = 0 if any(drops[max(0, i - 2):i + 3]) or i < 3 else 1; line = []
             for j in range(C_ + 1):
                 inner = 0 < j < C_; o = -reach[i][0] + (reach[i][0] + reach[i][1]) * j / C_ + inner * rip.uniform(-0.17, 0.17); d = inner * rip.uniform(-0.26, 0.26) * (i > 0)
                 line.append((q[0] + q[3] * o - q[4] * d, low[i] + (rip.uniform(-0.05, 0.05) * calm_ if inner else 0), q[2] + q[4] * o + q[3] * d))
-                if not inner and i > 3: p = line[-1]; line[-1] = (p[0], min(p[1] - 0.34, max(p[1] - 1.2, ground(p[0], p[2]) - 0.1)), p[2])      # tucked under the bank
+                if not inner and 3 < i < m_ - 2: p = line[-1]; line[-1] = (p[0], min(p[1] - 0.34, max(p[1] - 1.2, ground(p[0], p[2]) - 0.1)), p[2])      # tucked under the bank
             net.append(line)
         x, y, z = rows[0][0], rows[0][1], rows[0][2]; dx, dz = brook.x[0] - brook.x[1], brook.z[0] - brook.z[1]; l = math.hypot(dx, dz); net.insert(0, [(p[0] + dx / l * 0.55, p[1] - 0.1, p[2] + dz / l * 0.55) for p in net[0]])      # on over the lip, under the falls
         net.append([(p[0] + spring[2] * 4.5, low[-1], p[2] + spring[3] * 4.5) for p in net[-1]])      # and out of the dark of its cave
@@ -814,24 +814,6 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
             for _ in range(rip.choice((0, 1, 1, 2))):
                 k = rip.randrange(2); o = (k * 2 - 1) * (reach[i][k] - rip.uniform(-0.25, 0.4)) if rip.random() < 0.93 else rip.uniform(-0.5, 0.5); q = rows[i]
                 if not drops[i]: boulder(g, (q[0] + q[3] * o, low[i] - 0.05, q[2] + q[4] * o), 0.2 + 0.62 * rip.random() ** 1.7, rgb(rip.choice(('#8f97a6', '#838b9b', '#7c8a86', '#9aa0a8'))), rip)
-        # where it drops: small falls like the big one in town (shaders/cascade.gdshader), and foam below. Models of their own that belong to the falls: see where alps() is called
-        brook.white = []; i = 4
-        while i < m_ - 3:
-            if not drops[i]: i += 1; continue
-            e = i
-            while e < m_ - 3 and drops[e]: e += 1
-            for a, b, foam_ in ((i - 1, e + 1, False), (e - 1, e + 2, True)):
-                fine = np.linspace(a, b, (b - a) * 3 + 1); at_ = lambda V, s_: float(np.interp(s_, range(m_), V)); m = Mesh(); L_ = []
-                wide = [min(1.9, at_(reach[:, k], (a + b) / 2) - 0.1) for k in (0, 1)]; far_ = 0.0; before = None
-                for s_ in fine:
-                    x, y, z, nx, nz = (at_([q[k] for q in rows], s_) for k in range(5)); y = at_(low, s_) + (0.2 if foam_ else 0.27) * (1 if foam_ else min(1, (s_ - a) / 0.6)); far_ += math.dist(before, (x, y, z)) if before else 0; before = (x, y, z)
-                    L_.append([((x + nx * o, y + (0 if foam_ else 0.05 * math.sin(u * 7 + a)), z + nz * o), (s_ - a) / (b - a) if foam_ else far_, u) for u in np.linspace(-1, 1, 9) for o in [(wide[0] if u < 0 else wide[1]) * u]])
-                look = (sum(wide) * 20 / 255, (a * 37 % 256) / 255, 1.0 if foam_ else 0.5)
-                for A_, B_ in zip(L_, L_[1:]):
-                    for j in range(8):
-                        for t in ((A_[j], B_[j], B_[j + 1]), (A_[j], B_[j + 1], A_[j + 1])): m.v += [((lambda f: f[0])(brook.frame(p[0], p[2])), p[1], (lambda f: f[1])(brook.frame(p[0], p[2])), *look, far__, float(u), 0.0) for p, far__, u in t]
-                brook.white.append(m)
-            i = e + 1
     flows()
     town = np.array([p[:2] for q in D['traffic']['paths'] if not q.get('outer') for p in q['pts']]); lanes = np.concatenate([town, ways[[dist(*p) < 60 for p in ways]]])
     doors += [q for q in rim if np.hypot(town[:, 0] - q[0], town[:, 1] - q[1]).min() > 6.5]
@@ -1197,7 +1179,10 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
     for c in lairs:                             # low and wide, the water fills it from wall to wall: nobody has dug it, the river has washed it out
         where = cliffs.frame(*c); cliffs.cave(brook.rock, where, 4.3, LOW, -9.0, cq, 13.0, -3.3, -5, base=SEA, flat=0.55, block=2.3)
         for s_, d_, r_ in ((-5.2, -1.6, 1.5), (5.4, -1.0, 1.7), (-6.6, -3.6, 1.0), (6.3, -3.4, 0.9), (-3.0, 0.4, 1.0)): x, _, z = where(s_, 0, d_); cliffs.lump(brook.rock, (x, SEA + 0.55 * r_, z), (r_ * 1.15, r_, r_), cq, 0.4)      # what has broken off its roof lies beside the water
-    up_there = cliffs.frame(*spring); cliffs.cave(brook.rock, lambda a, y, d: (lambda p: (p[0], p[1] + water_ - 0.45, p[2]))(up_there(a, y, d)), 2.3, 2.7, -1.6, cq, 9.0, -1.0, 0.2, flat=0.6, block=2.1)
+    inside_ = len(brook.rock.v); up_there = cliffs.frame(*spring); cliffs.cave(brook.rock, lambda a, y, d: (lambda p: (p[0], p[1] + water_ - 0.45, p[2]))(up_there(a, y, d)), 2.2, 3.1, -1.6, cq, 6.0, -1.0, 0.2, flat=0.6, block=1.6, ground=ground)
+    tube = [(p[0], p[1], p[2]) for p in brook.rock.v[inside_:] if into(spring, p[0], p[2])[0] > 1.6 and abs(into(spring, p[0], p[2])[1]) < 2.5 and p[1] > water_]
+    bare_ = [p for p in tube if ground(p[0], p[2]) < p[1] + 0.2]; print(city, 'the cave of the stream: corners', len(tube), 'outside the mountain', len(bare_), bare_[:3])
+    assert not bare_, 'the cave of the stream sticks out of the mountain'
     print(city, 'mountains:', count, 'ribs of rock', ribs, 'paths', ways_, 'of', len(doors), 'firs', len(green) // 16, 'with snow', len(white) // 16, 'highest', round(max(p[1] for p in spot.values())))
     print('cows', len(herd) // 16); return (green, white, herd, low, (wild, first, opened, wild_firs, open_firs, wild_low)), buried
 
@@ -1858,11 +1843,10 @@ def build(city):
         for id, q in D['sites'].items():                     # no corner of a hillside comes up through a plot
             if id in ('stollen', 'steg') or q.get('mount'): continue
             c_, s_ = math.cos(q['ry']), math.sin(q['ry']); solid.update({(id, i, j): (q['x'] + i * c_ + j * s_, q['z'] - i * s_ + j * c_, 3.6) for i in np.arange(-q['w'] / 2, q['w'] / 2 + 0.1, 2) for j in np.arange(-q['d'] / 2, q['d'] / 2 + 0.1, 2)})
-        solid.update({(i, -j): (*(brook.f['x'] + i * brook.c + j * brook.s, brook.f['z'] - i * brook.s + j * brook.c), 0.4) for i in range(-7, 8) for j in range(1, 14)})
+        solid.update({(i, -j): (*(brook.f['x'] + i * brook.c + j * brook.s, brook.f['z'] - i * brook.s + j * brook.c), 0.4) for i in range(-7, 8) for j in range(1, 9)})
         firs, buried = alps(city, D, S, R, g, dist, river, roads, lambda x, z: taken(x, z, busy), built, chalet, rim, brook, list(solid.values()), calm, stand, tunnel)
-        white = Mesh(); white.v = [p for m in brook.white for p in m.v]
-        for k, look in enumerate(brook.f['flow']):           # the small falls of the stream belong to the big one: they flow in the same way
-            look['move'] = [q for q in look['move'] if not q.get('brook')]; white.save(raw + f"falls_{k}_move{len(look['move'])}.bin"); look['move'].append({'mode': 'water', 'n': 1, 'sec': 1, 'off': 0, 'pts': [[0, 0, 0], [0, 0, 0]], 'brook': True})
+        for k, look in enumerate(brook.f['flow']):           # the stream had small falls of its own once
+            look['move'] = [q for q in look['move'] if not q.get('brook')]
         for name in glob.glob(raw + 'around_tree_*') + glob.glob(raw + 'around_fir*'): os.remove(name)
         for k, t in {**cliffs.forest(), 'snow': cliffs.spruce(4, 6.4, 1.5, 3, 4, True)}.items(): t.save(raw + f'around_tree_{k}.bin')
         D['trees'] += [{'name': f'around_tree_{k}', 'at': a, **({'when': w} if w else {})} for (k, w), a in brook.kinds.items() if a]; D['wild'] = brook.pasture

@@ -94,10 +94,10 @@ def bite(t, where, wide, q0, q1, inside, touches, small=0.55):
     a, b, c = t[k], t[(k + 1) % 3], t[(k + 2) % 3]; m = tuple((u + v) / 2 for u, v in zip(a, b)); A, B = (a, m, c), (m, b, c); x, y = (bite(q, where, wide, q0, q1, inside, touches, small) for q in (A, B))
     return [t] if x == [A] and y == [B] else x + y
 
-def cave(m, at, R, high, low, q, deep=11.0, bed=-3.3, front=0.0, base=0.0, flat=0.8, block=1.9):
+def cave(m, at, R, high, low, q, deep=11.0, bed=-3.3, front=0.0, base=0.0, flat=0.8, block=1.9, ground=None):
     """Where water comes out of the mountain, or goes into it: a mouth of natural rock, black inside. R: half its width, high: of the vault, low: where its walls begin, below the water, bed: how deep that is, front: where the bed begins. base: how high its water lies (high is counted from there), flat: the smaller, the flatter its roof, block: how big the rocks around it are"""
     N = 11; ring = [(-1.0, low)] + [(-math.cos(i / N * math.pi) * (1 + 0.1 * math.sin(i * 2.3)), max(low + 0.8, base + high * max(0.0, math.sin(i / N * math.pi)) ** flat * (1 + (0.08 if flat > 0.7 else 0.17) * math.sin(i * 1.7 + 1)))) for i in range(N + 1)] + [(1.0, low)]; rows = []
-    for k, d in enumerate((-0.6, 1.8, 4.2, 7.0, deep)): w = R * (1 - 0.05 * k); rows.append([at(s * w * q.uniform(0.95, 1.05), base + (y - base) * (1 - 0.05 * k) + (q.uniform(-0.2, 0.2) if y > low else 0), d + q.uniform(-0.35, 0.35)) for s, y in ring])
+    for k, d in enumerate((*(d * min(1, deep / 9) for d in (-0.6, 1.8, 4.2, 7.0)), deep)): w = R * (1 - 0.05 * k); rows.append([at(s * w * q.uniform(0.95, 1.05), base + (y - base) * (1 - 0.05 * k) + (q.uniform(-0.2, 0.2) if y > low else 0), d + q.uniform(-0.35, 0.35)) for s, y in ring])
     shade = [0.72, 0.42, 0.22, 0.1]
     for k, (A, B) in enumerate(zip(rows, rows[1:])):
         for i in range(len(ring) - 1):
@@ -106,21 +106,24 @@ def cave(m, at, R, high, low, q, deep=11.0, bed=-3.3, front=0.0, base=0.0, flat=
     floor = [at(s * R * 1.7, bed, d) for d in (front, deep + 1) for s in (-1, 1)]
     for t in ((floor[0], floor[1], floor[2]), (floor[1], floor[3], floor[2])): facing(m, t, at(0, base + high * 4, 0), (0.1, 0.16, 0.18))      # the bed below the water
     # behind the boulders a face of rock spreads out from the edge of the mouth and runs into the mountain: nothing shows of where the ground ends
-    skirt = [[at(s * R * f, low if y <= low else base + (y - base) * (1 + (f - 1) * R / max(high, 4.0)) + (q.uniform(-0.25, 0.25) if f > 1 else 0), d) for s, y in ring] for f, d in ((0.97, -0.1), (1.35, 0.9), (1.75, 2.6), (2.2, 4.4))]
+    skirt = [[at(s * R * f, low if y <= low else base + (y - base) * (1 + (f - 1) * R / max(high, 4.0)) + (q.uniform(-0.25, 0.25) if f > 1 else 0), d) for s, y in ring] for f, d in ((0.97, -0.1), (1.35, 0.9), (1.75, 2.6), (2.2, 4.4))[:3 if ground else 4]]
     for A, B in zip(skirt, skirt[1:]):
         for i in range(len(ring) - 1):
             for t in ((A[i], B[i], B[i + 1]), (A[i], B[i + 1], A[i + 1])): facing(m, t, at(0, base + high * 0.4, -30), stone(*np.mean(t, 0), q.uniform(-0.3, 0.3)))
-    collar(m, at, [(s * R, y) for s, y in ring[1:-1]], q, low, block)
+    collar(m, at, [(s * R, y) for s, y in ring[1:-1]], q, low, block, *((0.3, 1) if ground else ()), ground=ground)
 
-def collar(m, at, rim, q, low=-0.6, size=1.9, out=1.0, rows=2):
-    """Rock all around an opening, so that it belongs to the mountain and nothing shows of where the ground was cut open for it. rim: its edge from the left foot over the top to the right one"""
+def collar(m, at, rim, q, low=-0.6, size=1.9, out=1.0, rows=2, ground=None):
+    """Rock all around an opening, so that it belongs to the mountain and nothing shows of where the ground was cut open for it. rim: its edge from the left foot over the top to the right one.
+       ground(x, z): how high the mountain is; a rock that would hang in the air is left out"""
     L = [0.0]
     for a, b in zip(rim, rim[1:]): L.append(L[-1] + math.dist(a, b))
     for r in range(rows):
         n = max(5, int(L[-1] / (size * 1.05))) + r * 3
         for k in range(n + 1):
             t = L[-1] * k / n; x, y = (float(np.interp(t, L, [p[i] for p in rim])) for i in (0, 1)); x2, y2 = (float(np.interp(min(L[-1], t + 0.3), L, [p[i] for p in rim])) - float(np.interp(max(0, t - 0.3), L, [p[i] for p in rim])) for i in (0, 1)); l = math.hypot(x2, y2) or 1; nx, ny = -y2 / l, x2 / l
-            w = size * q.uniform(0.8, 1.25) * (1 + 0.25 * r); o = out + w * (0.55 + 1.35 * r) + q.uniform(-0.15, 0.25); a = at(x + nx * o, max(low, y + ny * o), 0.75 + 1.0 * r + q.uniform(-0.45, 0.45)); lump(m, a, (w * 1.1, w, w * 1.0), q, 0.3 + 0.3 * r)
+            w = size * q.uniform(0.8, 1.25) * (1 + 0.25 * r); o = out + w * (0.55 + 1.35 * r) + q.uniform(-0.15, 0.25); a = at(x + nx * o, max(low, y + ny * o), 0.75 + 1.0 * r + q.uniform(-0.45, 0.45)); 
+            if ground and max(ground(a[0] + i * w * 0.7, a[2] + j * w * 0.7) for i in (-1, 0, 1) for j in (-1, 0, 1)) < a[1] - 0.2 * w: continue
+            lump(m, a, (w * 1.1, w, w * 1.0), q, 0.3 + 0.3 * r)
 
 # ---- trees. v: sway. Between 0 and 0.0045 a leaf is still, and its number tells the shader that it turns golden in autumn and never blossoms (GOLD in shaders/lowpoly.gdshaderinc)
 GOLD = 0.002
