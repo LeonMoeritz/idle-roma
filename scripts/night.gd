@@ -16,6 +16,7 @@ var tex: ImageTexture
 var patches := {}
 var moved := Vector2i.ZERO      # where the middle of the town lies in the picture of the light
 var halos: MultiMeshInstance3D
+var more: Array = []                 # glows of what a player has put up (scripts/decor_rome.gd), as in Game.data.halos
 
 func setup(s: DirectionalLight3D, e: Environment) -> void:
 	sun = s; env = e
@@ -32,7 +33,7 @@ func setup(s: DirectionalLight3D, e: Environment) -> void:
 ## Work out the light again after attractions have changed: looks = { id: stage }
 ## Only the patches of the light map that really change are added up again: that is slow, pixel by pixel.
 func refresh(looks: Dictionary, mats: Dictionary, cafes := false, transit := {}, dark := {}) -> void:
-	var list: Array = Game.data.halos.duplicate(); var rects: Array[Rect2i] = []
+	var list: Array = Game.data.halos + more; var rects: Array[Rect2i] = []
 	if cafes:   # tables under fairy lights, once the cafe project is built
 		_swap("_cafes", Game.data.cafes.patch, "lamps_cafes", rects); list.append_array(Game.data.cafes.halos)
 	else: _swap("_cafes", [], "", rects)

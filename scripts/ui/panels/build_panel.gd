@@ -4,6 +4,11 @@ extends UiPanel
 const Sights := preload("res://scripts/ui/panels/sights_panel.gd")
 var sights: Sights           # the page with the sights, while it is open
 
+var badges := {}             # page -> the red number on its button
+
+func _show_badges() -> void:
+	for p in badges: count(badges[p], ui.build_badges.get(p, 0))
+
 func title() -> String: return Game.t("Build")
 
 func build() -> Control:
@@ -11,7 +16,18 @@ func build() -> Control:
 		ui.tab = v
 		ui.sound("tap")
 		ui.render())
-	var rows := column(8, [tabs])
+	var pages := ["sights", "projects", "transit", "policies", "decor"]
+	for i in pages.size():      # the number of the button in the bar, here for each page
+		var b := badge(20, 12)
+		tabs.get_child(0).get_child(i).add_child(b)
+		b.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		b.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		b.offset_right = 4
+		b.offset_top = -13      # above the word
+		b.offset_bottom = 7
+		badges[pages[i]] = b
+	_show_badges()
+	var rows := column(8, [Control.new(), tabs])      # a gap above, so that the numbers are not cut off
 	if ui.tab == "sights":
 		sights = Sights.new()
 		sights.ui = ui
@@ -38,7 +54,7 @@ func build() -> Control:
 			if t.kind == "parking": rows.add_child(_bus_card())
 		return rows
 	if ui.tab == "decor":
-		for q in Gems.DECOR: rows.add_child(_decor_card(q))
+		for q in Gems.list(): rows.add_child(_decor_card(q))
 		return rows
 	w.hearts = label("", 24, INK, HEAD)
 	w.places = paragraph("", 14, INK)
@@ -53,13 +69,10 @@ func _service_card() -> Control:
 	b.custom_minimum_size.x = 104
 	return item(q.icon, Game.t(q.name), column(4, [paragraph(Game.t(q.text)), service_facts()] if l == 0 else [service_facts()]), b)
 
-## What a project does to all income, and what that would be right now.
+## What a project does to all income, green as long as it is not built.
 func _income(p: Dictionary, done: bool) -> Control:
 	var times := percent(p.mult - 1.0)
-	if done: return facts([fact("cash", "All income", times)])
-	var now := fact("cash", "Per day", " ", " ", INK, "ps_" + p.id)
-	w["ps_box_" + p.id] = now
-	return facts([fact("cash", "All income", "", times), now])
+	return facts([fact("cash", "All income", times if done else "", "" if done else times)])
 
 ## What a policy changes: picture and name of everything in Policies.ALL.
 const EFFECTS := {
@@ -121,16 +134,11 @@ func _decor_card(q: Dictionary) -> Control:
 			ui.render())]), label(Game.t("Bought"), 16, Color("#35a05a"), HEAD))
 
 func refresh() -> void:
+	_show_badges()
 	if sights:
 		sights.refresh_prices()
 		sights.refresh()
 		return
-	for p in Game.data.city.projects:      # what they earn changes all the time
-		if not w.has("ps_" + p.id): continue
-		var now := Economy.per_day()
-		w["ps_box_" + p.id].visible = now > 0
-		w["ps_" + p.id].text = Texts.fmt(now)
-		w["ps_" + p.id + "_next"].text = Texts.fmt(now * p.mult)
 	if not w.has("hearts"): return
 	w.hearts.text = Texts.fmt(Happiness.hearts())
 	w.places.text = Game.t("%d of %d policies in force") % [Policies.active().size(), Policies.slots()]

@@ -175,6 +175,23 @@ static func choice(list: Array, on: String, pick: Callable, height := 36) -> Con
 		r.add_child(wide(b))
 	return panel(Color("#ecd5aa"), 14, 4, 4, [r])
 
+## The red number on a button: so much there is to do. Shown by count().
+static func badge(high := 24, letters := 15) -> PanelContainer:
+	var n := label("", letters, Color.WHITE, HEAD)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var b := panel(RED, high / 2, high / 4, 0, [n])
+	var s: StyleBoxFlat = b.get_theme_stylebox("panel")
+	s.border_color = Color.WHITE
+	s.set_border_width_all(2)
+	b.custom_minimum_size = Vector2(high, high)
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.visible = false
+	return b
+
+static func count(b: PanelContainer, n: int) -> void:
+	b.visible = n > 0
+	b.get_child(0).text = str(n)
+
 ## Text on one line that ends in "…" where there is no more room.
 static func line(l: Label) -> Label:
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

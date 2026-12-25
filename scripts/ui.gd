@@ -253,7 +253,7 @@ func _make_top() -> void:
 # ---- bottom bar ----
 const DOCK := [["projects", "crane", "Build"], ["staff", "staff", "Staff"], ["world", "globe", "World"], ["festa", "festa", "Festa"], ["goals", "goals", "Goals"]]
 const HIGH := 82.0          # of a button; less on a low window, see layout()
-const WATCH := ["watch", "watch", "Watch"]      # lights up all tourists: last on the rail of a computer, above the right end of the bar on a phone
+const WATCH := ["watch", "watch", "Watch"]      # lights up all tourists: last on the rail of a computer, under the right end of the top bar on a phone
 var dock := {}
 
 func _dock_text(id: String, fallback: String) -> String:
@@ -289,17 +289,7 @@ func _make_dock() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(78, HIGH)
 		b.add_child(c)
-		var n := UiKit.label("", 15, Color.WHITE, UiKit.HEAD)
-		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var badge := PanelContainer.new()
-		var bs := UiKit.style(UiKit.RED, 12, 6, 0)
-		bs.border_color = Color.WHITE
-		bs.set_border_width_all(2)
-		badge.add_theme_stylebox_override("panel", bs)
-		badge.custom_minimum_size = Vector2(24, 24)
-		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		badge.add_child(n)
-		badge.visible = false
+		var badge := UiKit.badge()
 		b.add_child(badge)
 		b.pressed.connect(func():
 			sound("tap")
@@ -314,7 +304,7 @@ func _make_dock() -> void:
 			if mode == q[0]: close()
 			else: show_panel(q[0]))
 		bar.add_child(b)
-		dock[q[0]] = {"button": b, "tag": tag, "label": tag_l, "badge": badge, "n": n, "pic": pic, "name": q[2]}
+		dock[q[0]] = {"button": b, "tag": tag, "label": tag_l, "badge": badge, "pic": pic, "name": q[2]}
 	bar.draw.connect(func():   # on a computer the rail has a dark background, like the top bar
 		if bar.vertical: bar.draw_style_box(UiKit.style(Color(UiKit.NIGHT, 0.9), 22), Rect2(-6, -9, bar.size.x + 12, bar.size.y + 18)))
 	w.dock = bar
@@ -502,7 +492,8 @@ func _squeeze(n: String) -> void:
 	while size > 6 and l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > l.custom_minimum_size.x: size -= 1
 	if l.get_theme_font_size("font_size") != size: l.add_theme_font_size_override("font_size", size)
 
-## Every panel stands in the middle, between the bars. With those about the whole game the camera stays where it is; those about a place
+## On a wide screen every panel stands at the right, so that the city stays in sight beside it; on a phone held upright a little below
+## the middle, nearer to the thumb. With those about the whole game the camera stays where it is; those about a place
 ## in the city shift the picture, so that the place is seen beside the panel, or above it on a phone held upright.
 var of_place := false      # Build was opened by a tap on the station or the like
 func _about_place() -> bool: return of_place or mode in ["land", "hotel", "service"]
@@ -558,7 +549,11 @@ func layout() -> void:
 	else:
 		bar.position = Vector2((s.x - bar.size.x) / 2, s.y - low - bar.size.y)
 		w.watch.reset_size()
-		w.watch.position = Vector2(bar.position.x + bar.size.x - w.watch.size.x, bar.position.y - w.watch.size.y - 10)
+		w.watch.position = Vector2(w.top.position.x + bar_w - w.watch.size.x, under)
+		# the city service makes room for it, and goes under what stands on the left if it has to
+		w.alarm.position.x = minf(w.alarm.position.x, w.watch.position.x - w.alarm.size.x - 6)
+		for n in ["party", "fps"]:
+			if w[n].visible and w.alarm.get_rect().intersects(w[n].get_rect()): w.alarm.position.y = w[n].position.y + w[n].size.y + 6
 	for m in dock: dock[m].badge.position = Vector2(minf(dock[m].button.custom_minimum_size.x / 2 + 14, dock[m].button.custom_minimum_size.x - 23), -4)
 	board_new = 2
 	if not sheet: return
@@ -576,6 +571,8 @@ func layout() -> void:
 	sheet.reset_size()
 	sheet.size.x = wdt
 	sheet.position = a.position + (a.size - sheet.size) / 2
+	if s.x > s.y: sheet.position.x = a.end.x - (20 if desk else 10) - wdt
+	else: sheet.position.y = lerpf(from, to - sheet.size.y, 0.75)
 	sheet.position.y = maxf(minf(sheet.position.y, to - sheet.size.y), from)
 	w.scroll.scroll_vertical = roundi(sheet_pos)
 	# centre the attraction in what the panel leaves free
@@ -939,6 +936,7 @@ func refresh(all := true) -> void:
 	_write("rate", "+" + Texts.fmt(Economy.per_day()) + Game.t("/day"))
 	_write("hearts", Texts.fmt(Happiness.hearts()))
 	_write("gems", str(Game.gems))
+	var row := [w.fps.visible, w.party.visible]      # what stands under the top bar: the rest of that row moves when it changes
 	w.fps.visible = show_fps and not title
 	var h := Game.hour()
 	_write("time", "%d:%d0" % [int(h), int(fmod(h, 1) * 6)])
@@ -964,6 +962,7 @@ func refresh(all := true) -> void:
 	_refresh_hotel()
 	w.party.visible = Game.w.festa > 0 and not main.globe.on
 	w.party_t.text = "2x " + Texts.fmt_time(Game.w.festa)
+	if row != [w.fps.visible, w.party.visible]: layout.call_deferred()
 	for m in dock:
 		var on: bool = main.watch.on and not main.globe.on if m == "watch" else main.globe.on if m == "world" else mode == m and not main.globe.on
 		if dock[m].get("on") == on: continue
@@ -979,15 +978,25 @@ func refresh(all := true) -> void:
 	current.refresh_prices()
 	current.refresh()
 
+## How much there is to do on each page of Build. The button in the bar shows the sum.
+var build_badges := {}
+func _count_build() -> void:
+	var hubs_ready := Economy.transit_list().filter(func(t): return Economy.can_improve_transit(t.id))
+	var falls := hubs_ready.filter(func(t): return t.kind == "falls").size()      # stands among the projects
+	build_badges = {
+		"sights": Game.sites.filter(func(id): return not Economy.lv(id) and Game.coins >= Game.site(id).unlock).size(),
+		"projects": Game.data.city.projects.filter(func(p): return p.id != "bus" and not Economy.has_project(p.id) and Game.coins >= p.cost).size() + int(Hotel.can_improve()) + falls,
+		"transit": hubs_ready.size() - falls + int(Economy.can_improve_bus()),
+		"policies": int(Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Happiness.hearts() >= Policies.cost(id)))}
+
 func _refresh_badges() -> void:
+	_count_build()
 	var badges := {
 		"staff": int(Gems.can_promote()) + int(Marketing.can_promote()) + int(Marketing.here() and Marketing.poster() == "") + int(Concierge.can_promote()) + Concierge.wishes.filter(Concierge.can_grant).size() + int(Archaeology.can_promote()) + int(Archaeology.ready() or Archaeology.idle()),
-		"projects": Game.sites.filter(func(id): return not Economy.lv(id) and Game.coins >= Game.site(id).unlock).size() + Game.data.city.projects.filter(func(p): return p.id != "bus" and not Economy.has_project(p.id) and Game.coins >= p.cost).size() + (1 if Economy.can_improve_bus() else 0) + (1 if Hotel.can_improve() else 0) + Economy.transit_list().filter(func(t): return Economy.can_improve_transit(t.id)).size() + (1 if Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Happiness.hearts() >= Policies.cost(id)) else 0),
+		"projects": build_badges.values().reduce(func(a, b): return a + b, 0),
 		"world": Game.cities.keys().filter(func(c): return not Game.w.cities.has(c) and Economy.is_open_city(c)).size(),
 		"goals": Goals.open().filter(func(o): return o.done).size()}
-	for m in badges:
-		dock[m].badge.visible = badges[m] > 0
-		dock[m].n.text = str(badges[m])
+	for m in badges: UiKit.count(dock[m].badge, badges[m])
 
 # ---- scrolling in every panel: follows the finger, glides on and comes to rest ----
 var sheet_of := ""         # which panel the position belongs to
@@ -1071,7 +1080,7 @@ func _sheet_glide(dt: float) -> void:
 	w.scroll.scroll_vertical = roundi(sheet_pos)
 
 ## While the settings are open the top bar fades out, and comes back afterwards. The bottom bar always stays, over the globe as well;
-## only the title screen and the flight to another city do without it. The eye above its right end makes way for the panels.
+## only the title screen and the flight to another city do without it. The eye under the top bar makes way for the panels.
 var bars := 1.0
 var low_bar := 1.0
 var eye := 1.0
