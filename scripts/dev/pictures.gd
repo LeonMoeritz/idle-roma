@@ -235,6 +235,7 @@ func frame() -> void:
 		if shot.has("dev"): main.ui.dev = shot.dev
 		if shot.has("figure"): main.ui.show_figures(shot.figure)      # figure=overview: that page of the statistics
 		if shot.has("panel"): main.ui.show_panel(shot.panel)
+		if shot.has("watch"): main.ui.toggle_watch()      # watch=1: the lights on all tourists (scripts/watch.gd)
 		if shot.has("world"):
 			main.ui.world.open()
 			if shot.has("pick"): main.ui.world.pick(shot.pick)

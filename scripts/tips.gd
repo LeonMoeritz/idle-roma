@@ -20,6 +20,7 @@ const ALL := {
 	"mood": {"icon": "smile", "at": "figures/interest", "opens": true},
 	"rule": {"at": "figures/interest"},
 	"night": {"icon": "moon"},
+	"watch": {"icon": "watch"},
 	"festa": {"icon": "festa", "at": "festa", "opens": true},
 	"policies": {"icon": "heart", "at": "projects/policies", "opens": true},
 	"world": {"icon": "globe"},
@@ -78,6 +79,7 @@ static func words(id: String) -> Array:
 		"mood": return [Game.t("What guests think of you"), Game.t("Long waits and full sights spoil their day. Happy guests spend more, and some leave a heart when they go home.")]
 		"rule": return [Game.t(CityRule.TEXTS[Game.city][1]), Game.t("Every city has its own ways. %s") % Game.t(CityRule.TEXTS[Game.city][2])]
 		"night": return [Game.t("Closed for the night"), Game.t("Some sights have opening hours. A moon on the sign means that a sight is closed and earns nothing until it opens again.")]
+		"watch": return [Game.t("Where is everybody?"), Game.t("The button with the eye gives every tourist in the streets a golden outline, even behind houses.")]
 		"festa": return [Game.t("Time for a Festa"), Game.t("For %d gems all income doubles for %d minutes. It pays best while the town is full.") % [Game.data.festa.gems, Game.data.festa.seconds / 60]]
 		"policies": return [Game.t("Hearts buy policies"), Game.t("Every policy has a good side and a price in red. You can switch them on and off at any time.")]
 		"world": return [Game.t("The world is waiting"), Game.t("Your stars have opened a new city. Each city has money of its own and begins with none. Gems and staff count everywhere.")]
@@ -106,6 +108,7 @@ func _known(id: String) -> bool:
 		"transport": return Economy.bus_level() > 0 or Economy.transit_list().any(func(t): return Economy.transit_stars(t.id) > 0)
 		"projects": return Game.data.city.projects.any(func(p): return p.id != "bus" and Economy.has_project(p.id))
 		"many": return ui.buy != "1"
+		"watch": return main.watch.on
 		"festa": return Game.w.festa > 0
 		"policies": return not Game.s.policies.is_empty()
 		"world": return Game.w.cities.size() > 1
@@ -137,6 +140,7 @@ func _due(id: String) -> bool:
 		"mood": return int(T.stats().left) >= 15
 		"rule": return int(T.stats().total_visits) >= 60 and seen("mood")
 		"night": return _sight(func(k): return Economy.lv(k) and not Game.is_open(k))
+		"watch": return T.in_city() >= 40
 		"festa": return Game.gems >= int(Game.data.festa.gems) and not Game.s.quests.is_empty() and T.in_city() >= T.city_cap() * 0.7
 		"policies": return Happiness.hearts() >= Policies.COSTS[0]
 		"world": return Game.cities.keys().any(func(c): return not Game.w.cities.has(c) and Economy.is_open_city(c))
@@ -252,6 +256,9 @@ func _show_me() -> void:
 		"world":
 			ui.sound("tap")
 			ui.world.open()
+		"watch":
+			ui.sound("tap")
+			if not main.watch.on: ui.toggle_watch()
 		"vip": if main.people.vip: _look_at(main.people.vip)
 		"guest": if _guest(): _look_at(_guest())
 		_:

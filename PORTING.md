@@ -123,6 +123,9 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - Goals: `data.city.goals` first, then `MORE_GOALS` in goals.gd, which are the same in every city and are saved under `EXTRA + i`.
 - The settings have the pages Game, Graphics, Help and Developer (City, Progress, Performance). The developer page is there in Godot and on the web page, not in the app of a store (`_dev()` in ui/panels/settings_panel.gd).
 
+- The button with the eye (`watch` in `dock`, ui.gd) lights up all tourists: scripts/watch.gd lays a dark sheet over the city (dusk.gdshader), draws each of them on top as a golden shape a little fatter than they are (watch.gdshader, seen through houses) and into that the tourist (shine.gdshader). Whoever is inside a building or a bus is not shown. Picture: `watch=1`.
+- The top bar never changes its width: it depends on the window and the language alone. Whatever stands in its fields goes through `_write()` in ui.gd, which writes smaller what is longer than `LONGEST` allows. A new field needs a line in `LONGEST` and in `_fit_facts` or `_fit_purse`.
+
 ## Speed on the web (OpenGL mode)
 - What moves says "from here to there in so many milliseconds" about ten times a second (scripts/glide.gd); the shader or `Glide.pose()` fills in the frames between. Anything new that rides or walks should do the same.
 - While the camera stands still, houses and streets are one picture with depth (scripts/plate.gd). Whatever stands still in a city needs `Plate.still(node)`, and `sunlight.stale = true` when it changes. Swaying or rippling triangles (UV.x not 0) are cut out for it by tools/live_parts.gd; the deployment runs that, and without it the game does it by itself, only slower.

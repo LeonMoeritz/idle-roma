@@ -46,6 +46,7 @@ var layers := {}            # city project -> the tiles of the town it adds (too
 var blend := Blend.new()
 var plate := Plate.new()
 var people := People.new()
+var watch := Watch.new()              # the lights on all tourists
 var traffic := Traffic.new()
 var signals := Signals.new()
 var buses := Buses.new()
@@ -127,7 +128,7 @@ func _ready() -> void:
 	pictures.simulation.main = self
 	await _build_town()
 	rising.fx = fx
-	for n in [firmament, afar, night, light_show, metro, people, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, beams, plate, blend]: add_child(n)
+	for n in [firmament, afar, night, light_show, metro, people, watch, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, beams, plate, blend]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	wildlife.setup()
@@ -164,6 +165,7 @@ func _ready() -> void:
 		Game.stress.people = int(shot.crowd)
 		Game.enter(Game.city)
 	people.setup()
+	watch.setup(people.clothes, people.mm.instance_count)
 	weather.setup()
 	weather.lightning.thunder.connect(func(): ui.sound("thunder"))
 	if people.life:
@@ -801,6 +803,7 @@ func _process(real: float) -> void:
 	people.facing = camera.eye.global_basis
 	people.solid = 0.0 if globe.on else 1 - smoothstep(ui.FADE_SMALL.x, ui.FADE_SMALL.y, camera.now.dist)
 	people.update(clock, dt)
+	watch.update(dt, people, not globe.on)
 	signals.update(dt)
 	buses.update(dt)
 	traffic.update(clock, dt, night.night)
