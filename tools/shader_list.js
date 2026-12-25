@@ -33,7 +33,7 @@ function record(card) {     // runs in the page, before anything else
 
 let broken = false;
 async function look(browser, url, card, fine) {
-	const page = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: fine ? 1 : 3.5, reducedMotion: 'reduce' });       // no film
+	const page = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: fine ? 1 : 3.5 });
 	page.on('pageerror', (e) => console.log(String(e).slice(0, 300)));
 	page.on('console', (m) => { if (/SCRIPT ERROR|is disabled|Unknown class/.test(m.text())) { broken = true; console.log(m.text().slice(0, 300)); } });
 	await page.addInitScript(record, card);

@@ -3,27 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#1d2a26">
+<meta name="theme-color" content="#a3bac4">
 <title>$GODOT_PROJECT_NAME</title>
-<!-- The page around the web version: shows a short film of the cities (tools/title_film.py) from the download until the game stands.
-     The game says how far it is, see touristTycoonLoading and scripts/loading.gd, which looks the same where there is no page.
-     title.ttf, title_wide.* and title_tall.* are put beside this page by tools/stamp.py; without them it still works. -->
+<!-- The page around the web version: shows the download. scripts/loading.gd takes over with the same look (colours, places, the bar at 70 %).
+     title.ttf and title.webp are put beside this page by tools/stamp.py; without them it still works. -->
 <style>
 @font-face { font-family: Title; src: url(title.ttf); font-display: swap; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2a26; touch-action: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #d6deda; touch-action: none; }
 #canvas { display: block; }
 #canvas:focus { outline: none; }
-#load { --letters: clamp(38px, min(8vw, 13vh), 96px); --top: 4vh;
-	position: fixed; inset: 0; overflow: hidden; background: #1d2a26; color: #f7f2e6; font: 800 15px/1.4 Nunito, system-ui, sans-serif; text-align: center; transition: opacity .5s; user-select: none; -webkit-user-select: none; }
-@media (max-aspect-ratio: 1/1) { #load { --letters: clamp(44px, 18vw, 100px); --top: 7vh; } }
+#load { --letters: clamp(38px, min(8vw, 13vh), 96px); --top: 3vh; --wide: max(100vw, 127.2vh); --high: calc(var(--wide) * .4875);
+	--art: max(100vh - var(--high), var(--top) + var(--letters) * 1.15 + 34px - var(--high) * .07);
+	position: fixed; inset: 0; overflow: hidden; background: linear-gradient(#a3bac4, #d6deda 40%, #e9e6da); color: #f7f2e6; font: 800 15px/1.4 Nunito, system-ui, sans-serif; text-align: center; transition: opacity .25s; user-select: none; -webkit-user-select: none; }
+@media (max-aspect-ratio: 1/1) { #load { --letters: clamp(44px, 18vw, 100px); --top: 7vh; --art: calc(100vh - var(--high)); } }
+@media (min-aspect-ratio: 1/1) and (max-height: 499px) { #load { --art: max(100vh - var(--high), var(--top) - var(--high) * .07); } #load h1 { gap: .9em; } #tag { display: none; } }
 #load.gone { opacity: 0; pointer-events: none; }
-#film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-#dark { position: absolute; inset: 0; background: linear-gradient(rgba(29,42,38,.72), rgba(29,42,38,.56) 24%, rgba(29,42,38,0) 46%, rgba(29,42,38,0) 60%, rgba(29,42,38,.62) 82%, rgba(29,42,38,.75)); }
+#art { position: absolute; left: calc(50% - var(--wide) / 2); top: var(--art); width: var(--wide); height: var(--high); }
+#dark { position: absolute; inset: 66% 0 0; background: linear-gradient(rgba(29,42,38,0), rgba(29,42,38,.72)); }
 #mid { position: absolute; left: 24px; right: 24px; top: var(--top); }
-h1 { display: flex; justify-content: center; gap: .25em; margin: 0; font: 400 var(--letters)/1.14 Title, system-ui, sans-serif; }
+h1 { color: #2f4147; display: flex; justify-content: center; gap: .25em; margin: 0; font: 400 var(--letters)/1.14 Title, system-ui, sans-serif; }
 @media (max-aspect-ratio: 1/1) { h1 { flex-direction: column; gap: 0; } h1 span + span { margin-top: -.24em; } }
-#tag, #say { text-shadow: 0 1px 5px rgba(29,42,38,.6); }
-#tag { margin: 4px 0 0; font-size: min(17px, 4.3vw); }
+#tag { margin: 4px 0 0; font-size: min(17px, 4.3vw); color: rgba(47,65,71,.85); }
 #foot { position: absolute; left: 50%; bottom: 7%; width: min(100vw - 48px, 380px); height: 74px; transform: translateX(-50%); }
 #bar { height: 6px; border-radius: 3px; background: rgba(247,242,230,.3); }
 #fill { --done: 0; height: 6px; min-width: 6px; width: calc(100% * var(--done)); border-radius: 3px; background: #f7f2e6; transition: width .2s; }
@@ -35,7 +35,7 @@ $GODOT_HEAD_INCLUDE
 <body>
 <canvas id="canvas" tabindex="0"></canvas>
 <div id="load">
-	<video id="film" muted loop playsinline disablepictureinpicture tabindex="-1" aria-hidden="true"></video><div id="dark"></div>
+	<img id="art" src="title.webp" alt="" onerror="this.remove()"><div id="dark"></div>
 	<div id="mid"><h1 aria-label="Tourist Tycoon"><span>Tourist</span><span>Tycoon</span></h1><p id="tag"></p></div>
 	<div id="foot"><div id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div><div id="say" aria-live="polite"></div></div>
 </div>
@@ -53,37 +53,14 @@ $GODOT_HEAD_INCLUDE
 	at('tag').textContent = words.tag;
 	say.textContent = words.load;
 
-	// Held upright a phone gets a film of its own. Whoever wants less movement, or saves data, sees its first picture.
-	const film = at('film'), kind = 'title_' + (innerHeight > innerWidth ? 'tall' : 'wide');
-	film.muted = true;   // the attribute alone is not enough for every browser
-	film.poster = kind + '.webp';
-	const roll = () => {      // called once the downloads of the game are on their way: they come first
-		if (film.src) return;
-		if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !(navigator.connection && navigator.connection.saveData)) {
-			film.src = kind + '.mp4';
-		}
-		play();
-	};
-	const play = () => { if (film.src) film.play().catch(() => {}); };   // not allowed: the first picture stays
-
-	let over = false, called = false, limit;
-	function fade(done) {
-		over = done;
-		load.classList.toggle('gone', done);
-		clearTimeout(limit);
-		if (done) limit = setTimeout(() => { load.style.visibility = 'hidden'; film.pause(); }, 600);
-		else { load.style.visibility = ''; play(); }
+	let over = false;
+	function gone() {
+		if (over) return;
+		over = true;
+		load.classList.add('gone');
+		setTimeout(() => load.remove(), 400);
 	}
-	function fill_to(part) {
-		fill.style.setProperty('--done', part);
-		bar.setAttribute('aria-valuenow', Math.round(part * 100));
-	}
-	window.touristTycoonLoading = {   // for scripts/loading.gd
-		show() { called = true; roll(); if (over) { fill_to(0); fade(false); } },   // also when starting over
-		step(part) { called = true; fill_to(part); },
-		say(text) { say.textContent = text; },
-		done() { fade(true); },
-	};
+	window.touristTycoonReady = gone;   // the game calls this as soon as its own loading screen has been drawn
 
 	function fail(text, error) {
 		if (over) return;
@@ -167,14 +144,13 @@ $GODOT_HEAD_INCLUDE
 		let now = 0, all = 0;
 		for (const [p, size] of Object.values(parts)) { now += p * size; all += size; }
 		part = now / all;
-		if (called) return;
-		fill_to(part * DOWNLOAD / 100);
+		fill.style.setProperty('--done', part * DOWNLOAD / 100);
+		bar.setAttribute('aria-valuenow', Math.round(part * DOWNLOAD));
 		say.textContent = part < 0.999 ? words.load + ' ' + Math.floor(part * 100) + ' %' : words.start;
 	}
 	const engine = new Engine(Object.assign({}, config, {
 		args: ['--main-pack', main].concat(config.args || []),
 		onProgress(now, all) {
-			if (now > 0) roll();
 			if (all > 0) progress('engine', now / all);
 		},
 	}));
@@ -191,7 +167,7 @@ $GODOT_HEAD_INCLUDE
 		engine.init(config.executable),
 		packs.game ? fetched('game', main) : engine.preloadFile(main, main),      // not stamped: Godot's own export
 		has(city) && fetched(city, '/cities/' + city + '.pck'),
-	])).then(() => engine.start()).then(() => setTimeout(() => { if (!called) fade(true); }, 15000), (error) => fail(words.fail, error));
+	])).then(() => engine.start()).then(() => setTimeout(gone, 15000), (error) => fail(words.fail, error));
 }());
 </script>
 </body>
