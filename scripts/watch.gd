@@ -11,10 +11,12 @@ var solid := 0.0
 var bodies := MultiMesh.new()
 var shapes: Glide            # the same messages as in people.gd, of the tourists alone
 var paints: Array[ShaderMaterial] = []
+var _last_solid := -1.0
 
 ## clothes = the material of all people
 func setup(clothes: ShaderMaterial, most: int) -> void:
 	visible = false
+	_last_solid = -1.0
 	var dusk := MeshInstance3D.new()
 	dusk.mesh = QuadMesh.new()
 	dusk.mesh.size = Vector2(2, 2)
@@ -47,11 +49,20 @@ func update(dt: float, people: People, there: bool) -> void:
 	var was := visible
 	visible = solid > 0 and there
 	if not visible:
-		if was: shapes.clear()
+		if was:
+			shapes.clear()
+			_last_solid = -1.0
 		return
-	for m in paints: m.set_shader_parameter("solid", solid * DARK if m == paints[0] else solid)
-	for p in shapes.who.duplicate():
+	if solid != _last_solid:
+		_last_solid = solid
+		paints[0].set_shader_parameter("solid", solid * DARK)
+		paints[1].set_shader_parameter("solid", solid)
+		paints[2].set_shader_parameter("solid", solid)
+	var i := shapes.who.size() - 1
+	while i >= 0:
+		var p: People.Person = shapes.who[i]
 		if not p.trip or not people.shapes.place.has(p): shapes.take(p)
+		i -= 1
 	for t in Game.tourism.all:
 		var p: People.Person = t.body
 		if not p or not people.shapes.place.has(p): continue

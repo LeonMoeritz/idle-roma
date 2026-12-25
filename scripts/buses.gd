@@ -32,6 +32,8 @@ var rode := 0
 var came := 0
 var fullest := 0            # the most seats ever taken in one bus
 var aboard := {}            # Person -> the bus they are in or getting into
+var _bus_riders: Dictionary[Traffic.Car, Array] = {}
+var _stale: Array[People.Person] = []
 
 func setup(p: People, traffic: Traffic) -> void:
 	people = p
@@ -73,16 +75,32 @@ const HOLD := 15.0           # no bus waits longer than this
 ## From the pavement up into the bus, through the door at z.
 func _steps(at: Transform3D, z: float) -> PackedVector4Array:
 	var out := PackedVector4Array()
-	for q in [Vector3(-1.1, 0.12, z), Vector3(-0.71, 0.14, z), Vector3(-0.5, 0.32, z), Vector3(-0.07, 0.32, z)]:
-		var p := at * Vector3(q.x, 0, q.z)
-		out.append(Vector4(p.x, q.y, p.z, 0))
+	out.resize(4)
+	var p0 := at * Vector3(-1.1, 0.0, z)
+	var p1 := at * Vector3(-0.71, 0.0, z)
+	var p2 := at * Vector3(-0.5, 0.0, z)
+	var p3 := at * Vector3(-0.07, 0.0, z)
+	out[0] = Vector4(p0.x, 0.12, p0.z, 0.0)
+	out[1] = Vector4(p1.x, 0.14, p1.z, 0.0)
+	out[2] = Vector4(p2.x, 0.32, p2.z, 0.0)
+	out[3] = Vector4(p3.x, 0.32, p3.z, 0.0)
 	return out
+
+func _remove_rider(bus: Traffic.Car, p: People.Person) -> void:
+	aboard.erase(p)
+	var riders: Array = _bus_riders.get(bus, [])
+	if not riders.is_empty(): riders.erase(p)
 
 ## How many seats of this bus are taken.
 func taken(bus: Traffic.Car) -> int:
-	for p: People.Person in aboard.keys():
-		if p.state not in ["board", "ride"]: aboard.erase(p)      # they gave up and walk
-	return aboard.values().count(bus)
+	if not _bus_riders.has(bus): return 0
+	var riders: Array = _bus_riders[bus]
+	for i in range(riders.size() - 1, -1, -1):
+		var p: People.Person = riders[i]
+		if p.state != "board" and p.state != "ride":      # they gave up and walk
+			aboard.erase(p)
+			riders.remove_at(i)
+	return riders.size()
 
 ## A bus has pulled up, standing at `at`: people get off, then others get on, as many as there are seats. The others wait for the
 ## next one. Returns how long it stays at least.
@@ -91,29 +109,55 @@ func pull_up(s: Stop, at: Transform3D, bus: Traffic.Car) -> float:
 	var off := 0
 	var down := _steps(at, OUT)
 	down.reverse()
-	for p in s.riders.duplicate():
-		if p.t > 0: continue
+	_stale.clear()
+	for p in s.riders:
+		if p.t <= 0: _stale.append(p)
+	for p in _stale:
 		s.riders.erase(p)
-		aboard.erase(p)
+		_remove_rider(bus, p)
 		people.from_bus(p, down, off * EACH)
 		s.doors.append(p)
 		off += 1
 		came += 1
 	var n := 0
-	var line := s.waiting.filter(func(p): return p.state == "wait")
+	var line: Array[People.Person] = []
+	for p in s.waiting:
+		if p.state == "wait": line.append(p)
 	var door := _steps(at, IN)
-	var first := Vector2(door[0].x, door[0].z)
-	line.sort_custom(func(a, b): return Vector2(a.pos.x, a.pos.z).distance_to(first) < Vector2(b.pos.x, b.pos.z).distance_to(first))
-	for p in line.slice(0, maxi(0, Economy.bus_seats() - taken(bus))):
+	var fx := door[0].x
+	var fz := door[0].z
+	for i in range(1, line.size()):
+		var cur := line[i]
+		var cdx := cur.pos.x - fx
+		var cdz := cur.pos.z - fz
+		var cd := cdx * cdx + cdz * cdz
+		var j := i - 1
+		while j >= 0:
+			var prev := line[j]
+			var pdx := prev.pos.x - fx
+			var pdz := prev.pos.z - fz
+			if pdx * pdx + pdz * pdz <= cd: break
+			line[j + 1] = prev
+			j -= 1
+		line[j + 1] = cur
+	var room := maxi(0, Economy.bus_seats() - taken(bus))
+	var board_n := mini(room, line.size())
+	var riders: Array = _bus_riders.get(bus, [])
+	if riders.is_empty() and not _bus_riders.has(bus):
+		riders = []
+		_bus_riders[bus] = riders
+	for idx in board_n:
+		var p := line[idx]
 		p.state = "board"
 		aboard[p] = bus
+		riders.append(p)
 		people.go(p, door)
 		p.t = 0.3 + (off + n) * EACH
 		s.waiting.erase(p)
 		s.doors.append(p)
 		n += 1
 		rode += 1
-	fullest = maxi(fullest, taken(bus))
+	fullest = maxi(fullest, riders.size())
 	var early := clamp((every - (clock - s.last)) * 0.4, 0, 6) as float   # wait a little when the bus in front is close
 	s.last = clock
 	return 2.6 + early
@@ -121,32 +165,42 @@ func pull_up(s: Stop, at: Transform3D, bus: Traffic.Car) -> float:
 ## Is everybody through the doors?
 func ready(s: Stop) -> bool:
 	if clock - s.last > HOLD: return true
-	return not s.doors.any(func(p): return p.state == "board" or (p.state != "gone" and p.leg < p.porch))
+	for p in s.doors:
+		if p.state == "board" or (p.state != "gone" and p.leg < p.porch): return false
+	return true
+
+func _spot_taken(waiting: Array[People.Person], at: Vector2, min_sq: float) -> bool:
+	for q in waiting:
+		var last := q.path[-1]
+		var dx := last.x - at.x
+		var dz := last.z - at.y
+		if dx * dx + dz * dz < min_sq: return true
+	return false
 
 ## Somebody would like to take the bus: returns the spot to stand on, or INF when the stop is full.
 func join(s: Stop, p: People.Person) -> Vector4:
 	if s.waiting.size() >= (ROOM if s.hub == "" else HUB_ROOM): return Vector4.INF
 	if people.crowd:
 		var in_ := (s.stand - s.door).normalized() * INSIDE
-		for o in SEATS:
+		for o: float in SEATS:
 			var at: Vector2 = s.stand + s.along * o + in_
-			if s.waiting.any(func(q): return Vector2(q.path[-1].x, q.path[-1].z).distance_to(at) < 0.4): continue
+			if _spot_taken(s.waiting, at, 0.16): continue
 			s.waiting.append(p)
 			p.stop = s
 			return Vector4(at.x, 0.12, at.y, 0)
 		if s.hub == "": return Vector4.INF
 		for q: Vector2 in BESIDE:                    # beside the shelter and behind it, wherever there is pavement
 			var at: Vector2 = s.stand + s.along * q.x + in_ * q.y
-			if not people.stands(at.x, at.y) or not people.crowd._free(at) or s.waiting.any(func(o): return Vector2(o.path[-1].x, o.path[-1].z).distance_to(at) < 0.45): continue
+			if not people.stands(at.x, at.y) or not people.crowd._free(at) or _spot_taken(s.waiting, at, 0.2025): continue
 			s.waiting.append(p)
 			p.stop = s
 			return Vector4(at.x, 0.12, at.y, 0)
 		return Vector4.INF
-	for o in SIDE:
+	for o: float in SIDE:
 		var at: Vector2 = s.stand + s.along * o
 		var c := people.cell(at.x, at.y)
 		if c < 0 or people.ok[c] == 0 or people.ok[c] == 3 or not people.clear(s.stand, at): continue
-		if s.waiting.any(func(q): return Vector2(q.path[-1].x, q.path[-1].z).distance_to(at) < 0.4): continue
+		if _spot_taken(s.waiting, at, 0.16): continue
 		s.waiting.append(p)
 		p.stop = s
 		return Vector4(at.x, 0.12, at.y, 0)
@@ -156,6 +210,8 @@ func update(dt: float) -> void: clock += dt
 
 func reset() -> void:
 	aboard.clear()
+	_bus_riders.clear()
+	_stale.clear()
 	for s in stops:
 		s.waiting.clear()
 		s.riders.clear()

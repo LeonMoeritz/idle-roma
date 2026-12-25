@@ -165,6 +165,7 @@ func _ready() -> void:
 	if shot.has("crowd") and Game.stress.people != int(shot.crowd):   # crowd=2000: so many tourists, as on the developer page
 		Game.stress.people = int(shot.crowd)
 		Game.enter(Game.city)
+		_built_up_cache.clear()
 	people.setup()
 	watch.setup(people.clothes, people.mm.instance_count)
 	weather.setup()
@@ -480,7 +481,20 @@ func stage(id: String) -> int: return preview if preview else Hotel.level() if i
 
 ## The hotel is drawn like a sight, though it is none: what counts for both goes through these.
 func _hotel() -> Array: return [Hotel.id()] if Hotel.exists() else []
-func _built_up() -> Array: return Game.sites + _hotel()
+var _built_up_cache: Array[String] = []
+var _built_up_city := ""
+var _built_up_count := -1
+var _plate_power := Vector3(INF, INF, INF)
+var _plate_glow: Array[float] = []
+func _built_up() -> Array[String]:
+	var count: int = Game.sites.size()
+	if _built_up_cache.is_empty() or _built_up_city != Game.city or _built_up_count != count:
+		_built_up_cache.clear()
+		for id: String in Game.sites: _built_up_cache.append(id)
+		if Hotel.exists(): _built_up_cache.append(Hotel.id())
+		_built_up_city = Game.city
+		_built_up_count = count
+	return _built_up_cache
 
 func refresh(id: String) -> bool:
 	var v: Site = sites[id]
@@ -874,8 +888,10 @@ func _process(real: float) -> void:
 	light_show.update(dt, not globe.on)
 	metro.update(dt, not globe.on)
 	blend.update()
-	plate.paint.set_shader_parameter("power", night.power)
-	plate.update(dt, flying or growing or transit.growing or camera.high > 0, mood.season + [Weather.damp] + night.now)
+	if night.power != _plate_power:
+		_plate_power = night.power
+		plate.paint.set_shader_parameter("power", _plate_power)
+	plate.update(dt, flying or growing or transit.growing or camera.high > 0, _fill_plate_glow())
 	quality.rests = plate.shown
 	ui.update(dt)
 	camera.moved = false
@@ -884,6 +900,22 @@ func _process(real: float) -> void:
 		save_in = 5
 		Game.save()
 	if not shot.is_empty(): pictures.frame()
+
+func _fill_plate_glow() -> Array[float]:
+	var s_arr: Array = mood.season
+	var n_arr: Array = night.now
+	var total: int = s_arr.size() + 1 + n_arr.size()
+	if _plate_glow.size() != total: _plate_glow.resize(total)
+	var idx := 0
+	for i in s_arr.size():
+		_plate_glow[idx] = float(s_arr[i])
+		idx += 1
+	_plate_glow[idx] = Weather.damp
+	idx += 1
+	for i in n_arr.size():
+		_plate_glow[idx] = float(n_arr[i])
+		idx += 1
+	return _plate_glow
 
 ## A sight with all five stars shimmers with gold.
 var gleam_in := 0.0
