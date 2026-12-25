@@ -96,7 +96,7 @@ var turned := false          # ... and whether the last one is new: the town mir
 var season := []             # how much there is of each, for plate.gd
 ## How the trees of a city go through the year: how many turn in autumn, how many bloom in spring, how withered they are in winter, 1 = the pink ones are cherry trees.
 ## Palms, pines, cypresses and olives stay green. Only Bad Gastein has snow.
-const LEAVES := {"rome": [0.45, 0.2, 0.5, 0], "paris": [0.9, 0.35, 0.7, 0], "cairo": [0.0, 0.0, 0.0, 0], "kyoto": [0.9, 0.0, 0.7, 1], "hongkong": [0.15, 0.05, 0.35, 0]}
+const LEAVES := {"rome": [0.45, 0.2, 0.5, 0], "paris": [0.9, 0.35, 0.7, 0], "cairo": [0.0, 0.0, 0.0, 0], "kyoto": [0.9, 0.0, 0.7, 1], "berlin": [0.95, 0.15, 0.85, 0], "hongkong": [0.15, 0.05, 0.35, 0]}
 const ELSEWHERE := [0.9, 0.3, 0.7, 0]
 ## What the shader paints: snow on everything, autumn leaves, blossoms. Each season comes slowly and goes slowly.
 func _paint(on: bool) -> void:

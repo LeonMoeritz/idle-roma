@@ -1,7 +1,7 @@
 class_name CityRule extends Object
 ## What is special about each city, so that none of them is run like the one before.
 ## Rome: a stop at an open square makes people happy. Paris: the evening pays best. Cairo: at midday nobody wants to stand in line.
-## Kyoto: it should be quiet. Bad Gastein: every season has its favourite sight. Hong Kong: the show of lights in the evening.
+## Kyoto: it should be quiet. Bad Gastein: every season has its favourite sight. Berlin: happy at night, grumpy in the morning. Hong Kong: the show of lights in the evening.
 
 const TEXTS := {
 	"rome": ["temple", "Street life", "The Trevi Fountain and the Spanish Steps make guests happier."],
@@ -10,6 +10,7 @@ const TEXTS := {
 	"kyoto": ["spring", "Quiet, please", "Guests are happiest while the town is at most 60% full."],
 	"hongkong": ["lamp", "Symphony of Lights", "19:00 to 22:00: the towers shine, more guests come and spend 40% more."],
 	"gastein": ["winter", "Four seasons", "Each season's favourite sight draws more guests, who pay 50% more."],
+	"berlin": ["moon", "Night owls", "Guests are happier from 20:00 to 4:00 and grumpy from 6:00 to 10:00."],
 }
 const SQUARES := ["trevi", "steps"]
 const STREET := 0.06         # what a square adds to a rating
@@ -17,6 +18,10 @@ const HEAT := [11.0, 16.0]
 const CALM := 0.6            # share of the town that may be full
 const QUIET := 0.1
 const NOISE := 0.3           # what a completely full town takes away
+const NIGHT := [20.0, 4.0]
+const PARTY := 0.12         # what a long night adds to a rating ...
+const MORNING := [6.0, 10.0]
+const GRUMPY := 0.12         # ... and the morning after takes away
 const SHOW := [19.0, 22.0]    # Hong Kong: when the towers shine
 const FAVOURITES := ["stollen", "steg", "therme", "ski"]     # spring, summer, autumn, winter
 
@@ -28,6 +33,10 @@ static func mood(t: Tourism.Tourist) -> float:
 		"kyoto":
 			var full := float(Game.tourism.all.size()) / maxi(1, Game.tourism.city_cap())
 			return QUIET if full <= CALM else lerpf(QUIET, -NOISE * CityService.guard("kyoto"), minf(1.0, (full - CALM) / (1.0 - CALM)))
+		"berlin":
+			var h := Game.hour()
+			if h >= NIGHT[0] or h < NIGHT[1]: return PARTY
+			if h >= MORNING[0] and h < MORNING[1]: return -GRUMPY * CityService.guard("berlin")
 	return 0.0
 
 static func hot() -> bool: return id() == "cairo" and Game.hour() >= HEAT[0] and Game.hour() < HEAT[1]

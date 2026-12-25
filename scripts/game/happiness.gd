@@ -34,7 +34,7 @@ static func unseen_loss(t: Tourism.Tourist) -> float:
 static func so_far(t: Tourism.Tourist) -> float: return clampf(1.0 - wait_loss(t) - skip_loss(t) + extra(t), 0.0, 1.0)
 
 ## What the city itself adds or takes away.
-static func extra(t: Tourism.Tourist) -> float: return Policies.effect("mood", 0.0) + CityRule.mood(t) + Marketing.mood(t)
+static func extra(t: Tourism.Tourist) -> float: return Policies.effect("mood", 0.0) + CityRule.mood(t) + Marketing.mood(t) + Archaeology.mood()
 
 ## How likely somebody with this rating leaves a heart.
 static func chance(r: float) -> float: return MOST * pow(clampf(inverse_lerp(HEART, 1.0, r), 0.0, 1.0), CURVE)

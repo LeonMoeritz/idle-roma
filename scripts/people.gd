@@ -175,6 +175,7 @@ func setup() -> void:
 		if d.kind != "falls": hubs[d.node] = d
 		if d.kind == "parking": gates.append(Rect2(d.x, d.z, 0, 0).grow(14))
 		if d.has("line"): gates.append(Rect2(d.line.x - 5, -400, 10, 800))
+	if Game.data.has("service"): gates.append(Rect2(Game.data.service.x, Game.data.service.z, 0, 0).grow(9))
 	for i in range(most - 1, -1, -1):
 		free_ids.append(i)
 	for id in Game.sites:

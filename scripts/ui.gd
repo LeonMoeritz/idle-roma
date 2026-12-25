@@ -5,12 +5,12 @@ class_name GameUI extends CanvasLayer
 ## mode -> what is in that panel, see ui/ui_panel.gd
 const PANELS := {
 	"land": preload("res://scripts/ui/panels/sight_panel.gd"),
-	"list": preload("res://scripts/ui/panels/sights_panel.gd"),
 	"projects": preload("res://scripts/ui/panels/build_panel.gd"),
 	"festa": preload("res://scripts/ui/panels/festa_panel.gd"),
 	"goals": preload("res://scripts/ui/panels/goals_panel.gd"),
 	"staff": preload("res://scripts/ui/panels/staff_panel.gd"),
 	"gems": preload("res://scripts/ui/panels/gems_panel.gd"),
+	"attract": preload("res://scripts/ui/panels/attract_panel.gd"),
 	"interest": preload("res://scripts/ui/panels/interest_panel.gd"),
 	"stats": preload("res://scripts/ui/panels/stats_panel.gd"),
 	"settings": preload("res://scripts/ui/panels/settings_panel.gd"),
@@ -32,7 +32,7 @@ var sheet: PanelContainer          # the open panel with its frame, or null
 var current: UiPanel               # what is inside it
 var mode := ""                     # which one is open, a key of PANELS
 var land := ""                     # the sight it is about
-var tab := "projects"              # which page of Build is open: projects, transit, policies or decor
+var tab := "sights"                # which page of Build is open: sights, projects, transit, policies or decor
 var staff := "manager"             # and which page of Staff
 var page := "game"                 # which page of the settings is open: game or dev
 var key := ""
@@ -73,7 +73,7 @@ func desktop() -> bool:
 	var s: Vector2 = main.camera.size()
 	return not touch() and s.x >= 900 and s.y >= 520
 
-## The keys 1 to 6 press the buttons of the menu bar.
+## The keys 1 to 5 press the buttons of the menu bar.
 func dock_key(i: int) -> void:
 	if i < DOCK.size() and w.dock.visible and not title: dock[DOCK[i][0]].button.pressed.emit()
 
@@ -107,6 +107,7 @@ func _ready() -> void:
 	for t in Game.data.get("transit", []): _make_hub(t)
 	if CityService.exists(): _make_service()
 	for i in Concierge.MOST: marks.append(_tap_label(UiKit.panel(UiKit.GOLD, 20, 6, 6, [UiKit.icon("concierge", 26)]), open_wishes))
+	digging = _tap_label(UiKit.panel(UiKit.GOLD, 22, 6, 6, [UiKit.icon("dig", 30)]), open_dig)
 	if Hotel.exists(): _make_hotel()
 	_make_top()
 	add_child(sounds)
@@ -159,6 +160,15 @@ func _toggle(m: String) -> void:
 	if mode == m: close()
 	else: show_panel(m)
 
+## The page of Build with all sights.
+func _toggle_sights() -> void:
+	var there := mode == "projects" and tab == "sights"
+	tab = "sights"
+	if there or mode != "projects": _toggle("projects")
+	else:
+		sound("tap")
+		render()
+
 func _stripe(size: Vector2) -> ColorRect:
 	var c := ColorRect.new()
 	c.color = Color(1, 1, 1, 0.13)
@@ -174,7 +184,7 @@ func _part(content: Control, height: int, m: String, color := Color.TRANSPARENT)
 	var b := Button.new()
 	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
-	b.pressed.connect(_toggle.bind(m))
+	b.pressed.connect(_toggle_sights if m == "sights" else _toggle.bind(m))
 	p.add_child(b)
 	return p
 
@@ -199,7 +209,7 @@ func _make_top() -> void:
 	var gear := _part(cog, 42, "settings")
 	w.split = _stripe(Vector2(1, 22))   # between the gems and the city, on one line only
 	w.sun = UiKit.icon("sun", 24)
-	w.facts = UiKit.row(0, [_fact("time", w.sun, "list"), _fact("tourists_l", UiKit.icon("person", 21), "stats")])
+	w.facts = UiKit.row(0, [_fact("time", w.sun, "sights"), _fact("tourists_l", UiKit.icon("person", 21), "stats"), _fact("attract", UiKit.icon("crown", 22), "attract")])
 	w.season_i = UiKit.icon("winter", 22)
 	w.season_l = UiKit.label("", 15, Color.WHITE, UiKit.HEAD)
 	var line := Control.new()   # how much of the season has passed
@@ -235,7 +245,7 @@ func _make_top() -> void:
 	_make_dock()
 
 # ---- bottom bar ----
-const DOCK := [["list", "temple", "Sights"], ["projects", "crane", "Build"], ["staff", "staff", "Staff"], ["world", "globe", "World"], ["festa", "festa", "Festa"], ["goals", "goals", "Goals"]]
+const DOCK := [["projects", "crane", "Build"], ["staff", "staff", "Staff"], ["world", "globe", "World"], ["festa", "festa", "Festa"], ["goals", "goals", "Goals"]]
 const HIGH := 82.0          # of a button; less on a low window, see layout()
 var dock := {}
 
@@ -363,7 +373,7 @@ func safe_area() -> Rect2:   # what the notch and the home bar leave free
 func _fit(room: float) -> void:
 	w.top.custom_minimum_size.x = 0
 	for step in 5:
-		for n in ["time", "tourists_l"]: w[n].add_theme_font_size_override("font_size", [17, 15, 16, 14, 12][step])
+		for n in ["time", "tourists_l", "attract"]: w[n].add_theme_font_size_override("font_size", [17, 15, 16, 14, 12][step])
 		w.season_l.visible = step < 2
 		for n in ["hearts", "gems"]: w[n].add_theme_font_size_override("font_size", [20, 20, 19, 17, 15][step])
 		w.coins.add_theme_font_size_override("font_size", [22, 22, 21, 19, 17][step])
@@ -625,6 +635,13 @@ func open_wishes() -> void:
 	staff = "concierge"
 	show_panel("staff")
 
+## The mark over the sight where the archaeologist digs. A tap leads to them.
+var digging: PanelContainer
+func open_dig() -> void:
+	sound("tap")
+	staff = "digs"
+	show_panel("staff")
+
 ## A number rising from the map: bank notes, hearts, or gems when kind is "gem", "heart" or "smile".
 func float_text(at: Vector3, t: String, kind := "") -> void:
 	var f: Dictionary = floats.reduce(func(a, b): return b if b.t > a.t else a)
@@ -716,6 +733,13 @@ func _place_labels() -> void:
 		inn.node.visible = Hotel.level() > 0 or Game.coins >= Hotel.cost() * 0.25      # not before it is within reach
 		var q: Dictionary = Game.data.hotel
 		if inn.node.visible and _put(inn.node, Vector3(q.x, main.height(q.id) + 0.6, q.z), Vector2(0.5, 1.1)): _below_bar(inn.node)
+	var dig := Archaeology.dig()
+	digging.visible = dig.get("city", "") == Game.city
+	if digging.visible:
+		var on := Archaeology.site_of(Game.city, Archaeology.find(Game.city, dig.find))
+		if _put(digging, Vector3(Game.site(on).x, main.height(on) + 0.6, Game.site(on).z), Vector2(0.5, 1.1)):
+			digging.position.y -= tags[on].node.size.y + 4 + (service.mark.size.y + 4 if not service.is_empty() and CityService.job.get("site", "") == on else 0.0)
+			_below_bar(digging)
 	for i in marks.size():
 		var p: People.Person = Concierge.wishes[i].t.body if i < Concierge.wishes.size() else null
 		marks[i].visible = p != null and not p.hidden and main.camera.now.dist < FADE_SMALL.x
@@ -896,6 +920,7 @@ func refresh(all := true) -> void:
 		w.season_passed = passed
 		w.season_bar.queue_redraw()
 	w.tourists_l.text = "%d/%d" % [Game.tourism.in_city(), Game.tourism.city_cap()]
+	w.attract.text = str(SpecialGuests.attractiveness())
 	if w.facts.visible == main.globe.on or w.top.get_combined_minimum_size().x > w.top.custom_minimum_size.x + 1: layout()
 	for id in tags: _refresh_tag(id)
 	for id in hubs: _refresh_hub(id)
@@ -920,9 +945,8 @@ func refresh(all := true) -> void:
 
 func _refresh_badges() -> void:
 	var badges := {
-		"list": Game.sites.filter(func(id): return not Economy.lv(id) and Game.coins >= Game.site(id).unlock).size(),
-		"staff": int(Gems.can_promote()) + int(Marketing.can_promote()) + int(Marketing.here() and Marketing.poster() == "") + int(Concierge.can_promote()) + Concierge.wishes.filter(Concierge.can_grant).size(),
-		"projects": Game.data.city.projects.filter(func(p): return p.id != "bus" and not Economy.has_project(p.id) and Game.coins >= p.cost).size() + (1 if Economy.can_improve_bus() else 0) + (1 if Hotel.can_improve() else 0) + Economy.transit_list().filter(func(t): return Economy.can_improve_transit(t.id)).size() + (1 if Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Happiness.hearts() >= Policies.cost(id)) else 0),
+		"staff": int(Gems.can_promote()) + int(Marketing.can_promote()) + int(Marketing.here() and Marketing.poster() == "") + int(Concierge.can_promote()) + Concierge.wishes.filter(Concierge.can_grant).size() + int(Archaeology.can_promote()) + int(Archaeology.ready() or Archaeology.idle()),
+		"projects": Game.sites.filter(func(id): return not Economy.lv(id) and Game.coins >= Game.site(id).unlock).size() + Game.data.city.projects.filter(func(p): return p.id != "bus" and not Economy.has_project(p.id) and Game.coins >= p.cost).size() + (1 if Economy.can_improve_bus() else 0) + (1 if Hotel.can_improve() else 0) + Economy.transit_list().filter(func(t): return Economy.can_improve_transit(t.id)).size() + (1 if Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Happiness.hearts() >= Policies.cost(id)) else 0),
 		"world": Game.cities.keys().filter(func(c): return not Game.w.cities.has(c) and Economy.is_open_city(c)).size(),
 		"goals": Goals.open().filter(func(o): return o.done).size()}
 	for m in badges:
