@@ -76,7 +76,7 @@ static func improve() -> bool:
 
 ## How much smaller a trouble is thanks to the station, 1 = as big as ever. Every city has one of its own.
 static func guard(city: String) -> float: return 1.0 - GUARD[level() - 1] if level() and Game.city == city else 1.0
-static func care() -> float: return CARE[level() - 1] if level() and Game.city == "rome" else 1.0
+static func care() -> float: return 1.0 + (CARE[level() - 1] - 1.0) * TownHall.effect("service") if level() and Game.city == "rome" else 1.0
 
 ## The same for the menus, as a change: of what guests spend in Rome, of the trouble elsewhere. "fact" in ALL has its picture and name.
 static func eases(l: int) -> float: return CARE[l - 1] - 1.0 if Game.city == "rome" else -GUARD[l - 1]
@@ -148,7 +148,7 @@ static func choose(what: String) -> void:
 	job.t = 0.0
 	Game.service_called.emit()
 
-static func reward() -> int: return REWARD[maxi(1, level()) - 1]
+static func reward() -> int: return roundi(REWARD[maxi(1, level()) - 1] * TownHall.effect("service"))
 static func rush_time() -> float: return RUSH[maxi(1, level()) - 1]
 
 ## The crew has done its work.

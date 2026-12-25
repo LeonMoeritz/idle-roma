@@ -165,7 +165,9 @@ func _dev_progress() -> Control:
 			paragraph(Game.t("Nothing gets lower, but it cannot be undone. The city is built anew."))]),
 		group(Game.t("Staff"), [
 			_do("All staff at the top level", _promote, "vip"),
-			_do("The archaeologist is back now", func(): if Archaeology.busy(): Game.w.dig.until = Game.now())]),
+			_do("The specialist is back now", func(): if Specialist.away(): Game.s.trip.until = Game.now()),
+			_do("Somebody special comes to the town hall", TownHall.invite, "vip"),
+			_do("One of every item", func(): for id in Items.all: Items.give(id), "vip")]),
 		group(Game.t("World"), [
 			switch(Game.t("Every city is open"), Game.w.openAll, func():
 				Game.w.openAll = not Game.w.openAll
@@ -188,7 +190,7 @@ func _rebuild() -> void:
 	main.rebuild()
 
 func _promote() -> void:
-	for who in [Gems, Marketing, Concierge, Archaeology]:
+	for who in [Gems, Marketing, Concierge]:
 		while who.level() < who.COSTS.size():
 			Game.w.gems += who.COSTS[who.level()]
 			who.promote()

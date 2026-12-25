@@ -19,6 +19,8 @@ const PANELS := {
 	"away": preload("res://scripts/ui/panels/away_panel.gd"),
 	"service": preload("res://scripts/ui/panels/service_panel.gd"),
 	"hotel": preload("res://scripts/ui/panels/hotel_panel.gd"),
+	"hall": preload("res://scripts/ui/panels/hall_panel.gd"),
+	"lab": preload("res://scripts/ui/panels/lab_panel.gd"),
 	"sights": preload("res://scripts/ui/panels/sight_figures_panel.gd"),
 	"figures": preload("res://scripts/ui/panels/figures_panel.gd"),
 }
@@ -38,7 +40,9 @@ var sheet: PanelContainer          # the open panel with its frame, or null
 var current: UiPanel               # what is inside it
 var mode := ""                     # which one is open, a key of PANELS
 var land := ""                     # the sight it is about
-var tab := "sights"                # which page of Build is open: sights, projects, transit, policies or decor
+var tab := "sights"                # which page of Build is open: sights, projects, transit, hall or decor
+var hall_page := "items"           # and of the town hall: items, policies or album
+var item := ""                     # the item whose card is open there, or at the specialist
 var staff := ""                    # and whom Staff scrolls to when it opens, "" = nobody
 var page := "game"                 # which page of the settings is open: game, graphics, help or dev
 var dev := "city"                  # and which one of the developer page: city, progress or speed
@@ -114,7 +118,7 @@ func _ready() -> void:
 	for t in Game.data.get("transit", []): _make_hub(t)
 	if CityService.exists(): _make_service()
 	for i in Concierge.MOST: marks.append(_tap_label(UiKit.panel(UiKit.GOLD, 20, 6, 6, [UiKit.icon("concierge", 26)]), open_wishes))
-	digging = _tap_label(UiKit.panel(UiKit.GOLD, 22, 6, 6, [UiKit.icon("dig", 30)]), open_dig)
+	for n in main.halls.houses: _make_house(n)
 	if Hotel.exists(): _make_hotel()
 	_make_top()
 	add_child(sounds)
@@ -496,7 +500,7 @@ func _squeeze(n: String) -> void:
 ## the middle, nearer to the thumb. With those about the whole game the camera stays where it is; those about a place
 ## in the city shift the picture, so that the place is seen beside the panel, or above it on a phone held upright.
 var of_place := false      # Build was opened by a tap on the station or the like
-func _about_place() -> bool: return of_place or mode in ["land", "hotel", "service"]
+func _about_place() -> bool: return of_place or mode in ["land", "hotel", "service", "hall", "lab"]
 
 func layout() -> void:
 	var a := safe_area()
@@ -565,7 +569,7 @@ func layout() -> void:
 	var body: ScrollContainer = w.scroll
 	if w.sheet_head: tall -= w.sheet_head.get_combined_minimum_size().y
 	sheet.custom_minimum_size = Vector2(wdt, 0)
-	var fixed: bool = mode in ["settings", "figures", "projects"]      # as large on every page; the others need only the room for what is in them
+	var fixed: bool = mode in ["settings", "figures", "projects", "hall"]      # as large on every page; the others need only the room for what is in them
 	var inside: float = tall - 76 if fixed else minf(w.body.get_combined_minimum_size().y, tall - 76)
 	body.custom_minimum_size = Vector2(wdt - 15, inside)
 	sheet.reset_size()
@@ -678,12 +682,35 @@ func open_wishes() -> void:
 	staff = "concierge"
 	show_panel("staff")
 
-## The mark over the sight where the archaeologist digs. A tap leads to them.
-var digging: PanelContainer
-func open_dig() -> void:
+## The signs of the town hall and of the house of the specialist, and a golden mark above them: the face of whoever waits at the town
+## hall, or of the specialist who is back.
+var houses := {}
+func _make_house(n: String) -> void:
+	var m := Medal.new("townhall" if n == "hall" else Specialist.info().icon)
+	var face := UiKit.icon("spec_" + Game.city, 38)
+	var go := open_hall if n == "hall" else open_lab
+	houses[n] = {"medal": m, "node": _tap_label(UiKit.panel(Color.TRANSPARENT, 22, 0, 0, [m]), go), "face": face, "mark": _tap_label(UiKit.panel(UiKit.GOLD, 24, 5, 5, [face]), go), "who": ""}
+
+func _refresh_houses() -> void:
+	for n in houses:
+		var h: Dictionary = houses[n]
+		var l := TownHall.level() if n == "hall" else Specialist.level()
+		h.medal.display(l, "" if l else "can" if Specialist.can_improve() else "lock")
+		h.medal.offer((TownHall.steps() if n == "hall" else Specialist.steps()) if l else 0)
+		var who := "" if main.preview else "item_" + TownHall.visitor() if n == "hall" and TownHall.visitor() else "spec_" + Game.city if n == "lab" and Specialist.ready() else ""
+		if h.who == who: continue
+		h.who = who
+		tidy = true
+		if who: h.face.texture = load("res://icons/%s.svg" % who)
+
+func open_hall() -> void: _open_house("hall")
+func open_lab() -> void: _open_house("lab")
+func _open_house(n: String) -> void:
 	sound("tap")
-	staff = "digs"
-	show_panel("staff")
+	item = ""
+	if n == "hall": hall_page = "items"
+	if main.halls.houses.has(n): main.halls.look_at_house(n)
+	show_panel(n)
 
 ## A number rising from the map: bank notes, hearts, or gems when kind is "gem", "heart" or "smile".
 func float_text(at: Vector3, t: String, kind := "") -> void:
@@ -775,13 +802,14 @@ func _place_labels() -> void:
 		inn.node.visible = Hotel.level() > 0 or Game.coins >= Hotel.cost() * 0.25      # not before it is within reach
 		var q: Dictionary = Game.data.hotel
 		if inn.node.visible and _put(inn.node, Vector3(q.x, main.height(q.id) + 0.6, q.z), Vector2(0.5, 1.1)): _below_bar(inn.node)
-	var dig := Archaeology.dig()
-	digging.visible = dig.get("city", "") == Game.city
-	if digging.visible:
-		var on := Archaeology.site_of(Game.city, Archaeology.find(Game.city, dig.find))
-		if _put(digging, Vector3(Game.site(on).x, main.height(on) + 0.6, Game.site(on).z), Vector2(0.5, 1.1)):
-			digging.position.y -= tags[on].node.size.y + 4 + (service.mark.size.y + 4 if not service.is_empty() and CityService.job.get("site", "") == on else 0.0)
-			_below_bar(digging)
+	for n in houses:
+		var h: Dictionary = houses[n]
+		h.node.visible = n == "hall" or Specialist.level() > 0 or Game.coins >= Specialist.cost() * 0.25      # not before it is within reach
+		if h.node.visible and _put(h.node, main.halls.top(n), Vector2(0.5, 1.1)): _below_bar(h.node)
+		h.mark.visible = h.who != ""
+		if h.mark.visible and _put(h.mark, main.halls.top(n), Vector2(0.5, 1.1)):
+			h.mark.position.y -= h.node.size.y + 4
+			_below_bar(h.mark)
 	for i in marks.size():
 		var p: People.Person = Concierge.wishes[i].t.body if i < Concierge.wishes.size() else null
 		marks[i].visible = p != null and not p.hidden and main.camera.now.dist < FADE_SMALL.x
@@ -865,7 +893,7 @@ func show_panel(m: String, place := false) -> void:
 
 func _key() -> String:
 	var s := Game.s
-	var k: String = mode + tab + figure + str([s.levels.size(), s.projects.values(), s.quests.size(), s.transit.values(), s.policies.values(), s.active, Policies.slots(), s.hotel, s.service, CityService.job.get("state", ""), CityService.job.get("site", "")])
+	var k: String = mode + tab + figure + str([s.levels.size(), s.projects.values(), s.quests.size(), s.transit.values(), s.policies.values(), s.active, Policies.slots(), s.hotel, s.service, s.hall, s.lab, s.items, Game.w.items.size(), TownHall.visitor(), Specialist.away(), Specialist.ready(), item, hall_page, CityService.job.get("state", ""), CityService.job.get("site", "")])
 	return k + (land + str(Economy.stage(land)) + str(Game.guides.has(land)) + str(Game.tourism.line_level(land)) + str([s.desks.size(), s.fast.size()]) if land else "")
 
 func render() -> void:
@@ -897,7 +925,7 @@ func render() -> void:
 	sb.add_theme_stylebox_override("scroll", rail)
 	for q in [["grabber", "#d9bd8c"], ["grabber_highlight", "#cfae78"], ["grabber_pressed", "#c29d62"]]: sb.add_theme_stylebox_override(q[0], UiKit.style(Color(q[1]), 3))
 	sb.scrolling.connect(func(): sheet_pos = sb.value; sheet_vel = 0.0; sheet_goal = -1.0)
-	var now := mode + land + tab + page + dev + figure
+	var now := mode + land + tab + page + dev + figure + hall_page
 	if now != sheet_of:   # another panel starts at the top, the same one stays where it was
 		sheet_of = now
 		sheet_pos = 0.0
@@ -970,6 +998,7 @@ func refresh(all := true) -> void:
 	for id in hubs: _refresh_hub(id)
 	_refresh_service()
 	_refresh_hotel()
+	_refresh_houses()
 	w.party.visible = Game.w.festa > 0 and not main.globe.on
 	w.party_t.text = "2x " + Texts.fmt_time(Game.w.festa)
 	if row != [w.fps.visible, w.party.visible]: layout.call_deferred()
@@ -995,14 +1024,14 @@ func _count_build() -> void:
 	var falls := hubs_ready.filter(func(t): return t.kind == "falls").size()      # stands among the projects
 	build_badges = {
 		"sights": Game.sites.filter(func(id): return not Economy.lv(id) and Game.coins >= Game.site(id).unlock).size(),
-		"projects": Game.data.city.projects.filter(func(p): return p.id != "bus" and not Economy.has_project(p.id) and Game.coins >= p.cost).size() + int(Hotel.can_improve()) + falls,
+		"projects": Game.data.city.projects.filter(func(p): return p.id != "bus" and not Economy.has_project(p.id) and Game.coins >= p.cost).size() + int(Hotel.can_improve()) + int(Specialist.can_improve()) + int(Specialist.ready() or Specialist.idle()) + falls,
 		"transit": hubs_ready.size() - falls + int(Economy.can_improve_bus()),
-		"policies": int(Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Happiness.hearts() >= Policies.cost(id)))}
+		"hall": int(TownHall.can_improve()) + int(TownHall.visitor() != "") + int(Items.places_left() > 0 and Items.all.keys().any(Items.can_place)) + int(Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Happiness.hearts() >= Policies.cost(id)))}
 
 func _refresh_badges() -> void:
 	_count_build()
 	var badges := {
-		"staff": int(Gems.can_promote()) + int(Marketing.can_promote()) + int(Marketing.here() and Marketing.poster() == "") + int(Concierge.can_promote()) + Concierge.wishes.filter(Concierge.can_grant).size() + int(Archaeology.can_promote()) + int(Archaeology.ready() or Archaeology.idle()),
+		"staff": int(Gems.can_promote()) + int(Marketing.can_promote()) + int(Marketing.here() and Marketing.poster() == "") + int(Concierge.can_promote()) + Concierge.wishes.filter(Concierge.can_grant).size(),
 		"projects": build_badges.values().reduce(func(a, b): return a + b, 0),
 		"world": Game.cities.keys().filter(func(c): return not Game.w.cities.has(c) and Economy.is_open_city(c)).size(),
 		"goals": Goals.open().filter(func(o): return o.done).size()}

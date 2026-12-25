@@ -36,7 +36,7 @@ func _ready() -> void:
 			day += 1
 			if arg.has("days"): _tell(t, "day %d" % day)
 	_tell(t, "the end")
-	print(bought, "  ", Game.s.levels, "  transit ", Game.s.transit, "  projects ", Game.s.projects.keys(), "  hotel ", Hotel.level())
+	print(bought, "  ", Game.s.levels, "  transit ", Game.s.transit, "  projects ", Game.s.projects.keys(), "  hotel ", Hotel.level(), "  hall ", TownHall.level(), "  lab ", Specialist.level(), "  items ", Game.w.items, " here ", Game.s.items, "  gems ", Game.gems)
 	for id in Game.sites:
 		if Economy.lv(id): print("  %-12s a guest pays %8s   %4d visits a day   %8s a day" % [id, Texts.money(Game.tourism.price(id)), Game.tourism.visits_per_day(id), Texts.fmt(Game.tourism.site_per_day(id))])
 	get_tree().quit()
@@ -63,6 +63,8 @@ func _buy(bought: Dictionary) -> bool:
 	if Economy.bus_level() < Economy.HUB_MAX: shop.append(["bus", Economy.bus_cost(), Economy.improve_bus])
 	for q in Economy.transit_list(): if Economy.transit_level(q.id) < Economy.transit_max(q.id): shop.append([q.id, Economy.transit_cost(q.id), Economy.build_transit.bind(q.id)])
 	if Hotel.exists() and Hotel.level() < Hotel.MAX: shop.append(["hotel", Hotel.cost(), Hotel.improve])
+	if TownHall.level() < TownHall.MAX: shop.append(["hall", TownHall.cost(), TownHall.improve])
+	if Specialist.level() < Specialist.MAX: shop.append(["lab", Specialist.cost(), Specialist.improve])
 	for q in shop:
 		var x: float = q[1] * (SAVES if q[0] == "level" else 1.0)
 		if x >= least: continue

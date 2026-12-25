@@ -97,7 +97,7 @@ static func income_in(c: String) -> float:
 		if not l: continue
 		var x: Dictionary = Game.meta(c).sites[id]
 		var twice: bool = q.get("guides", {}).has(id) and not is_fountain(id) and not sells(id)
-		var visits: float = Game.tourism.cap_of(id, l) / (x.time / (2.0 if twice else 1.0) + 2 * Tourism.YARD)
+		var visits: float = Game.tourism.plain_cap(id, l) / (x.time / (2.0 if twice else 1.0) + 2 * Tourism.YARD)
 		if has_queue(id): visits = minf(visits, (2 if q.get("desks", {}).has(id) else 1) / Tourism.desk_time(int(q.get("lines", {}).get(id, 0))))
 		t += ticket(c, id, l) * visits * m * Game.day_share(x)
 	return t
@@ -107,7 +107,7 @@ static func efficiency(c := Game.city) -> float:
 
 static func waiting_in(c: String) -> float:
 	if not Game.w.cities.has(c) or c == Game.city: return 0
-	return income_in(c) * efficiency(c) * (Gems.worth(Game.now() - float(Game.w.cities[c].last)) + Marketing.extra(c))
+	return income_in(c) * efficiency(c) * (Gems.worth(Game.now() - float(Game.w.cities[c].last)) + Marketing.extra(c)) * (1.0 + Items.sum("away", "", c))
 
 # ---- money ----
 static func spend(c: float) -> bool:
@@ -129,13 +129,16 @@ static func take(id: String, c: float) -> void:
 
 # ---- what can be bought for a sight ----
 ## All prices are in data/prices.json. A waiting line and a second desk cost so many times the first upgrade of their sight.
+## What the first upgrade costs, with what the town hall does to it.
+static func first_cost(id: String) -> float: return Game.site(id).cost * TownHall.effect("cost")
+
 ## In whole euros.
 static func cost(id: String, n := 1) -> float:
 	var g: float = Game.site(id).growth
-	return ceilf(Game.site(id).cost * pow(g, lv(id) - 1) * (pow(g, n) - 1) / (g - 1) - 1e-6)
+	return ceilf(first_cost(id) * pow(g, lv(id) - 1) * (pow(g, n) - 1) / (g - 1) - 1e-6)
 
 static func can_buy(id: String) -> int:
-	var g: float = Game.site(id).growth; var c: float = Game.site(id).cost * pow(g, lv(id) - 1)
+	var g: float = Game.site(id).growth; var c: float = first_cost(id) * pow(g, lv(id) - 1)
 	var n := maxi(0, floori(log(Game.s.coins * (g - 1) / c + 1) / log(g) + 1e-9))
 	return n - 1 if n and cost(id, n) > Game.s.coins else n      # (rounded up to a whole euro it may just be too much)
 

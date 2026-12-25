@@ -81,14 +81,24 @@ func read_args() -> void:
 		Game.w.marketing = {"level": int(shot.get("campaign", "3")), "city": Game.city, "since": Game.now()}
 		Marketing.show(shot.poster)
 	if shot.has("concierge"): Game.w.concierge = int(shot.concierge)      # concierge=2: hired, at this level; with guests=0.3 there are wishes soon; grant=1: and sees to them, one after the other
-	if shot.has("digs"):      # digs=2: the archaeologist at this level; finds=4: the city has so many, and the last one is new; dig=4: digs for so many hours, dig=0: is back
-		Game.w.archaeologist = int(shot.digs)
-		for q in Archaeology.finds().slice(0, int(shot.get("finds", "0"))):
-			Game.w.dig = {"city": Game.city, "find": q.id, "from": 0, "until": 1}
-			Archaeology.collect()
-		if shot.has("dig"): Game.w.dig = {"city": Game.city, "find": Archaeology.finds()[-1].id, "from": Game.now() - 1800, "until": Game.now() + int(shot.dig) * 3600 - 1800}
-	if shot.has("staff"): main.ui.staff = shot.staff      # with panel=staff: scrolls to manager, marketing, concierge or digs
-	if shot.has("tab"): main.ui.tab = shot.tab      # which page of Build: projects, transit or policies
+	if shot.has("hall"): Game.s.hall = int(shot.hall)      # hall=4: the town hall at this level, lab=2: the house of the specialist (0 = not built)
+	if shot.has("lab"): Game.s.lab = int(shot.lab)
+	if shot.has("have"):      # have=all or have=rome_eagle,p_chef: the player has these items; items=rome_eagle: these stand in the town hall; item=rome_eagle: its card is open
+		for id in Items.all.keys() if shot.have == "all" else shot.have.split(","): Items.give(id)
+	if shot.has("items"):
+		Items.forget()
+		for id in shot.items.split(","):
+			if not Items.has(id): Items.give(id)
+			if not Items.place(id): print("no place for ", id)
+	main.ui.item = shot.get("item", "")
+	main.ui.hall_page = shot.get("page", "items")      # page=policies or album, with panel=hall
+	if shot.has("visitor"): TownHall.invite("" if shot.visitor == "1" else shot.visitor)      # visitor=p_chef: waits at the town hall; visitor=1: somebody
+	if shot.has("trip"):      # trip=1: out on the second journey; back=1: and back already; back=2: with what they found shown
+		Specialist.start(int(shot.trip))
+		if shot.has("back"): Game.s.trip.until = Game.now() - 1
+		if shot.get("back", "") == "2": Specialist.collect()
+	if shot.has("staff"): main.ui.staff = shot.staff      # with panel=staff: scrolls to manager, marketing or concierge
+	if shot.has("tab"): main.ui.tab = shot.tab      # which page of Build: projects, transit, hall or decor
 	Game.tourism.begin()      # as many tourists as belong to this hour and these sights
 	for k in main.camera.now:
 		if shot.has(k): main.camera.aim[k] = float(shot[k])
