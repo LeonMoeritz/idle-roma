@@ -601,7 +601,8 @@ func layout() -> void:
 	sheet.reset_size()
 	sheet.size.x = wdt
 	sheet.position = a.position + (a.size - sheet.size) / 2
-	if s.x > s.y: sheet.position.x = a.end.x - (20 if desk else 10) - wdt
+	if mode == "away": pass      # welcome back: in the middle of the screen, it is about no place on the map
+	elif s.x > s.y: sheet.position.x = a.end.x - (20 if desk else 10) - wdt
 	else: sheet.position.y = lerpf(from, to - sheet.size.y, 0.75)
 	sheet.position.y = maxf(minf(sheet.position.y, to - sheet.size.y), from)
 	w.scroll.scroll_vertical = roundi(sheet_pos)
@@ -975,12 +976,13 @@ func render() -> void:
 	bar.add_child(UiKit.row(4, [UiKit.line(name), _arrow("‹", -1), _arrow("›", 1), x] if mode == "land" else [UiKit.wide(name), x]))
 	var body := MarginContainer.new()
 	body.add_theme_constant_override("margin_left", 14)
-	body.add_theme_constant_override("margin_right", 7)
+	body.add_theme_constant_override("margin_right", 3)
 	for s in ["top", "bottom"]: body.add_theme_constant_override("margin_" + s, 4)
 	body.add_child(current.build())
 	UiKit.wide(body)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE      # room for the bar on short pages too, or everything gets wider there
 	scroll.follow_focus = false
 	scroll.add_child(body)
 	var sb := scroll.get_v_scroll_bar()   # thin, round and clear of the edge of the panel
@@ -989,7 +991,7 @@ func render() -> void:
 	sb.add_theme_stylebox_override("scroll", rail)
 	for q in [["grabber", "#d9bd8c"], ["grabber_highlight", "#cfae78"], ["grabber_pressed", "#c29d62"]]: sb.add_theme_stylebox_override(q[0], UiKit.style(Color(q[1]), 3))
 	sb.scrolling.connect(func(): sheet_pos = sb.value; sheet_vel = 0.0; sheet_goal = -1.0)
-	var now := mode + land + tab + page + dev + figure + hall_page
+	var now := mode + land + tab + page + dev + figure      # not hall_page: its tabs scroll along and should not jump away from the finger
 	if now != sheet_of:   # another panel starts at the top, the same one stays where it was
 		sheet_of = now
 		sheet_pos = 0.0

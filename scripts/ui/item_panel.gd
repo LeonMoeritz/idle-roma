@@ -48,10 +48,13 @@ func _corner(b: Control, what: Control, color: Color, where: Control.LayoutPrese
 	p.grow_horizontal = Control.GROW_DIRECTION_BOTH if where == Control.PRESET_CENTER_BOTTOM else Control.GROW_DIRECTION_BEGIN
 	p.grow_vertical = Control.GROW_DIRECTION_BEGIN if where == Control.PRESET_CENTER_BOTTOM else Control.GROW_DIRECTION_END
 
+## So wide is what is inside the panel. Whatever is wider makes the whole panel wider, and its tabs move.
+func room() -> float: return minf(520.0 if ui.desktop() else 460.0, main.camera.size().x - 20) - 40
+
 ## Many tiles, and the card of the one that was tapped right below its row. each = {id, count, from, known}.
 func tiles(list: Array, card: Callable) -> Control:
 	var out := column(7, [])
-	var across := int((minf(520.0 if ui.desktop() else 460.0, main.camera.size().x - 20) - 40) / 66)
+	var across := int(room() / 66)
 	for i in range(0, list.size(), across):
 		var some := list.slice(i, i + across)
 		var r := row(6, [])

@@ -50,7 +50,7 @@ func steps_choice() -> Control:
 		ui.buy = v
 		ui.sound("tap")
 		ui.render(), 28)
-	c.custom_minimum_size.x = 150
+	c.custom_minimum_size.x = 168
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return c
 

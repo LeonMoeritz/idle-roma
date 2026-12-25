@@ -118,7 +118,7 @@ func _city_state(c: String) -> String:
 	var t: String = Game.t("%d of %d stars") % [Economy.stars_in(c), Game.meta(c).order.size() * 5]
 	if Game.w.cities.has(c): t += Game.t(",  %s per day") % Texts.fmt(Economy.per_day(c) * (1.0 if c == Game.city else Gems.rate() * (1.0 + Marketing.away(c))))
 	if Marketing.city() == c: t += "\n" + Game.t("The marketing manager is here.")
-	if Economy.box_full(c): t += "\n" + Game.t("No more bank notes come in: %d hours are the most.") % Gems.hours()
+	if Economy.box_full(c): t += "\n" + Game.t("Full: %d hours count at most") % Gems.hours()
 	if Specialist.away(c): t += "\n" + Game.t(Specialist.info(c).name) + ": " + Game.t("back from the journey!" if Specialist.ready(c) else "on a journey")
 	return t
 
