@@ -181,21 +181,21 @@ vec3 finish(vec3 c, vec3 wn, vec2 uv, vec3 eye, vec3 ahead) {
 			// puddles: water gathers in the hollows of the pavement. They grow from the middle, dry at the edge, and drops draw rings that bend what they mirror
 			vec2 p = at.xz;
 			float pool = dot(waves(vec3(p.x * 0.7 + p.y * 0.31, p.y * 0.83 - p.x * 0.4, (p.x - p.y) * 0.23)), vec3(0.34)), fine = dot(waves(vec3(p.x * 2.3 - p.y * 1.1, p.y * 2.9 + p.x * 1.3, p.x * 4.3 + p.y * 3.7)), vec3(0.3, 0.3, 0.12));
-			float deep = pool + 0.24 * fine - mix(0.95, 0.42, g_wet), film = smoothstep(0.0, 0.05, deep);
+			float deep = pool + 0.24 * fine - mix(0.95, 0.56, g_wet), film = smoothstep(0.0, 0.14, deep), near_ = smoothstep(85.0, 35.0, length(look));      // from afar single drops would only be specks
 			vec3 up = vec3(0.0, 1.0, 0.0);
 			if (film > 0.0) {
 				float ring = 0.0;
-				if (g_rain > 0.0) {
+				if (g_rain > 0.0 && near_ > 0.0) {
 					for (int i = 0; i < 2; i++) {
-						vec2 q = p * (i == 0 ? 1.9 : 2.7) + float(i) * 0.37, k = floor(q), d = q - k - 0.5;
+						vec2 q = p * (i == 0 ? 0.9 : 1.4) + float(i) * 0.37, k = floor(q), d = q - k - 0.5;
 						float h = fract(sin(dot(k, vec2(12.9898, 78.233))) * 43758.5453), u = fract(g_time * (0.8 + 0.5 * h) + h * 9.0), l = length(d);
-						float w = sin((l - u * 0.46) * 38.0) * smoothstep(0.13, 0.0, abs(l - u * 0.46)) * (1.0 - u) * step(h, g_rain);
-						up.xz += d / max(l, 0.05) * w * 3.2 * film; ring += w * film;
+						float w = sin((l - u * 0.46) * 30.0) * smoothstep(0.12, 0.0, abs(l - u * 0.46)) * (1.0 - u) * (1.0 - u) * step(h, g_rain * 0.7) * near_;
+						up.xz += d / max(l, 0.05) * w * 1.1 * film; ring += w * film;
 					}
 				}
-				c = c * mix(1.0, 0.5, film) + 0.07 * max(0.0, ring) + 0.1 * smoothstep(0.03, 0.0, abs(deep - 0.035)) * (g_up * 0.3 + 0.2);      // dark ground under it, a bright edge where the water ends
+				c = c * mix(0.84, 0.6, film) + 0.05 * max(0.0, ring);      // dark ground under it
 			} else c *= 1.0 - 0.16 * smoothstep(-0.2, 0.0, deep);      // soaked around it
-			c = mirrored(c, up, g_wet * g_grade.w * (0.45 + 0.35 * smoothstep(-0.5, 0.0, deep) + 0.4 * film), eye, film);
+			c = mirrored(c, up, g_wet * g_grade.w * (0.45 + 0.35 * smoothstep(-0.5, 0.0, deep) + 0.25 * film), eye, film * 0.45);
 		}
 	}
 #endif
@@ -225,7 +225,7 @@ vec3 finish(vec3 c, vec3 wn, vec2 uv, vec3 eye, vec3 ahead) {
 			color += g_air_sun * open * (0.75 + 0.5 * max(0.0, dot(normalize(way.xz + vec2(1e-4)), -normalize(g_sun.xz + vec2(1e-4)))));      // brighter towards the sun
 		}
 #endif
-		c = mix(c, color, clamp(much, 0.0, 0.85));
+		c = mix(c, color, clamp(much, 0.0, 0.62));
 	}
 #ifndef LITE
 	// Sunbeams: how much of the way from the eye down to here lies in the sun? Only where houses or trees leave some of it in the shade are there beams; high quality only
@@ -243,7 +243,7 @@ vec3 finish(vec3 c, vec3 wn, vec2 uv, vec3 eye, vec3 ahead) {
 		// they are not all alike: leaves, wires and clouds cut them up. Measured across both the sun and the view, so that each stays one straight beam
 		float x = dot(at, normalize(cross(g_sun, ahead)));
 		vec3 w = waves(vec3(x * 0.9 + g_time * 0.03, x * 2.3 - g_time * 0.05, x * 0.31));
-		float part = 0.3 + 0.7 * smoothstep(-0.5, 0.8, w.x * 0.5 + w.y * 0.35 + w.z * 0.4), beam = open * (1.35 - 0.95 * open) * part * (0.7 + 0.6 * max(0.0, dot(way, g_sun)));
+		float part = 0.3 + 0.7 * smoothstep(-0.5, 0.8, w.x * 0.5 + w.y * 0.35 + w.z * 0.4), beam = open * (1.9 - 1.8 * open) * part * (0.7 + 0.6 * max(0.0, dot(way, g_sun)));
 		c += g_rays.rgb * beam * (1.0 - 0.75 * c);
 	}
 #endif
