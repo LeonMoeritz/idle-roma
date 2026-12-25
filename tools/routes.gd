@@ -117,6 +117,24 @@ func _city(city: String) -> void:
 			want.append(["s:" + a, "t:" + a])
 			want.append(["s:" + a, "x:" + a])
 	for s in D.bus.stops: if s.hub != null and D.starts.has(s.hub): want.append(["g:" + s.hub, "s:" + s.id])
+	# the stations of the loop: from the lift of each one to the sights and gates round it (scripts/metro.gd)
+	var line: Dictionary = D.extras.get("metro", {})
+	var open_ := {}
+	for k in line.get("stops", []).size():
+		var m := "s:m%d" % k
+		var foot := lift_foot(line, k)
+		if open_.is_empty(): open_ = _reached(near(v(D.starts.values()[0][0])))
+		at[m] = Vector2.INF
+		for j in range(-30, 31): for i in range(-30, 31):
+			var c := cell(foot.x, foot.y) + Vector2i(i, j)
+			if open_.has(c) and mid(c).distance_to(foot) < at[m].distance_to(foot): at[m] = mid(c)
+		print("station ", k, ": ", snappedf(at[m].distance_to(foot), 0.1), " m from the lift to the pavement")
+		if at[m].distance_to(foot) > 4: continue
+		for a in D.sites:
+			if at["t:" + a].distance_to(at[m]) > STATION: continue
+			want.append([m, "t:" + a])
+			want.append([m, "x:" + a])
+		for g in D.starts: if v(D.starts[g][0]).distance_to(at[m]) < STATION: want.append(["g:" + g, m])
 	var ways := {}
 	var errands := []
 	var none := []
@@ -167,6 +185,27 @@ func _cuts(a: Vector2, b: Vector2, sites: Dictionary) -> bool:
 	return false
 
 func v(a: Array) -> Vector2: return Vector2(a[0], a[1])
+
+## The ground people can walk to from here; a carriageway is crossed only at a crossing.
+func _reached(from: Vector2i) -> Dictionary:
+	var out := {}
+	var todo: Array[Vector2i] = [from]
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		if out.has(c) or kind(c) == 0: continue
+		out[c] = true
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]: todo.append(c + d)
+	return out
+
+const STATION := 55.0      # nobody walks further than this to a station
+
+## Where the lift of a station stands (buildMetro() in tools/web/js/metro.js: 2.75 to the side, 4.05 back along the line)
+func lift_foot(line: Dictionary, k: int) -> Vector2:
+	var n: int = line.pts.size() / 2
+	var p := func(i: int) -> Vector2: return Vector2(line.pts[(i % n) * 2], line.pts[(i % n) * 2 + 1])
+	var i := int(line.stops[k][0])
+	var u: Vector2 = (p.call(i + 1) - p.call(i)).normalized()
+	return p.call(i) + Vector2(u.y, -u.x) * 2.75 * line.stops[k][1] - u * 4.05
 
 # ---- the ways by the new crossings ----
 ## Its crossings are planned by tools/crossings.py, which writes data/<city>_streets.json. Here people learn their new ways.

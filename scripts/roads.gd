@@ -110,8 +110,9 @@ func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: M
 		var w: Traffic.Way = lanes[k]
 		if w.ring or w.outer: continue
 		if not main.has(k) and deg[w.a] > 2 and (arms.has(w.a) or ring.has(w.a)): _zone(st, w, ok)
+		if w.beyond: _lanes(st[2], w, deg[w.b] > 2)
 		if deg[w.b] < 3: continue
-		if w.beyond: _lanes(st[2], w)
+		if w.beyond: pass
 		elif lanes.has(w.b + ">" + w.a): _middle_line(st[2], w, lanes[w.b + ">" + w.a])
 		var light: bool = posts.has(k)
 		if light:
@@ -370,17 +371,18 @@ func _middle_line(st: SurfaceTool, w: Traffic.Way, o: Traffic.Way) -> void:
 ## and in every lane arrows for where it leads (297).
 const STROKE := 1.3
 const SOLID := 8.0
-func _lanes(st: SurfaceTool, w: Traffic.Way) -> void:
+func _lanes(st: SurfaceTool, w: Traffic.Way, junction: bool) -> void:
 	var o := w.beyond
-	var end := minf(w.halt, w.length)
+	var end := minf(w.halt, w.length) if junction else w.length + 0.6
 	var mid := func(d: float) -> Vector2: return (_on(w, d) + _on(o, d * o.length / w.length)) / 2
 	var free := func(a: float, b: float) -> bool: return not w.zebras.any(func(z): return z[1] > a - 1.3 and z[1] < b + 1.3)
 	var d := 0.4
 	while d < end - 0.6:
-		var solid := d > end - SOLID
+		var solid := junction and d > end - SOLID
 		var to := minf(d + STROKE, end - 0.1)
 		if free.call(d, to): _stripe(st, mid.call(d), mid.call(to), 0.11, 0.1505)
-		d = to if solid else d + STROKE * 2.4 if d + STROKE * 2.4 < end - SOLID else maxf(to, end - SOLID)
+		d = to if solid else d + STROKE * 2.4 if not junction or d + STROKE * 2.4 < end - SOLID else maxf(to, end - SOLID)
+	if not junction: return
 	for lane: Traffic.Way in [w, o]:
 		var says := {}
 		for t in lane.turns: says[t.says] = true

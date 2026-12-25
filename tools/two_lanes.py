@@ -55,11 +55,11 @@ def main(city):
     for q in olds:
         f, t = int(q['from']), int(q['to']); A, B = of[f], of[t]
         if len(A) == 1 and len(B) == 1: new.append((q, A[''], B[''])); continue
-        w = way(q); left = any(way(o) < 0 for o in olds if o['from'] == q['from']); fresh.add(q['node'])
+        w = way(q); arm = {way(o) for o in olds if o['from'] == q['from']}; left = -1 in arm; both = len(arm) == 1; fresh.add(q['node'])      # both: a roundabout, there is only one way to go
         for l in A:
-            if l == 'L' and w > 0 or l == 'R' and w < 0: continue
+            if not both and (l == 'L' and w > 0 or l == 'R' and w < 0): continue
             for m in B:
-                if w == 0 and l and m and l != m: continue
+                if (w == 0 or both) and l and m and l != m: continue
                 if w == 0 and l == 'L' and not m and left: continue      # two into one: the left lane is for those who turn left
                 new.append((moved(q, beside(P(q), side(l), side(m))), A[l], B[m]))
     lanes = [of[i].get('R') or of[i][''] for i in of] + [of[i]['L'] for i in of if 'L' in of[i]]; T['paths'] = lanes + [q for q, _, _ in new]

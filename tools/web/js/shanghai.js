@@ -26,7 +26,7 @@ function shanghaiPlan() {
       { name: 'Century Avenue', rank: 1, pave: 9, main: true, lanes: 2, pts: ['gC', 'ca', 'hw'] }, { name: 'Century Avenue', rank: 1, pave: 9, front: 3.55, pts: ['hw', 'gateNW'] },
       { name: 'Lujiazui Ring Road', rank: 1, pave: 9, front: 3.55, pts: ['gE', 'mz', 'pearl', 'cc'] },
       { name: 'Pudong South Road', rank: 1, pave: 9, main: true, pts: ['gS', 'qc', 'qm', [-42.4, 49], 'qs', 'bW2'] },
-      { name: 'Dongfang Road', pave: 9, front: 3.55, pts: ['hw', 'hl', 'hc', 'hs'] }, { name: 'Airport Road', pave: 9, front: 3.55, pts: ['dream', [-97.6, 20], [-100, 33], [-97, 45], 'airport', [-79.5, 47.4], 'hs'] },
+      { name: 'Dongfang Road', pave: 9, front: 3.55, pts: ['hw', [-80.6, -27], 'hl', 'hc', 'hs'] }, { name: 'Airport Road', pave: 9, front: 3.55, pts: ['dream', [-97.6, 20], [-100, 33], [-97, 45], 'airport', [-79.5, 47.4], 'hs'] },
       { name: 'Pudong Avenue', pave: 9, front: 3.55, pts: ['hw', [-74.6, -50], [-69, -59.4], 'hn', [-49, -65.6], 'qn', 'bW1'] },
       { name: 'Dongchang Road', rank: 1, pave: 9, main: true, pts: ['hs', 'stars', 'qm', 'cs'] },
       { name: 'Castle Road', pave: 9, front: 3.55, pts: ['gateW', 'dream'] }, { name: 'Meadow Road', pave: 9, front: 3.55, pts: ['hc', 'dream'] }, 
@@ -288,7 +288,7 @@ function hkLane(k, e, o) {
   hkAcross(o.layers[2], e, o, r, at, cars, other, wide);
   /* a gate over the mouth, unless a train or a board has the place */
   if (!underMetro(e)) for (const end of [0, 1]) for (let d = 1; d < 11; d += 0.3) { const p = at(end ? e.len - d : d), q = (u) => [p[0] + p[2] * u, p[1] + p[3] * u]; if (cars(p[0], p[1]) < 6.4) continue; if (d < 1.5 || e.len < 16) break; const S = [1, -1].map((s) => q((e.foot - 0.34) * s));
-    if (![1, -1].every((s) => o.house(...q((e.foot + 0.5) * s))) || S.some((v) => o.atDoor(...v) || other(...v) || o.feet.some((l) => Math.hypot(l[0] - v[0], l[1] - v[1]) < 0.8) || stalls.some((l) => Math.hypot(l[0] - v[0], l[1] - v[1]) < 1.35))
+    if (S.some((v) => o.atDoor(...v) || other(...v) || o.feet.some((l) => Math.hypot(l[0] - v[0], l[1] - v[1]) < 0.8) || stalls.some((l) => Math.hypot(l[0] - v[0], l[1] - v[1]) < 1.35))
       || HK_HUNG.some((l) => { for (let t = 0; t <= 1; t += 0.2) { const x = l[0] + (l[2] - l[0]) * t - p[0], z = l[1] + (l[3] - l[1]) * t - p[1]; if (Math.abs(x * p[3] - z * p[2]) < 0.95 && Math.abs(x * p[2] + z * p[3]) < e.foot + 0.4 && l[5] > 2.3 && l[4] < 5.2) return true; } return false; })) continue;
     k.at(p[0], 0, p[1], Math.atan2(-p[3], p[2]), () => hkGate(k, e.foot, HK_BOARDS[Math.floor(r() * 8)])); HK_HUNG.push([...S[0], ...S[1], 2.3, 5]); break; }
   /* posts across both ends, where the street for cars begins, and the blue round sign with it */
@@ -410,10 +410,10 @@ function hkRoad(k, e, o) {
   }
   /* ---- the green strip: a hedge with flowers, small trees, tall lamps with an arm to both sides ---- */
   const feet = (x, z, a) => o.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < a), low = underMetro(e), L = MEDIAN, over = [];
-  for (let d = 13 + r() * 5; !low && d < e.len - 13; d += 1) {
-    const p = at(d), q = (u, v) => [p[0] + p[2] * u + p[3] * v, p[1] + p[3] * u - p[2] * v], end = e.front + 0.75; if (![end, -end, end + 0.9, -end - 0.9].every((u) => [-0.95, 0, 0.95].every((v) => o.house(...q(u, v))))) continue;
+  for (let d = 9 + r() * 3; !low && d < e.len - 9; d += 0.6) {
+    const p = at(d), q = (u, v) => [p[0] + p[2] * u + p[3] * v, p[1] + p[3] * u - p[2] * v], end = e.front + 0.75; if (![end, -end].every((u) => [-0.8, 0, 0.8].every((v) => o.house(...q(u, v))))) continue;
     if (HK_HUNG.some((l) => { for (let t = 0; t <= 1; t += 0.2) { const x = l[0] + (l[2] - l[0]) * t - p[0], z = l[1] + (l[3] - l[1]) * t - p[1]; if (Math.abs(x * p[3] - z * p[2]) < 1.35 && Math.abs(x * p[2] + z * p[3]) < end && l[5] > 3.3 && l[4] < 6.5) return true; } return false; })) continue;
-    k.at(p[0], 0, p[1], Math.atan2(-p[3], p[2]), () => hkSkywalk(k, end * 2 + 0.6, Math.hypot(p[0] - OLD_TOWN[0], p[1] - OLD_TOWN[1]) < OLD_TOWN[2] + 6, HK_BOARDS[Math.floor(r() * 8)])); HK_HUNG.push([...q(end, 0), ...q(-end, 0), 3.4, 6.4]); over.push(d); d += 26 + r() * 10;
+    k.at(p[0], 0, p[1], Math.atan2(-p[3], p[2]), () => hkSkywalk(k, end * 2 + 0.6, Math.hypot(p[0] - OLD_TOWN[0], p[1] - OLD_TOWN[1]) < OLD_TOWN[2] + 6, HK_BOARDS[Math.floor(r() * 8)])); HK_HUNG.push([...q(end, 0), ...q(-end, 0), 3.4, 6.4]); over.push(d); d += 20 + r() * 8;
   }
   for (const [a, b] of Streets.strips(e)) {
     let i = 0; for (let d = a + 0.35; d < b - 0.35; d += 0.92, i++) { const p = at(d), ry = Math.atan2(-p[3], p[2]) + Math.PI / 2; if (feet(p[0], p[1], 1.15)) continue; const under = over.some((q) => Math.abs(q - d) < 2.1), lamp = i % 9 === 4 && !under, tree = (i % 9 === 0 || i % 9 === 7) && !under;
@@ -435,8 +435,8 @@ function hkRoad(k, e, o) {
     let from = 0; for (const q of [...own, { a: e.len, b: e.len }]) { const a = from + 0.4, b = q.a - 0.4; from = q.b; let open = null; for (let d = a; d <= b + 0.01; d += 0.4) { const p = at(d), x = p[0] + p[2] * (K + 0.34) * s, z = p[1] + p[3] * (K + 0.34) * s, ok = !busy(x, z, 2.4) && Object.keys(NODES).every((v) => Math.hypot(NODES[v][0] - p[0], NODES[v][1] - p[1]) > (Streets.deg[v] > 2 ? 11 : Streets.meet[v] > 2 ? 3 : 0)) && d + 0.4 <= b; if (ok && open === null) open = d; if (!ok && open !== null) { if (d - open > 1.4) hkRailing(k, at, open, d - 0.2, (K + 0.34) * s); open = null; } } }
     for (let i = 1; i < own.length; i++) { const d = (own[i - 1].b + own[i].a) / 2, w = own[i].a - own[i - 1].b; put(d, K + 0.95, s, () => { k.cyl(0, 0.1, 0, 0.05, 0.09, 3.9, 7, HK.steel); k.beam([0, 3.8, 0], [0, 4.05, 0.9], 0.06, HK.steel); k.lit(-2.2, () => k.box(0, 3.96, 1, 0.24, 0.07, 0.5, '#fff0cf')); k.mark(0, 3.8, 1, '#ffd592', 1.05, 3.2); neon(k, 0.34, 2.6, 0, 0.5, 1.3, HK_BOARDS[i % 8], 0, 1.6); k.box(0.34, 1.9, -0.04, 0.56, 1.4, 0.05, HK.dark); }); if (w > 3) { put(d - 1.1, K + 0.85, s, () => HK_THINGS[(i + 1) % 7](k, r)); put(d + 1.1, K + 0.85, s, () => HK_THINGS[(i * 3 + 2) % 7](k, r)); } }
     /* roofs over the pavement where the row of houses has no gap */
-    if (e.twin) for (let d = 9 + r() * 6; d < e.len - 14; d += 0.8) { const L = 7.2; if (![0, 0.25, 0.5, 0.75, 1].every((t) => { const p = at(d + L * t), x = (u) => p[0] + p[2] * u * s, z = (u) => p[1] + p[3] * u * s; return o.house(x(e.front + 0.6), z(e.front + 0.6)) && !busy(x(K + 0.95), z(K + 0.95), 1.2) && !over.some((q) => Math.abs(q - d - L * t) < 1.6); })) continue;
-      const a = at(d), b = at(d + L), p = at(d + L / 2); if (Math.abs(a[2] * b[3] - a[3] * b[2]) > 0.05) continue; k.at(p[0] + p[2] * (K + 0.95) * s, 0, p[1] + p[3] * (K + 0.95) * s, Math.atan2(p[2] * s, p[3] * s), () => hkCover(k, L, HK_BOARDS[Math.floor(r() * 8)])); d += L + 9 + r() * 6; }
+    if (e.twin) for (let d = 9 + r() * 6; d < e.len - 14; d += 0.8) { const L = r() < 0.5 ? 7.2 : 4.8; if (![0, 0.25, 0.5, 0.75, 1].every((t) => { const p = at(d + L * t), x = (u) => p[0] + p[2] * u * s, z = (u) => p[1] + p[3] * u * s; return o.house(x(e.front + 0.6), z(e.front + 0.6)) && !busy(x(K + 0.95), z(K + 0.95), 1.2) && !over.some((q) => Math.abs(q - d - L * t) < 1.6); })) continue;
+      const a = at(d), b = at(d + L), p = at(d + L / 2); if (Math.abs(a[2] * b[3] - a[3] * b[2]) > 0.05) continue; k.at(p[0] + p[2] * (K + 0.95) * s, 0, p[1] + p[3] * (K + 0.95) * s, Math.atan2(p[2] * s, p[3] * s), () => hkCover(k, L, HK_BOARDS[Math.floor(r() * 8)])); d += L + 6 + r() * 5; }
     /* along the fronts of the houses */
     for (let d = 3; d < e.len - 2; d += 2.4 + r() * 2) { const p = at(d); if (!o.house(p[0] + p[2] * s * 6.6, p[1] + p[3] * s * 6.6)) continue; put(d, 5.7, s, (k) => HK_THINGS[Math.floor(r() * 5)](k, r), 0.4, more); }
   }
