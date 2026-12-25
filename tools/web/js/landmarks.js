@@ -604,4 +604,5 @@ function buildSite(k, l, out) {
   k.column(w / 2 - 4, 0.1, -d / 2 + 3.2, 0.34, 1.4, C.trav); k.column(w / 2 - 5.6, 0.1, -d / 2 + 3, 0.34, 0.8, C.trav); k.rubble(-w / 2 + 3.8, d / 2 - 3.6, 1.6, 10, C.trav);
   for (const [x, y, z] of [[w / 2 - 3.8, 0.1, d / 2 - 3.6], [w / 2 - 5, 0.1, d / 2 - 3.4], [w / 2 - 4.3, 1, d / 2 - 3.5]]) { k.box(x, y, z, 1, 0.9, 1, C.ochre); k.box(x, y + 0.35, z, 1.06, 0.18, 1.06, C.wood); }
   k.at(-w / 2 + 3.6, 0.1, -d / 2 + 3.4, 0.7, () => { k.box(0, 0, 0, 1.6, 0.3, 1.6, C.woodDark); k.cyl(0, 0.3, 0, 0.14, 0.2, 4, 6, C.ochre); k.box(1.1, 4, 0, 4, 0.2, 0.2, C.ochre); k.box(-1.1, 3.6, 0, 0.6, 0.6, 0.6, C.grey); k.cyl(2.6, 2.4, 0, 0.03, 0.03, 1.6, 4, C.iron); k.box(2.6, 1.8, 0, 0.8, 0.6, 0.8, C.travLight); });
+  if (l.wild) l.wild(k);      // what lies behind it as long as nothing is built
 }
