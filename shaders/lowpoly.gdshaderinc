@@ -18,6 +18,7 @@ global uniform vec3 g_river_deep;                 // its two colours in linear l
 global uniform vec3 g_river_light;
 global uniform float g_wet;                       // the ground in the rain (scripts/weather.gd)
 global uniform vec3 g_season;                    // how much of winter (snow), autumn and spring there is
+global uniform vec4 g_leaves;                    // the trees of this city: how many turn in autumn, how many bloom in spring, how withered they are in winter, 1 = its pink ones are cherries (green in summer, red in autumn)
 global uniform sampler2DArray g_detail : filter_linear_mipmap, repeat_enable;   // what surfaces are made of, tools/detail.py: colour times twice this
 global uniform vec3 g_old;                       // the old part of a mountain town, where the streets are cobbled: x, z, how far around
 global uniform vec4 g_ways;                      // and what the streets, the pavements and the yards of this city are made of (Main.WAYS); w: a brown with more green in it than this is rock or iron, not wood
@@ -54,6 +55,11 @@ global uniform vec4 g_shadow;        // pixels along one side (0 = no shadows), 
 #ifndef DEPTH                        // a picture cannot be looked up while it is being taken
 global uniform sampler2D g_still : filter_nearest, repeat_disable;    // depth of what stands still in red and green
 global uniform sampler2D g_moving : filter_linear, repeat_disable;    // and of what moves; alpha = there is something
+#endif
+#ifdef DEPTH
+uniform float crown_from = 0.0;      // trees: how high above their foot the crown begins (scripts/sunlight.gd)
+varying flat float crown_at;         // that in the city, in half metres
+varying vec2 stem;                   // how far from the middle of the trunk
 #endif
 varying flat vec3 haze;              // colour of the haze, ready for the screen
 #if !defined(DEPTH) && !defined(PLATE) && !defined(BACKDROP) && !defined(FX) && !defined(PERSON)
@@ -98,6 +104,8 @@ varying float stirs;                 // sways or ripples: that is not still
 #endif
 #ifdef BACKDROP
 uniform sampler2D dim_pic : filter_nearest, repeat_disable;    // how the city looks in the shadow
+uniform sampler2D sun_was : filter_nearest, repeat_disable;    // and what it added before its last step
+uniform float fade = 1.0;
 uniform sampler2D sun_pic : filter_nearest, repeat_disable;    // what the sun adds to that
 uniform sampler2D deep_pic : filter_nearest, repeat_disable;   // how far away: red and green; blue = a television flickers here
 uniform float reach = 500.0;
@@ -182,7 +190,7 @@ float made_of(vec3 s, int kind, float sways, vec3 wn) {
 		else k = int(over_ground > 0.105 && light < 0.58 ? g_ways.x : over_ground < 0.075 ? g_ways.z : g_ways.y);
 	}
 	else if (kind == 12) k = WOOD;
-	else if (kind > 0 && kind < 6 || kind > 8 && kind < 14) return 0.0;        // glass, railings, flowers: they are drawn already
+	else if (kind > 0 && kind < 6 || kind > 8 && kind < 14 || kind > 15 && kind < 20) return 0.0;        // glass, railings, flowers: they are drawn already
 	else if (kind == 0) {
 		if (green) return 0.0;                                  // meadows, firs, hedges
 		if (s.b > s.r && light > 0.87 && up > 0.2) k = SNOW;
@@ -320,13 +328,18 @@ vec3 meadow(vec3 c, inout vec3 s0, vec3 wn, float gap) {
 #ifndef PERSON
 // Autumn leaves, blossoms and snow. s0 = the colour of the model, c = the same in linear light, wn = which way it faces.
 vec3 in_season(vec3 c, vec3 s0, vec3 wn) {
-	if (g_season.x + g_season.y + g_season.z > 0.0 && wet < 0.2 && glow <= 0.0) {
+	if (g_season.x + g_season.y + g_season.z + g_leaves.z + g_leaves.w > 0.0 && wet < 0.2 && glow <= 0.0) {
 		vec3 s = s0;
 		float green = step(s.r * 1.05, s.g) * step(s.b * 1.25, s.g) * step(s.r * -1.0 + s.g * 0.48, 0.0), h = leafy - 1.0, crown = step(0.5, leafy);
-		float leaf = green * crown;   // crowns of the round trees and bushes; firs stay green
-		c = mix(c, mix(h < 0.4 ? vec3(0.80, 0.27, 0.03) : h < 0.75 ? vec3(0.86, 0.45, 0.04) : vec3(0.62, 0.12, 0.04), c, 0.18), leaf * g_season.y);
-		c = mix(c, c * vec3(1.75, 0.95, 0.75), green * (1.0 - crown) * g_season.y * 0.6);
-		c = mix(c, h < 0.42 ? vec3(0.90, 0.45, 0.58) : c * vec3(1.25, 1.25, 0.9), leaf * g_season.z);
+		if (g_leaves.w * crown > 0.0 && s.r > s.g + 0.1 && s.b > s.g && h > 0.3) {      // a cherry tree; three in ten are of a kind that blooms all year
+			c = mix(vec3(0.19, 0.42, 0.06) * (0.55 + s.g * 0.7), c, g_season.z);
+			green = 1.0;
+		}
+		float leaf = green * crown, turns = leaf * step(fract(h * 7.3), g_leaves.x);   // crowns of the round trees and bushes; firs stay green
+		c = mix(c, mix(h < 0.4 ? vec3(0.80, 0.27, 0.03) : h < 0.75 ? vec3(0.86, 0.45, 0.04) : vec3(0.62, 0.12, 0.04), c, 0.18), turns * g_season.y);
+		c = mix(c, vec3(0.34, 0.20, 0.07) * (0.7 + 0.6 * s.g), turns * g_leaves.z);
+		c = mix(c, c * vec3(1.75, 0.95, 0.75), green * (1.0 - crown) * g_season.y * 0.6 * g_leaves.x);
+		c = mix(c, h < 0.42 * g_leaves.y ? vec3(0.90, 0.45, 0.58) : c * vec3(1.25, 1.25, 0.9), leaf * g_season.z * (1.0 - g_leaves.w));
 		c = mix(c, c * vec3(1.12, 1.14, 0.8), green * (1.0 - crown) * g_season.z);
 		// snow lies on whatever faces the sky; the wheels keep the streets half clear
 		float road = step(over_ground, 0.3) * max(step(s.r, s.b - 0.02) * step(s.r, 0.66), 1.0 - step(0.5, abs(cobbled(s) - 1.0))), drift = 0.5 + 0.25 * sin(at.x * 0.9 + sin(at.z * 0.7) * 1.6) + 0.25 * sin(at.z * 1.1 + at.x * 0.35);
@@ -349,6 +362,8 @@ float facet(vec2 p, float near) {
 	return mix(0.5, mix(0.25, 0.75, dice(k + 0.37 * step(1.0, f.x + f.y))), near);
 }
 // c = how it looks so far, s0 = the colour of the model, light = how much light the picture of tools/floor.py leaves
+const float CRISP = 0.07;      // how soft the line between two materials is (0.18 looked blurred all over the city), and how far it wanders in and out
+const float JAGGED = 0.5;
 vec3 mingled(vec3 c, inout vec3 s0, float light, float up) {
 	vec2 u = (at.xz - g_blend_box.xy) * g_blend_box.zw;
 	if (abs(u.x - 0.5) > 0.498 || abs(u.y - 0.5) > 0.498) return c;      // beyond the picture its last row would go on for ever: purple and black streaks in the meadows
@@ -359,19 +374,20 @@ vec3 mingled(vec3 c, inout vec3 s0, float light, float up) {
 	int laid = int(made + 0.5) % 64 / 16;
 	vec2 p = laid == 0 ? at.xz : laid == 1 ? vec2(at.x, -at.y) : vec2(at.z, -at.y);
 	float px = max(length(vec2(length(dFdx(p)), length(dFdy(p)))), 0.0001), near = clamp(0.3 / px - 0.7, 0.0, 1.0);
-	if (near <= 0.0) {                    // too far away for facets: what follows comes to the same
-		float t = smoothstep(-0.18, 0.18, m.a - 0.5);
-		if (t > 0.5) s0 = o;
-		return mix(c, to_light(o) * light, t);
-	}
-	float n = facet(p, near);
 	bool dark = dot(s0 - o, vec3(1.0)) < 0.0;
-	float t = smoothstep(-0.18, 0.18, m.a - (dark ? n : 1.0 - n));
+	float apart = min(1.0, 2.5 * length(s0 - o)), edge = smoothstep(0.22, 0.5, m.a) * apart;      // along the line the lighter one is a little darker, the darker one a little lighter: it has an edge
+	if (near <= 0.0) {                    // too far away for facets: what follows comes to the same
+		float t = smoothstep(-CRISP, CRISP, m.a - 0.5);
+		if (t > 0.5) s0 = o;
+		return mix(c, to_light(o) * light, t) * mix(1.0, dark != (t > 0.5) ? 1.04 : 0.9, edge);
+	}
+	float n = mix(0.5, facet(p, near), JAGGED);
+	float t = smoothstep(-CRISP, CRISP, m.a - (dark ? n : 1.0 - n));
 	// The lighter of the two lies on top: a bright rim towards the sun, a little shade behind it
-	float n2 = facet(p + FROM_SUN * 0.07, near), t2 = smoothstep(-0.18, 0.18, m.a - (dark ? n2 : 1.0 - n2)), step_ = dark ? t2 - t : t - t2;
-	step_ *= near * min(1.0, 2.5 * length(s0 - o));
+	float n2 = mix(0.5, facet(p + FROM_SUN * 0.07, near), JAGGED), t2 = smoothstep(-CRISP, CRISP, m.a - (dark ? n2 : 1.0 - n2)), step_ = dark ? t2 - t : t - t2;
+	step_ *= near * apart;
 	if (t > 0.5) s0 = o;
-	return mix(c, to_light(o) * light * (0.88 + 0.24 * n), t) * (1.0 - 0.34 * max(step_, 0.0) + 0.16 * max(-step_, 0.0));
+	return mix(c, to_light(o) * light * (0.94 + 0.12 * n), t) * mix(1.0, dark != (t > 0.5) ? 1.04 : 0.9, edge) * (1.0 - 0.4 * max(step_, 0.0) + 0.2 * max(-step_, 0.0));
 }
 #endif
 
@@ -469,6 +485,8 @@ const float SPEED = 0.6;   // of the current, metres per second
 const float DECK = 3.4;    // half the width of a bridge, and a pier of 0.85 metres stands on each side of its middle arch (tools/waterside.py)
 varying vec3 wake;         // the nearest pier: how far beside it, how far down the river from the middle of the bridge (99 = none near), a number of its own
 float pier() { return 0.1923 * (2.0 * g_river_half - 1.7) + 0.425; }       // from the middle of the bridge to the middle of a pier
+// how far beside the middle of the river, square to the current there
+float abeam(vec2 q, float way) { float tilt = river_x(q.y + 0.5) - river_x(q.y - 0.5); return (q.x - river_x(q.y)) * sign(way) / sqrt(1.0 + tilt * tilt); }
 float surge(float own_) { return 0.5 + 0.32 * sin(g_time * 1.9 + own_) + 0.18 * sin(g_time * 3.1 + own_ * 1.7); }      // the current pushes against it, now more, now less
 // How much foam there is: it piles up in front of a pier, runs off on both sides in a V that opens, and tumbles in the lee behind it
 float foam() {
@@ -486,7 +504,7 @@ float foam() {
 	}
 	float bank = g_river_half - abs(at.x - river_x(at.z));
 	float strand = sin(at.x * 2.1 + 1.4 * sin(at.z * 0.35 - g_time * 0.2));
-	much = max(much, 0.36 * smoothstep(0.75, 0.1, bank) + falls[0].z * (0.07 + 0.07 * strand));      // torn off along the banks, and all over a mountain stream
+	much = max(much, 0.6 * smoothstep(0.42, 0.0, bank) + falls[0].z * (0.07 + 0.07 * strand));      // torn off along the banks, and all over a mountain stream
 	vec3 f = water_face(vec2(at.x, at.z - g_time * SPEED * 1.35) / 0.3, g_time * 0.6);      // it is made of small triangles that run with the current
 	float seen = smoothstep(0.55, 0.2, length(fwidth(at.xz)) / 0.3);
 	return clamp(mix(much * much * 0.8, smoothstep(0.0, 0.16, much - 0.12 - 0.8 * f.z), seen), 0.0, 1.0) * 0.85;
@@ -544,14 +562,15 @@ void vertex() {
 	float dark_ = 1.0;
 	for (int k = 0; k < SPANS && spans[k].z + spans[k].w != 0.0; k++) {
 		vec2 across = spans[k].zw, along = vec2(-across.y, across.x);
-		float d = dot(mid.xz - spans[k].xy, along), side_ = dot(mid.xz - spans[k].xy, across) < 0.0 ? -1.0 : 1.0;
+		float d = dot(mid.xz - spans[k].xy, along);
 		dark_ *= 1.0 - 0.6 * smoothstep(4.6, 2.9, abs(d));      // the dark under the bridges
 		if (d < -DECK - 5.0 || d > DECK + 9.0) continue;
+		float bent_ = smoothstep(DECK - 1.5, DECK + 1.0, d), side_ = mix(dot(mid.xz - spans[k].xy, across), abeam(mid.xz, across.x), bent_) < 0.0 ? -1.0 : 1.0;      // behind the bridge the wake goes with the river round its bends
 		vec2 foot_ = spans[k].xy + across * side_ * pier(), nose = foot_ - along * (DECK + 0.75);
 		float own_ = float(k) * 2.3 + side_, high = 0.05 + 0.2 * surge(own_);
 		A.y += high * exp(-1.6 * dot(A.xz - nose, A.xz - nose)); B.y += high * exp(-1.6 * dot(B.xz - nose, B.xz - nose)); C.y += high * exp(-1.6 * dot(C.xz - nose, C.xz - nose));      // it swells up in front of a pier
 		vec2 here_ = (corner < 0.5 ? A : corner < 1.5 ? B : C).xz;
-		wake = vec3(dot(here_ - foot_, across), dot(here_ - spans[k].xy, along), own_);
+		wake = vec3(mix(dot(here_ - foot_, across), abeam(here_, across.x) - side_ * pier(), bent_), dot(here_ - spans[k].xy, along), own_);
 	}
 	VERTEX = corner < 0.5 ? A : corner < 1.5 ? B : C;
 	NORMAL = normalize(cross(B - A, C - A));
@@ -578,6 +597,11 @@ void vertex() {
 	// People and cars: MODEL_MATRIX is a message from scripts/glide.gd, "from here to there in so many milliseconds".
 	float own = fract(MODEL_MATRIX[3].z), sec = floor(MODEL_MATRIX[3].z) * 0.001, way = clamp((g_time - MODEL_MATRIX[2].z) / max(sec, 0.001), 0.0, 1.0);
 	float yaw = mix(MODEL_MATRIX[2].x, MODEL_MATRIX[2].y, way), size = mix(MODEL_MATRIX[3].x, MODEL_MATRIX[3].y, way);
+#ifdef TINTED
+	vec2 tilt = floor(MODEL_MATRIX[3].xy * 0.1 + 0.5);        // on a ramp: how steep, see tilted() in glide.gd
+	size = mix(MODEL_MATRIX[3].x - tilt.x * 10.0, MODEL_MATRIX[3].y - tilt.y * 10.0, way);
+	float climbs = mix(tilt.x, tilt.y, way) * 0.002;
+#endif
 	float pace = length(MODEL_MATRIX[1].xz - MODEL_MATRIX[0].xz) / max(sec, 0.001);   // metres per second
 	pace *= 1.0 - smoothstep(0.05, 0.35, g_time - MODEL_MATRIX[2].z - sec);     // whoever has arrived and hears nothing new stands still
 #ifdef PERSON
@@ -613,9 +637,13 @@ void vertex() {
 			turned = mat3(vec3(c.y, 0.0, -s.y), vec3(0.0, 1.0, 0.0), vec3(s.y, 0.0, c.y)) * mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, c.x, s.x), vec3(0.0, -s.x, c.x)) * mat3(vec3(c.z, s.z, 0.0), vec3(-s.z, c.z, 0.0), vec3(0.0, 0.0, 1.0));
 		}
 	} else if (kind == 1) {
-		float sec = MODEL_MATRIX[2].x, u = fract(g_time / sec + MODEL_MATRIX[2].y) * sec, s = (0.11 + 0.06 * u / sec) * (MODEL_MATRIX[2].z < 0.0 ? 0.55 : 1.0);
-		size = vec3(s, s * 1.3, s);
-		here = vec3(here.x + v.x * u, max(0.3 + MODEL_MATRIX[2].z, here.y + v.y * u - 4.5 * u * u), here.z + v.z * u);
+		// a drop: slim along its way, longer the faster it is; where it meets the water it runs out as a flat ring
+		float sec = MODEL_MATRIX[2].x, u = fract(g_time / sec + MODEL_MATRIX[2].y) * sec, s = (0.055 + 0.025 * fract(MODEL_MATRIX[2].y * 7.3)) * (MODEL_MATRIX[2].z < 0.0 ? 0.6 : 1.0);
+		float floor_ = 0.3 + MODEL_MATRIX[2].z, land = (v.y + sqrt(max(0.0, v.y * v.y + 18.0 * (here.y - floor_)))) / 9.0, a = min(u, land), on = (u - land) / max(0.05, sec - land);
+		vec3 way_ = normalize(vec3(v.x, v.y - 9.0 * a, v.z) + vec3(1e-4, 0.0, 0.0)), side = normalize(cross(way_, vec3(0.0, 0.0, 1.0)));
+		here = vec3(here.x + v.x * a, max(floor_, here.y + v.y * a - 4.5 * a * a), here.z + v.z * a);
+		if (on < 0.0) { size = vec3(s, s * (1.5 + 0.35 * abs(v.y - 9.0 * a)), s); turned = mat3(side, way_, cross(side, way_)); }
+		else size = vec3(s * (1.5 + 3.0 * on), s * 0.35 * (1.0 - on), s * (1.5 + 3.0 * on)) * step(on, 0.98);
 	} else {
 		float i = v.x, big = v.y, u = fract(g_time * 1.5 + i * 0.25 + abs(here.x)), s = 0.21 * (1.0 - u) * (0.8 + sin(g_time * 20.0 + i) * 0.2) * big;
 		size = vec3(s, s * 1.4, s);
@@ -830,6 +858,9 @@ void vertex() {
 #else
 	here.y += rise(here.xz);
 #endif
+#ifdef TINTED
+	if (climbs != 0.0) { vec3 up_ = normalize(turn[2] + vec3(0.0, climbs, 0.0)); turn = mat3(turn[0], cross(up_, turn[0]), up_); }      // the ramp of a road on pillars
+#endif
 #ifdef PERSON
 	float lean = swing * 0.05 + sways, up = 0.42 + rises + mix(sin(g_time * 2.0 + own * 40.0) * 0.012, abs(cos(gait)) * 0.07, walks);
 	mat3 turned = turn * mat3(vec3(cos(lean), sin(lean), 0.0), vec3(-sin(lean), cos(lean), 0.0), vec3(0.0, 0.0, 1.0));
@@ -860,6 +891,10 @@ void vertex() {
 	vec3 hill = ground_at(at.xz);
 #endif
 	at.y += hill.r;
+#if defined(OPENGL) && defined(DEPTH)
+	crown_at = crown_from > 0.0 ? floor((MODEL_MATRIX[3].y + crown_from * length(MODEL_MATRIX[1].xyz) + ground_at(MODEL_MATRIX[3].xz).r) * 2.0 + 0.5) : 0.0;
+	stem = at.xz - MODEL_MATRIX[3].xz;
+#endif
 	mat3 stands = mat3(MODEL_MATRIX);        // straight up, whichever way the model is turned: the sails of a mill, the wings of a bird
 	VERTEX += hill.r * vec3(stands[0].y, stands[1].y, stands[2].y) / max(vec3(dot(stands[0], stands[0]), dot(stands[1], stands[1]), dot(stands[2], stands[2])), vec3(1e-6));
 #endif
@@ -1034,6 +1069,7 @@ vec3 plate(uint layers, float far, vec3 dim, vec3 sun) {
 #ifdef BACKDROP
 void fragment() {
 	vec3 dim = textureLod(dim_pic, SCREEN_UV, 0.0).rgb, sun = textureLod(sun_pic, SCREEN_UV, 0.0).rgb, deep = textureLod(deep_pic, SCREEN_UV, 0.0).rgb;
+	if (fade < 1.0) sun = mix(textureLod(sun_was, SCREEN_UV, 0.0).rgb, sun, fade);      // the sun has moved on a little
 	float far = (floor(deep.r * 255.0 + 0.5) + deep.g) / 255.0 * reach;   // the picture has 10 bits per colour, which do not hit every 255th
 	at = CAMERA_POSITION_WORLD + ray * far;
 	vec4 clip = PROJECTION_MATRIX * vec4(0.0, 0.0, -far, 1.0);
@@ -1073,7 +1109,11 @@ void fragment() {
 #elif defined(DEPTH)
 void fragment() {
 	float deep = clamp(-VERTEX.z / (2.0 / abs(PROJECTION_MATRIX[2][2]) + 0.1), 0.0, 0.9999) * 255.0;   // the same as g_sun_map tells, which may still be that of the picture before
-	ALBEDO = exactly(vec3(floor(deep) / 255.0, fract(deep), 0.0));
+	float tree = 0.0;      // for scripts/hollows.gd, two numbers in one: 1 to 15 = where the crown begins in half metres, over and over; what is left = how far to the trunk, up to a metre
+#ifdef OPENGL
+	if (crown_from > 0.0) tree = (1.0 + mod(crown_at, 15.0) + 0.1 + min(length(stem) / 1.3, 0.78)) / 16.0;
+#endif
+	ALBEDO = exactly(vec3(floor(deep) / 255.0, fract(deep), tree));
 }
 #else
 void fragment() {
@@ -1102,7 +1142,7 @@ void fragment() {
 	vec3 wn = unpack(side) * 2.0 - 1.0;
 #endif
 #if defined(SEASON) && !defined(CASCADE)
-	if (l_plain < 0.5) { c = encode(in_season(pow(c, vec3(2.2)), COLOR.rgb, wn)); seen = c * dim; }
+	if (l_plain < 0.5 && (leafy > 0.5 || g_leaves.y > 0.9)) { c = encode(in_season(pow(c, vec3(2.2)), COLOR.rgb, wn)); seen = c * dim; }
 #endif
 #ifdef NIGHT
 	vec3 lamp = texture(g_lamps, (at.xz - g_box.xy) * g_box.zw).rgb * (1.0 - smoothstep(2.6, 8.5, over_ground)) * (0.8 + 0.2 * wn.y) * (1.0 + 0.2 * dot(wn.xz, BRIGHT));

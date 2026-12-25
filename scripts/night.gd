@@ -7,19 +7,23 @@ var sun: DirectionalLight3D
 var env: Environment
 var night := 0.0
 var now := []                # the light in numbers, for plate.gd: the last one says whether windows are lit
+var aim := Vector3.UP         # where sun or moon stand now; scripts/sunlight.gd follows in small steps
 var power := Vector3.ONE     # how strong the sun is, compared with the light in the shadow
 var base: Image
 var img: Image
 var tex: ImageTexture
 var patches := {}
+var moved := Vector2i.ZERO      # where the middle of the town lies in the picture of the light
 var halos: MultiMeshInstance3D
 
 func setup(s: DirectionalLight3D, e: Environment) -> void:
 	sun = s; env = e
 	var L: Dictionary = Game.data.lamps
-	base = Game.res("lamps"); img = base.duplicate(); tex = ImageTexture.create_from_image(img)
+	var wide: Array = L.get("wide", [L.x0, L.z0, 0, 0])      # with the streets around the middle (tools/wide_lamps.gd)
+	moved = Vector2i(int(wide[2]), int(wide[3]))
+	base = Game.res("lamps_wide" if L.has("wide") else "lamps"); img = base.duplicate(); tex = ImageTexture.create_from_image(img)
 	RenderingServer.global_shader_parameter_set("g_lamps", tex)
-	RenderingServer.global_shader_parameter_set("g_box", Vector4(L.x0, L.z0, 1.0 / (L.w * L.S), 1.0 / (L.h * L.S)))
+	RenderingServer.global_shader_parameter_set("g_box", Vector4(wide[0], wide[1], 1.0 / (base.get_width() * L.S), 1.0 / (base.get_height() * L.S)))
 	halos = MultiMeshInstance3D.new(); halos.multimesh = MultiMesh.new(); halos.multimesh.transform_format = MultiMesh.TRANSFORM_3D; halos.multimesh.use_custom_data = true; halos.multimesh.use_colors = true
 	halos.multimesh.mesh = QuadMesh.new(); halos.custom_aabb = AABB(Vector3(-500, -50, -500), Vector3(1000, 200, 1000)); halos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	halos.material_override = ShaderMaterial.new(); halos.material_override.shader = preload("res://shaders/halo.gdshader"); add_child(halos)
@@ -69,19 +73,46 @@ func _swap(id: String, at: Array, name: String, rects: Array[Rect2i]) -> void:
 	if name == "": return
 	var light: Image = Game.res(name)
 	# The size is that of the picture: a release build reads past its end without a word, and that is coloured squares all over the street.
-	var r := Rect2i(Vector2i(int(at[0]), int(at[1])), light.get_size())
+	var r := Rect2i(Vector2i(int(at[0]), int(at[1])) + moved, light.get_size())
 	if r.size != Vector2i(int(at[2]), int(at[3])): push_error("lamp light %s does not fit: %s in the data, %s in the picture" % [name, at, r.size])
 	patches[id] = {"r": r, "img": light, "name": name}; rects.append(r)
 
 func _mix(a: Array, b: Array, t: float) -> Color: return Color(a[0], a[1], a[2]).lerp(Color(b[0], b[1], b[2]), t)
 func _vec(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b)
 
-func update(h := Game.hour()) -> void:
+# ---- the way of the sun ----
+const RISE := 5.3            # hours at which sun and moon change places. Hardly anything throws a shadow then
+const SET := 20.3
+const WIDE := 82.0           # degrees from due south, at sunrise and at sunset
+const LOW := 23.0            # how high it stands then
+const MOON := 48.0           # the moon goes a shorter way, as far to either side of south, and stays high
+
+## Where the light comes from at hour h. South is +z, the sun rises over +x. `usual` = the light of this city's data: at noon it stands a little higher than that.
+static func way(h: float, usual: Vector3) -> Vector3:
+	var up := LOW
+	var side := 0.0
+	var high := rad_to_deg(asin(usual.normalized().y)) + 6
+	if h > RISE and h < SET:
+		var t := (h - RISE) / (SET - RISE)
+		side = lerpf(WIDE, -WIDE, t)
+		up = lerpf(LOW, high, pow(sin(t * PI), 0.85))
+	else:
+		var t := fposmod(h - SET, 24) / (24 - SET + RISE)
+		side = lerpf(MOON, -MOON, t)
+		up = lerpf(high - 14, high, sin(t * PI))
+	return Vector3(sin(deg_to_rad(side)) * cos(deg_to_rad(up)), sin(deg_to_rad(up)), cos(deg_to_rad(side)) * cos(deg_to_rad(up)))
+
+func update(h := Game.hour(), fixed := false) -> void:
+	var u_: Array = Game.data.get("sun", [-0.62, 0.82, 0.6])
+	var usual := Vector3(u_[0], u_[1], u_[2]).normalized()
+	aim = usual if fixed else way(h, usual)
 	var sky: Array = Game.data.sky; var i := 0
 	while sky[i + 1].h <= h and i < sky.size() - 2: i += 1
 	var a: Dictionary = sky[i]; var b: Dictionary = sky[i + 1]; var u: float = (h - a.h) / (b.h - a.h); var t := u * u * (3 - 2 * u)
 	sun.light_color = _mix(a.sun, b.sun, t).linear_to_srgb(); sun.light_energy = lerpf(a.p, b.p, t) / PI
-	var q := lerpf(a.q, b.q, t); night = lerpf(a.n, b.n, t)
+	var gone := 0.0 if fixed else 1 - minf(smoothstep(0.0, 0.7, absf(h - RISE)), smoothstep(0.0, 0.7, absf(h - SET)))      # between sun and moon there is only the sky
+	sun.light_energy *= sqrt(usual.y / maxf(aim.y, 0.2)) * (1 - gone)       # a low sun lights the streets less: they stay about as bright as the walls get brighter
+	var q := lerpf(a.q, b.q, t) * (1 + 0.12 * gone); night = lerpf(a.n, b.n, t)
 	var d: Array = Game.data.haze; var haze := Color(d[0], d[1], d[2]).lerp(_mix(a.haze, b.haze, t), lerpf(a.m, b.m, t))
 	var up := _vec(_mix(a.up, b.up, t)) * q
 	var down := _vec(_mix(a.down, b.down, t)) * q

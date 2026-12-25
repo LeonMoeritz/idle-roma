@@ -12,7 +12,7 @@ function placeStops(free, markBox, atDoor, zebras) {
   const exits = LANDMARKS.flatMap((l) => { const { x, z, nx, nz } = fenceOf(l).exit; return [1, 2.5, 4, 5.5].map((d) => toWorld(l, x + nx * d, z + nz * d)); });
   for (const g of goals) {
     let best = null, most = 38;
-    for (const e of Streets.edges) {
+    for (const e of Streets.edges) { if (e.stub) continue;
       if (e.outer || e.ring || e.bridge || (e.a + e.b).includes('gate')) continue; const n = e.pts.length - 1;
       for (let i = 1; i < n; i++) for (const s of [1, -1]) {
         const p = e.pts[i], d = e.len * i / n; if (d < streetEnd(e, 0) + 2.7 || d > e.len - streetEnd(e, 1) - 2.7) continue;

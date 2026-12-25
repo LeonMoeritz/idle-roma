@@ -16,6 +16,29 @@ OFF, WALL, APART = 0.45, 0.4, 0.8      # metres from the kerb, from a wall, from
 
 def runs(cells): return [int(x) for q in np.split(cells, np.flatnonzero(np.diff(cells) > 1) + 1) if len(q) for x in (q[0], len(q))]
 
+def joined(ok, at, W, H):
+    """Those of the cells `at` that must stay open, or a piece of pavement could not be reached any more: the fewest on the way there"""
+    from collections import deque
+    from scipy import ndimage
+    was = ok.reshape(H, W) > 0; now = was.copy(); now.ravel()[at] = False; back = []
+    old = ndimage.label(was)[0]; main = np.bincount(old[was]).argmax()
+    for _ in range(40):
+        lab = ndimage.label(now)[0]; size = np.bincount(lab.ravel()); size[0] = 0; big = size.argmax()
+        lost = [k for k in np.unique(lab[(old == main) & now]) if k != big and size[k] >= 24]
+        if not lost: break
+        far = {int(c): (0, -1) for c in np.flatnonzero(lab.ravel() == lost[0])}; todo = deque(far); flat, seen = lab.ravel(), was.ravel()
+        while todo:
+            c = todo.popleft(); d = far[c][0]
+            if flat[c] == big: break
+            for n in (c - 1, c + 1, c - W, c + W):
+                if 0 <= n < W * H and seen[n]:
+                    e = d + (flat[n] == 0)
+                    if n not in far or e < far[n][0]: far[n] = (e, c); (todo.append if flat[n] == 0 else todo.appendleft)(n)
+        while c >= 0:
+            if not now.ravel()[c]: now.ravel()[c] = True; back.append(c)
+            c = far[c][1]
+    return np.array(back, int)
+
 def close(city, T, D, tar):
     """Takes the carriageway out of the walking map"""
     g = D['grid']; W, H, S, X0, Z0 = (g[k] for k in ('W', 'H', 'S', 'X0', 'Z0')); ok = np.fromfile(f'data/{city}_walk.bin', np.uint8)[:W * H].copy()
@@ -25,7 +48,8 @@ def close(city, T, D, tar):
     at = np.flatnonzero((ok == 1) | (ok == 2)); x, z = X0 + (at % W + .5) * S, Z0 + (at // W + .5) * S; m = shapely.contains_xy(tar, x, z); at, x, z = at[m], x[m], z[m]
     ways = T.get('ways') or D['ways']; ways = [w for v in ways.values() for w in v] + T.get('errands', D['errands'])
     lines = shapely.multilinestrings([shapely.linestrings(np.array(w, float).reshape(-1, 2)) for w in ways if len(w) >= 4]); keep = shapely.distance(lines, shapely.points(x, z)) < 0.5; at = at[~keep]
-    T['cells'] = T['cells'] + runs(at); T['paved'] = runs(np.setdiff1d(paved, at)); return f'{len(at) * S * S:.0f} m2 of road are no pavement any more, {keep.sum() * S * S:.0f} m2 stay for a way that leads over them'
+    back = joined(ok, at, W, H); at = np.setdiff1d(at, back)
+    T['cells'] = T['cells'] + runs(at); T['paved'] = runs(np.setdiff1d(paved, at)); return f'{len(at) * S * S:.0f} m2 of road are no pavement any more, {(keep.sum() + len(back)) * S * S:.0f} m2 stay for a way that leads over them'
 
 def main(city):
     path = f'data/{city}_streets.json'; T = json.load(open(path, encoding='utf-8')); D = json.load(open(f'data/{city}.json', encoding='utf-8')); G = json.load(open(f'tools/raw/{city}/shapes.json'))

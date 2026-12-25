@@ -37,6 +37,11 @@ func _settings_game() -> Control:
 				ui.sound("tap")
 				ui.render()),
 			paragraph(Game.t("Without it: smoother, but uses more battery."))]),
+		group(Game.t("Picture effects"), [choice([["off", Game.t("Off")], ["tiny", Game.t("Miniature")], ["film", Game.t("Cinema")]], Lens.kind(), func(v):
+			Game.w.lens = v
+			Game.save()
+			ui.sound("tap")
+			ui.render()), paragraph(Game.t("Miniature: soft in front and behind, like a photo of a model. Cinema: lights shine and the picture bulges a little as well."))]),
 		_size(),
 		group(Game.t("Your city"), [link(Game.t("Tourist statistics"), func(): ui.sound("tap"); ui.show_panel("stats"))]),
 		group(Game.t("Controls"), [paragraph(Game.t("Drag to move, pinch to zoom, twist two fingers to turn the map." if DisplayServer.is_touchscreen_available() else "Drag to move, scroll to zoom, right-click drag or Q and E to turn. 1 to 5 open menus, Esc closes."), 14)]),

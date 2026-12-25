@@ -129,6 +129,10 @@ g_season={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+g_leaves={
+"type": "vec4",
+"value": Vector4(1, 1, 0, 0)
+}
 g_lite={
 "type": "float",
 "value": 0.0

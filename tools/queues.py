@@ -43,6 +43,11 @@ STYLE = {
     'kinkaku': ('snake', 'bamboo', ('#b9a85a', '#cfc27a'), 'counter', '#c9a23a'),
     'pagoda': ('along', None, (), 'counter', '#a8332a'),
     'castle': ('snake', 'wood', ('#3f3a44', '#6a5a50'), 'counter', '#3a5a8a'),
+    'wheel': ('snake', 'belt', ('#c4cad2', '#19b4d8'), 'kiosk', '#19b4d8'),
+    'temple': ('out', 'rope', ('#c9a24a', '#c8282a'), 'counter', '#c8282a'),
+    'monster': ('along', None, (), 'stall', '#ff7a3c'),
+    'buddha': ('wrap', 'stone', ('#c9ccc8', '#8f9a92'), 'counter', '#2f7a66'),
+    'peak': ('snake', 'crowd', ('#a8b0ba', '#a8b0ba'), 'kiosk', '#c8282a'),
 }
 OPEN = ('trevi', 'steps')      # no tickets, no line
 
@@ -92,7 +97,10 @@ WHITE, DARK, WOOD = rgb('#fbf4e4'), rgb('#4a3a34'), rgb('#9a6a42')
 def desk(a, kind, c):
     c = rgb(c); d = shade(c, 0.72)
     if kind == 'desk':          # a small counter with a lamp
-        a.box(0, 0, 1.0, 0.5, G, G + 0.78, WOOD); a.box(0, 0, 1.12, 0.6, G + 0.78, G + 0.86, shade(WOOD, 0.7)); a.box(0, 0.27, 0.7, 0.05, G + 0.2, G + 0.62, c); a.post(-0.36, 0, 0.03, G + 0.86, G + 1.16, DARK); a.box(-0.36, 0, 0.22, 0.22, G + 1.16, G + 1.34, rgb('#ffe9ae'), 0.1, 0.1, 0.5)
+        a.box(0, 0, 1.06, 0.56, G, G + 0.08, shade(WOOD, 0.6)); a.box(0, 0, 0.98, 0.48, G + 0.08, G + 0.78, WOOD); a.box(0, 0, 1.14, 0.62, G + 0.78, G + 0.85, shade(WOOD, 0.7))
+        for x in (-0.32, 0.0, 0.32): a.box(x, 0.25, 0.26, 0.04, G + 0.18, G + 0.68, shade(WOOD, 1.18)); a.box(x, 0.275, 0.18, 0.03, G + 0.24, G + 0.62, c if x == 0 else shade(WOOD, 0.85))
+        a.post(-0.4, 0, 0.09, G + 0.85, G + 0.88, d, None, 8); a.post(-0.4, 0, 0.025, G + 0.88, G + 1.12, DARK); a.box(-0.4, 0, 0.24, 0.24, G + 1.1, G + 1.28, rgb("#ffe9ae"), 0.1, 0.1, 0.5)
+        a.box(0.02, 0.02, 0.3, 0.2, G + 0.85, G + 0.88, WHITE); a.box(0.02, 0.02, 0.02, 0.21, G + 0.85, G + 0.89, d); a.box(0.38, -0.02, 0.2, 0.26, G + 0.85, G + 1.0, d); a.post(0.24, 0.18, 0.05, G + 0.85, G + 0.9, (0.93, 0.7, 0.25), None, 8)
     elif kind == 'parasol':
         a.box(0, 0, 0.9, 0.5, G, G + 0.76, WHITE); a.box(0, 0.27, 0.9, 0.05, G + 0.24, G + 0.6, c); a.post(0, -0.32, 0.04, G, G + 2.2, DARK)
         for i in range(8):
@@ -294,6 +302,7 @@ def build(city):
         said.append(f"{id} {most}{'' if spot else ' (no desk)'}{'' if past else ' BLOCKS THE PAVEMENT'}")
     ok = carts(city, D, ok, near, spread, start, keys)
     raw = raw.copy(); raw[:W * H] = ok.ravel(); raw.tofile(f'data/{city}_walk.bin')
+    D.pop('desks', None)      # this map knows nothing of them yet, see extra()
     open(f'data/{city}.json', 'w', encoding='utf-8', newline='').write(json.dumps(D, ensure_ascii=False, separators=(',', ':')))
     print(city, 'lines:', ', '.join(said))
 
@@ -344,6 +353,15 @@ def extra(city):
     cell = lambda p: (int((p[1] - g['Z0']) // S), int((p[0] - g['X0']) // S))
     def at(p):
         j, i = cell(p); return ok[j, i] if 0 <= i < W and 0 <= j < H else 0
+    # the desks and signs of the last run go first, and give their ground back: else they stood in the way of the new ones, which moved a little with every build until one found no room
+    was = np.fromfile(f'tools/raw/{city}/walk.map', np.uint8)[:W * H].reshape(H, W)
+    for d in D.get('desks', []):
+        j0, i0 = cell((d['x'], d['z'])); n = int(d['r'] / S) + 2
+        for j, i in [(j, i) for j in range(max(0, j0 - n), min(H, j0 + n + 1)) for i in range(max(0, i0 - n), min(W, i0 + n + 1))]:
+            if not ok[j, i] and math.hypot(g['X0'] + (i + 0.5) * S - d['x'], g['Z0'] + (j + 0.5) * S - d['z']) < d['r']: ok[j, i] = was[j, i]
+    for id in D['sites']:
+        for k in ('desk', 'fast'):
+            if os.path.exists(f := f'tools/raw/{city}/{id}_{k}.bin'): os.remove(f)
     # every way anybody takes, as points close to each other
     L = [w for v in D['ways'].values() for w in v] + D['errands']; more = f'data/{city}_streets.json'; T = {}
     if os.path.exists(more): T = json.load(open(more, encoding='utf-8')); L += [w for v in T.get('ways', {}).values() for w in v] + T.get('errands', [])
@@ -402,4 +420,4 @@ def extra(city):
 
 if __name__ == '__main__':
     todo = extra if 'extra' in sys.argv else join if 'join' in sys.argv else build
-    for c in [a for a in sys.argv[1:] if a not in ('join', 'extra')] or ['rome', 'paris', 'cairo', 'kyoto', 'gastein']: todo(c)
+    for c in [a for a in sys.argv[1:] if a not in ('join', 'extra')] or ['rome', 'paris', 'cairo', 'kyoto', 'gastein', 'hongkong']: todo(c)

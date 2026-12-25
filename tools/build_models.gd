@@ -67,6 +67,11 @@ func _init() -> void:
 	if towns:
 		quit()
 		return
+	if only.has("boats"):   # just what exportBoats() in tools/export.js makes
+		for city in only: for i in 3:
+			if FileAccess.file_exists(raw + city + "/boat%d.bin" % i): _model(raw + city + "/boat%d.bin" % i, "res://models/%s/boat%d.res" % [city, i])
+		quit()
+		return
 	if only.has("sights"):   # just what exportSights() in tools/export.js makes: the looks of the attractions and their light
 		for city: String in world.cities:
 			if not only.has(city): continue
@@ -76,6 +81,7 @@ func _init() -> void:
 				if id == "hubs":
 					for h: String in made.hubs:
 						for part in ["site", "0", "1", "2", "3", "4", "5"]: _model(raw + city + "/%s_%s.bin" % [h, part], "res://models/%s/%s_%s.res" % [city, h, part])
+						if h == "airport": for f in ["plane0", "plane1", "plane2", "push"]: _model(raw + city + "/%s.bin" % f, "res://models/%s/%s.res" % [city, f])
 					continue
 				if id == "parking":
 					for s in made.parking.looks.size():
@@ -109,7 +115,7 @@ func _init() -> void:
 		var to := "res://models/%s/" % city
 		edge = FileAccess.get_file_as_bytes(from + "edge.f32").to_float32_array()   # made by tools/outskirts.py
 		band = {"rome": 44.0}.get(city, 38.0)
-		var style: Dictionary = {"rome": "#ecd3a4", "paris": "#e6dac3", "cairo": "#f0d7a6", "kyoto": "#e6e3d8", "gastein": "#86c257"}
+		var style: Dictionary = {"rome": "#ecd3a4", "paris": "#e6dac3", "cairo": "#f0d7a6", "kyoto": "#e6e3d8", "gastein": "#86c257", "hongkong": "#a9adb5"}
 		paved = Color(style[city])
 		river = data.extras.river
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(to))
@@ -177,6 +183,7 @@ const PANE := 1048576.0        # from here on the ninth number of a corner says 
 func _uv2(tag: float) -> Vector2:
 	if tag < PANE: return Vector2(tag, 0)
 	var q := int(tag)
+	if q >> 20 >= 16 and q >> 20 < 20: return Vector2(((q >> 11) & 511) * (0.02 if q & 4 else -0.02), ((q >> 3) & 255) * (0.04 if q & 2 else -0.04) + 32.0 * (q >> 20))
 	return Vector2(((q >> 11) & 511) * (0.02 if q & 2 else -0.02), ((q >> 2) & 511) * (0.02 if q & 1 else -0.02) + 32.0 * (q >> 20))
 
 var band: float                 # the open country is paved this far inside the border

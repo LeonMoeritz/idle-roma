@@ -362,8 +362,9 @@ function hirtSign(k, w, y, z, gold) { k.box(0, y, z, w, 0.86, 0.14, gold ? '#4a3
 /* A stag, the sign of the valley. */
 function stag(k, x, y, z, s, c, ry = 0) {
   k.at(x, y, z, ry, () => {
-    k.box(0, 0.8, 0, 0.42, 0.5, 1.15, c); k.box(0, 1.15, 0.6, 0.26, 0.75, 0.3, c, { rx: 0.3 }); k.box(0, 1.8, 0.92, 0.24, 0.26, 0.5, c, { rx: 0.15 }); k.box(0, 1.15, -0.62, 0.14, 0.2, 0.12, '#fff3d6');
-    for (const e of [-1, 1]) { for (const f of [0.42, -0.42]) k.box(e * 0.14, 0, f, 0.11, 0.85, 0.12, c); k.beam([e * 0.08, 2.05, 0.8], [e * 0.5, 2.7, 0.62], 0.08, c); k.beam([e * 0.3, 2.38, 0.72], [e * 0.28, 2.8, 0.92], 0.07, c); k.beam([e * 0.5, 2.7, 0.62], [e * 0.36, 3.1, 0.72], 0.07, c); k.beam([e * 0.5, 2.7, 0.62], [e * 0.78, 3, 0.55], 0.07, c); }
+    k.loft([[0, 1.1, -0.62, 0.12, 0.14], [0, 1.08, -0.42, 0.22, 0.27], [0, 1.02, 0, 0.2, 0.24], [0, 1.06, 0.38, 0.22, 0.29], [0, 1.18, 0.62, 0.13, 0.2]], c); k.box(0, 1.1, -0.68, 0.14, 0.2, 0.1, '#fff3d6');
+    k.loft([[0, 1.2, 0.5, 0.15, 0.24, 0.8], [0, 1.62, 0.74, 0.11, 0.17, 1], [0, 1.94, 0.82, 0.09, 0.12, 1.1]], c); k.loft([[0, 1.98, 0.72, 0.09, 0.11, 0.2], [0, 1.96, 0.9, 0.11, 0.13, 0.2], [0, 1.87, 1.12, 0.07, 0.08, 0.2], [0, 1.85, 1.22, 0.055, 0.055, 0.2]], c); k.ball(0, 1.87, 1.24, 0.04, C.dark, { detail: 0 });
+    for (const e of [-1, 1]) { k.cyl(e * 0.15, 1.98, 0.72, 0.01, 0.05, 0.18, 4, c, { rz: e * -0.9 }); for (const f of [0.42, -0.42]) { k.beam([e * 0.15, 1.02, f], [e * 0.15, 0.5, f + (f > 0 ? 0.04 : -0.08)], 0.14, c); k.beam([e * 0.15, 0.5, f + (f > 0 ? 0.04 : -0.08)], [e * 0.15, 0.06, f], 0.08, c); k.box(e * 0.15, 0, f + 0.02, 0.1, 0.08, 0.13, C.dark); } k.beam([e * 0.08, 2.05, 0.8], [e * 0.5, 2.7, 0.62], 0.08, c); k.beam([e * 0.3, 2.38, 0.72], [e * 0.28, 2.8, 0.92], 0.07, c); k.beam([e * 0.5, 2.7, 0.62], [e * 0.36, 3.1, 0.72], 0.07, c); k.beam([e * 0.5, 2.7, 0.62], [e * 0.78, 3, 0.55], 0.07, c); }
   }, s);
 }
 /* Haus Hirt as it stands above Bad Gastein: a white country house of 1924 under a wide hipped roof of dark shingles, and in front
@@ -672,7 +673,9 @@ function gasteinPlan() {
        which is filled by the river (scripts/river.gd). `mouth`: where along the river its two banks run into those of the river, `reach` metres wide */
     stream: [[-1.6, 3.9, -0.33], [0.4, 3.7, -0.35], [2.6, 3.2, -0.36], [4.6, 2.6, -0.38], [6, 2.2, -0.36], [9.5, 2.05, -0.35], [10.1, 2.05, -0.34], [18, 2.1, -0.34]].map(([z, w, y]) => [FALLS.x + 0.1 + Math.sin(FALLS.ry) * z, FALLS.z + Math.cos(FALLS.ry) * z, w, y]).concat([[15.2, -17.95, 2.2, -0.36], [14.3, -17.2, 2.3, -0.84], [12.3, -15.8, 2.2, -0.84], [10.4, -14.3, 2.15, -0.84], [8.8, -13, 3.1, -0.85], [7.2, -11.8, 4.6, -0.85]]),
     mouth: { neck: 11, z: [-17.4, -6.8], reach: 5.6 },
-    map: { x: 2, z: 0, a: 78, b: 62, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[18, 13, 0.09], [-25, 15, 0.08]], park: [-44.5, -8], built: true, balloons: [],
+    map: { x: 2, z: 0, a: 78, b: 62, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[18, 13, 0.09], [-25, 15, 0.08]], park: [-44.5, -8], built: true,
+    /* the market place before the church and the lanes that lead to it: [x, z, width, depth], paved from wall to wall (tools/town_ground.py: `yards`) */
+    yards: [[44.6, 29.8, 14, 9.4], [31.4, 33.1, 12.6, 2.4], [43, 38.4, 2.4, 8.4], [54.8, 31, 6.6, 2.4], [50.2, 18.4, 2.4, 13.6], [-21.4, 13.4, 22.4, 2.4], [45.6, 24.2, 11.8, 2.2], [52.4, 29.4, 2, 8.4]], balloons: [],
     nodes: {
       gateN: [5, -61],
       gE: ringAt(P, -5), gN: ringAt(P, -75), gW: ringAt(P, 195), gS: ringAt(P, 95),
@@ -820,13 +823,13 @@ const GASTEIN_LIGHT = (() => { const N = ['#93a8ff', 0.5, '#7688e0', '#332c5c', 
 /* What fills the open ground, see places.js */
 const HAY = '#e6c566', GASTEIN_SPOTS = [
   /* a beer garden: long tables under a chestnut */
-  { n: 2, w: 6, d: 4.4, gap: 28, tall: true, make(k) { k.box(0, 0.02, 0, 5.8, 0.06, 4.2, '#d3c4a2'); for (const x of [-1.6, 1.6]) for (const z of [-0.2, 1.4]) { k.box(x, 0.62, z, 2, 0.09, 0.6, GA.woodL); for (const e of [-0.8, 0.8]) k.box(x + e, 0.06, z, 0.12, 0.56, 0.5, GA.woodD); for (const e of [-0.5, 0.5]) k.box(x, 0.36, z + e, 2, 0.08, 0.24, GA.wood); k.cyl(x - 0.4, 0.71, z, 0.09, 0.08, 0.2, 6, '#f0b63c'); k.cyl(x + 0.4, 0.71, z + 0.1, 0.09, 0.08, 0.2, 6, '#f0b63c'); } k.tree(0, -1.4, 1.05, 0.06); } },
+  { n: 2, w: 6, d: 4.4, gap: 28, tall: true, make(k) { FLOOR(k, 6, 4.4, 0.08, '#d3c4a2'); for (const x of [-1.6, 1.6]) for (const z of [-0.2, 1.4]) { k.box(x, 0.62, z, 2, 0.09, 0.6, GA.woodL); for (const e of [-0.8, 0.8]) k.box(x + e, 0.06, z, 0.12, 0.56, 0.5, GA.woodD); for (const e of [-0.5, 0.5]) k.box(x, 0.36, z + e, 2, 0.08, 0.24, GA.wood); k.cyl(x - 0.4, 0.71, z, 0.09, 0.08, 0.2, 6, '#f0b63c'); k.cyl(x + 0.4, 0.71, z + 0.1, 0.09, 0.08, 0.2, 6, '#f0b63c'); } k.tree(0, -1.4, 1.05, 0.06); } },
   /* a cottage garden with a wooden fence */
-  { n: 6, w: 5, d: 4.2, gap: 15, make(k) { k.box(0, 0.02, 0, 4.7, 0.09, 3.9, '#8a6a4a'); for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) k.ball(-1.9 + j * 0.76, 0.24, -1.35 + i * 0.9, 0.24, ['#6fae3f', GA.ger, '#a4c95a', i % 2 ? '#f0c04a' : '#7db84c'][(i + (i === 1 ? j % 2 : 0)) % 4], { detail: 0, sy: 0.8 }); for (const [a, b, c, d] of [[-2.4, -2, 2.4, -2], [-2.4, 2, -0.6, 2], [0.6, 2, 2.4, 2], [-2.4, -2, -2.4, 2], [2.4, -2, 2.4, 2]]) k.rail(a, b, c, d, 0.02, 0.5, GA.woodL, { gap: 0.6, post: 0.1, cap: 0.08, capW: 0.1 }); } },
+  { n: 11, w: 5, d: 4.2, gap: 9, make(k) { FLOOR(k, 4.9, 4.1, 0.11, '#8a6a4a'); for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) k.ball(-1.9 + j * 0.76, 0.24, -1.35 + i * 0.9, 0.24, ['#6fae3f', GA.ger, '#a4c95a', i % 2 ? '#f0c04a' : '#7db84c'][(i + (i === 1 ? j % 2 : 0)) % 4], { detail: 0, sy: 0.8 }); for (const [a, b, c, d] of [[-2.4, -2, 2.4, -2], [-2.4, 2, -0.6, 2], [0.6, 2, 2.4, 2], [-2.4, -2, -2.4, 2], [2.4, -2, 2.4, 2]]) k.rail(a, b, c, d, 0.02, 0.5, GA.woodL, { gap: 0.6, post: 0.1, cap: 0.08, capW: 0.1 }); } },
   /* a wood pile under a little roof */
-  { n: 4, w: 3.6, d: 1.9, gap: 18, make(k) { for (let y = 0; y < 3; y++) for (let i = 0; i < 6; i++) k.cyl(-1.2 + i * 0.44 + (y % 2) * 0.2, 0.24 + y * 0.36, -0.5, 0.19, 0.19, 1, 6, i % 2 ? '#b98a5a' : '#a5764a', { rx: Math.PI / 2 }); for (const x of [-1.5, 1.6]) k.box(x, 0.02, 0, 0.12, 1.5, 0.12, GA.woodD); k.box(0.05, 1.5, 0, 3.6, 0.1, 1.5, '#8a6a54', { rx: 0.14 }); } },
+  { n: 9, w: 3.6, d: 1.9, gap: 9, make(k) { for (let y = 0; y < 3; y++) for (let i = 0; i < 6; i++) k.cyl(-1.2 + i * 0.44 + (y % 2) * 0.2, 0.24 + y * 0.36, -0.5, 0.19, 0.19, 1, 6, i % 2 ? '#b98a5a' : '#a5764a', { rx: Math.PI / 2 }); for (const x of [-1.5, 1.6]) k.box(x, 0.02, 0, 0.12, 1.5, 0.12, GA.woodD); k.box(0.05, 1.5, 0, 3.6, 0.1, 1.5, '#8a6a54', { rx: 0.14 }); } },
   /* a trough of spring water */
-  { n: 4, w: 3.4, d: 2, gap: 26, make(k) { k.box(0, 0.02, 0, 3.2, 0.05, 1.8, GA.stone); k.box(0, 0.05, 0.1, 2.2, 0.55, 0.8, GA.woodD); k.lit(0.1, () => k.box(0, 0.56, 0.1, 1.95, 0.06, 0.56, '#7fd8ee')); k.box(0, 0.05, -0.5, 0.3, 1.35, 0.3, GA.wood); k.box(0, 1.05, -0.2, 0.1, 0.1, 0.5, GA.stoneD); k.ball(0, 1.5, -0.5, 0.26, GA.ger, { detail: 0 }); for (const x of [-1.35, 1.35]) k.pot(x, 0.05, 0, 0.75, GA.ger); } },
+  { n: 4, w: 3.4, d: 2, gap: 26, make(k) { FLOOR(k, 3.4, 2, 0.07, GA.stone); k.box(0, 0.05, 0.1, 2.2, 0.55, 0.8, GA.woodD); k.lit(0.1, () => k.box(0, 0.56, 0.1, 1.95, 0.06, 0.56, '#7fd8ee')); k.box(0, 0.05, -0.5, 0.3, 1.35, 0.3, GA.wood); k.box(0, 1.05, -0.2, 0.1, 0.1, 0.5, GA.stoneD); k.ball(0, 1.5, -0.5, 0.26, GA.ger, { detail: 0 }); for (const x of [-1.35, 1.35]) k.pot(x, 0.05, 0, 0.75, GA.ger); } },
   /* hives */
   { n: 2, w: 3.4, d: 1.8, gap: 30, make(k) { k.box(0, 0.02, 0, 3, 0.34, 0.8, GA.woodD); [['#e8b84a'], ['#5f93b8'], ['#c8574a']].forEach(([c], i) => { k.box(-1 + i, 0.36, 0, 0.72, 0.66, 0.66, c); k.box(-1 + i, 1.02, 0, 0.86, 0.1, 0.84, '#f3ead6'); k.box(-1 + i, 0.44, 0.34, 0.36, 0.08, 0.04, GA.woodD); }); } },
   SPOT.bed(5, 24, GA.woodL, [GA.ger, '#ffffff', C.gold], (k) => k.bench(0, 0, 0, 0.05))
@@ -846,12 +849,71 @@ const BANK_GRAVEL = ['#b8b5aa', '#aaa79c', '#c4c1b5', '#9d9b93'], bankLip = (z, 
 const riverRocks = (() => { let L = null; return () => { if (L) return L; const R = rng(5); L = []; for (let i = 0; i < 230; i++) { const z = -70 + R() * 140, e = R() < 0.5 ? -1 : 1, edge = R() < 0.66, o = e * (edge ? RIVER_HALF - 0.4 - R() * 1.3 : 1.6 + R() * 0.8), r = edge ? 0.16 + R() * R() * 0.7 : 0.3 + R() * 0.4, q = R(); if (BRIDGES.some((b) => Math.abs(b.z - z) < 4.6) || inStream(riverX(z) + o, z, 1.6)) continue; L.push({ z, o, r, q }); } return L; }; })();
 /* Where there are trees in the meadows between the houses, and which: small woods of firs and a few orchards, not one of each everywhere */
 const grove = (x, z) => { const a = Math.sin(x * 0.17 + 1.3) * Math.sin(z * 0.19 + 0.4) + 0.5 * Math.sin(x * 0.07 - z * 0.11 + 2); return a > 0.42 ? 'fir' : a < -0.72 ? 'leaf' : null; };
+/* The middle of the village: along every street, and round the market place, houses stand wall to wall in rows of two to five, with a narrow lane to the next row.
+   Farther out the farms stay on their own. */
+function villageRows({ town, free, markBox, veils, atDoor, stand }) {
+  const R = rng(1873), OFF = ROAD.walk + 0.62, core = (x, z) => ((x - 14) / 58) ** 2 + ((z - 14) / 42) ** 2 < 1; let last = '';
+  const paint = () => { let c; do c = VILLAGE_WALLS[Math.floor(R() * VILLAGE_WALLS.length)]; while (c === last); return (last = c); };
+  /* a row with its front on the line from a to b; the houses stand on its left */
+  const line = (a, b, where) => {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, nx = uz, nz = -ux, ry = Math.atan2(-nx, -nz), shy = Math.sin(ry) + Math.cos(ry) < -0.3;
+    const at = (t, v) => [a[0] + ux * t + nx * v, a[1] + uz * t + nz * v]; let t = 0;
+    while (t < L - 3) {
+      const most = 2 + Math.floor(R() * 4), row = []; let u = t;
+      while (row.length < most) {
+        let ok = null; const wish = 3.3 + R() * 1.3; for (const w of [wish, 3.1]) { if (u + w > L + 0.3) continue; for (const d of [4.9, 4.3, 3.7, 3.2]) { const [x, z] = at(u + w / 2, d / 2); if (free(...at(u + w / 2, d / 2 + 0.22), w - 0.3, d - 0.44, ry) && !veils(x, z, 6) && !atDoor(x, z) && core(x, z)) { ok = [w, d]; break; } } if (ok) break; }
+        if (!ok) break; row.push([u, ...ok]); u += ok[0];
+      }
+      if (!row.length) { t += 0.5; continue; }
+      row.forEach(([v, w, d], i) => { const r = R(), fl = shy ? (r < 0.4 ? 1 : 2) : r < 0.5 ? 2 : 3, [x, z] = at(v + w / 2, d / 2), shop = where ? R() < 0.42 : R() < 0.8; stand(x, z, w - 0.12, d, ry, fl, where && where(x, z), { start: i > 0, end: i < row.length - 1, wall: paint(), shop: shop ? ['#b8433a', '#3f7d5c', '#d9a441', '#5f7f9a'][Math.floor(R() * 4)] : null }); });
+      for (const [v, w, d] of row) markBox(...at(v + w / 2, d / 2), w + 0.5, d + 0.9, ry); t = u + 1.3 + R() * 0.7;
+    }
+  };
+  line([37.3, 31.8], [37.3, 24.6], null);      // the west side of the market place
+  for (const e of town) {
+    if (e.bridge || e.ring) continue; const n = e.pts.length;
+    for (const s of [1, -1]) {
+      const Q = e.pts.map((p) => [p[0] + p[2] * OFF * s, p[1] + p[3] * OFF * s]), where = (x, z) => { let best = 1e9, i = 0; e.pts.forEach((p, j) => { const d = Math.hypot(p[0] - x, p[1] - z); if (d < best) { best = d; i = j; } }); return [e, i, s]; };
+      for (let i = 1; i < n - 3;) {      // as far as the street is nearly straight
+        let j = i + 1, push = 0; for (let m = i + 2; m < n - 1; m++) { const [a, b] = [Q[i], Q[m]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; if (l > 24) break; let lo = 0, hi = 0; for (let q = i; q <= m; q++) { const o = ((Q[q][0] - a[0]) * (b[1] - a[1]) - (Q[q][1] - a[1]) * (b[0] - a[0])) / l; lo = Math.min(lo, o); hi = Math.max(hi, o); } if (hi - lo > 0.55) break; j = m; push = [lo, hi]; }
+        const [a, b] = [Q[i], Q[j]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); i = j; if (l < 3.2) continue; const vx = (b[1] - a[1]) / l, vz = -(b[0] - a[0]) / l, side = Math.sign(vx * e.pts[j][2] * s + vz * e.pts[j][3] * s), o = push ? (side > 0 ? push[1] : push[0]) : 0, A = [a[0] + vx * o, a[1] + vz * o], B = [b[0] + vx * o, b[1] + vz * o];
+        side > 0 ? line(A, B, where) : line(B, A, where);
+      }
+    }
+  }
+  /* and along the lanes, wherever something still fits */
+  for (const [x, z, w, d] of CITY.plan().yards.slice(1, 6)) for (const s of [1, -1]) w > d ? line([x + s * w / 2, z + s * (d / 2 + 0.25)], [x - s * w / 2, z + s * (d / 2 + 0.25)], null) : line([x + s * (w / 2 + 0.25), z - s * d / 2], [x + s * (w / 2 + 0.25), z + s * d / 2], null);
+}
+/* The market place: a maypole with strings of lights to four posts, a fountain, stalls with striped cloths, a linden tree with a bench round it */
+function marketPlace(k, x, z) {
+  k.at(x, 0, z, 0, () => {
+    k.cyl(0, 0.05, 0, 0.62, 0.7, 0.3, 8, GA.stone); k.cyl(0, 0.3, 0, 0.09, 0.14, 8.6, 6, '#fbf4e4'); for (let i = 0; i < 9; i++) k.cyl(0, 0.8 + i * 0.9, 0, 0.15, 0.15, 0.34, 6, i % 2 ? '#3f6fa8' : '#b8433a', { open: true });
+    for (const [y, r] of [[7.6, 0.8], [6.3, 1.1]]) { for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; k.ball(Math.cos(a) * r, y, Math.sin(a) * r, 0.2, i % 3 ? '#4f8f3f' : '#6cb24a', { detail: 0 }); } for (const a of [0, 2.1, 4.2]) k.beam([Math.cos(a) * r, y, Math.sin(a) * r], [0, y + 0.7, 0], 0.04, C.white); }
+    k.at(0, 8.8, 0, 0, () => { k.ball(0, 0.5, 0, 0.42, '#3f7a3a', { detail: 0, sy: 1.6 }); }); for (const s of [-1, 1]) for (const [y, c] of [[2.9, '#d9a441'], [4.6, '#5f7f9a']]) { k.beam([0, y, 0], [s * 0.95, y, 0], 0.07, GA.wood); k.box(s * 0.75, y + 0.05, 0, 0.42, 0.42, 0.06, c); }
+    for (const [a, b] of [[-6.5, -4.6], [6.5, -4.4], [6.5, 3.8], [-6.5, 1.1]]) { k.box(a, 0, b, 0.14, 3.5, 0.14, GA.woodD); k.ball(a, 3.6, b, 0.16, C.gold, { detail: 0 }); lightString(k, [a, 3.45, b], [0, 5.4, 0], 9); }
+    /* the fountain with a stone figure and flowers */
+    k.at(3.1, 0, -2.6, 0, () => { k.cyl(0, 0, 0, 1.5, 1.6, 0.16, 8, GA.stoneD); k.cyl(0, 0.14, 0, 1.22, 1.3, 0.56, 8, GA.stone); k.lit(0.1, () => k.cyl(0, 0.66, 0, 1.06, 1.06, 0.06, 8, '#7fd8ee')); k.cyl(0, 0.6, 0, 0.2, 0.3, 1.5, 6, GA.stone); k.cyl(0, 2.05, 0, 0.36, 0.22, 0.14, 6, GA.stone); k.ball(0, 2.52, 0, 0.26, '#d9a441', { detail: 0, sy: 1.5 }); for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.785; k.beam([Math.cos(a) * 0.24, 1.6, Math.sin(a) * 0.24], [Math.cos(a) * 0.62, 0.74, Math.sin(a) * 0.62], 0.05, '#bfeaf6'); k.ball(Math.cos(a) * 1.28, 0.76, Math.sin(a) * 1.28, 0.24, i % 2 ? GA.ger : C.pink, { detail: 0, sx: 1.4 }); } });
+    const stall = (a, b, ry, cloth, goods) => k.at(a, 0, b, ry, () => {
+      for (const u of [-1, 1]) for (const v of [-0.55, 0.55]) k.box(u, 0.04, v, 0.09, v > 0 ? 1.62 : 1.95, 0.09, GA.woodD); for (let i = 0; i < 5; i++) k.box(-0.98 + i * 0.49, 1.76, 0, 0.49, 0.07, 1.7, i % 2 ? '#fbf3e2' : cloth, { rx: 0.2 }); k.box(0, 0.04, 0.2, 2, 0.72, 0.66, GA.wood); k.box(0, 0.76, 0.24, 2.14, 0.07, 0.84, GA.woodL);
+      for (let i = 0; i < 6; i++) k.ball(-0.85 + i * 0.34, 0.9, 0.12 + (i % 2) * 0.24, 0.15, goods[i % goods.length], { detail: 0 }); k.lit(-1.7, () => k.box(0, 1.52, 0.1, 0.2, 0.2, 0.2, '#ffd98a'));
+    });
+    stall(-5.2, -2.6, Math.PI / 2, '#b8433a', ['#e2433a', '#f0b63c', '#7db84c']); stall(-5.2, 0.4, Math.PI / 2, '#3f7d5c', ['#e8c07a', '#c98a4a', '#f3dfae']); stall(3, 1.9, 0, '#d9a441', [GA.ger, C.pink, '#ffffff']); stall(5.6, -1.4, Math.PI / 2, '#5f7f9a', ['#f3dfae', '#f0b63c', '#e8c07a']);
+    k.at(5.6, 0, 3.1, 0, () => { k.cyl(0, 0, 0, 0.95, 1, 0.42, 8, GA.woodL); k.cyl(0, 0.4, 0, 0.7, 0.7, 0.06, 8, '#5f9a44'); k.tree(0, 0, 1.15, 0.3); });
+    for (const [a, b] of [[-3.4, -5.6], [6.9, -0.2], [-3.4, 3.4]]) k.lamp(a, b);
+    for (const [a, b] of [[-6.3, -3.9], [-6.3, 1.9], [6.4, -3.6]]) k.pot(a + 0.5, 0.03, b, 0.95, GA.ger);
+  });
+}
+/* small lamps on a line that sags between two points; they burn at night only */
+function lightString(k, a, b, n) {
+  const p = (t) => [mix(a[0], b[0], t), mix(a[1], b[1], t) - Math.sin(t * Math.PI) * 0.7, mix(a[2], b[2], t)];
+  for (let i = 0; i < 4; i++) k.beam(p(i / 4), p((i + 1) / 4), 0.025, '#4a4038'); k.lit(-1.9, () => { for (let i = 1; i < n; i++) { const [x, y, z] = p(i / n); k.box(x, y - 0.17, z, 0.13, 0.15, 0.13, ['#ffe2a0', '#ffd27a', '#fff0c8'][i % 3]); } });
+}
 const GASTEIN_THEME = {
   grove, garage: { at: [43, -34.8], size: GARAGE, name: 'Waterfall Car Park', text: 'Decks of concrete beside the falls, across from the congress centre. Every star adds one more on top.', tall: [2.6, 4.2, 5.8, 7.4, 9, 10.6, 12.2], build: buildGarage },
   calm: { trim: '#f0ede4', square: '#c2b8a8' }, round: 1.9, /* the shader lays cobbles where it meets the colours of `tar` and `walk`: cobbles() in shaders/lowpoly.gdshaderinc */ spots: GASTEIN_SPOTS,
   rocks: [GA.rock, GA.rockL, GA.rockD, GA.stone], grass: '#86c257', blobs: ['#97cf66', '#74b34b'], pave: '#d6d3c6', stones: ['#e7e4d9', '#c0bdae', '#dcd9cc'], walk: '#d6cfbd', slabs: ['#d6cfbd', '#d6cfbd'], kerb: '#a39c8e', tar: '#918b82', setts: ['#918b82', '#918b82'], bank: '#9aa0a6', wall: '#c9c7bd', flowers: [GA.ger, '#ffffff', C.pink, C.gold], water: ['#2f9c93', '#3aada2', '#4fbfb2', '#a6e6da', '#eefaf6'], verge: 4.7,
-  dense: 0.95, floors: (R, town) => town ? (R() < 0.85 ? 3 : 2) : R() < 0.75 ? 2 : 1, houseMax: 98,
-  house: (...a) => alpineHouse(...a),
+  dense: 0.95, floors: (R, town) => town ? (R() < 0.85 ? 3 : 2) : R() < 0.75 ? 2 : 1, houseMax: 150,
+  house: (...a) => alpineHouse(...a), rows: villageRows,
   /* what everybody knows of the place: the Grand Hotel de l'Europe, the Straubinger beside the falls, and the parish church */
   dress(k, { free, markBox, markDisc }) {
     const put = (x, z, w, d, ry, fn) => { k.at(x, 0, z, ry, () => { k.box(0, 0, d / 2 + 0.45, 1.7, 0.14, 0.9, GA.stone); fn(); }); markBox(x, z, w + 1.6, d + 2.4, ry); }, G = (w, d, fl, wall, o = {}) => () => grandHotel(k, w, d, fl, Object.assign({ town: true, fh: 1.45, wall, roof: GA.slate, awning: '#b8433a' }, o));
@@ -870,7 +932,7 @@ const GASTEIN_THEME = {
     put(36.8, -13.8, 9, 6.3, 0, () => congress(k, 9, 6.3)); put(38.2, -4, 10.4, 4.2, 0, G(10.4, 4.2, 4, '#fbfaf5', { roof: '#4a4f5c' }));
     /* in the bend behind the northern bridge */
     put(-11.8, -55.2, 5.2, 4.4, 0.05, G(5.2, 4.4, 5, '#fbf1dc', { roof: '#4f6b58' })); put(-18.8, -54.4, 5.4, 4.6, 0.35, G(5.4, 4.6, 6, '#f0cfb4', { tower: true })); put(-25.4, -51.4, 4.8, 4.4, 0.6, G(4.8, 4.4, 5, '#dfe4d2')); put(-23, -44, 4.8, 4.4, 1.5, G(4.8, 4.4, 4, '#f6e3a6', { roof: '#7a5548' }));
-    put(41, 19.5, 5.4, 9.6, 0.5, () => church(k));
+    put(41, 19.5, 5.4, 9.6, 0.5, () => church(k)); for (const [x, z, w, d] of CITY.plan().yards) markBox(x, z, w + 0.2, d + 0.2, 0); marketPlace(k, 44.6, 30.2);
     /* the village inn with its terrace */
     put(18.7, 21.1, 9.4, 5, Math.PI / 2, () => {
       k.at(-1.5, 0, -0.2, 0, () => chalet(k, 6, 4.6, 3, { town: true, fh: 1.6, walls: ['#fdf8ee', '#fdf8ee', GA.wood], gable: GA.woodD, roof: '#74675e', rh: 2, over: 1, shutter: '#3f7d5c', flowers: 0.8, door: '#3f7d5c' })); k.box(-1.5, 1.8, 2.24, 3.2, 0.62, 0.12, GA.woodD); k.ao = false; k.lit(-1.6, () => lettering(k, 'GASTHOF', -1.5, 1.9, 2.34, 0.092, '#fff3d6')); k.ao = true;
@@ -923,10 +985,7 @@ const GASTEIN_THEME = {
   pavilion(k) { k.cyl(0, 0.4, 0, 1.4, 1.45, 0.16, 8, GA.woodL); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; k.box(Math.cos(a) * 1.25, 0.5, Math.sin(a) * 1.25, 0.12, 1.7, 0.12, '#fffaf0'); } k.cyl(0, 2.2, 0, 0.1, 1.75, 1, 8, '#4b7f86'); k.ball(0, 3.3, 0, 0.16, C.gold, { detail: 0 }); },
   parkTree: (k, x, z, i, s) => i % 3 === 0 ? k.tree(x, z, s * 1.1) : k.fir(x, z, s * 1.1),
 tree(k, x, z, q, s) { grove(x, z) === 'fir' ? k.fir(x, z, s * 1.05) : k.tree(x, z, s); },
-  boat(q, i) { /* a rafting boat */
-    const c = i ? '#ffb52e' : '#e5533f'; for (const d of [-0.72, 0.72]) q.cyl(d, 0.32, -2, 0.34, 0.34, 4, 8, c, { rx: Math.PI / 2 }); for (const e of [-1, 1]) q.cyl(0.75, 0.32, e * 2, 0.34, 0.34, 1.5, 8, c, { rz: Math.PI / 2 }); q.box(0, 0.1, 0, 1.3, 0.12, 4, '#4a5264');
-    for (const z of [-1.1, 0.2, 1.3]) for (const x of [-0.55, 0.55]) { q.box(x, 0.55, z, 0.4, 0.5, 0.28, z > 0 ? '#2f7de0' : '#2f9e57'); q.ball(x, 1.24, z, 0.19, '#f3c39b'); q.dome(x, 1.26, z, 0.22, 0.2, 7, '#ffffff'); q.beam([x, 0.8, z + 0.2], [x * 2.6, 0.05, z + 0.5], 0.06, GA.woodL); }
-  },
+  boat: boGastein,
   land: {
     haze: '#dde9f1', hill: 6, peak: 8, seed: 61, road: '#b9b6a8', shore: '#a9adb0', woods: 0.3, ground: ['#86c257', '#97cf66', '#74b34b', '#8cc75c', '#7dba50'], high: ['#6fa85a', '#7fb566'], bird: '#4a4f5a', lakes: [], fields: [], fieldCount: 0,
     trees: [[7, (k) => k.fir(0, 0, 1.4, 0)], [2, (k) => k.tree(0, 0, 1.3, 0)]], treeCount: 700, avenue: 0, farm: null

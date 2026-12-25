@@ -34,10 +34,11 @@ def crossing_angle(a, b, p): u, v = heading(a, a.project(p)), heading(b, b.proje
 def closed(g, r): return g.buffer(r, quad_segs=4).buffer(-r, quad_segs=4)
 
 class Net:
-    def __init__(self, avenue, dist, reach):
-        """avenue: its middle, a closed line of points; dist(x, z): metres behind the border; reach: nothing is seen further out"""
+    def __init__(self, avenue, dist, reach, laid=None):
+        """avenue: its middle, a closed line of points; dist(x, z): metres behind the border; reach: nothing is seen further out;
+           laid: the pieces of the avenue that are really built, if it is not the whole line (`parted` in outskirts.py)"""
         self.avenue = LineString([*avenue, avenue[0]]); self.town = Polygon(avenue); self.dist, self.reach = dist, reach
-        self.roads = [(self.avenue, AVENUE)]; self.paths = []; self.mouths = []
+        laid = [LineString(q) for q in laid or [[*avenue, avenue[0]]]]; self.laid = unary_union(laid); self.roads = [(q, AVENUE) for q in laid]; self.paths = []; self.mouths = []
 
     def road(self, pts, kind=ROAD): self.roads.append((LineString(pts), kind))
     def path(self, polygon): self.paths.append(polygon)        # a walk without a road
@@ -45,7 +46,7 @@ class Net:
     def lanes(self, cuts, blocked, start=15.5):
         """cuts: [(points, wide?)], the streets between the blocks. They may start this far from the avenue and never enter `blocked`.
            What would end in the open goes on into the avenue if it heads there, otherwise back to the last junction."""
-        mains = [q for q, _ in self.roads[1:]]; near = self.town.buffer(start); far = self.town.buffer(self.reach); pieces = []; used = []
+        mains = [q for q, k in self.roads if k is not AVENUE]; near = self.town.buffer(start); far = self.town.buffer(self.reach); pieces = []; used = []
         for pts, wide in cuts:
             a, b = pts[:2], pts[-2:]; longer = lambda p, q: (p[0] + (p[0] - q[0]) * 0.6 / math.dist(p, q), p[1] + (p[1] - q[1]) * 0.6 / math.dist(p, q))
             line = LineString([longer(*a), *pts, longer(b[1], b[0])]); free = line.intersection(far).difference(near).difference(blocked)
@@ -66,6 +67,7 @@ class Net:
                 before = q.interpolate(4 if end == 0 else q.length - 4); l = Point(p).distance(before) or 1; u = ((p[0] - before.x) / l, (p[1] - before.y) / l)
                 aim = self.avenue.interpolate(self.avenue.project(Point(p[0] + u[0] * 6, p[1] + u[1] * 6))); s = self.avenue.project(aim); t = heading(self.avenue, s); n = (-t[1], t[0])
                 if self.town.contains(Point(aim.x + n[0], aim.y + n[1])): n = (-n[0], -n[1])      # looks out of town
+                if self.laid.distance(aim) > 0.5: continue
                 k = -(u[0] * n[0] + u[1] * n[1])
                 if k < 0.45: continue
                 c1, c2 = (p[0] + u[0] * 6, p[1] + u[1] * 6), (aim.x + n[0] * 8, aim.y + n[1] * 8)
@@ -123,7 +125,7 @@ class Net:
         tar = unary_union([Polygon(p.exterior, [h for h in p.interiors if Polygon(h).area > 14]) for p in areas_of(tar)])
         walk = unary_union([cap(q, k[1]) for q, k in self.roads] + [walk_extra, *self.paths, tar.buffer(0.85, quad_segs=4)]); walk = closed(walk, ROUND)
         walk = unary_union([Polygon(p.exterior, [h for h in p.interiors if Polygon(h).area > 10]) for p in areas_of(walk)])
-        over = cap(self.avenue, AVENUE[1]); dry = water.difference(over)
+        over = cap(self.laid, AVENUE[1]); dry = water.difference(over)
         # roads begin with a straight end at the gates: rounding never reaches into the town
         self.tar = tar.difference(dry).intersection(far); self.walk = walk.difference(dry).intersection(far)
         self.edge = tar.buffer(KERB, quad_segs=4, join_style='mitre', mitre_limit=1.5).intersection(self.walk)
@@ -132,7 +134,7 @@ class Net:
     def _mark(self):
         """Where crossings and the line in the middle go"""
         net = [q for q, _, _ in self.net]; kinds = [(i, k) for _, k, i in self.net]; at = self.ends(); key = lambda c: (round(c[0], 2), round(c[1], 2))
-        self.zebras, self.dashes, self.stones = [], [], []
+        self.zebras, self.dashes, self.stones = [], [], []; tree = shapely.STRtree(net)
         for i, q in enumerate(net):
             kind = kinds[i][1]; L = q.length; free = [0.0, L]
             for e, c in ((0, q.coords[0]), (1, q.coords[-1])):
@@ -163,7 +165,8 @@ class Net:
                 s = k * step
                 p = q.interpolate(s); out = self.dist(p.x, p.y)
                 if not free[0] + 0.5 < s < free[1] - 0.5: continue
-                if k % 2 == 0 and kind is not LANE and out < 105: self.dashes.append((p, heading(q, s)))
+                # two that part at a sharp angle are one wide place at first: a line only where the road is on its own
+                if k % 2 == 0 and kind is not LANE and out < 105 and not any(j != i and net[j].distance(p) < kind[0] + kinds[j][1][0] + 0.1 for j in tree.query(p.buffer(6))): self.dashes.append((p, heading(q, s)))
                 if out < 45 and kind is not LANE: self.stones.append((p, heading(q, s), kind, out))
 
     def draw(self, g, S, ground, town=None):

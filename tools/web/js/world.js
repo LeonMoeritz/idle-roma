@@ -21,6 +21,7 @@ function buildWorld(scene) {
   for (const t of TRANSIT[CITY.id] || []) if (t.back) markBox(...toWorld(t, 0, t.back.foot - 20), 27, 42, t.ry);
   for (const t of TRANSIT[CITY.id] || []) markBox(...toWorld(t, t.box[0], t.box[1]), t.box[2] + 1, t.box[3] + 1, t.ry);
   for (const e of Streets.edges) for (const p of e.pts) markDisc(p[0], p[1], ROAD.walk + 0.45);
+  for (const e of Streets.decks) for (const p of e.pts) markDisc(p[0], p[1], DECK.half + 1.3);
   if (PIAZZA) markDisc(PIAZZA.x, PIAZZA.z, PIAZZA.r); for (const r of RINGS) markDisc(r.x, r.z, r.r);
   /* Things on the camera side of an attraction would hide it. */
   const veils = (x, z, reach) => LANDMARKS.some((l) => { const c = Math.cos(l.ry), s = Math.sin(l.ry); for (let t = 0; t <= reach; t += 1) { const dx = x - 0.707 * t - l.x, dz = z - 0.707 * t - l.z; if (Math.abs(c * dx - s * dz) < l.w / 2 && Math.abs(s * dx + c * dz) < l.d / 2) return true; } return false; });
@@ -143,7 +144,7 @@ function buildWorld(scene) {
   /* a round garden with a fountain in the middle of the roundabout */
   if (PIAZZA) k.at(PIAZZA.x, 0, PIAZZA.z, 0, () => {
     k.cyl(0, 0, 0, 3.75, 3.85, 0.3, 20, T.wall); k.cyl(0, 0.05, 0, 3.5, 3.5, 0.32, 20, C.grass); k.cyl(0, 0.3, 0, 2, 2.1, 0.5, 14, T.bank); pool(k, 0, 0, 1.8, 1.8, 0, PI2, 0.83, 14, 2); rim(k, arcPts(0, 0, 1.95, 1.95, 0, PI2, 14), 0.5, 0.45, 0.26, C.marble);
-    T.centre(k); k.wave(0.02, () => ringDo(22, 2.8, 2.8, (x, z, r, i) => k.ball(x, 0.55, z, 0.3, (T.flowers || [C.pink, C.white, C.gold, '#ff4f88'])[i % 4], { detail: 0 })));
+    T.centre(k); k.wave(0.02, () => ringDo(22, 2.8, 2.8, (x, z, r, i) => bloom(k, x, 0.58, z, 0.28, (T.flowers || [C.pink, C.white, C.gold, '#ff4f88'])[i % 4])));
   });
   if (plan.built) for (let i = 0; i < 11; i++) R();      // houses stand there instead (dress() of the theme); the rest of the town keeps its place
   /* a park with a pond and a pavilion; a city can have one of its own (`park` of the theme, js/park.js). It throws the dice as often as the common one, so everything after it keeps its place. */
@@ -178,6 +179,12 @@ function buildWorld(scene) {
     if (where) { const c = Math.cos(ry), s = Math.sin(ry), roof = [[0, 0], [-0.2, 0.12], [0.22, -0.1], [0.08, 0.22]].map(([a, b]) => { const u = x + c * a * w1 + s * b * d1, v = z - s * a * w1 + c * b * d1; return [u, roofAt(from, u, v), v]; }); homes.push({ x, z, ry, w: w1, d: d1, roof, h: roof[0][1], e: where[0], i: where[1], s: where[2] }); } return true;
   };
   const row = (extra, chance) => { for (const e of town) { if (e.bridge || e.ring === 'piazza') continue; for (const s of [1, -1]) { if (e.ring && s < 0) continue; for (let i = 2; i < e.pts.length - 2;) { const p = e.pts[i], w1 = 3.5 + R() * 2.1, d1 = 3.5 + R() * 1.1, o = s * (ROAD.walk + 1 + extra + d1 / 2), ok = R() < chance && houses < T.houseMax && put(p[0] + p[2] * o, p[1] + p[3] * o, w1, d1, Math.atan2(-p[2] * s, -p[3] * s), extra ? null : [e, i, s]); i += ok ? Math.ceil((w1 + 0.5 + (R() < 0.25 ? 2.5 : 0)) / 1.2) : 1; } } } };
+  /* A house whose place is known: where = [street, spot on it, side], room = how much is kept free round it */
+  const stand = (x, z, w1, d1, ry, fl, where, o) => {
+    const from = k.pos.length; home(k, x, z, () => k.at(x, 0, z, ry, () => T.house(k, R, w1, d1, fl, o))); houses++;
+    const c = Math.cos(ry), s = Math.sin(ry), roof = [[0, 0], [-0.2, 0.12], [0.22, -0.1], [0.08, 0.22]].map(([a, b]) => { const u = x + c * a * w1 + s * b * d1, v = z - s * a * w1 + c * b * d1; return [u, roofAt(from, u, v), v]; }); if (where) homes.push({ x, z, ry, w: w1, d: d1, roof, h: roof[0][1], e: where[0], i: where[1], s: where[2] });
+  };
+  if (T.rows) T.rows({ town, free, markBox, veils, atDoor, stand, k });
   if (!T.blocks) { row(0, T.dense || 0.75); row(5.4, T.dense || 0.6); }
   if (!T.blocks) for (let i = 0; i < 1500 && houses < T.houseMax; i++) { const x = MAP.x + (R() - 0.5) * 150, z = (R() - 0.5) * 126, n = Streets.nearest(x, z); if (n.d > 17) continue; put(x, z, 3.4 + R() * 1.4, 3.4 + R(), Math.atan2(n.x - x, n.z - z)); }
 
@@ -198,7 +205,19 @@ function buildWorld(scene) {
   if (T.spots && !T.blocks) fillTown(T.spots, () => k, { free, markBox, veils, atDoor });
 
   /* lamps and trees stand in one row along the kerb, in turns, so the pavement behind them is free */
-  const lamps = [], alley = [], roomAt = (x, z, r) => !atDoor(x, z) && !inStream(x, z, 0.7) && !inRiver(x, z, 0.15) && Streets.nearest(x, z).d > 2.42 && !nearLight(x, z) && !stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.9) && !cafes.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.2)
+  /* where streets meet tools/town_ground.py rounds the corners (2.8 m) and drops islands under 14 square metres: there is road further out than half a lane, so ask for the pavement that is left */
+  const pavement = (() => {
+    const S = 0.25, N = 1120, H = N * S / 2, d = new Float32Array(N * N).fill(9), out = new Uint8Array(N * N), R = 2.8, at = (x, z) => Math.floor((z + H) / S) * N + Math.floor((x + H) / S);
+    const disc = (x, z, r, f) => { for (let j = Math.max(0, Math.floor((z - r + H) / S)); j <= Math.min(N - 1, (z + r + H) / S); j++) for (let i = Math.max(0, Math.floor((x - r + H) / S)); i <= Math.min(N - 1, (x + r + H) / S); i++) { const l = Math.hypot((i + 0.5) * S - H - x, (j + 0.5) * S - H - z); if (l < r) f(j * N + i, l); } };
+    for (const e of Streets.edges) for (const p of e.pts) disc(p[0], p[1], 6, (q, l) => { if (l < d[q]) d[q] = l; });
+    for (let q = 0; q < N * N; q++) if (d[q] > 1.92 + R && d[q] < 2.6 + R) disc((q % N + 0.5) * S - H, (Math.floor(q / N) + 0.5) * S - H, R - 0.3, (w) => { out[w] = 1; });
+    for (let q = 0; q < N * N; q++) if (d[q] >= 2.6 + R) out[q] = 1;
+    const seen = new Uint8Array(N * N);        // small islands go
+    for (let q = 0; q < N * N; q++) if (out[q] && !seen[q]) { const all = [q]; seen[q] = 1; for (let i = 0; i < all.length; i++) for (const w of [all[i] - 1, all[i] + 1, all[i] - N, all[i] + N]) if (w >= 0 && w < N * N && out[w] && !seen[w]) { seen[w] = 1; all.push(w); } if (all.length * S * S < 14) for (const w of all) out[w] = 0; }
+    return (x, z) => !!out[at(x, z)];
+  })();
+  const metro = T.metro ? metroLine(T.metro, stops.map((q) => [q.x, q.z, 3.2])) : null; window.metro = metro;      // its portals stand in the row of the lamps
+  const lamps = [], alley = [], roomAt = (x, z, r) => pavement(x, z) && !(metro && metro.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2])) && !atDoor(x, z) && !inStream(x, z, 0.7) && !inRiver(x, z, 0.15) && Streets.nearest(x, z).d > 2.42 && !nearLight(x, z) && !stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.9) && !cafes.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.2)
     && !LANDMARKS.some((l) => { const [a, b] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); return Math.hypot(a - x, b - z) < 4.4; }) && !cafeHit([x, z], r, 0.35, 3.4, dressFrom) && ![...lamps, ...alley].some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.3);
   if (T.alley) for (const e of town) if (!e.bridge) {
     const len = e.pts.length, gap = e.rank === 1 ? 3.4 : 4.4, n = Math.floor((e.len - 9) / gap); if (n < 1) continue;
@@ -221,6 +240,8 @@ function buildWorld(scene) {
   /* trees fill whatever is left, kept low where they would hide an attraction from the camera */
   for (let i = 0; i < 1500 * area; i++) { const x = MAP.x + (R() - 0.5) * 2 * MAP.a, z = (R() - 0.5) * 2 * MAP.b, q = R(), s = 0.75 + R() * 0.45; if (!free(x, z, 1.8, 1.8) || T.grove && (veils(x, z, 6) || !T.grove(x, z))) continue; if (veils(x, z, 6)) { if (q < 0.5) { bed(x, z, 0.85); k.bush(x, z, s * 1.1, 0.02, q < 0.12 ? C.pink : null); markDisc(x, z, 1.7); } continue; } bed(x, z, 1.05); T.tree(k, x, z, q, s); markDisc(x, z, 1.4); }
   const lamp0 = new Kit(62); for (const [x, z] of lamps) T.lamp ? T.lamp(lamp0, x, z) : lamp0.lamp(x, z); const lampMesh = lamp0.mesh(); scene.add(lampMesh);
+  if (Streets.decks.length) { const q = new Kit(92); buildDecks(q, T.deck); extraKits.push(q); }
+  if (metro) { const q = new Kit(93); buildMetro(q, metro, T.metro.look); extraKits.push(q); }
   const build = k.mesh(), solid = [build, lampMesh], glows = [...k.glows, ...lamp0.glows]; scene.add(build);
   for (const q of extraKits) { const m = q.mesh(); solid.push(m); scene.add(m); glows.push(...q.glows); }
 
@@ -248,7 +269,8 @@ function buildWorld(scene) {
   const lk = new Kit(62);
   cafes.forEach(([X, Z], i) => { const x = 0, z = 0; lk.mark(X, 1.7, Z, '#ffab52', 1.1); lk.at(X, 0.015, Z, 0, () => { const c4 = [[-1.15, -1.15], [1.15, -1.15], [1.15, 1.15], [-1.15, 1.15]]; c4.forEach(([a, b], j) => { const [c, e] = c4[(j + 1) % 4]; lk.cyl(x + a, 0.05, z + b, 0.04, 0.05, 2.75, 5, C.woodDark); lk.lit(-2.3, () => { for (let q = 0; q < 5; q++) { const u = (q + 0.5) / 5; lk.ball(x + a + (c - a) * u, 2.76 - Math.sin(u * Math.PI) * 0.3, z + b + (e - b) * u, 0.075, ['#ffe9ae', '#ffd27a', '#fff6dc'][q % 3], { detail: 0 }); } }); }); lk.cyl(x, 0.05, z, 0.06, 0.2, 0.8, 6, C.iron); lk.cyl(x, 0.85, z, 0.5, 0.5, 0.06, 10, C.white); lk.cyl(x, 0.9, z, 0.04, 0.04, 1.5, 5, C.woodDark); lk.cyl(x, 2.2, z, 0.05, 1.2, 0.55, 8, i % 2 ? C.red : C.cream); for (let j = 0; j < 3; j++) lk.at(x, 0, z, i + j * 2.1, () => { lk.box(0, 0.05, 0.9, 0.4, 0.45, 0.4, C.ochre); lk.box(0, 0.5, 1.08, 0.4, 0.5, 0.08, C.ochre); }); }, 0.72); });
   solid.push(add('lights', lk.mesh()));
-  const boats = [0, 1].map((i) => { const q = new Kit(65 + i); if (T.boat) T.boat(q, i); else { q.box(0, 0, 0, 2, 0.7, 5, C.white, { taper: 1.15 }); q.cyl(0, 0, 2.9, 1.15, 1, 0.7, 4, C.white, { ry: 0 }); q.box(0, 0.7, 0, 2.1, 0.1, 5.2, i ? C.gold : C.red); q.box(0, 1.9, -0.3, 2.2, 0.12, 3.8, i ? C.gold : C.red); for (const x of [-0.95, 0.95]) for (const z of [-2, 1.4]) q.cyl(x, 0.7, z, 0.05, 0.05, 1.25, 5, C.woodDark); for (let j = 0; j < 6; j++) { const x = j % 2 ? 0.5 : -0.5, z = -1.6 + Math.floor(j / 2) * 1.2; q.box(x, 0.75, z, 0.36, 0.5, 0.26, [C.blue, C.pink, C.gold][j % 3]); q.ball(x, 1.45, z, 0.2, '#f3c39b'); } q.flag(0, 0.7, -2.4, 1.9, '#2f9e57', { w: 0.8, fh: 0.45, stripe: C.white, ry: Math.PI / 2 }); } return add('boats', q.mesh()); });
+  const boats = [0, 1].map((i) => { const q = new Kit(65 + i); (T.boat || boRome)(q, i); return add('boats', q.mesh()); });
+  { const q = new Kit(67); q.ao = false; q.jitter = 0; boWake(q); add('boats', q.mesh()); }      /* the third one is what the water does behind them */
   const balloons = (plan.balloons || [[62, 20, -24], [-14, 22, -34], [24, 21, 54]]).map(([x, y, z], i) => { const col = [C.red, C.purple, '#2f9e57'][i], q = new Kit(70 + i); q.glow = -1.5; for (let j = 0; j < 12; j++) { const a = j / 12 * 6.2832, b = (j + 1) / 12 * 6.2832, P = (t, u) => [Math.cos(t) * Math.sin(u) * 2.5, 4.6 + Math.cos(u) * 2.6, Math.sin(t) * Math.sin(u) * 2.5]; for (let m = 0; m < 6; m++) { const u = m / 7 * Math.PI, v = (m + 1) / 7 * Math.PI; q.quad(P(a, u), P(b, u), P(b, v), P(a, v), j % 2 ? col : C.gold); } } q.glow = 0; q.box(0, 0.2, 0, 1.2, 0.9, 1.2, C.wood); for (const a of [-0.5, 0.5]) for (const b of [-0.5, 0.5]) q.cyl(a, 1.1, b, 0.03, 0.03, 1.4, 4, C.woodDark); const m = add('balloon', q.mesh()); m.position.set(x, y, z); m.userData = { x, y, z, i }; return m; });
   for (const id in group) { group[id].visible = false; scene.add(group[id]); }
 

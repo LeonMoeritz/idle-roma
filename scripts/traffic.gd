@@ -11,6 +11,7 @@ class Way:
 	var pts := PackedVector2Array()
 	var cum := PackedFloat32Array()
 	var length := 0.0
+	var up := PackedFloat32Array()      # on pillars (tools/web/js/decks.js): how high above the ground at each point, else empty
 	var zebras: Array = []          # [number of the crossing, distance]
 	var cars: Array[Car] = []
 	var a := ""
@@ -67,6 +68,8 @@ class Car:
 	var lead: Car
 	var held: Array[String] = []   # junctions it has a place in
 	var pos := Vector2.INF
+	var high := 0.0          # above the ground, on a road on pillars
+	var slope := 0.0         # ... and how steep it goes up there
 	var tint := Color.WHITE
 	var mesh: Node3D          # Vespas, and the bus are models of their own
 	var on := true            # in the streets at all
@@ -203,6 +206,7 @@ func setup() -> void:
 		w.i = ways.size()
 		ways.append(w)
 		w.pts = joined[w.i]
+		if q.has("up"): w.up = PackedFloat32Array(q.up)
 		w.cum.append(0)
 		for i in range(1, w.pts.size()): w.cum.append(w.cum[-1] + w.pts[i].distance_to(w.pts[i - 1]))
 		w.length = w.cum[-1]
@@ -249,7 +253,7 @@ func setup() -> void:
 			if w.clash[i] == 0 and _past(w, ways[i]) == 0: w.beside[i] = true
 	for w in ways: for i in w.beside: w.clash.erase(i)
 	_find_right_of_way()
-	roads.build(ways, lanes, deg, func(x: float, z: float) -> bool: return people.stands(x, z), mat)
+	roads.build(ways, lanes, deg, func(x: float, z: float) -> bool: return people.stands(x, z), mat, segments(Game.data.bus.route, true) if has_trams() else [])
 	add_child(roads)
 	smart = true
 	if smart:
@@ -276,7 +280,7 @@ func setup() -> void:
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
 		mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
-		mm.mesh = load("res://models/car_%s.res" % id)
+		mm.mesh = load(vehicle("car_" + id))
 		mm.instance_count = int(k.n)
 		for i in mm.instance_count: mm.set_instance_color(i, Color.WHITE)
 		sets[id] = mm
@@ -304,7 +308,10 @@ func setup() -> void:
 	for i in mini(int(counts.get("vespa", 0)), 6): _own("vespa", "res://models/vespa%d.res" % i, 0.65 * Glide.SCALE, 6.6 + randf())
 	_own("gold", "res://models/car_cinque.res", Game.data.cars.cinque.len / 2 * Glide.SCALE, 5.2)      # a player buys it with gems (scripts/decor.gd)
 	for i in int(Game.data.bus.count):
-		var c := _own("bus", "res://models/bus.res", 2.35 * Glide.SCALE, 4.6)
+		# where a city has trams, every other one of the round is one: they share its stops and its passengers
+		var name := "bus" if i % 3 == 1 or not has_trams() else "tram" if i % 2 == 0 else "tram1"
+		if name != "bus" and i % 4 == 2: name = "tram1"
+		var c := _own("bus", vehicle(name), 2.35 * Glide.SCALE, 4.6)
 		c.loop = true
 		c.i = i
 	if Game.city == "gastein":
@@ -321,6 +328,13 @@ func setup() -> void:
 
 var mat: Material
 ## A vehicle with a model of its own, parked out of sight until it is needed.
+## A city may have vehicles of its own (tools/fleet.gd); the others drive what all share.
+static func vehicle(name: String) -> String:
+	var own := "res://models/%s/%s.res" % [Game.city, name]
+	return own if ResourceLoader.exists(own) else "res://models/%s.res" % name
+
+static func has_trams() -> bool: return ResourceLoader.exists("res://models/%s/tram.res" % Game.city)
+
 func _own(kind: String, model: String, half: float, top: float) -> Car:
 	var c := Car.new()
 	c.kind = kind
@@ -990,6 +1004,14 @@ func at(s: Way, d: float) -> Vector2:
 	var l := s.cum[i + 1] - s.cum[i]
 	return s.pts[i].lerp(s.pts[i + 1], (d - s.cum[i]) / l if l > 0 else 0.0)
 
+## How high above the ground
+func high(s: Way, d: float) -> float:
+	if s.up.is_empty(): return 0.0
+	d = clampf(d, 0, s.length)
+	var i := clampi(s.cum.bsearch(d, false) - 1, 0, s.pts.size() - 2)
+	var l := s.cum[i + 1] - s.cum[i]
+	return lerpf(s.up[i], s.up[i + 1], (d - s.cum[i]) / l if l > 0 else 0.0)
+
 func ahead(c: Car, f: float) -> Vector2:
 	var i := c.si
 	var d := c.d + f
@@ -1069,6 +1091,7 @@ func gap_ahead(c: Car) -> float:
 					best = mine - its - c.half - o.half
 					c.lead_v = o.v
 			var q := o.pos - c.pos
+			if absf(o.high - c.high) > 1.5: continue      # it drives on another level
 			var along := q.dot(f)
 			if along > 0.3 and along < c.half + o.half + 2 and absf(q.cross(f)) < 1.25 and cos(o.ry - c.ry) > -0.2:
 				if along - c.half - o.half < best:
@@ -1834,9 +1857,9 @@ func _turn(c: Car, t: float) -> void:
 ## Tell the graphics card where this car will be at its next turn.
 func _show(c: Car, t: float, dt: float) -> void:
 	if c.pos == Vector2.INF: return
-	var to := Vector3(c.pos.x, 0.125, c.pos.y)
+	var to := Vector3(c.pos.x, 0.125 + c.high, c.pos.y)
 	var x := c.msg
-	var size := c.room * Glide.SCALE
+	var size := Glide.tilted(c.room * Glide.SCALE, c.slope)
 	var news := not c.told or x.basis.y != to or not is_equal_approx(x.origin.y, size)
 	var seen := Glide.sees(to)
 	if smart and seen: news = _signs(c, x, t) or news
@@ -1846,7 +1869,7 @@ func _show(c: Car, t: float, dt: float) -> void:
 		else:
 			var u := Glide.part(x, t)
 			var yaw := lerpf(x.basis.z.x, x.basis.z.y, u)
-			c.msg = Glide.say(x.basis.x.lerp(x.basis.y, u), to, yaw, yaw + angle_difference(yaw, c.ry), t, lerpf(x.origin.x, x.origin.y, u), size, sec, c.own)
+			c.msg = Glide.say(x.basis.x.lerp(x.basis.y, u), to, yaw, yaw + angle_difference(yaw, c.ry), t, lerpf(x.origin.x, x.origin.y, u) if c.slope == 0 and Glide.slope_of(x.origin.y) == 0 and Glide.slope_of(x.origin.x) == 0 else Glide.tilted(lerpf(Glide.size_of(x.origin.x), Glide.size_of(x.origin.y), u), lerpf(Glide.slope_of(x.origin.x), Glide.slope_of(x.origin.y), u)), size, sec, c.own)
 		c.told = true
 	if c.racers:
 		if seen and (news or not c.racers.visible): c.racers.place(c, self, c.v * dt, t, clampf(dt, TURN, 0.35) * 1.2)
@@ -1862,7 +1885,7 @@ func _show(c: Car, t: float, dt: float) -> void:
 	elif news or not lamps.place.has(c):
 		var front := c.size if c.mesh else c.half
 		var m := c.msg
-		m.origin.x = front - 0.1
+		m.origin.x = Glide.tilted(front - 0.1, c.slope)
 		m.origin.y = 0.42 if front < 0.6 or c.racers else 0.76
 		lamps.put(c, m)
 
@@ -2122,6 +2145,13 @@ func _drive(c: Car, t: float, dt: float) -> void:
 	var front := ahead(c, axle)
 	var back := behind(c, axle)
 	c.pos = (front + back) / 2
+	c.high = 0.0
+	c.slope = 0.0
+	if not cur.up.is_empty():      # a road on pillars begins and ends level, so that the street before it and behind it need not be asked
+		var a := high(cur, c.d + axle)
+		var b := high(cur, c.d - axle)
+		c.high = (a + b) / 2
+		c.slope = (a - b) / (2 * axle)
 	var f := front - back
 	if f.length_squared() > 1e-8:
 		var ry := atan2(f.x, f.y)

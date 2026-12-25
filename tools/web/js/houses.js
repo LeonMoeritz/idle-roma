@@ -3,7 +3,7 @@
    into the wall. (This web version has no such shader and shows plain rectangles.) Triangles go only into what stands out against
    the sky or throws a shadow: ledges, balconies, dormers, chimneys, awnings, roofs.
    A house has a plan at(u, v): u runs along its front, v from the front (0) to the back (1). */
-const PANE = { window: 1, shutters: 2, shop: 3, door: 4, rail: 5, stone: 6, tiles: 7, zinc: 8, paper: 9, lattice: 10, flowers: 11, boards: 12, awning: 13, beams: 14, plain: 15 };
+const PANE = { window: 1, shutters: 2, shop: 3, door: 4, rail: 5, stone: 6, tiles: 7, zinc: 8, paper: 9, lattice: 10, flowers: 11, boards: 12, awning: 13, beams: 14, plain: 15, tower: 16, flats: 17, sign: 18, screen: 19 };
 
 /* One side of a house from a to b, seen from outside: t runs from its left end to the right, off = how far in front of the wall. */
 function wallOf(k, a, b, c) {
@@ -167,7 +167,14 @@ function romeHouse(k, at, w, d, h, s) {
     k.raw(upright([P(0, 0, h), P(1, 0, h), P(1, 1, h)]).flat().concat(upright([P(0, 0, h), P(1, 1, h), P(0, 1, h)]).flat()), '#d9a878'); const S = Math.atan2(F.front.nx, F.front.nz);
     for (const n in F) { const W = F[n], [x, , z] = W.at(W.len / 2, 0, -0.09); k.box(x, h - 0.05, z, W.len, 0.5, 0.18, wall, { ry: W.ry }); k.box(x, h + 0.45, z, W.len + 0.06, 0.07, 0.28, trim, { ry: W.ry }); }
     const g = [[0.16, 0.2], [0.62, 0.2], [0.62, 0.8], [0.16, 0.8]].map(([u, v]) => at(u, v)); for (const [x, z] of g) k.box(x, h, z, 0.1, 1.45, 0.1, C.wood, { ry: S }); for (const [i, j] of [[0, 1], [3, 2], [0, 3], [1, 2]]) k.beam([g[i][0], h + 1.45, g[i][1]], [g[j][0], h + 1.45, g[j][1]], 0.1, C.wood);
-    k.wave(0.006, () => { roofOf(k, PANE.flowers, [P(0.12, 0.14, h + 1.53), P(0.5, 0.14, h + 1.6), P(0.52, 0.86, h + 1.56), P(0.14, 0.86, h + 1.54)], R() < 0.5 ? '#8a5fc0' : '#c2478f'); });
+    /* over it battens, and on them a vine with a few blossoms, a sail of cloth in the colours of the city, or mats of reed. Never a plain bright plate */
+    const over = R(), Y = h + 1.52, bat = (u) => { const a = at(u, 0.14), b = at(u, 0.86); k.beam([a[0], Y, a[1]], [b[0], Y, b[1]], 0.07, C.wood); };
+    for (let i = 0; i < 5; i++) bat(0.16 + i * 0.115);
+    const strip = (u0, u1, v0, v1, y0, y1, col) => k.raw(upright([P(u0, v0, y0), P(u1, v0, y0), P(u1, v1, y1)]).flat().concat(upright([P(u0, v0, y0), P(u1, v1, y1), P(u0, v1, y1)]).flat()), col);
+    if (over < 0.5) k.wave(0.012, () => { for (let i = 0; i < 3; i++) for (let j = 0; j < 5; j++) { const t = Math.sin(i * 12.9 + j * 78.2 + w * 3) * 0.5 + 0.5, [x, z] = at(0.2 + i * 0.185, 0.17 + j * 0.165); if (t < 0.12) continue; const s_ = Math.min(w * 0.13, d * 0.12) * (0.85 + t * 0.45);
+      k.ball(x, Y + 0.08 + t * 0.07, z, s_, [C.leaf, C.grassDark, '#7dae45'][(i + 2 * j) % 3], { detail: 0, sy: 0.42, ry: t * 6 }); if (t > 0.55) k.ball(x + s_ * 0.3, Y + 0.2 + t * 0.07, z - s_ * 0.2, s_ * 0.42, over < 0.3 ? '#c9628f' : '#f0e3ea', { detail: 0, sy: 0.6, ry: t * 9 }); } });
+    else if (over < 0.8) { const [c1, c2] = over < 0.62 ? ['#f3e6cc', '#d08a5c'] : over < 0.72 ? ['#f3e6cc', '#c9a25a'] : ['#efe2c6', '#8fa06a'], ys = [0.1, 0.0, 0.0, 0.1]; k.wave(0.006, () => { for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) strip(0.13 + i * 0.0867, 0.13 + (i + 1) * 0.0867, 0.13 + j * 0.247, 0.13 + (j + 1) * 0.247, Y + 0.05 + ys[j], Y + 0.05 + ys[j + 1], i % 2 ? c2 : c1); }); }
+    else for (let j = 0; j < 4; j++) strip(0.14, 0.64, 0.15 + j * 0.18, 0.31 + j * 0.18, Y + 0.05, Y + 0.06, ['#cfae72', '#c4a068', '#d6b87e', '#c9a86c'][j]);
     const [tx, tz] = at(0.38, 0.5); k.cyl(tx, h, tz, 0.4, 0.1, 0.5, 7, C.travLight); for (const a of [-1, 1]) { const [x, z] = at(0.38 + a * 0.6 / w, 0.5); k.box(x, h, z, 0.3, 0.3, 0.3, C.wood, { ry: S }); }
     for (const [u, v] of [[0.88, 0.16], [0.9, 0.5], [0.86, 0.84]]) { const [x, z] = at(u, v); potted(k, x, h, z, 1.3, R() < 0.3 ? C.gold : R() < 0.5 ? C.grassDark : C.leaf); } return;
   }
@@ -249,19 +256,23 @@ function kyotoHouse(k, R0, w, d, fl, row) {
 
 /* ---- Bad Gastein: chalets with balconies full of geraniums, plastered houses, and the tall hotels of the belle epoque ---- */
 const ALPS_FLOWERS = ['#e0344c', '#f0567a', '#e0344c', '#ff8f3a'], HOTEL_WALLS = ['#f3dfae', '#f5e9cf', '#e9c9a0', '#dfe4d2', '#f0cfb4', '#f7e3a4'], ALPS_WHITE = ['#fdf8ee', '#f6ecd6', '#fbf1dc', '#efe6d8'];
-function alpineHouse(k, R0, w, d, fl) {
-  const R = diceFor(k, 0, 0), pick = (a) => a[Math.floor(R() * a.length)], roof = pick(GASTEIN_ROOFS), shutter = pick(['#3f7d5c', '#a8433a', '#5f7f9a', '#6d8f74']), white = pick(ALPS_WHITE);
-  if (fl >= 3 && R() < 0.62) return hotelHouse(k, R, w, d, fl + (R() < 0.45 ? 1 : 0) + (R() < 0.25 ? 1 : 0), pick(HOTEL_WALLS), R() < 0.6 ? '#66748c' : '#7a5548', pick(['#b8433a', '#3f7d5c', '#d9a441']));
-  const at = boxPlan(w, d), F = sidesOf(k, at), FH = 1.62, y0 = 0.4, h = y0 + fl * FH, wood = pick([GA.wood, '#a8754a', '#8a5a38']), kind = R(), boardsFrom = kind < 0.35 ? fl : kind < 0.8 ? 1 : 0, flower = pick(ALPS_FLOWERS);
+/* What the houses of a street look like in the little towns of the Alps (Kitzbuehel, Rattenberg): wall to wall, each with its own colour and height, the gable to the street */
+const VILLAGE_WALLS = ['#fbf4e4', '#f4d99c', '#efc3a0', '#dbe6cf', '#f7e8c6', '#e6b096', '#cbdbe4', '#f8dfa6', '#fbf4e4', '#ecd0c4'];
+/* o = in a row: start, end = a neighbour stands there, shop = colour of the awning of its shop, wall = its colour */
+function alpineHouse(k, R0, w, d, fl, o = null) {
+  const R = diceFor(k, 0, 0), pick = (a) => a[Math.floor(R() * a.length)], roof = pick(GASTEIN_ROOFS), shutter = pick(['#3f7d5c', '#a8433a', '#5f7f9a', '#6d8f74']), white = o ? o.wall : pick(ALPS_WHITE);
+  if (!o && fl >= 3 && R() < 0.62) return hotelHouse(k, R, w, d, fl + (R() < 0.45 ? 1 : 0) + (R() < 0.25 ? 1 : 0), pick(HOTEL_WALLS), R() < 0.6 ? '#66748c' : '#7a5548', pick(['#b8433a', '#3f7d5c', '#d9a441']));
+  const at = boxPlan(w, d), F = sidesOf(k, at), FH = 1.62, y0 = 0.4, h = y0 + fl * FH, wood = pick([GA.wood, '#a8754a', '#8a5a38']), kind = R(), boardsFrom = o ? kind < 0.72 ? fl : Math.max(1, fl - 1) : kind < 0.35 ? fl : kind < 0.8 ? 1 : 0, flower = pick(ALPS_FLOWERS), out = o ? 0.5 : 0.8, porch = (l) => l > 0 && (!o || (l === fl - 1 ? kind > 0.3 : kind > 0.8));
   for (const n in F) {
+    if (o && o[n]) { F[n].wall(F[n].len / 2, 0, h, F[n].len, 0, shadeHex(white, 0.95)); continue; }      // only what stands out above a lower neighbour is ever seen
     const W = F[n], len = W.len, main = n === 'front', bays = Math.max(1, Math.round(len / 1.4)), door = main ? Math.floor(bays / 2) : -1; W.wall(len / 2, y0, h, len, 0, white); W.pane(PANE.stone, len / 2, 0, y0 + 0.1, len + 0.06, 0.05, '#b7b2a6'); if (boardsFrom < fl) W.pane(PANE.boards, len / 2, y0 + boardsFrom * FH, h, len, 0.03, wood);
     for (let l = 0; l < fl; l++) for (let i = 0; i < bays; i++) {
-      const t = (i + 0.5) / bays * len, y = y0 + l * FH + 0.42, bal = main && l > 0; if (!l && i === door) { W.window(t, 0.12, 1.75, 0.94, R() < 0.5 ? shutter : '#6b4a30', PANE.door, 0.08); W.ledge(t, 0.02, 1.3, 0.5, 0.12, '#cfcabd'); W.ledge(t, 1.8, 1.3, 0.42, 0.08, wood); continue; }
+      const t = (i + 0.5) / bays * len, y = y0 + l * FH + 0.42, bal = main && porch(l); if (o && o.shop && main && !l && i !== door) { k.lit(dusk(0.02, 0.5), () => W.pane(PANE.window, t, 0.42, 1.62, 1.06, 0.05, white)); W.awning(t, 1.86, 1.24, 0.62, o.shop, 0.3); if (!i) { const [x, , z] = W.at(t - 0.62, 0, 0.36); k.box(x, 2.12, z, 0.05, 0.05, 0.62, GA.woodD, { ry: W.ry }); k.ball(W.at(t - 0.62, 0, 0.6)[0], 1.9, W.at(t - 0.62, 0, 0.6)[2], 0.17, C.gold, { detail: 0 }); } continue; } if (!l && i === door) { W.window(t, 0.12, 1.75, 0.94, R() < 0.5 ? shutter : '#6b4a30', PANE.door, 0.08); W.ledge(t, 0.02, 1.3, 0.5, 0.12, '#cfcabd'); W.ledge(t, 1.8, 1.3, 0.42, 0.08, wood); continue; }
       if (!main && R() < 0.15) continue; W.window(t, bal ? y - 0.3 : y, y + 0.86, 1.04, shutter, PANE.shutters, 0.06); if (!bal && R() < 0.5) W.flowers(t, y - 0.04, 0.66, 0.06, flower, wood);
     }
-    if (main) for (let l = 1; l < fl; l++) { const y = y0 + l * FH, c = shadeHex(wood, 0.86); W.balcony(len / 2, y + 0.04, len + 0.2, 0.8, 0.5, c, shadeHex(wood, 0.72), PANE.boards); W.ledgeAt(len / 2, y + 0.52, len + 0.24, 0.74, 0.1, 0.08, shadeHex(wood, 0.72)); W.lean(PANE.flowers, len / 2, y + 0.36, y + 0.78, len + 0.1, 0.96, 0.76, flower); for (const e of [0.06, len - 0.06]) { const [x, , z] = W.at(e, 0, 0.78); k.box(x, y, z, 0.1, FH, 0.1, shadeHex(wood, 0.72), { ry: W.ry }); } }
+    if (main) for (let l = 1; l < fl; l++) { if (!porch(l)) continue; const y = y0 + l * FH, c = shadeHex(wood, 0.86), len_ = o ? len - 0.16 : len; W.balcony(len / 2, y + 0.04, len_ + 0.2, out, 0.5, c, shadeHex(wood, 0.72), PANE.boards); W.ledgeAt(len / 2, y + 0.52, len_ + 0.24, out - 0.06, 0.1, 0.08, shadeHex(wood, 0.72)); W.lean(PANE.flowers, len / 2, y + 0.36, y + 0.78, len_ + 0.1, out + 0.16, out - 0.04, flower); for (const e of [0.06, len - 0.06]) { const [x, , z] = W.at(e, 0, out - 0.02); k.box(x, y, z, 0.1, FH, 0.1, shadeHex(wood, 0.72), { ry: W.ry }); } }
   }
-  const B = (u, v) => at(v, u), rh = w * (0.3 + R() * 0.05), top = pitched(k, B, d, w, h, rh, { kind: PANE.tiles, color: roof, edge: shadeHex(wood, 0.8), ridge: shadeHex(roof, 0.84), over: 0.78, ends: [1.0, 0.55], hip: kind > 0.92 ? [0.14, 0.14] : null, wall: boardsFrom < fl || R() < 0.5 ? wood : white, gable: PANE.boards, thick: 0.18 });
+  const B = (u, v) => at(v, u), rh = w * (o ? 0.4 : 0.3 + R() * 0.05), top = pitched(k, B, d, w, h, rh, { kind: PANE.tiles, color: roof, edge: shadeHex(wood, 0.8), ridge: shadeHex(roof, 0.84), over: o ? 0.04 : 0.78, ends: o ? [0.55, 0.35] : [1.0, 0.55], hip: kind > 0.92 ? [0.14, 0.14] : null, wall: boardsFrom < fl || R() < (o ? 0.25 : 0.5) ? wood : white, gable: o && boardsFrom === fl ? PANE.plain : PANE.boards, thick: 0.18 });
   const [gx, gz] = [0, d / 2], W = F.front; if (rh > 1 && kind <= 0.92) k.lit(dusk(), () => W.pane(PANE.window, W.len / 2, h + 0.18, h + 0.86, 0.6, 0.06, white));
   const s = R() < 0.5 ? -1 : 1; smoke(k, s * w * 0.22, h + rh * 0.4, -d * 0.18, 0.46, rh * 0.5 + 0.75, white, '#8d8a82');
 }

@@ -7,7 +7,8 @@ const TOWNS := {     # mist: how thick by day and in the morning, how high above
 	"paris": {"day": 0.0, "dawn": 0.042, "top": 7.0, "mist": "#e6e9ef", "low": [0.95, 0.97, 1.04], "high": [1.045, 1.0, 0.945], "contrast": 0.32, "colour": 1.06},
 	"cairo": {"day": 0.0, "dawn": 0.026, "top": 9.0, "mist": "#efdcbc", "low": [0.99, 0.95, 1.02], "high": [1.03, 1.0, 0.93], "contrast": 0.32, "colour": 1.02},
 	"kyoto": {"day": 0.0, "dawn": 0.040, "top": 8.0, "mist": "#ebeaee", "low": [0.94, 0.97, 1.06], "high": [1.03, 0.995, 0.97], "contrast": 0.32, "colour": 1.04},
-	"gastein": {"day": 0.0, "dawn": 0.050, "top": 9.0, "mist": "#dfeaf0", "low": [0.92, 0.98, 1.09], "high": [1.03, 1.0, 0.955], "contrast": 0.33, "colour": 1.05}}
+	"gastein": {"day": 0.0, "dawn": 0.050, "top": 9.0, "mist": "#dfeaf0", "low": [0.92, 0.98, 1.09], "high": [1.03, 1.0, 0.955], "contrast": 0.33, "colour": 1.05},
+	"hongkong": {"day": 0.0, "dawn": 0.046, "top": 10.0, "mist": "#dfe5ec", "low": [0.93, 0.96, 1.09], "high": [1.03, 0.995, 0.97], "contrast": 0.36, "colour": 1.08}}
 const VIGNETTE := 0.16
 const MIRROR := 1.0          # how much water and wet streets mirror
 static var on := true        # off to compare

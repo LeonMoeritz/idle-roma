@@ -10,7 +10,7 @@ const SERVICE_LOOK = {
 /* ---------- where the stations stand: at a straight piece of street, garage towards the camera, well apart ---------- */
 function placeStations(free, markBox, veils, zebras) {
   const list = [], out = [], W = STATION.w, D = STATION.d;
-  for (const e of Streets.edges) {
+  for (const e of Streets.edges) { if (e.stub) continue;
     if (e.outer || e.ring || e.bridge || (e.a + e.b).includes('gate')) continue; const n = e.pts.length;   // a street out of town is a dead end for them
     for (let i = 8; i < n - 8; i++) for (const s of [1, -1]) {
       const p = e.pts[i], o = s * (STATION.off + D / 2), x = p[0] + p[2] * o, z = p[1] + p[3] * o, ry = Math.atan2(-p[2] * s, -p[3] * s); if (!free(x, z, W + 0.2, D, ry) || veils(x, z, 7)) continue;
@@ -30,6 +30,7 @@ const STATION_STYLE = {
   rome: { wall: '#f6cf94', trim: '#fff0d2', roof: (k, x, z, w, d, y, c, cd) => { k.box(x, y, z, w + 0.5, 0.16, d + 0.5, cd); w >= d ? k.hip(x, y + 0.16, z, w + 0.5, 1.2, d + 0.5, c) : k.at(x, y + 0.16, z, Math.PI / 2, () => k.hip(0, 0, 0, d + 0.5, 1.2, w + 0.5, c)); } },
   paris: { wall: '#f1e3c6', trim: '#fbf4e2', roof: (k, x, z, w, d, y, c, cd) => { k.box(x, y, z, w + 0.36, 0.16, d + 0.36, PA.stoneL); mansard(k, x, y + 0.16, z, w + 0.1, d + 0.1, 1.2, 0.55, c, cd); } },
   cairo: { wall: '#f4d8a2', trim: '#fff0d0', roof: (k, x, z, w, d, y, c) => { k.box(x, y, z, w + 0.2, 0.2, d + 0.2, EG.stoneD); k.box(x, y + 0.2, z, w - 0.3, 0.06, d - 0.3, c); for (const e of [-1, 1]) { const n = Math.round(w / 0.9), m = Math.round(d / 0.9); for (let i = 0; i < n; i++) k.box(x - w / 2 + (i + 0.5) * w / n, y + 0.2, z + e * (d / 2 - 0.08), 0.5, 0.36, 0.24, EG.stoneL); for (let i = 1; i < m - 1; i++) k.box(x + e * (w / 2 - 0.08), y + 0.2, z - d / 2 + (i + 0.5) * d / m, 0.24, 0.36, 0.5, EG.stoneL); } k.cyl(x, y + 0.2, z, 1.2, 1.2, 0.5, 10, EG.stoneL); k.dome(x, y + 0.7, z, 1.2, 1.25, 10, c); k.ball(x, y + 2, z, 0.13, C.gold, { detail: 0 }); } },
+  hongkong: { wall: '#dfe4e9', trim: '#f4f7f9', roof: (k, x, z, w, d, y) => { k.box(x, y, z, w + 0.5, 0.14, d + 0.5, '#f4f7f9'); k.box(x, y + 0.14, z, w - 0.2, 0.1, d - 0.2, '#8b93a2'); SHINE(k, 1.4, () => { for (const e of [-1, 1]) { k.box(x, y + 0.02, z + e * (d / 2 + 0.26), w + 0.5, 0.08, 0.04, '#19e3ff'); k.box(x + e * (w / 2 + 0.26), y + 0.02, z, 0.04, 0.08, d + 0.5, '#19e3ff'); } }); for (const e of [-0.25, 0.2]) k.box(x + w * e, y + 0.24, z - d * 0.15, w * 0.16, 0.3, d * 0.2, '#c6ced8'); } },
   kyoto: { wall: '#fbf6ea', trim: '#8a5a3c', roof: (k, x, z, w, d, y, c, cd) => { const o = { trim: cd, under: KY.wood }; w >= d ? k.jroof(x, y + 0.1, z, w + 1.1, d + 1.1, 1.35, c, o) : k.jroof(x, y + 0.1, z, d + 1.1, w + 1.1, 1.35, c, Object.assign(o, { ry: Math.PI / 2 })); } }
 };
 /* What hangs over the door: a flame, a star, a cross, a bin. Drawn around 0,0 and facing +z. */
@@ -88,7 +89,7 @@ function truckMesh(id) {
 
 /* ---------- stations, vehicles and incidents of the city on screen ---------- */
 function buildServices(scene, world, people, traffic, fx) {
-  const r = Math.random, pick = (a) => a[Math.floor(r() * a.length)], paths = people.paths, town = Streets.edges.filter((e) => !e.outer && !e.ring && !e.bridge), posts = {}, M = { x: 0, z: 0 };
+  const r = Math.random, pick = (a) => a[Math.floor(r() * a.length)], paths = people.paths, town = Streets.edges.filter((e) => !e.outer && !e.ring && !e.bridge && !e.stub), posts = {}, M = { x: 0, z: 0 };
   /* The lane next to one side of a street: the side with the drivers' right hand. */
   const kerbside = (e, i, s) => { const a = s > 0 ? e.a : e.b, b = s > 0 ? e.b : e.a, p = e.pts[i], l = traffic.lane(a, b); return { a, b, d: traffic.nearest(l, p[0] + p[2] * ROAD.off * s, p[1] + p[3] * ROAD.off * s), len: l.len }; };
   for (const q of world.stations) {
