@@ -64,6 +64,7 @@ function buildPaths(world) {
     const [x, z] = toWorld(l, l.gate[0] + l.q[0] * d + l.q[1] * o, l.gate[1] + l.q[1] * d + l.q[0] * o), c = cell(x, z); if (c < 0 || road[c] < EDGE) break; if (onLand(x, z, 2)) { ok[c] = 1; if (road[c] > 4) lane[c] = 0; }
   }
   for (const l of LANDMARKS) { const R = Math.hypot(l.w, l.d) / 2 + 0.6, c0 = Math.cos(l.ry), s0 = Math.sin(l.ry), P = PLOTS[l.id]; around(l.x - R, l.z - R, l.x + R, l.z + R, (c, x, z) => { const dx = x - l.x, dz = z - l.z; if (inPlot(P, c0 * dx - s0 * dz, s0 * dx + c0 * dz, -0.25)) { ok[c] = 0; yard[c] = 1; } }); }
+  for (const [x, z, r] of CITY.theme.stands ? CITY.theme.stands() : []) around(x - r, z - r, x + r, z + r, (c, a, b) => { if (Math.hypot(a - x, b - z) < r) ok[c] = 0; });      // stairs of a footbridge
   for (let c = 0; c < N; c++) if (ok[c] && lane[c] && !town[(lane[c] - 1) >> 1].bridge && Math.abs(cx(c) - riverX(cz(c))) < RIVER_HALF + 0.5) ok[c] = 0;
   if (STREAM) for (let c = 0; c < N; c++) if (ok[c] && road[c] > ROAD.walk && inStream(cx(c), cz(c), 0.35)) ok[c] = 0;
   world.zebras.forEach((p, i) => around(p[0] - 4, p[1] - 4, p[0] + 4, p[1] + 4, (c, x, z) => { const dx = x - p[0], dz = z - p[1], across = Math.abs(dx * p[2] + dz * p[3]); const off = Math.abs(dx * p[3] - dz * p[2]); if (off < 0.6 && across < EDGE + 0.4 + (p.wide || 0)) ok[c] = 3; if (off < 1.1 && across < ROAD.kerb + (p.wide || 0) && road[c] < EDGE) zeb[c] = i + 1; }));

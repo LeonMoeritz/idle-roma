@@ -272,6 +272,7 @@ func enter(c: String, travelling := false) -> void:
 		data.hotel.way = data.parks.hotel.way
 		data.sites.erase(data.hotel.id)
 	elif data.has("ways"): data.ways.merge(data.hotel.get("ways", {}))
+	if data.has("island_halos"): data.halos = data.halos + data.island_halos
 	var roam := "res://data/%s_roam.json" % c                        # squares, courts and lanes away from the streets, and ways over them (tools/roam.py)
 	data.roam = read_json(roam) if FileAccess.file_exists(roam) else {}
 	for k: String in data.roam.get("ways", {}): if data.ways.has(k): data.ways[k] = data.ways[k] + data.roam.ways[k]

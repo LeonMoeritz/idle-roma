@@ -372,6 +372,7 @@ func _build_town() -> void:
 			Plate.still(part)
 			if q.has("project"): layers[q.project] = [part]
 	River.build(self)
+	if Game.has_res("islands"): Plate.still(mesh("islands", self))      # between the lanes (tools/islands.py)
 	if Game.has_res("outer_harbour"): Plate.still(mesh("outer_harbour", self))      # moored along the quays
 	await _built(0.2)
 	# Around the centre lies the rest of the city: simple houses that dissolve into the haze (see tools/outskirts.py).

@@ -92,7 +92,7 @@ function hkHarbour(k) {
   }
   for (let j = 0; j < 9; j++) on(-14 + j * 3, HALF - 1.3, Math.PI, () => hbStars(k, j, 9), 0);
   /* a ribbon of light under the edge of the quays, its colour runs along the river */
-  for (let z = -94; z < 95; z += 3) for (const e of [-1, 1]) { if ([-58, 57].some((q) => Math.abs(z - q) < 6.5) || (e > 0 && z > -17 && z < 13)) continue; on(z, e * (HALF - 0.2), 0, () => tube(k, 0, 1.2, 0, 0.06, 0.07, 3.04, HB_GLOW[Math.floor((z + 100) / 12 + (e > 0 ? 3 : 0)) % 8], 1.35), 0); }
+  for (let z = -94; z < 95; z += 3) for (const e of [-1, 1]) { if ([-58, 57].some((q) => Math.abs(z - q) < 6.5) || (e > 0 && z > -17 && z < 13)) continue; on(z, e * (HALF - 0.2), 0, () => tube(k, 0, 1.2, 0, 0.06, 0.07, 3.04 / Math.cos(riverTilt(z)), HB_GLOW[Math.floor((z + 100) / 12 + (e > 0 ? 3 : 0)) % 8], 1.35), 0); }
   for (const [z, e] of [[27, -1], [45, 1], [-28, -1], [-46, 1], [57, 1], [92, -1], [-57, -1], [-96, 1]]) on(z, e * 5, 0, (q) => hbBuoy(q, e > 0 ? '#ff4a3a' : '#19e3ff'));
 }
 HK_THEME.harbour = hkHarbour;

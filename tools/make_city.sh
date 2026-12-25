@@ -22,7 +22,7 @@ if step 6 models; then cp tools/clean_models.gd models/_c.gd; made+=(_c); G buil
 if step 7 streets; then
   python3 tools/queues.py extra "$c"; for f in models/$c/*_desk.res models/$c/*_fast.res; do [ -f "$raw/$(basename "$f" .res).bin" ] || rm -f "$f"; done      # those of the last plan
   cp tools/clean_models.gd models/_c.gd; made+=(_c); G build_models _b -- lines
-  python3 tools/crossings.py "$c" "$T/crossings.png"; python3 tools/posts.py "$c"; python3 tools/alley.py "$c"; python3 tools/parked.py "$c"; G routes _r -- "streets:$c"; python3 tools/two_lanes.py "$c"; python3 tools/hatch.py "$c"
+  python3 tools/crossings.py "$c" "$T/crossings.png"; python3 tools/posts.py "$c"; python3 tools/alley.py "$c"; python3 tools/parked.py "$c"; G routes _r -- "streets:$c"; python3 tools/two_lanes.py "$c"; python3 tools/hatch.py "$c"; python3 tools/islands.py "$c"; G build_models _b -- lines
 fi
 if step 8 life; then
   export SOLID="$T/solid.bin" ROOF="$T/roof.bin"; OUT="$SOLID" G solid _t -- "$c"; python3 tools/life.py "$c"; python3 tools/clear_life.py "$c"
@@ -45,4 +45,7 @@ fi
 if [ "$n" -le 10 ]; then OUT="$T/lights" G lights _l -- "$c"; python3 tools/lights.py "$c" "$T/lights"; fi      # every light has a source
 if [ "$n" -le 10 ]; then G wide_lamps _w -- "$c"; python3 tools/bars.py "$c"; python3 tools/stripes.py "$c" || echo "^ a crossing is in the wrong place"; python3 tools/deck_clear.py "$c" || echo "^ something sticks through a road on pillars"; python3 tools/lanes_on_road.py "$c" || echo "^ cars drive where there is no road"; python3 tools/one_line.py "$c" || echo "^ streets that lie in each other, or road without a street"; fi      # the stripes of the crossings, no further than the kerb
 OUT="$T/roam.bin" G roam_ground _o -- "$c"; python3 tools/roam.py "$c" "$T/roam.bin"      # squares, courts and lanes people may walk over, on the finished city
+if [ "$c" != rome ]; then      # where the statue and the clocks may stand
+  godot --headless --path . -- shot=none check="$T/town.tri" city="$c" look=5 transit=6 service=3 desks=1 lines=5 run=1 > /dev/null 2>&1; python3 tools/decor.py "$c" "$T/town.tri"
+fi
 echo "== $c is built"
