@@ -18,7 +18,7 @@ const TR_LOOK = {
       k.arch(0, 0.1, 6.34, 3.8, H + 0.7, 0.2, 2.3, 3, EG.pale, { back: C.dark }); k.cyl(0, H + 0.3, 6.5, 0.62, 0.62, 0.12, 14, TR.trim, { rx: Math.PI / 2 }); k.box(0, H + 0.3, 6.6, 0.08, 0.42, 0.05, C.dark); k.box(0.14, H + 0.3, 6.6, 0.32, 0.08, 0.05, C.dark);
       k.cyl(0, H + 1.5, 3.6, 2, 2.1, 0.5, 12, EG.pale); dome(k, 0, H + 2, 3.6, 1.95, s >= 5 ? C.gold : EG.turq);
       for (const e of [-1, 1]) { const x = e * (W / 2 - 1); k.box(x, H + 0.35, 3.4, 1.9, 0.9, 1.9, EG.pale); dome(k, x, H + 1.25, 3.4, 0.85, EG.turq); } } },
-  kyoto: { ...TR_ROME, stone: KY.plaster, base: KY.wood, roof: KY.tile, main: KY.red, accent: KY.red, flag: KY.red, court: ['#dcd8cb', '#a9a89c', '#eeeae0'], train: ['#fbfcfd', '#2f5fb8'], sleek: true, livery: [[KY.red, C.white], ['#2f5fb8', C.white], ['#f0a0b8', C.white]], fleet: [[KY.red, C.white], ['#2f5fb8', C.white], ['#f0a0b8', C.white]], tree: (k, x, z) => k.blossom(x, z, 0.9, 0.04),
+  kyoto: { ...TR_ROME, timber: KY.wood, stone: KY.plaster, base: KY.wood, roof: KY.tile, main: KY.red, accent: KY.red, flag: KY.red, court: ['#dcd8cb', '#a9a89c', '#eeeae0'], train: ['#fbfcfd', '#2f5fb8'], sleek: true, livery: [[KY.red, C.white], ['#2f5fb8', C.white], ['#f0a0b8', C.white]], fleet: [[KY.red, C.white], ['#2f5fb8', C.white], ['#f0a0b8', C.white]], tree: (k, x, z) => k.blossom(x, z, 0.9, 0.04),
     centre(k, s, H, W) {   // a timber hall with two tiled roofs, red posts and lanterns
       for (const e of [-1, 1]) k.jroof(e * W * 0.33, H + 0.35, 3.4, W * 0.3, 6.4, 1.1, KY.tile);
       k.box(0, 0.04, 3.6, 5.6, H + 0.4, 5.2, KY.plaster); for (const x of [-2.8, -1.4, 1.4, 2.8]) k.box(x, 0.04, 6.24, 0.26, H + 0.4, 0.22, KY.red); k.box(0, H - 0.3, 6.24, 5.8, 0.26, 0.24, KY.red); k.box(0, 0.1, 6.24, 2.3, 2.3, 0.1, C.dark);
@@ -94,6 +94,14 @@ function buildRails(k) {
   for (let z = -22; z > -130; z -= 16) { for (const x of [-7.6, 7.6]) k.cyl(x, 0, z, 0.08, 0.12, 4.4, 5, TR.dark); k.box(0, 4.3, z, 15.4, 0.14, 0.14, TR.dark); }
 }
 function buildScaffold(k, x) { for (const a of [-3, 0, 3]) for (const z of [-1, 1]) k.cyl(x + a, 0, z, 0.08, 0.08, 3.4, 5, C.wood); for (const y of [1.2, 2.4]) k.box(x, y, 0, 6.6, 0.12, 2.4, C.ochre); }
+/* A window of the station: frame, sill and glazing bars before the pane, with lattice in Japan. y = its sill */
+function trWindow(k, x, y, w, h, L, awning) {
+  const frame = L.timber || TR.trim;
+  k.box(x, y - 0.08, 0.05, w + 0.24, h + 0.18, 0.08, frame); k.lit(dusk(0.02, 0.6), () => k.box(x, y, 0.08, w, h, 0.06, '#4b6f86'));
+  if (L.timber) { for (let i = 1; i < 4; i++) k.box(x + (i / 4 - 0.5) * w, y, 0.12, 0.05, h, 0.05, frame); for (const q of [0.33, 0.7]) k.box(x, y + h * q, 0.12, w, 0.05, 0.05, frame); }
+  else { k.box(x, y, 0.12, 0.06, h, 0.05, frame); k.box(x, y + h * 0.66, 0.12, w, 0.06, 0.05, frame); k.box(x, y - 0.14, 0.13, w + 0.34, 0.09, 0.24, TR.trim); k.box(x, y + h + 0.08, 0.1, w + 0.3, 0.1, 0.18, TR.trim); }
+  if (awning) k.quad([x - w / 2 - 0.12, y + h + 0.04, 0.1], [x - w / 2 - 0.12, y + h - 0.3, 0.62], [x + w / 2 + 0.12, y + h - 0.3, 0.62], [x + w / 2 + 0.12, y + h + 0.04, 0.1], L.timber ? KY.tile : L.main);
+}
 function buildTermini(k, s) {
   const L = trLook(), G = L.ground;
   k.ao = false;
@@ -131,10 +139,18 @@ function buildTermini(k, s) {
   k.ao = true;
   /* head house: a travertine front with a clock in the middle */
   k.box(0, 0.04, 3.4, W, H, 5, L.stone); k.box(0, 0.04, 3.4, W + 0.2, 0.5, 5.2, L.base); k.box(0, H, 3.4, W + 0.6, 0.35, 5.6, gold ? C.gold : TR.trim); const n = Math.round(W / 1.9);
-  for (let i = 0; i < n; i++) { const x = (i + 0.5) / n * W - W / 2; if (Math.abs(x) < 2.6) continue; k.box(x, 0.1, 5.93, 1.25, 1.9, 0.12, TR.trim); k.lit(dusk(0.02, 0.3), () => k.box(x, 0.12, 5.98, 0.95, 1.7, 0.12, '#4b6f86')); if (H > 4) k.lit(dusk(0.02, 0.6), () => k.box(x, 2.9, 5.93, 0.9, 0.8, 0.12, '#4b6f86')); }
-  for (const e of [-1, 1]) for (const z of [1.9, 3.4, 4.9]) for (let y = 1; y < H - 1; y += 1.7) k.lit(dusk(0.02, 0.6), () => k.box(e * W / 2, y, z, 0.12, 0.9, 0.8, '#4b6f86')); if (L.centre) L.centre(k, s, H, W); else { for (const x of [-1, 1]) k.box(x * W * 0.32, H + 0.35, 3.4, W * 0.22, 0.4, 3, TR.glass);
+  if (gold) k.box(0, H - 0.22, 3.4, W + 0.36, 0.22, 5.36, TR.trim);
+  const face = (wide, cx, cz, ry, bays, low) => k.at(cx, 0, cz, ry, () => {      // one side of it: what stands out of the wall, and its windows
+    const at = (i) => (i / bays - 0.5) * wide;
+    if (L.timber) { for (let i = 0; i <= bays; i++) k.box(at(i), 0.5, 0.02, 0.16, H - 0.5, 0.12, L.timber); for (const y of [2.42, H - 0.2]) k.box(0, y, 0.03, wide, 0.16, 0.14, L.timber); }
+    else { for (const x of [-wide / 2 + 0.18, wide / 2 - 0.18]) for (let y = 0.5; y < H - 0.4; y += 0.62) k.box(x, y, 0.02, 0.5, 0.42, 0.12, TR.trim); if (H > 4) k.box(0, 2.46, 0.04, wide, 0.14, 0.2, TR.trim); }
+    for (let i = 0; i < bays; i++) { const x = (at(i) + at(i + 1)) / 2; if (low && Math.abs(x) < 2.6) continue; trWindow(k, x, 0.62, Math.min(1.1, wide / bays - 0.5), 1.45, L, low); if (H > 4) trWindow(k, x, 2.86, Math.min(0.9, wide / bays - 0.6), H - 3.35, L, false); }
+  });
+  face(W, 0, 5.9, 0, n, true); for (const e of [-1, 1]) face(5, e * W / 2, 3.4, e * Math.PI / 2, 3, false);
+  if (L.centre) L.centre(k, s, H, W); else { for (const x of [-1, 1]) k.box(x * W * 0.32, H + 0.35, 3.4, W * 0.22, 0.4, 3, TR.glass);
   k.box(0, 0.04, 3.6, 4.2, H + 1.3, 5.3, '#e9b26c'); k.gable(0, H + 1.34, 3.6, 4.6, 1, 5.5, gold ? C.gold : C.terra); k.cyl(0, H + 0.4, 6.24, 0.78, 0.78, 0.14, 16, TR.trim, { rx: Math.PI / 2 }); k.box(0, H + 0.4, 6.42, 0.09, 0.55, 0.05, C.dark); k.box(0.17, H + 0.4, 6.42, 0.42, 0.09, 0.05, C.dark); k.box(0, 0.1, 6.24, 2.4, 2.2, 0.12, C.dark); }
-  if (s >= 3) for (let i = 0; i < 12; i++) { const a = (i / 12 - 0.5) * W, b = ((i + 1) / 12 - 0.5) * W; k.quad([a, 3.3, 6], [b, 3.3, 6], [b, 2.75, 8.6], [a, 2.75, 8.6], i % 2 ? TR.steel : TR.trim); if (i % 3 === 1) k.cyl(a, 0.04, 8.2, 0.09, 0.09, 2.8, 5, TR.dark); }
+  if (s >= 3) k.box(0, 2.66, 8.6, W + 0.1, 0.18, 0.12, L.timber || L.main);
+  if (s >= 3) for (let i = 0; i < 12; i++) { const a = (i / 12 - 0.5) * W, b = ((i + 1) / 12 - 0.5) * W; k.quad([a, 3.3, 6], [b, 3.3, 6], [b, 2.75, 8.6], [a, 2.75, 8.6], L.timber ? (i % 2 ? KY.tile : '#4d5e7c') : i % 2 ? TR.steel : TR.trim); if (i % 2) k.beam([a, 3.24, 6], [a, 2.69, 8.6], 0.1, L.timber || TR.dark); if (i % 3 === 1) k.cyl(a, 0.04, 8.2, 0.09, 0.09, 2.8, 5, TR.dark); }
   const lx = Math.min(11.6, W / 2 + 1.1); for (const x of [-lx, lx]) { k.lamp(x, 8.6, 2.8, 0.04); if (s >= 2) L.tree(k, x, 5.6); }
   /* platforms beside the tracks, under shelters at first, later under one glass hall */
   for (const x of [-7.6, -2.5, 2.5, 7.6]) { const wd = Math.abs(x) > 5 ? 1.6 : 2.6; k.box(x, 0.04, 1 - long / 2, wd, 0.62, long, '#d9c9ae'); k.box(x, 0.64, 1 - long / 2, wd + 0.1, 0.05, long + 0.1, TR.trim); k.lamp(x, 1.6 - long, 2, 0.66); }

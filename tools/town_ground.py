@@ -200,7 +200,7 @@ def rejoin(ok, zebra, band, step):
     """Pavement a post, a tree or the corner of a wall cuts in two: where the ends lie less than 0.9 m apart and there is pavement in between (band), people squeeze past. Returns how many places"""
     from scipy import ndimage
     n = 0; r = int(round(0.9 / step / 2)) + 1; near = np.ones((2 * r + 1, 2 * r + 1), bool)
-    for _ in range(4):
+    for _ in range(20):
         lab, count = ndimage.label((ok > 0) | (zebra > 0)); size = np.bincount(lab.ravel()); size[0] = 0; main = size.argmax(); done = 0
         for k in np.argsort(-size):
             if k == main or size[k] < 24: continue
@@ -348,7 +348,7 @@ def main(city):
     things += [Point(a['post'][0], a['post'][1]).buffer(0.35) for j in city_['signals'] for a in j['arms'] if a.get('post')] + [Polygon(q['out']).buffer(0.3) for q in T['plots']]
     paved = (walk.union(tar.buffer(PAVE).intersection(dry)) if even else walk).union(yards).difference(unary_union([tar.buffer(0.3), built.buffer(0.3), hole.buffer(0.6), river.buffer(0.5), *(q.buffer(0.3) for q in beyond if even), unary_union(shapely.buffer(low, 0.25, quad_segs=1)), *things]))
     more = shapely.contains_xy(paved, X, Z) & (ok == 0) & (zebra == 0); ok[more] = 1
-    joined = rejoin(ok, zebra, shapely.contains_xy(walk.union(yards).difference(unary_union([tar.buffer(0.12), built.buffer(0.12), hole, river.buffer(0.45)])), X, Z), D['S'])
+    joined = rejoin(ok, zebra, shapely.contains_xy(walk.union(yards).difference(unary_union([tar.buffer(0.12), opened(built, 0.35).buffer(0.12), hole, river.buffer(0.45)])), X, Z), D['S'])      # opened: a lamp that touches the hedge of a house is no wall
     np.concatenate([ok.ravel(), zebra.ravel()]).tofile(raw + 'walk.map'); print(joined, 'places where people squeeze past a post;', int(more.sum()), 'more cells of pavement to walk on')
     feet = unary_union([box(x - 0.26, z - 0.26, x + 0.26, z + 0.26) for x, z in zip(X[ok > 0], Z[ok > 0])]); used = unary_union([walk.buffer(1.6), closed(feet, 0.8).buffer(0.5), square.union(trim).buffer(0.8), built.buffer(0.55), river.buffer(1.4), hole.buffer(1.5)])
     if even: walk = tar.buffer(PAVE, quad_segs=8).intersection(walk.union(land)).union(yards); used = unary_union([walk, trodden.buffer(0.12), square.union(trim).buffer(0.25), closed(built, 0.9).buffer(0.3), hole.buffer(0.5), river.buffer(0.42), brook.buffer(0.3)])
