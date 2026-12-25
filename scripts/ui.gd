@@ -492,7 +492,8 @@ func _squeeze(n: String) -> void:
 	while size > 6 and l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > l.custom_minimum_size.x: size -= 1
 	if l.get_theme_font_size("font_size") != size: l.add_theme_font_size_override("font_size", size)
 
-## Every panel stands in the middle, between the bars. With those about the whole game the camera stays where it is; those about a place
+## On a wide screen every panel stands at the right, so that the city stays in sight beside it; on a phone held upright a little below
+## the middle, nearer to the thumb. With those about the whole game the camera stays where it is; those about a place
 ## in the city shift the picture, so that the place is seen beside the panel, or above it on a phone held upright.
 var of_place := false      # Build was opened by a tap on the station or the like
 func _about_place() -> bool: return of_place or mode in ["land", "hotel", "service"]
@@ -570,6 +571,8 @@ func layout() -> void:
 	sheet.reset_size()
 	sheet.size.x = wdt
 	sheet.position = a.position + (a.size - sheet.size) / 2
+	if s.x > s.y: sheet.position.x = a.end.x - (20 if desk else 10) - wdt
+	else: sheet.position.y = lerpf(from, to - sheet.size.y, 0.75)
 	sheet.position.y = maxf(minf(sheet.position.y, to - sheet.size.y), from)
 	w.scroll.scroll_vertical = roundi(sheet_pos)
 	# centre the attraction in what the panel leaves free
