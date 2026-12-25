@@ -742,7 +742,7 @@ func _next(t: Tourist) -> void:
 	t.state = "leave" if best == "" else "walk"
 	if best == "":
 		t.gate = way_out(t, t.here)
-		if not t.done.is_empty(): Happiness.rate(t)      # here, where everybody can see the heart over them, not at the station door
+		if not t.done.is_empty(): Happiness.rate(t)      # here, not at the station door
 	t.t = _travel(t.here, place(t))
 	if people: people.send(t)
 

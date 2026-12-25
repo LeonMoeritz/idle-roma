@@ -17,6 +17,7 @@ func build() -> Control:
 		"hall": ["Special people", func():
 			ui.hall_page = "items"
 			_go("hall")],
+		"service": ["City service", ui.open_service],
 		"festa": ["Festa", _go.bind("festa")]}
 	rows.add_child(label(Game.t("What gems are good for"), 19, INK, HEAD))
 	for id in uses: rows.add_child(link(Game.t(uses[id][0]), uses[id][1]) if Discovery.knows(id) else locked(id, "", Game.t(uses[id][0])))

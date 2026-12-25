@@ -212,14 +212,13 @@ static func second_desk(id: String) -> bool:
 	Game.lined.emit(id)
 	return true
 
-## A fast lane, paid with hearts: some guests pay more and walk past the line. Every further one in the city costs more.
-const FAST_COST := 100
+## A fast lane: some guests pay more and walk past the line.
 ## Only where there is a way past the line to the entrance (tools/queues.py).
 static func can_fast(id: String) -> bool: return Game.site(id).has("fast")
 static func has_fast(id: String) -> bool: return Game.s.get("fast", {}).has(id)
-static func fast_cost() -> int: return FAST_COST * (1 + Game.s.fast.size())
+static func fast_cost(id: String) -> float: return Game.site(id).cost * Game.prices.fast
 static func fast_lane(id: String) -> bool:
-	if has_fast(id) or not lv(id) or not can_fast(id) or not Happiness.pay(fast_cost()): return false
+	if has_fast(id) or not lv(id) or not can_fast(id) or not spend(fast_cost(id)): return false
 	Game.s.fast[id] = 1
 	Game.lined.emit(id)
 	return true

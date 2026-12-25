@@ -1,10 +1,10 @@
 class_name Policies extends Object
-## City policies: bought and improved with hearts, as many in force at once as the town hall has places (town_hall.gd). Each has a price of its own, so
+## City policies: bought and improved with money, the last level with gems; as many in force at once as the town hall has places (town_hall.gd). Each has a price of its own, so
 ## which ones are best depends on the city. Changing them costs nothing.
 ## Saved per city: Game.s.policies = level by name, Game.s.active = the names of those in force.
 
 const MAX := 3
-const COSTS := [50, 400, 2500]         # hearts for levels 1 to 3
+const GEMS := 40                       # for the last level; the others cost money, see "policy" in data/prices.json
 
 ## good: what gets better with each level; bad: the price of it, always the same. Factors, except "mood", which is added.
 const ALL := {
@@ -21,7 +21,7 @@ const ALL := {
 	"luxury": {"icon": "gem", "name": "Luxury tickets",
 		"good": {"spend": [1.2, 1.3, 1.4]}, "bad": {"wait": 2.0}},
 	"music": {"icon": "festa", "name": "Free concerts",
-		"good": {"hearts": [1.5, 2.0, 2.5]}, "bad": {"spend": 0.9}},
+		"good": {"guests": [1.5, 2.0, 2.5]}, "bad": {"spend": 0.9}},
 }
 
 static func level(id: String) -> int: return int(Game.s.get("policies", {}).get(id, 0))
@@ -40,11 +40,13 @@ static func effect(what: String, start := 1.0) -> float:
 			if v != null: x = x + v if start == 0.0 else x * v
 	return x
 
-static func cost(id: String) -> int: return COSTS[mini(level(id), MAX - 1)]
+static func for_gems(id: String) -> bool: return level(id) == MAX - 1      # is the next level paid with gems?
+static func cost(id: String) -> float: return GEMS if for_gems(id) else Game.prices.policy[mini(level(id), MAX - 2)]
+static func can_improve(id: String) -> bool: return level(id) < MAX and (Game.gems if for_gems(id) else Game.coins) >= cost(id)
 
 ## The next level. A new policy comes into force at once if there is a free place.
 static func improve(id: String) -> bool:
-	if level(id) >= MAX or not Happiness.pay(cost(id)): return false
+	if level(id) >= MAX or not (Gems.pay(GEMS) if for_gems(id) else Economy.spend(cost(id))): return false
 	Game.s.policies[id] = level(id) + 1
 	if level(id) == 1 and active().size() < slots(): Game.s.active.append(id)
 	Game.policy_changed.emit(id)

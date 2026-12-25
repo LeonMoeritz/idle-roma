@@ -11,11 +11,7 @@ func build() -> Control:
 	var pips: Array = []
 	for i in CityService.MAX: pips.append(panel(GOLD2 if i < l else Color("#dcc193"), 3, 14, 3, []))
 	var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), HEAD)
-	if l == 0: right = price_button("service_c", CityService.cost(), CityService.improve)
-	elif l < CityService.MAX:
-		right = press(row(5, [icon("heart", 24), label(str(CityService.HEARTS[l]), 16, BROWN, HEAD)]), 42, GOLD, GOLD2, CityService.improve, 13, 10)
-		right.custom_minimum_size.x = 104
-		w.more = right
+	if l < CityService.MAX: right = price_button(str(CityService.GEMS) if CityService.for_gems() else "service_c", CityService.cost(), CityService.improve, CityService.for_gems())
 	var body := column(5, [row(3, pips), paragraph(Game.t(q.text))])
 	body.add_child(service_facts())
 	if l == CityService.MAX - 1 and CityService.calls(): body.add_child(paragraph(Game.t("At the next level the crew also sets off by itself.")))
@@ -29,12 +25,9 @@ func _now(q: Dictionary) -> Control:
 	if c.is_empty(): return panel(SAND, 14, 12, 9, [paragraph(Game.t("All is quiet."), 14)])
 	var rows := [label(Game.t("We are needed!") if c.state == "open" else Game.t("The crew is on its way."), 19, INK, HEAD), paragraph(Game.t(q["call"]) % Texts.site_name(c.site), 15, INK)]
 	if c.state == "open":
-		rows.append(_way("heart", q.hearts, Game.t("+%d hearts") % CityService.reward(), "hearts"))
+		rows.append(_way("gem", q.help, "+%d" % CityService.reward(), "help"))
 		rows.append(_way("cash", q.rush, Game.t("Double pay there for %d s") % roundi(CityService.rush_time()), "rush"))
 	return panel(Color("#ffe3b0"), 14, 12, 9, [column(7, rows)])
 
 func _way(pic: String, name: String, gain: String, what: String) -> Control:
 	return press(row(9, [icon(pic, 32), wide(column(-3, [line(label(Game.t(name), 17, BROWN, HEAD)), line(label(gain, 13, BROWN))]))]), 54, GOLD, GOLD2, func(): CityService.choose(what))
-
-func refresh() -> void:
-	if w.has("more"): w.more.disabled = not CityService.can_buy()
