@@ -1219,6 +1219,10 @@
           "name": "Busverkehr",
           "text": "Busse bringen Gäste zu Haltestellen an jeder Sehenswürdigkeit."
         },
+        "metro": {
+          "name": "Hafenring",
+          "text": "Mehr Züge auf der Hochbahn über den Straßen."
+        },
         "boats": {
           "name": "Star Ferry",
           "text": "Grün und weiß über den Hafen."

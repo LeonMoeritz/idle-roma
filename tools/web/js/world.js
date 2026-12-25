@@ -216,7 +216,8 @@ function buildWorld(scene) {
     for (let q = 0; q < N * N; q++) if (out[q] && !seen[q]) { const all = [q]; seen[q] = 1; for (let i = 0; i < all.length; i++) for (const w of [all[i] - 1, all[i] + 1, all[i] - N, all[i] + N]) if (w >= 0 && w < N * N && out[w] && !seen[w]) { seen[w] = 1; all.push(w); } if (all.length * S * S < 14) for (const w of all) out[w] = 0; }
     return (x, z) => !!out[at(x, z)];
   })();
-  const lamps = [], alley = [], roomAt = (x, z, r) => pavement(x, z) && !atDoor(x, z) && !inStream(x, z, 0.7) && !inRiver(x, z, 0.15) && Streets.nearest(x, z).d > 2.42 && !nearLight(x, z) && !stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.9) && !cafes.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.2)
+  const metro = T.metro ? metroLine(T.metro, stops.map((q) => [q.x, q.z, 3.2])) : null; window.metro = metro;      // its portals stand in the row of the lamps
+  const lamps = [], alley = [], roomAt = (x, z, r) => pavement(x, z) && !(metro && metro.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2])) && !atDoor(x, z) && !inStream(x, z, 0.7) && !inRiver(x, z, 0.15) && Streets.nearest(x, z).d > 2.42 && !nearLight(x, z) && !stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.9) && !cafes.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.2)
     && !LANDMARKS.some((l) => { const [a, b] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); return Math.hypot(a - x, b - z) < 4.4; }) && !cafeHit([x, z], r, 0.35, 3.4, dressFrom) && ![...lamps, ...alley].some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.3);
   if (T.alley) for (const e of town) if (!e.bridge) {
     const len = e.pts.length, gap = e.rank === 1 ? 3.4 : 4.4, n = Math.floor((e.len - 9) / gap); if (n < 1) continue;
@@ -240,6 +241,7 @@ function buildWorld(scene) {
   for (let i = 0; i < 1500 * area; i++) { const x = MAP.x + (R() - 0.5) * 2 * MAP.a, z = (R() - 0.5) * 2 * MAP.b, q = R(), s = 0.75 + R() * 0.45; if (!free(x, z, 1.8, 1.8) || T.grove && (veils(x, z, 6) || !T.grove(x, z))) continue; if (veils(x, z, 6)) { if (q < 0.5) { bed(x, z, 0.85); k.bush(x, z, s * 1.1, 0.02, q < 0.12 ? C.pink : null); markDisc(x, z, 1.7); } continue; } bed(x, z, 1.05); T.tree(k, x, z, q, s); markDisc(x, z, 1.4); }
   const lamp0 = new Kit(62); for (const [x, z] of lamps) T.lamp ? T.lamp(lamp0, x, z) : lamp0.lamp(x, z); const lampMesh = lamp0.mesh(); scene.add(lampMesh);
   if (Streets.decks.length) { const q = new Kit(92); buildDecks(q, T.deck); extraKits.push(q); }
+  if (metro) { const q = new Kit(93); buildMetro(q, metro, T.metro.look); extraKits.push(q); }
   const build = k.mesh(), solid = [build, lampMesh], glows = [...k.glows, ...lamp0.glows]; scene.add(build);
   for (const q of extraKits) { const m = q.mesh(); solid.push(m); scene.add(m); glows.push(...q.glows); }
 

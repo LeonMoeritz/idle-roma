@@ -37,6 +37,7 @@ def main(city):
     bays = f'{ROOT}/tools/raw/{city}/bays.json'; keep += [(*q[:2], 1.55) for q in (json.load(open(bays)) if os.path.exists(bays) else [])]          # where cars park
     town = f'{ROOT}/tools/raw/{city}/town.json'
     for e in (json.load(open(town)).get('decks') or []) if os.path.exists(town) else []: keep += [(p[0], p[1], 5.0) for p in e['pts']]          # no crown through a road on pillars
+    keep += [tuple(q) for q in (json.load(open(town)).get('feet') or [])] if os.path.exists(town) else []          # the portals of the ring line
     # crowns stay out of the houses
     from plots import homes, raster
     tall = [v[i][(v[i][:, :, 1].max(1) > 1.6) & (v[i][:, :, 1].min(1) < 4)] for _, i, v in homes(city)]; crown = np.fromfile(f'{ROOT}/tools/raw/{city}/alley.bin', np.float32)[1:].reshape(-1, 9); wide = np.hypot(crown[:, 0], crown[:, 2]).max() * 0.9

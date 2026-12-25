@@ -25,7 +25,7 @@ def plan(raw, T, city, tar, land, river, tri):
         if not (f.startswith('static') and f.endswith('.bin') and f != own): continue
         t = tri(raw + f); y = t[:, :, 1]; stand.append(t[(y.min(1) < 2.2) & (y.max(1) > 0.2)][:, :, (0, 2)])
     stand = np.concatenate(stand); q = stand[(np.abs(stand[:, 0] - stand[:, 1]).max(1) + np.abs(stand[:, 0] - stand[:, 2]).max(1)) > 0.01]; lines = shapely.linestrings(q[:, (0, 1, 2)]); net = shapely.STRtree(lines)
-    keep = [(*q[:2], 2.6) for q in T.get('lamps') or []] + [(*q[:2], 4.5) for q in T.get('stops') or []] + [(*q[:2], 4) for q in T.get('carts') or []] + [(*d[:2], 2.6) for d in city['doors']]
+    keep = [(*q[:2], 2.6) for q in T.get('lamps') or []] + [(*q[:2], 4.5) for q in T.get('stops') or []] + [(*q[:2], 2.6) for q in T.get('feet') or []] + [(*q[:2], 4) for q in T.get('carts') or []] + [(*d[:2], 2.6) for d in city['doors']]
     keep += [(*s[k], 7.5) for s in city['bus']['stops'] for k in ('stand', 'door')] + [(*c[:2], 3.4) for v in city['starts'].values() for c in v]
     for s in city['sites'].values(): keep += [(*s[k][:2], 6) for k in ('tail', 'post', 'head') if k in s] + [(*q[:2], 4) for q in s.get('slots', [])] + [(*s['stages'][-1]['exit'][:2], 5)]
     keep += [(h[0], h[2], 3) for h in city['cafes']['halos']]; K = np.array([k for k in keep if len(k) == 3], float)

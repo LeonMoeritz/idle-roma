@@ -137,6 +137,7 @@ vec3 mirrored(vec3 seen, vec3 wn, float much, vec3 eye) {
 	seen = mix(seen, mix(sky, hit.rgb * light * 0.8, hit.a), much_ * mix(0.16 + 0.7 * flat_ * flat_ * flat_, 1.0, hit.a));
 #ifdef WATER
 	float bright = max(streaks.r, max(streaks.g, streaks.b));
+	much_ *= mix(0.2, 1.0, smoothstep(0.1, 0.4, 1.0 - min(streaks.r, min(streaks.g, streaks.b)) / max(bright, 0.001)));      // white light has no colour to give
 	seen = mix(seen, streaks / max(bright, 0.001), much_ * mix(0.1, 0.9, smoothstep(0.3, 0.75, streaks.b / max(bright, 0.001))) * smoothstep(0.1, 1.1, bright + 0.2 * wave));      // broken by the ripples; neon, hardly the plain lamps: gold on blue is mud
 #endif
 	return seen;

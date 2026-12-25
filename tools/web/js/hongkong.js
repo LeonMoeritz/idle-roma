@@ -67,10 +67,11 @@ const tube = (k, x, y, z, w, h, d, color, g = 1.3) => SHINE(k, g, () => k.box(x,
 const ring4 = (k, w, d, y, t, color, g) => { for (const e of [-1, 1]) { tube(k, 0, y, e * d / 2, w + t, t, t, color, g); tube(k, e * w / 2, y, 0, t, t, d - t, color, g); } };
 
 /* ---------- houses ---------- */
+const HK_OLD = ['#e9c8a0', '#bcd8c6', '#eab6a4', '#b4cbe0', '#ece0b0', '#d9b4c8', '#a9d2d2', '#e5d6c6'];      /* the old houses are painted, as in Wan Chai and Sham Shui Po */
 /* How high a house may be here: Central rises to the hill behind it, Kowloon is lower with a few giants; nothing may stand between the camera and a sight. */
 function hkHeight(x, z, r) {
   const west = x < riverX(z), core = west ? Math.exp(-(((x + 24) / 22) ** 2) - ((z + 14) / 40) ** 2) : 0.45 * Math.exp(-(((x - 60) / 20) ** 2) - ((z + 36) / 30) ** 2) + 0.2;
-  return hkClear(x, z, (west ? 6 : 5) + core * (11 + 15 * r) + r * 3, 2.2);
+  return hkClear(x, z, (west ? 6 : 5.2) + core * (11 + 15 * r) + (r > 0.35 ? (r - 0.35) * (west ? 8 : 11) : 0), 2.2);
 }
 /* What stands on a flat roof: water tank, coolers, masts, a garden */
 function roofTop(k, w, d, y, R, tall) {
@@ -87,10 +88,16 @@ function hkShops(k, w, z, R, row) {
 function hkHouse(k, R0, w, d, fl, row) {
   const e = k.m.elements, X = e[12], Z = e[14], R = diceFor(k, 0, 0), ry = Math.atan2(e[8], e[10]), shy = Math.sin(ry) + Math.cos(ry) < -0.3, west = X < riverX(Z), r = R(), neonOf = () => HK.neon[Math.floor(R() * HK.neon.length)], z = d / 2;
   let H = X > 300 ? (Math.round((X - 400) / 37) % 2 ? 11.6 : 6.2) : hkHeight(X, Z, R()); if (shy) H = Math.min(H, 3.6 + r * 1.6); H = Math.max(2.5, Math.round((H - 1.9) / 0.78) * 0.78 + 1.9);
-  const kind = H > 11 && r < 0.72 ? 'glass' : H > 6.5 ? (r < 0.45 ? 'flats' : 'glass') : 'old', old = k.rand; k.rand = R; const wall = HK.wall[Math.floor(R() * HK.wall.length)];
-  k.box(0, 0, 0, w, 1.9, d, kind === 'glass' ? '#8b93a2' : wall); hkShops(k, w - 0.1, z, R, row);
+  const kind = H > 11 && r < 0.72 ? 'glass' : H > 6.5 ? (r < 0.45 ? 'flats' : 'glass') : 'old', old = k.rand; k.rand = R; const wall = kind === 'old' ? HK_OLD[Math.floor(R() * HK_OLD.length)] : HK.wall[Math.floor(R() * HK.wall.length)];
+  k.box(0, 0, 0, w, 1.9, d, kind === 'glass' ? '#8b93a2' : kind === 'old' ? shadeHex(wall, 0.86) : wall); hkShops(k, w - 0.1, z, R, row); if (shy) k.at(0, 0, 0, Math.PI, () => hkShops(k, w - 0.1, z, R, row));      // the block is thin: its back looks onto the next street
   if (kind === 'old') {
-    const y = 1.9; facade(k, PANE.flats, w, d, y, H, wall); k.box(0, H - 0.02, 0, w + 0.12, 0.3, d + 0.12, HK.steel); k.slab([[-w / 2 + 0.1, -d / 2 + 0.1], [w / 2 - 0.1, -d / 2 + 0.1], [w / 2 - 0.1, d / 2 - 0.1], [-w / 2 + 0.1, d / 2 - 0.1]], H + 0.29, 0, '#8f949c'); roofTop(k, w, d, H + 0.28, R, false);
+    const y = 1.9, tone = wall, trim = shadeHex(tone, 1.14); facade(k, PANE.flats, w, d, y, H, tone); k.box(0, H - 0.02, 0, w + 0.12, 0.3, d + 0.12, trim);
+    /* a tong lau: a rounded bay of balconies in the middle, each with its own colour of washing, and coolers on the wall */
+    if (!shy && w > 2.4) { const b = Math.min(1.9, w * 0.5), q = [HK_OLD[Math.floor(R() * HK_OLD.length)], '#f2ede2', '#3f8f8a', '#d8433a']; for (let f = y + 0.78; f < H - 0.5; f += 0.78) { k.box(0, f - 0.05, z + 0.24, b, 0.07, 0.5, trim); k.box(0, f + 0.02, z + 0.47, b, 0.24, 0.04, q[Math.floor(R() * 4)]); k.box((R() < 0.5 ? -1 : 1) * (b / 2 + 0.26), f + 0.05, z + 0.1, 0.32, 0.22, 0.2, '#dfe2e6'); } }
+    /* the back as one knows it: pipes from the roof down to the lane, coolers beside the windows, washing on poles */
+    if (shy) { for (const s of [-1, 1]) k.box(s * (w / 2 - 0.3), 1.75, -z - 0.07, 0.11, H - 1.6, 0.11, s > 0 ? '#c9ced4' : '#a86a4a'); for (let f = y + 0.42, i = 0; f < H - 0.3; f += 0.78, i++) { k.box((i % 2 ? 1 : -1) * w * (0.12 + R() * 0.16), f - 0.36, -z - 0.13, 0.36, 0.22, 0.24, '#dfe2e6'); if (R() < 0.6) { const x = (i % 2 ? -1 : 1) * w * 0.2; k.box(x, f + 0.02, -z - 0.45, 0.04, 0.04, 0.9, HK.steelD); for (let j = 0; j < 3; j++) k.box(x, f - 0.26, -z - 0.24 - j * 0.24, 0.03, 0.28, 0.2, ['#d8433a', '#f2ede2', '#3f7fc0', '#f0b43a', '#5fae88'][Math.floor(R() * 5)]); } } }
+    /* and on some roofs a big sign on its frame, that shines over the street */
+    if (!shy && w > 2.6 && R() < 0.4) { const c = neonOf(), W = w * 0.78; for (const s of [-1, 1]) k.beam([s * W * 0.42, H + 0.28, z - 0.9], [s * W * 0.42, H + 1.9, z - 0.35], 0.07, HK.steelD); k.box(0, H + 0.62, z - 0.34, W, 1.5, 0.08, HK.dark); SHINE(k, 0.95 + Math.floor(R() * 60) / 4096, () => k.pane(PANE.screen, [0, H + 1.37, z - 0.29], [W / 2 - 0.08, 0, 0], [0, 0.67, 0], c)); } k.slab([[-w / 2 + 0.1, -d / 2 + 0.1], [w / 2 - 0.1, -d / 2 + 0.1], [w / 2 - 0.1, d / 2 - 0.1], [-w / 2 + 0.1, d / 2 - 0.1]], H + 0.29, 0, '#8f949c'); roofTop(k, w, d, H + 0.28, R, false);
     if (!shy || r < 0.5) { const c = neonOf(), tall = Math.min(2.6, H - 2.2); if (tall > 1.2) hangingSign(k, (R() - 0.5) * (w - 0.8), 1.95 + tall / 2, z + 0.12, 0.62, tall, c); neon(k, 0, 1.98, z + 0.68, w * 0.72, 0.5, neonOf()); }
   } else if (kind === 'flats') {
     /* a cross of flats: a slab with a deeper one through it */
@@ -104,7 +111,7 @@ function hkHouse(k, R0, w, d, fl, row) {
     const A = steps ? a * 0.7 : a, B = steps ? b * 0.7 : b;
     /* the crown: a slanted blade, a lantern of light, fins, or a round helipad */
     if (top < 0.28) { for (const s of [-1, 1]) k.box(s * (A / 2 - 0.06), H + 0.14, 0, 0.12, 1.5, B * 0.9, HK.steel); SHINE(k, 1.1, () => k.box(0, H + 0.3, 0, A - 0.5, 0.9, B * 0.6, c)); k.box(0, H + 1.2, 0, A - 0.4, 0.1, B * 0.66, HK.steelD); }
-    else if (top < 0.6) { k.slab([[-A / 2, -B / 2], [A / 2, -B / 2], [A / 2, B / 2], [-A / 2, B / 2]], H + 0.14, 0, '#7c8494'); const q = [[-A / 2, B / 2], [A / 2, B / 2], [A / 2, -B / 2], [-A / 2, -B / 2]].map(([x, y]) => [x, y]); const hi = 2.2, P = (i, y) => [q[i][0], y, q[i][1]]; k.quad(P(0, H + 0.14), P(1, H + 0.14), P(2, H + hi), P(3, H + hi), glass); k.raw([...P(1, H + 0.14), ...P(2, H + 0.14), ...P(2, H + hi), ...P(0, H + 0.14), ...P(3, H + hi), ...P(3, H + 0.14)], shadeHex(glass, 1.2)); k.raw([...P(2, H + 0.14), ...P(3, H + 0.14), ...P(3, H + hi), ...P(2, H + 0.14), ...P(3, H + hi), ...P(2, H + hi)], shadeHex(glass, 0.8)); tube(k, 0, H + hi - 0.04, -B / 2, A, 0.1, 0.1, c); }
+    else if (top < 0.6) { k.slab([[-A / 2, -B / 2], [A / 2, -B / 2], [A / 2, B / 2], [-A / 2, B / 2]], H + 0.14, 0, '#7c8494'); const q = [[-A / 2, B / 2], [A / 2, B / 2], [A / 2, -B / 2], [-A / 2, -B / 2]].map(([x, y]) => [x, y]); const hi = 2.2, P = (i, y) => [q[i][0], y, q[i][1]]; SHINE(k, 0.8 + (Math.floor(R() * 900) + 1) / 16384, () => k.pane(PANE.tower, [0, H + 0.07 + hi / 2, 0], [A / 2, 0, 0], [0, hi / 2 - 0.07, -B / 2], shadeHex(glass, 1.06))); k.raw([...P(1, H + 0.14), ...P(2, H + 0.14), ...P(2, H + hi), ...P(0, H + 0.14), ...P(3, H + hi), ...P(3, H + 0.14)], shadeHex(glass, 1.2)); k.raw([...P(2, H + 0.14), ...P(3, H + 0.14), ...P(3, H + hi), ...P(2, H + 0.14), ...P(3, H + hi), ...P(2, H + hi)], shadeHex(glass, 0.8)); tube(k, 0, H + hi - 0.04, -B / 2, A, 0.1, 0.1, c); }
     else if (top < 0.8 && Math.min(A, B) > 2.2) { roofTop(k, A, B, H + 0.14, R, true); }
     else { k.cyl(0, H + 0.14, 0, Math.min(A, B) * 0.3, Math.min(A, B) * 0.42, 0.7, 10, HK.steel); k.cyl(0, H + 0.84, 0, Math.min(A, B) * 0.5, Math.min(A, B) * 0.5, 0.12, 12, '#5d6675'); SHINE(k, 1.4, () => k.cyl(0, H + 0.97, 0, Math.min(A, B) * 0.3, Math.min(A, B) * 0.3, 0.02, 12, c)); }
     /* light up the corners, and a wall of light over the shops */
@@ -296,7 +303,8 @@ const HK_LIGHT = (() => { const N = ['#8f9cff', 0.46, '#6f74e6', '#5a2f78', 1.02
   [17.6, '#ffc78c', 3.2, '#d2c8f2', '#e2ae96', 1.5, '#ffd8c0', 0.45, 0], [18.6, '#ffb284', 3.0, '#c6b6ec', '#d89c9c', 1.4, '#f6c4c2', 0.55, 0.12], [19.5, '#ff7088', 1.3, '#9f8cec', '#84529a', 1.16, '#b878c4', 0.88, 0.62], [20.6, ...N], [24, ...N]] }; })();
 
 const HK_THEME = {
-  carPark: HK_CAR_PARK, blocks: HK_BLOCKS, deck: { tar: '#6f737c', side: '#b4b9c1' },
+  carPark: HK_CAR_PARK, blocks: HK_BLOCKS,
+  metro: { way: ['qw', 'cw', 'tn', 'jordan', 'yau', 'nr', 'temple', 'hung', 'cc', 'qc'], stops: [{ at: ['qw', 'cw'], name: 'Central' }, { at: ['tn', 'jordan'], name: 'Jordan' }, { at: ['nr', 'temple'], t: 0.95, name: 'Hung Hom' }, { at: ['cc', 'qc'], name: 'Wan Chai' }] }, deck: { tar: '#6f737c', side: '#b4b9c1' },
   alley(k) { k.cyl(0, 0.05, 0, 0.08, 0.14, 1.6, 6, '#6d5647'); k.wave(0.03, () => { k.ball(0, 2.2, 0, 0.95, '#5fae55', { sy: 0.85 }); k.ball(0.5, 2, 0.25, 0.55, '#e884c0', { detail: 0 }); k.ball(-0.4, 2.65, -0.15, 0.55, '#79c25f', { detail: 0 }); k.ball(-0.45, 1.95, 0.35, 0.42, '#d85fa8', { detail: 0 }); }); },
   calm: { trim: '#c6cad1', square: '#a0a4ac' }, spots: HK_SPOTS, water: ['#2a7f9c', '#3593ac', '#48a8bd', '#9fdcea', '#e6f8fc'],
   grass: '#7dbb58', blobs: ['#8fca66', '#6cab4c'], pave: '#a9adb5', stones: ['#c3c7ce', '#969aa3', '#b4b8bf'], walk: '#b9bdc4', slabs: ['#a7abb3', '#d2d5da'], kerb: '#8d929b', tar: '#74777f', setts: ['#6f727c', '#878a94'], bank: '#8f959f', wall: '#a9afb9', flowers: ['#e884c0', '#ffb01f', '#ffffff', '#ff5f6a'],
@@ -337,7 +345,7 @@ CITIES.push((() => {
     { id: 'buddha', name: 'Big Buddha', the: 'the Big Buddha', build: buildBuddha, x: -80, z: -38, w: 18, d: 17, ry: Math.PI / 2, gate: [0, 8.5], q: [0, 1], exit: 4.8, road: 'buddha', glow: '#ffd36a', hours: [8, 20], guideName: 'Ling', fact: 'There are 268 steps. He has never taken one.', spot: (s, r) => [(r() - 0.5) * 9, 0.14, 4.6 + r() * 1.6], look: [0, -2], tall: 6 },
     { id: 'peak', name: 'Victoria Peak', the: 'Victoria Peak', build: buildPeak, x: -80, z: -7.6, w: 20, d: 16, ry: 0, gate: [0, 8], q: [0, 1], exit: 5, road: 'peak', glow: '#9fe6ff', guideName: 'Jackie', fact: 'The tram is so steep that the houses look crooked.', spot: (s, r) => [(r() - 0.5) * 11, 0.14, 4.2 + r() * 2.2], look: [0, -2], tall: 7 }
   ]);
-  const projects = makeProjects({ gelato: ['Egg tart stands', 'Warm, wobbly and gone in two bites.'], lights: ['Neon signs', 'Every street gets its own glow.'], vespa: ['Scooter hire', 'Scooters slip between the trams.'], boats: ['Star Ferry', 'Green and white across the harbour.'], balloon: ['Balloon rides', 'Float between the towers.'] });
+  const projects = makeProjects({ gelato: ['Egg tart stands', 'Warm, wobbly and gone in two bites.'], lights: ['Neon signs', 'Every street gets its own glow.'], vespa: ['Scooter hire', 'Scooters slip between the trams.'], metro: ['Harbour Loop', 'More trains on the ring above the streets.'], boats: ['Star Ferry', 'Green and white across the harbour.'], balloon: ['Balloon rides', 'Float between the towers.'] });
   const goals = makeGoals(SITES, projects, 'the dragon king', 'Electric');
   return {
     id: 'hongkong', light: HK_LIGHT, name: 'Hong Kong', country: 'China', lat: 22.3, lon: 114.2, stars: 36, hero: 'peak', tagline: 'Switching on the neon', text: 'Towers, neon and a harbour that never sleeps.', stages: ['Dusty', 'Repaired', 'Polished', 'Grand', 'Electric'], landmarks: SITES, projects, quests: goals, plan: hongkongPlan, theme: HK_THEME,

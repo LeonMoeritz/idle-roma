@@ -36,6 +36,7 @@ var quality := Quality.new()
 var sunlight := Sunlight.new()
 var hollows := Hollows.new()
 var light_show := LightShow.new()
+var metro := Metro.new()
 var blend := Blend.new()
 var plate := Plate.new()
 var people := People.new()
@@ -118,7 +119,7 @@ func _ready() -> void:
 	pictures.main = self
 	pictures.simulation.main = self
 	await _build_town()
-	for n in [night, light_show, people, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, plate, blend]: add_child(n)
+	for n in [night, light_show, metro, people, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, plate, blend]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	wildlife.setup()
@@ -127,6 +128,7 @@ func _ready() -> void:
 	camera.start()
 	night.setup(sun, env)
 	light_show.setup()
+	metro.setup(self)
 	people.traffic = traffic
 	people.buses = buses
 	traffic.buses = buses
@@ -383,7 +385,7 @@ func _build_town() -> void:
 		for i in q.at.size() / 16:
 			var a: Array = q.at.slice(i * 16, i * 16 + 16)
 			xforms.append(Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10])), Vector3(a[12], a[13], a[14])))
-		for n in _tiled(load("res://models/car_%s.res" % q.car), xforms, q.paint.map(func(c): return Color(Color(c).srgb_to_linear(), 0)), tinted, true): Plate.still(n)
+		for n in _tiled(load(Traffic.vehicle("car_" + q.car)), xforms, q.paint.map(func(c): return Color(Color(c).srgb_to_linear(), 0)), tinted, true): Plate.still(n)
 	await _built(0.48)
 	for i in Game.data.clouds.size(): clouds.append(mesh("cloud%d" % i, self, false))
 	birds.transform_format = MultiMesh.TRANSFORM_3D
@@ -508,6 +510,7 @@ func _projects() -> void:
 	extras.refresh()
 	for k in ["vespa", "bus"]: traffic.show_kind(k, _has(k))
 	buses.on = _has("bus")
+	metro.run(Metro.TRAINS if _has("metro") else 1)
 	signals.show_all(_has("signals"))
 	traffic.roads.lights(_has("signals"))
 
@@ -656,6 +659,7 @@ func _added(id: String) -> Array:
 			var p := traffic.at(c.segs[c.si], minf(c.d + 8, c.segs[c.si].length))
 			return flat.call(p.x, p.y))
 		"bus": return buses.stops.map(func(q): return flat.call(q.stand.x, q.stand.y))
+		"metro": return metro.stations()
 		"boats": return extras.sailing(clock + 3).map(func(p): return flat.call(p.x, p.z))      # the camera gets there first, then they pass by
 		"balloon": return Game.data.extras.balloons.map(func(q): return Vector3(q.x, maxf(0, q.y - Relief.around(q.x, q.z) - Ground.at(q.x, q.z)), q.z))
 	return []
@@ -796,6 +800,7 @@ func _process(real: float) -> void:
 	sunlight.update(dt)
 	hollows.update(dt)
 	light_show.update(dt, not globe.on)
+	metro.update(dt, not globe.on)
 	blend.update()
 	plate.paint.set_shader_parameter("power", night.power)
 	plate.update(dt, flying or growing or transit.growing or camera.high > 0, mood.season + [Weather.damp] + night.now)

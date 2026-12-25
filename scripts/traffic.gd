@@ -280,7 +280,7 @@ func setup() -> void:
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
 		mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
-		mm.mesh = load("res://models/car_%s.res" % id)
+		mm.mesh = load(vehicle("car_" + id))
 		mm.instance_count = int(k.n)
 		for i in mm.instance_count: mm.set_instance_color(i, Color.WHITE)
 		sets[id] = mm
@@ -308,7 +308,7 @@ func setup() -> void:
 	for i in mini(int(counts.get("vespa", 0)), 6): _own("vespa", "res://models/vespa%d.res" % i, 0.65 * Glide.SCALE, 6.6 + randf())
 	_own("gold", "res://models/car_cinque.res", Game.data.cars.cinque.len / 2 * Glide.SCALE, 5.2)      # a player buys it with gems (scripts/decor.gd)
 	for i in int(Game.data.bus.count):
-		var c := _own("bus", "res://models/bus.res", 2.35 * Glide.SCALE, 4.6)
+		var c := _own("bus", vehicle("bus"), 2.35 * Glide.SCALE, 4.6)
 		c.loop = true
 		c.i = i
 	if Game.city == "gastein":
@@ -325,6 +325,11 @@ func setup() -> void:
 
 var mat: Material
 ## A vehicle with a model of its own, parked out of sight until it is needed.
+## A city may have vehicles of its own (tools/fleet.gd); the others drive what all share.
+static func vehicle(name: String) -> String:
+	var own := "res://models/%s/%s.res" % [Game.city, name]
+	return own if ResourceLoader.exists(own) else "res://models/%s.res" % name
+
 func _own(kind: String, model: String, half: float, top: float) -> Car:
 	var c := Car.new()
 	c.kind = kind
