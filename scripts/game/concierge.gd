@@ -1,7 +1,7 @@
 class_name Concierge extends Object
 ## The concierge, the third of the staff: hired and promoted with gems, looks after the special guests (special_guests.gd) of the city on
 ## screen, whichever that is. Most of these guests have one wish. The concierge sees to one at a time, so the player chooses whose comes
-## first: every kind of guest gives thanks in a way of their own. Many wishes need something the city must have: a guide, a fast lane, a
+## first: the king gives gems, the tycoon money, the film star and the astronaut speak well of the city. Many wishes need something the city must have: a guide, a fast lane, a
 ## free bed, a decoration. Whoever leaves without their wish takes nothing away.
 ## Saved: Game.w.concierge = level, Game.s.wishes = how many came true here. The wishes themselves are not saved, as the guests are not.
 
@@ -13,10 +13,9 @@ const MOST := 3                            # wishes at a time
 const HARD := 1.5                          # thanks for what takes more than a guide
 
 ## What a guest gives, by kind.
-const GIVES := {"king": "gem", "tycoon": "cash", "star": "heart", "astronaut": "smile"}
+const GIVES := {"king": "gem", "tycoon": "cash", "star": "smile", "astronaut": "smile"}
 const GEMS := 1.0
 const SECONDS := 15.0                      # of the income of the city
-const HEARTS := 4.0
 const FAME := 0.02                         # public interest
 
 const ICONS := {"tour": "guide", "line": "ticket", "room": "bed"}      # a photo has that of its decoration
@@ -135,9 +134,6 @@ static func _done() -> void:
 	match GIVES[q.guest]:
 		"gem": Game.w.gems += int(n)
 		"cash": Economy.earn(n)
-		"heart":
-			Game.s.hearts = Happiness.hearts() + int(n)
-			Game.s.hearts_ever = int(Game.s.get("hearts_ever", 0)) + int(n)
 		"smile": Game.s.mood = minf(1.0, Happiness.mood() + n)
 	Game.s.wishes = int(Game.s.get("wishes", 0)) + 1
 	Game.wish_granted.emit(q, thanks_text(q, n))
@@ -148,7 +144,6 @@ static func thanks(q: Dictionary) -> float:
 	match GIVES[q.guest]:
 		"gem": return roundf(GEMS * x)
 		"cash": return maxf(15.0, Economy.income_in(Game.city) * Economy.efficiency() * SECONDS) * x
-		"heart": return roundf(HEARTS * x)
 	return FAME * x
 
 static func thanks_text(q: Dictionary, n := thanks(q)) -> String:

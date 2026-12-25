@@ -13,7 +13,7 @@ const WORTH := [1, 2, 4, 8, 15]            # gems for one there is too many of
 const EFFECTS := {
 	"spend": ["cash", "Guests spend"], "evening": ["moon", "Income from 18:00"], "morning": ["sun", "Income before noon"], "seen": ["cash", "Per sight seen"],
 	"desk": ["ticket", "Ticket speed"], "cap": ["temple", "Room at sights"], "room": ["person", "Room in town"], "visit": ["clock", "Length of visits", true], "wait": ["clock", "Waiting stress", true],
-	"mood": ["smile", "Mood"], "hearts": ["heart", "Hearts"], "pull": ["marketing", "Rush to it"], "arrive": ["bag", "Arrivals"], "attract": ["crown", "Attractiveness"], "guests": ["bag", "Special guests"],
+	"mood": ["smile", "Mood"], "pull": ["marketing", "Rush to it"], "arrive": ["bag", "Arrivals"], "attract": ["crown", "Attractiveness"], "guests": ["bag", "Special guests"],
 	"beds": ["bed", "Beds"], "night": ["cash", "Per night"], "away": ["manager", "Income while away"], "cost": ["up", "Price of upgrades", true], "gems": ["gem", "Gems a day"],
 	"search": ["dig", "Search time", true], "luck": ["star", "Rare finds"], "talent": ["star", "Rare visitors"], "service": ["medic", "City service"],
 	"heat": ["sun", "Heat stress", true], "crowd": ["person", "Crowd stress", true], "grumpy": ["moon", "Morning grumps", true],

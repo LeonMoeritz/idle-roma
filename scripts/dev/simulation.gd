@@ -141,7 +141,7 @@ func run(steps: int, until := Callable()) -> void:
 	var by := {}
 	for q in main.people.list: by[q.kind + q.state] = by.get(q.kind + q.state, 0) + 1
 	print("people: ", by, " in town ", tour.in_city(), " of ", tour.city_cap(), ", visits ", tour.stats().visits, " skipped ", tour.stats().skipped, " gave up ", tour.stats().gave_up, " left ", tour.stats().left, ", sights each %.1f of %.1f they had in mind, stay %.0f s" % [tour.avg_sights(), tour.stats().wanted / maxf(1, tour.stats().left), tour.avg_stay()])
-	print("hearts: %d from %d guests who went home, public interest %.0f %%, %.1f a day to be expected, %s earned" % [int(Game.s.get("hearts_ever", 0)), tour.stats().left, Happiness.mood() * 100, Happiness.per_day(), Texts.fmt(Game.s.total)])
+	print("guests: %d went home, public interest %.0f %%, %s earned" % [tour.stats().left, Happiness.mood() * 100, Texts.fmt(Game.s.total)])
 	if Concierge.level(): print("concierge: %d wishes came true, %d open, gems %d, special guests in town %d" % [int(Game.s.get("wishes", 0)), Concierge.wishes.size(), Game.gems, SpecialGuests.in_town().size()])
 	if Marketing.poster(): print("poster: ", Marketing.poster(), " at level ", Marketing.level(), ", ", Game.s.ads)
 	if main.buses.on: print("bus: got on ", main.buses.rode, ", got off ", main.buses.came, ", at most ", main.buses.fullest, " in a bus of ", Economy.bus_seats(), " seats", ", waiting ", main.buses.stops.map(func(s): return "%s %d" % [s.id, s.waiting.size()]))

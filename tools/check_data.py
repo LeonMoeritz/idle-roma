@@ -44,6 +44,6 @@ for city in cities:
     have = {q['rare'] for q in book['items'] if q.get('city') == city and 'kind' not in q}
     if have != set(range(5)): wrong.append(f'items.json: {city} hides nothing of kind {sorted(set(range(5)) - have)}')
     wrong += [f'halls.json: no {n} in {city}' for n in ('hall', 'lab') if n not in halls.get(city, {})]
-wrong += [f'prices.json: {k} needs {n} prices, each higher than the one before' for k, n in (('hall', 4), ('lab', 5)) if len(money[k]) != n or money[k] != sorted(set(money[k]))]
+wrong += [f'prices.json: {k} needs {n} prices, each higher than the one before' for k, n in (('hall', 4), ('lab', 5), ('service', 2), ('policy', 2)) if len(money[k]) != n or money[k] != sorted(set(money[k]))]
 print('\n'.join(wrong) or f'ok      data: {len(cities)} cities have everything the game asks for')
 sys.exit(bool(wrong))

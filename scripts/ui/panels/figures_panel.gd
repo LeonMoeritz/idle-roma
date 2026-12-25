@@ -4,10 +4,10 @@ extends UiPanel
 
 ## page -> [picture, name]
 const PAGES := {
-	"overview": ["chart", "Overview"], "sights": ["temple", "Sights"], "money": ["cash", "Income"], "interest": ["heart", "Public interest"], "gems": ["gem", "Gems"],
+	"overview": ["chart", "Overview"], "sights": ["temple", "Sights"], "money": ["cash", "Income"], "interest": ["smile", "Public interest"], "gems": ["gem", "Gems"],
 	"climate": ["sun", "Weather and season"], "stats": ["person", "Tourists"], "hotel": ["bed", "Hotel"]}
 
-const LATER := {"interest": "hearts", "hotel": "hotel"}      # pages that open later: what they wait for (game/discovery.gd)
+const LATER := {"interest": "interest", "hotel": "hotel"}      # pages that open later: what they wait for (game/discovery.gd)
 
 var inner: UiPanel      # the page, if it is a panel of its own
 
@@ -54,7 +54,6 @@ func refresh() -> void:
 	w.per_day.text = "+" + Texts.fmt(Economy.per_day())
 	w.town.text = "%d / %d" % [T.in_city(), T.city_cap()]
 	w.came.text = Texts.fmt(T.arrivals_per_day())
-	w.hearts.text = Texts.fmt(Happiness.hearts())
 	w.mood.text = "%d%%" % roundi(Happiness.mood() * 100)
 	w.sights.text = "%d / %d" % [Game.sites.filter(func(id): return Economy.lv(id) > 0).size(), Game.sites.size()]
 	w.stars.text = str(Economy.stars_in(Game.city))
@@ -88,8 +87,8 @@ func _overview() -> Control:
 		w["sign_%d" % i] = Medal.new("sight")
 		w["top_%d" % i] = row(9, [w["sign_%d" % i], middle(column(2, [row(6, [name, w["earn_%d" % i]]), meter("earn_%d_bar" % i)]))])
 		best.add_child(w["top_%d" % i])
-	var happy := row(8, [_cell("hearts", "heart", "Hearts"), _cell("mood", "smile", "Mood of the guests")])
-	happy.visible = Discovery.knows("hearts")
+	var happy := row(8, [_cell("mood", "smile", "Mood of the guests")])
+	happy.visible = Discovery.knows("interest")
 	return column(8, [
 		row(8, [_cell("coins", "cash", "Money"), _cell("per_day", "cash", "Income per day")]),
 		row(8, [_cell("town", "person", "Tourists in town"), _cell("came", "person", "Arrivals per day")]),

@@ -594,13 +594,13 @@ func _on_service() -> void:
 	fx.burst(at + Vector3(0, 0.3, 0), 90, DUST, {"w": 9.0, "d": 7.0, "speed": 2.4, "life": 1.0, "size": 0.45, "g": 0.4, "puff": true, "up": 0.6})
 	fx.burst(at + Vector3(0, 3, 0), 90, CONFETTI, {"w": 7.0, "d": 5.0, "speed": 8.0, "spread": 0.45, "life": 2.6, "size": 0.28, "drag": 1.1, "g": 8.0})
 
-## The crew has helped: hearts, or a sight everybody wants to see now.
+## The crew has helped: gems, or a sight everybody wants to see now.
 func _on_helped(id: String, choice: String) -> void:
 	var s: Dictionary = Game.site(id)
 	var at := Vector3(s.x, height(id) * 0.75, s.z)
-	ui.float_text(at, "+%d" % CityService.reward() if choice != "rush" else "x2", "heart" if choice != "rush" else "")
+	ui.float_text(at, "+%d" % CityService.reward() if choice != "rush" else "x2", "gem" if choice != "rush" else "")
 	ui.sound("stage")
-	fx.burst(at, 60, ["#ee4a5f", "#ff8fae", "#ffffff"] if choice != "rush" else ["#ffc629", "#ffe27a", "#ffffff"], {"w": s.w * 0.6, "d": s.d * 0.6, "speed": 7.0, "spread": 0.5, "life": 2.0, "size": 0.26, "drag": 1.0, "g": 6.0})
+	fx.burst(at, 60, ["#5fd0ff", "#b8ecff", "#ffffff"] if choice != "rush" else ["#ffc629", "#ffe27a", "#ffffff"], {"w": s.w * 0.6, "d": s.d * 0.6, "speed": 7.0, "spread": 0.5, "life": 2.0, "size": 0.26, "drag": 1.0, "g": 6.0})
 	people.cheer(id, 4)
 
 ## The concierge has seen to a wish.
