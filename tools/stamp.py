@@ -9,12 +9,18 @@
    Needs Python 3.14 or the package zstandard."""
 import concurrent.futures, hashlib, json, lzma, os, re, shutil, struct, sys
 
-try:
-    from compression import zstd
-    unzstd = zstd.decompress
-except ImportError:
-    import zstandard
-    unzstd = lambda b: zstandard.ZstdDecompressor().decompressobj().decompress(b)
+_unzstd_fn = None
+
+def _unzstd(data):
+    global _unzstd_fn
+    if _unzstd_fn is None:
+        try:
+            from compression import zstd
+            _unzstd_fn = zstd.decompress
+        except ImportError:
+            import zstandard
+            _unzstd_fn = lambda b: zstandard.ZstdDecompressor().decompressobj().decompress(b)
+    return _unzstd_fn(data)
 
 CHECK = """<script>
 (function () {
@@ -74,6 +80,7 @@ QUIET = """<script>
 SWAP = 'if(contextAttributes.explicitSwapControl&&!contextAttributes.renderViaOffscreenBackBuffer){contextAttributes.renderViaOffscreenBackBuffer=true}'
 
 CITIES = ['rome', 'paris', 'kyoto', 'cairo', 'gastein', 'berlin', 'shanghai']
+folder = ''
 
 def moved(d):
     """An unpacked model begins with four letters more, and the file knows where in it each of its parts lies: four further on
@@ -113,20 +120,21 @@ def loose(data):
         sizes = struct.unpack_from(f'<{count}I', data, 16); at = 16 + 4 * count
         out = bytearray()
         for n in sizes:
-            out += unzstd(data[at:at + n]); at += n
+            out += _unzstd(data[at:at + n]); at += n
         assert len(out) == total and data[at:] == b'RSCC', (len(out), total)
         return b'RSRC' + moved(out)
     if data[:4] == b'GDSC' and data[8:12] != bytes(4):      # scripts; 0 = not compressed
-        out = unzstd(data[12:])
+        out = _unzstd(data[12:])
         assert len(out) == struct.unpack_from('<I', data, 8)[0]
         return data[:8] + bytes(4) + out
     return data
 
-def store(name, data):
+def store(name, data, out_folder=None):
     """Packs it and puts it into the folder. Named after what is in it: whoever has it already keeps it. -> [name, size, size unpacked]"""
+    target = folder if out_folder is None else out_folder
     small = lzma.compress(data, format=lzma.FORMAT_XZ, check=lzma.CHECK_CRC32, filters=[{'id': lzma.FILTER_LZMA2, 'preset': 9 | lzma.PRESET_EXTREME, 'dict_size': 1 << 24}])
     file = f'{name}-{hashlib.sha256(data).hexdigest()[:12]}.xz'
-    open(os.path.join(folder, file), 'wb').write(small)
+    open(os.path.join(target, file), 'wb').write(small)
     return [file, len(small), len(data)]
 
 def read_pack(path):
@@ -154,10 +162,42 @@ def pack_of(head, files):
         body += data + b'\0' * (-len(data) % 16)
     return head + struct.pack('<2Q', 112, 112 + len(body)) + b'\0' * 72 + body + index
 
-def split(path):
+def filter_unused_icons(files, home_dir):
+    """Drops non-hero icons/*.png (and their .import + .godot/imported/*.ctex remap targets) using data/cities.json."""
+    if 'data/cities.json' in files:
+        cities = json.loads(files['data/cities.json'].decode('utf-8'))
+    else:
+        cities = json.load(open(os.path.join(home_dir, 'data/cities.json'), encoding='utf-8'))
+    heroes = {f'icons/{c}_{meta["hero"]}_5.png' for c, meta in cities.items()}
+    keep_targets = set()
+    for hp in heroes:
+        imp = hp + '.import'
+        if imp in files:
+            keep_targets |= {q for q in re.findall(r'"res://([^"]+)"', files[imp].decode('utf-8', errors='ignore')) if q in files}
+    drop_icons = []
+    drop_targets = set()
+    for n in list(files):
+        if n.startswith('icons/') and n.endswith('.png.import') and n[:-7] not in heroes:
+            drop_icons.append(n)
+            for q in re.findall(r'"res://([^"]+)"', files[n].decode('utf-8', errors='ignore')):
+                if q in files and q not in keep_targets:
+                    drop_targets.add(q)
+        elif n.startswith('icons/') and n.endswith('.png') and n not in heroes:
+            drop_icons.append(n)
+    for n in drop_icons:
+        files.pop(n, None)
+    for q in drop_targets:
+        files.pop(q, None)
+    return files, len(drop_icons), len(drop_targets)
+
+def split(path, out_folder=None, home_dir=None):
     """Takes the pack apart into one with the game and one for each city. A new version of the game does not make anybody download
-       a city again that is still the same. Pictures (icons/) stay: the world menu shows all cities. -> name: what store() says"""
+       a city again that is still the same. Only the 7 hero PNGs (from data/cities.json) stay in icons/ for the world menu. -> name: what store() says"""
+    home_dir = home_dir or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
     head, files = read_pack(path)
+    files, drop_icons, drop_ctex = filter_unused_icons(files, home_dir)
+    if drop_icons or drop_ctex:
+        print(f'dropped  {drop_icons} unused icon entries and {drop_ctex} imported targets')
     files = {n: loose(d) for n, d in files.items()}
     made = {}
     for c in CITIES:
@@ -170,28 +210,29 @@ def split(path):
     assert not rest, f'cities missing in CITIES: {rest}'
     made['game'] = pack_of(head, files)
     os.remove(path)
-    with concurrent.futures.ThreadPoolExecutor() as pool: return dict(zip(made, pool.map(lambda c: store(c, made[c]), made)))
+    with concurrent.futures.ThreadPoolExecutor() as pool: return dict(zip(made, pool.map(lambda c: store(c, made[c], out_folder), made)))
 
-folder, version = sys.argv[1], sys.argv[2][:10]
-page = os.path.join(folder, 'index.html'); s = open(page, encoding='utf-8').read()
-def swap(a, b):
-    global s
-    assert s.count(a) == 1, (s.count(a), a); s = s.replace(a, b)
-home = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-if version == 'shaders':
-    swap('window.touristTycoonShaderList = null;', f'window.touristTycoonShaderList = {json.dumps(store("shaders", open(sys.argv[3], "rb").read()))};')
+if __name__ == '__main__':
+    folder, version = sys.argv[1], sys.argv[2][:10]
+    page = os.path.join(folder, 'index.html'); s = open(page, encoding='utf-8').read()
+    def swap(a, b):
+        global s
+        assert s.count(a) == 1, (s.count(a), a); s = s.replace(a, b)
+    home = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+    if version == 'shaders':
+        swap('window.touristTycoonShaderList = null;', f'window.touristTycoonShaderList = {json.dumps(store("shaders", open(sys.argv[3], "rb").read(), folder))};')
+        open(page, 'w', encoding='utf-8', newline='').write(s)
+        sys.exit()
+    packs = split(os.path.join(folder, 'index.pck'), folder, home)
+    for n, p in packs.items(): print('%-8s %5.1f MB, unpacked %5.1f MB' % (n, p[1] / 1e6, p[2] / 1e6))
+    s = re.sub(r'"index\.pck":\d+,?', '', s)
+    swap('<script src="index.js">', f'<script src="index.js?v={version}">')
+    swap('</head>', f'<script>window.touristTycoonPacks = {json.dumps(packs)}; window.touristTycoonShaderList = null;</script>\n' + CHECK.replace('VERSION', version) + QUIET
+         + '<script>\n' + open(os.path.join(home, 'web/boot/shaders.js'), encoding='utf-8').read() + '</script>\n</head>')
+    code = os.path.join(folder, 'index.js'); js = open(code, encoding='utf-8').read()
+    assert js.count(SWAP) == 1, 'a new version of Godot? look for renderViaOffscreenBackBuffer in index.js'
+    open(code, 'w', encoding='utf-8', newline='').write(js.replace(SWAP, 'contextAttributes.renderViaOffscreenBackBuffer=false;'))
     open(page, 'w', encoding='utf-8', newline='').write(s)
-    sys.exit()
-packs = split(os.path.join(folder, 'index.pck'))
-for n, p in packs.items(): print('%-8s %5.1f MB, unpacked %5.1f MB' % (n, p[1] / 1e6, p[2] / 1e6))
-s = re.sub(r'"index\.pck":\d+,?', '', s)
-swap('<script src="index.js">', f'<script src="index.js?v={version}">')
-swap('</head>', f'<script>window.touristTycoonPacks = {json.dumps(packs)}; window.touristTycoonShaderList = null;</script>\n' + CHECK.replace('VERSION', version) + QUIET
-     + '<script>\n' + open(os.path.join(home, 'web/boot/shaders.js'), encoding='utf-8').read() + '</script>\n</head>')
-code = os.path.join(folder, 'index.js'); js = open(code, encoding='utf-8').read()
-assert js.count(SWAP) == 1, 'a new version of Godot? look for renderViaOffscreenBackBuffer in index.js'
-open(code, 'w', encoding='utf-8', newline='').write(js.replace(SWAP, 'contextAttributes.renderViaOffscreenBackBuffer=false;'))
-open(page, 'w', encoding='utf-8', newline='').write(s)
-for a, b in [('web/boot/unpack.js', 'unpack.js'), ('web/boot/xz.js', 'xz.js'), ('fonts/LilitaOne-Regular.ttf', 'title.ttf'), ('textures/title.webp', 'title.webp')]: shutil.copyfile(os.path.join(home, a), os.path.join(folder, b))
-open(os.path.join(folder, 'version.txt'), 'w').write(version)
-print('version', version)
+    for a, b in [('web/boot/unpack.js', 'unpack.js'), ('web/boot/xz.js', 'xz.js'), ('fonts/LilitaOne-Regular.ttf', 'title.ttf'), ('textures/title.webp', 'title.webp')]: shutil.copyfile(os.path.join(home, a), os.path.join(folder, b))
+    open(os.path.join(folder, 'version.txt'), 'w').write(version)
+    print('version', version)
