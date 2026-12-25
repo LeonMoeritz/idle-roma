@@ -56,6 +56,13 @@ const FINDS := {
 		{"id": "crystal", "site": "steg", "rare": 1, "icon": "crystal", "name": "Rock crystal"},
 		{"id": "cap", "site": "stollen", "rare": 1, "icon": "helmet", "name": "Miner's helmet"},
 		{"id": "nugget", "site": "stollen", "rare": 2, "icon": "nugget", "name": "Nugget of Gastein gold"}],
+	"hongkong": [
+		{"id": "token", "site": "wheel", "rare": 0, "icon": "coin", "name": "Token of the old ferry"},
+		{"id": "teapot", "site": "temple", "rare": 0, "icon": "pot", "name": "Jar for tea leaves"},
+		{"id": "poster", "site": "monster", "rare": 0, "icon": "paper", "name": "Old film poster"},
+		{"id": "jade", "site": "peak", "rare": 1, "icon": "crystal", "name": "Piece of rare jade"},
+		{"id": "chart", "site": "wheel", "rare": 1, "icon": "paper", "name": "Sea chart of a captain"},
+		{"id": "ingot", "site": "buddha", "rare": 2, "icon": "nugget", "name": "Gold of a merchant"}],
 }
 
 ## What the last dig has brought, for the panel: {city, find, new, whole}, or empty.
