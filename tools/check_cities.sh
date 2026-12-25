@@ -23,6 +23,8 @@ check() {   # name, then the arguments for the game
 	echo "ok      $name: $(grep "^traffic" "$log") $(grep "^lights" "$log")"
 }
 
+python3 tools/check_textures.py || exit 1
+
 jobs=()
 for city in rome paris cairo kyoto gastein berlin hongkong; do
 	check "$city" city="$city" open=1 look=5 lines=3 transit=4 desks=1 service=3 hotel=3 &
