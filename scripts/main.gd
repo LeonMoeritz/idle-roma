@@ -142,6 +142,10 @@ func _ready() -> void:
 	people.blocked = func(x: float, z: float) -> bool: return parking.blocked(x, z) or services.blocked(x, z) or transit.shut(x, z)
 	pictures.read_args()
 	quality.setup(sun, sunlight, shot.is_empty())
+	if not shot.is_empty(): Game.w.lens = shot.get("lens", "off")      # lens=tiny or film
+	var lens := Lens.new()
+	lens.main = self
+	add_child(lens)
 	if shot.has("crowd") and Game.stress.people != int(shot.crowd):   # crowd=2000: so many tourists, as on the developer page
 		Game.stress.people = int(shot.crowd)
 		Game.enter(Game.city)
