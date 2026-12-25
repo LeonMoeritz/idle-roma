@@ -5,7 +5,7 @@ config_version=5
 run/max_fps=60
 run/max_fps.web=0
 config/name="Tourist Tycoon"
-config/description="A low-poly tycoon game: restore the famous sights of Rome, Paris, Cairo, Kyoto, Bad Gastein and Berlin."
+config/description="A low-poly tycoon game: restore the famous sights of Rome, Paris, Cairo, Kyoto, Bad Gastein, Berlin and Hong Kong."
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Godot/app_userdata/Idle Roma"
 config/custom_user_dir_name.web="godot/app_userdata/Idle Roma"
@@ -128,6 +128,10 @@ g_ways={
 g_season={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
+}
+g_leaves={
+"type": "vec4",
+"value": Vector4(1, 1, 0, 0)
 }
 g_lite={
 "type": "float",

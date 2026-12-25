@@ -79,6 +79,9 @@ const ROOFS_OF = {
   berlin: [[7, '#8e5344'], [7, '#9a6350'], [7, '#74493f'], [7, '#66676c'], [7, '#706761'], [8, '#5f6a78']],
   gastein: [[7, '#6f5a4c'], [7, '#5d5049'], [7, '#6d5e55'], [7, '#7d6c5c'], [7, '#5a4436'], [7, '#74675e'], [7, '#7a5548'], [7, '#7a4a40'], [7, '#a8352f'], [7, '#b3473a'], [8, '#5f6b80'], [8, '#4a4f5c'], [8, '#4e5462'], [8, '#4f6b58'], [8, '#76829a', true], [8, '#666b75', true]],
 };
+/* Where a corner lies on a painted face, as one number: kind, 50ths of a metre to the side and up, and the two signs. For the kinds 16 to 19 a float has no last
+   digit left (2 ** 24), so there the height goes in 25ths and the last digit stays 0. _uv2() in tools/build_models.gd reads it. */
+const faceTag = (kind, a, b, right, up) => kind * 1048576 + a * 2048 + (kind < 16 || kind > 19 ? b * 4 + right * 2 + up : Math.min(255, Math.round(b / 2)) * 8 + right * 4 + up * 2);
 class Kit {
   constructor(seed = 1) {
     this.pos = []; this.col = []; this.fx = []; this.parts = []; this.tags = []; this.homes = []; this.stands = [];
@@ -218,13 +221,18 @@ class Kit {
      pts = its corners, anticlockwise from outside; o = its middle; r, u = one metre to the right and one upwards on it. */
   shape(kind, pts, [ox, oy, oz], [rx, ry, rz], [ux, uy, uz], color) {
     const arr = [], tag = [], S = 50 * Kit._s.setFromMatrixScale(this.m).x, code = (v) => { const q = Math.round(v * S); return [Math.min(511, Math.abs(q)), q > 0 ? 1 : 0]; };
-    for (let i = 1; i < pts.length - 1; i++) for (const p of [pts[0], pts[i], pts[i + 1]]) { const [x, y, z] = [p[0] - ox, p[1] - oy, p[2] - oz], [a, right] = code(x * rx + y * ry + z * rz), [b, up] = code(x * ux + y * uy + z * uz); arr.push(...p); tag.push(kind * 1048576 + a * 2048 + b * 4 + right * 2 + up); }
+    for (let i = 1; i < pts.length - 1; i++) for (const p of [pts[0], pts[i], pts[i + 1]]) { const [x, y, z] = [p[0] - ox, p[1] - oy, p[2] - oz], [a, right] = code(x * rx + y * ry + z * rz), [b, up] = code(x * ux + y * uy + z * uz); arr.push(...p); tag.push(faceTag(kind, a, b, right, up)); }
     const ao = this.ao, n = this.tags.length; this.ao = false; this.raw(arr, color); this.ao = ao; tag.forEach((v, i) => { this.tags[n + i] = v; }); return this;
   }
   /* The same for a rectangle: r = half of it to the right, u = half of it upwards. */
   pane(kind, [x, y, z], r, u, color) {
     const P = (a, b) => [x + a * r[0] + b * u[0], y + a * r[1] + b * u[1], z + a * r[2] + b * u[2]], unit = (v) => { const l = Math.hypot(...v); return v.map((q) => q / l); };
     return this.shape(kind, [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)], [x, y, z], unit(r), unit(u), color);
+  }
+  /* ... and for four corners anywhere (first bottom left, then anticlockwise): a side of a tower that turns or gets narrower. What is on it is that of a rectangle of the mean size. */
+  skin(kind, q, color) {
+    const S = 50 * Kit._s.setFromMatrixScale(this.m).x, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), a = Math.min(511, Math.round((d(q[0], q[1]) + d(q[3], q[2])) / 4 * S)), b = Math.min(511, Math.round((d(q[0], q[3]) + d(q[1], q[2])) / 4 * S));
+    const n = this.tags.length, ao = this.ao; this.ao = false; this.raw([0, 1, 2, 0, 2, 3].flatMap((i) => q[i]), color); this.ao = ao; [0, 1, 2, 0, 2, 3].forEach((i, j) => { this.tags[n + j] = faceTag(kind, a, b, i === 1 || i === 2 ? 1 : 0, i > 1 ? 1 : 0); }); return this;
   }
 
   /* ---- shared props ---- */
@@ -251,29 +259,39 @@ class Kit {
   }
   statue(x, y, z, s, color, o = {}) {
     return this.at(x, y, z, o.ry || 0, (k) => {
-      if (o.base !== false) k.box(0, 0, 0, 0.9, 0.35, 0.9, o.baseColor || C.travLight);
-      const b = o.base === false ? 0 : 0.35;
-      k.cyl(0, b, 0, 0.2, 0.34, 0.85, 6, color);
-      k.box(0, b + 0.75, 0, 0.52, 0.5, 0.3, color);
-      k.ball(0, b + 1.45, 0, 0.2, color, { detail: 0 });
-      k.box(0.3, b + 1.0, 0.05, 0.13, 0.62, 0.13, color, { rz: o.pose === 'raise' ? -0.5 : 2.7 });
-      k.box(-0.3, b + 1.2, 0.02, 0.13, 0.6, 0.13, color, { rz: 3.0 });
+      if (o.base !== false) { const c = o.baseColor || C.travLight; k.box(0, 0, 0, 0.9, 0.12, 0.9, c); k.box(0, 0.12, 0, 0.72, 0.17, 0.72, c); k.box(0, 0.29, 0, 0.82, 0.06, 0.82, c); }
+      const b = o.base === false ? 0 : 0.35;      // a robe with a fold thrown over the shoulder, weight on one leg
+      k.loft([[0.02, b, 0, 0.33, 0.27, 1.57], [0.03, b + 0.5, 0.01, 0.23, 0.19, 1.57], [0, b + 0.82, 0, 0.18, 0.14, 1.57], [0, b + 1.12, 0.01, 0.25, 0.16, 1.57], [0, b + 1.26, 0, 0.12, 0.1, 1.57]], color, 7);
+      k.beam([0.2, b + 1.2, 0.06], [-0.2, b + 0.72, 0.15], 0.13, color, 0.09); k.beam([-0.2, b + 0.72, 0.13], [-0.16, b + 0.08, 0.24], 0.11, color, 0.08); k.cyl(0, b + 1.2, 0, 0.07, 0.09, 0.14, 6, color);
+      k.ball(0, b + 1.46, 0.01, 0.16, color, { detail: 1, sy: 1.2 }); k.ball(0, b + 1.52, -0.04, 0.165, color, { detail: 0, sy: 1.05 });
+      if (o.pose === 'raise') { k.beam([0.22, b + 1.14, 0], [0.42, b + 1.32, 0.08], 0.12, color); k.beam([0.42, b + 1.32, 0.08], [0.5, b + 1.68, 0.1], 0.1, color); } else { k.beam([0.23, b + 1.14, 0], [0.36, b + 0.84, 0.02], 0.12, color); k.beam([0.36, b + 0.84, 0.02], [0.3, b + 0.86, 0.3], 0.1, color); }
+      k.beam([-0.23, b + 1.14, 0], [-0.33, b + 0.86, 0.04], 0.12, color); k.beam([-0.33, b + 0.86, 0.04], [-0.12, b + 0.8, 0.2], 0.1, color);
       if (o.staff) k.cyl(0.62, b, 0.05, 0.04, 0.04, 2.1, 5, o.staff);
       if (o.wings) for (const d of [-1, 1]) k.box(d * 0.42, b + 0.72, -0.2, 0.62, 0.8, 0.08, o.wings, { rz: d * -0.55, ry: d * 0.35, taper: 0.45 });
     }, s);
   }
+  /* a rounded body along a line of rings [x, y, z, half width, half height, leans by]: animals */
+  loft(rings, color, n = 6) {
+    const at = rings.map(([x, y, z, w, h, t = 0]) => Array.from({ length: n }, (_, i) => { const a = (i + 0.5) / n * Math.PI * 2, u = Math.sin(a) * h; return [x + Math.cos(a) * w, y + u * Math.cos(t), z - u * Math.sin(t)]; }));
+    const out = [], side = (a, b, c, m) => { const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]), d = [0, 1, 2].reduce((t, i) => t + (u[(i + 1) % 3] * w[(i + 2) % 3] - u[(i + 2) % 3] * w[(i + 1) % 3]) * (a[i] + b[i] + c[i] - 3 * m[i]), 0); out.push(...a, ...(d < 0 ? c : b), ...(d < 0 ? b : c)); };
+    for (let r = 0; r + 1 < at.length; r++) { const m = [0, 1, 2].map((i) => (rings[r][i] + rings[r + 1][i]) / 2); for (let i = 0; i < n; i++) { const q = (i + 1) % n; side(at[r][i], at[r][q], at[r + 1][q], m); side(at[r][i], at[r + 1][q], at[r + 1][i], m); } }
+    for (const [r, m] of [[at[0], rings[1]], [at.at(-1), rings.at(-2)]]) for (let i = 1; i + 1 < n; i++) side(r[0], r[i], r[i + 1], m);
+    return this.raw(out, color);
+  }
+  /* rear: 1 = on its hind legs, stand: 1 = on all four, else at a gallop */
   horse(x, y, z, s, color, o = {}) {
     return this.at(x, y, z, o.ry || 0, (k) => {
-      const rear = o.rear ? -0.5 : 0;
+      const rear = o.rear ? -0.5 : 0, mane = o.mane || C.dark;
       k.at(0, 0.75, 0, 0, () => {
-        k.box(0, 0, 0, 0.42, 0.45, 1.1, color);
-        k.box(0, 0.25, 0.55, 0.26, 0.75, 0.32, color, { rx: 0.45 });
-        k.box(0, 0.85, 0.95, 0.24, 0.26, 0.55, color, { rx: 0.35 });
-        k.box(0, 0.35, 0.42, 0.1, 0.72, 0.16, o.mane || C.dark, { rx: 0.45 });
-        k.box(0, -0.2, -0.62, 0.12, 0.55, 0.12, o.mane || C.dark, { rx: 0.3 });
-        for (const a of [-1, 1]) {
-          k.box(a * 0.14, -0.72, 0.42 + (rear ? 0.3 : 0), 0.12, 0.8, 0.14, color, { rx: rear ? -0.9 : a * 0.35 });
-          k.box(a * 0.14, -0.75, -0.42, 0.12, 0.8, 0.14, color, { rx: rear ? 0.3 : a * -0.35 });
+        k.loft([[0, 0.22, -0.62, 0.1, 0.12], [0, 0.24, -0.46, 0.21, 0.24], [0, 0.2, -0.08, 0.2, 0.21], [0, 0.22, 0.3, 0.21, 0.25], [0, 0.32, 0.52, 0.13, 0.19]], color);
+        k.loft([[0, 0.3, 0.42, 0.14, 0.21, 0.8], [0, 0.66, 0.66, 0.1, 0.15, 0.9], [0, 0.96, 0.8, 0.085, 0.12, 0.9]], color);
+        k.loft([[0, 1.05, 0.76, 0.08, 0.1, 0.45], [0, 0.97, 0.94, 0.1, 0.12, 0.45], [0, 0.82, 1.16, 0.065, 0.075, 0.45], [0, 0.77, 1.25, 0.06, 0.06, 0.45]], color);
+        for (const a of [-1, 1]) k.cyl(a * 0.055, 1.1, 0.76, 0.002, 0.035, 0.13, 4, color);
+        for (let i = 0; i < 4; i++) k.box(0, 0.52 + i * 0.16, 0.44 + i * 0.09, 0.06, 0.2, 0.15, mane, { rx: 0.45 });
+        k.beam([0, 0.36, -0.6], [0, 0.18, -0.86], 0.1, mane); k.beam([0, 0.2, -0.85], [0, -0.28, -0.96], 0.12, mane);
+        for (const a of [-1, 1]) for (const f of [1, -1]) {      // hip, knee, hoof
+          const go = o.stand ? 0 : rear ? (f > 0 ? 0.5 : -0.05) : a * f * 0.34, hip = [a * 0.13, 0.12, f * 0.4], knee = [a * 0.14, rear && f > 0 ? -0.12 : -0.3, f * 0.4 + go * 0.75 + (f > 0 ? 0.05 : -0.04)], hoof = [a * 0.14, rear && f > 0 ? -0.4 : -0.68, f * 0.4 + go * (rear && f > 0 ? 0.5 : 1)];
+          k.beam(hip, knee, 0.15, color); k.beam(knee, hoof, 0.09, color); k.box(hoof[0], hoof[1] - 0.05, hoof[2] + 0.02, 0.12, 0.09, 0.15, mane);
         }
       }, 1, rear);
     }, s);
@@ -284,7 +302,7 @@ class Kit {
     this.mark(x, y + h + 0.2, z); return this.cyl(x, y + h + 0.36, z, 0.03, 0.26, 0.2, 6, C.iron);
   }
   bench(x, z, ry = 0, y = 0.1) {
-    return this.at(x, y, z, ry, (k) => { k.box(0, 0.32, 0, 1.5, 0.1, 0.5, C.ochre); for (const d of [-0.6, 0.6]) k.box(d, 0, 0, 0.12, 0.34, 0.42, C.iron); });
+    return this.at(x, y, z, ry, (k) => { for (const d of [-0.17, 0, 0.17]) k.box(0, 0.36, d, 1.5, 0.06, 0.14, C.ochre); for (const d of [-0.58, 0.58]) { k.box(d, 0.3, 0, 0.08, 0.06, 0.48, C.iron); for (const e of [-1, 1]) k.beam([d, 0, e * 0.21], [d, 0.31, e * 0.13], 0.07, C.iron); } });
   }
   pot(x, y, z, s = 1, flower) {
     return this.at(x, y, z, 0, (k) => {
@@ -297,7 +315,7 @@ class Kit {
       k.cyl(0, 0, 0, 0.13, 0.26, 3, 6, C.wood, { rz: 0.05 });
       k.cyl(0.1, 2.2, 0, 0.07, 0.1, 1.3, 5, C.wood, { rz: -0.7 }); k.cyl(-0.1, 2.3, 0, 0.07, 0.1, 1.2, 5, C.wood, { rz: 0.7 });
       k.wave(0.04, () => {
-        k.ball(0, 3.5, 0, 1.75, C.pine, { sy: 0.38 }); k.ball(0.95, 3.35, 0.3, 1.05, C.pineDark, { sy: 0.42 }); k.ball(-0.95, 3.3, -0.2, 1.1, C.pineDark, { sy: 0.42 }); k.ball(0.1, 3.85, 0, 1.15, C.leaf, { sy: 0.36 });
+        k.ball(0, 3.5, 0, 1.75, C.pine, { sy: 0.38 }); k.ball(0.95, 3.35, 0.3, 1.05, C.pineDark, { sy: 0.42 }); k.ball(-0.95, 3.3, -0.2, 1.1, C.pineDark, { sy: 0.42 }); k.ball(0.1, 3.85, 0, 1.15, '#54b250', { sy: 0.36 });
       });
     }, s);
   }

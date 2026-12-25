@@ -96,7 +96,7 @@ func _light_up(jets: Array, flames: Array) -> void:
 			if n >= DROPS: break
 			var a := i * 2.4
 			drops.set_instance_transform(n, Transform3D(Vector3(j[0], j[1], j[2]), Vector3(j[3] + cos(a) * 0.35, sqrt(18.0 * j[5]), j[4] + sin(a) * 0.35), Vector3(T, i / float(j[6]), j[8] if j.size() > 8 else 0.0), Vector3.ZERO))
-			drops.set_instance_custom_data(n, _tone("#dff6ff", 1))
+			drops.set_instance_custom_data(n, _tone("#cdeffa", 1))
 			n += 1
 	drops.visible_instance_count = n
 	n = 0

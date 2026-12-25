@@ -15,7 +15,8 @@ const LOOKS := {
 	"cairo": ["#12806f", "#f0c04a", "#e23f6d", "#f58a3c", "#fff3e2"],
 	"kyoto": ["#c4342d", "#f7efe0", "#f3a5c0", "#ffffff", "#e26a93"],
 	"gastein": ["#c22f38", "#f7f3ea", "#d8303f", "#ffffff", "#e8476a"],
-	"berlin": ["#c9282d", "#f7f3ea", "#f0b428", "#ffffff", "#d8303f"]}
+	"berlin": ["#c9282d", "#f7f3ea", "#f0b428", "#ffffff", "#d8303f"],
+	"hongkong": ["#c8282a", "#ffd36a", "#e884c0", "#ffffff", "#ffb01f"]}
 const GOLD := Color("#e3a21f")
 const MARBLE := [Color("#e9e2d3"), Color("#cfc5b2"), Color("#8c4a3c")]
 const IRON := Color("#33413f")
@@ -325,7 +326,7 @@ func _make_statue() -> Array:
 	var n := _stand(_places().statue, SEEN)
 	_place(st.commit(), n, main.mat)
 	st = _begin()
-	call("_" + {"rome": "wolf", "paris": "rooster", "cairo": "cat", "kyoto": "fox", "gastein": "ibex", "berlin": "bear"}.get(Game.city, "wolf"), st)
+	call("_" + {"rome": "wolf", "paris": "rooster", "cairo": "cat", "kyoto": "fox", "gastein": "ibex", "berlin": "bear", "hongkong": "dragon"}.get(Game.city, "wolf"), st)
 	var gold := _place(st.commit(), n, _golden(0.45))
 	gold.position.y = 1.23
 	gold.scale = Vector3.ONE * 1.25
@@ -337,6 +338,27 @@ func _golden(much: float) -> ShaderMaterial:
 	var m := _paint(main.mat.shader)
 	m.set_shader_parameter("shine", much)
 	return m
+
+## A dragon that winds upwards, its head over its own coils
+func _dragon(st: SurfaceTool) -> void:
+	var last := Vector3.ZERO
+	for i in 27:
+		var t := i / 26.0
+		var a := t * 11.0
+		var r := lerpf(0.34, 0.12, t) + 0.12 * maxf(0.0, t - 0.8) * 5.0
+		var p := Vector3(cos(a) * r, 0.08 + t * 1.02, sin(a) * r)
+		var fat := 0.035 + 0.075 * sin(PI * minf(1.0, t * 0.8 + 0.12))
+		if i: _bar(st, last, p, fat, fat, GOLD)
+		if i % 2 == 0: _bar(st, p, p + Vector3(cos(a) * 0.05, fat + 0.06, sin(a) * 0.05), 0.03, 0.008, GOLD)
+		last = p
+	var to := Vector3(0.45, 0.02, 0.9).normalized()
+	_ball(st, last + to * 0.08 + Vector3(0, 0.05, 0), Vector3(0.12, 0.1, 0.13), GOLD)
+	_bar(st, last + to * 0.1 + Vector3(0, 0.06, 0), last + to * 0.32 + Vector3(0, 0.03, 0), 0.085, 0.055, GOLD)
+	_ball(st, last + to * 0.48 + Vector3(0, 0.0, 0), Vector3(0.075, 0.075, 0.075), Color("#fff1c4"))
+	var side := to.cross(Vector3.UP)
+	for x: float in [-1, 1]:
+		_bar(st, last + side * x * 0.07 + Vector3(0, 0.12, 0), last + side * x * 0.13 - to * 0.12 + Vector3(0, 0.3, 0), 0.025, 0.01, GOLD)
+		_bar(st, last + to * 0.28 + side * x * 0.04, last + to * 0.26 + side * x * 0.22 + Vector3(0, -0.08, 0), 0.012, 0.005, GOLD)
 
 func _four_legs(st: SurfaceTool, high: float, wide: float, long: float, r: float) -> void:
 	for x: float in [-wide, wide]:

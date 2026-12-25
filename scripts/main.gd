@@ -4,7 +4,7 @@ class_name Main extends Node3D
 
 const SUN := Vector3(-0.46, 1, 0.62)
 ## What streets, pavements and yards are made of, as tiles of tools/detail.py: 1 cobbles, 2 setts, 3 slabs, 7 sand, 8 asphalt; last: browns with more green than this are rock (Abu Simbel) or iron (Eiffel Tower) instead of wood
-const WAYS := {"rome": Vector4(8, 3, 3, 9), "paris": Vector4(8, 3, 7, 0.62), "cairo": Vector4(8, 3, 7, 0.635), "kyoto": Vector4(8, 3, 7, 9), "gastein": Vector4(8, 2, 2, 9), "berlin": Vector4(8, 3, 3, 9)}
+const WAYS := {"rome": Vector4(8, 3, 3, 9), "paris": Vector4(8, 3, 7, 0.62), "cairo": Vector4(8, 3, 7, 0.635), "kyoto": Vector4(8, 3, 7, 9), "gastein": Vector4(8, 2, 2, 9), "berlin": Vector4(8, 3, 3, 9), "hongkong": Vector4(8, 3, 3, 9)}
 const OLD := {"gastein": Vector3(3, -22, 31)}      # only the mountain town has cobbled streets, and only around its bridge and the waterfall: x, z, how far
 const DUST := ["#fff3dc", "#e9cfa2", "#d9bf92"]
 const CONFETTI := ["#d92f36", "#ffc629", "#ffffff", "#7d2f86", "#35b89a", "#ff6fa3"]
@@ -35,6 +35,9 @@ var night := Night.new()
 var quality := Quality.new()
 var sunlight := Sunlight.new()
 var hollows := Hollows.new()
+var light_show := LightShow.new()
+var metro := Metro.new()
+var ropeway := Ropeway.new()
 var blend := Blend.new()
 var plate := Plate.new()
 var people := People.new()
@@ -117,7 +120,7 @@ func _ready() -> void:
 	pictures.main = self
 	pictures.simulation.main = self
 	await _build_town()
-	for n in [night, people, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, plate, blend]: add_child(n)
+	for n in [night, light_show, metro, ropeway, people, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, plate, blend]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	wildlife.setup()
@@ -125,6 +128,9 @@ func _ready() -> void:
 	await _built(0.6)
 	camera.start()
 	night.setup(sun, env)
+	light_show.setup()
+	metro.setup(self)
+	ropeway.setup(mat)
 	people.traffic = traffic
 	people.buses = buses
 	traffic.buses = buses
@@ -142,6 +148,10 @@ func _ready() -> void:
 	people.blocked = func(x: float, z: float) -> bool: return parking.blocked(x, z) or services.blocked(x, z) or transit.shut(x, z)
 	pictures.read_args()
 	quality.setup(sun, sunlight, shot.is_empty())
+	if not shot.is_empty(): Game.w.lens = shot.get("lens", "off")      # lens=tiny or film
+	var lens := Lens.new()
+	lens.main = self
+	add_child(lens)
 	if shot.has("crowd") and Game.stress.people != int(shot.crowd):   # crowd=2000: so many tourists, as on the developer page
 		Game.stress.people = int(shot.crowd)
 		Game.enter(Game.city)
@@ -206,15 +216,19 @@ func _ready() -> void:
 
 ## Everything is built: raise the curtain. The first pictures take longest, so they are drawn behind it.
 func _open() -> void:
+	if loading:
+		await _built(0.96)
+		await Quality.programs(get_tree())
 	get_viewport().disable_3d = false
 	set_process(true)
 	if not Game.started and (shot.is_empty() or shot.has("title")): ui.open_title()
 	elif Game.away > 0: ui.show_panel("away")
 	if loading:
-		await _built(0.96)
-		var specks := Quality.warm_up(self)
-		for i in 3: await get_tree().process_frame
-		specks.queue_free()
+		var rests := plate.on
+		plate.on = false         # it changes what the camera sees, and so does the next line
+		await Quality.warm_up(self, camera.eye)
+		plate.on = rests
+		for i in 2: await get_tree().process_frame      # and now the city itself
 		if Game.started: ui.sound("stage")   # a browser allows no sound before the first tap
 		if loading.skies:       # out of the clouds and down to the streets
 			camera.high = 1.0
@@ -253,7 +267,7 @@ func start_over() -> void:
 
 func mesh(model: String, parent: Node3D = self, cast := true, material: Material = mat) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
-	m.mesh = Game.res(model)
+	m.mesh = load(model) if model.begins_with("res://") else Game.res(model)
 	m.material_override = material
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.extra_cull_margin = Ground.top
@@ -293,6 +307,7 @@ func _tiled(m: Mesh, xforms: Array, extra: Array, material: Material, cast: bool
 
 ## The houses next to the town are of the same kind as those in it (exportOuter() in tools/export.js): eight looks, every other one a floor
 ## lower. t = place and size of a house that is a metre in every direction.
+const TOWERS := [5.6, 6.4, 7.2, 8.6, 9.6, 11.0, 12.4, 13.2, 13.8, 14.6, 17.0, 18.0, 19.5, 20.5, 21.5, 23.0]      # as in tools/web/js/estates.js
 func _outer(t: Transform3D, homes: Dictionary) -> void:
 	var size := t.basis.get_scale()
 	var tall := size.y > 4.0
@@ -316,6 +331,7 @@ func _build_town() -> void:
 		for q in Game.data.statics:
 			if Game.res(q.name).get_surface_count(): Plate.still(mesh(q.name, self, q.cast))
 	River.build(self)
+	if Game.has_res("outer_harbour"): Plate.still(mesh("outer_harbour", self))      # moored along the quays
 	await _built(0.2)
 	# Around the centre lies the rest of the city: simple houses that dissolve into the haze (see tools/outskirts.py).
 	RenderingServer.global_shader_parameter_set("g_detail", load("res://textures/detail.png"))
@@ -341,11 +357,15 @@ func _build_town() -> void:
 		for i in q.size() / 7:
 			var o := i * 7
 			xforms.append(Transform3D(Basis(Vector3.UP, q[o + 2]) * Basis.from_scale(Vector3(q[o + 3], q[o + 5], q[o + 4])), Vector3(q[o], -0.12, q[o + 1])))
-			tints.append(roofs[int(q[o + 6])])
+			tints.append(roofs[int(q[o + 6]) % roofs.size()])
 		if name.begins_with("around_far") or not ResourceLoader.exists("res://models/%s/outer0.res" % Game.city):
 			for n in _tiled(Game.res(name), xforms, tints, tinted, not name.begins_with("around_far")): Plate.still(n)
 			continue
-		for t: Transform3D in xforms: _outer(t, homes)
+		for i in xforms.size():
+			var t: Transform3D = xforms[i]
+			var own := int(q[i * 7 + 6])
+			if Game.city != "hongkong": _outer(t, homes)
+			else: homes.get_or_add(own, []).append(Transform3D(t.basis.orthonormalized() * Basis.from_scale(Vector3(q[i * 7 + 3] / 6.5, clampf(q[i * 7 + 5] / TOWERS[own], 0.92, 1.1), q[i * 7 + 4] / 5.85)), t.origin))      # tools/towers.py
 	for i in homes: for n in _tiled(Game.res("outer%d" % i), homes[i], [], mat, true): Plate.still(n)
 	await _built(0.35)
 	# a sheet under it all, so that the haze never ends
@@ -372,9 +392,9 @@ func _build_town() -> void:
 		for i in q.at.size() / 16:
 			var a: Array = q.at.slice(i * 16, i * 16 + 16)
 			xforms.append(Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10])), Vector3(a[12], a[13], a[14])))
-		for n in _tiled(load("res://models/car_%s.res" % q.car), xforms, q.paint.map(func(c): return Color(Color(c).srgb_to_linear(), 0)), tinted, true): Plate.still(n)
+		for n in _tiled(load(Traffic.vehicle("car_" + q.car)), xforms, q.paint.map(func(c): return Color(Color(c).srgb_to_linear(), 0)), tinted, true): Plate.still(n)
 	await _built(0.48)
-	for i in Game.data.clouds.size(): clouds.append(mesh("cloud%d" % i, self, false))
+	for i in Game.data.clouds.size(): clouds.append(mesh("res://models/cloud%d.res" % (i % 3), self, false))
 	birds.transform_format = MultiMesh.TRANSFORM_3D
 	birds.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
 	birds.mesh = Game.res("bird")
@@ -497,6 +517,7 @@ func _projects() -> void:
 	extras.refresh()
 	for k in ["vespa", "bus"]: traffic.show_kind(k, _has(k))
 	buses.on = _has("bus")
+	metro.run(Metro.TRAINS if _has("metro") else 1)
 	signals.show_all(_has("signals"))
 	traffic.roads.lights(_has("signals"))
 
@@ -645,6 +666,7 @@ func _added(id: String) -> Array:
 			var p := traffic.at(c.segs[c.si], minf(c.d + 8, c.segs[c.si].length))
 			return flat.call(p.x, p.y))
 		"bus": return buses.stops.map(func(q): return flat.call(q.stand.x, q.stand.y))
+		"metro": return metro.stations()
 		"boats": return extras.sailing(clock + 3).map(func(p): return flat.call(p.x, p.z))      # the camera gets there first, then they pass by
 		"balloon": return Game.data.extras.balloons.map(func(q): return Vector3(q.x, maxf(0, q.y - Relief.around(q.x, q.z) - Ground.at(q.x, q.z)), q.z))
 	return []
@@ -736,7 +758,7 @@ func _process(real: float) -> void:
 		Ground.lift(not globe.on)
 		_lights_out()
 		for id in Game.sites: if sites[id].closed: sites[id].closed.visible = sites[id].look > 0 and not Game.is_open(id)
-		if globe.on: night.update(12)
+		if globe.on: night.update(12, true)
 		else: night.update()
 		quality.set_night(night.night > 0)
 		if not globe.on: Look.update(Game.hour(), night.night, sun)
@@ -779,8 +801,14 @@ func _process(real: float) -> void:
 		globe.update(real)
 		env.background_color = Globe.SKY
 		RenderingServer.global_shader_parameter_set("g_fog", Vector2(900, 1000))
+	if mood.turned: sunlight.news += 1
+	sunlight.aim = night.aim
+	sunlight.calm = plate.ready_to_turn()
 	sunlight.update(dt)
 	hollows.update(dt)
+	light_show.update(dt, not globe.on)
+	metro.update(dt, not globe.on)
+	ropeway.update(dt, not globe.on)
 	blend.update()
 	plate.paint.set_shader_parameter("power", night.power)
 	plate.update(dt, flying or growing or transit.growing or camera.high > 0, mood.season + [Weather.damp] + night.now)
@@ -817,7 +845,7 @@ func _fly() -> void:
 		clouds[i].visible = show > 0.02
 		if show <= 0.02: continue
 		clouds[i].position = Vector3(u.x + sin(clock * 0.02 + i) * 14, u.y + sin(clock * 0.3 + i) * 0.5, u.z + cos(clock * 0.017 + i * 2) * 10)
-		clouds[i].basis = Basis(Vector3.UP, -0.785).scaled(Vector3.ONE * u.s * maxf(0.01, show))
+		clouds[i].basis = Basis(Vector3.UP, 0.785 + sin(i * 2.4) * 0.3).scaled(Vector3.ONE * u.s * maxf(0.01, show))
 	var up := 0
 	var near := false
 	for n in birds.instance_count:

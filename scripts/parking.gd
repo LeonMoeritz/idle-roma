@@ -87,7 +87,7 @@ func setup() -> void:
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
 		mm.use_colors = true
-		mm.mesh = load("res://models/car_%s.res" % kind)
+		mm.mesh = load(Traffic.vehicle("car_" + kind))
 		mm.instance_count = 1
 		mm.set_instance_transform(0, Transform3D.IDENTITY)
 		mm.set_instance_color(0, Color.WHITE)

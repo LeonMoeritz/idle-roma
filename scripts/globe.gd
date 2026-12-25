@@ -6,6 +6,8 @@ signal arriving        # the plane goes down: time for the clouds
 const AT := Vector3(0, -3000, 0)
 const SKY := Color("#24406e")
 const LOW := 16.0       # so near to the middle of the Earth the camera dives after the plane
+const PARTS := ["land", "sea", "clouds", "lights"]      # as `part` in shaders/globe.gdshader
+const DRIFT := 0.006   # how quickly the clouds go round
 const FRONT := 0.3      # cities nearer to the edge than this are not shown
 
 var R := 10.0
@@ -13,7 +15,8 @@ var ball := Node3D.new()
 var eye := Camera3D.new()
 var plane: MeshInstance3D
 var pins := {}          # city -> its place on the ball
-var puffs: Array[MeshInstance3D] = []
+var parts: Array[ShaderMaterial] = []
+var space := ShaderMaterial.new()
 var on := false
 var sel := ""
 var yaw := 0.0
@@ -50,43 +53,30 @@ func setup(mat: Material) -> void:
 	eye.far = 200
 	eye.cull_mask &= ~(Sunlight.STILL | Sunlight.MOVES)
 	add_child(eye)
-	_mesh("globe", ball, mat)
-	_mesh("globe_hills", ball, mat)
-	for c in Game.cities: pins[c] = ll(_pin(c)[0], _pin(c)[1], R * 1.004)
-	for i in g.puffs.size(): puffs.append(_mesh("globe_puff%d" % (i % 3), ball, mat))
+	for i in PARTS.size():
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/globe.gdshader")
+		m.set_shader_parameter("part", i)
+		if i < 2: m.set_shader_parameter("shadow", preload("res://models/globe_shadow.png"))
+		parts.append(m)
+		_mesh("globe_" + PARTS[i], ball, m)
+	for c in Game.cities: pins[c] = ll(_pin(c)[0], _pin(c)[1], R * 1.01)
 	plane = _mesh("globe_plane", ball, mat)
 	plane.visible = false
-	# thin air: a soft light around the edge of the world
-	var glow := GradientTexture2D.new()
-	glow.fill = GradientTexture2D.FILL_RADIAL
-	glow.fill_from = Vector2(0.5, 0.5)
-	glow.fill_to = Vector2(1, 0.5)
-	glow.gradient = Gradient.new()
-	glow.gradient.offsets = PackedFloat32Array([0.0, 0.7, 1.0])
-	glow.gradient.colors = PackedColorArray([Color("#8fd0ff"), Color("#7fc0f5b0"), Color("#5f9fe000")])
-	glow.width = 256
-	glow.height = 256
-	var air := MeshInstance3D.new()
-	air.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# the stars, and thin air around the edge of the world
+	space.shader = preload("res://shaders/space.gdshader")
+	var back := MeshInstance3D.new()
 	var pane := QuadMesh.new()
-	pane.size = Vector2.ONE * R * 2.75
-	air.mesh = pane
-	var am := StandardMaterial3D.new()
-	am.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	am.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	am.albedo_texture = glow
-	air.material_override = am
-	air.position.z = -1
-	add_child(air)
+	pane.size = Vector2.ONE * R * 16
+	back.mesh = pane
+	back.material_override = space
+	back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(back)
 
 static func ll(lat: float, lon: float, r: float) -> Vector3:
 	var a := deg_to_rad(lat)
 	var b := deg_to_rad(lon)
 	return Vector3(cos(a) * sin(b), sin(a), cos(a) * cos(b)) * r
-
-func _stand(m: Node3D, lat: float, lon: float, r: float) -> void:
-	var p := ll(lat, lon, r)
-	m.transform = Transform3D(Basis(Quaternion(Vector3.UP, p.normalized())), p)
 
 func _pin(c: String) -> Array: return Game.meta(c).get("pin", [Game.meta(c).lat, Game.meta(c).lon])
 
@@ -189,10 +179,20 @@ func update(dt: float) -> void:
 	eye.v_offset = -lift / s.y * 2 * dist * tan(deg_to_rad(eye.fov) / 2)
 	shift += (side - shift) * k
 	eye.h_offset = shift / s.y * 2 * dist * tn
-	var g: Dictionary = Game.world.globe
-	for i in puffs.size():
-		var u: Dictionary = g.puffs[i]
-		_stand(puffs[i], u.lat, u.lon + clock * u.v, R * 1.09)
+	# the sun stands where it is noon now: the clock of the world runs in the time of Rome, and in summer it is high over the north
+	var noon: float = 12.5 - (Game.w.day / Game.data.day.hour - 12) * 15
+	var sun := ll(23.4 * sin(Game.year * PI / 2), noon, 1)
+	var from := ball.basis.inverse() * Vector3(0, 0, dist)
+	for m in parts:
+		m.set_shader_parameter("sun", sun)
+		m.set_shader_parameter("eye", from)
+		m.set_shader_parameter("clock", clock)
+		m.set_shader_parameter("drift", clock * DRIFT)
+	space.set_shader_parameter("sun", ball.basis * sun)
+	space.set_shader_parameter("edge", R * dist / sqrt(maxf(1, dist * dist - R * R)))
+	space.set_shader_parameter("clock", clock)
+	space.set_shader_parameter("turn", Vector2(-yaw, pitch) * 6)
+
 ## Where a city lies on screen, and how far it faces us (1 = straight on, below 0 = behind).
 func spot(c: String) -> Array:
 	var q: Vector3 = ball.basis * pins[c]

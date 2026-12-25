@@ -70,8 +70,7 @@ function brazier(k, x, z, out, y = 0.1, metal = C.goldDark) {
   out.flames.push([x, y + 1.25, z]);
 }
 function gardenBed(k, x, z, w, d, n, colors, y = 0.1) {
-  k.box(x, y, z, w, 0.22, d, C.travDark); k.box(x, y + 0.02, z, w - 0.2, 0.28, d - 0.2, C.grassDark);
-  k.wave(0.02, () => { for (let i = 0; i < n; i++) k.ball(x + (k.rand() - 0.5) * (w - 0.5), y + 0.36, z + (k.rand() - 0.5) * (d - 0.4), 0.2, colors[i % colors.length], { detail: 0 }); });
+  KERB(k, x, z, w, d, y + 0.24, C.travDark, 0.12); k.box(x, y - 0.04, z, w - 0.2, 0.22, d - 0.2, '#6b4a34'); FLOWERS(k, x, y + 0.18, z, w - 0.35, d - 0.35, colors, 0.17);
 }
 /* Plot outlines: rounded at the front (rf) and back (rb), so no two pieces of ground share a square edge. */
 const PLOTS = {
@@ -107,7 +106,7 @@ const RO = {
   brick: '#b9694a', brickLight: '#c98262', brickDark: '#8f4c37', tile: '#b0603f', tileDark: '#8c4a33', tufa: '#a98462', tufaDark: '#806248', peperino: '#97928a', peperinoDark: '#726d68', basalt: '#7d7a7c',
   granite: '#a9a5a2', pink: '#c78f7e', porphyry: '#7d3b45', giallo: '#dcb163', red: '#a43c2e', blue: '#3f749c', turquoise: '#4f9e9b',
   bronze: '#a9864a', bronzeDark: '#6f5733', gilt: '#cf9b40', patina: '#6b9c88', lead: '#7d8c98', leadDark: '#637280',
-  linen: ['#ecdfc2', '#e0cfa9', '#f3e9d3'], timber: '#94683f', timberDark: '#674529', timberLight: '#b38556', sand: '#dcb67a', earth: '#c48a58', shadow: '#4f382c', moss: '#7d9a55', box: '#58804a'
+  linen: ['#ecdfc2', '#e0cfa9', '#f3e9d3'], timber: '#94683f', timberDark: '#674529', timberLight: '#b38556', sand: '#dcb67a', earth: '#c48a58', shadow: '#4f382c', moss: '#7d9a55', box: '#3b804a'
 };
 /* Every sight of Rome stands on paving of its own. `sectile`: a band of cut stone in two colours; `fence`: see BORDERS. */
 Object.assign(TONES, {

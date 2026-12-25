@@ -45,6 +45,9 @@ function usePlan(p) {
   Streets = makeStreets();
 }
 
+/* Roads on pillars: `air: 3.8` on a street lifts it that high between its two ends. First it runs level with the ground, then the ramp. */
+const DECK = { flat: 9.5, ramp: 19, half: 3.1, foot: 13.5 };      /* foot: so far the street on the ground goes on, underneath */
+const deckAt = (e, d) => { const t = Math.max(0, Math.min(1, (Math.min(d, e.len - d) - DECK.flat) / DECK.ramp)); return e.air * t * t * (3 - 2 * t); };
 /* Turns the plan into edges between nodes. Every sample is [x, z, rx, rz], where r points to
    the right-hand side of the travel direction a > b. Rings are one-way, centre on the driver's left. */
 function makeStreets() {
@@ -56,7 +59,7 @@ function makeStreets() {
     edges.push(e); deg[a] = (deg[a] || 0) + 1; deg[b] = (deg[b] || 0) + 1; find[a + '>' + b] = { e, pts: e.pts }; find[b + '>' + a] = { e, back: true, pts: e.pts.slice().reverse().map((p) => [p[0], p[1], -p[2], -p[3]]) };
   };
   for (const s of STREETS) {
-    const o = { street: s.name, pave: s.pave, ring: s.ring || null, rank: s.rank || 2, bridge: !!s.bridge, oneway: !!s.ring, outer: !!s.outer };
+    const o = { street: s.name, pave: s.pave, ring: s.ring || null, rank: s.rank || 2, bridge: !!s.bridge, oneway: !!s.ring, outer: !!s.outer, air: s.air || 0 };
     if (s.ring) {
       s.pts.forEach((a, i) => {
         const b = s.pts[(i + 1) % s.pts.length], ang = (n) => Math.atan2(NODES[n][1] - s.c.z, NODES[n][0] - s.c.x), t0 = ang(a); let t1 = ang(b); while (t1 >= t0) t1 -= Math.PI * 2;
@@ -79,13 +82,16 @@ function makeStreets() {
   const link = (a, b) => find[a + '>' + b];
   /* Crossings at junctions: e.cross = how far from either end of a street, or 0. Where streets meet at a sharp
      angle they move back until both ends lie on a pavement instead of in the other street. */
+  /* On the ground there are only the two ends of a road on pillars, up to where its ramp begins; `roads` has all of it, for the cars. */
+  const roads = edges.slice(), decks = roads.filter((e) => e.air); for (const e of decks) { edges.splice(edges.indexOf(e), 1); for (const end of [0, 1]) { const n = end ? e.b : e.a, tip = n + '^' + (end ? e.a : e.b), pts = cut(e.pts, end ? e.len - DECK.foot : 0, end ? 0 : e.len - DECK.foot).map((p) => [...p]); if (end) pts.reverse(); if (end) for (const p of pts) { p[2] *= -1; p[3] *= -1; } NODES[tip] = pts.at(-1).slice(0, 2); deg[tip] = 1; edges.push({ ...e, a: n, b: tip, len: DECK.foot, air: 0, stub: true, pts }); } }
   const town = edges.filter((e) => !e.outer);
   for (const e of town) e.cross = [e.a, e.b].map((n, end) => {
     if (e.ring || deg[n] < 3 || e.len < 9) return 0;
     for (let at = 2.95; at < Math.min(11, e.len / 2 - 0.8); at += 0.15) { const p = cut(e.pts, end ? e.len - at : at, 0.01)[0]; if ([-1, 1].every((s) => { const x = p[0] + p[2] * 2.6 * s, z = p[1] + p[3] * 2.6 * s; return town.every((q) => q === e || q.pts.every((o) => Math.hypot(o[0] - x, o[1] - z) > 2.45)) && Math.hypot(NODES[n][0] - x, NODES[n][1] - z) > 3.1; })) return at; }
     return 2.95;
   });
+  for (const e of decks) e.cross = [e.a, e.b].map((n, i) => town.find((q) => q.a === n && q.b === n + '^' + (i ? e.a : e.b)).cross[0]);
   /* Nearest point on any street: distance and the direction towards it. */
   const nearest = (x, z) => { let best = 1e9, hit = null; for (const e of edges) for (const p of e.pts) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < best) { best = d; hit = p; } } return { d: best, x: hit[0], z: hit[1] }; };
-  return { edges, deg, link, cut, nearest };
+  return { edges, roads, decks, deg, link, cut, nearest };
 }

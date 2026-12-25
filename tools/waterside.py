@@ -3,6 +3,8 @@
 A bridge is planned flat like everything else; tools/heights.py lifts it in the middle, so there is air between the arches and the water."""
 import math
 import numpy as np
+from shapely.geometry import LineString, Polygon
+from shapely.ops import unary_union
 
 PARAPET, THICK, DEEP = 0.5, 0.36, 3.4      # how high the wall along the quay is, how thick, and how far down it goes
 DECK = 3.4                                 # half the width of a bridge
@@ -11,9 +13,11 @@ rgb = lambda h: tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
 dim = lambda c, f: tuple(v * f for v in c)
 
 class Waterside:
-    def __init__(self, g, T, S, inside):
-        """g = the ground (tools/town_ground.py), T = town.json, S = colours: stone, cap, moss. inside(x, z) = is it in town?"""
-        self.g, self.r, self.S, self.inside = g, T['river'], {k: rgb(v) for k, v in S.items()}, inside; self.level = T['river']['y']; self.over = []; self.deck, self.piece = DECK, 4      # quarters of a metre that make one piece of wall
+    def __init__(self, g, T, S, inside, fit=False):
+        """g = the ground (tools/town_ground.py), T = town.json, S = colours: stone, cap, moss. inside(x, z) = is it in town?
+        fit = the parapets of the bridges end at the wall of the quay, not all at the same length: their last pillars stood in the pavement of the corners. What a city
+        puts on those pillars itself has to follow (`bridge()` in tools/web/js/rome.js)"""
+        self.fit = fit; self.g, self.r, self.S, self.inside = g, T['river'], {k: rgb(v) for k, v in S.items()}, inside; self.level = T['river']['y']; self.over = []; self.deck, self.piece = DECK, 4      # quarters of a metre that make one piece of wall
         for e in T['edges']:
             if not e['bridge']: continue
             a, b = np.array(e['pts'][0][:2]), np.array(e['pts'][-1][:2]); u = (b - a) / np.linalg.norm(b - a); self.over.append((tuple((a + b) / 2), tuple(u)))
@@ -39,6 +43,27 @@ class Waterside:
             d = (x - c[0], z - c[1])
             if abs(d[0] * u[0] + d[1] * u[1]) < self.r['half'] + 3: out = min(out, abs(-d[0] * u[1] + d[1] * u[0]))
         return out
+    def end(self, c, u, k, d):
+        """How far from the middle of a bridge the last pillar of its parapet stands; k = which end, d = which side"""
+        if not self.fit: return self.r['half'] + 0.55
+        o = d * (DECK - 0.13); bank = k * (1 if u[0] > 0 else -1); s = self.r['half']
+        for _ in range(30): x, z = c[0] + u[0] * k * s - u[1] * o, c[1] + u[1] * k * s + u[0] * o; s -= 0.7 * bank * (x - self.mid(z) - bank * self.r['half']) / abs(u[0])
+        return s + 0.1      # so its far side is that of the wall
+    def pillars(self):
+        """The last pillars of the parapets, seen from above"""
+        out = []
+        for c, u in self.over:
+            for k in (-1, 1):
+                for d in (-1, 1): s, o = k * self.end(c, u, k, d), d * (DECK - 0.13); out.append(Polygon([(c[0] + u[0] * a - u[1] * b, c[1] + u[1] * a + u[0] * b) for a, b in ((s - 0.34, o - 0.37), (s + 0.34, o - 0.37), (s + 0.34, o + 0.37), (s - 0.34, o + 0.37))]))
+        return unary_union(out)
+    def solid(self):
+        """What nobody walks through at the bridges: parapets and their pillars, seen from above. The walls of the quays: `river` of tools/town_ground.py and THICK"""
+        out = [self.pillars()]
+        for c, u in self.over:
+            at = lambda s, o: (c[0] + u[0] * s - u[1] * o, c[1] + u[1] * s + u[0] * o)
+            for d in (-1, 1):
+                o = d * (DECK - 0.13); a, b = -self.end(c, u, -1, d), self.end(c, u, 1, d); out.append(LineString([at(a, o), at(b, o)]).buffer(0.15, cap_style='flat'))
+        return unary_union(out)
     def quays(self, z0, z1):
         r, S = self.r, self.S; run = lambda o, zs: [(self.mid(z) + o, z) for z in zs]
         for k in (-1, 1):
@@ -68,16 +93,16 @@ class Waterside:
     def bridge(self, c, u, spans=3):
         """Arches, piers, a parapet with balusters; c = its middle, u = the way across the river"""
         half, S, g = self.r['half'], self.S, self; L = half + 0.55; v = (-u[1], u[0]); at = lambda s, o, y: (c[0] + u[0] * s + v[0] * o, y, c[1] + u[1] * s + v[1] * o)
-        pier = 0.85; wide = np.array([1.0, 1.25, 1.0] if spans == 3 else [1.0] * spans); wide = wide / wide.sum() * (2 * half - pier * (spans - 1)); foot = self.level + 0.12; edges = []; x = -half
+        pier = 0.85; wide = np.array([1.0, 1.25, 1.0] if spans == 3 else [1.0] * spans); wide = wide / wide.sum() * (2 * half - pier * (spans - 1)); foot = self.level + 0.12; edges = []; x = -half; E = {(k, d): self.end(c, u, k, d) for k in (-1, 1) for d in (-1, 1)}
         for w in wide: edges.append((x, x + w)); x += w + pier
         crown = lambda i: -0.42 + 0.06 * (i == spans // 2)
         def under(s):
             for i, (a, b) in enumerate(edges):
                 if a < s < b: q = (2 * s - a - b) / (b - a); return foot + (crown(i) - foot) * math.sqrt(max(0.0, 1 - q * q) ) ** 0.9
             return self.level - 0.6
-        cuts = sorted({round(float(s), 3) for a, b in edges for s in (a + (b - a) * (0.5 - 0.5 * np.cos(np.linspace(0, math.pi, 13))))} | {-L, L} | {round(float(s), 3) for s in np.arange(-L, L, 0.8)})
+        cuts_ = sorted({round(float(s), 3) for a, b in edges for s in (a + (b - a) * (0.5 - 0.5 * np.cos(np.linspace(0, math.pi, 13))))} | {-L, L} | {round(float(s), 3) for s in np.arange(-L, L, 0.8)})
         for d in (-1, 1):
-            out = (v[0] * d, 0, v[1] * d); o = d * DECK
+            out = (v[0] * d, 0, v[1] * d); o = d * DECK; A, B = -E[-1, d], E[1, d]; cuts = [A, *(s for s in cuts_ if A + 0.01 < s < B - 0.01), B]
             for a, b in zip(cuts, cuts[1:]):
                 m = (a + b) / 2; hollow = any(p < m < q for p, q in edges); ya, yb = (under(a + 1e-4), under(b - 1e-4)) if hollow else (self.level - 0.6,) * 2
                 self.face([at(a, o, ya), at(b, o, yb), at(b, o, 0.1), at(a, o, 0.1)], out, S['stone'], COURSES, [(a, ya + 1), (b, yb + 1), (b, 1.1), (a, 1.1)])
@@ -91,11 +116,11 @@ class Waterside:
                 for e in (a, b): self.face([at(e, o, self.level - 0.6), at(m, o + d * 0.62, self.level - 0.6), at(m, o + d * 0.62, top), at(e, o, top)], (u[0] * (e - m) + out[0], 0, u[1] * (e - m) + out[2]), S['stone'])
                 self.face([at(a, o, top), at(m, o + d * 0.62, top), at(m, o, top + 0.4)], (-u[0] + out[0], 2, -u[1] + out[2]), S['cap']); self.face([at(b, o, top), at(m, o + d * 0.62, top), at(m, o, top + 0.4)], (u[0] + out[0], 2, u[1] + out[2]), S['cap'])
             # the parapet
-            o = d * (DECK - 0.13); n = round(2 * L / 0.42); flat = lambda s: at(s, o, 0)[::2]
+            o = d * (DECK - 0.13); n = round((B - A) / 0.42); flat = lambda s: at(s, o, 0)[::2]
             for i in range(n):
-                a, b = -L + 2 * L * i / n, -L + 2 * L * (i + 1) / n; self.bar(flat(a), flat(b), 0.26, 0.08, 0.2, S['stone']); self.bar(flat(a), flat(b), 0.3, 0.58, 0.7, S['cap'])
+                a, b = A + (B - A) * i / n, A + (B - A) * (i + 1) / n; self.bar(flat(a), flat(b), 0.26, 0.08, 0.2, S['stone']); self.bar(flat(a), flat(b), 0.3, 0.58, 0.7, S['cap'])
                 m = (a + b) / 2; self.bar(flat(m - 0.075), flat(m + 0.075), 0.15, 0.2, 0.58, S['cap'], True)
-            for s in (-L, L): self.bar(flat(s - 0.28), flat(s + 0.28), 0.62, 0.0, 0.92, S['stone'], True); self.bar(flat(s - 0.34), flat(s + 0.34), 0.74, 0.92, 1.04, S['cap'], True)
+            for s in (A, B): self.bar(flat(s - 0.28), flat(s + 0.28), 0.62, 0.0, 0.92, S['stone'], True); self.bar(flat(s - 0.34), flat(s + 0.34), 0.74, 0.92, 1.04, S['cap'], True)
     def build(self, z0, z1):
         self.quays(z0, z1)
         for c, u in self.over: self.bridge(c, u)

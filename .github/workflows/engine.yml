@@ -1,0 +1,60 @@
+name: Build the engine for the web
+
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['tools/engine/options.txt', 'tools/engine/without.build', '.github/workflows/engine.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write      # puts the engine beside its recipe, on the branch it was changed on
+
+env:
+  GODOT_VERSION: 4.8-stable
+  EMSCRIPTEN: 6.0.12
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/engine
+            .github/workflows
+
+      - name: Is there one from this recipe already?      # then this branch has only merged main
+        id: recipe
+        run: |
+          now=$(cat tools/engine/options.txt tools/engine/without.build .github/workflows/engine.yml | sha256sum | cut -c1-16)
+          echo "now=$now" >> "$GITHUB_OUTPUT"
+          [ "$(cat tools/engine/built_from.txt 2>/dev/null)" = "$now" ] || echo "build=yes" >> "$GITHUB_OUTPUT"
+
+      - uses: mymindstorm/setup-emsdk@v14
+        if: steps.recipe.outputs.build
+        with:
+          version: ${{ env.EMSCRIPTEN }}
+
+      - name: Build
+        if: steps.recipe.outputs.build
+        run: |
+          set -euo pipefail
+          pip install scons
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/godot-${GODOT_VERSION}.tar.xz" | tar xJ
+          cd "godot-${GODOT_VERSION}"
+          scons -j"$(nproc)" platform=web target=template_release threads=no build_profile=../tools/engine/without.build $(cat ../tools/engine/options.txt)
+          ls -la bin
+          cp bin/godot.web.template_release.wasm32.nothreads.zip ../tools/engine/web_nothreads_release.zip
+
+      - name: Put it beside its recipe
+        if: steps.recipe.outputs.build
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo '${{ steps.recipe.outputs.now }}' > tools/engine/built_from.txt
+          git add tools/engine/web_nothreads_release.zip tools/engine/built_from.txt
+          git commit -m "The engine for the web, built from tools/engine"
+          for i in 1 2 3; do git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep 10; done
+          exit 1
