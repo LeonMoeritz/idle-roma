@@ -39,6 +39,7 @@ var hollows := Hollows.new()
 var light_show := LightShow.new()
 var beams := Beams.new()
 var metro := Metro.new()
+var firmament := Firmament.new()
 var blend := Blend.new()
 var plate := Plate.new()
 var people := People.new()
@@ -122,7 +123,7 @@ func _ready() -> void:
 	pictures.main = self
 	pictures.simulation.main = self
 	await _build_town()
-	for n in [night, light_show, metro, people, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, beams, plate, blend]: add_child(n)
+	for n in [firmament, night, light_show, metro, people, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, beams, plate, blend]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	wildlife.setup()
@@ -802,6 +803,7 @@ func _process(real: float) -> void:
 	decor.update(clock, dt)
 	mood.update(clock, Vector3(camera.now.x, 0, camera.now.z), camera.now.dist, camera.eye.position, night.night, not globe.on)
 	weather.update(Vector3(camera.now.x, 0, camera.now.z), camera.now.dist, not globe.on)
+	firmament.update(camera.eye, night, clock, globe.on)
 	_gleam(dt)
 	if frame.visible: frame.position.y = Relief.rise(frame.position.x, frame.position.z) + 0.16 + sin(clock * 3) * 0.05
 	camera.place(dt)

@@ -6,6 +6,7 @@ function buildWorld(scene) {
   const inRiver = (x, z, pad = 0.9) => Math.abs(x - riverX(z)) < RIVER_HALF + pad || inStream(x, z, pad);
 
   /* ---- what is already taken: a fine raster, so curved and turned things can be packed closely ---- */
+  window.folk = [];
   const area = MAP.a * MAP.b / 5148, G = { s: 0.5, x: Math.floor(MAP.x - MAP.a - 8), z: Math.floor(-MAP.b - 8), w: Math.ceil(MAP.a * 4 + 34), h: Math.ceil(MAP.b * 4 + 32) }, used = new Uint8Array(G.w * G.h);
   const cell = (x, z) => { const i = Math.round((x - G.x) / G.s), j = Math.round((z - G.z) / G.s); return i < 0 || j < 0 || i >= G.w || j >= G.h ? -1 : j * G.w + i; }, mark = (x, z) => { const c = cell(x, z); if (c >= 0) used[c] = 1; };
   const markDisc = (x, z, r) => { for (let a = -r; a <= r; a += G.s) for (let b = -r; b <= r; b += G.s) if (a * a + b * b <= r * r) mark(x + a, z + b); };
@@ -118,7 +119,8 @@ function buildWorld(scene) {
   /* where a street for people crosses a wide one, or an alley for cars, there is a crossing as well */
   for (const n in NODES) if (Streets.deg[n] === 2 && Streets.meet[n] > 2) { const e = town.find((q) => q.b === n && (q.main || q.alley)); if (e) { const p = e.pts.at(-1).slice(); p.wide = e.wide; zebra(p); } }
   for (const l of LANDMARKS) { const e = town.find((q) => q.b === l.road); if (e && Streets.deg[l.road] < 3) zebra(e.pts.at(-1)); }
-  if (plan.park) markDisc(...plan.park, T.parkR || 9.5);   // no car park in the pond
+  const parkRoom = () => { if (T.parkCells) for (const [x, z] of T.parkCells(...plan.park)) markDisc(x, z, 1.3); else markDisc(...plan.park, T.parkR || 9.5); };
+  if (plan.park) parkRoom();   // no car park in the pond
   const parking = placeParking(free, markBox, veils, zebras), ground = g.mesh({ cast: false }); if (parking) ground.geometry = cutHoles(ground.geometry, parking.grid.cut); if (STREAM) ground.geometry = cutHoles(ground.geometry, streamPlan().cells, 0.09); scene.add(ground);
 
   /* ---- river: long strips along the current, with loose ripples instead of tiles ---- */
@@ -152,7 +154,7 @@ function buildWorld(scene) {
   });
   if (plan.built) for (let i = 0; i < 11; i++) R();      // houses stand there instead (dress() of the theme); the rest of the town keeps its place
   /* a park with a pond and a pavilion; a city can have one of its own (`park` of the theme, js/park.js). It throws the dice as often as the common one, so everything after it keeps its place. */
-  else if (plan.park && T.park) { const dice = k.rand; markDisc(...plan.park, T.parkR || 9.5); for (let i = 0; i < 11; i++) R(); k.rand = rng(66); const g = k.glows.length; T.park(k, ...plan.park); k.parkGlows = k.glows.slice(g); k.rand = dice; }
+  else if (plan.park && T.park) { const dice = k.rand; parkRoom(); for (let i = 0; i < 11; i++) R(); k.rand = rng(66); const g = k.glows.length; T.park(k, ...plan.park); k.parkGlows = k.glows.slice(g); k.rand = dice; }
   else if (plan.park) {
     const [px, pz] = plan.park; markDisc(px, pz, 9.5); pool(k, px, pz, 6, 4, 0, PI2, 0.22, 18, 5); rim(k, arcPts(px, pz, 6.2, 4.2, 0, PI2, 18), 0, 0.34, 0.6, T.wall);
     k.at(px, 0, pz, 0, () => { k.cyl(0, 0, 0, 1.6, 1.8, 0.45, 8, C.grassDark); T.pavilion(k); });
@@ -255,6 +257,7 @@ function buildWorld(scene) {
   /* The queues are laid out by tools/queues.py once the walking map is known; here is only a grain below the ground in their place. */
   const carpets = {};
   for (const l of LANDMARKS) { const q = new Kit(3); q.box(l.x, -2, l.z, 0.01, 0.01, 0.01, C.white); const m = q.mesh(); scene.add(m); carpets[l.id] = m; solid.push(m); }
+  if ((window.folk || []).length) { const b = new Kit(9); for (const [x, , z] of window.folk) b.box(x, 0, z, 0.36, 1.2, 0.36, '#fff'); solid.push(b.mesh()); }
   /* walkers keep out of the stations, which can be rebuilt at any time: a plain block stands in for them */
   if (parking) { const b = new Kit(8); b.at(parking.x, 0, parking.z, parking.ry, () => b.box(0, 0.1, 0, PARK.w - 0.1, 2.4, PARK.d - 0.1, C.white)); solid.push(b.mesh()); const m = new Kit(92); m.at(parking.x, 0, parking.z, parking.ry, () => parking.build(m, 3)); const o = m.mesh(); o.userData.transit = 'parking'; transit.push(o); scene.add(o); }
   for (const t of TRANSIT[CITY.id] || []) if (t.walls) { const b = new Kit(8); b.at(t.x, 0, t.z, t.ry, () => t.walls(b)); solid.push(b.mesh()); }

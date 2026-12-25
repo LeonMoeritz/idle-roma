@@ -66,7 +66,7 @@ func setup(s: Sunlight) -> void:
 	var flat := ShaderMaterial.new()
 	flat.shader = preload("res://shaders/plate.gdshader")
 	for n in get_parent().find_children("*", "GeometryInstance3D", true, false):      # Plate has doubles of all that stands still, but trees sway
-		if not (n.material_override is ShaderMaterial and n.material_override.shader == preload("res://shaders/tree.gdshader")): continue
+		if not (n.material_override is ShaderMaterial and n.material_override.shader in CameraRig.TREES): continue
 		var t: GeometryInstance3D = MultiMeshInstance3D.new() if n is MultiMeshInstance3D else MeshInstance3D.new()
 		if n is MultiMeshInstance3D: t.multimesh = n.multimesh
 		else: t.mesh = n.mesh

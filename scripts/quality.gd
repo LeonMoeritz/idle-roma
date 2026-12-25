@@ -37,11 +37,11 @@ const AGAIN := 300.0     # ... for so many seconds
 const DAY := 86400.0
 const CRAWL := 12.0      # ... and so few that there is no point in waiting
 static var step := 0     # outlives the change of city
-const CITY := [preload("res://shaders/lowpoly.gdshader"), preload("res://shaders/near.gdshader"), preload("res://shaders/veil.gdshader"), preload("res://shaders/tinted.gdshader"), preload("res://shaders/car.gdshader"), preload("res://shaders/tree.gdshader"), preload("res://shaders/water.gdshader"), preload("res://shaders/cascade.gdshader")]
+const CITY := [preload("res://shaders/lowpoly.gdshader"), preload("res://shaders/near.gdshader"), preload("res://shaders/veil.gdshader"), preload("res://shaders/tinted.gdshader"), preload("res://shaders/car.gdshader"), preload("res://shaders/tree.gdshader"), preload("res://shaders/tree_near.gdshader"), preload("res://shaders/tree_veil.gdshader"), preload("res://shaders/water.gdshader"), preload("res://shaders/cascade.gdshader")]
 const PLATE := [preload("res://shaders/plate.gdshader"), preload("res://shaders/plate_tinted.gdshader"), preload("res://shaders/backdrop.gdshader")]
 const LATER := [preload("res://shaders/fx.gdshader"), preload("res://shaders/person.gdshader"), preload("res://shaders/ticket.gdshader"), preload("res://shaders/halo.gdshader"), preload("res://shaders/beam.gdshader"),
 	preload("res://shaders/mist.gdshader"), preload("res://shaders/spray.gdshader"), preload("res://shaders/snow.gdshader"), preload("res://shaders/depth.gdshader"), preload("res://shaders/depth_car.gdshader"), preload("res://shaders/depth_person.gdshader"), preload("res://shaders/pet.gdshader"), preload("res://shaders/depth_pet.gdshader"), preload("res://shaders/rain.gdshader"), preload("res://shaders/searchlight.gdshader"), preload("res://shaders/sparkle.gdshader"),
-	preload("res://shaders/firework.gdshader")]
+	preload("res://shaders/firework.gdshader"), preload("res://shaders/firmament.gdshader"), preload("res://shaders/firmament_cloud.gdshader")]
 const BOTH := [preload("res://shaders/lowpoly.gdshader"), preload("res://shaders/near.gdshader"), preload("res://shaders/veil.gdshader"), preload("res://shaders/depth.gdshader")]      # used for single things and for many of a kind ...
 const ALONE := [preload("res://shaders/water.gdshader"), preload("res://shaders/searchlight.gdshader")]       # ... only for single ones; all others only for many
 const SPECKS := 1 << 19  # the layer in which they are drawn once, see warm_up()

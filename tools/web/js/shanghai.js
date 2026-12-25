@@ -9,7 +9,7 @@ function shanghaiPlan() {
   const river = { x: -4, amp: 34, freq: 0.028, phase: 56.1, half: 11, level: -1.5 }, { bridges, end } = riverPoints(river, [-58, 57]), P = { x: -43, z: 0, r: 7.5 }, G = (d) => { const p = ringPoint(d, 116.5, 92); return [p[0] + 4.5, p[1]]; };
   const X = (z) => river.x + river.amp * Math.sin(river.freq * (z + river.phase)), L = (z) => river.amp * river.freq * Math.cos(river.freq * (z + river.phase)), quay = (z, side) => [X(z) + side * (river.half + 4.15 * Math.hypot(1, L(z))), z], E = (z) => quay(z, 1), W = (z) => quay(z, -1);
   return {
-    map: { x: 4.5, z: 0, a: 116.5, b: 92, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[-14, 8, 0.1], [12, 11, 0.08], [34, 9, 0.12]], park: [-53.5, 69.5], hills: SHANGHAI_HILLS, balloons: [[81, 34, 34], [-62, 38, 22], [79, 34, -52]],
+    map: { x: 4.5, z: 0, a: 116.5, b: 92, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[-14, 8, 0.1], [12, 11, 0.08], [34, 9, 0.12]], park: [-52, 67], hills: SHANGHAI_HILLS, balloons: [[81, 34, 34], [-62, 38, 22], [79, 34, -52]],
     nodes: {
       gateNW: G(-150), gateN: [W(-91)[0], -91], gateQn: [E(-91)[0], -91], gateNE: G(-38), gateE: G(3), gateSE: G(50), gateQs: [E(91)[0], 91], gateS: [W(91)[0], 91], gateW: G(176),
       gE: ringAt(P, 0), gC: ringAt(P, -135), gS: ringAt(P, 90),
@@ -250,10 +250,10 @@ function laneSigns(k, z, w, H, R, q) {
   if (tall) { const h = Math.min((q.main ? 3.2 : 2) + R() * (q.main ? 3 : 1.6), H - 3.6); laneBoard(k, e * (w / 2 - 0.35), 3.1 + h / 2, z, q.main ? 1.75 : 1.3, h, pick(), H); }
   for (let y = 2.95 + q.side * step / 2; y < top - 0.35; y += step) { if (R() < 0.14) continue; const h = Math.min(0.85 + R() * 0.32, (top - y) * 1.6), reach = q.low ? Math.min(2.35, q.foot - 1.6) : Math.min(room, 1.9 + R() * 3.2), x = tall ? -e * (0.1 + R() * Math.max(0, w / 2 - 0.7)) : (R() - 0.5) * (w - 0.8); laneBoard(k, x, y + h / 2, z, reach, h, pick(), H); if (!n++) k.mark(x, y, z + 1.2, pick(), 0.8); }
 }
-/* People who buy something: they stand still, inside the place of their stall. */
-const hkShopper = (k, x, z, ry, i) => k.at(x, 0.1, z, ry, () => { const top = ['#e0527a', '#f4f1ea', '#2f8fae', '#ffb01f', '#3a4152', '#5fae88', '#c8402e'][i % 7]; for (const e of [-1, 1]) k.box(e * 0.075, 0, 0, 0.12, 0.44, 0.16, ['#3a4a66', '#2b3140', '#8a7a66'][i % 3]); k.box(0, 0.42, 0, 0.34, 0.44, 0.22, top); for (const e of [-1, 1]) k.beam([e * 0.2, 0.8, 0], [e * 0.17, 0.62, 0.24], 0.09, top); k.ball(0, 1.03, 0, 0.14, '#e8b48c', { detail: 0 }); k.ball(0, 1.09, -0.03, 0.15, ['#2a2320', '#4a3426', '#1f1c1c'][i % 3], { detail: 0, sy: 0.8 }); });
-/* somebody on a stool, at the table in front of them */
-const hkDiner = (k, i) => { const top = ['#2f8fae', '#e0527a', '#ffb01f', '#f4f1ea', '#5fae88'][i % 5]; for (const e of [-1, 1]) { k.box(e * 0.08, 0.06, 0.14, 0.12, 0.12, 0.34, '#3a4a66'); k.box(e * 0.08, -0.24, 0.28, 0.1, 0.32, 0.1, '#3a4a66'); k.beam([e * 0.2, 0.46, 0], [e * 0.13, 0.34, 0.32], 0.09, top); } k.box(0, 0.06, 0, 0.34, 0.46, 0.22, top); k.ball(0, 0.68, 0, 0.14, '#e8b48c', { detail: 0 }); k.ball(0, 0.74, -0.03, 0.15, ['#2a2320', '#4a3426'][i % 2], { detail: 0, sy: 0.8 }); };
+/* People at the stalls and under the shelters: only their places are kept here, the game draws them and lets them move (Folk in scripts/people.gd).
+   pose 16 = picks things from what lies in front of them, 1 = waits, 2 = sits */
+const hkStay = (k, x, y, z, ry, pose) => k.at(x, y, z, ry, () => { const e = k.m.elements; (window.folk = window.folk || []).push([e[12], e[13], e[14], Math.atan2(e[8], e[10]), pose]); });
+const hkShopper = (k, x, z, ry, pose = 16) => hkStay(k, x, 0.1, z, ry, pose);
 /* One stall, front to +z, 1.9 x 1 m with its roof; what = what lies on it */
 function laneStall(k, what, c, r) {
   const G = ['#ff9a4a', '#7db84c', '#e8476a', '#ffd36a', '#19a3c0', '#f4f1ea'], o = Math.floor(r() * 6); k.box(0, 0.08, 0, 1.7, 0.6, 0.8, ['#6b4a34', '#3a4152', '#8a8f98'][what % 3]); k.box(0, 0.68, 0, 1.8, 0.05, 0.9, '#c79a63'); for (const e of [-0.84, 0.84]) k.box(e, 0.08, -0.4, 0.05, 1.95, 0.05, HK.steelD);
@@ -273,16 +273,16 @@ function hkLane(k, e, o) {
     const p = at(d); if (!wide && r() < 0.45) side = -side; for (const s of wide ? [1, -1] : [side]) {
       const x = p[0] + p[2] * off * s, z = p[1] + p[3] * off * s; if (r() < (wide ? 0.12 : 0.16) || cars(x, z) < 5.6 || other(x, z) || gate(x, z) || o.atDoor(x, z) || o.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.75) || !onLand(x, z, 2.2) || inWater(x, z) || LANDMARKS.some((l) => { const c = Math.cos(l.ry), v = Math.sin(l.ry), dx = x - l.x, dz = z - l.z; return Math.abs(c * dx - v * dz) < l.w / 2 + 1.2 && Math.abs(v * dx + c * dz) < l.d / 2 + 1.2; })) continue;
       stalls.push([x, z]); const q = r(), ry = Math.atan2(-p[2] * s, -p[3] * s); k.at(x, 0, z, ry, () => {
-        if (q < 0.8) { laneStall(k, Math.floor(r() * 4), ['#d8322a', '#2f6fc0', '#e8a02e', '#2f9e7c', '#8a4ac0'][Math.floor(r() * 5)], r); const m = 1 + Math.floor(r() * 2.99); for (let i = 0; i < m; i++) hkShopper(k, -0.6 + i * 0.52 + r() * 0.1, 0.72, Math.PI + (r() - 0.5) * 0.7, Math.floor(r() * 21)); }
+        if (q < 0.8) { laneStall(k, Math.floor(r() * 4), ['#d8322a', '#2f6fc0', '#e8a02e', '#2f9e7c', '#8a4ac0'][Math.floor(r() * 5)], r); const m = 1 + Math.floor(r() * 2.99); for (let i = 0; i < m; i++) hkShopper(k, -0.6 + i * 0.52 + r() * 0.1, 0.72, Math.PI + (r() - 0.5) * 0.7); }
         else if (q < 0.9) { planter(k, 0, 0, 1.7, 0.62, 0.06); }
-        else { k.cyl(0, 0.08, 0, 0.05, 0.05, 0.6, 6, HK.steelD); k.cyl(0, 0.66, 0, 0.42, 0.42, 0.05, 10, '#d8433a'); for (const a of [-0.68, 0.68]) { k.cyl(a, 0.08, 0, 0.17, 0.14, 0.34, 7, '#2f8fae'); k.at(a, 0.34, 0, a > 0 ? -Math.PI / 2 : Math.PI / 2, () => hkDiner(k, Math.floor(r() * 21))); } }
+        else { k.cyl(0, 0.08, 0, 0.05, 0.05, 0.6, 6, HK.steelD); k.cyl(0, 0.66, 0, 0.42, 0.42, 0.05, 10, '#d8433a'); for (const a of [-0.68, 0.68]) { k.cyl(a, 0.08, 0, 0.17, 0.14, 0.34, 7, '#2f8fae'); k.at(a, 0.34, 0, a > 0 ? -Math.PI / 2 : Math.PI / 2, () => hkStay(k, 0, -0.24, 0, 0, 2)); } }
       });
     }
   }
   hkClutter(k, e, o, r, at, e.foot, 0.86, (x, z) => cars(x, z) < 3.7 || gate(x, z) || stalls.some((q) => Math.hypot(q[0] - x, q[1] - z) < (wide ? 1.05 : 1.5)));
   /* where two lanes meet there is room for a column of light with a ring of green to sit on */
   for (const end of [0, 1]) { const [x, z] = e.pts[end ? n : 0], all = Streets.walks.filter((q) => [q.pts[0], q.pts.at(-1)].some((p) => Math.hypot(p[0] - x, p[1] - z) < 0.6)); if (all.length < 3 || all[0] !== e || cars(x, z) < 6.5 || o.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.4) || gate(x, z) || all.some((q) => q.foot < 2.9)) continue; const c = r() < 0.5 ? '#ff2f8e' : '#19e3ff';
-    k.at(x, 0, z, 0, () => { k.cyl(0, 0.08, 0, 1.05, 1.1, 0.42, 12, '#6c7480'); k.cyl(0, 0.5, 0, 0.94, 0.94, 0.06, 12, '#c79a63'); k.wave(0.015, () => { for (let i = 0; i < 6; i++) k.ball(Math.cos(i * 1.047) * 0.5, 0.72, Math.sin(i * 1.047) * 0.5, 0.26, i % 2 ? '#4f9a5a' : '#e884c0', { detail: 0 }); }); k.box(0, 0.5, 0, 0.5, 3.1, 0.5, HK.dark); for (let i = 0; i < 4; i++) k.at(0, 0, 0, i * Math.PI / 2, () => neon(k, 0, 2.35, 0.26, 0.42, 2.2, i % 2 ? c : HK_BOARDS[i * 2 + 1], 0, 1.7)); band(k, ngon(12, 1.08), 0.14, 0.07, c, 1.5, 0.02); for (const a of [0.4, 2.2, 4.1]) k.at(Math.sin(a) * 0.86, 0.5, Math.cos(a) * 0.86, a, () => hkDiner(k, Math.floor(r() * 21))); }); k.mark(x, 2.2, z, c, 1.3); }
+    k.at(x, 0, z, 0, () => { k.cyl(0, 0.08, 0, 1.05, 1.1, 0.42, 12, '#6c7480'); k.cyl(0, 0.5, 0, 0.94, 0.94, 0.06, 12, '#c79a63'); k.wave(0.015, () => { for (let i = 0; i < 6; i++) k.ball(Math.cos(i * 1.047) * 0.5, 0.72, Math.sin(i * 1.047) * 0.5, 0.26, i % 2 ? '#4f9a5a' : '#e884c0', { detail: 0 }); }); k.box(0, 0.5, 0, 0.5, 3.1, 0.5, HK.dark); for (let i = 0; i < 4; i++) k.at(0, 0, 0, i * Math.PI / 2, () => neon(k, 0, 2.35, 0.26, 0.42, 2.2, i % 2 ? c : HK_BOARDS[i * 2 + 1], 0, 1.7)); band(k, ngon(12, 1.08), 0.14, 0.07, c, 1.5, 0.02); for (const a of [0.4, 2.2, 4.1]) k.at(Math.sin(a) * 0.86, 0.5, Math.cos(a) * 0.86, a, () => hkStay(k, 0, -0.24, 0, 0, 2)); }); k.mark(x, 2.2, z, c, 1.3); }
   hkAcross(k, e, o, r, at, cars, other, wide);
   /* posts across both ends, where the street for cars begins, and the blue round sign with it */
   for (const end of [0, 1]) for (let d = 0; d < 9; d += 0.2) { const p = at(end ? e.len - d : d); if (cars(p[0], p[1]) < 3.75) continue; if (d < 0.5) break; const m = Math.floor((e.foot - 0.5) / 1.25); for (let i = -m; i <= m; i++) { const x = p[0] + p[2] * i * 1.25, z = p[1] + p[3] * i * 1.25; if (o.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < 0.9) || !onLand(x, z, 0.8)) continue; k.cyl(x, 0.08, z, 0.07, 0.09, 0.72, 7, HK.steelD); k.cyl(x, 0.62, z, 0.078, 0.078, 0.09, 7, '#f4c430'); }
@@ -388,7 +388,7 @@ function hkRoad(k, e, o) {
   const K = 1.92 + e.wide, bays = e.bays.map(([s, d, m, what]) => ({ s, a: d, b: d + m * (what === 'bus' ? 4.1 : 2.5) + 1.6, what }));
   for (const s of [1, -1]) {
     const own = bays.filter((q) => q.s === s).sort((a, b) => a.a - b.a); let no = 0;
-    for (const q of own) if (q.what === 'bus') { for (let d = q.a + 3; d < q.b - 2.6; d += 5.2) { const i = no++; if (!put(d, K + 2.0, s, () => hkShelter(k, i + (s > 0 ? 3 : 0), r), 0.6)) continue; put(d + 2.2, K + 1.72, s, () => hkSign(k, 0, 0, Math.PI / 2 * -s, 'bus')); for (let j = 0; j < 2 + (i % 2); j++) put(d - 0.9 + j * 0.62, K + 1.78, s, () => hkShopper(k, 0, 0, (r() - 0.5) * 0.9, Math.floor(r() * 21))); } }
+    for (const q of own) if (q.what === 'bus') { for (let d = q.a + 3; d < q.b - 2.6; d += 5.2) { const i = no++; if (!put(d, K + 2.0, s, () => hkShelter(k, i + (s > 0 ? 3 : 0), r), 0.6)) continue; put(d + 2.2, K + 1.72, s, () => hkSign(k, 0, 0, Math.PI / 2 * -s, 'bus')); for (let j = 0; j < 2 + (i % 2); j++) put(d - 0.9 + j * 0.62, K + 1.78, s, () => hkShopper(k, 0, 0, (r() - 0.5) * 0.9, 1)); } }
       else put((q.a + q.b) / 2, K + 1.75, s, () => { hkSign(k, 0, 0, 0, 'none'); k.box(0, 2.0, 0.05, 0.7, 0.34, 0.05, '#d3222b'); k.box(0, 2.1, 0.08, 0.5, 0.1, 0.01, '#ffffff'); });
     let from = 0; for (const q of [...own, { a: e.len, b: e.len }]) { const a = from + 0.4, b = q.a - 0.4; from = q.b; let open = null; for (let d = a; d <= b + 0.01; d += 0.4) { const p = at(d), x = p[0] + p[2] * (K + 0.34) * s, z = p[1] + p[3] * (K + 0.34) * s, ok = !busy(x, z, 2.4) && Object.keys(NODES).every((v) => Math.hypot(NODES[v][0] - p[0], NODES[v][1] - p[1]) > (Streets.deg[v] > 2 ? 11 : Streets.meet[v] > 2 ? 3 : 0)) && d + 0.4 <= b; if (ok && open === null) open = d; if (!ok && open !== null) { if (d - open > 1.4) hkRailing(k, at, open, d - 0.2, (K + 0.34) * s); open = null; } } }
     for (let i = 1; i < own.length; i++) { const d = (own[i - 1].b + own[i].a) / 2, w = own[i].a - own[i - 1].b; put(d, K + 0.95, s, () => { k.cyl(0, 0.1, 0, 0.05, 0.09, 3.9, 7, HK.steel); k.beam([0, 3.8, 0], [0, 4.05, 0.9], 0.06, HK.steel); k.lit(-2.2, () => k.box(0, 3.96, 1, 0.24, 0.07, 0.5, '#fff0cf')); k.mark(0, 3.8, 1, '#ffd592', 1.05, 3.2); neon(k, 0.34, 2.6, 0, 0.5, 1.3, HK_BOARDS[i % 8], 0, 1.6); k.box(0.34, 1.9, -0.04, 0.56, 1.4, 0.05, HK.dark); }); if (w > 3) { put(d - 1.1, K + 0.85, s, () => HK_THINGS[(i + 1) % 7](k, r)); put(d + 1.1, K + 0.85, s, () => HK_THINGS[(i * 3 + 2) % 7](k, r)); } }
@@ -396,32 +396,54 @@ function hkRoad(k, e, o) {
     for (let d = 3; d < e.len - 2; d += 2.4 + r() * 2) { const p = at(d); if (!o.house(p[0] + p[2] * s * 6.6, p[1] + p[3] * s * 6.6)) continue; put(d, 5.7, s, () => HK_THINGS[Math.floor(r() * 5)](k, r), 0.4); }
   }
 }
-/* The town park behind its wall: a wood round a pond, a meadow, two moon gates. r = where the wall stands */
+/* The town park behind its wall: a wood with a pond, a meadow and walks. It has no shape of its own: its wall runs along the pavements, the airport and the
+   edge of the town, wherever these are, and everything in it follows the wall. */
 const HK_WOOD = [['#2f6b3f', '#28593a'], ['#3b7a48', '#2f6b3f'], ['#356f4c', '#2a5e3f'], ['#447f43', '#33693c']];
+let HK_PARK = null;
+function hkParkPlan(x, z) {
+  if (HK_PARK) return HK_PARK; const RAYS = 90, port = (TRANSIT[CITY.id] || []).find((t) => t.kind === 'plane');
+  const open = (a, b) => onLand(a, b, 1.5) && Streets.nearest(a, b).d > ROAD.walk + 0.55 && !(port && a - port.x < 26.5 && a - port.x > -60 && b > port.z - 11) && Math.abs(a - riverX(b)) > RIVER_HALF + 5;
+  let far = Array.from({ length: RAYS }, (_, i) => { const a = i / RAYS * TAU; let q = 3; while (q < 34 && open(x + Math.cos(a) * (q + 0.25), z + Math.sin(a) * (q + 0.25))) q += 0.25; return q; });
+  far = far.map((q, i) => Math.min(q, (far[(i + RAYS - 1) % RAYS] + 2 * q + far[(i + 1) % RAYS]) / 4 + 0.2));
+  const reach = (a) => { const t = (a / TAU % 1 + 1) % 1 * RAYS, i = Math.floor(t) % RAYS, f = t - Math.floor(t); return far[i] * (1 - f) + far[(i + 1) % RAYS] * f; }, at = (a, f, inset = 0) => { const q = (reach(a) - inset) * f; return [x + Math.cos(a) * q, z + Math.sin(a) * q]; };
+  /* the same line in steps of one length, for the wall */
+  const P = far.map((_, i) => at(i / RAYS * TAU, 1)), cum = [0]; for (let i = 0; i < RAYS; i++) cum.push(cum[i] + Math.hypot(P[(i + 1) % RAYS][0] - P[i][0], P[(i + 1) % RAYS][1] - P[i][1]));
+  const n = Math.round(cum[RAYS] / 1.45), wall = []; let j = 0; for (let i = 0; i < n; i++) { const d = i / n * cum[RAYS]; while (cum[j + 1] < d) j++; const t = (d - cum[j]) / (cum[j + 1] - cum[j]), a = P[j], b = P[(j + 1) % RAYS]; wall.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+  const cells = []; for (let a = -34; a <= 34; a += 1.5) for (let b = -34; b <= 34; b += 1.5) if (Math.hypot(a, b) < reach(Math.atan2(b, a)) + 0.4) cells.push([x + a, z + b]);
+  return HK_PARK = { x, z, reach, at, wall, cells, area: far.reduce((s, q) => s + q * q * TAU / RAYS / 2, 0) };
+}
 function hkPark(k, x, z) {
-  const r = 10.2, N = 44, gates = [-0.7, 2.45], at = (a, q, c = 1) => [x + Math.cos(a) * q * c, z + Math.sin(a) * q], off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))), gate = (a, w) => gates.some((g) => off(a, g) < w);
-  k.slab(Array.from({ length: 30 }, (_, i) => at(-i / 30 * TAU, r - 0.2)), 0.02, 0.13, '#5f9a4c', '#4f8a42'); k.slab(Array.from({ length: 18 }, (_, i) => { const p = at(-i / 18 * TAU, 2.6 + 0.35 * Math.sin(i * 1.7), 1.35); return [p[0] - 2.4, p[1] + 3.6]; }), 0.1, 0.09, '#76b653', '#5f9a4c');
-  /* the walk: in through one gate, round the pond, out through the other */
-  const way = []; for (let i = 0; i <= 40; i++) { const t = i / 40, a = gates[0] + (gates[1] - gates[0]) * t, q = 5.1 + 5.4 * Math.pow(Math.abs(2 * t - 1), 5); way.push(at(a, q)); }
-  const lane = (P, w, c, y) => { for (let i = 0; i < P.length - 1; i++) { const n = (j) => { const a = P[Math.max(0, j - 1)], b = P[Math.min(P.length - 1, j + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l * w, (b[0] - a[0]) / l * w]; }, u = n(i), v = n(i + 1), A = P[i], B = P[i + 1]; k.quad([A[0] - u[0], y, A[1] - u[1]], [A[0] + u[0], y, A[1] + u[1]], [B[0] + v[0], y, B[1] + v[1]], [B[0] - v[0], y, B[1] - v[1]], c); } };
-  lane(way, 0.82, '#8d929b', 0.165); lane(way, 0.7, '#c9ccd2', 0.175); lane(Array.from({ length: 21 }, (_, i) => at(gates[1] + (gates[0] + TAU - gates[1]) * i / 20, 5.1)), 0.7, '#c9ccd2', 0.175);
-  /* the pond, a pavilion on its island, stones round the edge */
-  pool(k, x, z, 3.7, 3.1, 0, TAU, 0.2, 18, 5); for (let i = 0; i < 22; i++) { const a = i / 22 * TAU, s = 0.3 + 0.2 * ((i * 7) % 5) / 4; k.ball(x + Math.cos(a) * 3.9, 0.2, z + Math.sin(a) * 3.3, s, ['#8f959d', '#a5abb2', '#7c828b'][i % 3], { detail: 0, sy: 0.7 }); }
-  k.at(x - 0.4, 0, z + 0.2, 0.4, () => { k.cyl(0, 0, 0, 1.6, 1.8, 0.45, 8, '#a5abb2'); HK_THEME.pavilion(k); }, 0.8);
-  for (let i = 0; i < 7; i++) k.box(x + 1.2 + i * 0.42, 0.42, z + 0.2 + (i % 2) * 0.05, 0.38, 0.08, 0.9, i % 2 ? '#8a5a34' : '#9a6a40'); for (const e of [-0.42, 0.46]) k.box(x + 2.5, 0.82, z + 0.22 + e, 3, 0.07, 0.07, HK.red);
-  /* the wall: white, a dark roof of tiles, openings with a lattice, a line of light under the eaves */
-  for (let i = 0; i < N; i++) {
-    const a = (i + 0.5) / N * TAU; if (gate(a, 0.17)) continue; const [px, pz] = at(a, r), L = r * TAU / N + 0.06;
-    k.at(px, 0, pz, Math.PI / 2 - a, () => { k.box(0, 0, 0, L, 0.34, 0.42, '#7c828b'); k.box(0, 0.34, 0, L, 1.16, 0.3, '#eceae2'); k.box(0, 1.5, 0, L, 0.12, 0.62, '#4a525c'); k.box(0, 1.62, 0, L, 0.12, 0.34, '#59626d');
-      if (i % 3 === 1) { k.box(0, 0.62, 0, 0.72, 0.6, 0.34, '#4a525c'); for (const e of [-0.18, 0, 0.18]) k.box(e, 0.66, 0, 0.05, 0.52, 0.38, '#c9ccd2'); k.box(0, 0.9, 0, 0.6, 0.05, 0.38, '#c9ccd2'); } });
+  const M = hkParkPlan(x, z), { at, wall } = M, N = wall.length, GATES = [-Math.PI / 2, 0.05], gap = GATES.map((g) => at(g, 1)), beside = (p, q, r) => Math.hypot(p[0] - q[0], p[1] - q[1]) < r;
+  k.slab(Array.from({ length: 60 }, (_, i) => at(-i / 60 * TAU, 1, 0.1)), 0.02, 0.13, '#76b653', '#4f8a42');
+  /* the walks: one round the whole wood, and from each gate through it to the pond */
+  const lane = (P, w, c, y) => { for (let i = 0; i < P.length - 1; i++) { const n = (j) => { const a = P[Math.max(0, j - 1)], b = P[Math.min(P.length - 1, j + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l * w, (b[0] - a[0]) / l * w]; }, u = n(i), v = n(i + 1), A = P[i], B = P[i + 1]; k.quad([A[0] - u[0], y, A[1] - u[1]], [A[0] + u[0], y, A[1] + u[1]], [B[0] + v[0], y, B[1] + v[1]], [B[0] - v[0], y, B[1] - v[1]], c); } };
+  const ring = Array.from({ length: 49 }, (_, i) => { const a = i / 48 * TAU, m = [-0.5, -0.25, 0, 0.25, 0.5].reduce((s, d) => s + M.reach(a + d), 0) / 5; const q = Math.min(M.reach(a) - 2.6, m * 0.68); return [x + Math.cos(a) * q, z + Math.sin(a) * q]; });
+  const ways = [ring, ...GATES.map((g, i) => Array.from({ length: 13 }, (_, j) => { const f = 1 - j / 12, b = Math.sin(f * Math.PI) * (i ? 0.22 : -0.25), p = at(g + b, 1), q = f * M.reach(g + b) + (1 - f) * 4.6; return [x + Math.cos(g + b) * q, z + Math.sin(g + b) * q]; }))];
+  for (const w of ways) { lane(w, 0.85, '#9aa0a8', 0.163); lane(w, 0.72, '#c9ccd2', 0.174); } const walk = ways.flat();
+  /* the pond: two basins grown into one, a pavilion on its island, stones round the edge */
+  const wet = (p, d = 0) => ((p[0] - x) / (3.7 + d)) ** 2 + ((p[1] - z) / (3.1 + d)) ** 2 < 1 || ((p[0] - x + 2.6) / (2.4 + d)) ** 2 + ((p[1] - z - 2.5) / (1.9 + d)) ** 2 < 1;
+  pool(k, x, z, 3.7, 3.1, 0, TAU, 0.2, 18, 5); pool(k, x - 2.6, z + 2.5, 2.4, 1.9, 0, TAU, 0.205, 14, 4);
+  for (const [cx, cz, rx, rz, n] of [[x, z, 3.9, 3.3, 22], [x - 2.6, z + 2.5, 2.6, 2.1, 15]]) for (let i = 0; i < n; i++) { const a = i / n * TAU, p = [cx + Math.cos(a) * rx, cz + Math.sin(a) * rz]; if (!wet(p, 0.05)) k.ball(p[0], 0.2, p[1], 0.3 + 0.05 * ((i * 7) % 5), ['#8f959d', '#a5abb2', '#7c828b'][i % 3], { detail: 0, sy: 0.7 }); }
+  k.at(x - 0.2, 0, z - 0.2, 0.4, () => { k.cyl(0, 0, 0, 1.6, 1.8, 0.45, 8, '#a5abb2'); HK_THEME.pavilion(k); }, 0.8);
+  for (let i = 0; i < 7; i++) k.box(x + 1.4 + i * 0.42, 0.42, z - 0.2 + (i % 2) * 0.05, 0.38, 0.08, 0.9, i % 2 ? '#8a5a34' : '#9a6a40'); for (const e of [-0.42, 0.46]) k.box(x + 2.7, 0.82, z - 0.18 + e, 3, 0.07, 0.07, HK.red);
+  /* the wall: white, a dark roof of tiles, openings with a lattice */
+  const shut = wall.map((p, i) => { const q = wall[(i + 1) % N], m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; return !gap.some((g) => beside(m, g, 1.75)); });
+  wall.forEach((p, i) => {
+    if (!shut[i]) return; const q = wall[(i + 1) % N], L = Math.hypot(q[0] - p[0], q[1] - p[1]) + 0.1;
+    k.at((p[0] + q[0]) / 2, 0, (p[1] + q[1]) / 2, -Math.atan2(q[1] - p[1], q[0] - p[0]), () => { k.box(0, 0, 0, L, 0.34, 0.42, '#7c828b'); k.box(0, 0.34, 0, L, 1.16, 0.3, '#eceae2'); k.box(0, 1.5, 0, L, 0.12, 0.62, '#4a525c'); k.box(0, 1.62, 0, L, 0.12, 0.34, '#59626d');
+      if (i % 4 === 1) { k.box(0, 0.62, 0, 0.72, 0.6, 0.34, '#4a525c'); for (const e of [-0.18, 0, 0.18]) k.box(e, 0.66, 0, 0.05, 0.52, 0.38, '#c9ccd2'); k.box(0, 0.9, 0, 0.6, 0.05, 0.38, '#c9ccd2'); } });
+  });
+  GATES.forEach((g) => { const a = at(g - 0.06, 1), b = at(g + 0.06, 1), c = at(g, 1); k.at(c[0], 0, c[1], -Math.atan2(b[1] - a[1], b[0] - a[0]), () => {
+    for (const e of [-1, 1]) { k.box(e * 1.6, 0, 0, 0.62, 2.7, 0.5, '#eceae2'); k.box(e * 1.6, 0, 0, 0.72, 0.4, 0.6, '#7c828b'); } k.box(0, 2.7, 0, 4.2, 0.3, 0.5, '#eceae2'); k.box(0, 3.0, 0, 4.7, 0.13, 1, '#4a525c'); k.box(0, 3.13, 0, 4.3, 0.14, 0.5, '#59626d');
+    for (const e of [-1, 1]) { k.cyl(e * 2.05, 1.95, 0.42, 0.17, 0.17, 0.36, 7, HK.red); k.mark(e * 2.05, 2.1, 0.5, '#ffb05a', 0.8); } }); });
+  /* the wood, dense along the wall and open round the pond; bushes at its feet, one clearing with flowers */
+  const c0 = at(2.2, 0.55), stand = [], most = Math.round(M.area / 8.5);
+  for (let i = 0, n = 0; i < 4000 && n < most; i++) {
+    const a = k.rand() * TAU, f = Math.sqrt(0.1 + 0.9 * k.rand()), p = at(a, f, 1.1); if (wet(p, 1.5) || beside(p, c0, 3.4) || walk.some((q) => beside(p, q, 1.35)) || gap.some((q) => beside(p, q, 2.6)) || stand.some((q) => beside(p, q, 1.75))) continue;
+    stand.push(p); n++; const c = HK_WOOD[n % 4], s = 0.85 + k.rand() * 0.6; if (n % 9 === 4) bauhinia(k, p[0], p[1], s); else if (n % 11 === 7) k.bamboo(p[0], p[1], s, 0.12); else k.plane(p[0], p[1], s, 0.12, c); if (n % 2) k.bush(p[0] + 0.6, p[1] + 0.35, 0.55, 0.12, c[1]);
   }
-  for (const g of gates) { const [px, pz] = at(g, r); k.at(px, 0, pz, Math.PI / 2 - g, () => {
-    for (const e of [-1, 1]) { k.box(e * 1.55, 0, 0, 0.62, 2.7, 0.5, '#eceae2'); k.box(e * 1.55, 0, 0, 0.72, 0.4, 0.6, '#7c828b'); } k.torus(0, 1.45, 0, 1.28, 0.13, 20, '#7c828b', { rx: Math.PI / 2 }); k.box(0, 2.7, 0, 4.2, 0.3, 0.5, '#eceae2'); k.box(0, 3.0, 0, 4.7, 0.13, 1, '#4a525c'); k.box(0, 3.13, 0, 4.3, 0.14, 0.5, '#59626d');
-    for (const e of [-1, 1]) { k.cyl(e * 1.95, 1.95, 0.42, 0.17, 0.17, 0.36, 7, HK.red); k.mark(e * 1.95, 2.1, 0.5, '#ffb05a', 0.8); } }); }
-  /* the wood: dark crowns close to each other, bushes at their feet */
-  const stand = []; for (let i = 0, n = 0; i < 500 && n < 34; i++) { const a = k.rand() * TAU, q = 6.7 + k.rand() * 2.7, p = at(a, q); if (gate(a, 0.24) || Math.hypot(p[0] - x + 2.4, p[1] - z - 3.6) < 2.9 || stand.some((o) => Math.hypot(o[0] - p[0], o[1] - p[1]) < 1.45)) continue; stand.push(p); n++; k.plane(p[0], p[1], 0.85 + k.rand() * 0.55, 0.12, HK_WOOD[n % 4]); if (n % 3 === 0) k.bush(p[0] + 0.7, p[1] + 0.4, 0.7, 0.12, HK_WOOD[n % 4][1]); }
-  for (const a of [0.7, 1.6, 3.6, 4.6]) { const p = at(a, 6.05); k.bench(p[0], p[1], Math.PI * 1.5 - a, 0.14); } for (const a of [0.1, 1.2, 3.1, 4.1, 5]) { const p = at(a, 6); k.cyl(p[0], 0.12, p[1], 0.05, 0.07, 1.5, 6, '#4a525c'); k.lit(-1, () => k.ball(p[0], 1.72, p[1], 0.17, '#fff0c8')); k.mark(p[0], 1.72, p[1], '#ffd98a', 1.1); }
-  for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + 0.2, p = at(a, 4.35); if (i % 4) bloom(k, p[0], 0.24, p[1] * 1, 0.2, ['#e884c0', '#ffffff', '#ffb01f'][i % 3]); }
+  for (let i = 0; i < 26; i++) { const a = k.rand() * TAU, q = 2.9 * Math.sqrt(k.rand()); bloom(k, c0[0] + Math.cos(a) * q, 0.2, c0[1] + Math.sin(a) * q, 0.18, ['#e884c0', '#ffffff', '#ffb01f'][i % 3]); }
+  for (let i = 2; i < 48; i += 6) { const p = ring[i], a = i / 48 * TAU, u = [Math.cos(a), Math.sin(a)]; if (gap.some((q) => beside(p, q, 3.4))) continue; if (i % 12 === 2) k.bench(p[0] - u[0] * 1.25, p[1] - u[1] * 1.25, Math.PI / 2 - a, 0.14); else { const l = [p[0] + u[0] * 1.15, p[1] + u[1] * 1.15]; k.cyl(l[0], 0.12, l[1], 0.05, 0.07, 1.5, 6, '#4a525c'); k.lit(-1, () => k.ball(l[0], 1.72, l[1], 0.17, '#fff0c8')); k.mark(l[0], 1.72, l[1], '#ffd98a', 1.1); } }
 }
 /* A garden to sit in between the walls: a small pond with a pavilion, trees and benches, no more than 5 m from its middle */
 function hkGarden(k, x, z) {
@@ -638,7 +660,7 @@ const HK_THEME = {
     shRing(k);
   },
   pavilion(k) { for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; k.cyl(Math.sin(a) * 1.35, 0.45, Math.cos(a) * 1.35, 0.1, 0.12, 1.9, 7, HK.red); } k.cyl(0, 2.35, 0, 1.6, 2.1, 0.35, 6, HK.jade); k.cyl(0, 2.7, 0, 0.3, 1.7, 0.7, 6, '#38b08c'); k.cyl(0, 3.4, 0, 0.75, 1, 0.3, 6, HK.jade); k.cyl(0, 3.7, 0, 0.05, 0.8, 0.7, 6, '#38b08c'); k.ball(0, 4.5, 0, 0.16, C.gold, { detail: 0 }); k.lantern(0, 1.9, 0, 0.26); },
-  park: hkPark, parkR: 11,
+  park: hkPark, parkCells: (x, z) => hkParkPlan(x, z).cells,
   parkTree: (k, x, z, i, s) => i % 5 === 4 ? bauhinia(k, x, z, s * 1.05) : k.plane(x, z, s * 1.1, 0.1, HK_WOOD[i % 4]),
   tree(k, x, z, q, s) { if (q < 0.3) bauhinia(k, x, z, s); else if (q < 0.55) k.tree(x, z, s * 1.05); else if (q < 0.72) k.plane(x, z, s); else if (q < 0.84) k.bamboo(x, z, s * 0.9); else k.bush(x, z, s * 1.2, 0.02, q > 0.94 ? '#e884c0' : null); },
   /* a slim mast that bends over the pavement, light along it */
