@@ -51,7 +51,8 @@ func open() -> void:
 	box.add_child(dots)
 	pin_tags = {}
 	dot_at = {}
-	_last_dots_sig = ""
+	_last_on = ""
+	_last_top = -1.0
 	for c: String in Game.cities:
 		var small := label("", 11, Color("#ffe9c0"))
 		var name := label(Texts.city_name(c), 14, Color.WHITE, HEAD)
