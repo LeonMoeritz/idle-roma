@@ -12,7 +12,7 @@ import heapq, glob, json, math, os, random, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 import alps as cliffs
-import ropeway, shapely, street_net, town_ground
+import peak_tram, ropeway, shapely, street_net, town_ground
 from shapely.geometry import LineString, Point, Polygon, box as rect
 from shapely.ops import unary_union
 from scipy import ndimage
@@ -1146,36 +1146,39 @@ def jungle(D, S, dist, ways, tree, free_at, reserve):
     side = step(0.02, 0.5, -(X + Z) / (1.4142 * np.maximum(np.hypot(X, Z), 1))); road = W.query(np.c_[X.ravel(), Z.ravel()])[0].reshape(n, n)
     ridge = np.clip(1 - np.abs(2 * N.many(X / 74 + 3, Z / 74 + 8, 2) - 1) * 1.7, 0, 1); spur = np.clip(1 - np.abs(2 * N.many(X / 31 + 21, Z / 31 + 5, 2) - 1) * 1.6, 0, 1)
     h = 54 * side * step(20, 52, bank) * step(6, 34, road) * step(4, 40, sky) * step(18, 84, e) * (0.34 + 0.56 * ridge + 0.24 * spur); free = h > 0.5
-    leaf = np.array([[q.uniform(-0.45, 0.45) for _ in range(n)] for _ in range(n)]); y = np.where(free, h + leaf * np.minimum(1, h / 5), -0.6)
+    leaf = np.array([[q.uniform(-1.25, 1.25) for _ in range(n)] for _ in range(n)]); y = np.where(free, h + leaf * np.minimum(1, h / 6), -0.6)      # the roof of leaves goes up and down
     tone = np.array([rgb(c) for c in ('#276b45', '#2f7a48', '#39884a', '#4a984c', '#5aa650')])
+    stone_ = np.array([rgb(c) for c in ('#857f74', '#938c80', '#777269', '#9d9587')]); bloom = [rgb(c) for c in ('#c9709a', '#c8603f', '#b58f3f', '#9ab84a', '#a9c25a')]
     def green(x, z, more=0.0):
         k = min(3.999, max(0.0, 4.4 * N(x / 23 + 50, z / 23 + 9) - 0.2 + more)); i = int(k); return tone[i] * (1 - k + i) + tone[i + 1] * (k - i)
     for j in range(n - 1):
         for i in range(n - 1):
             if not (free[j, i] or free[j, i + 1] or free[j + 1, i] or free[j + 1, i + 1]) or e[j, i] > SEEN + 40: continue
             p = [(float(a[i + u]), float(y[j + v, i + u]), float(a[j + v])) for u, v in ((0, 0), (1, 0), (1, 1), (0, 1))]
+            bare = N(p[0][0] / 17 + 70, p[0][2] / 17 + 31) > 0.7 and max(c[1] for c in p) - min(c[1] for c in p) > 3.4      # granite looks out where it is steep
             for t in (((0, 1, 2), (0, 2, 3)) if (i + j) % 2 else ((0, 1, 3), (1, 2, 3))):
-                g.tri(*[p[m] for m in t], tuple(green(p[0][0], p[0][2], q.uniform(-0.35, 0.35))))
+                g.tri(*[p[m] for m in t], tuple(stone_[q.randrange(4)] if bare else green(p[0][0], p[0][2], q.uniform(-0.35, 0.35)) * (0.86 + 0.1 * max(-1, min(1, sum(p[m][1] - float(h[j, i]) for m in t) / 3)))))
     g.outward(np.array([0, -1e6, 0])); f = RegularGridInterpolator((a, a), np.where(free, h, 0.0), bounds_error=False, fill_value=0.0); at = lambda x, z: float(f((z, x)))
     hall = D['sites']['buddha']; ride = ropeway.build(Mesh, rgb, at, lambda x, z: dist(x, z) > 9 and W.query((x, z))[0] > 8 and at(x, z) < 1 and free_at(x, z), free_at, (hall['x'], hall['z']), (-186, -140, -135, -60)); stand = []
     if ride: small.v += ride[0].v; D['extras']['ropeway'] = ride[1]; stand = ride[2]; D['rope_room'] = stand
+    hall = D['sites']['peak']; tram = peak_tram.build(Mesh, rgb, at, lambda x, z: dist(x, z) > 9 and all(W.query((x + u, z + v))[0] > 8 and at(x + u, z + v) < 2.5 and free_at(x + u, z + v) for u, v in ((0, 0), (5, 0), (-5, 0), (0, 5), (0, -5))), free_at, (hall['x'], hall['z']), stand)
+    if tram: small.v += tram[0].v; D['extras']['peak_tram'] = tram[1]; D['tram_lamps'] = tram[3]; peak_tram.car(Mesh, rgb).save(f'tools/raw/hongkong/peak_car.bin'); stand = stand + tram[2]; D['rope_room'] = list(stand)
     for spot in stand: reserve(*spot)
-    crowns = []                               # the roof of the forest: crown beside crown where it is near enough to be seen
-    for _ in range(30000):
-        x, z = q.uniform(-170, 120), q.uniform(-170, 120); w = at(x, z)
-        if w < 2 or dist(x, z) > 100 or len(crowns) > 1500 or any(abs(x - a_) < 3.1 and abs(z - b_) < 3.1 for a_, b_ in crowns) or any(math.hypot(x - q_[0], z - q_[1]) < q_[2] + 1.5 for q_ in stand): continue
-        crowns.append((x, z)); r_ = q.uniform(1.7, 2.7); t = q.uniform(0, 6.28); c = green(x, z, q.uniform(0.1, 1.3)); low = []; top = []
-        for i in range(5):
-            u, v = math.cos(t + i * 1.2566), math.sin(t + i * 1.2566); k = r_ * q.uniform(0.85, 1.1); low.append((x + u * k, at(x + u * k, z + v * k) - 0.35, z + v * k)); top.append((x + u * k * 0.66, w + r_ * q.uniform(0.5, 0.68), z + v * k * 0.66))
-        m = Mesh(); cap = (x, w + r_ * 0.9, z)
-        for i in range(5): j = (i + 1) % 5; s = q.uniform(0.93, 1.05); m.quad(low[i], low[j], top[j], top[i], tuple(c * s * 0.93)); m.tri(top[i], top[j], cap, tuple(c * s * 1.07))
-        small.v += m.outward(np.array([x, w - 0.5, z])).v
-    # the road up: always a little higher, along the slope; its lamps are out by day
-    best = np.unravel_index(np.argmax(np.where(e < 95, h, 0)), h.shape); x, z = float(a[best[1]]), float(a[best[0]]); turn = 0.0; lamps = 0
+    def path(P, wide, col):                   # a way along the slope, a little raised, with sides that go down into the leaves
+        L_ = []
+        for i, (x, z) in enumerate(P):
+            u, v = P[min(i + 1, len(P) - 1)]; s, t = P[max(i - 1, 0)]; l = math.hypot(u - s, v - t) or 1; d = -(v - t) / l * wide / 2, (u - s) / l * wide / 2; y_ = max(at(x + d[0] * k, z + d[1] * k) for k in (-1.6, 0, 1.6)) + 0.45; L_.append(((x + d[0], y_, z + d[1]), (x - d[0], y_, z - d[1])))
+        for (p, o), (p1, o1) in zip(L_, L_[1:]):
+            m = Mesh(); m.quad(p, p1, o1, o, tuple(np.array(col) * q.uniform(0.96, 1.04))); down = lambda c: (c[0], c[1] - 1.7, c[2])
+            for s, t in ((p, p1), (o, o1)): m.quad(s, t, down(t), down(s), tuple(np.array(col) * 0.72))
+            small.v += m.outward(np.mean([p, p1, o, o1], axis=0) - [0, 1.2, 0]).v
+        return L_
+    best = np.unravel_index(np.argmax(np.where((e < 95) & np.all([np.hypot(X - s_[0], Z - s_[1]) > s_[2] + 22 for s_ in stand] or [free], axis=0), h, 0)), h.shape); x, z = float(a[best[1]]), float(a[best[0]]); turn = 0.0; lamps = 0; drive = []
     for _ in range(150):
         u, v = (at(x + 1, z) - at(x - 1, z)) / 2, (at(x, z + 1) - at(x, z - 1)) / 2; l = math.hypot(u, v) or 1; turn = 0.93 * math.sin(_ / 17); d = -u / l * 0.42 - v / l * turn, -v / l * 0.42 + u / l * turn
         x, z = x + d[0] * 1.6, z + d[1] * 1.6; w = at(x, z)
-        if w < 2: break
+        if w < 2 or any(math.hypot(x - q_[0], z - q_[1]) < q_[2] + 1 for q_ in stand): break
+        drive.append((x, z))
         if _ % 3 == 0:
             c = rgb('#ffd9a0'); t = [(x - 0.22, w + 1.5, z + 0.22), (x + 0.22, w + 1.5, z - 0.22), (x, w + 2.0, z)]; m = Mesh(); m.tri(*t, c, -2.6); m.tri(t[1], t[0], (x, w + 1.15, z), c, -2.6); m.outward(np.array([x, w, z - 9])); small.v += m.v; lamps += 1
         if _ % 19 == 7:                       # a villa: white, a flat roof, one wall of glass towards the town
@@ -1188,6 +1191,21 @@ def jungle(D, S, dist, ways, tree, free_at, reserve):
             stone = rgb('#9a958a'); box(-1.25, 1.7, -4.5, 0.1, -1.25, 1.9, stone); box(-1.2, 1.65, 0.1, 0.22, -1.2, 1.85, rgb('#d9d2c2')); box(0.2, 1.45, 0.22, 0.3, 1.15, 1.7, rgb('#3fc9e8'), -0.3)      # a terrace on a wall, with a pool
             box(-1, 1, 0.2, 2.3, -1, 1, wall); box(-0.86, 1.03, 0.6, 2.0, -0.86, 1.03, glass, -0.4); box(-1.08, 1.14, 2.3, 2.5, -1.08, 1.14, wall); box(-0.9, 0.35, 2.5, 4.3, -0.9, 0.7, wall); box(-0.75, 0.38, 2.9, 3.9, -0.75, 0.73, glass, -0.4); box(-0.98, 0.5, 4.3, 4.48, -0.98, 0.85, wall)
             small.v += hut.v
+    if len(drive) > 2: path(drive, 1.9, rgb('#8d8f96'))
+    crowns = []                               # the roof of the forest: crown beside crown where it is near enough to be seen
+    for _ in range(30000):
+        x, z = q.uniform(-170, 120), q.uniform(-170, 120); w = at(x, z)
+        if w < 2 or dist(x, z) > 100 or len(crowns) > 1700 or any(abs(x - a_) < 2.7 and abs(z - b_) < 2.7 for a_, b_ in crowns) or any(math.hypot(x - q_[0], z - q_[1]) < q_[2] + 1.5 for q_ in stand) or any(math.hypot(x - q_[0], z - q_[1]) < 3.2 for q_ in drive) or any(math.hypot(x - q_[0], z - q_[1]) < q_[2] for q_ in D['rope_room'][len(stand):]): continue
+        crowns.append((x, z)); r_ = q.uniform(1.7, 2.7); t = q.uniform(0, 6.28); c = green(x, z, q.uniform(0.1, 1.3)); low = []; mid = []; top = []
+        for i in range(5):
+            u, v = math.cos(t + i * 1.2566), math.sin(t + i * 1.2566); k = r_ * q.uniform(0.85, 1.1); low.append((x + u * k * 0.8, at(x + u * k * 0.8, z + v * k * 0.8) - 0.35, z + v * k * 0.8)); mid.append((x + u * k, w + r_ * q.uniform(0.3, 0.42), z + v * k)); top.append((x + u * k * 0.6, w + r_ * q.uniform(0.78, 0.92), z + v * k * 0.6))
+        m = Mesh(); cap = (x, w + r_ * 1.06, z)
+        b_ = N(x / 13 + 15, z / 13 + 44)      # flame trees, bauhinias and young leaves, a few together
+        if b_ > 0.66 and q.random() < 0.6: c = 0.25 * c + 0.75 * np.array(bloom[int(b_ * 100) % 5])
+        for i in range(5): j = (i + 1) % 5; s = q.uniform(0.94, 1.04); m.quad(low[i], low[j], mid[j], mid[i], tuple(c * s * 0.8)); m.quad(mid[i], mid[j], top[j], top[i], tuple(c * s * 0.97)); m.tri(top[i], top[j], cap, tuple(c * s * 1.1))
+        m.v = [(*v_[:6], 0.0015, *v_[7:]) for v_ in m.v]      # leaves, not wood; the seasons know them (leafy in shaders/lowpoly.gdshaderinc)
+        small.v += m.outward(np.array([x, w - 0.5, z])).v
+    # the road up: always a little higher, along the slope; its lamps are out by day
     for _ in range(420):                      # single trees at the foot, where the forest begins
         x, z = q.uniform(-R_, R_), q.uniform(-R_, R_)
         if 0.3 < at(x, z) < 1.6 and dist(x, z) < 110: tree(x, z, 1.2)
@@ -1879,6 +1897,7 @@ def build(city):
     D['halos'] = [h for h in D['halos'] if dist(h[0], h[2]) < 0]
     lamp = street_lamp(city)
     def post(x, z): g.v.extend((q[0] + x, q[1], q[2] + z, *q[3:]) for q in lamp)
+    for x, z in D.pop('tram_lamps', []): D['halos'].append([round(x, 3), 2.8, round(z, 3), 1, 0.462, 0.112, 3.0]); post(x, z)
     for x, z in posts if quays else []: k = 1 - dist(x, z) / 110; D['halos'].append([round(v, 3) for v in (x, 2.8, z, k, 0.462 * k, 0.112 * k, 3.0)]); post(x, z)
     for pts, o in [(q, -3.2 * out_) for q in (laid if net else [avenue])] + [([p for p in q if n not in own.values() or dist(*p) < 10.5], 2.6) for n, q in enumerate(roads)]:
         gone = 0
