@@ -286,11 +286,11 @@ func _pave(parts: Array) -> Array:
 			else: all.append(side)
 	return all
 
-## The meadow of Rome's airport: how far inside its round corner, < 0 outside.
+## The meadow of Rome's airport: how far inside its round corners, < 0 outside.
 func _in_meadow(q: PackedFloat32Array) -> float:
 	const ROUND := 7.0
-	var x := q[0] + 53.0 + ROUND
-	var z := 73.0 + ROUND - q[2]
+	var x := absf(q[0] + 161.0) - 60.0 + ROUND      # west of the terminal's front
+	var z := absf(q[2] - 6.0) - 47.0 + ROUND
 	return ROUND - Vector2(maxf(x, 0), maxf(z, 0)).length() - minf(maxf(x, z), 0)
 
 func _lawn(p: Array) -> float: return p.reduce(func(sum, q): return sum + _in_meadow(q), 0.0)

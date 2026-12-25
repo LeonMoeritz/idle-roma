@@ -262,9 +262,163 @@ function runwayNumber(k, text, x, to) {
   const on = { 0: 'abcdef', 2: 'abged', 7: 'abc', 9: 'abcdfg' }, bars = { a: [1.15, 0, 1], d: [-1.15, 0, 1], g: [0, 0, 1], b: [0.575, 0.5, 0], c: [-0.575, 0.5, 0], e: [-0.575, -0.5, 0], f: [0.575, -0.5, 0] };
   [...text].forEach((n, i) => { for (const q of on[n]) { const [up, side, flat] = bars[q]; k.box(x + to * up, 0.12, 27 + to * ((i - 0.5) * 1.9 + side), flat ? 0.3 : 1.45, 0.04, flat ? 1.3 : 0.3, C.white); } });
 }
+/* ---------- The terminals. W long (x), 7.4 deep, H high, their front with the door at z = -3.7, planes at the back. Nothing solid stands in front of the door,
+   so that one sees who comes out. ---------- */
+/* A roof drawn as a line [z, y] from the front to the back and led along x, in stripes of two colours, with a rim all round */
+function airRoof(k, W, line, a, b, rim, n = Math.round(W / 2.4), bow = () => 0, pane = () => false) {
+  for (let i = 0; i < n; i++) { const x = -W / 2 + W * i / n, q = x + W / n, u = bow(x / W * 2), v = bow(q / W * 2); for (let j = 0; j + 1 < line.length; j++) { const [z, y] = line[j], [t, h] = line[j + 1]; const f = pane(i, j, n); k.lit(f ? -0.5 : 0, () => k.quad([x, y + u, z], [q, y + v, z], [q, h + v, t], [x, h + u, t], f ? (j % 2 ? '#7fb4c8' : '#8fc3d4') : i % 2 ? a : b)); } for (const [z, y] of [line[0], line.at(-1)]) k.beam([x, y + u, z], [q, y + v, z], 0.2, rim); }
+  for (const x of [-W / 2, W / 2]) for (let j = 0; j + 1 < line.length; j++) k.beam([x, line[j][1] + bow(Math.sign(x)), line[j][0]], [x, line[j + 1][1] + bow(Math.sign(x)), line[j + 1][0]], 0.18, rim);
+}
+/* The hall behind the glass: a dark core, panes between posts on both long sides, a wide door that stands open */
+function airHall(k, W, H, base, frame, pane = ['#5f97b0', '#6ea6bd'], step = 1.6) {
+  k.box(0, 0.1, 0, W, H, 7.3, TR.steel); k.box(0, 0.1, 0, W + 0.12, 0.34, 7.44, base); const n = Math.round(W / step);
+  for (let i = 0; i < n; i++) for (const z of [-3.7, 3.7]) { const x = (i + 0.5) / n * W - W / 2; if (z < 0 && Math.abs(x) < 1.5) continue; k.lit(dusk(0.02, 0.25), () => k.box(x, 0.46, z, W / n - 0.16, H - 0.6, 0.12, pane[i % 2])); }
+  for (const e of [-1, 1]) for (let i = 0; i < 4; i++) k.lit(dusk(0.02, 0.25), () => k.box(e * W / 2, 0.46, -2.7 + i * 1.8, 0.12, H - 0.6, 1.62, pane[i % 2]));
+  airDoor(k, frame);
+}
+function airDoor(k, frame, z = -3.72) { k.lit(-0.9, () => k.box(0, 0.12, z, 2.7, 1.9, 0.14, '#ffe9bd')); k.box(0, 0.12, z - 0.04, 1.5, 1.75, 0.12, '#4a4f5c'); for (const e of [-1, 1]) { k.box(e * 1.45, 0.1, z - 0.06, 0.18, 2.1, 0.26, frame); k.box(e * 0.95, 0.12, z - 0.12, 0.5, 1.72, 0.06, TR.glass); } k.box(0, 2.1, z - 0.06, 3.1, 0.24, 0.3, frame); }
+/* Where the camera sees a terminal from behind (`exit` in TRANSIT), its guests come out at the end that is turned towards it: a door of light under a small roof */
+function airGable(k, e, W, frame) { const x = e * (W / 2 + 1.7); k.slab(trChamfer(x, -3.1, 3.8, 8.6, 0.8, true, true), 0.104, 0.06, trLook().court[0], trLook().court[1]); k.at(e * W / 2, 0, -0.5, -e * Math.PI / 2, () => airDoor(k, frame, -0.1)); k.box(e * (W / 2 + 0.7), 2.45, -0.5, 1.5, 0.14, 4.2, C.white); k.box(e * (W / 2 + 1.42), 2.38, -0.5, 0.12, 0.26, 4.2, frame); }
+/* The control tower at the left end, or at the right one (`at`: 1) where it would stand between the camera and the door: h high, r = [foot, neck], what it is made of */
+function airTower(k, W, s, o) {
+  const h = 5.6 + s * 0.9, x = (o.at || -1) * (W / 2 + 4), z = 0.5, n = o.seg || 9;
+  k.cyl(x, 0, z, o.neck, o.foot, h, n, o.wall); if (o.bands) for (let i = 1; i < 4; i++) k.cyl(x, h * i / 4, z, o.neck + (o.foot - o.neck) * (1 - i / 4) + 0.06, o.neck + (o.foot - o.neck) * (1 - i / 4) + 0.08, 0.3, n, o.bands);
+  k.cyl(x, h, z, 1.9, o.neck, 0.7, n, o.cup || TR.steel); k.lit(-1.5, () => k.cyl(x, h + 0.7, z, 2, 1.75, 1, n, '#7fc4dc')); k.cyl(x, h + 1.7, z, o.cone ? 0.2 : 1.6, 2.15, o.cone ? 1.1 : 0.35, n, o.top); k.cyl(x, h + 2, z, 0.04, 0.07, 1.8, 5, TR.dark); k.lit(-2.5, () => k.ball(x, h + 3.8, z, 0.17, '#ff5a4a', { detail: 0 }));
+}
+const TERMINAL = {
+  /* Fiumicino: a long hall of glass under a white wing that reaches far out over the forecourt, travertine, Leonardo's bronze man, umbrella pines */
+  rome(k, L, s, W, H, trim) {
+    airHall(k, W, H, C.travDark, C.travLight); airRoof(k, W + 2.4, [[-5.3, H + 1.15], [-3.4, H + 0.6], [-1.2, H + 0.36], [1.2, H + 0.4], [3.2, H + 0.8], [5, H + 1.4]], '#ffffff', '#e3e7e4', trim, Math.max(5, Math.round(W / 1.9) | 1), undefined, (i, j) => i % 2 === 1 && j > 0 && j < 4);
+    const n = Math.max(2, Math.round(W / 5.5)); for (let i = 0; i <= n; i++) { const x = -W / 2 + W * i / n; if (Math.abs(x) < 1.4) continue; for (const e of [-0.9, 0.9]) k.beam([x, 0.1, -4.2], [x + e, H + 0.9, -4.8], 0.15, C.white); k.box(x, 0.1, -3.75, 0.5, H + 0.2, 0.3, C.travLight); k.box(x, 0.1, 3.75, 0.5, H + 0.4, 0.3, C.travLight); }
+    if (s >= 2) { const x = -W / 2 + 2.6; k.cyl(x, 0.1, -6.2, 0.62, 0.7, 0.5, 9, C.travLight); k.torus(x, 1.72, -6.2, 0.85, 0.05, 18, C.bronze, { rx: Math.PI / 2 }); k.statue(x, 0.6, -6.2, 0.9, C.bronze, { base: false, pose: 'raise' }); }
+    if (s >= 1) for (const [x, z] of [[W / 2 + 2.6, -2.6], [W / 2 + 3.2, 1.6]]) k.umbrellaPine(x, z, 0.85, 0.06);
+    airTower(k, W, s, { foot: 1.15, neck: 0.8, wall: C.white, bands: L.accent, top: trim });
+  },
+  /* Charles de Gaulle: the round concrete drum of Terminal 1 with its open well, on both sides the long vaults of Terminal 2 with their rows of small windows */
+  paris(k, L, s, W, H, trim) {
+    const g = '#d8d3c8', d = '#b9b4a9', R = 4.35, n = 20, h = H + 0.75, cz = 0.55;
+    for (const e of [-1, 1]) { const len = W / 2 - 3.2, cx = e * (3.2 + len / 2), m = Math.max(2, Math.round(len / 1.15)), A = 8, P = (j) => { const a = Math.PI * j / A; return [-Math.cos(a) * 3.6, 0.1 + Math.sin(a) ** 0.8 * (H + 0.1)]; };
+      for (let i = 0; i < m; i++) { const x = cx - len / 2 + len * i / m, q = x + len / m; for (let j = 0; j < A; j++) { const [z, y] = P(j), [t, v] = P(j + 1); if (i % 2 && j > 0 && j < A - 1) k.lit(dusk(0.02, 0.25), () => k.quad([x, y, z], [q, y, z], [q, v, t], [x, v, t], j % 2 ? '#6ea6bd' : '#5f97b0')); else k.quad([x, y, z], [q, y, z], [q, v, t], [x, v, t], i % 4 ? '#e9e5dc' : g); } }
+      for (let j = 0; j < A; j++) { const [z, y] = P(j), [t, v] = P(j + 1), x = e * W / 2; k.lit(dusk(0.02, 0.25), () => k.raw(e > 0 ? [x, 0.1, z, x, y, z, x, v, t, x, 0.1, z, x, v, t, x, 0.1, t] : [x, 0.1, z, x, v, t, x, y, z, x, 0.1, z, x, 0.1, t, x, v, t], '#6ea6bd')); k.beam([x, y, z], [x, v, t], 0.2, trim); } }
+    k.cyl(0, 0.1, cz, R, R, h, n, '#6b8fa0'); for (let i = 0; i < 3 + (s > 2); i++) k.cyl(0, 0.1 + i * (h - 0.42) / (2 + (s > 2)), cz, R + 0.16, R + 0.16, 0.44, n, i % 2 ? d : g); for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * Math.PI * 2; if (Math.sin(a) < -0.9) continue; k.box(Math.cos(a) * (R + 0.08), 0.1, cz + Math.sin(a) * (R + 0.08), 0.2, h, 0.34, g, { ry: -a }); }
+    k.cyl(0, h + 0.1, cz, R + 0.16, R + 0.16, 0.12, n, '#c9c4b8'); k.cyl(0, h + 0.2, cz, 2.0, 2.0, 0.1, 16, '#59616b'); k.torus(0, h + 0.28, cz, 2.05, 0.16, 16, trim); if (s >= 2) for (const a of [0.6, 2.7, 4.7]) k.beam([Math.cos(a) * 1.9, h + 0.36, cz + Math.sin(a) * 1.9], [-Math.cos(a + 0.4) * 1.9, h + 0.36, cz - Math.sin(a + 0.4) * 1.9], 0.3, TR.glass);
+    airDoor(k, L.main, -3.86); k.box(0, 2.4, -4.6, 4.2, 0.14, 1.6, '#ffffff'); for (const e of [-1.9, 1.9]) k.cyl(e, 0.1, -5.2, 0.06, 0.06, 2.3, 6, TR.steel);
+    airGable(k, -1, W, L.main)
+    airTower(k, W, s, { foot: 0.95, neck: 0.62, wall: g, bands: d, cup: g, top: trim, cone: true, seg: 12, at: 1 });
+  },
+  /* Cairo: sandstone with pointed arches, a gate like that of a temple with the winged sun, pyramids of glass on the roof, palms */
+  cairo(k, L, s, W, H, trim) {
+    k.box(0, 0.1, 0, W, H, 7.2, EG.stoneL); k.box(0, 0.1, 0, W + 0.2, 0.4, 7.5, EG.stoneD); k.box(0, H + 0.1, 0, W + 0.5, 0.3, 7.8, EG.pale); for (let y = 0.95; y < H - 0.1; y += 0.75) k.box(0, y, 0, W + 0.04, 0.16, 7.26, EG.rock);
+    const n = Math.max(2, Math.round((W / 2 - 3.4) / 1.9)), step = (W / 2 - 3.5) / n; for (const e of [-1, 1]) for (let i = 0; i < n; i++) for (const [z, ry] of [[-3.62, Math.PI], [3.62, 0]]) { const x = e * (3.6 + step * (i + 0.5)), t = H * 0.62; k.at(x, 0.5, z, ry, () => k.lit(dusk(0.02, 0.25), () => k.raw([-0.6, 0, 0.09, 0.6, 0, 0.09, 0.6, t * 0.62, 0.09, -0.6, 0, 0.09, 0.6, t * 0.62, 0.09, -0.6, t * 0.62, 0.09, -0.6, t * 0.62, 0.09, 0.6, t * 0.62, 0.09, 0, t, 0.09], i % 2 ? '#3f9fb0' : '#58b4c2'))); }
+    for (const e of [-1, 1]) { k.box(e * 2.85, 0.1, -3.4, 2.1, H + 1.5, 1.7, EG.pale, { taper: 0.84 }); k.box(e * 2.85, H + 1.6, -3.4, 2.0, 0.26, 1.7, EG.stoneD); for (let i = 0; i < 3; i++) k.box(e * 2.85, 0.8 + i * (H - 0.3) / 2.6, -4.2 + i * 0.03, 1.1, 0.34, 0.08, i % 2 ? C.gold : EG.turq); }
+    k.box(0, H - 0.1, -3.7, 3.8, 1, 0.9, EG.stoneL); k.box(0, H + 0.9, -3.7, 4, 0.24, 1.1, EG.stoneD); k.cyl(0, H + 0.42, -4.16, 0.36, 0.36, 0.14, 12, C.gold, { rx: Math.PI / 2 }); for (const e of [-1, 1]) for (let i = 0; i < 3; i++) k.box(e * (0.72 + i * 0.1), H + 0.52 - i * 0.16, -4.18, 0.9 - i * 0.16, 0.13, 0.08, i % 2 ? C.gold : EG.turq); airDoor(k, EG.turq);
+    const m = [1, 1, 2, 2, 3, 3][s]; for (const e of [-1, 1]) for (let i = 0; i < m; i++) { const x = e * (W / 2 - 1.7 - i * 3.5), u = i ? 1.25 : 1.6; if (Math.abs(x) < 3.2) continue; k.box(x, H + 0.4, 0.4, u * 2 + 0.3, 0.16, u * 2 + 0.3, EG.stoneD); k.lit(-0.5, () => k.cyl(x, H + 0.55, 0.4, 0, u * 1.36, u * 1.25, 4, '#7cc7d6', { ry: Math.PI / 4 })); k.ball(x, H + 0.6 + u * 1.25, 0.4, 0.14, C.gold, { detail: 0 }); }
+    airGable(k, -1, W, EG.turq); k.at(-W / 2 - 0.02, 0.5, 2.55, -Math.PI / 2, () => k.lit(dusk(0.02, 0.25), () => k.raw([-0.5, 0, 0.09, 0.5, 0, 0.09, 0.5, H * 0.38, 0.09, -0.5, 0, 0.09, 0.5, H * 0.38, 0.09, -0.5, H * 0.38, 0.09, -0.5, H * 0.38, 0.09, 0.5, H * 0.38, 0.09, 0, H * 0.62, 0.09], '#58b4c2')));
+    if (s >= 1) for (const [x, z] of [[W / 2 + 2.4, -3.9], [W / 2 + 6.4, 2.6]]) k.palm(x, z, 0.9, 0.06);
+    airTower(k, W, s, { foot: 1.35, neck: 0.75, wall: EG.pale, bands: EG.turq, cup: C.gold, top: EG.turq, seg: 8, at: 1 });
+  },
+  /* Kansai: one long wing of steel, high at the front and running out low towards the planes, its white bows on the outside */
+  kyoto(k, L, s, W, H, trim) {
+    airHall(k, W, H * 0.8, '#8fa3b5', C.white, ['#6fa3b8', '#86b6c8'], 1.3);
+    const w = W + 2.6, line = [[-5.1, H + 1.1], [-3.9, H + 1.3], [-2.4, H + 1.42], [-0.4, H + 1.3], [2.2, H + 0.85], [4.2, H + 0.1], [5.6, H * 0.74]], bow = (u) => -0.5 * u * u, n = Math.max(4, Math.round(w / 3)); airRoof(k, w, line, '#d3dbe1', '#e6ecf0', s >= 5 ? C.gold : C.white, Math.round(w / 1.5), bow);
+    for (let i = 0; i <= n; i++) { const x = -w / 2 + w * i / n, u = bow(x / w * 2); for (let j = 0; j + 1 < line.length; j++) k.beam([x, line[j][1] + u + 0.14, line[j][0]], [x, line[j + 1][1] + u + 0.14, line[j + 1][0]], 0.16, C.white); if (Math.abs(x) > 1.8) { k.beam([x, 0.1, -4.2], [x, line[0][1] + u, -5], 0.14, trim); } }
+    for (const e of [-1, 1]) for (let j = 1; j + 2 < line.length; j++) { const [z, y] = line[j], [t, v] = line[j + 1], x = e * W / 2, b = H * 0.8, u = bow(W / w) - 0.05; k.raw(e > 0 ? [x, b, z, x, y + u, z, x, v + u, t, x, b, z, x, v + u, t, x, b, t] : [x, b, z, x, v + u, t, x, y + u, z, x, b, z, x, b, t, x, v + u, t], '#86b6c8'); }
+    if (s >= 1) { k.blossom(W / 2 + 2.6, -3, 0.85, 0.06); pine(k, W / 2 + 2.8, 1.4, 1, 0.06); } if (s >= 3) k.torii(0, -7.2, 4.6, 3.1, KY.red);
+    airTower(k, W, s, { foot: 0.8, neck: 0.7, wall: '#e9eef2', bands: '#c3ced6', top: trim, seg: 6 });
+  },
+  /* Berlin Brandenburg: strict and flat. A wide thin roof on rows of slender posts, glass between bronze bars, walnut behind it */
+  berlin(k, L, s, W, H, trim) {
+    const br = '#6b5a4a'; airHall(k, W, H, '#8d857a', br, ['#5b7f8e', '#688c9a'], 1.1); k.box(0, 0.5, 0, W * 0.8, H - 0.5, 7.2, '#8a5a3a');
+    const w = W + 1.2, n = Math.round(w / 2.2); k.box(0, H + 0.22, 0, w, 0.36, 11.4, '#efece4'); k.box(0, H + 0.12, 0, w - 0.5, 0.12, 10.9, '#cfc8ba'); for (let i = 0; i <= n; i++) { const x = -w / 2 + 0.35 + (w - 0.7) * i / n; for (const z of [-5.4, 5.4]) if (z > 0 || Math.abs(x) > 1.3) k.box(x, 0.1, z, 0.16, H + 0.1, 0.16, br); }
+    const m = Math.round(W / 2.6); for (let i = 0; i < m; i++) for (const z of [-3.3, 0, 3.3]) { const x = (i + 0.5) / m * W - W / 2; if (s >= 3 && !z && Math.abs(x) < W * 0.24 + 0.8) continue; k.box(x, H + 0.58, z, 1.35, 0.1, 1.35, '#bdb7ab'); k.lit(-0.5, () => k.box(x, H + 0.66, z, 1.1, 0.06, 1.1, '#7fa9b8')); }
+    if (s >= 3) { k.box(0, H + 0.58, 0, W * 0.48, 1.1, 2.7, br); k.lit(dusk(0.02, 0.25), () => { for (const z of [-1.37, 1.37]) k.box(0, H + 0.8, z, W * 0.46, 0.66, 0.06, '#688c9a'); }); k.box(0, H + 1.66, 0, W * 0.48 + 0.7, 0.16, 3.3, '#efece4'); }
+    airGable(k, 1, W, br)
+    if (s >= 1) for (const z of [-2.6, 2.4]) k.poplar(W / 2 + 5, z, 0.85, 0.06);
+    const h = 5.6 + s * 0.9, x = -W / 2 - 4; k.box(x, 0, 0.5, 1.7, h, 1.7, '#e4dfd4'); for (let i = 1; i < 5; i++) k.box(x, h * i / 5, 0.5, 1.76, 0.2, 1.76, br); k.box(x, h, 0.5, 3, 0.3, 3, '#e4dfd4'); k.lit(-1.5, () => k.box(x, h + 0.3, 0.5, 2.7, 1, 2.7, '#7fc4dc')); k.box(x, h + 1.3, 0.5, 3.2, 0.26, 3.2, trim); k.cyl(x, h + 1.5, 0.5, 0.04, 0.07, 1.8, 5, TR.dark); k.lit(-2.5, () => k.ball(x, h + 3.4, 0.5, 0.17, '#ff5a4a', { detail: 0 }));
+  },
+  /* Pudong: a seagull that opens its wings, two swinging roofs of steel hung from white masts */
+  shanghai(k, L, s, W, H, trim) {
+    airHall(k, W, H, '#9aa3b0', C.white, ['#4f86b8', '#68a0cc'], 1.3); const w = W + 2.6, bow = (u) => 0.75 * u * u, n = Math.max(3, Math.round(W / 4.6));
+    airRoof(k, w, [[-6.3, H + 1.7], [-4.6, H + 0.95], [-2.6, H + 0.5], [-0.4, H + 0.4]], '#f4f7fa', '#cfdbe6', trim, Math.round(w / 1.8), bow); airRoof(k, w, [[-0.6, H + 1.35], [1.2, H + 0.85], [3.2, H + 0.75], [5.6, H + 1.35]], '#dfe8f0', '#b9cadb', trim, Math.round(w / 1.8), bow);
+    for (let i = 0; i <= n; i++) { const x = -W / 2 + W * i / n, u = bow(x / w * 2); k.beam([x, H, -0.5], [x, H + 3 + u, -0.5], 0.16, C.white); k.beam([x, H + 2.9 + u, -0.5], [x, H + 1.35 + u, -5.6], 0.06, C.white); k.beam([x, H + 2.9 + u, -0.5], [x, H + 1.15 + u, 4.9], 0.06, C.white); if (Math.abs(x) > 1.8) k.beam([x, 0.1, -4.8], [x, H + 1.35 + u, -5.7], 0.14, C.white); }
+    if (s >= 1) for (const z of [-3, 1.4]) k.tree(W / 2 + 2.6, z, 0.9, 0.06);
+    airTower(k, W, s, { foot: 1.2, neck: 0.6, wall: '#eef2f5', bands: '#19b4d8', top: trim, seg: 12 });
+  }
+};
+/* An old biplane, nose towards +z, wheels at y = 0 */
+function biplane(k, col, wing) {
+  k.loft([[0, 0.62, -2.3, 0.06, 0.12], [0, 0.72, -1.2, 0.22, 0.27], [0, 0.85, 0.1, 0.36, 0.4], [0, 0.88, 1.1, 0.36, 0.38], [0, 0.88, 1.45, 0.2, 0.22]], col, 8);
+  for (const [y, w, z] of [[0.62, 5.2, 0.5], [1.78, 5.9, 0.7]]) { k.box(0, y, z, w, 0.09, 1.05, wing); for (const e of [-1, 1]) k.box(e * (w / 2 - 0.45), y - 0.005, z, 0.5, 0.1, 1.06, col); }
+  for (const e of [-1, 1]) { for (const z of [0.25, 0.95]) { k.beam([e * 1.9, 0.7, z - 0.05], [e * 2, 1.8, z + 0.1], 0.06, C.wood); k.beam([e * 0.3, 1.15, z], [e * 0.5, 1.8, z + 0.1], 0.05, C.wood); } k.beam([e * 0.2, 0.6, 0.7], [e * 0.55, 0.24, 0.85], 0.07, C.wood); trWheel(k, e * 0.6, 0.85, 0.24, 0.12); }
+  k.box(0, 0.72, -2.05, 1.9, 0.06, 0.6, wing); k.box(0, 0.7, -2.2, 0.06, 0.8, 0.6, wing, { taper: 0.7 }); k.box(0, 1.16, -0.25, 0.44, 0.06, 0.6, TR.dark); k.quad([-0.2, 1.18, 0.1], [0.2, 1.18, 0.1], [0.16, 1.42, -0.02], [-0.16, 1.42, -0.02], TR.glass);
+  k.cyl(0, 0.88, 1.42, 0.02, 0.13, 0.24, 7, C.gold, { rx: Math.PI / 2 }); k.box(0, 0.12, 1.5, 0.14, 1.52, 0.05, C.wood);
+}
+/* The plot before there is an airport: a flying field in the grass (in Cairo in the sand) with a wooden hangar, two old planes, a pond, rows of flowers and trees of the city.
+   The gardens of the town around it stand at x < -19, z < 5 and x < -35, z < 20: everything here keeps clear of them. */
+function airfield(k, L) {
+  const sand = CITY.id === 'cairo', r = rng(57), T = CITY.theme, M = L.meadow, path = sand ? '#f3deae' : '#dcc596', Y = 0.07;
+  const grow = (x, z, q, s) => T.tree ? T.tree(k, x, z, q, s) : q < 0.3 ? k.cypress(x, z, s) : q < 0.6 ? k.umbrellaPine(x, z, s) : q < 0.86 ? k.tree(x, z, s * 1.1) : k.bush(x, z, s * 1.2);
+  const wild = (pts, step, by) => pts.flatMap((p, i) => { const q = pts[(i + 1) % pts.length], n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / step)); return Array.from({ length: n }, (_, j) => [p[0] + (q[0] - p[0]) * j / n + (r() - 0.5) * by, p[1] + (q[1] - p[1]) * j / n + (r() - 0.5) * by]); });
+  /* a plane seen from above, on a board that faces along z */
+  const sign = (x, y, z, col) => { k.box(x, y - 0.06, z, 1.5, 0.12, 0.05, col); for (const e of [-1, 1]) { k.beam([x + 0.16, y, z], [x - 0.26, y + e * 0.31, z], 0.05, col, 0.17); k.beam([x - 0.6, y, z], [x - 0.78, y + e * 0.17, z], 0.05, col, 0.1); } };
+  k.ao = false;
+  /* one meadow over the whole plot, a little lighter and darker here and there */
+  k.slab(trBlob(-34, 6, 10, 6.5, 10, 84, 0.24), 0.016, 0, M[3]);
+  trPaved(k, wild([[-17.4, -6.2], [18.6, -6.2], [20.6, -2], [19.6, 6], [20.6, 12], [24, 19], [24, 34], [18, 38], [-22, 38], [-27.5, 32], [-52, 31.4], [-55, 27], [-52, 22], [-36, 21.6], [-33.6, 17], [-34, 9], [-31, 6], [-19, 6], [-17.8, 2]], 3, 0.8), Y, 0.5, -0.02, M[0]);
+  for (const [x, z, a, b, sd, i] of [[-20, 13, 9, 4.4, 81, 1], [2, 16.5, 11, 3.4, 82, 7], [-6, 35, 12, 1.9, 83, 5], [12, 3, 6, 2.6, 85, 2]]) k.slab(trBlob(x, z, a, b, 14, sd, 0.14), Y + 0.012, 0, M[i]);
+  /* the strip: mown in lanes, marked with white boards */
+  for (let i = 0; i < 4; i++) k.slab(trChamfer(-15, 23.6 + i * 2.2, 74 - (i % 3 ? 0 : 1.6), 2.2, 0.5), Y + 0.026, 0, sand ? (i % 2 ? '#f6e0ae' : '#ead09a') : (i % 2 ? '#a9d668' : '#7fb846'));
+  k.ao = true;
+  for (let x = -50; x <= 20; x += 7) for (const z of [21.9, 31]) k.gable(x, Y, z, 0.5, 0.34, 1.1, C.white, { ry: Math.PI / 2 });
+  for (const [x, e] of [[-51.4, 1], [21.4, -1]]) for (const z of [23.6, 25.8, 28, 30.2]) k.box(x + e * 1.4, Y, z, 1.6, 0.07, 0.36, C.white);
+  /* trodden paths: from the gate to the hangar, the tables and the strip */
+  k.ao = false;
+const walk = (pts, w, y) => { const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z))), n = Math.round(c.getLength() / 0.9), A = [], B = []; for (let i = 0; i <= n; i++) { const p = c.getPointAt(i / n), t = c.getTangentAt(i / n), h = w / 2 * (0.92 + r() * 0.16); A.push([p.x - t.z * h, p.z + t.x * h]); B.unshift([p.x + t.z * h, p.z - t.x * h]); } k.slab([...A, ...B], Y + y, 0, path); };
+  walk([[0, -6.4], [0.1, -3], [1.6, 1], [2.6, 6], [1.8, 12], [2.6, 17], [2.4, 21.6]], 1.9, 0.034); walk([[2.3, 4.6], [4.6, 6.4], [7.4, 6.1], [9, 3.4]], 2.2, 0.044); walk([[1.2, 0], [-2, 3.2], [-6.4, 5.4], [-11, 5], [-15, 7], [-18.6, 9.6]], 1.4, 0.05);
+  k.ao = true;
+  /* the hangar: boards under a round roof, open towards the strip */
+  k.at(9, Y, 0, 0, () => {
+    const W = 8.4, D = 7.4, H = 1.9, n = 10, P = (i) => { const a = Math.PI * i / n; return [-Math.cos(a) * (W / 2 + 0.25), H + Math.sin(a) * 2.3]; };
+    k.box(0, 0, 0, W + 0.5, 0.06, D + 0.6, L.court[0]);
+    for (const e of [-1, 1]) { k.box(e * W / 2, 0, 0, 0.18, H + 0.1, D, L.timber || C.wood); for (let z = -D / 2 + 0.2; z < D / 2; z += 1.75) k.box(e * (W / 2 + 0.1), 0, z, 0.12, H, 0.16, C.white); }
+    k.box(0, 0, -D / 2, W, H + 0.1, 0.18, L.timber || C.wood);
+    for (let i = 0; i < n; i++) { const [a, y] = P(i), [b, q] = P(i + 1); k.quad([a, y, -D / 2 - 0.35], [b, q, -D / 2 - 0.35], [b, q, D / 2 + 0.35], [a, y, D / 2 + 0.35], i % 2 ? L.main : C.white); for (const z of [-D / 2 - 0.35, D / 2 + 0.35]) k.beam([a, y, z], [b, q, z], 0.17, C.white);
+      const x0 = Math.max(-W / 2, a), x1 = Math.min(W / 2, b); k.quad([x0, H, -D / 2], [x1, H, -D / 2], [x1, q, -D / 2], [x0, y, -D / 2], L.timber || C.wood); }
+    k.box(0, H + 0.9, D / 2 + 0.3, 3.4, 0.72, 0.1, C.white); sign(0, H + 1.26, D / 2 + 0.36, L.main);
+    k.at(0, 0.06, 2.7, 0, () => biplane(k, L.accent, C.cream));
+    for (const [x, c] of [[-3.4, L.accent], [-2.8, L.main]]) k.cyl(x, 0.06, -3, 0.27, 0.27, 0.75, 9, c);
+  });
+  k.at(-1.6, Y, 12.6, 0.5, () => biplane(k, L.main === C.gold ? C.red : L.main, C.white));
+  /* tables under parasols beside a little kiosk */
+  k.at(-9.5, Y, -1.4, 0, () => { k.box(0, 0, 0, 3.4, 2.1, 2.2, C.cream); k.box(0, 0, 0, 3.5, 0.3, 2.3, L.base); k.box(0, 0.95, 1.12, 2.3, 0.85, 0.06, TR.dark); k.box(0, 0.85, 1.25, 2.6, 0.1, 0.4, C.wood); k.hip(0, 2.1, 0, 4.2, 1, 3, L.roof);
+    for (let i = 0; i < 6; i++) { const x = -1.35 + i * 0.45; k.quad([x, 1.95, 1.12], [x + 0.45, 1.95, 1.12], [x + 0.45, 1.6, 2], [x, 1.6, 2], i % 2 ? C.white : L.accent); } });
+  for (const [x, z, c] of [[-12.6, 3, L.accent], [-8.4, 3.6, L.main], [-5, 1.6, C.gold]]) k.at(x, Y, z, x, () => { k.box(0, 0.62, 0, 1.5, 0.08, 0.8, C.ochre); for (const e of [-1, 1]) { k.box(0, 0.34, e * 0.72, 1.5, 0.07, 0.28, C.ochre); k.box(e * 0.5, 0, 0, 0.09, 0.62, 0.5, C.wood); k.box(e * 0.5, 0.26, 0, 0.09, 0.08, 1.6, C.wood); } k.cyl(0, 0, 0, 0.04, 0.05, 2.2, 5, C.white); k.wave(0.01, () => { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, b = a + Math.PI / 4; k.quad([0, 2.35, 0], [Math.cos(a) * 1.2, 1.85, Math.sin(a) * 1.2], [Math.cos(b) * 1.2, 1.85, Math.sin(b) * 1.2], [0, 2.35, 0], i % 2 ? C.white : c); } }); });
+  /* the pond, with stones and reeds */
+  k.ao = false;
+  if (sand) k.slab(trBlob(-23, 13, 7.4, 4.6, 16, 95, 0.14), Y + 0.03, 0, '#9cc45a');
+  k.slab(trBlob(-23, 13, 5.5, 3.2, 16, 96, 0.08), Y + 0.042, 0, '#d9c18c'); k.slab(trBlob(-23, 13, 4.9, 2.7, 16, 96, 0.08), Y + 0.054, 0, C.water); k.slab(trBlob(-23.6, 13.2, 2.8, 1.3, 12, 97, 0.1), Y + 0.066, 0, '#5ccbee');
+  k.ao = true;
+  for (let i = 0; i < 26; i++) { const a = i * 0.2417 + r() * 0.1, x = -23 + Math.cos(a) * 5.3, z = 13 + Math.sin(a) * 3.05; if (i % 3) k.ball(x, Y + 0.05, z, 0.2 + r() * 0.2, i % 2 ? '#b9b3a6' : '#a39c90', { detail: 0, sy: 0.7 }); else k.wave(0.05, () => { for (let j = 0; j < 4; j++) { const u = x + (r() - 0.5) * 0.6, v = z + (r() - 0.5) * 0.5, h = 0.7 + r() * 0.5; k.cyl(u, Y, v, 0.012, 0.045, h, 4, C.leaf); if (j < 2) k.cyl(u, Y + h * 0.8, v, 0.05, 0.05, 0.22, 5, C.woodDark); } }); }
+  for (const [x, z, a] of [[-24.6, 12.4, 0.4], [-23.4, 13.4, 1.4], [-21.4, 12.8, -0.8]]) k.at(x, Y + 0.05, z, a, () => { k.ball(0, 0.1, 0, 0.2, C.white, { detail: 0, sz: 1.5, sy: 0.8 }); k.ball(0, 0.36, 0.24, 0.11, C.white, { detail: 0 }); k.box(0, 0.32, 0.38, 0.08, 0.05, 0.12, '#ff9a2e'); });
+  k.bench(-23, 8.6, 0, Y);
+  /* a field in rows: lavender, tulips, or green beans on the Nile */
+  const rows = { rome: ['#e8483f', '#ffd23f'], paris: ['#9a6fd8', '#b48be0'], berlin: ['#ffd23f', '#f08a3c'], kyoto: ['#f06a9c', '#ffb3cc'], shanghai: ['#e84a5f', '#ffb347'] }[CITY.id] || ['#7fb548', '#5f9f3f'];
+  k.ao = false; k.slab(wild([[8, 9.6], [18.6, 9.6], [18.6, 18], [8, 18]], 2, 0.35), Y + 0.03, 0, C.soil); k.ao = true;
+  for (let j = 0; j < 6; j++) k.wave(0.015, () => { const z = 10.5 + j * 1.32; k.box(13.3, Y, z, 9.6, 0.22, 0.5, '#5f9f3f', { taper: 0.94 }); for (let i = 0; i < 16; i++) k.ball(8.8 + i * 0.6, Y + 0.32, z + (r() - 0.5) * 0.12, 0.24 + r() * 0.06, rows[(j >> 1) % 2], { detail: 0 }); });
+  /* trees in groups, bushes between them */
+  for (const [x, z, q, s] of [[-31.6, 9, 0.1, 1], [-29.6, 7.6, 0.45, 0.9], [-31.8, 12.6, 0.62, 1.05], [-31.4, 17.4, 0.2, 0.95], [-28.8, 18.6, 0.9, 1], [-16.2, 17.8, 0.5, 1.05], [-14, 18.8, 0.95, 1], [-14.6, 8.6, 0.12, 1], [-12.2, 9.8, 0.58, 0.95], [-16, -4.2, 0.4, 0.95], [-15.6, 1, 0.15, 0.95], [-13.8, -4.6, 0.92, 1], [16.6, -4, 0.1, 1], [17.4, -0.8, 0.48, 0.95], [16.6, 3, 0.96, 1.1], [18, 5.6, 0.3, 0.95], [-4.4, -4.6, 0.9, 0.9], [4, -4.8, 0.97, 0.9], [-20, 35.6, 0.2, 1], [-17.4, 36.2, 0.5, 1], [-6, 36, 0.9, 1.1], [-3.4, 35.8, 0.12, 0.95], [10, 36, 0.6, 1.05], [12.6, 35.4, 0.93, 1], [19, 34.6, 0.3, 1]]) k.at(0, Y - 0.02, 0, 0, () => grow(x, z, q, s));
+  /* a white fence along the street with a gate, the board that says what is to come, and the wind sock */
+  for (const e of [-1, 1]) { k.rail(e * 1.5, -6.05, e * 14.6, -6.05, Y, 0.72, C.white, { gap: 1.2, post: 0.13, cap: 0.1, capW: 0.08 }); k.box(e * 8.05, Y + 0.34, -6.05, 13.1, 0.1, 0.07, C.white); k.box(e * 1.5, 0, -6.05, 0.26, 2.5, 0.26, L.main); }
+  k.box(0, 2.5, -6.05, 4, 0.7, 0.16, L.main); for (const e of [-1, 1]) sign(0, 2.85, -6.05 + e * 0.1, C.white);
+  k.cyl(19, 0, 20, 0.07, 0.1, 3.4, 5, C.white); k.wave(0.05, () => { for (let i = 0; i < 4; i++) k.cyl(19.1 + i * 0.42, 3.2, 20, 0.28 - i * 0.05, 0.33 - i * 0.05, 0.42, 7, i % 2 ? C.white : '#ff8a3c', { rz: -Math.PI / 2 }); });
+  /* who lives here meanwhile */
+  if (sand) { camel(k, -9, Y, 14.6, 0.9, 1.1, L.accent); camel(k, -6.4, Y, 17.4, 0.9, -0.6, L.main); }
+  else for (const [x, z, a] of [[-9.6, 13.4, 0.6], [-7.8, 15.6, 2.4], [-11, 15.8, -1], [-6.2, 17.8, 1.4]]) k.at(x, Y, z, a, () => { k.ball(0, 0.62, 0, 0.36, '#fbf6ea', { detail: 1, sz: 1.45 }); k.ball(0, 0.8, 0.6, 0.18, '#4a4048', { detail: 0, sz: 1.3 }); k.ball(0, 0.94, 0.5, 0.15, '#fbf6ea', { detail: 0 }); for (const u of [-0.17, 0.17]) for (const v of [-0.28, 0.28]) k.box(u, 0, v, 0.09, 0.4, 0.09, '#4a4048'); });
+}
 /* the frame sits in the middle of the terminal; the apron lies behind it, then the taxiway and the runway at z = 27 */
 function buildAirport(k, s) {
   const L = trLook();
+  if (s < 0) return airfield(k, L);
   k.ao = false;
   /* Soft organic mowed-meadow variation integrated directly over the flat Tuscan terrain (no rectangular grass slab). */
   const meadows = [
@@ -273,24 +427,6 @@ function buildAirport(k, s) {
     [-40, 29, 11, 6, 87, '#8cc049'], [16, 33, 10, 5.5, 88, '#9bc956']
   ];
   for (const [mx, mz, rx, rz, sd] of meadows) k.slab(trBlob(mx, mz, rx, rz, 10, sd, 0.24), 0.012 + (sd % 3) * 0.004, 0, L.meadow[sd - 81]);
-  if (s < 0) {
-    /* Unopened site: organic construction clearing + softly graded dirt airstrip instead of harsh rectangles. */
-    k.slab(trBlob(0, 0.2, 16.5, 7.2, 16, 91, 0.18, { minZ: -6.6 }), 0.049, 0, '#bc9059');
-    k.slab(trBlob(-2.5, 0.4, 11.8, 4.8, 12, 92, 0.22, { minZ: -6.0 }), 0.053, 0, '#ae824d');
-    k.slab(trBlob(-7.5, 0.8, 4.6, 2.5, 9, 93, 0.22), 0.056, 0, '#d4ba8b');
-    k.slab(trBlob(6.2, -0.6, 4.2, 2.2, 8, 94, 0.24), 0.056, 0, '#ceb180');
-    /* Unpaved dirt airstrip with tapered gravel verge and subtle longitudinal wheel ruts. */
-    k.slab(trChamfer(-15, 27, 77, 10.6, 2.6), 0.024, 0, '#b5a27a');
-    k.slab(trChamfer(-15, 27, 73, 8.2, 1.8), 0.04, 0, '#c8b07b');
-    for (const dz of [-1.8, 1.8]) k.slab(trChamfer(-15, 27 + dz, 66, 1.55, 0.7), 0.048, 0, '#b89e6d');
-    k.slab(trBlob(-26, 27.4, 9.5, 2.0, 10, 102, 0.18), 0.046, 0, '#bfa674');
-    k.slab(trBlob(4, 26.6, 8.2, 1.9, 10, 103, 0.18), 0.046, 0, '#bfa674');
-    k.ao = true;
-    k.rubble(-8, 0, 3.4, 9, C.trav); buildScaffold(k, 5);
-    for (const y of [0.35, 0.75]) k.box(0, y, -6.6, 29, 0.14, 0.1, y > 0.5 ? C.red : C.white);
-    k.cyl(24, 0, 20, 0.07, 0.1, 3.2, 5, C.white); k.wave(0.05, () => k.cyl(24.8, 3, 20, 0.12, 0.32, 1.5, 7, '#ff8a3c', { rz: Math.PI / 2 }));
-    return;
-  }
   /* Runway with tapered compacted-gravel verge so dark tarmac blends naturally into the meadow. */
   k.slab(trChamfer(-15, 27, 81.5, 11.4, 2.8), 0.036, 0, '#b2a68f');
   k.slab(trChamfer(-15, 27, 79.4, 9.6, 1.6), 0.055, 0, '#9a938d');
@@ -309,20 +445,15 @@ function buildAirport(k, s) {
   for (let x = -39; x <= 9; x += 6) k.box(x, 0.12, 27, 3, 0.04, 0.36, C.white); for (const d of [-1, 1]) { k.box(-15, 0.12, 27 + d * 3.85, 77, 0.04, 0.2, C.white); for (const x of [-50.4, 20.4]) for (let i = 0; i < 4; i++) k.box(x, 0.12, 27 + d * (0.75 + i * 0.78), 4.6, 0.04, 0.4, C.white); }
   runwayNumber(k, '09', -45.4, 1); runwayNumber(k, '27', 15.4, -1);
   for (let x = -52; x <= 23; x += 7.5) for (const z of [22.4, 31.6]) { k.cyl(x, 0.04, z, 0.09, 0.13, 0.14, 6, TR.dark); k.lit(-2.2, () => k.dome(x, 0.17, z, 0.1, 0.13, 6, '#ffe9a3', { rings: 2 })); } for (let x = -30; x <= 20; x += 5) k.box(x, 0.12, 15.6, 2.4, 0.04, 0.16, C.gold);
-  /* terminal: longer and higher with every star */
-  const W = [12, 17, 22, 27, 32, 35][s], H = [2.8, 3.1, 3.5, 3.9, 4.4, 4.8][s], gold = s >= 5, trim = gold ? C.gold : L.main, n = Math.round(W / 1.6), N = 14;
+  /* terminal: longer and higher with every star. Every city has the one of its own airport; the door is always in the middle of the front, at z = -3.7 */
+  const W = [12, 17, 22, 27, 32, 35][s], H = [2.6, 2.8, 3.0, 3.3, 3.6, 3.9][s], gold = s >= 5, trim = gold ? C.gold : L.main;
   k.slab(trChamfer(0, -0.7, W + 2.8, 13.4, 1.8, true, true), 0.1, 0.08, L.court[0], L.court[1]);
-  k.slab(trChamfer(0, -4.6, W + 0.6, 4.2, 1.2, true, false), 0.106, 0, L.court[2]);
-  k.box(0, 0.1, 0, W, H, 7.4, s < 2 ? L.stone : TR.steel); k.box(0, 0.1, 0, W + 0.1, 0.45, 7.5, s < 2 ? L.base : '#8fa3b5');
-  for (let i = 0; i < n; i++) for (const z of [-3.72, 3.72]) k.lit(dusk(0.02, 0.25), () => k.box((i + 0.5) / n * W - W / 2, 0.75, z, W / n - 0.3, H - 1.5, 0.12, i % 2 ? '#5f97b0' : '#6ea6bd'));
-  if (s < 2) L.sleek ? k.jroof(0, H + 0.1, 0, W + 1.6, 9.4, 1.6, L.roof) : k.hip(0, H + 0.1, 0, W + 1, 1.3, 8.6, L.roof); else for (let i = 0; i < N; i++) {
-    const f = (j) => [(j / N - 0.5) * (W + 1.6), H + 0.5 + Math.abs(Math.sin(j / N * Math.PI * (s >= 4 ? 4 : 3))) * (0.7 + s * 0.12)], [a, y] = f(i), [b, q] = f(i + 1);
-    k.quad([a, y, -5], [b, q, -5], [b, q, 4.8], [a, y, 4.8], gold && i % 2 ? '#ffd968' : i % 2 ? '#ffffff' : '#dfe8ee'); for (const z of [4.8, -5]) k.beam([a, y, z], [b, q, z], 0.22, trim); k.quad([a, H, 3.6], [b, H, 3.6], [b, q, 3.6], [a, y, 3.6], TR.glass); k.quad([b, H, -3.6], [a, H, -3.6], [a, y, -3.6], [b, q, -3.6], TR.glass);
-  }
-  k.box(0, 0.1, -4.4, 3.4, 2.4, 1.6, L.main); k.box(0, 0.12, -5.22, 2.2, 1.9, 0.12, TR.dark); for (const x of [-W / 2 - 0.2, W / 2 + 0.2]) k.lamp(x, -6, 2.7, 0.08);
-  for (let x = 3.6; x < W / 2; x += 3.4) for (const e of [-1, 1]) { k.box(e * x, 0.1, -6.3, 1.7, 0.36, 0.6, C.travLight); k.box(e * x, 0.46, -6.3, 1.5, 0.3, 0.44, '#5f9f55'); }
-  /* control tower */
-  const th = 5.6 + s * 0.9, tx = -W / 2 - 4; k.cyl(tx, 0, 0.5, 0.8, 1.15, th, 9, C.white); k.cyl(tx, th * 0.5, 0.5, 1, 1.04, 0.5, 9, L.accent); k.cyl(tx, th, 0.5, 1.9, 1, 0.7, 9, TR.steel); k.lit(-1.5, () => k.cyl(tx, th + 0.7, 0.5, 2, 1.75, 1, 9, '#7fc4dc')); k.cyl(tx, th + 1.7, 0.5, 1.2, 2.1, 0.4, 9, trim); k.cyl(tx, th + 2.1, 0.5, 0.04, 0.07, 1.7, 5, TR.dark); k.lit(-2.5, () => k.ball(tx, th + 3.8, 0.5, 0.17, '#ff5a4a', { detail: 0 }));
+  k.slab(trChamfer(0, -5.4, W + 0.6, 3.4, 1.2, true, false), 0.106, 0, L.court[2]);
+  const style = TERMINAL[CITY.id] || TERMINAL.rome; style(k, L, s, W, H, trim);
+  for (const x of [-W / 2 - 0.2, W / 2 + 0.2]) k.lamp(x, -6.6, 2.7, 0.08);
+  /* what stands in front of it: green in boxes, benches, trolleys for the luggage. The way to the door stays free */
+  for (let x = 4.4; x < W / 2; x += 4.6) for (const e of [-1, 1]) { k.box(e * x, 0.1, -6.7, 1.7, 0.36, 0.6, L.court[1]); k.box(e * x, 0.46, -6.7, 1.5, 0.3, 0.44, '#5f9f55'); if (x + 2.3 < W / 2) k.bench(e * (x + 2.3), -6.7, 0, 0.1); }
+  if (s >= 1) for (let i = 0; i < 4; i++) k.at(-2.5 - i * 0.24, 0.1, -4.75, 0, () => { k.box(0, 0.14, 0, 0.2, 0.05, 0.62, '#aab6c1'); k.beam([0, 0.16, -0.28], [0, 0.72, -0.36], 0.05, '#aab6c1'); k.box(0, 0.7, -0.36, 0.2, 0.06, 0.06, L.accent); });
   /* parked planes and the bridges that lead to them */
   const stand = [-1, -13, 11], livery = L.livery; for (let i = 0; i < Math.min(3, Math.ceil(s / 2 + 0.5)); i++) { const x = stand[i]; if (Math.abs(x) > W / 2 + 3) continue; k.at(x, 0.12, 10.6, Math.PI, () => buildPlane(k, ...livery[i])); if (s >= 3) { for (const [z, d, w] of [[4.8, 2.6, 0.86], [7.3, 2.9, 0.74]]) { k.box(x + 1.7, 0.95, z, w, 0.88, d, TR.steel); k.box(x + 1.7, 1.2, z, w + 0.05, 0.34, d - 0.3, TR.glass); k.box(x + 1.7, 1.83, z, w + 0.1, 0.06, d + 0.06, trim); for (let q = -1; q < 2; q++) k.box(x + 1.7, 1.18, z + q * d / 3.4, w + 0.09, 0.4, 0.06, TR.steel); }
     k.box(x + 1.2, 0.9, 8.7, 1.1, 0.95, 0.72, L.main); k.box(x + 0.72, 0.86, 8.7, 0.16, 1.05, 0.82, TR.dark); k.cyl(x + 1.7, 0.1, 7.9, 0.1, 0.12, 0.85, 7, '#aab6c1'); k.box(x + 1.7, 0.2, 7.9, 0.9, 0.12, 0.16, '#aab6c1'); for (const e of [-0.42, 0.42]) trWheel(k, x + 1.7 + e, 7.9, 0.17, 0.12); }
@@ -334,7 +465,7 @@ function buildAirport(k, s) {
   if (s >= 3) { serve(21.6, 11.9, Math.PI / 2, () => apronFollowMe(k)); serve(-6.9, 7.4, 0.12, () => apronTrain(k, '#f6c21f', 3 - (s < 4))); }
   if (s >= 5) serve(18.6, 14.4, Math.PI / 2, () => apronTanker(k, L.accent));
   if (s >= 1) for (const x of [-1, -13, 11].slice(0, Math.min(3, Math.ceil(s / 2 + 0.5)))) if (Math.abs(x) <= W / 2 + 3) for (const [dx, dz] of [[-5.7, 12.9], [5.7, 12.9], [0, 5.9]]) { k.box(x + dx, G, dz, 0.26, 0.03, 0.26, TR.dark); k.cyl(x + dx, G + 0.03, dz, 0.03, 0.11, 0.36, 7, '#ff7a35'); k.cyl(x + dx, G + 0.14, dz, 0.062, 0.084, 0.09, 7, C.white); }
-  if (s >= 4) for (const x of [-W / 2 + 2, W / 2 - 2]) k.flag(x, 0.1, -6.2, 5.4, L.flag, { stripe: C.white, w: 1.5, fh: 0.9 });
+  if (s >= 4) for (const x of [-W / 2 + 0.8, W / 2 - 0.8]) k.flag(x, 0.1, -6.9, 5.4, L.flag, { stripe: C.white, w: 1.5, fh: 0.9 });
   k.mark(0, 2.4, -6, '#ffd08a', 1.5); k.mark(-6, 3, 9, '#fff0cc', 2); k.mark(9, 3, 9, '#fff0cc', 1.8);
 }
 /* x, z, ry = middle of the plot and the way it is turned; box = the ground it takes: middle in the own frame, width, depth;
@@ -342,19 +473,20 @@ function buildAirport(k, s) {
 const TRANSIT = { rome: [
   { id: 'termini', name: 'Roma Termini', kind: 'train', x: 108.7, z: -13, ry: -Math.PI / 2, box: [0, -0.4, 27, 21], tall: [3, 6, 6.6, 7.2, 7.8, 8.6, 9.6], node: 'termini', glow: '#ffd9a0', costs: [5e3, 6e4, 1.5e6, 6e7, 3e9, 1.5e11],
     text: 'Trains bring guests from all over Italy.', build: buildTermini },
-  { id: 'airport', name: 'Fiumicino Airport', kind: 'plane', x: -84, z: 90, ry: 0, box: [-3, 0, 48, 14], tall: [3, 9, 10, 11, 12, 13, 14], node: 'airport', glow: '#dfeaff', costs: [2.5e5, 5e6, 2e8, 8e9, 3e11, 1e13],
+  { id: 'airport', name: 'Fiumicino Airport', kind: 'plane', x: -107.6, z: 20, ry: -Math.PI / 2, box: [-3, 0, 48, 14], tall: [3, 9, 10, 11, 12, 13, 14], node: 'airport', glow: '#dfeaff', costs: [2.5e5, 5e6, 2e8, 8e9, 3e11, 1e13],
     text: 'Planes bring guests from all over the world.', build: buildAirport }
 ] };
-/* The airport of every city lies in the south; the station stands where the lines of its own town come in, `side` = the way it looks (0 south, 90 east, -90 west). Its front is 13.7 metres
+/* Every airport lies on another side of its town, near where the real one is; `ry` = the way its runway lies (0 south, 90 degrees east, 180 north, -90 west). In the west and in the north the camera
+   sees its front. The gardens and roads out of town keep clear of the runway, and of where planes come in: from +x of its frame, below 6 metres up to x = 55. The station stands where the lines of its own town come in, `side` = the way it looks (0 south, 90 east, -90 west). Its front is 13.7 metres
    from the middle of its street, that of the airport 10.6. */
-const hubPair = (x, z, ax, az, ry, station, airport, side = -90) => [
+const hubPair = (x, z, ax, az, ry, station, airport, side = -90, exit = 0) => [
   { id: 'termini', name: station[0], kind: 'train', x: x - 13.7 * Math.round(Math.sin(side * Math.PI / 180)), z: z - 13.7 * Math.round(Math.cos(side * Math.PI / 180)), ry: side * Math.PI / 180, box: [0, -0.4, 27, 21], tall: [3, 7, 7.6, 8.2, 8.8, 9.6, 10.6], node: 'termini', glow: '#ffd9a0', costs: [5e3, 6e4, 1.5e6, 6e7, 3e9, 1.5e11], text: station[1], build: buildTermini },
-  { id: 'airport', name: airport[0], kind: 'plane', x: ax + 10.6 * Math.sin(ry), z: az + 10.6 * Math.cos(ry), ry, box: [-3, 0, 48, 14], tall: [3, 9, 10, 11, 12, 13, 14], node: 'airport', glow: '#dfeaff', costs: [2.5e5, 5e6, 2e8, 8e9, 3e11, 1e13], text: airport[1], build: buildAirport }];
-TRANSIT.paris = hubPair(-71, -10, 38, 70, 0.2, ['Gare Montparnasse', 'Fast trains bring guests from Bordeaux, Brittany and the Atlantic.'], ['Charles de Gaulle Airport', 'Planes bring guests from all over the world.'], 90);
-TRANSIT.berlin = [{ id: 'termini', name: 'Berlin Hauptbahnhof', kind: 'train', x: 16, z: -51, ry: 0, box: [0, -0.2, 28, 17], tall: [3, 9, 11, 14.5, 15.5, 16.5, 17], node: 'termini', glow: '#ffe6c0', costs: [5e3, 6e4, 1.5e6, 6e7, 3e9, 1.5e11], text: 'A hall of glass high over the street. Trains from Hamburg and Warsaw meet in it and go on right through the town.', build: (k, s) => buildHauptbahnhof(k, s), rail: true }, hubPair(70, -36, -50, 53, -0.1, ['Berlin Hauptbahnhof', 'Trains cross on two levels and bring guests from Hamburg, Munich and Warsaw.'], ['Berlin Brandenburg Airport', 'Opened late. Planes are on time.'])[1]];      // rail: its trains go through the town on the viaduct of the plan (viaduct.js)
-TRANSIT.cairo = hubPair(31, -57.5, -50, 53, -0.1, ['Ramses Station', 'Trains bring guests along the Nile, from Alexandria to Aswan.'], ['Cairo International Airport', 'Planes bring guests from all over the world.'], 0);
-TRANSIT.kyoto = [{ id: 'termini', name: 'Kyoto Station', kind: 'train', x: -8, z: 63.5, ry: Math.PI, box: [0, -0.9, 28, 18.4], tall: [3, 8, 9.5, 11, 12, 13, 13.5], node: 'termini', glow: '#ffe6c0', costs: [5e3, 6e4, 1.5e6, 6e7, 3e9, 1.5e11], text: 'The bullet trains from Tokyo and Osaka meet high over the street, in a hall of steel and glass.', build: (k, s) => buildKyotoStation(k, s), rail: true }, hubPair(70, 50, -50, 56.4, -0.06, ['', ''], ['Kansai Airport', 'Planes bring guests from all over the world.'])[1]];
-TRANSIT.shanghai = hubPair(95, 61, -88, 50, 0, ['Hongqiao Station', 'Fast trains glide in from all over the country, one every few minutes.'], ['Pudong Airport', 'Planes bring guests from all over the world.']);
+  { id: 'airport', name: airport[0], kind: 'plane', x: ax + 10.6 * Math.sin(ry), z: az + 10.6 * Math.cos(ry), ry, box: [-1, 0, 52, 14], tall: [3, 9, 10, 11, 12, 13, 14], node: 'airport', glow: '#dfeaff', costs: [2.5e5, 5e6, 2e8, 8e9, 3e11, 1e13], text: airport[1], build: buildAirport, ...(exit ? { exit } : {}) }];
+TRANSIT.paris = hubPair(-71, -10, 75.6, 21, Math.PI / 2, ['Gare Montparnasse', 'Fast trains bring guests from Bordeaux, Brittany and the Atlantic.'], ['Charles de Gaulle Airport', 'Planes bring guests from all over the world.'], 90, -1);
+TRANSIT.berlin = [{ id: 'termini', name: 'Berlin Hauptbahnhof', kind: 'train', x: 16, z: -51, ry: 0, box: [0, -0.2, 28, 17], tall: [3, 9, 11, 14.5, 15.5, 16.5, 17], node: 'termini', glow: '#ffe6c0', costs: [5e3, 6e4, 1.5e6, 6e7, 3e9, 1.5e11], text: 'A hall of glass high over the street. Trains from Hamburg and Warsaw meet in it and go on right through the town.', build: (k, s) => buildHauptbahnhof(k, s), rail: true }, hubPair(70, -36, 65.5, 56.5, Math.PI / 4, ['Berlin Hauptbahnhof', 'Trains cross on two levels and bring guests from Hamburg, Munich and Warsaw.'], ['Berlin Brandenburg Airport', 'Opened late. Planes are on time.'], -90, 1)[1]];      // rail: its trains go through the town on the viaduct of the plan (viaduct.js)
+TRANSIT.cairo = hubPair(31, -57.5, 69, -50, Math.PI * 0.75, ['Ramses Station', 'Trains bring guests along the Nile, from Alexandria to Aswan.'], ['Cairo International Airport', 'Planes bring guests from all over the world.'], 0, -1);
+TRANSIT.kyoto = [{ id: 'termini', name: 'Kyoto Station', kind: 'train', x: -8, z: 63.5, ry: Math.PI, box: [0, -0.9, 28, 18.4], tall: [3, 8, 9.5, 11, 12, 13, 13.5], node: 'termini', glow: '#ffe6c0', costs: [5e3, 6e4, 1.5e6, 6e7, 3e9, 1.5e11], text: 'The bullet trains from Tokyo and Osaka meet high over the street, in a hall of steel and glass.', build: (k, s) => buildKyotoStation(k, s), rail: true }, hubPair(70, 50, -68, 17, -Math.PI / 2, ['', ''], ['Kansai Airport', 'Planes bring guests from all over the world.'])[1]];
+TRANSIT.shanghai = hubPair(95, 61, -88, 50, 0, ['Hongqiao Station', 'Fast trains glide in from all over the country, one every few minutes.'], ['Pudong Airport', 'Planes bring guests from all over the world.'], -90, 1);
 TRANSIT.shanghai[1].field = [-13.8, 16.6, 86, 50];   // apron and runway lie inside the town
 /* Bad Gastein: a line along the edge of the mountain, high above the town, out of one tunnel and into the next (line: where it lies, its single track, where the tunnels begin, where trains stop) */
 TRANSIT.gastein = [{ id: 'termini', name: 'Bad Gastein Station', kind: 'train', x: -72, z: -10, ry: Math.PI / 2, box: [0, 7.2, 25, 7.8], tall: [3, 6, 6.6, 8, 8.4, 11, 11.6], node: 'termini', glow: '#ffd9a0', costs: [6e3, 8e4, 2e6, 8e7, 4e9, 2e11], text: 'Trains come through the tunnels from all over the Alps.', build: buildBahnhof,

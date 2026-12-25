@@ -81,7 +81,7 @@ varying flat float crown_at;         // that in the city, in half metres
 varying vec2 stem;                   // how far from the middle of the trunk
 #endif
 varying flat vec3 haze;              // colour of the haze, ready for the screen
-#if !defined(DEPTH) && !defined(PLATE) && !defined(BACKDROP) && !defined(FX) && !defined(PERSON)
+#if !defined(DEPTH) && (!defined(PLATE) || defined(LITE)) && !defined(BACKDROP) && !defined(FX) && !defined(PERSON)      // the resting picture has to be worked out with the same sums as the moving city, or its light jumps
 #define READY                        // most faces have the same light all over: their colours are worked out once per face, see tools/weld_models.gd
 varying flat uvec4 ready;            // how it looks in the shadow, and what the sun adds under a thick cloud, a thin one, none
 varying vec2 soft;                   // haze and clouds per corner, for slow devices
@@ -123,7 +123,11 @@ vec3 waves(vec3 x) { vec3 s = abs(fract(x * 0.15915494 - 0.25) * 2.0 - 1.0); ret
 const uint BELOW = 256u;             // the layer of the camera in scripts/blend.gd
 const uint TOPS = 512u;              // and in scripts/hollows.gd
 uniform float reach = 500.0;         // how far away the deepest spot of the picture is
+#ifdef ONLY_READY
+#define stirs soft.y                 // no varying of its own: there are few, and the clouds are for the sheet to work out
+#else
 varying float stirs;                 // sways or ripples: that is not still
+#endif
 #endif
 #ifdef BACKDROP
 uniform sampler2D dim_pic : filter_nearest, repeat_disable;    // how the city looks in the shadow
@@ -615,7 +619,7 @@ void vertex() {
 	UV = vec2(-0.0001, 0.18);
 	COLOR = vec4(0.2, 0.6, 0.65, 0.0);
 #endif
-#ifdef PLATE
+#if defined(PLATE) && !defined(ONLY_READY)
 	stirs = UV.x == 0.0 ? 0.0 : 1.0;
 #endif
 	vec3 tint = vec3(1.0);
@@ -1006,7 +1010,11 @@ void vertex() {
 			ready = uvec4(pack(seen), pack(a), pack(b), pack(d));
 			side = pack(wn * 0.5 + 0.5) | (plain ? 1u << 30u : 2u << 30u);
 #ifdef ONLY_READY
+#ifdef PLATE
+			float t = 2.0;      // no cloud
+#else
 			float t = (soft.y - CLOUD) / (1.0 - CLOUD) * 2.0;
+#endif
 			l_dim = plain ? seen : 2.0 * seen;
 			l_sun = a + t * (b - a) + 0.5 * t * (t - 1.0) * (a - 2.0 * b + d);
 			if (!plain) l_sun = to_screen(l_sun);
@@ -1018,6 +1026,9 @@ void vertex() {
 #endif
 		}
 	}
+#if defined(PLATE) && defined(ONLY_READY)
+	stirs = UV.x == 0.0 ? 0.0 : 1.0;
+#endif
 #endif
 #if defined(GLIDE) || defined(FX)
 	VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
@@ -1178,7 +1189,10 @@ void fragment() {
 #endif
 #endif
 #ifdef ONLY_READY
-	// where the processor draws: nothing but simple sums, and no "if"
+	// where the processor draws, and with "low": nothing but simple sums, and no "if"
+#ifdef PLATE
+	if (stirs > 0.0 || CAMERA_VISIBLE_LAYERS == BELOW) discard;      // nothing here asks for the picture of scripts/blend.gd
+#endif
 #ifdef CASCADE
 	vec4 fall_ = running();
 	if (fall_.a < 0.5) discard;
@@ -1218,10 +1232,19 @@ void fragment() {
 	// the same as depth_in(), without a condition: nothing there (alpha 0) counts as 2
 	vec3 q = l_map + l_off;
 	ivec2 i = ivec2(q.xy);
-	float deep = min(dot(texelFetch(g_still, i, 0), vec4(1.0, 1.0 / 255.0, 0.0, -2.0)), dot(texelFetch(g_moving, i, 0), vec4(1.0, 1.0 / 255.0, 0.0, -2.0)));
+	float deep = dot(texelFetch(g_still, i, 0), vec4(1.0, 1.0 / 255.0, 0.0, -2.0));
+#ifndef PLATE
+	deep = min(deep, dot(texelFetch(g_moving, i, 0), vec4(1.0, 1.0 / 255.0, 0.0, -2.0)));
+#endif
 	vec2 inside = step(abs(q.xy - 0.5 * g_shadow.x), vec2(0.5 * g_shadow.x - 1.0));
-	seen += c * l_sun * (1.0 - shade * inside.x * inside.y * (1.0 - step(q.z, deep)));
+	vec3 sun = c * l_sun * (1.0 - shade * inside.x * inside.y * (1.0 - step(q.z, deep)));
+#ifdef PLATE
+	if (CAMERA_VISIBLE_LAYERS == TOPS) ALBEDO = exactly(to_screen(paint));      // for scripts/hollows.gd: everything in its own colour
+	else ALBEDO = plate(CAMERA_VISIBLE_LAYERS, -VERTEX.z, mix(min(seen, vec3(1.0)), haze, soft.x), sun * (1.0 - soft.x), 0.0);
+#else
+	seen += sun;
 	ALBEDO = mix(min(seen, vec3(1.0)), haze, soft.x);
+#endif
 #elif defined(READY)
 	float glass = 1.0, lit = 1.0;
 #ifdef PANES

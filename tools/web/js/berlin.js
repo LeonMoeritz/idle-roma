@@ -283,11 +283,11 @@ function berlinPlan() {
   return {
     map: { x: 0, z: 0, a: 88, b: 76, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[-10, 9.4, 0.09], [26, 9.6, 0.1]], park: [-60, -4], hills: BERLIN_HILLS, balloons: [[-58, 25, 34], [-16, 27, 2], [50, 26, -56]],
     nodes: {
-      gateQs: [S(-75)[0], -75], gateQn: [N(-75)[0], -75], gateN: G(-66), gateNE: G(-44), gateE: G(7), gateSE: G(37), gateS: G(70), gateSr: [N(75)[0], 75], gateSW: G(155), gateW: G(188), gateNW: G(-122),
+      gateQs: [S(-75)[0], -75], gateQn: [N(-75)[0], -75], gateN: G(-66), gateNE: G(-44), gateE: G(7), gateSr: [N(75)[0], 75], gateSW: G(155), gateW: G(188), gateNW: G(-122),
       sE: ringAt(P, 4), sN: ringAt(P, -84), sW: ringAt(P, 178), sS: ringAt(P, 92),
       bW1: end(0, -1), bE1: end(0, 1), bW2: end(1, -1), bE2: end(1, 1), bW3: end(2, -1), bE3: end(2, 1),
       reichstag: [-42.5, -26.6], tor: [-37, 11.8], potsdam: [-74, 23], check: [-38, 33],
-      oran: [40, -42], termini: [16, -38], nordbahn: [70, -36], dom: [25, 10.4], hacke: [41, 12.6], alex: [58, 16.2], prenz: [77, 13], gallery: [36, 48], ost: [58, 48], warschau: [76, 41], airport: [-50, 53]
+      oran: [40, -42], termini: [16, -38], nordbahn: [70, -36], dom: [25, 10.4], hacke: [41, 12.6], alex: [58, 16.2], prenz: [77, 13], gallery: [36, 48], ost: [58, 48], warschau: [76, 41], tempelhof: [-50, 53], airport: [65.5, 56.5]
     },
     streets: [
       { name: 'Reichstagufer', rank: 1, pave: 9, pts: ['gateQn', N(-62), N(-46), 'bE1', N(-16), N(-4), 'bE2', N(20), N(32), 'bE3', N(58), 'gateSr'] },
@@ -305,22 +305,22 @@ function berlinPlan() {
       { name: 'Schönhauser Allee', rank: 1, pave: 9, pts: ['nordbahn', [73, -25], [76.6, -10], 'prenz'] },
       { name: 'Karl-Marx-Allee', rank: 1, pave: 10, pts: ['alex', [58.6, 32], 'ost'] },
       { name: 'Danziger Straße', pave: 9, pts: ['prenz', [80, 27], 'warschau'] },
-      { name: 'Mühlenstraße', rank: 1, pave: 10, pts: ['bE3', 'gallery', 'ost', 'warschau', 'gateSE'] },
-      { name: 'Stralauer Allee', pave: 9, pts: ['ost', [51, 61], 'gateS'] },
+      { name: 'Mühlenstraße', rank: 1, pave: 10, pts: ['bE3', 'gallery', 'ost', 'warschau'] },
+      { name: 'Adlergestell', pave: 9, pts: ['warschau', [75, 47.6], 'airport', [55, 67], 'gateSr'] },
       { name: 'Wilhelmstraße', pave: 9, pts: ['tor', 'check'] },
       { name: 'Oranienstraße', rank: 1, pave: 9, pts: ['check', [-24, 36], 'bW3'] },
       { name: 'Potsdamer Straße', pave: 9, pts: ['potsdam', [-80, 34], 'gateSW'] },
-      { name: 'Mehringdamm', pave: 9, pts: ['check', [-41, 43], 'airport'] },
-      { name: 'Köpenicker Straße', pave: 9, pts: ['bW3', [-15, 53], [-30, 55.5], 'airport'] },
-      { name: 'Tempelhofer Damm', pave: 9, pts: ['airport', [-64, 47], 'potsdam'] },
+      { name: 'Mehringdamm', pave: 9, pts: ['check', [-41, 43], 'tempelhof'] },
+      { name: 'Köpenicker Straße', pave: 9, pts: ['bW3', [-15, 53], [-30, 55.5], 'tempelhof'] },
+      { name: 'Tempelhofer Damm', pave: 9, pts: ['tempelhof', [-64, 47], 'potsdam'] },
       { name: 'Moltkebrücke', pave: 0, bridge: true, pts: ['bW1', 'bE1'] },
       { name: 'Schlossbrücke', pave: 0, bridge: true, pts: ['bW2', 'bE2'] },
       { name: 'Oberbaumbrücke', pave: 0, bridge: true, pts: ['bW3', 'bE3'] },
       { name: 'Großer Stern', pave: 10, ring: 'piazza', c: P, pts: ['sE', 'sN', 'sW', 'sS'] }
     ],
     /* the city railway: in from Spandau, over the Spree into the main station, above Rosenthaler Straße to Alexanderplatz and on to the east */
-    viaduct: { stop: [16, -53], way: [[-235, -38], [-160, -51], [-100, -58], [-68, -61], [-46, -63], [-28, -60.5], [-6, -53], [16, -53], [39.4, -53], 'oran', 'hacke', 'alex', 'ost', [61.5, 62], [67, 82], [80, 125], [104, 230]] },
-    entrances: ['gateQs', 'gateQn', 'gateN', 'gateNE', 'gateE', 'gateSE', 'gateS', 'gateSr', 'gateSW', 'gateW', 'gateNW', 'termini', 'airport'],
+    viaduct: { stop: [16, -53], way: [[-235, -38], [-160, -51], [-100, -58], [-68, -61], [-46, -63], [-28, -60.5], [-6, -53], [16, -53], [39.4, -53], 'oran', 'hacke', 'alex', 'prenz', [92, 8], [140, -4], [235, -20]] },
+    entrances: ['gateQs', 'gateQn', 'gateN', 'gateNE', 'gateE', 'gateSr', 'gateSW', 'gateW', 'gateNW', 'termini', 'airport'],
     bus: ['bW2', 'tor', 'check', 'bW3', 'bE3', 'bE2']
   };
 }
@@ -520,7 +520,7 @@ CITIES.push((() => {
     id: 'berlin', light: BERLIN_LIGHT, name: 'Berlin', country: 'Germany', lat: 52.5, lon: 13.4, stars: 22, hero: 'fernsehturm', tagline: 'Turning up the bass', text: 'A painted wall, a gate and a silver ball in the sky.', stages: ['Worn', 'Patched', 'Restored', 'Splendid', 'Legendary'], landmarks: BERLIN_SITES, projects, quests: goals, plan: berlinPlan, theme: BERLIN_THEME,
     traffic: { cinque: 7, berlina: 16, taxi: 9, van: 8, ape: 0, vespa: 5, bus: 1 },
     guideLines: ['This way, bitte!', 'Mind the bike lane!', 'Follow the flag!', 'Currywurst after this.', 'Any questions?', 'No climbing!', 'Alles klar?'], touristLines: ['Wunderbar!', 'Wow!', 'Selfie time!', 'My feet...', 'So much sky!', 'Pretzel next?', 'Is that the wall?', 'Photo, please?'],
-    vip: { name: 'the kaiser', cap: 'The kaiser', from: ['gateNW', 'gateW', 'gateQs'], to: ['gateSE', 'gateS', 'gateE'], mid: ['reichstag', 'tor', 'bE2'],
+    vip: { name: 'the kaiser', cap: 'The kaiser', from: ['gateNW', 'gateW', 'gateQs'], to: ['airport', 'gateSr', 'gateE'], mid: ['reichstag', 'tor', 'bE2'],
       model(k) { k.box(0, -0.4, 0, 0.5, 0.5, 0.36, '#f3f1ea', { taper: 0.94 }); k.box(0, 0.06, 0, 0.56, 0.46, 0.36, '#2c3f73', { taper: 1.06 }); k.box(0, 0.08, 0.17, 0.12, 0.42, 0.06, BLN.red, { rz: 0.5 }); for (const d of [-1, 1]) { k.box(d * 0.3, 0.46, 0, 0.2, 0.09, 0.36, C.gold); k.box(d * 0.1, 0.72, 0.25, 0.2, 0.06, 0.07, '#8a8078', { rz: d * 0.45 }); } k.cyl(0, 0.94, 0, 0.27, 0.31, 0.12, 9, '#2f2f38'); k.dome(0, 1.06, 0, 0.27, 0.26, 9, '#2f2f38', { rings: 3 }); k.box(0, 0.98, 0.27, 0.22, 0.18, 0.05, C.gold); k.cyl(0, 1.3, 0, 0.02, 0.06, 0.3, 6, C.gold); } }
   };
 })());
