@@ -169,11 +169,10 @@ static func steps(list: Array, purse: float) -> int:
 		n += 1
 	return n
 
-## So many levels does one tap buy: "1", "10" (fewer if there is not money for all of them), "star" (all that are missing up to the next
-## star, or after the last one up to the next step in the price) or "max".
+## So many levels does one tap buy: "1", "10" (fewer if there is not money for all of them) or "star" (all that are missing up to the next
+## star, or after the last one up to the next step in the price).
 static func amount(id: String, mode: String) -> int:
 	match mode:
-		"max": return maxi(1, can_buy(id))
 		"10": return clampi(can_buy(id), 1, 10)
 		"star": return (next_star(lv(id)) if next_star(lv(id)) else next_look(lv(id))) - lv(id)
 	return 1
