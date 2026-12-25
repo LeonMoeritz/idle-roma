@@ -296,6 +296,7 @@ def arrows(l):
         out.append((Polygon([c + u * a + n * b for a, b in ((0, -0.06), (0.85, -0.06), (0.85, -0.24), (1.5, 0), (0.85, 0.24), (0.85, 0.06), (0, 0.06))]), '#fff3d6'))
     return out
 def main(city):
+    if not json.load(open(f'{ROOT}/tools/raw/{city}/town.json')).get('hills') and os.path.exists(f'{ROOT}/data/{city}_hills.bin'): os.remove(f'{ROOT}/data/{city}_hills.bin')      # those of an earlier plan would lift the new town
     raw = f'{ROOT}/tools/raw/{city}/'; T = json.load(open(raw + 'town.json')); S = STYLE[city]; hills = Hills(city) if T.get('hills') else None; hills and hills.save(); g = Ground(hills); even = S.get('cobbled'); C = {k: rgb(v) for k, v in S.items() if isinstance(v, str)}
     m, rv = T['map'], T['river']; channel = rv.get('y', -0.85) < -1; p = m.get('p', 2.8); river_x = lambda z: rv['x'] + rv['amp'] * math.sin(rv['freq'] * (z + rv['phase']))
     town = Polygon([(m['x'] + m['a'] * math.copysign(abs(math.cos(t)) ** (2 / p), math.cos(t)), m['z'] + m['b'] * math.copysign(abs(math.sin(t)) ** (2 / p), math.sin(t))) for t in np.linspace(0, math.tau, 181)[:-1]])
