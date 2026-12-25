@@ -24,7 +24,7 @@ var calm := 0.0
 var step := 0
 var hurry := false          # nobody sees the city yet: take it again at once
 
-func setup(s: Sunlight) -> void:
+func setup(s: Sunlight, geoms: Array = []) -> void:
 	sunlight = s
 	RenderingServer.global_shader_parameter_set("g_hollow_box", Vector4.ZERO)
 	if not Sunlight.used: return
@@ -65,7 +65,8 @@ func setup(s: Sunlight) -> void:
 	RenderingServer.global_shader_parameter_set("g_tops", tops.get_texture())
 	var flat := ShaderMaterial.new()
 	flat.shader = preload("res://shaders/plate.gdshader")
-	for n in get_parent().find_children("*", "GeometryInstance3D", true, false):      # Plate has doubles of all that stands still, but trees sway
+	var nodes: Array = geoms if not geoms.is_empty() else get_parent().find_children("*", "GeometryInstance3D", true, false)
+	for n in nodes:      # Plate has doubles of all that stands still, but trees sway
 		if not (n.material_override is ShaderMaterial and n.material_override.shader in CameraRig.TREES): continue
 		var t: GeometryInstance3D = MultiMeshInstance3D.new() if n is MultiMeshInstance3D else MeshInstance3D.new()
 		if n is MultiMeshInstance3D: t.multimesh = n.multimesh

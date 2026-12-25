@@ -17,8 +17,11 @@ class House:
 var main: Main
 var houses := {}               # name -> House
 
+static var _all_halls: Dictionary = {}
+
 func setup(mat: Material) -> void:
-	var all: Dictionary = Game.read_json("res://data/halls.json").get(Game.city, {})
+	if _all_halls.is_empty(): _all_halls = Game.read_json("res://data/halls.json")
+	var all: Dictionary = _all_halls.get(Game.city, {})
 	for n: String in all:
 		var h := House.new()
 		h.name = n

@@ -65,11 +65,14 @@ var sure := {}               # what has been compared already: dry and wet, by d
 ## Marks a piece of the city that stands still.
 static func still(n: Node) -> void: n.set_meta("town", true)
 
-func setup(camera: Camera3D, s: Sunlight) -> void:
+static var _warmed_key := ""
+
+func setup(camera: Camera3D, s: Sunlight, geoms: Array = []) -> void:
 	eye = camera
 	sunlight = s
 	if not Sunlight.used: return
-	for n in get_parent().find_children("*", "GeometryInstance3D", true, false): if n.has_meta("town"): _add(n)
+	var nodes: Array = geoms if not geoms.is_empty() else get_parent().find_children("*", "GeometryInstance3D", true, false)
+	for n in nodes: if n.has_meta("town"): _add(n)
 	eye.cull_mask &= ~(DIM | SUN | DEEP | LIVE | Blend.BELOW | Hollows.TOPS)
 	paint.shader = preload("res://shaders/backdrop.gdshader")
 	var q := QuadMesh.new()
@@ -84,9 +87,13 @@ func setup(camera: Camera3D, s: Sunlight) -> void:
 ## Building a shader takes a phone up to a second. These are first needed in the middle of the game, so each is drawn once
 ## while the city is loading, on a tiny picture nobody sees.
 func _warm_up() -> void:
+	var scale := eye.get_viewport().scaling_3d_scale
+	var key := "%s|%.3f" % [Quality.defined, scale]
+	if _warmed_key == key: return
+	_warmed_key = key
 	var plates: Array[Shader] = [preload("res://shaders/plate.gdshader"), preload("res://shaders/plate_tinted.gdshader")]
 	var a := _tiny(plates, 1.0)
-	var b := _tiny([preload("res://shaders/backdrop.gdshader")], eye.get_viewport().scaling_3d_scale)   # Godot builds another one for a picture that is not sharp
+	var b := _tiny([preload("res://shaders/backdrop.gdshader")], scale)   # Godot builds another one for a picture that is not sharp
 	await RenderingServer.frame_post_draw
 	a.queue_free()
 	b.queue_free()

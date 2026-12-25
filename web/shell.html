@@ -76,14 +76,49 @@ $GODOT_HEAD_INCLUDE
 	// The game and each city are a file of their own, packed as .xz. tools/stamp.py lists them here: name -> [address, size, size unpacked].
 	const packs = window.touristTycoonPacks || {};
 	const has = (city) => city !== 'game' && Object.prototype.hasOwnProperty.call(packs, city);
-	// Fetches and unpacks one beside the page (web/boot/unpack.js). `part` hears how much of it has come, 0 to 1.
+	// Fetches and unpacks one beside the page (web/boot/unpack.js) via a single reused worker (1x WASM compile, 16 MB dict peak).
+	let unpackWorker = null, unpackIdle = 0, unpackBusy = false, nextJobId = 1;
+	const unpackQueue = [];
+	function dropWorker() {
+		clearTimeout(unpackIdle);
+		unpackIdle = 0;
+		if (unpackWorker) { unpackWorker.terminate(); unpackWorker = null; }
+	}
+	function pumpUnpack() {
+		if (unpackBusy || !unpackQueue.length) {
+			if (!unpackBusy && unpackWorker && !unpackIdle) unpackIdle = setTimeout(dropWorker, 10000);
+			return;
+		}
+		clearTimeout(unpackIdle);
+		unpackIdle = 0;
+		unpackBusy = true;
+		const job = unpackQueue.shift();
+		if (!unpackWorker) unpackWorker = new Worker('unpack.js?v=2');
+		const w = unpackWorker;
+		const finish = (ok, val) => {
+			if (job.done) return;
+			job.done = true;
+			w.onmessage = null;
+			w.onerror = null;
+			unpackBusy = false;
+			if (!ok && job.crash) dropWorker();
+			(ok ? job.resolve : job.reject)(val);
+			pumpUnpack();
+		};
+		w.onmessage = ({ data }) => {
+			if (!data || data.id !== job.id) return;
+			if (data.data) finish(true, data.data);
+			else if (data.error) finish(false, new Error(data.error));
+			else if (job.part) job.part(Math.min(0.999, data.at / job.size));
+		};
+		w.onerror = (e) => { job.crash = true; finish(false, new Error(e.message || 'unpack.js')); };
+		w.postMessage({ id: job.id, url: job.url, size: job.size, full: job.full });
+	}
 	function bring([url, size, full], part) {
+		const abs = new URL(url, location.href).href;
 		const once = () => new Promise((resolve, reject) => {
-			const w = new Worker('unpack.js?v=1');
-			const end = (f, x) => { w.terminate(); f(x); };
-			w.onmessage = ({ data }) => { if (data.data) end(resolve, data.data); else if (data.error) end(reject, new Error(data.error)); else if (part) part(Math.min(0.999, data.at / size)); };
-			w.onerror = (e) => end(reject, new Error(e.message || 'unpack.js'));
-			w.postMessage({ url: new URL(url, location.href).href, size, full });
+			unpackQueue.push({ id: nextJobId++, url: abs, size, full, part, resolve, reject, done: false, crash: false });
+			pumpUnpack();
 		});
 		return (async () => {
 			for (let n = 1; ; n++) {
@@ -123,7 +158,8 @@ $GODOT_HEAD_INCLUDE
 	// The city of the saved game, read from where Godot keeps it in the browser. A wrong guess only costs time: the game asks for the right one.
 	function lastCity() {
 		return new Promise((resolve) => {
-			const say = (c) => resolve(has(c) ? c : 'rome');
+			let settled = false;
+			const say = (c) => { if (settled) return; settled = true; resolve(has(c) ? c : 'rome'); };
 			setTimeout(say, 1500);
 			try {
 				const open = indexedDB.open('/userfs');
@@ -152,14 +188,17 @@ $GODOT_HEAD_INCLUDE
 	const config = $GODOT_CONFIG;
 	const main = config.executable + '.pck';
 	const parts = {};         // name -> [how much of it is here, how much there is to download]
+	let maxShown = 0, lastLabel = '';
 	function progress(name, part) {
 		parts[name][0] = Math.min(1, part);
 		let now = 0, all = 0;
 		for (const [p, size] of Object.values(parts)) { now += p * size; all += size; }
-		part = now / all;
-		fill.style.setProperty('--done', part * DOWNLOAD / 100);
-		bar.setAttribute('aria-valuenow', Math.round(part * DOWNLOAD));
-		say.textContent = part < 0.999 ? words.load + ' ' + Math.floor(part * 100) + ' %' : words.start;
+		const shown = Math.max(maxShown, all > 0 ? now / all : 0);
+		maxShown = shown;
+		fill.style.setProperty('--done', shown * DOWNLOAD / 100);
+		bar.setAttribute('aria-valuenow', Math.round(shown * DOWNLOAD));
+		const label = shown < 0.999 ? words.load + ' ' + Math.floor(shown * 100) + ' %' : words.start;
+		if (label !== lastLabel) { lastLabel = label; say.textContent = label; }
 	}
 	const engine = new Engine(Object.assign({}, config, {
 		args: ['--main-pack', main].concat(config.args || []),
@@ -176,11 +215,10 @@ $GODOT_HEAD_INCLUDE
 	}
 	parts.engine = [0, 0.25 * Object.values(config.fileSizes || {}).reduce((a, b) => a + b, 0) || 1e7];      // as Pages packs it
 	if (window.touristTycoonShaderList && window.touristTycoonShaders) bring(window.touristTycoonShaderList).then((data) => window.touristTycoonShaders.begin(at('canvas'), JSON.parse(new TextDecoder().decode(data)))).catch(console.warn);
-	lastCity().then((city) => Promise.all([
-		engine.init(config.executable),
-		packs.game ? fetched('game', main) : engine.preloadFile(main, main),      // not stamped: Godot's own export
-		has(city) && fetched(city, '/cities/' + city + '.pck'),
-	])).then(() => engine.start()).then(() => setTimeout(gone, 15000), (error) => fail(words.fail, error));
+	const initP = engine.init(config.executable);
+	const gameP = packs.game ? fetched('game', main) : engine.preloadFile(main, main);      // not stamped: Godot's own export
+	const cityP = lastCity().then((city) => has(city) ? fetched(city, '/cities/' + city + '.pck') : null);
+	Promise.all([initP, gameP, cityP]).then(() => engine.start()).then(() => setTimeout(gone, 15000), (error) => fail(words.fail, error));
 }());
 </script>
 </body>

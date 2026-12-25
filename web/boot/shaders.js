@@ -9,6 +9,7 @@
 	for (const k of ['createShader', 'shaderSource', 'compileShader', 'getShaderParameter', 'createProgram', 'attachShader', 'linkProgram', 'deleteProgram', 'getProgramParameter']) real[k] = P[k];
 	const HEAD = '#version 300 es\nprecision highp float;\n', EMPTY = [HEAD + 'void main() { gl_Position = vec4(2.0); }', HEAD + 'out vec4 c; void main() { c = vec4(0.0); }'];
 	const ready = new Map();        // both texts -> programs that wait to be asked for
+	const linkedKeys = new Set();   // programs Godot already linked before begin() ran
 	const key = (a, b) => a.length + ' ' + b.length + ' ' + a + b;
 	const ordered = [];
 	let empty = null, parallel = null;
@@ -38,6 +39,7 @@
 		for (const [a, b] of list.programs[kind]) {
 			if ((phone || /Mac/.test(navigator.userAgent)) && list.texts[a].includes('#define MODE_RENDER_DEPTH\n')) continue;      // only Windows and Linux draw the depth first (project.godot)
 			const k = key(list.texts[a], list.texts[b]);
+			if (linkedKeys.has(k)) continue;
 			ready.has(k) || ready.set(k, []);
 			const p = build(gl, list.texts[a], list.texts[b]);
 			ready.get(k).push(p);
@@ -53,8 +55,10 @@
 		const parts = p.parts || [], a = parts.find((s) => s.kind === this.VERTEX_SHADER), b = parts.find((s) => s.kind === this.FRAGMENT_SHADER);
 		if (a && b && !p.feedback) {
 			if (b.text.indexOf('#define USE_RADIANCE_MAP\n') > 0) { p.stand = empty = empty || build(this, ...EMPTY); return; }
-			const waiting = ready.get(key(a.text, b.text));
+			const k = key(a.text, b.text);
+			const waiting = ready.get(k);
 			if (waiting && waiting.length) { p.stand = waiting.pop(); return; }
+			linkedKeys.add(k);
 			if (ready.size) window.touristTycoonLate = (window.touristTycoonLate || 0) + 1;
 		}
 		for (const s of parts) {

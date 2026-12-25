@@ -25,10 +25,12 @@ var paint := MeshInstance3D.new()           # markings that are always there ...
 var bare_paint := MeshInstance3D.new()      # ... without lights ...
 var lit_paint := MeshInstance3D.new()       # ... and with lights
 
+static var _all_roads: Dictionary = {}
+
 ## Which streets have priority where. lanes: "a>b" -> Traffic.Way.
 func find(lanes: Dictionary, deg: Dictionary) -> void:
-	var all: Dictionary = Game.read_json("res://data/roads.json")
-	chains = all.get(Game.city, [])
+	if _all_roads.is_empty(): _all_roads = Game.read_json("res://data/roads.json")
+	chains = _all_roads.get(Game.city, [])
 	for chain in chains:
 		for i in range(1, chain.size()):
 			var k: String = chain[i - 1] + ">" + chain[i]
