@@ -22,6 +22,7 @@ static func share(points := attractiveness()) -> String: return ("%.1f%%" % (cha
 
 ## "" for nearly everybody. With a concierge one comes at least every few minutes.
 static func draw() -> String:
+	if not wanted and always < 0 and not Discovery.knows("decor"): return ""
 	if not wanted and randf() >= chance() and not Concierge.due(): return ""
 	wanted = false
 	Concierge.since = 0.0

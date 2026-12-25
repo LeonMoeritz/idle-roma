@@ -226,6 +226,7 @@ func _ready() -> void:
 	Game.found.connect(func(c, _list): if c == Game.city and halls.houses.has("lab"): halls.cheer("lab"))
 	Game.hall_built.connect(_on_house.bind("hall"))
 	Game.lab_built.connect(_on_house.bind("lab"))
+	Game.discovered.connect(func(_id): ui.sound("vip"))
 	Game.visitor_came.connect(func(_id): ui.sound("vip"))
 	Game.gem_made.connect(func(): if halls.houses.has("hall") and not globe.on and not ui.title: ui.float_text(halls.top("hall"), "+1", "gem"))
 	Game.tossed.connect(_on_tossed)
