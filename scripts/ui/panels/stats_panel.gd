@@ -13,11 +13,9 @@ const BLUE := Color("#3d8bea")
 func build() -> Control:
 	var T := Game.tourism
 	w.live = paragraph("", 13, SOFT)
-	w.tip = paragraph("", 14, INK)
 	var rows := column(8, [
 		row(8, [cell("now", "Tourists in town"), cell("came", "Arrivals per day")]),
 		w.live,
-		panel(Color("#fde9b0"), 14, 12, 9, [w.tip]),
 		heading("What they are doing right now"), _list("d_", DOING, GOLD),
 		heading("What they have in mind"), _list("p_", PLANS, BLUE),
 		heading("Special guests"), _guests(),
@@ -35,7 +33,7 @@ func build() -> Control:
 	w.rank = column(8, [])
 	for id in T.ranking():
 		w["x_" + id] = paragraph("", 12, SOFT)
-		var card := panel(SAND, 14, 10, 8, [column(3, [bar_line("v_" + id, Control.new(), Texts.site_name(id)), w["x_" + id]])])
+		var card := panel(SAND, 14, 10, 8, [column(3, [bar_line("v_" + id, sight_sign(id), Texts.site_name(id)), w["x_" + id]])])
 		w["card_" + id] = card
 		w.rank.add_child(card)
 	rows.add_child(w.rank)
@@ -69,7 +67,6 @@ func refresh() -> void:
 	w.now.text = "%d / %d" % [n, T.city_cap()]
 	w.came.text = Texts.fmt(T.arrivals_per_day())
 	w.live.text = Game.t("%d would like to come, there is room for %d.") % [T.wanted(), T.city_cap()]
-	w.tip.text = T.advice()
 	for q in [["d_", DOING, T.count(Tourism.doing)], ["p_", PLANS, T.count(Tourism.plan)]]:
 		for x in q[1]:
 			var many := int(q[2].get(x[0], 0))

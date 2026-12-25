@@ -19,7 +19,11 @@ const PANELS := {
 	"away": preload("res://scripts/ui/panels/away_panel.gd"),
 	"service": preload("res://scripts/ui/panels/service_panel.gd"),
 	"hotel": preload("res://scripts/ui/panels/hotel_panel.gd"),
+	"sights": preload("res://scripts/ui/panels/sight_figures_panel.gd"),
+	"figures": preload("res://scripts/ui/panels/figures_panel.gd"),
 }
+## These have no frame of their own: they are pages of the statistics (figures_panel.gd).
+const FIGURES := ["sights", "money", "interest", "gems", "climate", "stats"]
 
 var main: Main
 var root := Control.new()
@@ -37,6 +41,7 @@ var land := ""                     # the sight it is about
 var tab := "sights"                # which page of Build is open: sights, projects, transit, policies or decor
 var staff := "manager"             # and which page of Staff
 var page := "game"                 # which page of the settings is open: game or dev
+var figure := "overview"          # and which page of the statistics, a key of PAGES in figures_panel.gd
 var key := ""
 var buy := "1"
 var every := 0.0
@@ -77,7 +82,8 @@ func desktop() -> bool:
 
 ## The keys 1 to 5 press the buttons of the menu bar.
 func dock_key(i: int) -> void:
-	if i < DOCK.size() and w.dock.visible and not title: dock[DOCK[i][0]].button.pressed.emit()
+	var hidden := sheet != null and mode != "settings" and not main.globe.on      # the bar is only out of the way of a panel
+	if i < DOCK.size() and (w.dock.visible or hidden) and not title: dock[DOCK[i][0]].button.pressed.emit()
 
 func _ready() -> void:
 	add_child(root)
@@ -127,6 +133,8 @@ func sound(note: String) -> void:
 # ---- title screen and tutorial ----
 func open_title() -> void:
 	bars = 0.0
+	low_bar = 0.0
+	side_on = 0.0
 	seen = 0.0
 	main.camera.title_view(true)
 	title = Title.new()
@@ -155,12 +163,15 @@ func _teach(dt: float) -> void:
 
 # ---- top of the screen ----
 ## One bar: what the player can spend (money, hearts, gems) and the settings, and below them the state of the city: weather and season,
-## tourists, beds. On a wide screen it is a single line. Every field opens the panel about it.
+## tourists, beds. On a wide screen it is a single line. A tap anywhere opens the statistics, on a field at the page about it.
 func _toggle(m: String) -> void:
 	sound("tap")
 	world.close()
-	if mode == m: close()
-	else: show_panel(m)
+	if m == "settings":
+		if mode == m: close()
+		else: show_panel(m)
+	elif mode == "figures" and figure == m: close()
+	else: show_figures(m)
 
 func _stripe(size: Vector2) -> ColorRect:
 	var c := ColorRect.new()
@@ -227,6 +238,8 @@ func _make_top() -> void:
 	w.lines = UiKit.column(3, [w.first, w.facts])
 	w.top = UiKit.panel(Color(UiKit.NIGHT, 0.96), 20, 6, 5, [w.lines])
 	w.top.mouse_filter = Control.MOUSE_FILTER_STOP
+	w.top.gui_input.connect(func(e: InputEvent):      # between the fields
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _toggle("overview"))
 	w.fps_l = UiKit.label("", 13, Color.WHITE)
 	w.fps = UiKit.panel(Color(UiKit.NIGHT, 0.85), 10, 8, 3, [w.fps_l])
 	w.fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -242,6 +255,7 @@ func _make_top() -> void:
 
 # ---- bottom bar ----
 const DOCK := [["projects", "crane", "Build"], ["staff", "staff", "Staff"], ["world", "globe", "World"], ["festa", "festa", "Festa"], ["goals", "goals", "Goals"]]
+const SINK := 34.0          # so far a panel reaches down over the bar, which fades out meanwhile
 const HIGH := 82.0          # of a button; less on a low window, see layout()
 var dock := {}
 
@@ -299,7 +313,22 @@ func _make_dock() -> void:
 		if bar.vertical: bar.draw_style_box(UiKit.style(Color(UiKit.NIGHT, 0.9), 22), Rect2(-6, -9, bar.size.x + 12, bar.size.y + 18)))
 	w.dock = bar
 	board.add_child(bar)
+	_make_side()
 	_make_board()
+
+## The button of the statistics, at the right edge.
+func _make_side() -> void:
+	var b := Button.new()
+	for s in ["normal", "hover", "pressed", "focus", "disabled"]: b.add_theme_stylebox_override(s, UiKit.style(Color(UiKit.NIGHT, 0.9), 18))
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(56, 56)
+	var pic := UiKit.picture("res://icons/chart_s.svg", Vector2(42, 42))
+	b.add_child(pic)
+	pic.position = Vector2(7, 7)
+	pic.size = Vector2(42, 42)
+	b.pressed.connect(_toggle.bind("overview"))
+	w.side = b
+	board.add_child(b)
 
 ## The bars look the same in nearly every picture, but the graphics card had to be told all about them each time.
 ## So they are drawn into a picture of their own, only when something on them may have changed, and the screen shows that picture.
@@ -321,7 +350,7 @@ func _make_board() -> void:
 	board_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	board_pic.draw.connect(func():
 		var to := get_window().get_final_transform()
-		for part in [["top", "party", "fps"], ["alarm"], ["dock"]]:
+		for part in [["top", "party", "fps"], ["alarm"], ["dock"], ["side"]]:
 			var r := Rect2()
 			for n in part:
 				if w[n].visible: r = r.merge(w[n].get_rect()) if r.has_area() else w[n].get_rect()
@@ -418,7 +447,7 @@ func layout() -> void:
 	var a := safe_area()
 	var top := maxf(10, a.position.y)
 	var desk := desktop()
-	var alone := mode == "settings"   # the bars are gone: the panel stands in the middle and may use their room
+	var alone := mode in ["settings", "figures"]   # the panel stands in the middle; at the settings the bars are gone and it may use their room
 	var s: Vector2 = main.camera.size()
 	# on a computer the open panel is a sidebar from under the top bar to the bottom of the window, and the bars never move
 	var side_w := clampf(s.x * 0.3, 400, 480)
@@ -453,7 +482,6 @@ func layout() -> void:
 	for m in dock: dock[m].button.custom_minimum_size.x = bw
 	var bar: BoxContainer = w.dock
 	bar.vertical = desk   # on a computer a rail down the left side, on a phone a bar along the bottom
-	var room := s.x - (430.0 if sheet and not narrow else 0.0)
 	var each := clampf((s.y - under - 76) / DOCK.size(), 62, HIGH) if desk else HIGH
 	for m in dock:
 		dock[m].button.custom_minimum_size.y = each
@@ -461,11 +489,13 @@ func layout() -> void:
 	if desk:
 		for m in dock: dock[m].button.custom_minimum_size.x = 84
 		bar.add_theme_constant_override("separation", int(clampf((s.y - 160) / DOCK.size() - HIGH, 0, 6)))
-	else: bar.add_theme_constant_override("separation", 0 if s.x < 560 else int(clampf((room - 12) / DOCK.size() - bw, 0, 26)))
+	else: bar.add_theme_constant_override("separation", 0 if s.x < 560 else int(clampf((s.x - 12) / DOCK.size() - bw, 0, 26)))
 	bar.reset_size()
 	if desk: bar.position = Vector2(a.position.x + 10, maxf(under + 50, (s.y - bar.size.y) / 2))
-	else: bar.position = Vector2((room - bar.size.x) / 2, s.y - low - bar.size.y)
+	else: bar.position = Vector2((s.x - bar.size.x) / 2, s.y - low - bar.size.y)
 	for m in dock: dock[m].badge.position = Vector2(minf(dock[m].button.custom_minimum_size.x / 2 + 14, dock[m].button.custom_minimum_size.x - 23), -4)
+	w.side.reset_size()
+	w.side.position = Vector2(a.end.x - w.side.size.x - 10, (s.y - w.side.size.y) / 2 if desk else bar.position.y - w.side.size.y - 14)
 	board_new = 2
 	if not sheet: return
 	var wdt := minf(460, s.x - 20) if narrow else 410.0
@@ -476,15 +506,18 @@ func layout() -> void:
 	if alone:
 		tall = minf(a.size.y - 24, 720)
 		if desk: wdt = 520.0
+		if mode == "figures": tall = minf(a.end.y - under - 12, 680)      # the top bar stays
 	var body: ScrollContainer = w.scroll
+	if w.sheet_head: tall -= w.sheet_head.get_combined_minimum_size().y
 	sheet.custom_minimum_size = Vector2(wdt, 0)
 	var inside: float = tall - 76 if desk and not alone else minf(w.body.get_combined_minimum_size().y, tall - 76)   # the sidebar always reaches the bottom
 	body.custom_minimum_size = Vector2(wdt - 15, inside)
 	sheet.reset_size()
 	sheet.size.x = wdt
-	sheet.position = Vector2((s.x - sheet.size.x) / 2, bar.position.y - 4 - sheet.size.y) if narrow else Vector2(s.x - sheet.size.x - 18, s.y - sheet.size.y - 18)
+	sheet.position = Vector2((s.x - sheet.size.x) / 2, bar.position.y + SINK - sheet.size.y) if narrow else Vector2(s.x - sheet.size.x - 18, s.y - sheet.size.y - 18)
 	if desk: sheet.position = Vector2(s.x - wdt - 12, under)
 	if alone: sheet.position = a.position + (a.size - sheet.size) / 2
+	if mode == "figures": sheet.position.y = maxf(sheet.position.y, under)
 	w.scroll.scroll_vertical = roundi(sheet_pos)
 	# centre the attraction in what the panel leaves free
 	main.camera.aim.side = 0.0 if narrow or alone else 212.0
@@ -546,7 +579,7 @@ func _tap_label(p: PanelContainer, action: Callable) -> PanelContainer:
 
 func _refresh_service() -> void:
 	var c := CityService.job
-	var needed: bool = CityService.exists() and not c.is_empty() and c.state == "open" and mode != "service" and not main.globe.on and not title and not tutor and bars > 0.01
+	var needed: bool = CityService.exists() and not c.is_empty() and c.state == "open" and mode not in ["service", "figures"] and not main.globe.on and not title and not tutor and bars > 0.01
 	var text: String = Game.t("We are needed!") if needed else ""
 	if w.alarm.visible != needed or w.alarm_l.text != text:
 		w.alarm.visible = needed
@@ -745,7 +778,15 @@ func close() -> void:
 	main.camera.aim.lift = 0.0
 	layout.call_deferred()
 
+## The statistics, at this page.
+func show_figures(at := "overview") -> void:
+	figure = at
+	show_panel("figures")
+
 func show_panel(m: String) -> void:
+	if m in FIGURES:
+		figure = m
+		m = "figures"
 	if m != "land":
 		land = ""
 		main.select("")
@@ -755,7 +796,7 @@ func show_panel(m: String) -> void:
 
 func _key() -> String:
 	var s := Game.s
-	var k: String = mode + tab + str([s.levels.size(), s.projects.values(), s.quests.size(), s.transit.values(), s.policies.values(), s.active, Policies.slots(), s.hotel, s.service, CityService.job.get("state", ""), CityService.job.get("site", "")])
+	var k: String = mode + tab + figure + str([s.levels.size(), s.projects.values(), s.quests.size(), s.transit.values(), s.policies.values(), s.active, Policies.slots(), s.hotel, s.service, CityService.job.get("state", ""), CityService.job.get("site", "")])
 	return k + (land + str(Economy.stage(land)) + str(Game.guides.has(land)) + str(Game.tourism.line_level(land)) + str([s.desks.size(), s.fast.size()]) if land else "")
 
 func render() -> void:
@@ -787,7 +828,7 @@ func render() -> void:
 	sb.add_theme_stylebox_override("scroll", rail)
 	for q in [["grabber", "#d9bd8c"], ["grabber_highlight", "#cfae78"], ["grabber_pressed", "#c29d62"]]: sb.add_theme_stylebox_override(q[0], UiKit.style(Color(q[1]), 3))
 	sb.scrolling.connect(func(): sheet_pos = sb.value; sheet_vel = 0.0; sheet_goal = -1.0)
-	var now := mode + land + tab + page
+	var now := mode + land + tab + page + figure
 	if now != sheet_of:   # another panel starts at the top, the same one stays where it was
 		sheet_of = now
 		sheet_pos = 0.0
@@ -808,7 +849,15 @@ func render() -> void:
 	box.shadow_size = 6
 	box.shadow_offset = Vector2(0, 5)
 	sheet.add_theme_stylebox_override("panel", box)
-	sheet.add_child(UiKit.column(0, [bar, framed]))
+	var parts := [bar, framed]
+	w.sheet_head = null
+	var above := current.head()
+	if above:
+		w.sheet_head = MarginContainer.new()
+		for q in [["left", 10], ["right", 10], ["top", 8]]: w.sheet_head.add_theme_constant_override("margin_" + q[0], q[1])
+		w.sheet_head.add_child(above)
+		parts.insert(1, w.sheet_head)
+	sheet.add_child(UiKit.column(0, parts))
 	root.add_child(sheet)
 	refresh()
 	layout.call_deferred()
@@ -960,15 +1009,27 @@ func _sheet_glide(dt: float) -> void:
 	w.scroll.scroll_vertical = roundi(sheet_pos)
 
 ## While the settings are open there is nothing else on the screen: the bars fade out and come back afterwards.
+## Any other panel only sends away the bottom bar and the button of the statistics. The rail of a computer stays: it is beside the panels.
 var bars := 1.0
+var low_bar := 1.0
+var side_on := 1.0
 func _fade_bars(dt: float) -> void:
 	var to := 0.0 if mode == "settings" or title else 1.0
-	if bars == to and w.dock.visible == (bars > 0.01 and not main.globe.on): return
-	bars = move_toward(bars, to, dt * (6 if Game.started else 2))
+	var to_side := 0.0 if mode != "" else to
+	var to_low := to if desktop() else to_side
+	var there: bool = not main.globe.on
+	if bars == to and low_bar == to_low and side_on == to_side and w.dock.visible == (low_bar > 0.01 and there) and w.side.visible == (side_on > 0.01 and there): return
+	var step := dt * (6 if Game.started else 2)
+	bars = move_toward(bars, to, step)
+	low_bar = move_toward(low_bar, to_low, step)
+	side_on = move_toward(side_on, to_side, step)
 	board_new = 2
-	for n in ["top", "party", "dock"]: w[n].modulate.a = bars
+	for n in ["top", "party"]: w[n].modulate.a = bars
+	w.dock.modulate.a = low_bar
+	w.side.modulate.a = side_on
 	w.top.visible = bars > 0.01
-	w.dock.visible = bars > 0.01 and not main.globe.on
+	w.dock.visible = low_bar > 0.01 and there
+	w.side.visible = side_on > 0.01 and there
 
 func _input(e: InputEvent) -> void:
 	if sheet and not world.box: _sheet_input(e)

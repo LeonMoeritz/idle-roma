@@ -12,7 +12,6 @@ func build() -> Control:
 	bar.add_theme_stylebox_override("background", style(Color("#ecd5aa"), 7))
 	bar.add_theme_stylebox_override("fill", style(Color("#ee4a5f"), 7, 0, 0, Color("#c92c48"), 4))
 	w.bar = bar
-	w.hearts = label("", 26, INK, HEAD)
 	var rule: Array = CityRule.TEXTS[CityRule.id()]
 	w.rule_l = paragraph("", 13, INK)
 	var rows := [
@@ -23,14 +22,6 @@ func build() -> Control:
 		_why("skip", "guide", "Too full", "Sights they walked past because the line or the place was full."),
 		_why("unseen", "temple", "Not seen", "Sights they had in mind but never got to."),
 		item(rule[0], Game.t(rule[1]), column(2, [paragraph(Game.t(rule[2])), w.rule_l]), Control.new()),
-		panel(Color("#ffdfe3"), 14, 12, 9, [column(6, [row(8, [icon("heart", 34), w.hearts, wide(paragraph(Game.t("The better their day, the more of them leave a heart. Hearts pay for policies and fast lanes.")))]),
-			text_button(Game.t("City policies"), func():
-				ui.sound("tap")
-				ui.tab = "policies"
-				ui.show_panel("projects"))])]),
-		text_button(Game.t("Tourist statistics"), func():
-			ui.sound("tap")
-			ui.show_panel("stats")),
 	]
 	return column(8, rows)
 
@@ -47,7 +38,6 @@ func refresh() -> void:
 	var rate := Happiness.per_day()
 	w.rate.text = "+" + Texts.fmt(rate) if rate >= 0 else "-"
 	w.spend.text = "%d%%" % roundi(Happiness.spend() * 100)
-	w.hearts.text = Texts.fmt(Happiness.hearts())
 	var why: Dictionary = Game.s.stats.get("why", {})
 	for k in ["wait", "skip", "unseen"]:
 		var x := roundi(float(why.get(k, 0.0)) * 100)

@@ -27,6 +27,13 @@ static func picture(n: String) -> Texture2D:
 	var file := "res://icons/sign_%s.svg" % n
 	return load(file if ResourceLoader.exists(file) else "res://icons/sign_sight.svg")
 
+## Another place gets this sign.
+func become(n: String) -> void:
+	var to := picture(n)
+	if to == sign: return
+	sign = to
+	queue_redraw()
+
 ## Drawn anew only if something about it has changed.
 func display(to_grade: int, to_badge := "", to_share := -1.0) -> void:
 	to_grade = clampi(to_grade, 0, GRADES.size() - 1)

@@ -66,9 +66,8 @@ func _marketing() -> Array:
 
 func _sight(id: String) -> Control:
 	w["room_" + id] = line(label("", 13, SOFT))
-	var pic := picture("res://icons/%s_%s_%d.png" % [Game.city, id, maxi(1, Economy.stage(id))], Vector2(54, 46))
 	var on := id == Marketing.poster()
-	var kids: Array = [pic, middle(column(0, [line(label(Texts.site_name(id), 16, INK, HEAD)), w["room_" + id]]))]
+	var kids: Array = [sight_sign(id), middle(column(0, [line(label(Texts.site_name(id), 16, INK, HEAD)), w["room_" + id]]))]
 	if on: kids.append(middle(icon("marketing", 30), false))
 	return _pick(row(8, kids), 56, on, func():
 		Marketing.show(id)

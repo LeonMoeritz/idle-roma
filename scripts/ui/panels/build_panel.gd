@@ -122,6 +122,7 @@ func _decor_card(q: Dictionary) -> Control:
 
 func refresh() -> void:
 	if sights:
+		sights.refresh_prices()
 		sights.refresh()
 		return
 	for p in Game.data.city.projects:      # what they earn changes all the time

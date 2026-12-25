@@ -11,10 +11,13 @@ var prices: Array = []      # [button, price, is it in gems?] of every price but
 func title() -> String: return ""
 ## What is inside the panel.
 func build() -> Control: return Control.new()
+## What stands above it and does not scroll, or null.
+func head() -> Control: return null
 ## Five times a second: bring the numbers up to date.
 func refresh() -> void: pass
 
 func refresh_prices() -> void:
+	for id in signs: _show_sign(signs[id], id)
 	for q in prices:
 		if not q[2]: q[0].disabled = Game.coins < q[1]
 		elif q[1] > 0: q[0].disabled = Game.gems < q[1]      # (those that give some are goals, see goals_panel.gd)
@@ -36,6 +39,18 @@ func steps_choice() -> Control:
 	c.custom_minimum_size.x = 126
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return c
+
+var signs := {}             # sight -> its sign in this panel
+## The sign of a sight as over the city (medal.gd): its symbol in the colour of its stars, with a lock while it is not open yet.
+func sight_sign(id: String) -> Medal:
+	var m := Medal.new(id)
+	m.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_show_sign(m, id)
+	signs[id] = m
+	return m
+
+func _show_sign(m: Medal, id: String) -> void:
+	m.display(Economy.site_stars(id), "" if Economy.lv(id) else "can" if Game.coins >= float(Game.site(id).unlock) else "lock")
 
 # ---- what an upgrade brings, without sentences ----
 ## A picture, the number now, an arrow and, in green, the number after the next step. No `now`: there is nothing yet, only the green one.

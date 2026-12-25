@@ -13,8 +13,7 @@ func build() -> Control:
 	open = Game.sites.filter(func(id): return Economy.lv(id) > 0)
 	for id in open:
 		w["n_" + id] = label("", 12, SOFT)
-		var pic := picture("res://icons/%s_%s_%d.png" % [Game.city, id, maxi(1, Economy.stage(id))], Vector2(44, 38))
-		var card := press(bar_line("c_" + id, pic, Texts.site_name(id), GOLD, line(w["n_" + id])), 66, SAND, SAND, ui.open.bind(id), 14, 10)
+		var card := press(bar_line("c_" + id, sight_sign(id), Texts.site_name(id), GOLD, line(w["n_" + id])), 66, SAND, SAND, ui.open.bind(id), 14, 10)
 		w["card_" + id] = card
 		list.add_child(card)
 	var others := column(8, [])
@@ -34,7 +33,8 @@ func cash_only(n: String) -> Label:
 
 func _go(m: String) -> void:
 	ui.sound("tap")
-	ui.show_panel(m)
+	if m == "hotel": ui.show_figures(m)
+	else: ui.show_panel(m)
 
 func refresh() -> void:
 	var T := Game.tourism

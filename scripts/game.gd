@@ -269,7 +269,7 @@ func _welcome_back(travelling: bool) -> void:
 	var gap := maxf(0, now() - float(s.last))
 	var worth := Gems.worth(gap) + Marketing.extra(city)
 	s.last = now()
-	if not travelling: w.day = fmod(w.day + gap, data.day.seconds); w.year = fmod(year + gap / data.day.seconds, 4.0)
+	if not travelling: w.day = fmod(w.day + gap, data.day.seconds); w.year = fmod(year + gap / season_seconds(), 4.0)
 	if gap < (1.0 if travelling else float(data.offline.min)) or not w.seen: return
 	if not travelling: w.festa = maxf(0, w.festa - gap)   # the party clock already ran in the other city
 	var c: float = Economy.income_in(city) * Economy.efficiency() * worth
@@ -297,7 +297,9 @@ func zone(c := city) -> int:
 	return z - 1 if summer_time and c in ["kyoto", "shanghai"] else z
 func hour() -> float: return fposmod(w.day / data.day.hour + zone(), 24.0)
 ## The season is the same in every city and always in the header, but so far only Bad Gastein changes with it (has_seasons).
-## Each lasts one day of the game (12 minutes). year = 0 to 4: spring, summer, autumn, winter.
+## Each lasts SEASON_DAYS days of the game (12 minutes each). year = 0 to 4: spring, summer, autumn, winter.
+const SEASON_DAYS := 2      # the texts in climate_panel.gd say so too
+func season_seconds() -> float: return data.day.seconds * SEASON_DAYS
 const SEASONS := ["Spring", "Summer", "Autumn", "Winter"]
 var year: float:
 	get: return w.get("year", 0.0)
@@ -321,7 +323,7 @@ func day_share(x: Dictionary) -> float:
 ## The time goes on: clock, season, tourists and party.
 func tick(dt: float) -> void:
 	w.day = fmod(w.day + dt, data.day.seconds)
-	w.year = fmod(year + dt / data.day.seconds, 4.0)
+	w.year = fmod(year + dt / season_seconds(), 4.0)
 	w.seen = true
 	tourism.tick(dt)
 	CityService.tick(dt)
