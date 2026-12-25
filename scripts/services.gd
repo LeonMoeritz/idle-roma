@@ -132,7 +132,10 @@ func _lay(along: float, side: float) -> void:
 
 func _on_drive(x: float, z: float, pad := 0.0) -> bool:
 	var p := inv * Vector3(x, 0, z)
-	return absf(p.x - DOOR) < 1.15 + pad and p.z > FRONT - 0.4 - pad and p.z < FRONT + 2.4
+	if absf(p.x - DOOR) < 1.15 + pad and p.z > FRONT - 0.4 - pad and p.z < FRONT + 2.4: return true
+	if out and p.z > FRONT:               # ... and the rest of its way into the lane: a crossing may begin right there
+		for q in out.pts: if Vector2(q.x - x, q.z - z).length_squared() < (1.15 + pad) * (1.15 + pad): return true
+	return false
 
 ## Walkers wait beside the drive while the vehicle crosses the pavement, or has waited in the street for a gap between them.
 func blocked(x: float, z: float) -> bool: return (free or waits > Parking.ASKS) and _on_drive(x, z)
@@ -156,13 +159,17 @@ func update(dt: float) -> void:
 	t -= dt
 	match state:
 		"home":
+			if CityService.job.get("state", "") != "sent": waits = 0.0
 			if CityService.job.get("state", "") != "sent" or t > 0: return
-			if not _go({"a": lane.a, "b": lane.b, "d": lane.out}, _stop(CityService.job.site)).is_empty() and _clear() and main.traffic.claim(c, lane.a, lane.b, lane.out, 1.6):
-				_lay(lane.out, 1)
+			t = 0.3
+			if _go({"a": lane.a, "b": lane.b, "d": lane.out}, _stop(CityService.job.site)).is_empty(): return
+			_lay(lane.out, 1)
+			if not _clear(): waits = waits + t if waits < 10 else 0.0       # after a moment people let it out, but not for ever
+			elif main.traffic.claim(c, lane.a, lane.b, lane.out, 1.6):
+				waits = 0.0
 				state = "out"
 				free = true
 				s = 0.0
-			else: t = 0.3
 		"out":
 			_slide(dt, false)
 			if s < out.cum[-1]: return
@@ -188,9 +195,9 @@ func update(dt: float) -> void:
 			elif c.arrived and t <= 0:
 				t = 0.15
 				waits += t
+				_lay(lane["in"], -1)
 				if _clear() and main.traffic.room_ahead(c, 1.2):
 					waits = 0.0
-					_lay(lane["in"], -1)
 					state = "in"
 					free = true
 					s = 0.0

@@ -56,6 +56,13 @@ const FINDS := {
 		{"id": "crystal", "site": "steg", "rare": 1, "icon": "crystal", "name": "Rock crystal"},
 		{"id": "cap", "site": "stollen", "rare": 1, "icon": "helmet", "name": "Miner's helmet"},
 		{"id": "nugget", "site": "stollen", "rare": 2, "icon": "nugget", "name": "Nugget of Gastein gold"}],
+	"berlin": [
+		{"id": "groschen", "site": "tor", "rare": 0, "icon": "coin", "name": "Prussian penny"},
+		{"id": "stein", "site": "berlinerdom", "rare": 0, "icon": "pot", "name": "Old beer mug"},
+		{"id": "flyer", "site": "fernsehturm", "rare": 0, "icon": "paper", "name": "Flyer of a lost club"},
+		{"id": "chisel", "site": "gallery", "rare": 1, "icon": "tool", "name": "Hammer of a wall pecker"},
+		{"id": "pickelhaube", "site": "reichstag", "rare": 1, "icon": "helmet", "name": "Spiked helmet"},
+		{"id": "crown", "site": "berlinerdom", "rare": 2, "icon": "crown", "name": "Crown of a king"}],
 	"hongkong": [
 		{"id": "token", "site": "wheel", "rare": 0, "icon": "coin", "name": "Token of the old ferry"},
 		{"id": "teapot", "site": "temple", "rare": 0, "icon": "pot", "name": "Jar for tea leaves"},
