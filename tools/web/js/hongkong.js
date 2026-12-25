@@ -435,11 +435,11 @@ function hkRoad(k, e, o) {
 }
 /* A garden to sit in between the walls: a small pond with a pavilion, trees and benches, no more than 5 m from its middle */
 function hkGarden(k, x, z) {
-  pool(k, x, z, 3.1, 2.5, 0, PI2, 0.22, 16, 5); rim(k, arcPts(x, z, 3.3, 2.7, 0, PI2, 16), 0, 0.34, 0.5, HK.steel);
+  pool(k, x, z, 3.1, 2.5, 0, TAU, 0.22, 16, 5); rim(k, arcPts(x, z, 3.3, 2.7, 0, TAU, 16), 0, 0.34, 0.5, HK.steel);
   k.at(x, 0, z, 0.4, () => { k.cyl(0, 0, 0, 1.5, 1.7, 0.5, 8, C.grassDark); HK_THEME.pavilion(k); }, 0.72);
   for (const [a, q] of [[0.75, 5], [2.4, 5], [3.9, 5], [5.5, 5]]) HK_THEME.parkTree(k, x + Math.cos(a) * q, z + Math.sin(a) * 4.6, Math.round(a), 0.8);
   for (const a of [0, Math.PI]) k.bench(x + Math.cos(a) * 4.5, z, Math.atan2(-Math.cos(a), 0), 0);
-  for (let i = 0; i < 10; i++) { const a = i / 10 * PI2 + 0.3; bloom(k, x + Math.cos(a) * 4, 0.34, z + Math.sin(a) * 3.3, 0.26, ['#e884c0', '#ffb01f', '#ffffff'][i % 3]); }
+  for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + 0.3; bloom(k, x + Math.cos(a) * 4, 0.34, z + Math.sin(a) * 3.3, 0.26, ['#e884c0', '#ffb01f', '#ffffff'][i % 3]); }
 }
 /* Cars stay outside: a rack of open floors beside the streets that go round the town */
 function hkCarRack(k, r) {
