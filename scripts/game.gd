@@ -188,7 +188,7 @@ func _from_sight(id: String) -> void:
 func reset() -> void:
 	started = false
 	var keep := {}
-	for k in ["lang", "muted", "quality", "uncapped"]: if w.has(k): keep[k] = w[k]   # how the device is set up is not progress
+	for k in ["lang", "muted", "quality", "uncapped", "ui_size", "lens", "fps"]: if w.has(k): keep[k] = w[k]   # how the device is set up is not progress
 	w = fresh_world().merged(keep, true)
 	enter("rome")
 	save()
