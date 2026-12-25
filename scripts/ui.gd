@@ -289,17 +289,7 @@ func _make_dock() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(78, HIGH)
 		b.add_child(c)
-		var n := UiKit.label("", 15, Color.WHITE, UiKit.HEAD)
-		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var badge := PanelContainer.new()
-		var bs := UiKit.style(UiKit.RED, 12, 6, 0)
-		bs.border_color = Color.WHITE
-		bs.set_border_width_all(2)
-		badge.add_theme_stylebox_override("panel", bs)
-		badge.custom_minimum_size = Vector2(24, 24)
-		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		badge.add_child(n)
-		badge.visible = false
+		var badge := UiKit.badge()
 		b.add_child(badge)
 		b.pressed.connect(func():
 			sound("tap")
@@ -314,7 +304,7 @@ func _make_dock() -> void:
 			if mode == q[0]: close()
 			else: show_panel(q[0]))
 		bar.add_child(b)
-		dock[q[0]] = {"button": b, "tag": tag, "label": tag_l, "badge": badge, "n": n, "pic": pic, "name": q[2]}
+		dock[q[0]] = {"button": b, "tag": tag, "label": tag_l, "badge": badge, "pic": pic, "name": q[2]}
 	bar.draw.connect(func():   # on a computer the rail has a dark background, like the top bar
 		if bar.vertical: bar.draw_style_box(UiKit.style(Color(UiKit.NIGHT, 0.9), 22), Rect2(-6, -9, bar.size.x + 12, bar.size.y + 18)))
 	w.dock = bar
@@ -985,15 +975,25 @@ func refresh(all := true) -> void:
 	current.refresh_prices()
 	current.refresh()
 
+## How much there is to do on each page of Build. The button in the bar shows the sum.
+var build_badges := {}
+func _count_build() -> void:
+	var hubs_ready := Economy.transit_list().filter(func(t): return Economy.can_improve_transit(t.id))
+	var falls := hubs_ready.filter(func(t): return t.kind == "falls").size()      # stands among the projects
+	build_badges = {
+		"sights": Game.sites.filter(func(id): return not Economy.lv(id) and Game.coins >= Game.site(id).unlock).size(),
+		"projects": Game.data.city.projects.filter(func(p): return p.id != "bus" and not Economy.has_project(p.id) and Game.coins >= p.cost).size() + int(Hotel.can_improve()) + falls,
+		"transit": hubs_ready.size() - falls + int(Economy.can_improve_bus()),
+		"policies": int(Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Happiness.hearts() >= Policies.cost(id)))}
+
 func _refresh_badges() -> void:
+	_count_build()
 	var badges := {
 		"staff": int(Gems.can_promote()) + int(Marketing.can_promote()) + int(Marketing.here() and Marketing.poster() == "") + int(Concierge.can_promote()) + Concierge.wishes.filter(Concierge.can_grant).size() + int(Archaeology.can_promote()) + int(Archaeology.ready() or Archaeology.idle()),
-		"projects": Game.sites.filter(func(id): return not Economy.lv(id) and Game.coins >= Game.site(id).unlock).size() + Game.data.city.projects.filter(func(p): return p.id != "bus" and not Economy.has_project(p.id) and Game.coins >= p.cost).size() + (1 if Economy.can_improve_bus() else 0) + (1 if Hotel.can_improve() else 0) + Economy.transit_list().filter(func(t): return Economy.can_improve_transit(t.id)).size() + (1 if Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Happiness.hearts() >= Policies.cost(id)) else 0),
+		"projects": build_badges.values().reduce(func(a, b): return a + b, 0),
 		"world": Game.cities.keys().filter(func(c): return not Game.w.cities.has(c) and Economy.is_open_city(c)).size(),
 		"goals": Goals.open().filter(func(o): return o.done).size()}
-	for m in badges:
-		dock[m].badge.visible = badges[m] > 0
-		dock[m].n.text = str(badges[m])
+	for m in badges: UiKit.count(dock[m].badge, badges[m])
 
 # ---- scrolling in every panel: follows the finger, glides on and comes to rest ----
 var sheet_of := ""         # which panel the position belongs to
