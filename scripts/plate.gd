@@ -15,7 +15,7 @@ const WAIT := 4              # frames to stand still first; the shadows are up t
 const EVERY := 1.0           # seconds after which the pictures are taken again at night, when windows light up and go out
 const STEP := 0.004          # as soon as the light has changed by this much (of the brightest it can be), too
 
-static var on := true        # off to compare
+static var on := false       # off since on real graphics cards the pictures got mixed up: dark, washed out or striped city as soon as the camera rested. Only the speed test and tools turn it on
 var eye: Camera3D
 var sunlight: Sunlight
 var pics: Array[SubViewport] = []
