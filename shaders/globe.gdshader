@@ -29,7 +29,7 @@ void vertex() {
 		vec3 q = turned(normalize(up + sun * 0.035), -drift);
 		shade = textureLod(shadow, vec2(atan(q.x, q.z) / TAU + 0.5, 0.5 - asin(clamp(q.y, -1.0, 1.0)) / PI), 0.0).r * smoothstep(0.0, 0.3, dot(up, sun));
 	}
-	if (part == 3) { p = mix(up * 9.0, p, step(0.02, 1.0 - day)); }      // out by day: hidden in the ball
+	if (part == 3) { p = mix(up * 9.0, p, step(0.55, 1.0 - day)); }      // out by day: hidden in the ball
 	at = p;
 	ice = COLOR.a;
 	VERTEX = (MODELVIEW_MATRIX * vec4(p, 1.0)).xyz;
