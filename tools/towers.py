@@ -27,7 +27,7 @@ for city in sys.argv[1:]:
             if back < -40: want = min(want, 13)
             if min(w, d) < 5: want = min(want, 12)
             if planes(D, x, z): want = min(want, 7)
-            near = [m for a, b, m in done if abs(a - x) < 17 and abs(b - z) < 17]; m = min(range(16), key=lambda m: abs(HIGH[m] - want) + 3 * ((m in FLATS) != live) + 5 * near.count(m) + R.random())
-            if planes(D, x, z): m = min(m, 3)
+            near = [m for a, b, m in done if abs(a - x) < 17 and abs(b - z) < 17]; m = min(range(16), key=lambda m: abs(HIGH[m] - want) + 3 * ((m in FLATS) != live) + 5 * near.count(m) + (4 if m == 3 else 0) + R.random())
+            if planes(D, x, z) and m > 3: m = min((0, 1, 2), key=near.count)
             q[i + 5] = round(HIGH[m] * R.uniform(0.93, 1.1), 2); q[i + 6] = m; done.append((x, z, m)); count[m] += 1
     json.dump(D, open(file, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); print(city, 'towers around the middle', count)

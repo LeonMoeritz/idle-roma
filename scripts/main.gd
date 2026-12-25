@@ -331,6 +331,7 @@ func _build_town() -> void:
 		for q in Game.data.statics:
 			if Game.res(q.name).get_surface_count(): Plate.still(mesh(q.name, self, q.cast))
 	River.build(self)
+	if Game.has_res("outer_harbour"): Plate.still(mesh("outer_harbour", self))      # moored along the quays
 	await _built(0.2)
 	# Around the centre lies the rest of the city: simple houses that dissolve into the haze (see tools/outskirts.py).
 	RenderingServer.global_shader_parameter_set("g_detail", load("res://textures/detail.png"))

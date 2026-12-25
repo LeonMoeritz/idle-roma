@@ -370,11 +370,11 @@ func _rails(st: SurfaceTool, round_: Array) -> void:
 		done[w.i] = true
 		if not w.up.is_empty(): push_warning("no rails on pillars: ", w.a, ">", w.b)
 		for e: float in [-1.0, 1.0]:
-			for q: Array in [[0.17, 0.1455, Color("#3a404b")], [0.07, 0.1462, Color("#aab4c0")]]:      # the groove, and the steel in it
+			for q: Array in [[-0.055, 0.05, Color("#454b57")], [0.0, 0.07, Color("#959fab")], [0.055, 0.05, Color("#454b57")]]:      # the steel between its grooves, side by side: one over the other they flicker from afar
 				var last := []
 				for i in w.pts.size():
 					var along := (w.pts[mini(i + 1, w.pts.size() - 1)] - w.pts[maxi(i - 1, 0)]).normalized().orthogonal()
-					var mid := w.pts[i] + along * e * HALF
-					var now := [mid - along * q[0] / 2, mid + along * q[0] / 2]
-					if last and w.pts[i] != w.pts[i - 1]: _flat(st, last[0], now[0], now[1], last[1], q[1], q[2])
+					var mid: Vector2 = w.pts[i] + along * (e * HALF + q[0])
+					var now := [mid - along * q[1] / 2, mid + along * q[1] / 2]
+					if last and w.pts[i] != w.pts[i - 1]: _flat(st, last[0], now[0], now[1], last[1], 0.1495, q[2])
 					last = now

@@ -369,6 +369,9 @@ tools/ropeway.py (called by `jungle()` in tools/outskirts.py) looks for a free s
 ### Hong Kong: the houses around the middle
 Sixteen models of its own in tools/web/js/estates.js (`HK_THEME.outer`, exported as outer0-15 by `node tools/browser.js outer hongkong`). tools/towers.py decides which stands where: height in place 5, number of the model in place 6 of each house in `around.houses`. The heights are listed in three places that must agree: estates.js, towers.py and `TOWERS` in scripts/main.gd.
 
+### The harbour
+What lies moored along the quays (pier of the Star Ferry, floating restaurant, sampans, house boats, jetties, buoys) is one model, outer_harbour, from tools/web/js/harbour_hk.js (`HK_THEME.harbour`, exported with the outer houses). Nothing there comes nearer than 4 m to the middle of the river: that is where the boats of scripts/extras.gd sail. Its lamps go into the map of the lamp light at step 1, so a new lamp needs a whole build.
+
 ### Trams
 Where models/<city>/tram.res exists (Hong Kong: tools/fleet.gd builds it), two of every three vehicles of the bus round are trams (`Traffic.has_trams`), and `_rails` in scripts/roads.gd lays grooved rails into the lanes of the round. Stops, seats and passengers are those of the buses.
 
