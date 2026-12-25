@@ -63,6 +63,9 @@ static func can_buy() -> bool:
 	if level() >= MAX: return false
 	return Happiness.hearts() >= HEARTS[level()] if level() else Game.coins >= cost()
 
+## So many levels there are hearts for, once the station stands.
+static func steps() -> int: return Economy.steps(HEARTS.slice(level(), MAX), Happiness.hearts()) if level() else 0
+
 static func improve() -> bool:
 	if not exists() or level() >= MAX: return false
 	if not (Happiness.pay(HEARTS[level()]) if level() else Economy.spend(cost())): return false

@@ -42,7 +42,7 @@ func read_args() -> void:
 		main.weather.force = 1
 		main.weather.begin(true)         # storm=1: a thunderstorm, with a bolt in the picture; nobolt=1: without
 	main.extras.refresh()
-	Game.coins = 1234567
+	Game.coins = float(shot.get("coins", "1234567"))      # coins=5000: so much money
 	if shot.has("transit"):
 		for t in Game.data.get("transit", []): Game.s.transit[t.id] = mini(int(shot.transit), Economy.transit_max(t.id))      # transit=6: every star everywhere
 	if shot.has("buses"): Game.s.projects["bus"] = int(shot.buses)      # buses=5: the bus service with all its stars

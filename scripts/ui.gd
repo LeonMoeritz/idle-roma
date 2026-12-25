@@ -492,7 +492,8 @@ func _squeeze(n: String) -> void:
 	while size > 6 and l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > l.custom_minimum_size.x: size -= 1
 	if l.get_theme_font_size("font_size") != size: l.add_theme_font_size_override("font_size", size)
 
-## Every panel stands in the middle, between the bars. With those about the whole game the camera stays where it is; those about a place
+## On a wide screen every panel stands at the right, so that the city stays in sight beside it; on a phone held upright a little below
+## the middle, nearer to the thumb. With those about the whole game the camera stays where it is; those about a place
 ## in the city shift the picture, so that the place is seen beside the panel, or above it on a phone held upright.
 var of_place := false      # Build was opened by a tap on the station or the like
 func _about_place() -> bool: return of_place or mode in ["land", "hotel", "service"]
@@ -570,6 +571,8 @@ func layout() -> void:
 	sheet.reset_size()
 	sheet.size.x = wdt
 	sheet.position = a.position + (a.size - sheet.size) / 2
+	if s.x > s.y: sheet.position.x = a.end.x - (20 if desk else 10) - wdt
+	else: sheet.position.y = lerpf(from, to - sheet.size.y, 0.75)
 	sheet.position.y = maxf(minf(sheet.position.y, to - sheet.size.y), from)
 	w.scroll.scroll_vertical = roundi(sheet_pos)
 	# centre the attraction in what the panel leaves free
@@ -591,6 +594,7 @@ func _refresh_tag(id: String) -> void:
 	if not Economy.lv(id): m.display(0, "can" if Game.coins >= float(Game.site(id).unlock) else "lock")
 	elif not Game.is_open(id): m.display(Economy.site_stars(id), "moon")
 	else: m.display(Economy.site_stars(id), "", clampf(float(main.people.shown(id)) / maxi(1, Game.tourism.cap_of(id)), 0.0, 1.0))
+	m.offer(Economy.can_buy(id) if Economy.lv(id) else 0, Economy.star_ready(id))
 
 ## The signs of the station and the airport.
 var hubs := {}
@@ -600,6 +604,7 @@ func _make_hub(t: Dictionary) -> void:
 
 func _refresh_hub(id: String) -> void:
 	hubs[id].medal.display(Economy.transit_stars(id), "" if Economy.transit_level(id) else "can" if Economy.can_improve_transit(id) else "lock")
+	hubs[id].medal.offer(Economy.transit_steps(id) if Economy.transit_level(id) else 0)
 
 ## The sign of the hotel.
 var inn := {}
@@ -610,6 +615,7 @@ func _make_hotel() -> void:
 func _refresh_hotel() -> void:
 	if inn.is_empty(): return
 	inn.medal.display(Hotel.level(), "" if Hotel.level() else "can" if Hotel.can_improve() else "lock")
+	inn.medal.offer(Hotel.steps() if Hotel.level() else 0)
 
 func open_hotel() -> void:
 	sound("tap")
@@ -623,8 +629,14 @@ func _make_service() -> void:
 	service = {"medal": m, "node": _tap_label(UiKit.panel(Color.TRANSPARENT, 22, 0, 0, [m]), open_service),
 		"mark": _tap_label(UiKit.panel(UiKit.GOLD, 24, 7, 7, [UiKit.icon(CityService.info().icon, 34)]), open_call)}
 
+## A tap on the arrow beside a sign counts as well.
+class SignButton extends Button:
+	var medal: Medal
+	func _has_point(p: Vector2) -> bool: return medal.touches(p) if medal else Rect2(Vector2.ZERO, size).has_point(p)
+
 func _tap_label(p: PanelContainer, action: Callable) -> PanelContainer:
-	var b := Button.new()
+	var b := SignButton.new()
+	b.medal = p.get_child(0) as Medal
 	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(action)
@@ -644,6 +656,7 @@ func _refresh_service() -> void:
 		layout.call_deferred()
 	if service.is_empty(): return
 	service.medal.display(CityService.level(), "" if CityService.level() else "can" if CityService.can_buy() else "lock")
+	service.medal.offer(CityService.steps() if CityService.level() else 0)
 
 ## The station was tapped.
 func open_service() -> void:
