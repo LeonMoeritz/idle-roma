@@ -18,6 +18,7 @@ global uniform vec3 g_river_deep;                 // its two colours in linear l
 global uniform vec3 g_river_light;
 global uniform float g_wet;                       // the ground in the rain (scripts/weather.gd)
 global uniform vec3 g_season;                    // how much of winter (snow), autumn and spring there is
+global uniform vec4 g_leaves;                    // the trees of this city: how many turn in autumn, how many bloom in spring, how withered they are in winter, 1 = its pink ones are cherries (green in summer, red in autumn)
 global uniform sampler2DArray g_detail : filter_linear_mipmap, repeat_enable;   // what surfaces are made of, tools/detail.py: colour times twice this
 global uniform vec3 g_old;                       // the old part of a mountain town, where the streets are cobbled: x, z, how far around
 global uniform vec4 g_ways;                      // and what the streets, the pavements and the yards of this city are made of (Main.WAYS); w: a brown with more green in it than this is rock or iron, not wood
@@ -327,13 +328,18 @@ vec3 meadow(vec3 c, inout vec3 s0, vec3 wn, float gap) {
 #ifndef PERSON
 // Autumn leaves, blossoms and snow. s0 = the colour of the model, c = the same in linear light, wn = which way it faces.
 vec3 in_season(vec3 c, vec3 s0, vec3 wn) {
-	if (g_season.x + g_season.y + g_season.z > 0.0 && wet < 0.2 && glow <= 0.0) {
+	if (g_season.x + g_season.y + g_season.z + g_leaves.z + g_leaves.w > 0.0 && wet < 0.2 && glow <= 0.0) {
 		vec3 s = s0;
 		float green = step(s.r * 1.05, s.g) * step(s.b * 1.25, s.g) * step(s.r * -1.0 + s.g * 0.48, 0.0), h = leafy - 1.0, crown = step(0.5, leafy);
-		float leaf = green * crown;   // crowns of the round trees and bushes; firs stay green
-		c = mix(c, mix(h < 0.4 ? vec3(0.80, 0.27, 0.03) : h < 0.75 ? vec3(0.86, 0.45, 0.04) : vec3(0.62, 0.12, 0.04), c, 0.18), leaf * g_season.y);
-		c = mix(c, c * vec3(1.75, 0.95, 0.75), green * (1.0 - crown) * g_season.y * 0.6);
-		c = mix(c, h < 0.42 ? vec3(0.90, 0.45, 0.58) : c * vec3(1.25, 1.25, 0.9), leaf * g_season.z);
+		if (g_leaves.w * crown > 0.0 && s.r > s.g + 0.1 && s.b > s.g && h > 0.3) {      // a cherry tree; three in ten are of a kind that blooms all year
+			c = mix(vec3(0.19, 0.42, 0.06) * (0.55 + s.g * 0.7), c, g_season.z);
+			green = 1.0;
+		}
+		float leaf = green * crown, turns = leaf * step(fract(h * 7.3), g_leaves.x);   // crowns of the round trees and bushes; firs stay green
+		c = mix(c, mix(h < 0.4 ? vec3(0.80, 0.27, 0.03) : h < 0.75 ? vec3(0.86, 0.45, 0.04) : vec3(0.62, 0.12, 0.04), c, 0.18), turns * g_season.y);
+		c = mix(c, vec3(0.34, 0.20, 0.07) * (0.7 + 0.6 * s.g), turns * g_leaves.z);
+		c = mix(c, c * vec3(1.75, 0.95, 0.75), green * (1.0 - crown) * g_season.y * 0.6 * g_leaves.x);
+		c = mix(c, h < 0.42 * g_leaves.y ? vec3(0.90, 0.45, 0.58) : c * vec3(1.25, 1.25, 0.9), leaf * g_season.z * (1.0 - g_leaves.w));
 		c = mix(c, c * vec3(1.12, 1.14, 0.8), green * (1.0 - crown) * g_season.z);
 		// snow lies on whatever faces the sky; the wheels keep the streets half clear
 		float road = step(over_ground, 0.3) * max(step(s.r, s.b - 0.02) * step(s.r, 0.66), 1.0 - step(0.5, abs(cobbled(s) - 1.0))), drift = 0.5 + 0.25 * sin(at.x * 0.9 + sin(at.z * 0.7) * 1.6) + 0.25 * sin(at.z * 1.1 + at.x * 0.35);
@@ -1124,7 +1130,7 @@ void fragment() {
 	vec3 wn = unpack(side) * 2.0 - 1.0;
 #endif
 #if defined(SEASON) && !defined(CASCADE)
-	if (l_plain < 0.5) { c = encode(in_season(pow(c, vec3(2.2)), COLOR.rgb, wn)); seen = c * dim; }
+	if (l_plain < 0.5 && (leafy > 0.5 || g_leaves.y > 0.9)) { c = encode(in_season(pow(c, vec3(2.2)), COLOR.rgb, wn)); seen = c * dim; }
 #endif
 #ifdef NIGHT
 	vec3 lamp = texture(g_lamps, (at.xz - g_box.xy) * g_box.zw).rgb * (1.0 - smoothstep(2.6, 8.5, over_ground)) * (0.8 + 0.2 * wn.y) * (1.0 + 0.2 * dot(wn.xz, BRIGHT));

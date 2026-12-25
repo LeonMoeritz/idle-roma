@@ -783,6 +783,7 @@ func _process(real: float) -> void:
 		globe.update(real)
 		env.background_color = Globe.SKY
 		RenderingServer.global_shader_parameter_set("g_fog", Vector2(900, 1000))
+	if mood.turned: sunlight.news += 1
 	sunlight.aim = night.aim
 	sunlight.calm = plate.ready_to_turn()
 	sunlight.update(dt)

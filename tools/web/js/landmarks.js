@@ -106,7 +106,7 @@ const RO = {
   brick: '#b9694a', brickLight: '#c98262', brickDark: '#8f4c37', tile: '#b0603f', tileDark: '#8c4a33', tufa: '#a98462', tufaDark: '#806248', peperino: '#97928a', peperinoDark: '#726d68', basalt: '#7d7a7c',
   granite: '#a9a5a2', pink: '#c78f7e', porphyry: '#7d3b45', giallo: '#dcb163', red: '#a43c2e', blue: '#3f749c', turquoise: '#4f9e9b',
   bronze: '#a9864a', bronzeDark: '#6f5733', gilt: '#cf9b40', patina: '#6b9c88', lead: '#7d8c98', leadDark: '#637280',
-  linen: ['#ecdfc2', '#e0cfa9', '#f3e9d3'], timber: '#94683f', timberDark: '#674529', timberLight: '#b38556', sand: '#dcb67a', earth: '#c48a58', shadow: '#4f382c', moss: '#7d9a55', box: '#58804a'
+  linen: ['#ecdfc2', '#e0cfa9', '#f3e9d3'], timber: '#94683f', timberDark: '#674529', timberLight: '#b38556', sand: '#dcb67a', earth: '#c48a58', shadow: '#4f382c', moss: '#7d9a55', box: '#3b804a'
 };
 /* Every sight of Rome stands on paving of its own. `sectile`: a band of cut stone in two colours; `fence`: see BORDERS. */
 Object.assign(TONES, {

@@ -198,7 +198,18 @@ function buildWorld(scene) {
   if (T.spots && !T.blocks) fillTown(T.spots, () => k, { free, markBox, veils, atDoor });
 
   /* lamps and trees stand in one row along the kerb, in turns, so the pavement behind them is free */
-  const lamps = [], alley = [], roomAt = (x, z, r) => !atDoor(x, z) && !inStream(x, z, 0.7) && !inRiver(x, z, 0.15) && Streets.nearest(x, z).d > 2.42 && !nearLight(x, z) && !stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.9) && !cafes.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.2)
+  /* where streets meet tools/town_ground.py rounds the corners (2.8 m) and drops islands under 14 square metres: there is road further out than half a lane, so ask for the pavement that is left */
+  const pavement = (() => {
+    const S = 0.25, N = 1120, H = N * S / 2, d = new Float32Array(N * N).fill(9), out = new Uint8Array(N * N), R = 2.8, at = (x, z) => Math.floor((z + H) / S) * N + Math.floor((x + H) / S);
+    const disc = (x, z, r, f) => { for (let j = Math.max(0, Math.floor((z - r + H) / S)); j <= Math.min(N - 1, (z + r + H) / S); j++) for (let i = Math.max(0, Math.floor((x - r + H) / S)); i <= Math.min(N - 1, (x + r + H) / S); i++) { const l = Math.hypot((i + 0.5) * S - H - x, (j + 0.5) * S - H - z); if (l < r) f(j * N + i, l); } };
+    for (const e of Streets.edges) for (const p of e.pts) disc(p[0], p[1], 6, (q, l) => { if (l < d[q]) d[q] = l; });
+    for (let q = 0; q < N * N; q++) if (d[q] > 1.92 + R && d[q] < 2.6 + R) disc((q % N + 0.5) * S - H, (Math.floor(q / N) + 0.5) * S - H, R - 0.3, (w) => { out[w] = 1; });
+    for (let q = 0; q < N * N; q++) if (d[q] >= 2.6 + R) out[q] = 1;
+    const seen = new Uint8Array(N * N);        // small islands go
+    for (let q = 0; q < N * N; q++) if (out[q] && !seen[q]) { const all = [q]; seen[q] = 1; for (let i = 0; i < all.length; i++) for (const w of [all[i] - 1, all[i] + 1, all[i] - N, all[i] + N]) if (w >= 0 && w < N * N && out[w] && !seen[w]) { seen[w] = 1; all.push(w); } if (all.length * S * S < 14) for (const w of all) out[w] = 0; }
+    return (x, z) => !!out[at(x, z)];
+  })();
+  const lamps = [], alley = [], roomAt = (x, z, r) => pavement(x, z) && !atDoor(x, z) && !inStream(x, z, 0.7) && !inRiver(x, z, 0.15) && Streets.nearest(x, z).d > 2.42 && !nearLight(x, z) && !stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.9) && !cafes.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.2)
     && !LANDMARKS.some((l) => { const [a, b] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); return Math.hypot(a - x, b - z) < 4.4; }) && !cafeHit([x, z], r, 0.35, 3.4, dressFrom) && ![...lamps, ...alley].some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.3);
   if (T.alley) for (const e of town) if (!e.bridge) {
     const len = e.pts.length, gap = e.rank === 1 ? 3.4 : 4.4, n = Math.floor((e.len - 9) / gap); if (n < 1) continue;

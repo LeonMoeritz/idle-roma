@@ -296,6 +296,10 @@ They follow the German road traffic regulations (StVO); please add no rules of o
 - `foam()` in lowpoly.gdshaderinc: water piles up in front of the piers, runs off in a V and swings in their lee. It goes by `extras.river.spans` and by the measures of `bridge()` in tools/waterside.py: 3 arches, piers of 0.85, `DECK` 3.4. Change one, change the other. `River.sprays()` adds the drops.
 - Compare: `nolook=1` without all of it, `mist=0.04` as thick as you like, `noplate=1` as while the camera moves, `views=... rest=40` until the resting picture is there.
 
+## Seasons (scripts/mood.gd, `in_season` in shaders/lowpoly.gdshaderinc)
+
+Every city goes through the year, only Bad Gastein with snow (`"valley"` in its data). A new city gets one line in `Mood.LEAVES`: how many trees turn in autumn, how many bloom in spring, how withered they are in winter, and 1 if its pink trees are cherries. The shader knows leaves by their colour: green with r / g above 0.48. What is evergreen (pines, box hedges, cypresses) needs a darker, bluer green than that; all balls of one crown on the same side, or half of it turns.
+
 ## The way of the sun (scripts/night.gd, sunlight.gd, plate.gd)
 
 `Night.way()` tells where sun or moon stand: up over +x at 5.3 h, highest over +z (south), down over -x at 20.3 h, then the moon. A city's "sun" in its data only says how high: at noon it stands 6 degrees above that. Between the two `sun.light_energy` goes to nothing, so nobody sees them change places. On the web `Sunlight` follows in steps of 0.7 degrees (1.4 on weak devices, 6 where the processor draws), one every two seconds: each is one still shadow picture, taken in quarters, and one picture of the sheet (`Plate._turn`), and the sheet fades from the old shadows to the new ones. While the camera travels nothing can be faded, so the sun waits until it is 2.5 degrees behind. `sun=1 film=20 gap=0` in the pictures shows it: "resting" must stay true.

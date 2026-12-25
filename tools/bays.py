@@ -37,6 +37,7 @@ def plan(raw, T, city, tar, land, river, tri):
     for i, e in enumerate(T['edges']):
         if e['ring'] or e['bridge'] or len(e['pts']) < 2: continue
         line = LineString([q[:2] for q in e['pts']]); others = tar.difference(line.buffer(LANE + 0.35, cap_style='flat')).buffer(-0.05); shapely.prepare(others)
+        if line.length < 45 and 'gate' in e['a'] + e['b']: continue      # the only place to cross for all who come in through that gate
         for side in (1, -1):
             d = 2.0; most = 0
             while d < line.length - 4:
