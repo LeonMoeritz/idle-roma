@@ -8,6 +8,12 @@ const NOTES := {"coin": [[988, 0.0, 0.09], [1319, 0.06, 0.16]], "up": [[523, 0.0
 	"vip": [[784, 0.0, 0.25], [988, 0.07, 0.25], [1175, 0.14, 0.25], [1568, 0.21, 0.25]]}
 
 var waves := {}
+## How loud: in decibels, by the choice in the settings.
+const LOUD := {"quiet": -18.0, "medium": -9.0, "full": 0.0}
+var loud := "full":
+	set(v):
+		loud = v if LOUD.has(v) else "full"
+		volume_db = LOUD[loud]
 var muted := false:
 	set(v):
 		muted = v
@@ -44,7 +50,7 @@ func _thunder() -> void:
 		far.stream = _rumble()
 		add_child(far)
 	far.pitch_scale = randf_range(0.8, 1.15)
-	far.volume_db = randf_range(-9, -3)
+	far.volume_db = randf_range(-9, -3) + volume_db
 	far.play()
 
 func _rumble() -> AudioStreamWAV:

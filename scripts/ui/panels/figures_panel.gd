@@ -7,6 +7,8 @@ const PAGES := {
 	"overview": ["chart", "Overview"], "sights": ["temple", "Sights"], "money": ["cash", "Income"], "interest": ["heart", "Public interest"], "gems": ["gem", "Gems"],
 	"climate": ["sun", "Weather and season"], "stats": ["person", "Tourists"], "hotel": ["bed", "Hotel"]}
 
+const LATER := {"interest": "hearts", "hotel": "hotel"}      # pages that open later: what they wait for (game/discovery.gd)
+
 var inner: UiPanel      # the page, if it is a panel of its own
 
 func title() -> String: return Game.t("Statistics")
@@ -15,9 +17,10 @@ func title() -> String: return Game.t("Statistics")
 func head() -> Control:
 	var tabs := row(4, [])
 	for id in PAGES:
-		if id == "hotel" and not (Hotel.exists() and Discovery.knows("hotel")) or id == "interest" and not Discovery.knows("hearts"): continue
+		if id == "hotel" and not Hotel.exists(): continue
 		var pic := icon(PAGES[id][0], 26)
 		if id == "stats": dark(pic)      # white, for the dark bar
+		if LATER.has(id): set_lock(add_lock(pic), not Discovery.knows(LATER[id]))
 		var on: bool = id == ui.figure
 		var c := Color.WHITE if on else TAB
 		var b := press(pic, 40, c, RED if on else c, _go.bind(id), 10, 2)
@@ -27,6 +30,7 @@ func head() -> Control:
 func build() -> Control:
 	var name := heading(PAGES[ui.figure][1])
 	if ui.figure == "overview": return column(8, [name, _overview()])
+	if LATER.has(ui.figure) and not Discovery.knows(LATER[ui.figure]): return column(8, [name, locked(LATER[ui.figure])])
 	inner = GameUI.PANELS[ui.figure].new()
 	inner.ui = ui
 	inner.main = main
@@ -37,12 +41,14 @@ func _go(id: String) -> void:
 	ui.show_figures(id)
 
 func refresh_prices() -> void:
+	super()
 	if inner: inner.refresh_prices()
 
 func refresh() -> void:
 	if inner:
 		inner.refresh()
 		return
+	if ui.figure != "overview": return      # still locked
 	var T := Game.tourism
 	w.coins.text = Texts.fmt(Game.coins)
 	w.per_day.text = "+" + Texts.fmt(Economy.per_day())

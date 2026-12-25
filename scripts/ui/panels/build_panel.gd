@@ -13,54 +13,57 @@ func _show_badges() -> void:
 
 func title() -> String: return Game.t("Build")
 
-## Only the sights so far: no pages yet.
-func _paged() -> bool: return ui.knows_tab("projects") or ui.knows_tab("transit")
-
-## The tabs stay where they are while the page below them scrolls.
+## The tabs stay where they are while the page below them scrolls. All are there from the start, those that open later with a lock.
 func head() -> Control:
-	if not _paged(): return null
-	var tabs := choice([["sights", Game.t("dock_list") if Game.lang == "de" else Game.t("Sights")], ["projects", Game.t("Projects")], ["transit", Game.t("Transport")], ["hall", Game.t("Town hall")], ["decor", Game.t("Decor")]].filter(func(q): return ui.knows_tab(q[0])), ui.tab, func(v):
+	var tabs := choice([["sights", Game.t("dock_list") if Game.lang == "de" else Game.t("Sights")], ["projects", Game.t("Projects")], ["transit", Game.t("Transport")], ["hall", Game.t("Town hall")], ["decor", Game.t("Decor")]], ui.tab, func(v):
 		ui.tab = v
 		ui.sound("tap")
 		ui.render())
-	var pages := ["sights", "projects", "transit", "hall", "decor"].filter(ui.knows_tab)
+	var pages := ["sights", "projects", "transit", "hall", "decor"]
 	for i in pages.size():      # the number of the button in the bar, here for each page
-		var b := badge(20, 12)
-		tabs.get_child(0).get_child(i).add_child(b)
+		var tab: Control = tabs.get_child(0).get_child(i)
+		var b: Control = badge(20, 12)
+		if not ui.knows_tab(pages[i]):
+			tab.get_child(0).modulate.a = 0.5
+			b = icon("lock", 20)
+		tab.add_child(b)
 		b.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 		b.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		b.offset_right = 4
 		b.offset_top = -13      # above the word
 		b.offset_bottom = 7
-		badges[pages[i]] = b
+		if ui.knows_tab(pages[i]): badges[pages[i]] = b
 	_show_badges()
 	var gap := Control.new()      # so that the numbers stay clear of the title
 	gap.custom_minimum_size.y = 5
 	return column(0, [gap, tabs])
 
 func build() -> Control:
-	if not ui.knows_tab(ui.tab) or not _paged(): ui.tab = "sights"
 	var rows := column(8, [])
+	if not ui.knows_tab(ui.tab):
+		rows.add_child(locked(ui.tab))
+		return rows
 	if ui.tab == "sights":
 		_show(Sights.new(), rows)
 		return rows
 	if ui.tab == "projects":
 		for t in Economy.transit_list():
-			if t.kind == "falls" and Discovery.knows("transit"): rows.add_child(_hub_card(t))
-		if Hotel.exists() and Discovery.knows("hotel"): rows.add_child(hotel_card())
+			if t.kind == "falls": rows.add_child(_hub_card(t) if Discovery.knows("transit") else locked("transit", t.kind, Texts.transit_name(t)))
+		if Hotel.exists(): rows.add_child(hotel_card() if Discovery.knows("hotel") else locked("hotel"))
 		if Discovery.knows("lab"): rows.add_child(_lab_card())
 		var next := 3 if Economy.stars() < Discovery.FEW else 99      # so many that are not built yet
-		var shown := not CityService.exists() or not CityService.calls() or not Discovery.knows("service")      # the city service stands among them by its price; Rome's workshop is only on the map
+		var shown := not CityService.exists() or not CityService.calls()      # the city service stands among them by its price; Rome's workshop is only on the map
 		for p in Game.data.city.projects:
 			if p.id == "bus": continue      # stands with the transport
 			if not shown and p.cost > CityService.cost():
 				shown = true
-				rows.add_child(_service_card())
+				rows.add_child(_service_card() if Discovery.knows("service") else locked("service"))
 			var done := Economy.has_project(p.id)
 			if not done: next -= 1
 			if next < 0 and not done: continue
 			var right: Control = label(Game.t("Built"), 16, Color("#35a05a"), HEAD) if done else price_button("pc_" + p.id, p.cost, func(): Economy.build(p.id))
 			rows.add_child(item(p.icon, Texts.project_name(p), _income(p, done), right))
+		if not Discovery.knows("lab"): rows.add_child(locked("lab"))
 		return rows
 	if ui.tab == "transit":
 		for t in Economy.transit_list():

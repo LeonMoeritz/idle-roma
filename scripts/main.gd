@@ -233,6 +233,7 @@ func _ready() -> void:
 	Game.tossed.connect(_on_tossed)
 	Game.splurged.connect(func(t, c): if t.body and not globe.on and not ui.title: ui.float_text(t.body.pos + Vector3(0, 2, 0), "+" + Texts.money(c)))
 	Game.collected.connect(_on_collected)
+	Game.woke.connect(ui.welcome)
 	_open()
 
 ## Everything is built: raise the curtain. The first pictures take longest, so they are drawn behind it.
@@ -241,6 +242,7 @@ func _open() -> void:
 		await _built(0.96)
 		await Quality.programs(get_tree())
 	get_viewport().disable_3d = false
+	Game.s.last = Game.now()      # building the city took its time: that is no time away
 	set_process(true)
 	if not Game.started and (shot.is_empty() or shot.has("title")): ui.open_title()
 	elif Game.away > 0: ui.show_panel("away")
@@ -284,6 +286,17 @@ func start_over() -> void:
 	await veil.covered()
 	if await veil.fetch("rome"): Game.reset()
 	else: await veil.sorry()     # nothing is erased
+	get_tree().reload_current_scene()
+
+## Go on with the save of another device.
+func take_over(d: Dictionary) -> void:
+	if flying: return
+	flying = true
+	var c: String = d.city if Game.cities.has(d.city) else "rome"
+	var veil := Loading.open(c, true)
+	await veil.covered()
+	if await veil.fetch(c): Game.take_over(d)
+	else: await veil.sorry()     # nothing is changed
 	get_tree().reload_current_scene()
 
 func mesh(model: String, parent: Node3D = self, cast := true, material: Material = mat) -> MeshInstance3D:
@@ -804,6 +817,7 @@ func _process(real: float) -> void:
 	var dt := minf(real, 0.05)
 	clock += dt
 	RenderingServer.global_shader_parameter_set("g_time", clock)
+	Game.wake()
 	if shot.is_empty() and (Game.w.seen or not ui.title): Game.tick(minf(real, 60))   # a new game does not begin before its title screen is left
 	if ui.title: camera.aim.az += dt * 0.05
 	slow_in -= real
@@ -847,6 +861,7 @@ func _process(real: float) -> void:
 		if vip_in <= 0:
 			people.spawn_vip()
 			vip_in = 90
+			if people.vip and not globe.on and not ui.title: ui.sound("vip")
 	fx.update(clock, jets, flames)
 	wildlife.update(clock)
 	extras.update(clock, dt, camera.now.dist, camera.eye.position, stage)

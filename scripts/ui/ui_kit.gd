@@ -58,6 +58,21 @@ static func named(title: String) -> Label: return paragraph(title, 17, INK, HEAD
 static func icon(n: String, size := 24) -> TextureRect:
 	return picture(icon_file(n), Vector2(size, size))
 
+## Something that opens later: its picture grey, with a small lock on it. The lock is there from the start and shown by set_lock().
+static func add_lock(t: TextureRect) -> TextureRect:
+	var side := t.custom_minimum_size.x
+	var lock := icon("lock", roundi(side * 0.52))
+	lock.name = "Lock"
+	lock.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	lock.position += Vector2(side * 0.2, side * 0.16)
+	t.add_child(lock)
+	set_lock(t, false)
+	return t
+
+static func set_lock(t: TextureRect, on: bool) -> void:
+	t.get_node("Lock").visible = on
+	t.self_modulate = Color(0.5, 0.45, 0.5, 0.85) if on else Color.WHITE
+
 ## Every city has its own bank note, for its money is only good there: "cash" is that of the city on screen, or of the one named.
 ## icons/cash.svg is Rome's, and that of a city without one.
 static func icon_file(n: String, city := Game.city) -> String:
@@ -164,6 +179,25 @@ static func press(content: Control, height: int, color: Color, edge: Color, acti
 	b.pressed.connect(func(): if Time.get_ticks_msec() > blocked_until: action.call())   # not at the end of a swipe
 	return b
 
+## Held down, the button goes on doing it, until it is let go, cannot be pressed any more or the finger begins to swipe.
+static func hold(b: Button, action: Callable) -> Button:
+	var again := Timer.new()
+	b.add_child(again)
+	var mine := [0]      # what this has set blocked_until to: another value comes from a swipe
+	b.button_down.connect(func():
+		mine[0] = blocked_until
+		again.start(0.45))
+	b.button_up.connect(again.stop)
+	again.timeout.connect(func():
+		if b.disabled or not b.is_pressed() or blocked_until != mine[0]:
+			again.stop()
+			return
+		blocked_until = Time.get_ticks_msec() + 220      # letting go is no further tap
+		mine[0] = blocked_until
+		again.start(0.13)
+		action.call())
+	return b
+
 ## What stands behind each tab that is not chosen: a little lighter than the strip they are on.
 const TAB := Color("#f5e4c3")
 ## Tabs, or a few values of which one counts. How wide each is comes from the words alone, never from which one is chosen.
@@ -173,7 +207,7 @@ static func choice(list: Array, on: String, pick: Callable, height := 36) -> Con
 		var l := label(q[1], 14 if list.size() < 4 else 13, RED2 if q[0] == on else INK)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var c := Color.WHITE if q[0] == on else TAB
-		var b := press(wide(l), height, c, c, pick.bind(q[0]), 10, 2)
+		var b := press(wide(l) if q.size() < 3 else middle(icon(q[2], 18)), height, c, c, pick.bind(q[0]), 10, 2)      # a third entry: a picture instead of the word
 		b.size_flags_stretch_ratio = 1.0 if list.size() < 4 else 3.0 + q[1].length()      # four have no room to spare on a phone
 		r.add_child(wide(b))
 	return panel(Color("#ecd5aa"), 14, 4, 4, [r])
