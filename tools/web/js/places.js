@@ -31,9 +31,9 @@ const SPOT = {
 };
 function fillTown(spots, kitAt, { free, markBox, veils, atDoor }) {
   const r = rng(404), done = [];
-  for (const [t, S] of spots.entries()) for (let i = 0, n = 0; i < 16000 && n < S.n; i++) {
-    const m = i < 9000 ? 1 : 0.84, w = S.w * m, d = S.d * m;   // a little smaller where nothing else fits
-    const x = MAP.x + (r() - 0.5) * 2 * MAP.a, z = (r() - 0.5) * 2 * MAP.b, e = Streets.nearest(x, z); if (e.d > 24 || e.d < d / 2 + 4.1 || edgeOf(x, z) > 0.965) continue;
+  for (const [t, S] of spots.entries()) for (let i = 0, n = 0; i < (S.tries || 16000) && n < S.n; i++) {
+    const m = i < (S.tries || 16000) * 0.56 ? 1 : 0.84, w = S.w * m, d = S.d * m;   // a little smaller where nothing else fits
+    const x = MAP.x + (r() - 0.5) * 2 * MAP.a, z = (r() - 0.5) * 2 * MAP.b, e = Streets.around(x, z); if (S.where && !S.where(x, z) || e.d > 24 || e.d < d / 2 + 4.1 || edgeOf(x, z) > 0.965) continue;
     const ry = Math.atan2(e.x - x, e.z - z); if (!free(x, z, w + 0.4, d + 0.4, ry) || S.tall && veils(x, z, 6) || atDoor(x, z)) continue;
     if (done.some((q) => q[2] === t && Math.hypot(q[0] - x, q[1] - z) < S.gap)) continue;
     const k = kitAt(x, z); k.at(x, 0, z, ry, () => S.make(k, r), m); markBox(x, z, w + 0.5, d + 0.5, ry); done.push([x, z, t]); n++;

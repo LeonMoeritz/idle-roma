@@ -6,6 +6,7 @@ class_name People extends Node3D
 
 const MAX := 380
 const LOCALS := 60           # by day; fewer live in the valley
+const MORE := {"hongkong": 50}      # so many more of them in the streets of a big town
 const SHADER := preload("res://shaders/person.gdshader")
 const HATS := ["#f7dfa6", "#ffffff", "#f3b35c", "#e8483f"]
 const PACKS := ["#e8483f", "#3d8bea", "#36b08f", "#ffb52e", "#7a5238"]
@@ -150,7 +151,7 @@ func setup() -> void:
 	mm.use_custom_data = true
 	mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
 	mm.mesh = load("res://models/person.res")
-	var most := maxi(Game.RUSH_PEOPLE if Game.full else MAX, Game.stress.people + LOCALS + 40)
+	var most := maxi(Game.RUSH_PEOPLE if Game.full else MAX, Game.stress.people + LOCALS + 40) + int(MORE.get(Game.city, 0))
 	mm.instance_count = most
 	for i in most: mm.set_instance_color(i, Color.WHITE)
 	var node := MultiMeshInstance3D.new()
@@ -641,7 +642,7 @@ func _turn_in_line(p: Person) -> void:
 
 # ---- the locals ----
 func locals_now() -> int:
-	return roundi((Game.RUSH_PEOPLE - 470 if Game.full else LOCALS) * (0.6 if Game.has_seasons() else 1.0) * Daily.share(Daily.LOCALS))
+	return roundi((Game.RUSH_PEOPLE - 470 if Game.full else LOCALS + int(MORE.get(Game.city, 0))) * (0.6 if Game.has_seasons() else 1.0) * Daily.share(Daily.LOCALS))
 
 ## Out of one door and in at another, or out of town; part = how far they are already.
 func _send_local(part := 0.0) -> void:

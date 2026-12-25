@@ -46,6 +46,8 @@ function usePlan(p) {
     }
     STREETS.push({ name: 'Country road', pave: 0, outer: true, pts });
   }
+  /* lanes and streets for people only (`foot` = from the middle to the houses): an end may be any point, which then becomes a node of its own */
+  STREETS.forEach((s, i) => { if (s.foot) { s = STREETS[i] = { ...s, pts: s.pts.slice() }; for (const j of [0, s.pts.length - 1]) if (typeof s.pts[j] !== 'string') { NODES['lane' + i + (j ? 'b' : 'a')] = s.pts[j]; s.pts[j] = 'lane' + i + (j ? 'b' : 'a'); } } });
   Streets = makeStreets();
 }
 
@@ -55,15 +57,15 @@ const deckAt = (e, d) => { const t = Math.max(0, Math.min(1, (Math.min(d, e.len 
 /* Turns the plan into edges between nodes. Every sample is [x, z, rx, rz], where r points to
    the right-hand side of the travel direction a > b. Rings are one-way, centre on the driver's left. */
 function makeStreets() {
-  const STEP = 1.2, edges = [], deg = {}, find = {};
+  const STEP = 1.2, edges = [], deg = {}, meet = {}, find = {};      // deg: how many streets for cars meet at a node, meet: with those for people only
   const add = (a, b, dense, o) => {
     const cum = [0]; for (let i = 1; i < dense.length; i++) cum.push(cum[i - 1] + Math.hypot(dense[i][0] - dense[i - 1][0], dense[i][1] - dense[i - 1][1]));
     const e = Object.assign({ a, b, len: cum.at(-1) }, o), n = Math.max(2, Math.round(e.len / STEP)); e.pts = [];
     for (let i = 0, j = 0; i <= n; i++) { const d = e.len * i / n; while (j < dense.length - 2 && cum[j + 1] < d) j++; const t = Math.min(1, (d - cum[j]) / (cum[j + 1] - cum[j] || 1)); e.pts.push(dense[j].map((v, q) => v + (dense[j + 1][q] - v) * t)); }
-    edges.push(e); deg[a] = (deg[a] || 0) + 1; deg[b] = (deg[b] || 0) + 1; find[a + '>' + b] = { e, pts: e.pts }; find[b + '>' + a] = { e, back: true, pts: e.pts.slice().reverse().map((p) => [p[0], p[1], -p[2], -p[3]]) };
+    edges.push(e); for (const n of [a, b]) { meet[n] = (meet[n] || 0) + 1; deg[n] = (deg[n] || 0) + (e.foot ? 0 : 1); } find[a + '>' + b] = { e, pts: e.pts }; find[b + '>' + a] = { e, back: true, pts: e.pts.slice().reverse().map((p) => [p[0], p[1], -p[2], -p[3]]) };
   };
   for (const s of STREETS) {
-    const o = { street: s.name, pave: s.pave, ring: s.ring || null, rank: s.rank || 2, bridge: !!s.bridge, oneway: !!s.ring, outer: !!s.outer, air: s.air || 0 };
+    const o = { street: s.name, pave: s.pave, ring: s.ring || null, rank: s.rank || 2, bridge: !!s.bridge, oneway: !!s.ring, outer: !!s.outer, air: s.air || 0, foot: s.foot || 0 };
     if (s.ring) {
       s.pts.forEach((a, i) => {
         const b = s.pts[(i + 1) % s.pts.length], ang = (n) => Math.atan2(NODES[n][1] - s.c.z, NODES[n][0] - s.c.x), t0 = ang(a); let t1 = ang(b); while (t1 >= t0) t1 -= Math.PI * 2;
@@ -87,6 +89,7 @@ function makeStreets() {
   /* Crossings at junctions: e.cross = how far from either end of a street, or 0. Where streets meet at a sharp
      angle they move back until both ends lie on a pavement instead of in the other street. */
   /* On the ground there are only the two ends of a road on pillars, up to where its ramp begins; `roads` has all of it, for the cars. */
+  const walks = edges.filter((e) => e.foot); for (const e of walks) edges.splice(edges.indexOf(e), 1);
   const roads = edges.slice(), decks = roads.filter((e) => e.air); for (const e of decks) { edges.splice(edges.indexOf(e), 1); for (const end of [0, 1]) { const n = end ? e.b : e.a, tip = n + '^' + (end ? e.a : e.b), pts = cut(e.pts, end ? e.len - DECK.foot : 0, end ? 0 : e.len - DECK.foot).map((p) => [...p]); if (end) pts.reverse(); if (end) for (const p of pts) { p[2] *= -1; p[3] *= -1; } NODES[tip] = pts.at(-1).slice(0, 2); deg[tip] = 1; edges.push({ ...e, a: n, b: tip, len: DECK.foot, air: 0, stub: true, pts }); } }
   const town = edges.filter((e) => !e.outer);
   for (const e of town) e.cross = [e.a, e.b].map((n, end) => {
@@ -97,5 +100,7 @@ function makeStreets() {
   for (const e of decks) e.cross = [e.a, e.b].map((n, i) => town.find((q) => q.a === n && q.b === n + '^' + (i ? e.a : e.b)).cross[0]);
   /* Nearest point on any street: distance and the direction towards it. */
   const nearest = (x, z) => { let best = 1e9, hit = null; for (const e of edges) for (const p of e.pts) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < best) { best = d; hit = p; } } return { d: best, x: hit[0], z: hit[1] }; };
-  return { edges, roads, decks, deg, link, cut, nearest };
+  /* the same with the streets for people, as far off as if their houses stood 4 m from the middle too; e = which one it is, or null for a street */
+  const around = (x, z) => { const q = nearest(x, z); for (const e of walks) for (const p of e.pts) { const d = Math.hypot(p[0] - x, p[1] - z) + 4 - e.foot; if (d < q.d) { q.d = d; q.x = p[0]; q.z = p[1]; q.e = e; } } return q; };
+  return { edges, roads, decks, walks, deg, meet, link, cut, nearest, around };
 }
