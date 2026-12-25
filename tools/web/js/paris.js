@@ -439,7 +439,7 @@ function parisPlan() {
       cE: ring(62), cN: ring(4), cW: ring(-56), cQw: ring(-118), cS: head, cQe: ring(122),
       eNW: ringAt(E, -20), eW: ringAt(E, -95), eS: ringAt(E, 195), eSE: ringAt(E, 122), eE: ringAt(E, 66), arc: ringAt(E, 36),
       bW1: end(0, -1), bE1: end(0, 1), bW2: end(1, -1), bW3: end(2, -1), bE3: end(2, 1), bW4: end(3, -1), bE4: end(3, 1),
-      clichy: [71, -8], moulin: [73, 9], nord: [77, 33], louvre: [41, 18], chatelet: [35, 41], dame: [22, 57], bastille: [10, 70], airport: [38, 70],
+      clichy: [71, -8], moulin: [73, 9], nord: [77, 33], louvre: [41, 18], chatelet: [35, 41], dame: [22, 57], bastille: [10, 70], airport: [75.6, 21],
       alma: S(-31), eiffel: [-24, -29], ecole: [-48, -31], bac: [-26, 3], odeon: [-43, 17], michel: [-57, 38], termini: [-71, -10], royal: [-76, 31]
     },
     streets: [
@@ -447,12 +447,12 @@ function parisPlan() {
       { name: 'Avenue de la Grande Armée', rank: 1, pave: 9, pts: ['eNW', 'gateNW'] },
       { name: 'Avenue Foch', pave: 9, pts: ['eW', 'gateW'] },
       { name: 'Avenue Kléber', pave: 9, pts: ['eS', [18, -62], 'bE1'] },
-      { name: 'Grands Boulevards', rank: 1, pave: 10, pts: ['eE', [67, -26], 'clichy', 'moulin', [76, 21], 'nord', [75, 45], 'gateNE'] },
+      { name: 'Grands Boulevards', rank: 1, pave: 10, pts: ['eE', [67, -26], 'clichy', 'moulin', 'airport', 'nord', [75, 45], 'gateNE'] },
       { name: 'Rue Royale', pave: 10, pts: ['cN', [48, -12], 'clichy'] },
       { name: 'Rue de Rivoli', rank: 1, pave: 10, pts: ['cE', [37.5, 6], 'louvre', [40.5, 30], 'chatelet', 'dame', 'bastille'] },
       { name: 'Boulevard de Sébastopol', rank: 1, pave: 10, pts: ['bE3', [8, 38], 'chatelet', [54, 41], 'nord'] },
       { name: 'Boulevard Henri IV', pave: 9, pts: ['bE4', [-9, 70], 'bastille'] },
-      { name: 'Avenue Gambetta', pave: 9, pts: ['bastille', [24, 72], 'airport', [51, 66], 'gateNE'] },
+      { name: 'Avenue Gambetta', pave: 9, pts: ['bastille', [24, 72], [38, 70], [51, 66], 'gateNE'] },
       { name: 'Voie Georges Pompidou', rank: 1, pave: 8, pts: ['gateQn', N(-78), N(-69), 'bE1', N(-48), N(-38), N(-29), 'cQw'] },
       { name: 'Quai du Louvre', rank: 1, pave: 8, pts: ['cQe', N(3), N(12), N(22), 'bE3', N(43), N(54), 'bE4', 'gateSE'] },
       { name: 'Quai d’Orsay', rank: 1, pave: 8, pts: ['gateQs', S(-76), S(-67), 'bW1', S(-48), S(-38), 'alma', S(-20), 'bW2', S(-3), S(8), S(20), 'bW3', S(43), S(54), 'bW4', 'gateIv'] },

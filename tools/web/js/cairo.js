@@ -167,40 +167,40 @@ function cairoPlan() {
   return {
     map: { x: 0, z: 0, a: 88, b: 76, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[24, 9.4, 0.1], [-16.5, 9.8, 0.09]], park: [62, 5], hills: CAIRO_HILLS, balloons: [[-58, 25, 34], [-20, 27, 4], [44, 25, -56]],
     nodes: {
-      gateQn: [W(-75)[0], -75], gateNr: [E(-75)[0], -75], gateN: G(-57), gateNE: G(-35), gateE: G(-4), gateSE: G(37), gateS: G(70), gateSr: [E(75)[0], 75], gateSW: G(155), gateW: G(192),
+      gateQn: [W(-75)[0], -75], gateNr: [E(-75)[0], -75], gateE: G(-4), gateSE: G(37), gateS: G(70), gateSr: [E(75)[0], 75], gateSW: G(155), gateW: G(192),
       tE: ringAt(P, -22), tN: ringAt(P, -82), tW: ringAt(P, 178), tS: ringAt(P, 96),
       bW1: end(0, -1), bE1: end(0, 1), bW2: end(1, -1), bE2: end(1, 1), bW3: end(2, -1), bE3: end(2, 1),
-      ramses: [41.5, -43], termini: [31, -57.5], abbas: [70, -36], shubra: [52, -56], nile: E(-58), ataba: [43, -14.5], khan: [58, -9.4], salah: [76, -7], citadel: [57, 47], salahS: [75, 41], sayeda: [40, 45], aini: [27, 43],
-      simbel: [-48, -34], west: [-75, -17], dokki: [-37, -7], sphinx: [-25, 34.5], haram: [-39, 32.5], giza: [-60, 28.5], faisal: [-76, 27], airport: [-50, 53]
+      ramses: [41.5, -43], termini: [31, -57.5], abbas: [75, -35], shubra: [52, -56], nile: E(-58), ataba: [43, -14.5], khan: [58, -9.4], salah: [76, -7], citadel: [57, 47], salahS: [75, 41], sayeda: [40, 45], aini: [27, 43],
+      simbel: [-48, -34], west: [-75, -17], dokki: [-37, -7], sphinx: [-25, 34.5], haram: [-39, 32.5], giza: [-60, 28.5], faisal: [-76, 27], munib: [-50, 53], airport: [69, -50]
     },
     streets: [
       { name: 'Corniche el-Nil', rank: 1, pave: 9, pts: ['gateNr', E(-68), 'nile', E(-48), 'bE1', E(-22), E(-10), 'bE2', E(14), E(28), 'bE3', E(56), 'gateSr'] },
       { name: 'Sharia el-Nil', rank: 1, pave: 9, pts: ['gateQn', W(-62), W(-48), 'bW1', W(-22), W(-10), 'bW2', W(14), W(28), 'bW3'] },
       { name: 'Sharia Tahrir', rank: 1, pave: 10, pts: ['bE2', 'tW'] },
-      { name: 'Sharia Ramses', rank: 1, pave: 10, pts: ['tN', [29.5, -20], [34.5, -32], 'ramses', [57, -42], 'abbas'] },
+      { name: 'Sharia Ramses', rank: 1, pave: 10, pts: ['tN', [29.5, -20], [34.5, -32], 'ramses', [57, -40.6], 'abbas'] },
       { name: '26th of July Street', pave: 9, pts: ['bE1', [12, -36.5], [29, -45], 'ramses'] },
-      { name: 'Sharia Shubra', pave: 9, pts: ['ramses', 'shubra', 'gateN'] },
+      { name: 'Sharia Shubra', pave: 9, pts: ['ramses', 'shubra'] },
       { name: 'Midan Ramses', rank: 1, pave: 10, pts: ['nile', 'termini', 'shubra'] },
       { name: 'Clot Bey Street', pave: 9, pts: ['ramses', [43.5, -29], 'ataba'] },
       { name: 'Al-Azhar Street', rank: 1, pave: 10, pts: ['tE', [38, -8], 'ataba', 'khan', 'salah', 'gateE'] },
       { name: 'Mohamed Ali Street', pave: 9, pts: ['ataba', [46, -3], [44.8, 6], [39.2, 20], [38.6, 32], 'sayeda'] },
-      { name: 'Salah Salem', rank: 1, pave: 9, pts: ['abbas', [69.6, -26], [70.5, -17], 'salah', [79, 10], [79, 27], 'salahS', 'gateSE'] },
+      { name: 'Salah Salem', rank: 1, pave: 9, pts: ['abbas', [75.4, -26], [75.6, -17], 'salah', [79, 10], [79, 27], 'salahS', 'gateSE'] },
       { name: 'Citadel Road', pave: 10, pts: ['bE3', 'aini', 'sayeda', 'citadel', 'salahS'] },
       { name: 'Qasr al-Aini Street', rank: 1, pave: 9, pts: ['tS', [25, 21], 'aini', [27, 58], 'gateS'] },
-      { name: 'Abbasiya Road', pave: 9, pts: ['abbas', [73, -44], 'gateNE'] },
+      { name: 'Airport Road', pave: 9, pts: ['shubra', [60.4, -56.6], 'airport', [74.4, -43.4], 'abbas'] },
       { name: 'Arab League Street', rank: 1, pave: 9, pts: ['bW1', [-34, -35.5], 'simbel', [-64, -28], 'west', 'gateW'] },
       { name: 'Sudan Street', pave: 9, pts: ['simbel', [-42, -20], 'dokki', [-38.6, 12], 'haram'] },
       { name: 'Dokki Street', pave: 9, pts: ['bW2', [-24, -3], 'dokki'] },
       { name: 'Pyramids Road', rank: 1, pave: 10, pts: ['bW3', [-14, 38], 'sphinx', 'haram', 'giza', 'faisal', 'gateSW'] },
       { name: 'Desert Road', pave: 9, pts: ['west', [-82.6, -3], [-82.8, 13], 'faisal'] },
-      { name: 'Airport Road', pave: 9, pts: ['haram', [-40, 40], [-46, 46], 'airport', [-66, 47.6], 'faisal'] },
-      { name: 'Giza Corniche', pave: 9, pts: ['bW3', [-10, 52], [-28, 55], 'airport'] },
+      { name: 'Mansouriya Road', pave: 9, pts: ['haram', [-40, 40], [-46, 46], 'munib', [-66, 47.6], 'faisal'] },
+      { name: 'Giza Corniche', pave: 9, pts: ['bW3', [-10, 52], [-28, 55], 'munib'] },
       { name: '6th October Bridge', pave: 0, bridge: true, pts: ['bW1', 'bE1'] },
       { name: 'Qasr el-Nil Bridge', pave: 0, bridge: true, pts: ['bW2', 'bE2'] },
       { name: 'Giza Bridge', pave: 0, bridge: true, pts: ['bW3', 'bE3'] },
       { name: 'Midan Tahrir', pave: 10, ring: 'piazza', c: P, pts: ['tE', 'tN', 'tW', 'tS'] }
     ],
-    entrances: ['gateQn', 'gateNr', 'gateN', 'gateNE', 'gateE', 'gateSE', 'gateS', 'gateSr', 'gateSW', 'gateW', 'termini', 'airport'],
+    entrances: ['gateQn', 'gateNr', 'gateE', 'gateSE', 'gateS', 'gateSr', 'gateSW', 'gateW', 'termini', 'airport'],
     bus: ['bE2', 'tW', 'tS', 'aini', 'bE3', 'bW3', 'bW2']
   };
 }
@@ -336,7 +336,7 @@ CITIES.push((() => {
     id: 'cairo', light: CAIRO_LIGHT, name: 'Cairo', country: 'Egypt', lat: 30, lon: 31, stars: 16, hero: 'giza', tagline: 'Sweeping up the sand', text: 'Desert wonders on the banks of the Nile.', stages: ['Buried', 'Dug out', 'Restored', 'Grand', 'Golden'], landmarks: CAIRO_SITES, projects, quests: goals, plan: cairoPlan, theme: CAIRO_THEME,
     traffic: { cinque: 9, berlina: 13, taxi: 9, van: 6, ape: 8, vespa: 6, bus: 1 },
     guideLines: ['This way, habibi!', 'No climbing!', 'Follow the flag!', 'Tea after this.', 'Any questions?', 'Mind the camel!', 'Drink some water!'], touristLines: ['Incredible!', 'Wow!', 'Selfie time!', 'So hot...', 'So old!', 'Falafel next?', 'Is that sand?', 'Photo, please?'],
-    vip: { name: 'the pharaoh', cap: 'The pharaoh', from: ['gateNr', 'gateN', 'gateNE'], to: ['gateS', 'gateSE', 'airport'], mid: ['tN', 'sphinx', 'bW1'],
+    vip: { name: 'the pharaoh', cap: 'The pharaoh', from: ['gateNr', 'gateQn', 'airport'], to: ['gateS', 'gateSE', 'gateSW'], mid: ['tN', 'sphinx', 'bW1'],
       model(k) { k.box(0, -0.4, 0, 0.5, 0.42, 0.38, '#ffffff', { taper: 0.86 }); k.box(0, -0.35, 0.2, 0.18, 0.4, 0.04, C.gold); k.box(0, 0.02, 0, 0.46, 0.42, 0.3, '#c98d5e', { taper: 1.08 }); k.cyl(0, 0.36, 0, 0.26, 0.36, 0.12, 8, C.gold); k.torus(0, 0.36, 0, 0.34, 0.05, 8, EG.turq); k.box(0, 0.5, -0.12, 0.74, 0.52, 0.34, C.gold, { taper: 0.8 }); for (const d of [-1, 1]) { k.box(d * 0.3, 0.3, 0.08, 0.16, 0.5, 0.2, C.gold); for (let i = 0; i < 3; i++) k.box(d * 0.3, 0.36 + i * 0.15, 0.19, 0.15, 0.06, 0.02, EG.blue); } k.box(0, 0.94, 0, 0.5, 0.14, 0.46, C.gold); k.box(0, 0.98, 0.24, 0.08, 0.2, 0.08, EG.red); k.cyl(0.42, -0.4, 0.14, 0.03, 0.03, 1.5, 5, C.gold); } }
   };
 })());
