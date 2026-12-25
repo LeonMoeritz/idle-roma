@@ -5,8 +5,8 @@
 const ROAD = { walk: 3, kerb: 2.1, lane: 1.92, off: 0.95 };
 /* Two more kinds of street beside the usual one: wide = how much further from the middle all of these lie, front = from the middle to the houses (else 4).
    `main`: a strip of green between the two directions, room for buses and taxis at the kerb; `alley`: one lane, one way, houses close on both sides.
-   `grand` (a main street with lanes: 2 in the plan): two lanes each way; `off` = the middle between the two, see Traffic.TWIN in scripts/traffic.gd. */
-const KINDS = { main: { wide: 0.86, front: 6 }, grand: { wide: 2, front: 6.6, off: 2.32 }, alley: { wide: -0.74, front: 2.75 } }, MEDIAN = 0.72;
+   `grand` (a main street with lanes: 2 in the plan): two lanes each way; `off` = the middle between the two, which tools/two_lanes.py takes apart. */
+const KINDS = { main: { wide: 0.86, front: 6 }, grand: { wide: 2, front: 6.6, off: 2.25 }, alley: { wide: -0.74, front: 2.75 } }, MEDIAN = 0.72;
 let WATER_Y = -0.85;      // `level` of a river in the plan of its city
 
 /* The plan in use. The town is a rounded blob (superellipse) cut by a winding river. */

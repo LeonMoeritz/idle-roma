@@ -44,6 +44,8 @@ class Way:
 	var tracks: Array = []   # where it crosses the railway: [from, to, middle]
 	var cost := 0.0          # how long it feels, see _cost, not older than a second ...
 	var goes := 0            # ... and the number of the junction it leads to
+	var beyond: Way          # with two lanes each way (tools/two_lanes.py): the one beside the middle, if this is the one at the kerb ...
+	var kerb: Way            # ... and the other way round
 
 class Car:
 	var kind := ""
@@ -179,7 +181,7 @@ func _join(paths: Array) -> Array[PackedVector2Array]:
 		if q.has("node") or int(deg.get(q.b, 0)) != 2: continue
 		for j in paths.size():
 			var o: Dictionary = paths[j]
-			if o.has("node") or o.a != q.b or o.b == q.a: continue
+			if o.has("node") or o.a != q.b or o.b == q.a or o.get("lane", "") != q.get("lane", ""): continue
 			var last := all[i][-1]
 			var first := all[j][0]
 			var mid := (last + first) / 2
@@ -220,6 +222,10 @@ func setup() -> void:
 			for c in q.clash: w.clash[int(c)] = q.past[w.clash.size()] if q.has("past") else INF
 		else:
 			w.a = q.a; w.b = q.b; w.ring = q.ring; w.outer = q.outer; w.street = q.street
+			if q.get("lane", "") == "L":
+				w.kerb = lanes[w.a + ">" + w.b]      # (it comes first in the list)
+				w.kerb.beyond = w
+				continue
 			lanes[w.a + ">" + w.b] = w
 			if not out.has(w.a): out[w.a] = []
 			out[w.a].append(w)
@@ -233,7 +239,7 @@ func setup() -> void:
 		turns["%d>%d" % [w.from.i, w.to.i]] = w
 		if w.from.ring: in_ring.get_or_add(w.node, []).append(w)
 	for w in ways:
-		if w.node == "" and int(deg.get(w.b, 0)) == 2: for o: Way in out.get(w.b, []): if o.b != w.a: w.on = o
+		if w.node == "" and int(deg.get(w.b, 0)) == 2: for o: Way in out.get(w.b, []): if o.b != w.a: w.on = o.beyond if w.kerb else o
 	for w in ways: if w.on: w.on.back = w
 	_find_circles()
 	for i in signals.arm_of: zebras[i].lit = true
@@ -485,21 +491,54 @@ func _look_around() -> void:
 		tolls = (tolls + 1) % streets.size()
 		streets[tolls].cost = _cost(streets[tolls])
 
-func segments(ids: Array, loop := false) -> Array[Way]:
-	var s: Array[Way] = []
+func segments(ids: Array, loop := false, first: Way = null) -> Array[Way]:
 	var n := ids.size()
+	var way: Array[Way] = []
+	var two := false
 	for i in (n if loop else n - 1):
-		var w: Way = lanes[ids[i] + ">" + ids[(i + 1) % n]]
-		s.append(w)
-		var nx: String = ids[(i + 2) % n] if loop or i + 2 < n else ""
-		if nx != "" and deg[ids[(i + 1) % n]] > 2:
-			s.append(turns["%d>%d" % [w.i, lanes[ids[(i + 1) % n] + ">" + nx].i]])
+		way.append(lanes[ids[i] + ">" + ids[(i + 1) % n]])
+		two = two or way[-1].beyond != null
+	if two: _get_in_lane(way, loop, first)
+	return _with_turns(way, loop)
+
+## The streets of a trip and the turns between them. Empty: there is no way from one lane to the next.
+func _with_turns(way: Array[Way], loop := false) -> Array[Way]:
+	var s: Array[Way] = []
+	for i in way.size():
+		s.append(way[i])
+		if (i + 1 < way.size() or loop) and deg[way[i].b] > 2:
+			var t: Way = turns.get("%d>%d" % [way[i].i, way[(i + 1) % way.size()].i])
+			if t == null: return [] as Array[Way]
+			s.append(t)
 	return s
+
+## Everybody gets in lane in time (§ 9, 1), so the lanes are chosen from the end of the trip to its start. Where both will do it is the
+## one with fewer cars, for a bus the one at the kerb. first: the lane it is in.
+func _get_in_lane(way: Array[Way], loop: bool, first: Way) -> void:
+	var n := way.size()
+	var fine: Array[Array] = []
+	for w in way: fine.append([w, w.beyond] if w.beyond else [w])
+	if first: fine[0] = [first]
+	for i in range((2 * n if loop else n) - 2, -1, -1):
+		var to: Array = fine[(i + 1) % n]
+		fine[i % n] = fine[i % n].filter(func(w: Way) -> bool: return to.any(func(o: Way) -> bool: return _leads(w, o)))
+	var last: Way = null
+	for i in n:
+		var can: Array = fine[i].filter(func(o: Way) -> bool: return last == null or _leads(last, o))
+		if can.is_empty(): return
+		way[i] = can[0]
+		if can.size() > 1 and not loop and (can[1].cars.size() < can[0].cars.size() or can[1].cars.size() == can[0].cars.size() and randf() < 0.5): way[i] = can[1]
+		last = way[i]
+
+func _leads(w: Way, o: Way) -> bool: return turns.has("%d>%d" % [w.i, o.i]) if deg[w.b] > 2 else w.on == o or w.on == null
 
 ## How long a street feels: the fuller, the longer.
 func _cost(w: Way) -> float:
 	var used := 0.0
 	for o in w.cars: used += o.half * 2 + 0.9
+	if w.beyond:
+		for o in w.beyond.cars: used += o.half * 2 + 0.9
+		used /= 2
 	var f := used / maxf(4.0, w.length)
 	return w.street / w.pace + w.length * 2.0 * f + (40.0 if f > 0.75 else 0.0)
 
@@ -542,7 +581,7 @@ func _find_right_of_way() -> void:
 		if t.node == "" or t.from.ring: continue
 		var a := (t.from.pts[-1] - t.from.pts[-2]).normalized()
 		for w: Way in into[t.node]:
-			if w == t.from or w.ring: continue
+			if w == t.from or w.ring or w.a == t.from.a: continue
 			var b := (w.pts[-1] - w.pts[-2]).normalized()
 			for u in w.turns:
 				if not t.clash.has(u.i): continue
@@ -594,14 +633,14 @@ func _detour(c: Car) -> bool:
 	var goal := c.segs[-1]
 	var t := next(c)
 	if s.node != "" or t == null or t.node == "" or s == goal: return false
-	var bad := {t.to: true}
+	var bad := {t.to.kerb if t.to.kerb else t.to: true}
 	var on := next(c, 3)
-	if on and on.node != "" and t.to.length < c.half * 2 + 0.9: bad[on.to] = true
+	if on and on.node != "" and t.to.length < c.half * 2 + 0.9: bad[on.to.kerb if on.to.kerb else on.to] = true
 	var ids := route(s.b, goal.a, bad, lanes.get(s.b + ">" + s.a))
 	if ids.is_empty() or (ids.size() > 1 and ids[-2] == goal.b) or (ids.size() == 1 and goal.b == s.a): return false
 	ids.push_front(s.a)
 	ids.append(goal.b)
-	var way := segments(ids)
+	var way := segments(ids, false, s)
 	if way.size() < 2 or (way[1] == t and (way.size() < 4 or way[3] == on)): return false
 	c.segs = c.segs.slice(0, c.si) + way
 	c.total = c.done - c.d
@@ -639,37 +678,33 @@ func _untie() -> void:
 var plans := {}
 func plan(from: Dictionary, to: Dictionary) -> Array[Way]:
 	if from.a == to.a and from.b == to.b and to.d > from.d + 0.5: return [lanes[from.a + ">" + from.b]]
-	var goal: String = to.a + ">" + to.b
-	var key: String = from.a + ">" + from.b + ">" + goal
+	var goal: Way = lanes[to.a + ">" + to.b]      # (who parks or loads starts and ends at the kerb)
+	var start: Way = lanes[from.a + ">" + from.b]
+	var key := "%d>%d" % [start.i, goal.i]
 	if plans.has(key): return plans[key]
 	var dist := {}
 	var prev := {}
 	var todo := {}
-	var grow := func(w: Way, d: float, k: String) -> void:
-		for o: Way in out.get(w.b, []):
-			if o.b == w.a or o.b.begins_with("far"): continue
-			var q := o.a + ">" + o.b
-			if not dist.has(q) or d + o.street < dist[q]:
-				dist[q] = d + o.street
-				prev[q] = k
-				todo[q] = o
-	grow.call(lanes[from.a + ">" + from.b], 0.0, "")
+	var grow := func(w: Way, d: float) -> void:
+		for o: Way in w.turns.map(func(t: Way) -> Way: return t.to) if deg[w.b] > 2 else [w.on]:
+			if o == null or o.b.begins_with("far"): continue
+			if not dist.has(o) or d + o.street < dist[o]:
+				dist[o] = d + o.street
+				prev[o] = w
+				todo[o] = true
+	grow.call(start, 0.0)
 	while not todo.is_empty():
-		var k := ""
-		for q: String in todo:
-			if k == "" or dist[q] < dist[k]: k = q
-		if k == goal: break
-		var w: Way = todo[k]
-		todo.erase(k)
-		grow.call(w, dist[k], k)
-	var ids: Array = []
+		var w: Way = null
+		for q: Way in todo:
+			if w == null or dist[q] < dist[w]: w = q
+		if w == goal: break
+		todo.erase(w)
+		grow.call(w, dist[w])
+	var way: Array[Way] = []
 	if dist.has(goal):
-		var k := goal
-		while k != "":
-			ids.push_front(k.split(">")[1])
-			k = prev[k]
-		ids = [from.a, from.b] + ids
-	plans[key] = segments(ids) if ids.size() > 1 else ([] as Array[Way])
+		way.append(goal)
+		while way[0] != start or way.size() == 1: way.push_front(prev[way[0]])
+	plans[key] = _with_turns(way)
 	return plans[key]
 
 ## Keep a stretch of lane free for a vehicle that is about to pull out; back = how far behind its place it needs.
