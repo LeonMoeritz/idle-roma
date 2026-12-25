@@ -413,7 +413,7 @@ func _fit_purse(step: int) -> void:
 
 ## The longest that usually stands in each field of the top bar, 0 for any digit. Every number has that much room from the
 ## start, so nothing on the bar moves when the numbers change.
-const LONGEST := {"coins": ["0.00M", "00.0M", "000M"], "rate": ["+0.00M", "+00.0M", "+000M"], "hearts": ["0.00K", "00.0K", "000K"], "gems": ["0000"],
+const LONGEST := {"coins": ["00,000", "000K", "0.00M"], "rate": ["+00,000", "+000K", "+0.00M"], "hearts": ["00,000"], "gems": ["0000"],
 	"time": ["00:00"], "tourists_l": ["000/000"], "beds_l": ["00/00"]}
 func _reserve() -> void:
 	for n: String in LONGEST:
@@ -703,7 +703,7 @@ func _place_labels() -> void:
 		marks[i].visible = p != null and not p.hidden and main.camera.now.dist < FADE_SMALL.x
 		if marks[i].visible and _put(marks[i], main.people.seen_at(p, main.clock) + Vector3.UP * 1.5 * p.size, Vector2(0.5, 1.1), true): _below_bar(marks[i])
 	if service.is_empty(): return
-	service.node.visible = CityService.level() > 0 or Game.coins >= CityService.COST * 0.25      # not before it is within reach
+	service.node.visible = CityService.level() > 0 or Game.coins >= CityService.cost() * 0.25      # not before it is within reach
 	if service.node.visible and _put(service.node, Vector3(main.services.tr.origin.x, 0, main.services.tr.origin.z) + Vector3.UP * (main.services.height() + 0.4), Vector2(0.5, 1.1)): _below_bar(service.node)
 	service.mark.visible = not CityService.job.is_empty()
 	if service.mark.visible:
