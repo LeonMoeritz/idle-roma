@@ -349,3 +349,9 @@ Every city goes through the year, only Bad Gastein with snow (`"valley"` in its 
   has a black city. It is only changed together with the step, and that one picture is drawn unseen (`_skip` in quality.gd).
 - Measure with `godot --path . -- shot=out.png ...`: the line it prints has the real frame time and, below `drawn:`, triangles and draw calls for picture and shadows. Software rendering (no GPU) is limited by pixels, so judge culling by triangles and draw calls, not by its frame time.
 - `check=<file>` writes every placed thing of the scene as triangles; `python3 tools/scene_check.py <file>` lists things that stand inside houses, float or sink.
+
+### Hong Kong: mountains and the show of lights
+
+- `jungle()` in `tools/outskirts.py` puts the green mountains behind the town (only towards -x -z, away from the harbour, the roads out and the way of the planes). It gives back how high they are at a spot; no house of the plain is set where they stand. Lamps and villas go into a mesh of their own, because `outward()` turns the triangles of the ground upwards.
+- `scripts/light_show.gd` draws beams from the roofs in `extras.towers` (from `window.towers`, tools/export.js) while `CityRule.show()` is on.
+- The lights of the town shine in the water at night (`streaks` in `shaders/finish.gdshaderinc`): coloured ones strongly, plain lamps hardly, since gold over blue turns to mud.
