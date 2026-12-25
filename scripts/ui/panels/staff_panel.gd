@@ -1,24 +1,20 @@
 extends UiPanel
-## The people who work for the player, one page for each of them, paid in gems: the town manager, the marketing manager, the concierge
-## and the archaeologist.
-## A new one: a line in PAGES and what is on the page in build().
-
-const PAGES := [["manager", "Town manager"], ["marketing", "Marketing"], ["concierge", "Concierge"], ["digs", "Digs"]]
+## The people who work for the player, one below the other, paid in gems: the town manager, the marketing manager, the concierge
+## and the archaeologist. Below each of them is what they are at.
+## A new one: a line in build().
 
 func title() -> String: return Game.t("Staff")
 
 func build() -> Control:
-	var rows := column(8, [choice(PAGES.map(func(q): return [q[0], Game.t(q[1])]), ui.staff, func(v):
-		ui.staff = v
-		ui.sure = false
-		ui.sound("tap")
-		ui.render())])
-	match ui.staff:
-		"manager": rows.add_child(_manager())
-		"marketing": for k in _marketing(): rows.add_child(k)
-		"concierge": for k in _concierge(): rows.add_child(k)
-		"digs": for k in _digs(): rows.add_child(k)
-	return rows
+	var people := {"manager": column(8, [_manager()]), "marketing": column(8, _marketing()), "concierge": column(8, _concierge()), "digs": column(8, _digs())}
+	if people.has(ui.staff): _scroll_to(people[ui.staff])
+	ui.staff = ""
+	return column(16, people.values())
+
+## Glides to one of them once the panel has its size (ui.layout() runs twice).
+func _scroll_to(who: Control) -> void:
+	for i in 3: await ui.get_tree().process_frame
+	if is_instance_valid(who) and ui.current == self: ui.sheet_goal = clampf(who.position.y, 0.0, ui.sheet_max())
 
 func decimal(x: float) -> String: return str(x).trim_suffix(".0").replace(".", "," if Game.lang == "de" else ".")
 

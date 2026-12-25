@@ -39,7 +39,7 @@ var current: UiPanel               # what is inside it
 var mode := ""                     # which one is open, a key of PANELS
 var land := ""                     # the sight it is about
 var tab := "sights"                # which page of Build is open: sights, projects, transit, policies or decor
-var staff := "manager"             # and which page of Staff
+var staff := ""                    # and whom Staff scrolls to when it opens, "" = nobody
 var page := "game"                 # which page of the settings is open: game, graphics, help or dev
 var dev := "city"                  # and which one of the developer page: city, progress or speed
 var figure := "overview"          # and which page of the statistics, a key of PAGES in figures_panel.gd
@@ -468,10 +468,8 @@ func _squeeze(n: String) -> void:
 var of_place := false      # Build was opened by a tap on the station or the like
 func in_middle() -> bool: return mode in ["settings", "figures"] or DOCK.any(func(q): return q[0] == mode) and not of_place
 
-## The room a card of the tutorial or the tips needs above a panel in the middle.
-func _card_room() -> float:
-	var c: Coach = tutor if tutor and not tutor.gone else tips
-	return c.card.size.y + 14 if c.visible and c.card else 0.0
+## The room a card of the tutorial needs above a panel in the middle. (The tips stay away from panels.)
+func _card_room() -> float: return tutor.card.size.y + 14 if tutor and not tutor.gone and tutor.card else 0.0
 
 func layout() -> void:
 	var a := safe_area()

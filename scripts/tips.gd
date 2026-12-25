@@ -1,10 +1,11 @@
 class_name Tips extends Coach
 ## After the tutorial: explains every part of the game once, when it first matters. The card never holds anything up: the city and the
-## menus go on working around it. It goes when it was read, or when the player has done by themselves what it is about.
+## menus go on working around it. It comes over the city only, never over a panel. It goes when it was read, or when the player has
+## opened or done by themselves what it is about.
 ## Game.w.tips holds what has been explained, Game.w.tips_on whether the player wants any (Settings, Help, where all of them can be
 ## read again). A new tip: a line in ALL, its words in words(), when it comes in _due(), who does not need it in _known().
 
-## at: the panel it is about, with its page. opens: opening that page brings the tip as well, however far the player is.
+## at: the panel it is about, with its page (or the person in Staff).
 ## now: it will not wait, for what it is about is soon over. The first one that is due comes first.
 const ALL := {
 	"call": {"at": "service", "now": true},
@@ -14,26 +15,26 @@ const ALL := {
 	"goals": {"icon": "goals", "at": "goals"},
 	"line": {"icon": "ticket", "at": "land"},
 	"guide": {"icon": "guide", "at": "land"},
-	"transport": {"icon": "bus", "at": "projects/transit", "opens": true},
+	"transport": {"icon": "bus", "at": "projects/transit"},
 	"projects": {"icon": "crane", "at": "projects/projects"},
 	"many": {"icon": "up", "at": "land"},
-	"mood": {"icon": "smile", "at": "figures/interest", "opens": true},
+	"mood": {"icon": "smile", "at": "figures/interest"},
 	"rule": {"at": "figures/interest"},
 	"night": {"icon": "moon"},
 	"watch": {"icon": "watch"},
-	"festa": {"icon": "festa", "at": "festa", "opens": true},
-	"policies": {"icon": "heart", "at": "projects/policies", "opens": true},
+	"festa": {"icon": "festa", "at": "festa"},
+	"policies": {"icon": "heart", "at": "projects/policies"},
 	"world": {"icon": "globe"},
-	"hotel": {"icon": "hotel", "at": "hotel", "opens": true},
+	"hotel": {"icon": "hotel", "at": "hotel"},
 	"desk": {"icon": "ticket", "at": "land"},
-	"service": {"at": "service", "opens": true},
+	"service": {"at": "service"},
 	"fast": {"icon": "heart", "at": "land"},
 	"guest": {"icon": "crown"},
-	"decor": {"icon": "banner", "at": "projects/decor", "opens": true},
-	"manager": {"icon": "manager", "at": "staff/manager", "opens": true},
-	"marketing": {"icon": "marketing", "at": "staff/marketing", "opens": true},
-	"digs": {"icon": "dig", "at": "staff/digs", "opens": true},
-	"concierge": {"icon": "concierge", "at": "staff/concierge", "opens": true},
+	"decor": {"icon": "banner", "at": "projects/decor"},
+	"manager": {"icon": "manager", "at": "staff/manager"},
+	"marketing": {"icon": "marketing", "at": "staff/marketing"},
+	"digs": {"icon": "dig", "at": "staff/digs"},
+	"concierge": {"icon": "concierge", "at": "staff/concierge"},
 }
 const FIRST := 15.0          # seconds of peace when a city has just been opened, or the tutorial has ended ...
 const GAP := 45.0            # ... and after each tip
@@ -41,10 +42,8 @@ const LOOK := 1.0            # seconds between two looks at what is due
 
 var tip := ""                # the one on the card
 var who := ""                # the sight it is about
-var there := false           # is its panel open? Then nothing has to be shown any more
 var quiet := FIRST           # so long nothing comes by itself
 var look := 0.0
-var place := ""              # the panel that was open at the last look
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -173,13 +172,12 @@ func _guest() -> People.Person:
 func _where() -> String:
 	match ui.mode:
 		"projects": return "projects/" + ui.tab
-		"staff": return "staff/" + ui.staff
 		"figures": return "figures/" + ui.figure
 	return ui.mode
 
 func _at_place(id: String) -> bool:
 	var at: String = ALL[id].get("at", "")
-	return at != "" and at == _where() and (at != "land" or ui.land == who)
+	return at != "" and (at == _where() or ui.mode == "staff" and at.begins_with("staff/")) and (at != "land" or ui.land == who)
 
 # ---- every frame ----
 func update(dt: float) -> void:
@@ -187,22 +185,21 @@ func update(dt: float) -> void:
 	var free: bool = on() and not ui.title and not ui.tutor and int(Game.w.tutorial) < 0 and not main.globe.on and not main.flying and not Game.full and not main.preview
 	if main.shot.has("tip"): free = true
 	elif not main.shot.is_empty(): return
-	visible = free and (ui.mode == "" or tip != "" and _at_place(tip))
+	visible = free and ui.mode == ""
 	if not free:
 		quiet = maxf(quiet, FIRST)
 		return
 	quiet -= dt
 	look -= dt
-	if place != _where():      # a page was opened: what it is about is explained at once
-		place = _where()
-		look = minf(look, 0.3)
+	if ui.mode != "":      # a panel is open: no card over it, and what the player has found needs none any more
+		if tip != "" and _at_place(tip): _done()
+		return
 	if look <= 0:
 		look = LOOK
 		if tip == "": _next()
 		elif _known(tip) and not main.shot.has("tip"): _done()
 		elif ALL[tip].has("now") and not _due(tip) and not main.shot.has("tip"): _close()      # too late; another time
 	if tip == "" or not visible: return
-	if there != _at_place(tip): _make_card()
 	place_card()
 
 func _next() -> void:
@@ -211,9 +208,7 @@ func _next() -> void:
 		if _known(id):
 			Game.w.tips[_key(id)] = 1
 			continue
-		if ui.mode != "":
-			if not ALL[id].has("opens") or not _at_place(id): continue
-		elif quiet > (GAP - 5.0 if ALL[id].has("now") else 0.0) or not _due(id): continue
+		if quiet > (GAP - 5.0 if ALL[id].has("now") else 0.0) or not _due(id): continue
 		_open(id)
 		return
 
@@ -223,13 +218,12 @@ func _open(id: String) -> void:
 	_make_card()
 
 func _make_card() -> void:
-	there = _at_place(tip)
 	var t := words(tip)
 	var ok := func():
 		ui.sound("tap")
 		_done()
 	var foot: Array = [UiKit.wide(Control.new())]
-	if there or tip == "night": foot.append(gold_button(Game.t("Got it"), ok))
+	if tip == "night": foot.append(gold_button(Game.t("Got it"), ok))
 	else: foot += [plain_button(Game.t("Got it"), ok), gold_button(Game.t("Show me"), _show_me)]
 	show_card([advice(picture(tip), t[0], t[1]), UiKit.row(14, foot)])
 
