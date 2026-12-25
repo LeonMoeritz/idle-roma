@@ -22,6 +22,12 @@ class Stop:
 	var last := -999.0       # when a bus was here
 	var doors: Array[People.Person] = []    # getting on or off right now
 
+	## Seconds from here to another one.
+	func ride(to: Stop) -> float:
+		return Game.tourism.far("t:" + id if hub == "" else "g:" + hub, "t:" + to.id if to.hub == "" else "g:" + to.hub) / 7.0
+	## The way out to the pavement for somebody who gives up waiting.
+	func out(_p: People.Person) -> PackedVector4Array: return PackedVector4Array()
+
 var on := false
 var people: People
 var stops: Array[Stop] = []
