@@ -152,7 +152,7 @@ async function exportCity(to) {
     plots: LANDMARKS.map((l) => ({ id: l.id, inRing: !!l.inRing, out: round(plotOutline(PLOTS[l.id]).map(([x, z]) => toWorld(l, x, z))) })), homes: W.homes.map((h) => [h.x, h.z, h.w, h.d, h.ry].map(r3)), stops: W.stops.map((q) => [q.x, q.z, q.ry].map(r3)), lamps: round(W.lamps), alley: round(W.alley), carts: round(W.carts) }));
   if (W.alleyTree) await mesh(M('alley'), [[W.alleyTree, null]]);
   const trees = own.filter((m) => m.isInstancedMesh); for (let i = 0; i < trees.length; i++) { await mesh(M('tree' + i), [[trees[i].geometry, null]]); D.trees.push({ name: 'tree' + i, at: Array.from(trees[i].instanceMatrix.array, r3) }); }
-  const clouds = own.filter((m) => m.isMesh && m.material !== MAT); for (let i = 0; i < clouds.length; i++) await mesh(M('cloud' + i), [[clouds[i].geometry, null]]); D.clouds = clouds.map((m) => m.userData); await mesh(M('bird'), [[birds[0].geometry, null]]);
+  const clouds = own.filter((m) => m.isMesh && m.material !== MAT); D.clouds = clouds.map((m) => m.userData); await mesh(M('bird'), [[birds[0].geometry, null]]);
   /* ---- city projects: hidden until bought ---- */
   /* for scripts/river.gd: where the river ends, its two colours, and how wide it is if not RIVER_HALF; `mouth`: where a stream runs into it */
   const RIVER_LOOK = {

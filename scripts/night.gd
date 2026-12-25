@@ -13,14 +13,17 @@ var base: Image
 var img: Image
 var tex: ImageTexture
 var patches := {}
+var moved := Vector2i.ZERO      # where the middle of the town lies in the picture of the light
 var halos: MultiMeshInstance3D
 
 func setup(s: DirectionalLight3D, e: Environment) -> void:
 	sun = s; env = e
 	var L: Dictionary = Game.data.lamps
-	base = Game.res("lamps"); img = base.duplicate(); tex = ImageTexture.create_from_image(img)
+	var wide: Array = L.get("wide", [L.x0, L.z0, 0, 0])      # with the streets around the middle (tools/wide_lamps.gd)
+	moved = Vector2i(int(wide[2]), int(wide[3]))
+	base = Game.res("lamps_wide" if L.has("wide") else "lamps"); img = base.duplicate(); tex = ImageTexture.create_from_image(img)
 	RenderingServer.global_shader_parameter_set("g_lamps", tex)
-	RenderingServer.global_shader_parameter_set("g_box", Vector4(L.x0, L.z0, 1.0 / (L.w * L.S), 1.0 / (L.h * L.S)))
+	RenderingServer.global_shader_parameter_set("g_box", Vector4(wide[0], wide[1], 1.0 / (base.get_width() * L.S), 1.0 / (base.get_height() * L.S)))
 	halos = MultiMeshInstance3D.new(); halos.multimesh = MultiMesh.new(); halos.multimesh.transform_format = MultiMesh.TRANSFORM_3D; halos.multimesh.use_custom_data = true; halos.multimesh.use_colors = true
 	halos.multimesh.mesh = QuadMesh.new(); halos.custom_aabb = AABB(Vector3(-500, -50, -500), Vector3(1000, 200, 1000)); halos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	halos.material_override = ShaderMaterial.new(); halos.material_override.shader = preload("res://shaders/halo.gdshader"); add_child(halos)
@@ -70,7 +73,7 @@ func _swap(id: String, at: Array, name: String, rects: Array[Rect2i]) -> void:
 	if name == "": return
 	var light: Image = Game.res(name)
 	# The size is that of the picture: a release build reads past its end without a word, and that is coloured squares all over the street.
-	var r := Rect2i(Vector2i(int(at[0]), int(at[1])), light.get_size())
+	var r := Rect2i(Vector2i(int(at[0]), int(at[1])) + moved, light.get_size())
 	if r.size != Vector2i(int(at[2]), int(at[3])): push_error("lamp light %s does not fit: %s in the data, %s in the picture" % [name, at, r.size])
 	patches[id] = {"r": r, "img": light, "name": name}; rects.append(r)
 

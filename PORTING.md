@@ -375,6 +375,10 @@ What lies moored along the quays (pier of the Star Ferry, floating restaurant, s
 ### Trams
 Where models/<city>/tram.res exists (Hong Kong: tools/fleet.gd builds it), two of every three vehicles of the bus round are trams (`Traffic.has_trams`), and `_rails` in scripts/roads.gd lays grooved rails into the lanes of the round. Stops, seats and passengers are those of the buses.
 
+## Light of the street lamps (scripts/night.gd, tools/wide_lamps.gd)
+
+One picture of the whole town from above, 0.4 m a point, holds what the lamps throw on the ground and on the foot of the walls; it costs one look-up per point, however many lamps there are. The export makes that of the middle (`lamps.res`) and a patch per attraction and look. The last step of make_city.sh joins the streets around it on (`lamps_wide.res`, `lamps.wide` in the data), with light from the doors and shop windows of the outer houses, in colours of the city (`DOORS`). Only the wide one goes into the web build. A new city needs that step, or its nights stay dark there.
+
 ## What lies along the rivers
 `THEME.harbour(kit)` of a city draws everything that is moored or built at its river into one model, outer_harbour (tools/web/js/moorings.js for Paris, Cairo and Kyoto, harbour_hk.js for Hong Kong). `node tools/browser.js outer <city>` and `_b.gd -- outer <city>` make it anew within a minute; its lamps go into the map of the lamp light at step 1, so a new lamp needs a whole build. `hbOn(k)(z, off, turn, fn)` puts something beside the middle of the river. The boats that sail (scripts/extras.gd) pass at most `(half - 3) * 0.45` (0.5 to 1.5 m) beside the middle and are up to 1.5 m wide to each side: nothing may reach there on their stretch. Keep clear of the bridges (`extras.river.spans`, and those of the avenues out of town: look at a picture).
 

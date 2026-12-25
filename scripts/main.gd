@@ -267,7 +267,7 @@ func start_over() -> void:
 
 func mesh(model: String, parent: Node3D = self, cast := true, material: Material = mat) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
-	m.mesh = Game.res(model)
+	m.mesh = load(model) if model.begins_with("res://") else Game.res(model)
 	m.material_override = material
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.extra_cull_margin = Ground.top
@@ -394,7 +394,7 @@ func _build_town() -> void:
 			xforms.append(Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10])), Vector3(a[12], a[13], a[14])))
 		for n in _tiled(load(Traffic.vehicle("car_" + q.car)), xforms, q.paint.map(func(c): return Color(Color(c).srgb_to_linear(), 0)), tinted, true): Plate.still(n)
 	await _built(0.48)
-	for i in Game.data.clouds.size(): clouds.append(mesh("cloud%d" % i, self, false))
+	for i in Game.data.clouds.size(): clouds.append(mesh("res://models/cloud%d.res" % (i % 3), self, false))
 	birds.transform_format = MultiMesh.TRANSFORM_3D
 	birds.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
 	birds.mesh = Game.res("bird")
@@ -845,7 +845,7 @@ func _fly() -> void:
 		clouds[i].visible = show > 0.02
 		if show <= 0.02: continue
 		clouds[i].position = Vector3(u.x + sin(clock * 0.02 + i) * 14, u.y + sin(clock * 0.3 + i) * 0.5, u.z + cos(clock * 0.017 + i * 2) * 10)
-		clouds[i].basis = Basis(Vector3.UP, -0.785).scaled(Vector3.ONE * u.s * maxf(0.01, show))
+		clouds[i].basis = Basis(Vector3.UP, 0.785 + sin(i * 2.4) * 0.3).scaled(Vector3.ONE * u.s * maxf(0.01, show))
 	var up := 0
 	var near := false
 	for n in birds.instance_count:
