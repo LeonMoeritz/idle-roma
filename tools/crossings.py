@@ -145,6 +145,7 @@ for d in D['transit']:
 
 def place(q, o, s):
     """A crossing s metres before the end of lane q (o: the lane the other way, None in a one-way street)."""
+    if 'up' in q and s > 7: return None      # up there nobody crosses (tools/web/js/decks.js)
     p = P(q); l = cum(p)[-1]; a = at(p, l - s)
     c = a if o is None else (a + at(P(o), nearest(P(o), a))) / 2
     t = at(p, l - s + .3) - at(p, l - s - .3); t /= np.hypot(*t)

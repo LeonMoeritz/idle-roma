@@ -78,6 +78,9 @@ const ROOFS_OF = {
   paris: [[8, '#7f92ab'], [8, '#647891']],
   gastein: [[7, '#6f5a4c'], [7, '#5d5049'], [7, '#6d5e55'], [7, '#7d6c5c'], [7, '#5a4436'], [7, '#74675e'], [7, '#7a5548'], [7, '#7a4a40'], [7, '#a8352f'], [7, '#b3473a'], [8, '#5f6b80'], [8, '#4a4f5c'], [8, '#4e5462'], [8, '#4f6b58'], [8, '#76829a', true], [8, '#666b75', true]],
 };
+/* Where a corner lies on a painted face, as one number: kind, 50ths of a metre to the side and up, and the two signs. For the kinds 16 to 19 a float has no last
+   digit left (2 ** 24), so there the height goes in 25ths and the last digit stays 0. _uv2() in tools/build_models.gd reads it. */
+const faceTag = (kind, a, b, right, up) => kind * 1048576 + a * 2048 + (kind < 16 || kind > 19 ? b * 4 + right * 2 + up : Math.min(255, Math.round(b / 2)) * 8 + right * 4 + up * 2);
 class Kit {
   constructor(seed = 1) {
     this.pos = []; this.col = []; this.fx = []; this.parts = []; this.tags = []; this.homes = []; this.stands = [];
@@ -217,7 +220,7 @@ class Kit {
      pts = its corners, anticlockwise from outside; o = its middle; r, u = one metre to the right and one upwards on it. */
   shape(kind, pts, [ox, oy, oz], [rx, ry, rz], [ux, uy, uz], color) {
     const arr = [], tag = [], S = 50 * Kit._s.setFromMatrixScale(this.m).x, code = (v) => { const q = Math.round(v * S); return [Math.min(511, Math.abs(q)), q > 0 ? 1 : 0]; };
-    for (let i = 1; i < pts.length - 1; i++) for (const p of [pts[0], pts[i], pts[i + 1]]) { const [x, y, z] = [p[0] - ox, p[1] - oy, p[2] - oz], [a, right] = code(x * rx + y * ry + z * rz), [b, up] = code(x * ux + y * uy + z * uz); arr.push(...p); tag.push(kind * 1048576 + a * 2048 + b * 4 + right * 2 + up); }
+    for (let i = 1; i < pts.length - 1; i++) for (const p of [pts[0], pts[i], pts[i + 1]]) { const [x, y, z] = [p[0] - ox, p[1] - oy, p[2] - oz], [a, right] = code(x * rx + y * ry + z * rz), [b, up] = code(x * ux + y * uy + z * uz); arr.push(...p); tag.push(faceTag(kind, a, b, right, up)); }
     const ao = this.ao, n = this.tags.length; this.ao = false; this.raw(arr, color); this.ao = ao; tag.forEach((v, i) => { this.tags[n + i] = v; }); return this;
   }
   /* The same for a rectangle: r = half of it to the right, u = half of it upwards. */
@@ -228,7 +231,7 @@ class Kit {
   /* ... and for four corners anywhere (first bottom left, then anticlockwise): a side of a tower that turns or gets narrower. What is on it is that of a rectangle of the mean size. */
   skin(kind, q, color) {
     const S = 50 * Kit._s.setFromMatrixScale(this.m).x, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), a = Math.min(511, Math.round((d(q[0], q[1]) + d(q[3], q[2])) / 4 * S)), b = Math.min(511, Math.round((d(q[0], q[3]) + d(q[1], q[2])) / 4 * S));
-    const n = this.tags.length, ao = this.ao; this.ao = false; this.raw([0, 1, 2, 0, 2, 3].flatMap((i) => q[i]), color); this.ao = ao; [0, 1, 2, 0, 2, 3].forEach((i, j) => { this.tags[n + j] = kind * 1048576 + a * 2048 + b * 4 + (i === 1 || i === 2 ? 2 : 0) + (i > 1 ? 1 : 0); }); return this;
+    const n = this.tags.length, ao = this.ao; this.ao = false; this.raw([0, 1, 2, 0, 2, 3].flatMap((i) => q[i]), color); this.ao = ao; [0, 1, 2, 0, 2, 3].forEach((i, j) => { this.tags[n + j] = faceTag(kind, a, b, i === 1 || i === 2 ? 1 : 0, i > 1 ? 1 : 0); }); return this;
   }
 
   /* ---- shared props ---- */

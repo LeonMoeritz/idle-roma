@@ -139,6 +139,7 @@ vec3 painted(vec3 c, vec3 wn, vec3 eye, float px, float id, out float glass, out
 	}
 	// ---- Hong Kong: a whole front of a tower, a neon sign, a wall of light on two triangles each. They have a glow below -1 (light at night only); what is not
 	// lit gets darker by night instead. The digits behind the comma of the glow are the number of the house.
+	if (kind > 15 && kind < 20) id = mod(floor(id * 4.0 + 0.5), 977.0);      // the same for every pixel, or the dice fall anew in each
 	if (kind == 16 || kind == 17) {
 		bool flats = kind == 17;
 		vec2 n = max(vec2(1.0), floor(2.0 * h / (flats ? vec2(0.74, 0.78) : vec2(0.52, 0.78)) + 0.5)), s = 2.0 * h / n, k = floor((p + h) / s), f = p + h - (k + 0.5) * s;

@@ -21,6 +21,11 @@ function buildBlocks(o) {
   /* ---- a few temples and little squares first, each beside a street and well apart ---- */
   const special = [], spots = []; for (const e of town) { if (e.bridge || e.ring) continue; for (let i = 7; i < e.pts.length - 7; i += 2) for (const s of [1, -1]) spots.push([e, i, s, R()]); } spots.sort((a, b) => a[3] - b[3]);
   const claim = (n, w, d, gap, make, stands) => { for (const [e, i, s] of spots) { if (!n) return; const p = e.pts[i], q = s * (FRONT + d / 2), x = p[0] + p[2] * q, z = p[1] + p[3] * q, ry = Math.atan2(-p[2] * s, -p[3] * s); if (Math.sin(ry) + Math.cos(ry) < -0.2 || special.some(([a, b]) => Math.hypot(a - x, b - z) < gap) || !free(x, z, w + 0.6, d + 0.4, ry) || veils(x, z, 7)) continue; special.push([x, z]); markBox(x, z, w + 0.5, d + 0.5, ry); kitAt(x, z).at(x, 0, z, ry, (k) => stands ? k.upright(x, z, () => make(k, n)) : make(k, n)); n--; } };
+  /* houses with a place of their own: [width, depth, [x, z] where it should stand, build(k, x, z), fits(x, z) 0..1 = how well, name]; each takes the best plot near there, front to the street */
+  window.towers = []; for (const [w, d, at, make, fits, id] of L.towers || []) {
+    let best = null, top = -1e9; for (const [e, i, s] of spots) { const p = e.pts[i], q = s * (FRONT + d / 2), x = p[0] + p[2] * q, z = p[1] + p[3] * q, far = Math.hypot(x - at[0], z - at[1]); if (far > 50) continue; const ry = Math.atan2(-p[2] * s, -p[3] * s), v = -far * 0.03 + 2.2 * fits(x, z) + (Math.sin(ry) + Math.cos(ry) > -0.2 ? 0.5 : 0); if (v > top && free(x, z, w + 0.4, d + 0.3, ry)) { top = v; best = [x, z, ry]; } }
+    if (!best) { window.towers.push([id]); continue; } const [x, z, ry] = best; special.push([x, z]); markBox(x, z, w + 0.4, d + 0.4, ry); kitAt(x, z).at(x, 0, z, ry, (k) => make(k, x, z)); window.towers.push([id, Math.round(x), Math.round(z), +fits(x, z).toFixed(2)]);
+  }
   if (L.shrine) claim(4, ...L.shrine, true);
   else if (!L.mansard) claim(4, 7.4, 9.4, 38, (k, n) => {
     k.box(0, 0.02, 0, 7.2, 0.35, 9.2, C.travDark); k.box(0, 0.37, 0, 6.6, 0.35, 8.6, C.trav); k.box(0, 0.7, -1.2, 4.6, 3.2, 5.6, ['#fff6e4', '#fdeed0'][n % 2]); for (const x of [-2.4, -0.8, 0.8, 2.4]) k.column(x, 0.7, 3.4, 0.27, 3.2, C.marble, { seg: 7 }); for (const z of [1.6, -0.4, -2.4]) for (const x of [-2.75, 2.75]) k.column(x, 0.7, z, 0.24, 3.2, C.marble, { seg: 6 });

@@ -22,12 +22,13 @@ from heights import Hills
 ROAD = (3.0, 2.1, 1.92)       # half widths of a street in town: pavement, kerb, carriageway (tools/web/js/streets.js)
 HALF, OUT = 400.0, 1024      # all of this covers 800 x 800 metres
 SEEN = 150                   # nothing is left to see this far behind the border
-PAD = {'rome': 7, 'paris': 11, 'cairo': 11, 'kyoto': 11, 'gastein': 11}   # from the edge of town to the border
+PAD = {'rome': 7, 'paris': 11, 'cairo': 11, 'kyoto': 11, 'gastein': 11, 'hongkong': 11}   # from the edge of town to the border
 STYLE = {   # colours of the ground as in the centre; roofs are tints; high = height of the walls
     'rome': dict(setts=['#8d858a', '#9b9397'], slabs=['#ead6b0', '#fdf3dd'], ground='#ecd3a4', kerb='#f6e8ca', tar='#958d92', edge='#c9ae86', near=['#d97a52', '#cd6845', '#e29a63', '#c96248'], lane='#b3a596', grass='#93c553', roofs=['#dc8253', '#cd6a44', '#e7a96a', '#c9654c', '#e39a72'], water='#3fb0b4', walls=['#ecd9b4', '#e2b98a', '#d99a78'], park=0.09, high=(3.4, 6.0), trees=[0, 0, 2]),
     'paris': dict(ground='#c8bda9', kerb='#c8bda9', tar='#7c7e80', edge='#e3dccc', near=['#93a5be', '#8799b5', '#a0aec4'], lane='#aeaba6', grass='#8fc256', roofs=['#8294ac', '#6f809b', '#93a1b4', '#8a90a8', '#a3adb8'], water='#4f9fb6', walls=['#e8decd', '#ded2bf', '#efe7da'], park=0.10, high=(4.2, 5.8), trees=[0, 0, 1]),
     'cairo': dict(setts=['#97887f', '#ab9c95'], slabs=['#ecd2a0', '#fdf2d8'], ground='#f0d7a6', kerb='#f8e6c2', tar='#a1928c', edge='#c79f68', lane='#c4ad8a', grass='#dcc18c', dry=True, roofs=['#f6e6c2', '#ead2a4', '#e2bf98', '#f1dcb6', '#d8bd98'], water='#3a90bc', walls=['#e3c493', '#b9795a', '#efdcb4'], park=0.03, high=(3.0, 6.2), trees=[0, 0, 0]),
     'kyoto': dict(setts=['#7d7f8b', '#94969f'], slabs=['#d2cec0', '#f3f1ea'], ground='#e6e3d8', kerb='#e0dccf', tar='#878994', edge='#a5a294', near=['#5d6b85', '#69788f', '#667470'], lane='#aeada6', grass='#86bb55', roofs=['#62718a', '#74829a', '#6a7c7c', '#83786e', '#566379'], water='#5ab5a5', walls=['#f3ecdc', '#8d6a4c', '#e9dfc8'], park=0.17, high=(2.9, 3.9), trees=[0, 0, 1]),
+    'hongkong': dict(setts=['#7b7e88', '#8f929c'], slabs=['#b5b9c0', '#d6d9de'], ground='#a9adb5', kerb='#ced2d8', tar='#74777f', edge='#8d929b', near=['#8f949c', '#7f8690', '#9aa1ab'], lane='#9b9fa8', grass='#76b653', roofs=['#8f949c', '#7f8690', '#a2a7af', '#868d99'], water='#3f93ab', walls=['#b9c2cc', '#c9c4ba', '#5d86a8'], park=0.2, high=(5.0, 14.0), trees=[0, 0, 1]),
     'gastein': dict(ground='#86c257', kerb='#d6cfbd', edge='#a39c8e', tar='#918b82', lane='#c9c4b0', grass='#7ab84e', roofs=['#8a6a54', '#a07658', '#74675e', '#97604a', '#b0875f'], walls=['#f3ead6', '#a8754a', '#8a5a38'], park=0, high=(3.4, 5.2), trees=[0], shore='#a9adb0', water='#3aada2'),
 }
 ALPINE = {'gastein': 0.2}        # mountains instead of more city; how fast they fade compared with the city
@@ -82,6 +83,18 @@ def house(city, S, wall, windows):
     def look(P, col, to, tag=0.0):               # a flat shape that is seen from the side of `to`
         a, b, c_ = (np.array(q) for q in P[:3]); P = P if np.dot(np.cross(b - a, c_ - a), to) > 0 else P[::-1]
         for i in range(1, len(P) - 1): own.tri(P[0], P[i], P[i + 1], col, 0.0, tag)
+    if city == 'hongkong':                  # a tower: rows of windows right round, some of them lit, a flat roof with a line of light
+        G_ = wall == 2; K_ = 9; box(0.5, 0.5, 0, 1); pane = rgb(('#54667c', '#5a6470', '#2f6f9c')[wall]); neon = rgb(('#19e3ff', '#ffb01f', '#ff2f8e')[wall])
+        m.quad((-.5, 1, -.5), (.5, 1, -.5), (.5, 1, .5), (-.5, 1, .5), W, 0.0, 1.0)
+        for side in range(4):
+            face = lambda a0, a1, y0, y1, o, col, g=0.0: m.quad(*[((a, y, o), (o, y, -a), (-a, y, -o), (-o, y, a))[side] for a, y in ((a0, y0), (a1, y0), (a1, y1), (a0, y1))], col, g)
+            cols = 1 if not windows else 3
+            for i in range(K_):
+                y = .08 + i * .1
+                for j in range(cols): a = -.46 + j * .92 / cols; face(a + .02, a + .92 / cols - .02, y, y + (.075 if G_ else .058), .506, pane, -(.05 + .9 * R.random()))
+            if windows: face(-.5, .5, 0, .055, .509, rgb('#ffdca0'), -.3); face(-.5, .5, .985, 1.0, .512, neon, -2.4)
+        if windows: bit(-.15, -.12, .16, .14, 1, 1.05, rgb('#c6ced8')); bit(.24, .2, .09, .1, 1, 1.035, rgb('#d5d8dc')); bit(-.15, -.12, .008, .008, 1.05, 1.22, rgb('#c6ced8'))
+        m.outward(np.array([0, .6, 0])); m.v += own.v; return m
     box(0.5, 0.5, 0, 1)
     if city == 'cairo':
         m.quad((-.46, .93, -.46), (.46, .93, -.46), (.46, .93, .46), (-.46, .93, .46), W, 0.0, 1.0)
@@ -1121,9 +1134,9 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
 def town_tag():
     return town_ground.Ground.tag
 
-BAND = {'rome': 34, 'paris': 31, 'cairo': 31, 'kyoto': 31, 'gastein': 31}    # this far inside the border the open country is built over
+BAND = {'rome': 34, 'paris': 31, 'cairo': 31, 'kyoto': 31, 'gastein': 31, 'hongkong': 31}    # this far inside the border the open country is built over
 
-QUAYS = {'rome': (-74, 70), 'paris': (-70, 70), 'cairo': (-66, 66), 'kyoto': (-68, 68)}
+QUAYS = {'rome': (-74, 70), 'paris': (-70, 70), 'cairo': (-66, 66), 'kyoto': (-68, 68), 'hongkong': (-72, 72)}
 
 class Quays:
     """The walled river of a city between the last bridge of the town and the haze. Everything here follows the banks themselves, and ends
@@ -1630,6 +1643,7 @@ def build(city):
         if wild:                                                    # looking into the valley
             rim.append((x - 3.9 * math.sin(ry), z - 3.9 * math.cos(ry), x, z, 4)); return stand.append((x, z, ry + math.pi))
         if not wild and dist(x, z) > 0 and under_planes(D, x, z): return
+        if city == 'hongkong': q = min(1, max(0, .5 - (x + z) / 190)); h = S['high'][0] * (.8 + .5 * q) + (h - S['high'][0]) * q      # tall behind the town, low in front of it, where they would hide it
         if w < depth: w, depth, ry = depth, w, ry + math.pi / 2     # the ridge runs along the longer side
         e = dist(x, z); name = f"around_{'house' if e < 55 else 'far'}{R.randrange(3)}"
         homes.setdefault(name, []).extend([round(v, 2) for v in (x, z, ry, w, depth, h)] + [len(S['roofs']) + R.randrange(len(S['near'])) if S.get('near') and R.random() < 1.15 - max(e, 0) / 60 else R.randrange(len(S['roofs']))])      # close to the town in its colours

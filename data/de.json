@@ -87,6 +87,7 @@
     "The she-wolf": "Die Wölfin",
     "The proud rooster": "Der stolze Hahn",
     "The cat of the pharaohs": "Die Katze der Pharaonen",
+    "The golden dragon": "Der goldene Drache",
     "The fox of the shrines": "Der Fuchs der Schreine",
     "The ibex": "Der Steinbock",
     "Gems": "Edelsteine",
@@ -124,6 +125,11 @@
     "Look after everybody": "Um alle kümmern",
     "Cold drinks for all": "Kalte Getränke für alle",
     "Fire brigade": "Feuerwehr",
+    "Fire station": "Feuerwache",
+    "Gets guests out of stuck lifts.": "Holt Gäste aus stecken gebliebenen Aufzügen.",
+    "A lift is stuck at %s.": "Ein Aufzug steckt fest: %s.",
+    "Get everybody out": "Alle herausholen",
+    "Sell tickets for the view": "Tickets für die Aussicht verkaufen",
     "Guards the wooden temples.": "Schützt die Holztempel.",
     "Incense is smouldering at %s.": "Räucherwerk schwelt: %s.",
     "Put it out quietly": "Leise löschen",
@@ -165,6 +171,8 @@
     "Midday heat": "Mittagshitze",
     "11:00 to 16:00: waiting is twice as bad.": "11:00 bis 16:00: Anstehen ist doppelt so schlimm.",
     "Quiet, please": "Bitte Ruhe",
+    "Symphony of Lights": "Sinfonie der Lichter",
+    "19:00 to 22:00: the towers shine, more guests come and spend 40% more.": "19:00 bis 22:00: Die Türme leuchten, es kommen mehr Gäste und sie geben 40 % mehr aus.",
     "Guests are happiest while the town is at most 60% full.": "Gäste sind am zufriedensten, wenn die Stadt höchstens zu 60% voll ist.",
     "Four seasons": "Vier Jahreszeiten",
     "Each season's favourite sight draws more guests, who pay 50% more.": "Der Lieblingsort der Jahreszeit zieht mehr Gäste an, die 50% mehr zahlen.",
@@ -1113,6 +1121,130 @@
         "Raise the Great Pyramids to level 50": "Bringe die Großen Pyramiden auf Stufe 50",
         "Make 3 attractions Golden": "Mache 3 Attraktionen golden",
         "Raise the Great Pyramids to level 100": "Bringe die Großen Pyramiden auf Stufe 100"
+      }
+    },
+    "hongkong": {
+      "transit": {
+        "parking": {
+          "name": "Tiefgarage",
+          "text": "Gäste stellen ihr Auto unter der Stadt ab."
+        },
+        "termini": {
+          "name": "Bahnhof West Kowloon",
+          "text": "Schnellzüge kommen vom Festland, unter den Hügeln hindurch, ins Licht."
+        },
+        "airport": {
+          "name": "Flughafen Hongkong",
+          "text": "Flugzeuge bringen Gäste aus aller Welt."
+        }
+      },
+      "name": "Hongkong",
+      "country": "China",
+      "tagline": "Das Neon geht an",
+      "text": "Türme, Neon und ein Hafen, der nie schläft.",
+      "stages": [
+        "Verstaubt",
+        "Ausgebessert",
+        "Poliert",
+        "Prachtvoll",
+        "Elektrisierend"
+      ],
+      "vip": {
+        "name": "der Drachenkönig",
+        "cap": "Der Drachenkönig"
+      },
+      "guides": [
+        "Hier entlang, bitte!",
+        "Vorsicht an der Bahnsteigkante!",
+        "Folgt der Fahne!",
+        "Danach gibt es Dim Sum.",
+        "Noch Fragen?",
+        "Schaut nach oben!",
+        "Bitte zusammenbleiben!"
+      ],
+      "tourists": [
+        "Wow!",
+        "So hoch!",
+        "Selfie-Zeit!",
+        "Mein Nacken...",
+        "So viele Lichter!",
+        "Danach Teigtaschen?",
+        "Nei hou!",
+        "Foto, bitte?"
+      ],
+      "sites": {
+        "hotel": {
+          "name": "Lotus Sky Hotel",
+          "fact": "Der Aufzug hat ein Kissen. So lange dauert es."
+        },
+        "wheel": {
+          "name": "Hafenrad",
+          "fact": "Sechzig Meter hoch, und die Schlange ist fast so lang."
+        },
+        "temple": {
+          "name": "Wong-Tai-Sin-Tempel",
+          "fact": "Schüttle die Stäbchen. Das eine, das herausfällt, weiß Bescheid."
+        },
+        "monster": {
+          "name": "Monster Building",
+          "fact": "Zehntausend Menschen wohnen hier. Alle sind auf deinem Foto."
+        },
+        "buddha": {
+          "name": "Großer Buddha",
+          "fact": "Es sind 268 Stufen. Er ist noch keine davon gegangen."
+        },
+        "peak": {
+          "name": "Victoria Peak",
+          "fact": "Die Bahn ist so steil, dass die Häuser schief aussehen."
+        }
+      },
+      "projects": {
+        "gelato": {
+          "name": "Eiertörtchen-Stände",
+          "text": "Warm, wackelig und mit zwei Bissen weg."
+        },
+        "lights": {
+          "name": "Neonschilder",
+          "text": "Jede Straße bekommt ihr eigenes Leuchten."
+        },
+        "vespa": {
+          "name": "Roller-Verleih",
+          "text": "Roller schlüpfen zwischen den Bussen hindurch."
+        },
+        "signals": {
+          "name": "Ampeln",
+          "text": "Ampeln regeln jede Kreuzung für Autos und Fußgänger."
+        },
+        "bus": {
+          "name": "Busverkehr",
+          "text": "Busse bringen Gäste zu Haltestellen an jeder Sehenswürdigkeit."
+        },
+        "boats": {
+          "name": "Star Ferry",
+          "text": "Grün und weiß über den Hafen."
+        },
+        "balloon": {
+          "name": "Ballonfahrten",
+          "text": "Schwebe zwischen den Türmen."
+        }
+      },
+      "goals": {
+        "Raise the Harbour Wheel to level 10": "Bringe das Hafenrad auf Stufe 10",
+        "Open the Wong Tai Sin Temple": "Eröffne den Wong-Tai-Sin-Tempel",
+        "Build: Egg tart stands": "Baue: Eiertörtchen-Stände",
+        "Hire a tour guide": "Stelle einen Guide ein",
+        "Raise the Harbour Wheel to level 25": "Bringe das Hafenrad auf Stufe 25",
+        "Open the Monster Building": "Eröffne das Monster Building",
+        "Greet the dragon king": "Begrüße den Drachenkönig",
+        "Raise the Wong Tai Sin Temple to level 25": "Bringe den Wong-Tai-Sin-Tempel auf Stufe 25",
+        "Open the Big Buddha": "Eröffne den Großen Buddha",
+        "Finish 4 city projects": "Schließe 4 Stadtprojekte ab",
+        "Open Victoria Peak": "Eröffne den Victoria Peak",
+        "Raise the Harbour Wheel to level 100": "Bringe das Hafenrad auf Stufe 100",
+        "Raise the Monster Building to level 50": "Bringe das Monster Building auf Stufe 50",
+        "Raise Victoria Peak to level 50": "Bringe den Victoria Peak auf Stufe 50",
+        "Make 3 attractions Electric": "Mache 3 Attraktionen elektrisierend",
+        "Raise Victoria Peak to level 100": "Bringe den Victoria Peak auf Stufe 100"
       }
     }
   }

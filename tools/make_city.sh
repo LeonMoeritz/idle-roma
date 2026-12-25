@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # From the plan of a city (tools/web/js/<city>.js) to the city in the game: every step in its order, about five minutes.
 #   THREE=<three.min.js 0.160> bash tools/make_city.sh <city> [first step]
-#   1 export  2 ground  3 queues  4 plots  5 outskirts  6 models  7 streets  8 life  9 gaps, mountain, floor, tiles
+#   1 export  2 ground  3 queues  4 plots  5 outskirts  6 models  7 streets  8 life  9 gaps, mountain, floor, tiles  10 park, hotel, checks
 # Needs godot, node with playwright, python3 with numpy, scipy, shapely and pillow. Check afterwards: tools/flicker.*, tools/clash.*, tools/check_cities.sh.
 set -euo pipefail
 cd "$(dirname "$0")/.."; c=$1; n=${2:-1}; raw=tools/raw/$c; T="$(mktemp -d)"; made=()
@@ -35,9 +35,9 @@ if step 9 finish; then
   OUT="$T/clash" G clash _x -- "$c"; python3 tools/outer.py "$c" "$T/clash" || echo "^ something still stands in a house"
   python3 tools/floor.py "$c"; G tile_models _t -- "$c"; G crowns _k -- "$c"
 fi
-if [ "$n" -le 9 ]; then      # the park and the door of the hotel, after everything around them stands
-  OUT="$T/near.bin" G park_near _n -- "$c" $(python3 tools/parks.py where "$c"); NEAR="$T/near.bin" python3 tools/parks.py "$c"
+if [ "$n" -le 10 ]; then      # the park and the door of the hotel, after everything around them stands
+  at=$(python3 tools/parks.py where "$c"); if [ -n "$at" ]; then OUT="$T/near.bin" G park_near _n -- "$c" $at; NEAR="$T/near.bin" python3 tools/parks.py "$c"; fi      # not every city has a park
   if [ "$c" != gastein ]; then python3 tools/hotels.py "$c"; cp tools/clean_models.gd models/_c.gd; made+=(_c); G build_models _b -- hotel; G hotels _p -- "$c"; fi      # the hotel on its plot; Haus Hirt is made with the sights
 fi
-if [ "$n" -le 9 ]; then python3 tools/bars.py "$c"; python3 tools/stripes.py "$c" || echo "^ a crossing is in the wrong place"; python3 tools/lanes_on_road.py "$c" || echo "^ cars drive where there is no road"; python3 tools/one_line.py "$c" || echo "^ streets that lie in each other, or road without a street"; fi      # the stripes of the crossings, no further than the kerb
+if [ "$n" -le 10 ]; then python3 tools/bars.py "$c"; python3 tools/stripes.py "$c" || echo "^ a crossing is in the wrong place"; python3 tools/lanes_on_road.py "$c" || echo "^ cars drive where there is no road"; python3 tools/one_line.py "$c" || echo "^ streets that lie in each other, or road without a street"; fi      # the stripes of the crossings, no further than the kerb
 echo "== $c is built"

@@ -263,7 +263,7 @@ func saved(c: String) -> Dictionary: return s if c == city else w.cities.get(c, 
 
 # ---- time of day ----
 ## One clock for the whole world, in the time of Rome (w.day). Every city shows its own local time.
-const ZONES := {"kyoto": 8, "cairo": 1}   # hours ahead of Rome in winter; the other cities have the time of Rome
+const ZONES := {"kyoto": 8, "cairo": 1, "hongkong": 7}   # hours ahead of Rome in winter; the other cities have the time of Rome
 var summer_time := is_summer_time(Time.get_datetime_dict_from_system(true))
 ## Is it summer time in Europe? From the last Sunday in March to the last one in October, 1:00 UTC.
 static func is_summer_time(d: Dictionary) -> bool:
@@ -271,10 +271,10 @@ static func is_summer_time(d: Dictionary) -> bool:
 	var sunday: int = d.day - d.weekday   # the latest one, today included
 	var over: bool = sunday + 7 > 31 and (d.weekday > 0 or d.hour >= 1)
 	return over == (d.month == 3)
-## Hours ahead of Rome. Japan has no summer time; Egypt has one much like Europe's.
+## Hours ahead of Rome. Japan and Hong Kong have no summer time; Egypt has one much like Europe's.
 func zone(c := city) -> int:
 	var z := int(ZONES.get(c, 0))
-	return z - 1 if summer_time and c == "kyoto" else z
+	return z - 1 if summer_time and c in ["kyoto", "hongkong"] else z
 func hour() -> float: return fposmod(w.day / data.day.hour + zone(), 24.0)
 ## The season is the same in every city and always in the header, but so far only Bad Gastein changes with it (has_seasons).
 ## Each lasts one day of the game (12 minutes). year = 0 to 4: spring, summer, autumn, winter.

@@ -4,7 +4,7 @@ class_name Main extends Node3D
 
 const SUN := Vector3(-0.46, 1, 0.62)
 ## What streets, pavements and yards are made of, as tiles of tools/detail.py: 1 cobbles, 2 setts, 3 slabs, 7 sand, 8 asphalt; last: browns with more green than this are rock (Abu Simbel) or iron (Eiffel Tower) instead of wood
-const WAYS := {"rome": Vector4(8, 3, 3, 9), "paris": Vector4(8, 3, 7, 0.62), "cairo": Vector4(8, 3, 7, 0.635), "kyoto": Vector4(8, 3, 7, 9), "gastein": Vector4(8, 2, 2, 9)}
+const WAYS := {"rome": Vector4(8, 3, 3, 9), "paris": Vector4(8, 3, 7, 0.62), "cairo": Vector4(8, 3, 7, 0.635), "kyoto": Vector4(8, 3, 7, 9), "gastein": Vector4(8, 2, 2, 9), "hongkong": Vector4(8, 3, 3, 9)}
 const OLD := {"gastein": Vector3(3, -22, 31)}      # only the mountain town has cobbled streets, and only around its bridge and the waterfall: x, z, how far
 const DUST := ["#fff3dc", "#e9cfa2", "#d9bf92"]
 const CONFETTI := ["#d92f36", "#ffc629", "#ffffff", "#7d2f86", "#35b89a", "#ff6fa3"]
@@ -303,9 +303,10 @@ func _tiled(m: Mesh, xforms: Array, extra: Array, material: Material, cast: bool
 ## lower. t = place and size of a house that is a metre in every direction.
 func _outer(t: Transform3D, homes: Dictionary) -> void:
 	var size := t.basis.get_scale()
-	var tall := size.y > 4.0
+	var steep := Game.city == "hongkong"      # towers: 6.2 or 11.6 metres
+	var tall := size.y > (8.0 if steep else 4.0)
 	var i := (homes.size() * 3 + absi(roundi(t.origin.x * 7 + t.origin.z * 11))) % 4 * 2 + int(tall)      # not the same look side by side
-	var high := 3.25 if Game.city == "kyoto" else 4.9 if tall else 3.35
+	var high := (11.6 if tall else 6.2) if steep else 3.25 if Game.city == "kyoto" else 4.9 if tall else 3.35
 	homes.get_or_add(i, []).append(Transform3D(t.basis.orthonormalized() * Basis.from_scale(Vector3(size.x / 6.5, clampf(size.y / high, 0.94, 1.14), size.z / 5.85)), t.origin))
 
 func _build_town() -> void:

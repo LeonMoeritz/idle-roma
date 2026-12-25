@@ -32,6 +32,8 @@ STYLE = {
                   river=dict(stone='#a9a89c', cap='#d6d3c6', moss='#6c7a58'), foot='#aaa698'),
     'rome': dict(tar='#827d78', under='#9c8a74', kerb='#ecdcbc', pave='#d2b88f', base='#dcb883', square='#dcbf91', trim='#f2e2c2', lawn='#86b548', path='#e6cc98',
                  river=dict(stone='#d8bd92', cap='#f0ddb6', moss='#7b7a55'), foot='#bd9c74'),
+    'hongkong': dict(tar='#74777f', under='#7f838c', kerb='#ced2d8', pave='#a9adb5', base='#a1a5ad', square='#a9adb4', trim='#c9cdd3', lawn='#76b653', path='#c2c5cb',
+                  river=dict(stone='#9aa0a9', cap='#cfd4da', moss='#5f7468'), foot='#8b9099'),
 }
 # the shader lays cobbles where a face has exactly the colour of `tar` or `pave` (cobbles() in shaders/lowpoly.gdshaderinc): there every face keeps its shade
 STYLE['gastein'] = dict(tar='#918b82', under='#8a8576', kerb='#a39c8e', pave='#d6cfbd', base='#cfc6b2', square='#c2b8a8', trim='#b7b0a0', lawn='#7fbb50', path='#cdbf9c', foot='#b0a695', stone='#b9b5aa', cobbled=True)

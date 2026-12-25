@@ -43,6 +43,11 @@ STYLE = {
     'kinkaku': ('snake', 'bamboo', ('#b9a85a', '#cfc27a'), 'counter', '#c9a23a'),
     'pagoda': ('along', None, (), 'counter', '#a8332a'),
     'castle': ('snake', 'wood', ('#3f3a44', '#6a5a50'), 'counter', '#3a5a8a'),
+    'wheel': ('snake', 'belt', ('#c4cad2', '#19b4d8'), 'kiosk', '#19b4d8'),
+    'temple': ('out', 'rope', ('#c9a24a', '#c8282a'), 'counter', '#c8282a'),
+    'monster': ('along', None, (), 'stall', '#ff7a3c'),
+    'buddha': ('wrap', 'stone', ('#c9ccc8', '#8f9a92'), 'counter', '#2f7a66'),
+    'peak': ('snake', 'crowd', ('#a8b0ba', '#a8b0ba'), 'kiosk', '#c8282a'),
 }
 OPEN = ('trevi', 'steps')      # no tickets, no line
 
@@ -415,4 +420,4 @@ def extra(city):
 
 if __name__ == '__main__':
     todo = extra if 'extra' in sys.argv else join if 'join' in sys.argv else build
-    for c in [a for a in sys.argv[1:] if a not in ('join', 'extra')] or ['rome', 'paris', 'cairo', 'kyoto', 'gastein']: todo(c)
+    for c in [a for a in sys.argv[1:] if a not in ('join', 'extra')] or ['rome', 'paris', 'cairo', 'kyoto', 'gastein', 'hongkong']: todo(c)
