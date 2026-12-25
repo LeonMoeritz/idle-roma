@@ -210,7 +210,7 @@ float made_of(vec3 s, int kind, float sways, vec3 wn) {
 		if (distance(s, vec3(0.5608, 0.5412, 0.5137)) < 0.008) k = SETTS;      // Berlin: the small dark stones along kerbs and walls (foot in tools/town_ground.py)
 		else if (stones > 0.5) k = int(stones < 1.5 ? g_ways.x : g_ways.y);
 		else if (green) return 0.0;
-		else if (over_ground < -0.05) k = SAND;
+		else if (over_ground < -0.05 || kind == 22 && g_rise.w > 0.0 && s.r > s.b * 1.3) k = SAND;      // also the trodden paths to the huts of Bad Gastein
 		else k = int(over_ground > 0.105 && light < 0.58 ? g_ways.x : over_ground < 0.075 ? g_ways.z : g_ways.y);
 	}
 	else if (kind == 12) k = WOOD;
@@ -1155,11 +1155,16 @@ void fragment() {
 #ifdef VEIL
 uniform float veil = 1.0;       // 0 = only how far away things are, so that afterwards the nearest alone is seen
 #endif
+#ifdef PLATE
+uniform float land = 0.0;       // 1 = the ground around the city: a hillside is not a tower and stays
+#else
+const float land = 0.0;
+#endif
 void fragment() {
 #if defined(NEARBY) || defined(PLATE) || defined(VEIL)
 	// A tower between the camera and the street dissolves softly instead of being cut open, and nobody looks into it from within.
 	// Up to g_near.y it is left out of the city and drawn over it as a veil (shaders/veil.gdshader)
-	if (g_near.y > 0.0 && over_ground > 1.0 && PROJECTION_MATRIX[3][3] == 0.0 && -VERTEX.z < g_near.z && (-VERTEX.z < g_near.y || !FRONT_FACING)) {
+	if (g_near.y > 0.0 && land < 0.5 && over_ground > 1.0 && PROJECTION_MATRIX[3][3] == 0.0 && -VERTEX.z < g_near.z && (-VERTEX.z < g_near.y || !FRONT_FACING)) {
 #ifdef VEIL
 		if (!FRONT_FACING || -VERTEX.z < g_near.x) discard;
 	} else discard;

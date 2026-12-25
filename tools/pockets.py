@@ -446,6 +446,7 @@ class Room:
         for j in T['signals']: pts += [(*a[k][:2], 1.3) for a in j['arms'] for k in ('post', 'twin') if a.get(k)]
         for c in T['crossings']: pts += [(c['x'] + c['dx'] * k * (c['half'] + 1), c['z'] + c['dz'] * k * (c['half'] + 1), 2.3) for k in (-1, 1)]
         pts += [(q['x'], q['z'], math.hypot(q['w'], q['d']) / 2 + 1) for q in D['plots'] if 'w' in q]; [self.line([x_, z_, x_, z_], r) for x_, z_, r in pts]
+        if os.path.exists(f'tools/raw/{city}/paths.json'): [self.line(q, 1.0) for q in json.load(open(f'tools/raw/{city}/paths.json'))]      # the trodden paths of Bad Gastein lie in the lawn, no higher than it
         self.block |= self.level > np.where(inside, 0.08 if STYLE[city].get('soft') else 9, 0.05)                 # out there the pavement is as wide as it is drawn; in a town of gardens the lawns end at it
     def px(self, p): return [((x - self.X0) / PX, (z - self.Z0) / PX) for x, z in p]
     def draw(self, t):

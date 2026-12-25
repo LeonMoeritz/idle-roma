@@ -106,6 +106,7 @@ func _add(n: GeometryInstance3D) -> void:
 	if not mats.has(from):
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://shaders/plate_tinted.gdshader") if from.shader == preload("res://shaders/tinted.gdshader") else preload("res://shaders/plate.gdshader")
+		if from == get_parent().land: m.set_shader_parameter("land", 1.0)
 		mats[from] = m
 	var t: GeometryInstance3D = MultiMeshInstance3D.new() if n is MultiMeshInstance3D else MeshInstance3D.new()
 	if n is MultiMeshInstance3D: t.multimesh = n.multimesh
