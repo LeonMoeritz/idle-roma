@@ -73,17 +73,31 @@ function hkHeight(x, z, r) {
   const west = x < riverX(z), core = west ? Math.exp(-(((x + 24) / 22) ** 2) - ((z + 14) / 40) ** 2) : 0.45 * Math.exp(-(((x - 60) / 20) ** 2) - ((z + 36) / 30) ** 2) + 0.2;
   return hkClear(x, z, (west ? 6 : 5.2) + core * (11 + 15 * r) + (r > 0.35 ? (r - 0.35) * (west ? 8 : 11) : 0), 2.2);
 }
-/* What stands on a flat roof: water tank, coolers, masts, a garden */
+/* What there is on a flat roof: a floor in the colour of its coating within a low wall, the hut over the stairs with light in its door, and in the free corners what people make of a roof:
+   washing on lines, a garden under strings of bulbs, a table with a parasol, solar panels, coolers with their duct, tanks on a frame, a pitch, a basin (tall ones) */
+const ROOF_BITS = [
+  (k, a, b, R) => { for (const e of [-1, 1]) k.box(e * a * 0.46, 0, 0, 0.05, 0.86, b * 0.8, HK.steelD); for (let r = 0; r < 2; r++) for (let i = 0; i < 3; i++) if (R() < 0.85) k.box((i - 1) * a * 0.28, 0.4, (r - 0.5) * b * 0.55, a * 0.22, 0.42, 0.03, ['#f4f1ea', '#e0527a', '#2f8fae', '#f0b43a', '#5fae88', '#f4f1ea'][Math.floor(R() * 6)]); },
+  (k, a, b, R) => { k.box(0, 0, 0, a, 0.05, b, '#6fae55'); for (const e of [-1, 1]) k.box(e * a * 0.42, 0, 0, a * 0.16, 0.2, b, '#8a5a44'); for (let i = 0; i < 4; i++) k.ball((i % 2 ? 1 : -1) * a * 0.42, 0.34, (i > 1 ? 1 : -1) * b * 0.24, 0.24, ['#5fae55', '#79c25f', '#e884c0', '#5fae55'][i], { detail: 0 }); k.box(0, 0.05, 0, a * 0.3, 0.16, 0.26, '#c79a63'); for (const e of [-1, 1]) k.box(e * a * 0.46, 0, -b * 0.46, 0.05, 1.05, 0.05, HK.steelD); k.lit(-1.9, () => { for (let i = 0; i < 5; i++) k.ball((i - 2) * a * 0.22, 0.9 + (i - 2) * (i - 2) * 0.035, -b * 0.46, 0.07, '#ffe2a0', { detail: 0 }); }); k.mark(0, 0.8, 0, '#ffcf8a', 0.7); },
+  (k, a, b, R) => { const c = ['#d8433a', '#2f8fae', '#e8a02e', '#e0527a'][Math.floor(R() * 4)]; k.box(0, 0, 0, a, 0.04, b, '#b98a5c'); k.cyl(0, 0, 0, 0.03, 0.03, 1, 5, '#d8dce0'); k.hip(0, 0.95, 0, 1.1, 0.3, 1.1, c, {}); k.cyl(0, 0.3, 0, 0.26, 0.26, 0.04, 8, '#f4f1ea'); for (const e of [-1, 1]) k.box(e * 0.42, 0, 0, 0.2, 0.2, 0.24, '#5d4a3a'); k.lit(-2, () => k.ball(0, 0.42, 0, 0.07, '#ffd98a', { detail: 0 })); k.mark(0, 0.7, 0, '#ffb86a', 0.6); },
+  (k, a, b) => { for (let i = 0; i < 2; i++) k.at(0, 0.24, (i - 0.5) * b * 0.52, 0, () => { k.box(0, 0, 0, a * 0.92, 0.05, b * 0.4, '#27456e', { rx: 0.42 }); k.box(0, 0.03, 0, a * 0.92, 0.03, 0.04, '#9fc4e0', { rx: 0.42 }); }); },
+  (k, a, b) => { for (let i = 0; i < 2; i++) { const x = (i - 0.5) * a * 0.5; k.box(x, 0, 0, a * 0.36, 0.42, b * 0.5, '#d5d8dc'); k.cyl(x, 0.42, 0, 0.15, 0.15, 0.04, 7, HK.dark); } k.box(0, 0.1, b * 0.36, a * 0.95, 0.16, 0.16, '#aab0b8'); },
+  (k, a, b, R) => { const t = R() < 0.5 ? ['#4f86a8', '#6fa3c0'] : ['#c9ced4', '#e6ebf0']; for (const x of [-0.26, 0.26]) for (const z of [-0.26, 0.26]) k.box(x, 0, z, 0.06, 0.4, 0.06, HK.steelD); k.cyl(0, 0.4, 0, 0.4, 0.4, 0.62, 8, t[0]); k.cyl(0, 1.02, 0, 0.08, 0.42, 0.14, 8, t[1]); k.box(a * 0.34, 0, 0, 0.07, 0.6, 0.07, '#a86a4a'); },
+  (k, a, b) => { k.box(0, 0, 0, a, 0.03, b, '#3f9f7c'); k.box(0, 0.03, 0, a * 0.86, 0.008, 0.05, '#f4f1ea'); for (const e of [-1, 1]) { k.box(e * a * 0.43, 0.03, 0, 0.05, 0.008, b * 0.86, '#f4f1ea'); k.box(e * a * 0.46, 0, 0, 0.05, 0.75, 0.05, HK.steelD); k.box(e * a * 0.43, 0.62, 0, 0.04, 0.3, 0.4, '#f4f1ea'); } },
+  (k, a, b) => { k.box(0, 0, 0, a, 0.24, b, '#dfe4e9'); k.lit(0.14, () => k.box(0, 0.24, 0, a * 0.8, 0.015, b * 0.74, '#45c4e0')); for (const e of [-1, 1]) k.box(e * a * 0.24, 0.24, b * 0.5 + 0.16, 0.2, 0.09, 0.5, '#f4f1ea'); }
+];
+const ROOF_FLOOR = ['#a2705c', '#7f9c8c', '#8f949c', '#b08a72', '#7c8ea0'];
 function roofTop(k, w, d, y, R, tall) {
-  const q = R(); k.box(-w * 0.2, y, -d * 0.18, w * 0.34, 0.75, d * 0.3, HK.steelD); k.box(-w * 0.2, y + 0.75, -d * 0.18, w * 0.36, 0.08, d * 0.32, HK.steel);
-  if (q < 0.4) { k.cyl(w * 0.22, y, -d * 0.16, 0.42, 0.42, 0.7, 8, '#4f86a8'); k.cyl(w * 0.22, y + 0.7, -d * 0.16, 0.08, 0.44, 0.14, 8, '#6fa3c0'); } else if (q < 0.7) for (let i = 0; i < 3; i++) { k.box(w * (0.06 + i * 0.14), y, d * 0.22, 0.36, 0.34, 0.42, '#d5d8dc'); k.cyl(w * (0.06 + i * 0.14), y + 0.34, d * 0.22, 0.13, 0.13, 0.04, 6, HK.dark); }
-  else { k.box(w * 0.1, y, d * 0.2, w * 0.5, 0.16, d * 0.28, '#7d6a55'); for (const e of [-0.1, 0.08, 0.26]) k.ball(w * e, y + 0.32, d * 0.2, 0.26, e > 0 ? '#5fae55' : '#79c25f', { detail: 0 }); }
-  if (tall) { k.cyl(-w * 0.2, y + 0.8, -d * 0.18, 0.03, 0.08, 2.6, 5, HK.steel); SHINE(k, 2.4, () => k.ball(-w * 0.2, y + 3.45, -d * 0.18, 0.12, '#ff4a3a', { detail: 0 })); }
+  const f = ROOF_FLOOR[Math.floor(R() * 5)], c = R(), a = Math.min(1.7, w * 0.4), b = Math.min(1.5, d * 0.36); k.slab([[-w / 2 + 0.06, -d / 2 + 0.06], [w / 2 - 0.06, -d / 2 + 0.06], [w / 2 - 0.06, d / 2 - 0.06], [-w / 2 + 0.06, d / 2 - 0.06]], y + 0.025, 0, f);
+  for (const e of [-1, 1]) { k.box(e * (w / 2 - 0.05), y - 0.02, 0, 0.1, 0.24, d, '#c9ccd2'); k.box(0, y - 0.02, e * (d / 2 - 0.05), w, 0.24, 0.1, '#c9ccd2'); }
+  /* the hut over the stairs */
+  const hx = -w * 0.23, hz = -d * 0.22, hw = Math.min(1.5, w * 0.34), hd = Math.min(1.3, d * 0.34), hc = ['#d9d3c4', '#b9c4cc', '#d9b8a0'][Math.floor(c * 3)]; k.box(hx, y, hz, hw, 0.86, hd, hc); k.box(hx, y + 0.86, hz, hw + 0.14, 0.08, hd + 0.14, shadeHex(hc, 0.78)); k.lit(-0.3, () => k.box(hx + hw * 0.12, y + 0.04, hz + hd / 2 + 0.01, 0.3, 0.58, 0.03, '#ffd98a')); k.box(hx - hw * 0.25, y + 0.94, hz, 0.3, 0.22, 0.3, '#d5d8dc');
+  const n = tall ? 8 : 7, o = Math.floor(R() * n), spots = [[w * 0.23, d * 0.23], [w * 0.24, -d * 0.24], [-w * 0.23, d * 0.25]]; spots.forEach(([x, z], i) => { if (i && (w < 2.2 || d < 2.2)) return; k.at(x, y + 0.03, z, 0, () => ROOF_BITS[(o + i * 3) % n](k, a, b, R)); });
+  if (tall) { k.cyl(hx, y + 0.9, hz, 0.03, 0.08, 2.5, 5, HK.steel); SHINE(k, 2.4, () => k.ball(hx, y + 3.45, hz, 0.12, '#ff4a3a', { detail: 0 })); } else if (c > 0.55) { k.cyl(hx + hw * 0.3, y + 0.9, hz, 0.02, 0.03, 0.9, 4, HK.steelD); k.box(hx + hw * 0.3, y + 1.6, hz, 0.5, 0.03, 0.03, HK.steelD); k.box(hx + hw * 0.3, y + 1.42, hz, 0.34, 0.03, 0.03, HK.steelD); }
 }
 /* Shops along the pavement, their light, and signs over them */
 function hkShops(k, w, z, R, row) {
   const n = Math.max(1, Math.round(w / 1.7)), b = w / n; for (let i = 0; i < n; i++) { const x = -w / 2 + b * (i + 0.5); k.lit(dusk(0.02, 0.4), () => k.pane(PANE.shop, [x, 0.85, z + 0.02], [b / 2 - 0.08, 0, 0], [0, 0.72, 0], ['#8a2f3a', '#1f5a6a', '#3a3f6a', '#6a4a24', '#23594a'][Math.floor(R() * 5)])); }
-  k.box(0, 1.62, z + 0.32, w, 0.1, 0.7, '#d7dade'); k.box(0, 1.5, z + 0.64, w, 0.13, 0.06, HK.steelD);
+  k.mark(0, 1.2, z + 1, ['#ffc27a', '#ffd9a0', '#ff9ac0', '#8fe6ff'][Math.floor(R() * 4)], 0.95); k.box(0, 1.62, z + 0.32, w, 0.1, 0.7, '#d7dade'); k.box(0, 1.5, z + 0.64, w, 0.13, 0.06, HK.steelD);
 }
 function hkHouse(k, R0, w, d, fl, row) {
   const e = k.m.elements, X = e[12], Z = e[14], R = diceFor(k, 0, 0), ry = Math.atan2(e[8], e[10]), shy = Math.sin(ry) + Math.cos(ry) < -0.3, west = X < riverX(Z), r = R(), neonOf = () => HK.neon[Math.floor(R() * HK.neon.length)], z = d / 2;
