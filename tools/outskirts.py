@@ -436,9 +436,16 @@ def barriers(raw):
         for e in (-1, 1): post.v += board(t, e * (0.031 + d), e * (0.036 + d), 0.1, 1.06, rgb('#ffffff'))
     post.save(raw + 'barrier_post.bin')
 
-def level_crossing(g, avenue, x, z, dist):
-    """Where the tracks of a terminus (they run off towards +x at z - 5, z and z + 5) go over the ring avenue: rails and sleepers in the
-       open, planks between the rails on the street, a line to stop at and a barrier on both sides. Returns what stands up, and the gates."""
+def away(t):
+    """The frame of a terminus: from a point (metres behind it, metres to the side) to the town. Its tracks run off behind it, whichever way it looks."""
+    s, c = math.sin(t['ry']), math.cos(t['ry']); return lambda a, b=0.0: (t['x'] - a * s + b * c, t['z'] - a * c - b * s)
+
+def level_crossing(town_mesh, avenue, t, dist):
+    """Where the tracks of a terminus go over the ring avenue: rails and sleepers in the open, planks between the rails on the street,
+       a line to stop at and a barrier on both sides. Returns what stands up, and the gates. Built in the frame of the station (away() above), tracks at z = -5, 0 and 5."""
+    A, sn, cs, x, z, g, there = away(t), math.sin(t['ry']), math.cos(t['ry']), 0.0, 0.0, Mesh(), dist
+    avenue = [(-(p[0] - t['x']) * sn - (p[1] - t['z']) * cs, (p[0] - t['x']) * cs - (p[1] - t['z']) * sn) for p in avenue]; dist = lambda a, b: there(*A(a, b))
+    turned = lambda v: [(*(q := A(p[0], p[2]))[:1], p[1], q[1], *p[3:]) for p in v]
     line = lambda o: LineString([(x, z + o), (x + 60, z + o)]); steel, plank, up = rgb('#6d6a78'), [rgb('#8a7568'), rgb('#7f6b60')], []
     ring_ = LineString([*avenue, avenue[0]]); walk = ring_.buffer(street_net.AVENUE[1]); gates = []; where = []
     for t in (-5, 0, 5):
@@ -454,9 +461,9 @@ def level_crossing(g, avenue, x, z, dist):
     for k in (-1, 1):                            # an arm from the outer kerb over the whole avenue, and a line on the road in front of it
         s = ring_.intersection(LineString([(x, z + k * 7.6), (x + 60, z + k * 7.6)])); s = ring_.project(s); p = ring_.interpolate(s); (ux, uz) = street_net.heading(ring_, s); nx, nz = -uz, ux
         if dist(p.x + nx, p.y + nz) < dist(p.x, p.y): nx, nz = -nx, -nz
-        h = street_net.AVENUE[1] - 0.35; gates.append([round(v, 3) for v in (p.x + nx * h, p.y + nz * h, math.atan2(-nx, -nz))])
+        h = street_net.AVENUE[1] - 0.35; gates.append([round(v, 3) for v in (*A(p.x + nx * h, p.y + nz * h), math.atan2(nx * sn - nz * cs, nx * cs + nz * sn))])
         q = k if uz > 0 else -k; w = street_net.AVENUE[0] - 0.15; P = lambda a, b: (p.x + ux * a * q + nx * b, 0.142, p.y + uz * a * q + nz * b); g.quad(P(0.75, -w), P(1.1, -w), P(1.1, w), P(0.75, w), rgb('#fffaf0'))
-    return up, {'gates': gates, 'from': round(min(a for a, b in where) - x, 2), 'to': round(max(b for a, b in where) - x, 2)}
+    town_mesh.v += turned(g.v); return turned(up), {'gates': gates, 'from': round(min(a for a, b in where) - x, 2), 'to': round(max(b for a, b in where) - x, 2)}
 
 def g_up(g): return g.outward(np.array([0, -1e6, 0]))
 
@@ -1471,6 +1478,7 @@ def build(city):
         v = np.fromfile(f, np.float32)[1:].reshape(-1, 3, 9)
         for t in v[(v[:, :, 1].max(1) > 0.045) & (v[:, :, 1].max(1) < 40) & (abs(v[:, :, 0]).max(1) < 250)]: ink.polygon([px(p[0], p[2]) for p in t], fill=255)
     if AGAIN: green.rectangle([0, 0, OUT, OUT], fill=255)
+    high = [[tuple(p) for p in t['rail']['tracks'][0]] for t in D['transit'] if t.get('rail')]      # a line that goes through the town on a viaduct (tools/web/js/viaduct.js): no house, no tree and no lane under it
     for f in [] if AGAIN else glob.glob(raw + 'static*.bin'):
         v = np.fromfile(f, np.float32)[1:].reshape(-1, 3, 9); what = np.ones(len(v), np.uint8); lo, hi = v[:, :, 1].min(1), v[:, :, 1].max(1); mid = v[:, :, :3].mean(1)
         if os.path.exists(f[:-4] + '.gone'): i = np.fromfile(f[:-4] + '.gone', np.int32); what[i] = 0; v[i] = v[i][:, :1]; v[i, :, 1] = -9; hi[i] = lo[i] = -9; mid[i] = 0      # made room for houses (tools/plots.py)
@@ -1519,6 +1527,7 @@ def build(city):
                 what[what == 2] = 0      # the country roads of the export go: the net below lays them anew from the gate on, and what was left of them lay in and over the new ones
                 if (abs(lo - 0.124) < 1e-3).sum() > 50: what[(lo > 0.06) & (hi > 0.118) & (hi < 0.142)] = 0      # their kerbs slope; not in the piece of land with the railway: its rails are as high
                 solid &= what == 1
+            if high: up = (hi > 0.3) & (near > -40) & (shapely.distance(shapely.multilinestrings([LineString(q) for q in high]), shapely.points(mid[:, 0], mid[:, 2])) < 4.4) & (hi > lo.min()) & (lo > -9); what[up] = 3; solid |= up      # the viaduct goes on out of town: 3 = build_models.gd does not cut it at the border
             what.tofile(f[:-4] + '.what')
         for t in v[solid]:
             if max(dist(p[0], p[2]) for p in t) > -60: ink.polygon([px(p[0], p[2]) for p in t], fill=255)
@@ -1634,8 +1643,7 @@ def build(city):
         roads.append(pts); last = [[p[:2] for p in o['pts']][::k] for o, k in ((next(o for o in D['traffic']['paths'] if o.get('b') == q['a'] and o.get('a') != q['b']), 1), (next(o for o in D['traffic']['paths'] if o.get('a') == q['a'] and o.get('b') != q['b']), -1))]; e = [((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2) for a_, b_ in zip(last[0][-3:], last[1][-3:])]; gates.append([p for p in e if 0.3 < math.dist(p, roads[-1][0]) < 1.4])
         if made:                                # straight on from the gate itself, or a piece is missing where two streets meet there
             n = town_json['nodes'][q['a']]; p = next(p for p in pts if math.dist(n, p) > 1.0); l = math.dist(n, p); gates[-1] = [(n[0] + (n[0] - p[0]) / l * 2.5, n[1] + (n[1] - p[1]) / l * 2.5), tuple(n)]; pts[:] = [q for q in pts if math.dist(n, q) > 0.3]
-    rail = [(t['x'], t['z']) for t in D['transit'] if t['kind'] == 'train' and not t.get('rail')]
-    high = [[tuple(p) for p in t['rail']['tracks'][0]] for t in D['transit'] if t.get('rail')]      # a line that goes through the town on a viaduct (tools/web/js/viaduct.js): no house, no tree and no lane under it
+    rail = [t for t in D['transit'] if t['kind'] == 'train' and not t.get('rail')]
     if wild: rail = []
     if wild:                                                        # the walled channel of the town, at the same level
         # water, gravel and boulders as in the middle of town, all the way up and down the valley
@@ -1694,8 +1702,8 @@ def build(city):
         if abs(x - (r['x'] + r['amp'] * math.sin((z + r['phase']) * r['freq']))) < 11 and dist(x, z) < 8:
             nx, nz = slope(x, z)
             for o in (-3.9, 3.9): P = lambda p, y, k: (p[0] + nx * (o + k), y, p[1] + nz * (o + k)); g.quad(P(a, 0, 0), P(b, 0, 0), P(b, 0.7, 0), P(a, 0.7, 0), rgb(S['kerb'])); g.quad(P(a, 0, .3), P(b, 0, .3), P(b, 0.7, .3), P(a, 0.7, .3), rgb(S['kerb'])); g.quad(P(a, .7, 0), P(b, .7, 0), P(b, .7, .3), P(a, .7, .3), rgb('#fff6e0'))
-    for x, z in rail:
-        line = [(x + i, z) for i in range(0, 200, 5)]; strip(line, -8, 8, 0.02, rgb('#b3a294'), 0.0); along(line, 13, keep)
+    for t in rail:
+        line = [away(t)(i) for i in range(0, 200, 5)]; strip(line, -8, 8, 0.02, rgb('#b3a294'), 0.0); along(line, 13, keep)
     for line in high: along(line, 5.2, keep); along(line, 4.2, laned)
     if wild:
         for pts in roads:
@@ -1717,7 +1725,7 @@ def build(city):
     lanes = [([bend(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n + 1)], w) for a, b, w in cuts for n in [max(8, round(math.dist(a, b) / 4))]]
     net = None
     if not wild:                                # all of them together, see tools/street_net.py
-        main_ = np.array([p for n, q in enumerate(roads) if n not in own.values() for p in q]); L = LineString(river); w_ = r['half']; tracks = [rect(x, z - 9, x + 200, z + 9) for x, z in rail] + [LineString(q).buffer(3) for q in high]
+        main_ = np.array([p for n, q in enumerate(roads) if n not in own.values() for p in q]); L = LineString(river); w_ = r['half']; tracks = [Polygon([away(t)(a, b) for a, b in ((0, -9), (200, -9), (200, 9), (0, 9))]) for t in rail] + [LineString(q).buffer(3) for q in high]
         net = street_net.Net(avenue, dist, SEEN - 4, laid)
         for pts in lines_: net.road(pts)
         for way, k, pts in streets:
@@ -1919,7 +1927,7 @@ def build(city):
             homes[name] = left
         lawns = infill(city, D, S, net, L, w_, [*tracks, *room], homes, home, dist, busy, trees); g.v += lawns.outward(np.array([0, -1e6, 0])).v
         for name, q in homes.items(): homes[name] = [v for i in range(0, len(q), 7) if peaks(q[i], q[i + 1]) < 0.4 * q[i + 5] for v in q[i:i + 7]]      # none that the mountain has swallowed
-        for x, z in rail: up, gate = level_crossing(g_ := Mesh(), avenue, x, z, dist); g.v += g_up(g_).v + up; rails = gate; barriers(raw)
+        for t in rail: up, gate = level_crossing(g_ := Mesh(), avenue, t, dist); g.v += g_up(g_).v + up; rails = gate; barriers(raw)
         for t in trees: t[:] = [v for i in range(0, len(t), 16) if not green_.contains(Point(t[i + 12], t[i + 14])) for v in t[i:i + 16]]
     for v in range(3): house(city, S, v, True).save(raw + f'around_house{v}.bin'); house(city, S, v, False).save(raw + f'around_far{v}.bin')
     D['around'] = {'roofs': S['roofs'] + S.get('near', []), 'houses': homes, **({'rails': rails} if net and rail else {})}

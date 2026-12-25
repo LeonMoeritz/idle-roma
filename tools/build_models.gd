@@ -240,7 +240,7 @@ func _model(from: String, to: String, cut := false) -> void:
 				var u := func(q: PackedFloat32Array) -> Vector3: return Vector3(q[0], q[1], q[2])
 				n = (u.call(tri[1]) - u.call(tri[0])).cross(u.call(tri[2]) - u.call(tri[0])).normalized()
 			var parts := [tri]
-			if cut: parts = _cut(tri)
+			if cut and what[t] != 3: parts = _cut(tri)      # 3: a viaduct runs on over the border
 			if cut and what[t] == 2: parts = _pave(parts)
 			elif cut and band > 40 and maxf(tri[0][1], maxf(tri[1][1], tri[2][1])) < 0.02 and absf(tri[0][3] - paved.r) + absf(tri[0][4] - paved.g) + absf(tri[0][5] - paved.b) < 0.08: parts = _mown(parts)
 			for part in parts:
