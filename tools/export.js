@@ -226,7 +226,9 @@ async function exportCity(to) {
   for (const t of turns) all[id.get(t)].clash = turns.filter((u) => u !== t && u.node === t.node && u.from !== t.from && t.pts.some((p) => u.pts.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.75))).map((u) => id.get(u)); D.traffic = { paths: all, deg: Streets.deg, zebras: W.zebras.length, counts: CITY.traffic };
   /* ---- light of the lamps: the town, the cafes and one patch per attraction and look, as in night.js ---- */
   const { LS, w, d, x0, z0, blank, pour, halo, cut } = lampLight(P); D.lamps = { w, h: d, x0, z0, S: LS };
-  const port = new Kit(77); if (CITY.theme.harbour) CITY.theme.harbour(port); const town = [...W.glows.filter((q) => !W.parkGlows.includes(q)), ...port.glows, ...posts.map((p) => [p.q.x + p.n[0] * 3.6, 2.6, p.q.z + p.n[1] * 3.6, SERVICE_LOOK[p.id].glow, 1.15])], base = blank(); for (const q of town) pour(base, q[0], q[2], q[4], q[3]); await send(`tools/raw/${P}/lamps.f32`, base); D.halos = town.map(halo);
+  const port = new Kit(77); if (CITY.theme.harbour) CITY.theme.harbour(port); const town = [...W.glows.filter((q) => !W.parkGlows.includes(q)), ...port.glows, ...posts.map((p) => [p.q.x + p.n[0] * 3.6, 2.6, p.q.z + p.n[1] * 3.6, SERVICE_LOOK[p.id].glow, 1.15])], base = blank(); for (const q of town) pour(base, q[0], q[2], q[4], q[3]);
+  if (CITY.theme.roadGlow) { const [c, s, r] = CITY.theme.roadGlow; for (const e of [...Streets.edges, ...Streets.decks]) for (let i = 1; i < e.pts.length; i += 3) pour(base, e.pts[i][0], e.pts[i][1], s, c, r); }      // the streets for cars lie in golden light
+  await send(`tools/raw/${P}/lamps.f32`, base); D.halos = town.map(halo);
   const cafe = blank(); for (const q of W.cafeGlows) pour(cafe, q[0], q[2], q[4], q[3]); D.cafes = { patch: await cut(cafe, 'lamps_cafes'), halos: W.cafeGlows.map(halo) };
   if (W.parkGlows.length) { const park = blank(); for (const q of W.parkGlows) pour(park, q[0], q[2], q[4], q[3], q[5]); D.park = { patch: await cut(park, 'lamps_park'), halos: W.parkGlows.map(halo) }; }
   for (const l of LANDMARKS) for (let q = 1; q <= 5; q++) await lightSight(P, l, q, D.sites[l.id].stages[q]);

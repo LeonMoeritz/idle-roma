@@ -300,9 +300,10 @@ function walkBefore(k, z) {
 }
 /* A board that hangs across the lane on its arm, with writing on both sides; reach = how far it stands out */
 function laneBoard(k, x, y, z, reach, h, c, H) {
-  const a = z + 0.32, w = reach - 0.32, m = a + w / 2; k.box(x, y - h / 2 - 0.05, m, 0.12, h + 0.1, w + 0.08, HK.dark); for (const e of [-1, 1]) neon(k, x + e * 0.075, y, m, w, h, c, e * Math.PI / 2, 1.6);
+  const M = k.m.elements, at = (u) => [M[0] * x + M[8] * u + M[12], M[2] * x + M[10] * u + M[14]]; HK_HUNG.push([...at(z + 0.3), ...at(z + reach), y - h / 2, y + h / 2]); const a = z + 0.32, w = reach - 0.32, m = a + w / 2; k.box(x, y - h / 2 - 0.05, m, 0.12, h + 0.1, w + 0.08, HK.dark); for (const e of [-1, 1]) neon(k, x + e * 0.075, y, m, w, h, c, e * Math.PI / 2, 1.6);
   for (const u of [y + h / 2 + 0.1, y - h / 2 - 0.1]) k.box(x, u - 0.03, z + reach / 2, 0.06, 0.06, reach, HK.steelD); if (H > y + h / 2 + 0.7) k.beam([x, Math.min(H - 0.1, y + h / 2 + 1.2), z], [x, y + h / 2 + 0.1, z + reach * 0.85], 0.03, HK.steelD);
 }
+const HK_HUNG = [];      // where a board hangs, so that nothing else is hung through it
 const HK_BOARDS = ['#d8263a', '#1f8f5a', '#2f5fc0', '#ffb01f', '#ff2f8e', '#19b4d8', '#8a5bff', '#e8562a'];
 /* Boards in layers over the lane, as in Mong Kok. The two sides hang theirs at different heights, so they may reach past the middle and never meet;
    the tall narrow ones stay close to the wall, where the long ones of the other side do not come. */
@@ -343,6 +344,12 @@ function hkLane(k, e, o) {
   /* lanterns from wall to wall, where there is one on both sides */
   for (let d = 3; d < e.len - 3; d += 5.4) { const p = at(d), A = [1, -1].map((s) => [p[0] + p[2] * (e.foot + 0.05) * s, p[1] + p[3] * (e.foot + 0.05) * s]), W = [1, -1].map((s) => [p[0] + p[2] * (e.foot + 0.6) * s, p[1] + p[3] * (e.foot + 0.6) * s]); if (!W.every((q) => o.house(...q)) || cars(p[0], p[1]) < 5) continue;
     let q = null; const m = wide ? 8 : 6; for (let i = 0; i <= m; i++) { const t = i / m, v = [A[0][0] + (A[1][0] - A[0][0]) * t, 2.72 - 1.1 * t * (1 - t), A[0][1] + (A[1][1] - A[0][1]) * t]; if (q) k.beam(q, v, 0.02, '#3a3f48'); q = v; if (i && i < m) k.lit(-1.75, () => k.ball(v[0], v[1] - 0.13, v[2], i % 2 ? 0.14 : 0.075, i % 2 ? '#ff4a35' : '#ffe2a0', { detail: 0, sy: i % 2 ? 0.85 : 1 })); } }
+  /* big names on a truss from wall to wall: four plates, or one long board */
+  for (let d = 5 + r() * 4; !wide && d < e.len - 5; d += 0.6) { const p = at(d), W = [1, -1].map((s) => [p[0] + p[2] * (e.foot + 0.7) * s, p[1] + p[3] * (e.foot + 0.7) * s]), y = 4.15; if (!W.every((q) => o.house(...q)) || cars(p[0], p[1]) < 5.5 || other(p[0], p[1])) continue;
+    if (HK_HUNG.some((q) => { for (let t = 0; t <= 1; t += 0.25) { const x = q[0] + (q[2] - q[0]) * t - p[0], z = q[1] + (q[3] - q[1]) * t - p[1]; if (Math.abs(x * p[3] - z * p[2]) < 0.55 && Math.abs(x * p[2] + z * p[3]) < e.foot + 0.5 && q[5] > 3 && q[4] < 5) return true; } return false; })) continue;
+    k.at(p[0], 0, p[1], Math.atan2(-p[3], p[2]), () => { const l = e.foot * 2 + 0.1; for (const [u, v] of [[y, 0.16], [y + 0.36, 0.16], [y, -0.16], [y + 0.36, -0.16]]) k.box(0, u, v, l, 0.05, 0.05, HK.steelD); const m = 6; for (let i = 0; i < m; i++) for (const v of [0.16, -0.16]) k.beam([-l / 2 + i * l / m, y + (i % 2 ? 0.38 : 0.02), v], [-l / 2 + (i + 1) * l / m, y + (i % 2 ? 0.02 : 0.38), v], 0.035, HK.steelD);
+      const c = HK_BOARDS[Math.floor(r() * 8)], four = r() < 0.5, w = l - 1; for (let i = 0; i < (four ? 4 : 1); i++) { const n = four ? 4 : 1, u = w / n, x = -w / 2 + (i + 0.5) * u, a = u - (four ? 0.12 : 0); k.box(x, y - 0.98, 0, a, 0.92, 0.12, four ? '#17348a' : '#2a1512'); for (const s of [1, -1]) neon(k, x, y - 0.52, s * 0.08, a - 0.08, 0.84, four ? '#4f7dff' : c, s > 0 ? 0 : Math.PI, 1.7); } });
+    k.mark(p[0], y - 0.5, p[1], '#ffb060', 0.9); HK_HUNG.push([W[0][0], W[0][1], W[1][0], W[1][1], y - 1, y + 0.4]); d += 7 + r() * 5; }
   /* posts across both ends, where the street for cars begins, and the blue round sign with it */
   for (const end of [0, 1]) for (let d = 0; d < 9; d += 0.2) { const p = at(end ? e.len - d : d); if (cars(p[0], p[1]) < 3.75) continue; if (d < 0.5) break; const m = Math.floor((e.foot - 0.5) / 1.25); for (let i = -m; i <= m; i++) { const x = p[0] + p[2] * i * 1.25, z = p[1] + p[3] * i * 1.25; if (o.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < 0.9) || !onLand(x, z, 0.8)) continue; k.cyl(x, 0.08, z, 0.07, 0.09, 0.72, 7, HK.steelD); k.cyl(x, 0.62, z, 0.078, 0.078, 0.09, 7, '#f4c430'); }
     const x = p[0] + p[2] * (e.foot - 0.35), z = p[1] + p[3] * (e.foot - 0.35); if (!o.house(x, z)) { k.cyl(x, 0.08, z, 0.045, 0.045, 2.3, 6, HK.steel); const u = at(end ? e.len : 0), ry = Math.atan2(u[0] - p[0], u[1] - p[1]); k.at(x, 2.2, z, ry, () => { k.box(0, -0.26, 0.05, 0.52, 0.52, 0.05, '#2f6fc0'); k.box(0, -0.12, 0.08, 0.13, 0.12, 0.01, '#ffffff'); k.box(0, -0.18, 0.08, 0.2, 0.05, 0.01, '#ffffff'); }); } break; }
@@ -355,6 +362,20 @@ function hkCarRack(k, r) {
   for (const x of [-3.75, -0.9, 0.9, 3.75]) for (const z of [-2.9, 2.9]) k.box(x, 0.12, z, 0.24, F * h, 0.24, '#8b93a2'); k.box(3, 0, -2.4, 1.6, F * h + 1.9, 1.3, '#dfe4e9'); tube(k, 2.18, 0.4, -1.72, 0.07, F * h + 1.2, 0.07, '#19e3ff'); k.box(3, F * h + 0.55, -1.7, 1.3, 1.3, 0.08, '#2f6fc0'); k.lit(-1.5, () => { k.box(2.8, F * h + 0.75, -1.65, 0.16, 0.9, 0.02, '#ffffff'); k.box(3.05, F * h + 1.51, -1.65, 0.4, 0.14, 0.02, '#ffffff'); k.box(3.05, F * h + 1.13, -1.65, 0.4, 0.14, 0.02, '#ffffff'); k.box(3.24, F * h + 1.2, -1.65, 0.14, 0.4, 0.02, '#ffffff'); }); for (let f = 0; f < F; f++) k.mark(0, f * h + 1.2, 2.6, '#cfe6ff', 0.6);
 }
 /* What fills the open ground, see places.js: tea stalls, night markets, tai chi, containers turned into bars, small gardens */
+/* one dolphin of polished steel in the middle of its leap: it comes out of the water behind and bends over it */
+function hkDolphin(k, S) {
+  const N = 9, T = 6, Q = (t) => { const a = -0.45 + t * 2.75; return [-Math.cos(a) * 1.5, 0.15 + Math.sin(a) * 1.5, a]; }, rad = (t) => 0.44 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.05 + 0.9 * t)), 0.75) * (t < 0.62 ? 0.42 + 0.94 * t : 1), at = (i, j) => { const t = i / N, [z, y, a] = Q(t), r = rad(t), f = j / T * Math.PI * 2, n = Math.cos(f) * r; return [Math.sin(f) * r * 0.86 * S, (y + Math.sin(a) * n) * S, (z - Math.cos(a) * n) * S]; };
+  const face = (A, B, C, m, c) => { const u = B.map((v, i) => v - A[i]), w = C.map((v, i) => v - A[i]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], o = n[0] * (A[0] - m[0]) + n[1] * (A[1] - m[1]) + n[2] * (A[2] - m[2]); k.raw(o > 0 ? [...A, ...B, ...C] : [...A, ...C, ...B], c); };
+  for (let i = 0; i < N; i++) { const [z, y] = Q((i + 0.5) / N), m = [0, y * S, z * S]; for (let j = 0; j < T; j++) { const c = ['#eef4fa', '#c3d2e0', '#8fa6bc', '#6f88a2', '#8fa6bc', '#c3d2e0'][j], A = at(i, j), B = at(i + 1, j), C = at(i + 1, j + 1), D = at(i, j + 1); face(A, B, C, m, c); face(A, C, D, m, shadeHex(c, 1.05)); } }
+  const fin = (A, B, C, c) => { k.raw([...A, ...B, ...C], c); const e = 0.03 * S; k.raw([A[0] + e, A[1], A[2], C[0] + e, C[1], C[2], B[0] + e, B[1], B[2]], c); }, P = (t, up, x = 0) => { const [z, y, a] = Q(t); return [x * S, (y + Math.sin(a) * up) * S, (z - Math.cos(a) * up) * S]; };
+  fin(P(0.42, 0.34), P(0.66, 0.38), P(0.4, 0.86), '#a9bccf'); for (const e of [-1, 1]) fin(P(0.7, -0.12, e * 0.34), P(0.82, -0.1, e * 0.28), P(0.58, -0.4, e * 0.95), '#a9bccf'); { const [z, y, a] = Q(1); k.beam([0, y * S, z * S], [0, (y - 0.3 * Math.cos(a - 1.7)) * S, (z + 0.26) * S], 0.13 * S, '#d5e0ea'); }
+}
+/* The dolphins over their mirror of water, benches and palms around it */
+function hkDolphins(k) {
+  k.box(0, 0.02, 0, 8, 0.1, 7.5, '#b9bec6'); k.box(0, 0.12, 0, 6.4, 0.3, 5.6, '#dfe3e8'); k.box(0, 0.42, 0, 6, 0.05, 5.2, '#2f7f9c'); k.lit(0.06, () => { for (const [x, z, w, d, c] of [[-1.5, 0.9, 2.6, 3, '#4fa9c4'], [1.4, -1.1, 2.9, 2.6, '#6cc3d8'], [1.7, 1.5, 2.2, 1.6, '#3f97b4'], [-1.7, -1.6, 2, 1.5, '#8ad6e4']]) k.box(x, 0.47, z, w, 0.04, d, c); }); for (const e of [-1, 1]) { k.box(e * 3.1, 0.42, 0, 0.2, 0.16, 5.6, '#eef1f4'); k.box(0, 0.42, e * 2.7, 6, 0.16, 0.2, '#eef1f4'); }
+  k.at(0.1, 0.42, -0.2, 0.5, () => hkDolphin(k, 1.35)); k.at(-1.75, 0.42, 0.5, 0.25, () => hkDolphin(k, 0.72)); k.at(1.7, 0.42, 0.9, 0.85, () => hkDolphin(k, 0.82)); for (const [x, z] of [[0.6, -1.6], [-2.1, -0.4], [1.1, 0.2]]) k.wave(0.012, () => k.ball(x, 0.46, z, 0.34, '#eaf8fc', { detail: 0, sy: 0.35 }));
+  SHINE(k, 1, () => { for (const [x, z] of [[-2.6, 2.2], [2.6, 2.2], [2.6, -2.2], [-2.6, -2.2]]) k.box(x, 0.47, z, 0.3, 0.12, 0.3, '#7fe9ff'); }); for (const e of [-1, 1]) k.bench(e * 3.6, 1.2, -e * Math.PI / 2, 0.12); k.palm(-3.55, -2.9, 0.75, 0.12); k.palm(3.55, -2.9, 0.68, 0.12); k.mark(0, 1.4, 2.2, '#7fe9ff', 1.3); k.mark(-2, 0.9, -1.5, '#c18bff', 0.9);
+}
 const HK_SPOTS = [
   { n: 60, w: 6.4, d: 6.4, gap: 7.4, tries: 30000, tall: true, make: (k, r) => hkEstate(k, r) },
   { n: 170, w: 3.5, d: 3.5, gap: 4.1, tries: 60000, tall: true, make: (k, r) => hkPencil(k, r) },
@@ -410,7 +431,7 @@ const HK_SPOTS = [
   SPOT.tree(20, 9, '#8d929c', (k, r) => { const q = r(); q < 0.4 ? bauhinia(k, 0, 0, 0.85, 0.3) : q < 0.75 ? k.palm(0, 0, 0.8, 0.3) : k.bamboo(0, 0, 0.75, 0.3); }, ['#e884c0', '#ffffff', '#ffb01f']),
   SPOT.bed(10, 12, '#8d929c', ['#e884c0', '#ffffff', '#ff7a4a'], (k, r) => { k.bench(0, 0, 0, 0.05); planter(k, 0, -0.6, 2.4, 0.5, 0.05); })
 ];
-const HK_BLOCKS = { dense: true, lane: hkLane, squares: 2, first: [[6, 7.8, 6.2, 30, hkCarRack, (x, z) => x < -64 || x > 76 || Math.abs(z) > 56]],
+const HK_BLOCKS = { dense: true, lane: hkLane, squares: 2, first: [[6, 7.8, 6.2, 30, hkCarRack, (x, z) => x < -64 || x > 76 || Math.abs(z) > 56], [1, 8, 7.5, 6, (k) => hkDolphins(k), (x, z) => Math.abs(z) < 57 && x < 78 && x > -66 && !Streets.walks.some((e) => e.foot < 4 && e.pts.some((p) => Math.hypot(p[0] - x, p[1] - z) < e.foot + 3.9))]],
   eaves: 0.12, walls: HK.wall, base: ['#8b93a2'], roofs: [['#8f949c', '#7f8690']], shutters: ['#4a5a6a'], cloth: ['#d8322a', '#2f6fc0'], mansard: true, floors: [3, 4, 4], flat: 0, court: '#a4a8b0', build: (...a) => inRow(hkHouse)(...a),
   towers: Object.entries(TOWERS).map(([id, T]) => [T.w, T.d, T.at, (k, x, z) => T.build(k, Math.min(T.h, hkClear(x, z, T.h, Math.max(T.w, T.d) / 2))), (x, z) => hkClear(x, z, T.h, Math.max(T.w, T.d) / 2) / T.h, id]),
   square: (k, n) => {      /* a square with a glass canopy, screens and steps to sit on */
@@ -445,7 +466,7 @@ const HK_THEME = {
   carPark: HK_CAR_PARK, blocks: HK_BLOCKS,
   metro: { way: ['qw', 'cw', 'tn', 'jordan', 'yau', 'nr', 'temple', 'hung', 'cc', 'qc'], stops: [{ at: ['qw', 'cw'], name: 'Central' }, { at: ['tn', 'jordan'], name: 'Jordan' }, { at: ['nr', 'temple'], t: 0.95, name: 'Hung Hom' }, { at: ['cc', 'qc'], name: 'Wan Chai' }] }, deck: { tar: '#6f737c', side: '#b4b9c1' },
   alley(k) { k.cyl(0, 0.05, 0, 0.08, 0.14, 1.6, 6, '#6d5647'); k.wave(0.03, () => { k.ball(0, 2.2, 0, 0.95, '#5fae55', { sy: 0.85 }); k.ball(0.5, 2, 0.25, 0.55, '#e884c0', { detail: 0 }); k.ball(-0.4, 2.65, -0.15, 0.55, '#79c25f', { detail: 0 }); k.ball(-0.45, 1.95, 0.35, 0.42, '#d85fa8', { detail: 0 }); }); },
-  calm: { trim: '#c6cad1', square: '#a0a4ac' }, spots: HK_SPOTS, water: ['#2a7f9c', '#3593ac', '#48a8bd', '#9fdcea', '#e6f8fc'],
+  roadGlow: ['#ffa42a', 1.05, 5.4], calm: { trim: '#c6cad1', square: '#a0a4ac' }, spots: HK_SPOTS, water: ['#2a7f9c', '#3593ac', '#48a8bd', '#9fdcea', '#e6f8fc'],
   grass: '#7dbb58', blobs: ['#8fca66', '#6cab4c'], pave: '#a9adb5', stones: ['#c3c7ce', '#969aa3', '#b4b8bf'], walk: '#b9bdc4', slabs: ['#a7abb3', '#d2d5da'], kerb: '#8d929b', tar: '#74777f', setts: ['#6f727c', '#878a94'], bank: '#8f959f', wall: '#a9afb9', flowers: ['#e884c0', '#ffb01f', '#ffffff', '#ff5f6a'],
   floors: (R, town) => R() < (town ? 0.6 : 0.3) ? 4 : 3, houseMax: 110,
   house: (...a) => hkHouse(...a),
