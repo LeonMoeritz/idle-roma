@@ -211,6 +211,7 @@ func _make_top() -> void:
 	w.gems = UiKit.label("", 20, Color.WHITE, UiKit.HEAD)
 	var cog := UiKit.icon("gear", 30)
 	cog.modulate = Color(1.35, 1.35, 1.35)
+	w.cog = cog
 	var gear := _part(cog, 42, "settings")
 	w.split = _stripe(Vector2(1, 22))   # between the gems and the city, on one line only
 	w.sun = UiKit.icon("sun", 24)
@@ -228,8 +229,9 @@ func _make_top() -> void:
 	w.season = UiKit.panel(Color("#4a86c5"), 11, 8, 2, [UiKit.column(1, [both, line])])
 	w.season.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	w.season.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	w.facts = UiKit.row(5, [_fact("time", w.sun, "climate", w.season), _fact("tourists_l", UiKit.icon("person", 21), "stats")])
-	if Hotel.exists(): w.facts.add_child(_fact("beds_l", UiKit.icon("bed", 24), "hotel"))
+	w.fact_i = [w.sun, UiKit.icon("person", 21), UiKit.icon("bed", 24)]
+	w.facts = UiKit.row(5, [_fact("time", w.sun, "climate", w.season), _fact("tourists_l", w.fact_i[1], "stats")])
+	if Hotel.exists(): w.facts.add_child(_fact("beds_l", w.fact_i[2], "hotel"))
 	w.first = UiKit.row(5, [UiKit.wide(_purse(money, "money")), _purse(UiKit.row(5, [w.purse_i[1], w.hearts]), "interest"),
 		_purse(UiKit.row(5, [w.purse_i[2], w.gems]), "gems"), w.split, gear])
 	w.lines = UiKit.column(3, [w.first, w.facts])
@@ -264,6 +266,7 @@ func _apply_lang() -> void:
 		if dock.has(q[0]): dock[q[0]].label.text = _dock_text(q[0], q[2])
 	if sheet: render()
 	if main.globe.on: world.refresh()
+	layout.call_deferred()      # the words of the top bar are of another length now
 
 func _make_dock() -> void:
 	var bar := BoxContainer.new()   # a row on a phone, a column on a computer, see layout()
@@ -391,18 +394,53 @@ func safe_area() -> Rect2:   # what the notch and the home bar leave free
 	var k := get_window().content_scale_factor
 	return Rect2(r.position / k, r.size / k)
 
-## Long numbers on a narrow phone: smaller letters, then the season without its name, at last smaller icons, until the top bar fits.
+## A narrow phone: smaller letters, the season without its name, at last smaller icons, until the top bar fits. On two lines each
+## line on its own: what the player can spend, and the facts about the city.
 func _fit(room: float) -> void:
 	w.top.custom_minimum_size.x = 0
-	for step in 5:
-		for n in ["time", "tourists_l", "beds_l"]: if w.has(n): w[n].add_theme_font_size_override("font_size", [17, 15, 16, 14, 12][step])
-		w.season_l.visible = step < 2
-		for n in ["hearts", "gems"]: w[n].add_theme_font_size_override("font_size", [20, 20, 19, 17, 15][step])
-		w.coins.add_theme_font_size_override("font_size", [22, 22, 21, 19, 17][step])
-		w.rate.add_theme_font_size_override("font_size", [12, 12, 12, 12, 11][step])
-		for i in 3: w.purse_i[i].custom_minimum_size.x = [32, 25, 26][i] if step < 4 else [22, 18, 18][i]
-		w.first.add_theme_constant_override("separation", 5 if step < 4 else 3)
+	var one: bool = w.facts.get_parent() == w.first
+	for step in 7:
+		_fit_facts(step)
+		if one: _fit_purse(step)
+		if (w.top if one else w.facts).get_combined_minimum_size().x <= room - (0.0 if one else 12.0): break
+	if one: return
+	for step in 7:
+		_fit_purse(step)
 		if w.top.get_combined_minimum_size().x <= room: return
+
+func _fit_facts(step: int) -> void:
+	for n in ["time", "tourists_l", "beds_l"]: if w.has(n): w[n].add_theme_font_size_override("font_size", [17, 15, 16, 14, 12, 12, 11][step])
+	w.season_l.visible = step < 2
+	for i in w.fact_i.size(): w.fact_i[i].custom_minimum_size.x = [24, 21, 24][i] if step < 5 else [18, 15, 18][i]
+	for r: Container in [w.facts, w.sun.get_parent()]: r.add_theme_constant_override("separation", (5 if r == w.facts else 6) if step < 6 else 3)
+	_reserve()
+
+func _fit_purse(step: int) -> void:
+	for n in ["hearts", "gems"]: w[n].add_theme_font_size_override("font_size", [20, 20, 19, 17, 17, 15, 13][step])
+	w.coins.add_theme_font_size_override("font_size", [22, 22, 21, 19, 19, 17, 16][step])
+	w.rate.add_theme_font_size_override("font_size", [12, 12, 12, 12, 12, 11, 10][step])
+	for i in 3: w.purse_i[i].custom_minimum_size.x = [32, 25, 26][i] if step < 4 else [22, 18, 18][i]
+	w.cog.custom_minimum_size.x = 30 if step < 6 else 20
+	w.first.add_theme_constant_override("separation", 5 if step < 4 else 3)
+	_reserve()
+
+## The longest that usually stands in each field of the top bar, 0 for any digit. Every number has that much room from the
+## start, so nothing on the bar moves when the numbers change.
+const LONGEST := {"coins": ["0.00M", "00.0M", "000M"], "rate": ["+0.00M", "+00.0M", "+000M"], "hearts": ["0.00K", "00.0K", "000K"], "gems": ["0000"],
+	"time": ["00:00"], "tourists_l": ["000/000"], "beds_l": ["00/00"]}
+func _reserve() -> void:
+	for n: String in LONGEST:
+		if w.has(n): w[n].custom_minimum_size.x = _widest(w[n], LONGEST[n].map(func(t): return t + (Game.t("/day") if n == "rate" else "")))
+	w.season_l.custom_minimum_size.x = _widest(w.season_l, Game.SEASONS.map(func(q): return Game.t(q)))
+
+func _widest(l: Label, texts: Array) -> float:
+	var font := l.get_theme_font("font")
+	var size := l.get_theme_font_size("font_size")
+	var most := 0.0
+	for t: String in texts:
+		for digit in ("0123456789" if "0" in t else "0"):      # they are not all of the same width
+			most = maxf(most, font.get_string_size(t.replace("0", digit), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+	return ceilf(most)
 
 func layout() -> void:
 	var a := safe_area()
@@ -414,16 +452,17 @@ func layout() -> void:
 	var side_w := clampf(s.x * 0.3, 400, 480)
 	var side := side_w + 24 if desk and sheet and not alone else 0.0
 	var bar_w := minf(a.size.x - 16, 480)
-	var one := a.size.x >= 700   # everything fits on one line
+	var one := a.size.x >= 800   # everything fits on one line
 	if one != (w.facts.get_parent() == w.first):
 		w.facts.reparent(w.first if one else w.lines)
 		if one: w.first.move_child(w.facts, w.split.get_index() + 1)
 		w.facts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		w.facts.size_flags_stretch_ratio = 1.5
-	if one: bar_w = 440.0 if main.globe.on else minf(a.size.x - 16, 720)
+	if one: bar_w = 440.0 if main.globe.on else a.size.x - 16
 	w.facts.visible = not main.globe.on
 	w.split.visible = one and not main.globe.on
 	_fit(bar_w)
+	if one and not main.globe.on: bar_w = minf(bar_w, maxf(w.top.get_combined_minimum_size().x, 720))      # no wider than it has to be
 	w.top.custom_minimum_size.x = bar_w
 	w.top.reset_size()
 	w.top.position = Vector2(a.position.x + (a.size.x - bar_w) / 2, top)
