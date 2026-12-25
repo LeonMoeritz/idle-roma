@@ -20,7 +20,7 @@ func _level() -> Control:
 	var full := l >= TownHall.MAX
 	var body := column(4, [stars_row(l, TownHall.MAX), facts([
 		fact("gem", "Places for items", str(TownHall.ITEMS[l - 1]), "" if full else str(TownHall.ITEMS[l])),
-		fact("heart", "Places for policies", str(TownHall.POLICIES[l - 1]), "" if full else str(TownHall.POLICIES[l]))])])
+		fact("heart", "Places for policies", str(TownHall.POLICIES[l - 1]), "" if full or TownHall.POLICIES[l] == TownHall.POLICIES[l - 1] else str(TownHall.POLICIES[l]))])])
 	return item("townhall", Game.t("Town hall of %s") % Texts.city_name(), body, label(Game.t("Max"), 16, GREEN, HEAD) if full else price_button("hall_c", TownHall.cost(), TownHall.improve))
 
 # ---- somebody special at the door ----

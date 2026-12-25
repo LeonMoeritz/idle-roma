@@ -23,7 +23,7 @@ check() {   # name, then the arguments for the game
 	echo "ok      $name: $(grep "^traffic" "$log") $(grep "^lights" "$log")"
 }
 
-python3 tools/check_textures.py && python3 tools/check_data.py || exit 1
+python3 tools/check_textures.py && python3 tools/check_data.py && timeout 120 "$godot" --headless --path . res://tools/check_items.tscn 2>&1 | grep -E "^(ok|WRONG|FAILED)|SCRIPT ERROR|  at:" | tee "$logs/items" && ! grep -qE "WRONG|FAILED|ERROR" "$logs/items" || exit 1
 
 jobs=()
 for city in rome paris cairo kyoto gastein berlin shanghai; do
