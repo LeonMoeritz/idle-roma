@@ -54,7 +54,8 @@ var fps_n := 0
 var fps_t := 0.0
 var title: Title          # the title screen, while it is up
 var tutor: Tutorial       # the tutorial, while it runs
-var front := CanvasLayer.new()   # for both of them: over all panels
+var tips := Tips.new()    # and what explains the rest of the game later on
+var front := CanvasLayer.new()   # for all of them: over all panels
 var seen := 1.0           # how solid the labels over the city are; none on the title screen
 
 ## Text and buttons as large as the screen of the device needs them.
@@ -124,6 +125,9 @@ func _ready() -> void:
 	show_fps = Game.w.get("fps", true)
 	world.ui = self
 	world.main = main
+	tips.ui = self
+	tips.main = main
+	front.add_child(tips)
 	Game.lang_changed.connect(_apply_lang)
 	get_window().size_changed.connect(func(): fit(get_window()); layout())   # browser zoom, or the window moved to another screen
 	layout()
@@ -161,6 +165,7 @@ func _teach(dt: float) -> void:
 		tutor.ui = self
 		tutor.main = main
 		front.add_child(tutor)
+	tips.update(dt)
 
 # ---- top of the screen ----
 ## One bar: what the player can spend (money, hearts, gems) and the settings, and below them the state of the city: weather and season,
