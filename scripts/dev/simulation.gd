@@ -161,6 +161,7 @@ func run(steps: int, until := Callable()) -> void:
 	print("people inside each other: %.2f pairs at a time where both stand, %.2f where one walks, %.2f of them at bus stops" % [touch[0] / float(jam.n), touch[1] / float(jam.n), touch[2] / float(jam.n)])
 	if Lifts.all: print("lifts: %d guests went up, %d came down again, the longest took %.0f s" % Lifts.took)
 	if main.people.life: print("breaks: %d at a cafe, %d on a bench, %d photos, %d ice creams, %d listened to music, %d at the market, %d out of the rain" % [main.people.life.took[0], main.people.life.took[1], main.people.life.took[2], main.people.life.took[3], main.people.life.took[5], main.people.life.took[6], main.people.life.took[7]], "; %d dogs, pigeons flew %d times; now " % [main.people.scenes.dogs.size(), main.people.scenes.flights], main.people.list.filter(func(q): return q.rest != null).size())
+	if RooftopBar.on(): print("rooftop bar: %d guests have paid, %.0f earned, %d there or on the way" % [Game.tourism.bar.took, Game.tourism.bar.earned, Game.tourism.bar.guests.size()])
 	if main.people.crowd: print("crowds: ", main.people.crowd.rounds, " went round one, ", main.people.crowd.no_way, " times there was no room; ", r.held_up, " looks at somebody held up in the street")
 	print("simulated ", roundi(steps * step), " s: ", r, " script per frame ", busy / maxi(1, steps), " us (people, traffic, rest: ", part.map(func(v): return v / maxi(1, steps)), "), total ", (Time.get_ticks_usec() - start) / 1000, " ms")
 	for kind in ["train hits", "through a line", "in the air"]:

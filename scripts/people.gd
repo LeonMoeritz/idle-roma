@@ -37,7 +37,7 @@ class Person:
 	var porch := 0           # so many points at the start of the way lead out of a building or a bus
 	var from := Vector3.INF
 	var skip := 0.0
-	var state := ""          # walk, queue, enter, look, out, leave, go_home, to_stop, wait, board, ride, guide, errand, to_break, break, gone
+	var state := ""          # to_bar, bar, off_bar, walk, queue, enter, look, out, leave, go_home, to_stop, wait, board, ride, guide, errand, to_break, break, gone
 	var t := 0.0
 	var trip                 # the Tourism.Tourist this person is, or null
 	var place: Place
@@ -193,6 +193,7 @@ func setup() -> void:
 		rounds.append(h)
 	_setup_tickets()
 	_setup_hearts()
+	_setup_notes()
 	for q: Array in Game.data.get("folk", []): all_folk.append(Folk.new(q))
 
 func _mark(runs: Array, kind: int, crossing: int) -> void:
@@ -569,6 +570,42 @@ func to_bed(t: Tourism.Tourist) -> void:
 	pts.append_array(points3(Game.data.hotel.way))
 	go(p, pts)
 
+## Up to the rooftop bar: in through the door of the house, out of the little stair house on its roof and to their place.
+func _up_there(n: int) -> Array[Vector4]:
+	var q: Array = RooftopBar.SPOTS[n]
+	var out: Array[Vector4] = []
+	for a: Array in [DecorRome.STAIRS, [DecorRome.STAIRS[0] - 0.9, DecorRome.STAIRS[1]]] + q[3] + [[q[0], q[1]]]:
+		var v := DecorRome.on_roof(a[0], a[1])
+		out.append(Vector4(v.x, v.y, v.z, 0))
+	return out
+
+func _bar_door(inside: float) -> Vector4:
+	var at_: Array = Game.data.bar.at
+	var door: Array = Game.data.bar.door
+	return Vector4(lerpf(at_[0], door[0], inside), 0.15, lerpf(at_[1], door[1], inside), 1.0 if inside else 0.0)
+
+func to_bar(t: Tourism.Tourist) -> void:
+	var p: Person = t.body
+	if not p: return
+	p.state = "to_bar"
+	go(p, PackedVector4Array([_bar_door(0), _bar_door(1)] + _up_there(Game.tourism.bar.spot(t))))
+
+func out_of_bar(t: Tourism.Tourist) -> void:
+	var p: Person = t.body
+	p.state = "off_bar"
+	var pts := _up_there(Game.tourism.bar.spot(t))
+	pts.reverse()
+	pts[-1].w = 1
+	var door := _bar_door(1)
+	door.w = 0
+	go(p, PackedVector4Array(pts + [door, _bar_door(0)]))
+
+## The bar is gone from under their feet.
+func off_roof(t: Tourism.Tourist) -> void:
+	t.body.state = "off_bar"
+	go(t.body, PackedVector4Array())
+	put_at(t.body, xyz(_bar_door(0)))
+
 func home(t: Tourism.Tourist) -> void:
 	if t.body: t.body.state = "gone"
 	t.body = null
@@ -582,6 +619,13 @@ func _embody(t: Tourism.Tourist) -> void:
 	_join(p, t)
 	if t.state == "out": t.state = "visit"
 	match t.state:
+		"bar":
+			var n: int = Game.tourism.bar.spot(t)
+			put_at(p, xyz(_up_there(n)[-1]))
+			p.want = RooftopBar.SPOTS[n][2] + DecorRome.BAR_TURN
+			p.ry = p.want
+			p.state = "bar"
+			t.ready = true
 		"visit":
 			_seat(p, places[t.goal])
 			t.ready = true
@@ -950,6 +994,7 @@ func update(t: float, dt: float) -> void:
 	for p in dressed: if is_instance_valid(p.robe): p.robe.transform = Relief.lift(pose(p, t))
 	_draw_tickets(t)
 	_draw_hearts(t)
+	_draw_notes(t)
 
 var at := 0
 var views := 0                    # which view it was last time, see Glide.look
@@ -1065,6 +1110,53 @@ func _draw_hearts(t: float) -> void:
 		n += 1
 	love.visible_instance_count = n
 
+## Bank notes over whoever pays at the rooftop bar: they pop up, flutter down on them and are gone.
+const NOTES := 36
+const NOTE_TIME := 1.9       # seconds
+const NOTE_NEXT := 0.28      # until the next one
+const NOTE_EACH := 3
+var cash := MultiMesh.new()
+var notes: Array = []        # [person, when it began, a number of its own]
+func _setup_notes() -> void:
+	cash.transform_format = MultiMesh.TRANSFORM_3D
+	cash.use_custom_data = true
+	cash.use_colors = true
+	var q := QuadMesh.new()
+	q.size = Vector2(1.0, 0.56)
+	cash.mesh = q
+	cash.instance_count = NOTES
+	for i in NOTES: cash.set_instance_color(i, Color.WHITE)
+	cash.visible_instance_count = 0
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = cash
+	node.custom_aabb = AABB(Vector3(-200, -10, -200), Vector3(400, 60, 400))
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/banknote.gdshader")
+	m.render_priority = 6
+	node.material_override = m
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	Game.tipped.connect(func(t: Tourism.Tourist, _c): if t.body: for i in NOTE_EACH: notes.append([t.body, clock + i * NOTE_NEXT, i]))
+
+func _draw_notes(t: float) -> void:
+	var n := 0
+	for i in range(notes.size() - 1, -1, -1):
+		var p: Person = notes[i][0]
+		var u: float = (t - notes[i][1]) / NOTE_TIME
+		if u >= 1 or p.state == "gone":
+			notes.remove_at(i)
+			continue
+		if u < 0 or n >= NOTES or solid <= 0.01 or p.hidden or not shapes.place.has(p): continue
+		var side: float = notes[i][2] - 1.0
+		var swing := u * TAU * 1.5 + side * 2.0
+		var size := minf(1.0, u * 6)
+		var over := (2.15 * p.size + 0.3 + 1.7 * (1 - u * u * 0.5 - u * 0.5)) * Glide.SCALE
+		var turned := facing * Basis(Vector3.BACK, 0.45 * cos(swing)) * Basis(Vector3.RIGHT, 0.7 * sin(swing * 1.3)) * size
+		cash.set_instance_transform(n, Transform3D(turned, Ground.on(Glide.pose(p.msg, t).origin) + Vector3(0, over, 0) + facing.x * (side * 0.5 + 0.22 * sin(swing))))
+		cash.set_instance_custom_data(n, Color(solid * (1 - smoothstep(0.75, 1.0, u)), 0, 0, 0))
+		n += 1
+	cash.visible_instance_count = n
+
 func _run_place(h: Place, dt: float) -> void:
 	var open := Game.is_open(h.id)
 	h.open = open
@@ -1157,7 +1249,7 @@ func _think(p: Person, t: float, dt: float) -> void:
 			p.moving = false
 			p.cheer -= dt
 			p.hop = maxf(0, sin(t * 7 + p.i) * (0.22 if p.cheer > 0 else 0.0))
-		"guide", "gone", "plays", "sells": pass
+		"guide", "gone", "plays", "sells", "bar": pass
 		"wait":
 			p.moving = false
 			p.t -= dt
@@ -1196,6 +1288,12 @@ func _there(p: Person) -> void:
 			p.show = 0                        # indoors: nothing is left to fade away
 			p.hidden = true
 			Game.tourism.arrived(p.trip)
+		"to_bar":
+			p.state = "bar"
+			p.moving = false
+			p.want = RooftopBar.SPOTS[Game.tourism.bar.spot(p.trip)][2] + DecorRome.BAR_TURN
+			p.trip.ready = true
+		"off_bar": p.trip.ready = true
 		"queue":
 			if p.slot >= 0 and not p.trip.ready:
 				_turn_in_line(p)
@@ -1226,7 +1324,7 @@ func _there(p: Person) -> void:
 func _show(p: Person, t: float, dt: float) -> void:
 	var looks_new := false
 	if crowd:        # those who wait look around, shift their weight, check the time ... (PERSON in lowpoly.gdshaderinc)
-		var idle_ := 1.0 if not p.moving and (p.end or p.asks or p.state == "wait" or p.state == "queue" or p.state == "meet" or p.hold or p.ride) else 0.0
+		var idle_ := 1.0 if not p.moving and (p.end or p.asks or p.state == "wait" or p.state == "queue" or p.state == "meet" or p.state == "bar" or p.hold or p.ride) else 0.0
 		if p.ride and p.ride.seat >= 0: idle_ = 14.0       # they stand, however fast the cabin goes
 		if p.rest and p.rest.stage == 1 or p.state == "plays" or p.state == "sells": idle_ = p.looks.r
 		elif p.rest and p.rest.cart and p.state == "break" and not p.moving: idle_ = Life.REACH_OUT if p.rest.cart.sold >= Life.SELL and p.rest.cart.who[0] == p else 1.0

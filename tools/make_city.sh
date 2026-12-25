@@ -40,6 +40,7 @@ if [ "$n" -le 10 ]; then      # the park and the door of the hotel, after everyt
   cp tools/clean_models.gd models/_c.gd; made+=(_c); python3 tools/halls.py "$c"; G build_models _b -- halls      # the town hall and the house of the specialist
   if [ "$c" != gastein ]; then python3 tools/hotels.py "$c"; G build_models _b -- hotel; fi      # the hotel on its plot; Haus Hirt is made with the sights
   G hotels _p -- "$c"      # and the old houses off these plots
+  if [ "$c" = rome ]; then python3 tools/rooftop.py; fi      # the ways to its rooftop bar
 fi
 if [ "$n" -le 10 ]; then OUT="$T/lights" G lights _l -- "$c"; python3 tools/lights.py "$c" "$T/lights"; fi      # every light has a source
 if [ "$n" -le 10 ]; then G wide_lamps _w -- "$c"; python3 tools/bars.py "$c"; python3 tools/stripes.py "$c" || echo "^ a crossing is in the wrong place"; python3 tools/deck_clear.py "$c" || echo "^ something sticks through a road on pillars"; python3 tools/lanes_on_road.py "$c" || echo "^ cars drive where there is no road"; python3 tools/one_line.py "$c" || echo "^ streets that lie in each other, or road without a street"; fi      # the stripes of the crossings, no further than the kerb
