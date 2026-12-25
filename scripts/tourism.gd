@@ -247,7 +247,7 @@ func plain_cap(id: String, l: int) -> int:
 	if l <= 0: return 0
 	var st := Economy.stage_of(l)
 	var sr := Economy.stars_of(l)
-	var c := 2 + 2 * st + sr + mini(6, l / 35)
+	var c := 3 + 2 * st + sr + mini(6, l / 35)
 	return roundi(c * 1.6) if not Economy.has_queue(id) else c
 
 # ---- the waiting line ----
