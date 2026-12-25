@@ -104,7 +104,7 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - Prices are meant to be believable, in euros: a visit costs what it costs in real life once the sight is at level 100 (`ticket`), about a third of that when it opens. No sight ever takes hundreds. A new town earns about 150 a day, a finished one some ten thousands.
 - **All prices stand in `data/prices.json`, kept by hand.** `Game._price()` lays them over the files of the cities, where the prices of the first web version (`unlock`, `cost`, `growth`, `income`, `guide`, `mult`, `costs`) are still exported from tools/web/js but no longer read. A new sight or project needs a line there; `tools/check_data.py` says if it is missing.
 - Income grows because more guests come (stars, transport, room, faster lines), not because each of them pays millions. So keep factors on all income small: a project 4 to 12 %, a star in another city 0.2 %.
-- Every city begins with no money (`budget`): the first comes from the visitors of its first sight. In the tutorial `FIRST_COINS` lie in the Trevi Fountain, so nobody has to wait for them.
+- Every city begins with no money (`budget`): the first comes from the visitors of its first sight. At the start of a new game `FIRST_COINS` (economy.gd) lie in the Trevi Fountain, so nobody has to wait for them.
 - After every change play it through: `godot --headless --path . res://tools/pace.tscn -- city=rome hours=8` buys the cheapest thing all the time and prints when each sight opens. Aim: the second sight after 10 to 20 minutes, the third after 1 to 2 hours, then every one or two hours another one.
 - Saves from before (without `euros`) are converted once in `Game._to_euros()`: what is built stays, the money shrinks.
 
@@ -300,8 +300,8 @@ They follow the German road traffic regulations (StVO); please add no rules of o
 - `full=1` on the command line (`Game.full`) builds everything in any city, with always the busiest hour, `RUSH` times the cars and up to `RUSH_PEOPLE` people. Nothing of it is saved. Signs without `look=5`, lights with it. Try new rules for traffic and people out this way first.
 - In the game: Settings > Developer > Performance > Stress test (`Game.stress`).
 
-## Start, loading screen and tutorial
-- Order: web page (`web/shell.html`, shows the download) > `scripts/loading.gd` > `scripts/title.gd` > offline earnings > `scripts/tutorial.gd`.
+## Start and loading screen
+- Order: web page (`web/shell.html`, shows the download) > `scripts/loading.gd` > `scripts/title.gd` > offline earnings. There is no tutorial and there are no tips, on purpose.
 - The page and `loading.gd` look the same on purpose: change colours and places in both. Pale, natural colours and one colour for all words: no outlines, rays or bright accents. The page fills the bar to 70 % (`DOWNLOAD` in both files), the game fills the rest and then calls `touristTycoonReady()`. `tools/stamp.py` puts the font and the picture beside the page. The picture is `textures/title.webp`, taken from the models of the sights by `tools/title_art.gd` (how to run it: its first lines; about a minute).
 - `main.gd _ready()` builds the city in pieces with `await _built(share)` between them, so the bar can move. Nothing runs before `_open()`: `_process` and input are off until then. A new slow step gets its own `_built()`. With `shot=` there is no loading screen and nothing waits.
 - On the web every city is a download of its own. `tools/stamp.py` (`split()`) cuts the exported pack into the game and one file per city, named after its content, so an update only downloads what has changed. The page reads the last city from the save and fetches that one with the engine; the others come when somebody travels there (`Game.ask_city`, `Loading.fetch`). Without a connection the player stays where they are. In the editor and in apps nothing is split.
@@ -314,9 +314,7 @@ They follow the German road traffic regulations (StVO); please add no rules of o
 - Every city has its own bank note, `icons/cash_<city>.svg` (Rome's is `cash.svg`, also used by a city without one). They are drawn in `tools/web/js/ui.js` (`note()`): a colour no other city has, and a landmark. In the game, ask `UiKit.icon("cash")` or `UiKit.icon_file("cash", city)`, never the file itself.
 - `Loading` belongs to the autoload `Game`, so it stays up while the scene is rebuilt (travelling, starting over).
 - A new game stands still behind the title screen; `Game.started` says that it has been left (once per start of the app).
-- `Game.w.tutorial`: the step, -1 when finished or skipped. Saves from before the tutorial get -1. Steps are the list `STEPS`, their words in `words()`. Only what is lit up can be touched.
-- `scripts/tips.gd` explains the rest of the game after that, one card at a time, when something first matters (the first full waiting line, enough hearts for a policy, a new city ...). It comes over the city only, never over a panel. It holds nothing up and goes by itself once the player has opened or done what it is about. A new part of the game needs a tip: a line in `ALL`, words, `_due()` and `_known()`, German in data/de.json. `Game.w.tips` = what has been explained, `Game.w.tips_on` = the switch in Settings, Help, where all of them can be read again. Card and buttons of both are in `scripts/coach.gd`.
-- Pictures: `title=1`, `tutorial=3` (any step), `tip=policies` (any tip), with `lang=de` and `--resolution 390x780` for a phone.
+- Pictures: `title=1`, with `lang=de` and `--resolution 390x780` for a phone.
 
 ## Air, mirrored light, colours (scripts/look.gd, shaders/finish.gdshaderinc)
 - `finish()` is the last touch of every opaque pixel: morning mist with shafts of light, wet streets that mirror, colour grading, darker corners. It is part of drawing the city, no pass over the screen, and the resting picture (scripts/plate.gd) calls the same function, so nothing changes when the camera stops. Devices without a graphics card (`LITE`) go without it.
