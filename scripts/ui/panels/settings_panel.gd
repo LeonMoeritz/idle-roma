@@ -56,11 +56,14 @@ func _game() -> Control:
 		group(Game.t("Language"), [choice([["en", "English"], ["de", "Deutsch"]], Game.lang, func(v):
 			ui.sound("tap")
 			Game.set_lang(v))]),
-		group(Game.t("Sound"), [switch(Game.t("Sounds"), not ui.sounds.muted, func():
-			ui.sounds.muted = not ui.sounds.muted
+		group(Game.t("Sound"), [choice([["off", Game.t("Off")], ["quiet", Game.t("Quiet")], ["medium", Game.t("Medium")], ["full", Game.t("Loud")]], "off" if ui.sounds.muted else ui.sounds.loud, func(v):
+			ui.sounds.muted = v == "off"
+			if v != "off": ui.sounds.loud = v
+			Game.w.volume = ui.sounds.loud
 			_keep("muted", ui.sounds.muted)
-			_again())])]
+			_again("coin"))])]
 	if not GameUI.touch(): kids.append(_size())
+	kids.append(_save())
 	kids.append(group(Game.t("Start over"), [
 		paragraph(Game.t("Erases all cities, gems and staff for good. Your settings stay.")),
 		text_button(Game.t("Tap again to erase all progress" if ui.sure else "Erase all progress"), func():
@@ -69,6 +72,46 @@ func _game() -> Control:
 				ui.sure = true
 				_again(), Color("#f3a08f") if ui.sure else Color("#fbd6c9"))]))
 	return column(16, kids)
+
+# ---- the save, to keep it or to take it to another device ----
+## In a browser it goes into a file, for a page may not simply read what was copied; elsewhere it is copied as text.
+func _save() -> Control:
+	var web := Game.page != null
+	var kids: Array = [paragraph(Game.t("Your progress is only on this device. Keep a copy, or go on with it somewhere else."))]
+	if ui.incoming.is_empty():
+		kids.append(row(8, [wide(text_button(Game.t("Save to a file" if web else "Copy as text"), _give)), wide(text_button(Game.t("Load from a file" if web else "Paste"), _take))]))
+	else:
+		var stars := 0
+		for c: String in ui.incoming.cities:
+			if Game.cities.has(c): for id in Game.meta(c).order: stars += Economy.stars_of(int(ui.incoming.cities[c].levels.get(id, 0)))
+		kids.append(paragraph(Game.t("Go on with the copy that has %d stars? You have %d here, and that progress is replaced.") % [stars, Economy.stars()], 14, RED2))
+		kids.append(row(8, [wide(text_button(Game.t("Replace"), func(): main.take_over(ui.incoming), Color("#f3a08f"))), wide(text_button(Game.t("No, thanks"), func():
+			ui.incoming = {}
+			_again()))]))
+	if ui.note: kids.append(paragraph(ui.note, 13, INK))
+	return group(Game.t("Saved game"), kids)
+
+func _give() -> void:
+	Game.save()
+	var text := SaveFile.pack(Game.w)
+	if Game.page: JavaScriptBridge.download_buffer(text.to_utf8_buffer(), "tourist-tycoon-%s.txt" % Time.get_date_string_from_system(), "text/plain")
+	else: DisplayServer.clipboard_set(text)
+	ui.note = Game.t("Saved. Keep the file somewhere safe." if Game.page else "Copied. Paste it somewhere safe.")
+	_again()
+
+static var hears: JavaScriptObject      # what the page calls with the file: kept, or it would be gone by then
+func _take() -> void:
+	if not Game.page:
+		_got(DisplayServer.clipboard_get())
+		return
+	var at := ui
+	hears = JavaScriptBridge.create_callback(func(args: Array): if at.mode == "settings" and at.current: at.current._got(str(args[0])))
+	Game.page.open(hears)
+
+func _got(text: String) -> void:
+	ui.incoming = SaveFile.unpack(text)
+	ui.note = "" if ui.incoming else Game.t("That is no saved game.")
+	_again()
 
 ## How large text and buttons are: on a computer only, a phone knows the size of its screen.
 func _size() -> Control:
@@ -105,8 +148,8 @@ func _show_fps() -> Control:
 		_keep("fps", ui.show_fps)
 		_again())
 
-const TOUCH := [["Tap", "Open a sight"], ["Drag", "Move the map"], ["Pinch", "Zoom"], ["Twist two fingers", "Turn the map"], ["Slide two fingers up or down", "Tilt the view"]]
-const MOUSE := [["Click", "Open a sight"], ["Drag", "Move the map"], ["Scroll", "Zoom"], ["Right-click and drag", "Turn and tilt"], ["Q, E", "Turn the map"], ["R, F", "Tilt the view"], ["1 to 5", "Open the menus"], ["Esc", "Close the panel"]]
+const TOUCH := [["Tap", "Open a sight"], ["Hold an upgrade", "Keep buying"], ["Drag", "Move the map"], ["Pinch", "Zoom"], ["Twist two fingers", "Turn the map"], ["Slide two fingers up or down", "Tilt the view"]]
+const MOUSE := [["Click", "Open a sight"], ["Hold an upgrade", "Keep buying"], ["Drag", "Move the map"], ["W, A, S, D", "Move the map"], ["Scroll", "Zoom"], ["Right-click and drag", "Turn and tilt"], ["Q, E", "Turn the map"], ["R, F", "Tilt the view"], ["1 to 6", "Open the menus"], ["Esc", "Close the panel"]]
 
 func _help() -> Control:
 	var lines := column(5, [])

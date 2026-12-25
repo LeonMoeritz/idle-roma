@@ -16,6 +16,7 @@ const ROOM := 22           # on a platform
 const PLATFORM := 6.33     # its floor
 const WAY := 4.6           # metres a second on the average, the stops counted in
 const LIFT := 6.0          # seconds up or down, with the wait for it
+const GLAD := 1.5          # people like to ride: they take it even if it needs that much longer than walking
 const EACH := 0.35         # between two people at one door
 const HOLD := 11.0         # no train waits longer than this
 
@@ -151,7 +152,7 @@ func takes(a: Buses.Stop, b: Buses.Stop) -> float: return fposmod(stops[(b as St
 
 ## The two stations that make the quickest way from one place to another, or nothing if walking is as quick.
 func between(from: String, to: String) -> Array:
-	var best := Game.tourism.far(from, to) / Tourism.WALK
+	var best := Game.tourism.far(from, to) / Tourism.WALK * GLAD
 	var pair := []
 	for a: Array in near_.get(from, []):
 		if a[0].waiting.size() >= ROOM: continue

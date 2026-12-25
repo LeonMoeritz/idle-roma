@@ -24,6 +24,29 @@ static func _read_file(path: String) -> Variant:
 	if json.data is Dictionary and json.data.get("v") in [1.0, 2.0]: return json.data
 	return null
 
+# ---- to another device ----
+const MARK := "TOURIST1:"
+const MOST := 16 << 20        # bytes: no save is as large as that
+
+## The save as one line of text.
+static func pack(w: Dictionary) -> String: return MARK + Marshalls.raw_to_base64(JSON.stringify(w).to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP))
+
+## And back again; {} if it is none, or damaged.
+static func unpack(text: String) -> Dictionary:
+	for c in [" ", "\n", "\r", "\t"]: text = text.replace(c, "")      # a mail or a chat may have broken the line
+	if not text.begins_with(MARK): return {}
+	text = text.trim_prefix(MARK)
+	if text.length() % 4 or not RegEx.create_from_string("^[A-Za-z0-9+/]+={0,2}$").search(text): return {}
+	var raw := Marshalls.base64_to_raw(text)
+	if raw.size() < 18 or raw[0] != 0x1f or raw[1] != 0x8b: return {}
+	var json := JSON.new()
+	if json.parse(raw.decompress_dynamic(MOST, FileAccess.COMPRESSION_GZIP).get_string_from_utf8()) != OK: return {}
+	var d = json.data
+	if not d is Dictionary or not d.get("v") is float or d.v != 2.0 or not d.get("cities") is Dictionary or not d.get("city") is String: return {}
+	for q in d.cities.values():
+		if not q is Dictionary or not q.get("coins") is float or not q.get("last") is float or not q.get("levels") is Dictionary: return {}
+	return d
+
 ## Writes a new file and only then lets it take the place of the old one: a crash halfway never costs the progress.
 static func write(text: String) -> void:
 	var file := FileAccess.open(NEW, FileAccess.WRITE)

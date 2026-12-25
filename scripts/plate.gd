@@ -23,8 +23,28 @@ var sheet := MeshInstance3D.new()
 var paint := ShaderMaterial.new()
 var shown := false
 var calm := 0
-var place := []
-var light := []
+var place: Array = []:
+	set(v):
+		place = v
+		if v.is_empty():
+			_has_place = false
+			_place_gen += 1
+var _has_place := false
+var _place_gen := 0
+var _p_xform := Transform3D()
+var _p_near := 0.0
+var _p_far := 0.0
+var _p_size := 0.0
+var _p_frustum := Vector2.ZERO
+var _p_vp_size := Vector2i.ZERO
+var _p_q_step := -1
+var _p_q_sharp := -1.0
+var _p_msaa := -1
+var _p_sun_on := false
+var _p_sun_news := -1
+var _p_sun_moved := -1
+var _p_q_defined := ""
+var light: Array[float] = []
 var age := 0.0
 const FADE := 1.7           # seconds in which the shadows go over to where they are after the sun has moved on
 var turned := 0
@@ -119,7 +139,10 @@ func _add(n: GeometryInstance3D) -> void:
 	t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(t)
 	n.layers = TOWN
-	n.visibility_changed.connect(func(): place = [])
+	n.visibility_changed.connect(func():
+		_has_place = false
+		_place_gen += 1
+	)
 	town.append(n)
 	twins[n] = t
 
@@ -149,13 +172,59 @@ func _show(yes: bool) -> void:
 	shown = yes
 	eye.cull_mask = eye.cull_mask & ~TOWN | LIVE if yes else eye.cull_mask & ~LIVE | TOWN
 
+func _copy_light(glow: Array) -> void:
+	if light.size() != glow.size(): light.resize(glow.size())
+	for i in glow.size(): light[i] = float(glow[i])
+
 ## busy = something in the city is growing right now
 func update(dt: float, busy: bool, glow: Array) -> void:
 	if not Sunlight.used: return
 	var vp := eye.get_viewport()
-	var now := [eye.global_transform, eye.near, eye.far, eye.size, eye.frustum_offset, vp.size, Quality.step, Quality.sharp, vp.msaa_3d, sunlight.on, sunlight.news, sunlight.moved, Quality.defined]
-	if busy or not on or Quality.step == 0 or Weather.damp > 0.02 and Quality.step != Quality.LOW or now != place:      # the finest step always shows the real city, and so does a wet one: on some graphics cards puddles and mirrored light were missing in the pictures
-		place = now
+	var xform := eye.global_transform
+	var n_near := eye.near
+	var n_far := eye.far
+	var n_size := eye.size
+	var n_frust := eye.frustum_offset
+	var n_vp_size: Vector2i = vp.size
+	var n_q_step := Quality.step
+	var n_q_sharp := Quality.sharp
+	var n_msaa: int = vp.msaa_3d
+	var n_sun_on := sunlight.on
+	var n_sun_news := sunlight.news
+	var n_sun_moved := sunlight.moved
+	var n_q_defined := Quality.defined
+	var same: bool = (
+		_has_place
+		and xform == _p_xform
+		and n_near == _p_near
+		and n_far == _p_far
+		and n_size == _p_size
+		and n_frust == _p_frustum
+		and n_vp_size == _p_vp_size
+		and n_q_step == _p_q_step
+		and n_q_sharp == _p_q_sharp
+		and n_msaa == _p_msaa
+		and n_sun_on == _p_sun_on
+		and n_sun_news == _p_sun_news
+		and n_sun_moved == _p_sun_moved
+		and n_q_defined == _p_q_defined
+	)
+	if busy or not on or Quality.step == 0 or Weather.damp > 0.02 and Quality.step != Quality.LOW or not same:      # the finest step always shows the real city, and so does a wet one: on some graphics cards puddles and mirrored light were missing in the pictures
+		_has_place = true
+		_place_gen += 1
+		_p_xform = xform
+		_p_near = n_near
+		_p_far = n_far
+		_p_size = n_size
+		_p_frustum = n_frust
+		_p_vp_size = n_vp_size
+		_p_q_step = n_q_step
+		_p_q_sharp = n_q_sharp
+		_p_msaa = n_msaa
+		_p_sun_on = n_sun_on
+		_p_sun_news = n_sun_news
+		_p_sun_moved = n_sun_moved
+		_p_q_defined = n_q_defined
 		calm = 0
 		due.clear()
 		_show(false)
@@ -182,26 +251,31 @@ func update(dt: float, busy: bool, glow: Array) -> void:
 		fade = 1.0
 		paint.set_shader_parameter("fade", 1.0)
 		_take(true)
-		light = glow
+		_copy_light(glow)
 		return
-	var other := false
-	for i in glow.size(): if absf(glow[i] - light[i]) > STEP: other = true
-	if other or age > EVERY and glow[-1] > 0:
-		_take(glow[-1] > 0)
-		light = glow
+	var other := glow.size() != light.size()
+	if not other:
+		for i in glow.size():
+			if absf(float(glow[i]) - light[i]) > STEP:
+				other = true
+				break
+	var is_night := not glow.is_empty() and float(glow[-1]) > 0.0
+	if other or age > EVERY and is_night:
+		_take(is_night)
+		_copy_light(glow)
 
 ## Graphics cards differ, and one that mixes up the pictures shows a dark or a striped city as soon as the camera rests. So the first times the screen is
 ## read before and after the change. It takes a moment, but nobody moves the camera right then.
 func _compare() -> void:
 	sure[_like()] = true
 	var tex := eye.get_viewport().get_texture()
-	var where := place
+	var where := _place_gen
 	await RenderingServer.frame_post_draw
 	var was := tex.get_image()
-	if place != where: return
+	if _place_gen != where: return
 	_show(true)
 	for i in 2: await RenderingServer.frame_post_draw
-	if place != where or not shown: return
+	if _place_gen != where or not shown: return
 	var part := differ(was, tex.get_image())
 	print("resting picture: %d %% differs" % roundi(part * 100))
 	if part < MANY: return

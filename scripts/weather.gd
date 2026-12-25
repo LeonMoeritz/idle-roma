@@ -25,6 +25,10 @@ var lightning := Lightning.new()
 var left := FIRST
 var showers := 0
 var told := -1.0
+var _rain_told := -1.0
+var _drop_strength := -1.0
+var _drop_focus := Vector3(INF, INF, INF)
+var _drop_span := -1.0
 var seen := Vector3.ZERO             # what the camera looks at, and from how far
 var span := 60.0
 var drops: MultiMeshInstance3D
@@ -36,6 +40,10 @@ func setup() -> void:
 	gloom = 0
 	damp = 0
 	storm = 0
+	_rain_told = -1.0
+	_drop_strength = -1.0
+	_drop_focus = Vector3(INF, INF, INF)
+	_drop_span = -1.0
 	add_child(lightning)
 	_tell()
 	if force > 0 and starts <= 0: begin()      # for pictures
@@ -141,8 +149,19 @@ func update(focus: Vector3, dist: float, on: bool) -> void:
 	span = dist
 	lightning.update(on)
 	drops.visible = rain > 0.01
-	RenderingServer.global_shader_parameter_set("g_rain", snappedf(rain, 0.05))
+	var rv := snappedf(rain, 0.05)
+	if rv != _rain_told:
+		_rain_told = rv
+		RenderingServer.global_shader_parameter_set("g_rain", rv)
 	if drops.visible:
-		drops.material_override.set_shader_parameter("strength", rain)
-		drops.material_override.set_shader_parameter("focus", focus)
-		drops.material_override.set_shader_parameter("span", dist * 0.95)
+		var drop_mat := drops.material_override as ShaderMaterial
+		if rain != _drop_strength:
+			_drop_strength = rain
+			drop_mat.set_shader_parameter("strength", rain)
+		if focus != _drop_focus:
+			_drop_focus = focus
+			drop_mat.set_shader_parameter("focus", focus)
+		var next_span := dist * 0.95
+		if next_span != _drop_span:
+			_drop_span = next_span
+			drop_mat.set_shader_parameter("span", next_span)

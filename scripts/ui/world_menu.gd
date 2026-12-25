@@ -19,11 +19,15 @@ static func _sign(c: String) -> Medal: return Medal.new(SIGNS.get(c, Game.meta(c
 static func _show_sign(m: Medal, c: String) -> void:
 	m.display(floori(float(Economy.stars_in(c)) / Game.meta(c).order.size()), "" if Economy.is_open_city(c) else "lock")
 
+## Is there something to fetch in this city? The specialist is back, or no more money comes in.
+static func waits(c: String) -> bool: return c != Game.city and (Specialist.ready(c) or Economy.box_full(c))
+
 func _style_pin_tag(c: String) -> void:
 	if not pin_tags.has(c): return
 	var pt: Dictionary = pin_tags[c]
 	var sel: bool = c == main.globe.sel
 	_show_sign(pt.medal, c)
+	pt.mark.visible = waits(c)
 	pt.medal.scale = Vector2.ONE * (1.0 if sel else SMALL)
 	if sel:
 		pt.medal.move_to_front()
@@ -40,9 +44,6 @@ func open() -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.root.add_child(box)
 	ui.root.move_child(box, ui.labels.get_index() + 1)   # under the counters
-	w.stars = label("", 21, Color.WHITE, HEAD)
-	w.how = panel(NIGHT, 16, 12, 3, [row(5, [icon("star", 24), w.stars])])
-	box.add_child(w.how)
 	dots = Control.new()
 	dots.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -63,7 +64,11 @@ func open() -> void:
 		var face := _sign(c)
 		face.pivot_offset = Vector2.ONE * Medal.SIZE / 2
 		dots.add_child(face)
-		pin_tags[c] = {"node": tag, "name": name, "small": small, "side": 0, "medal": face}
+		var mark := badge(20, 13)
+		mark.get_child(0).text = "!"
+		mark.position = Vector2(Medal.SIZE - 14, -5)
+		face.add_child(mark)
+		pin_tags[c] = {"node": tag, "name": name, "small": small, "side": 0, "medal": face, "mark": mark}
 	# the one city that was tapped
 	card = {"pic": picture("res://icons/rome_colosseum_5.png", Vector2(76, 62)), "title": label("", 21, INK, HEAD), "desc": paragraph("", 13), "info": label("", 13, SOFT), "go_l": label("", 18, BROWN, HEAD), "go_c": cash(w, "wc", 16, BROWN)}
 	card.go = press(row(6, [wide(card.go_l), card.go_c]), 46, GOLD, GOLD2, func(): main.travel(main.globe.sel), 14, 14)
@@ -110,6 +115,7 @@ func _city_state(c: String) -> String:
 	var t: String = Game.t("%d of %d stars") % [Economy.stars_in(c), Game.meta(c).order.size() * 5]
 	if Game.w.cities.has(c): t += Game.t(",  %s per day") % Texts.fmt(Economy.per_day(c) * (1.0 if c == Game.city else Gems.rate() * (1.0 + Marketing.away(c))))
 	if Marketing.city() == c: t += "\n" + Game.t("The marketing manager is here.")
+	if Economy.box_full(c): t += "\n" + Game.t("Full: %d hours count at most") % Gems.hours()
 	if Specialist.away(c): t += "\n" + Game.t(Specialist.info(c).name) + ": " + Game.t("back from the journey!" if Specialist.ready(c) else "on a journey")
 	return t
 
@@ -119,8 +125,6 @@ func _city_button(c: String) -> String:
 
 func refresh() -> void:
 	if not box: return
-	var all := Economy.stars()
-	w.stars.text = "%d %s" % [all, Game.t("star" if all == 1 else "stars")]
 	for c in pin_tags:
 		var been: bool = Game.w.cities.has(c)
 		pin_tags[c].name.text = Texts.city_name(c)
@@ -143,10 +147,7 @@ func update() -> void:
 	if not box: return
 	var s: Vector2 = main.camera.size()
 	var a := ui.safe_area()
-	var how: Control = w.how
-	how.reset_size()
 	var wide_screen := s.x > s.y * 1.2
-	how.position = Vector2(a.position.x + 10, ui.w.fps.position.y + (ui.w.fps.size.y + 6 if ui.w.fps.visible else 0.0)) if wide_screen else Vector2((s.x - how.size.x) / 2, ui.w.top.position.y + ui.w.top.size.y + 7)
 	var x0 := maxf(12.0, a.position.x + 8)
 	var x1 := minf(s.x - 12, a.end.x - 8)
 	var dock: Rect2 = ui.w.dock.get_rect()      # the bar of the menus stays: beside its rail, or above the bar
@@ -168,7 +169,7 @@ func update() -> void:
 	main.globe.band = foot - hb - 12
 	# every city has its sign over it; the chosen one also its name beside it, on the first side where nothing is in the way
 	dot_at = {}
-	var top: float = (hb if wide_screen else how.position.y + how.size.y) + 4
+	var top: float = hb + 4
 	for c in pin_tags:
 		var p: Array = main.globe.spot(c)
 		var solid := smoothstep(Globe.FRONT, Globe.FRONT + 0.15, p[1]) if not main.flying else 0.0

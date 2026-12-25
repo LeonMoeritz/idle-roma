@@ -95,6 +95,22 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.keycode == KEY_F: camera.lean(-0.15)
 		if e.keycode >= KEY_1 and e.keycode <= KEY_6: main.ui.dock_key(e.keycode - KEY_1)
 
+## W, A, S, D or the arrows move the map as long as they are held, over the globe they turn it.
+func _process(dt: float) -> void:
+	if not is_processing_unhandled_input() or main.ui.title or main.flying or Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META): return
+	var held := func(a: Key, b: Key) -> float: return float(Input.is_key_pressed(a) or Input.is_key_pressed(b))
+	var way := Vector2(held.call(KEY_D, KEY_RIGHT) - held.call(KEY_A, KEY_LEFT), held.call(KEY_W, KEY_UP) - held.call(KEY_S, KEY_DOWN))
+	if way == Vector2.ZERO: return
+	way = way.normalized() * minf(dt, 0.1)
+	if main.globe.on:
+		main.globe.drag(Vector2(-way.x, way.y) * 500)
+		return
+	var az: float = camera.aim.az
+	way *= camera.aim.dist * 0.9
+	camera.aim.x += cos(az) * way.x - sin(az) * way.y
+	camera.aim.z += -sin(az) * way.x - cos(az) * way.y
+	camera.limit()
+
 ## Drag turns the globe, two fingers or the wheel bring it closer, a tap picks a city.
 func _globe_input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
