@@ -5,26 +5,31 @@ var ui: GameUI
 var main: Main
 var w := {}                # widgets that change, by name
 var box: Control           # holds all of it, null while the globe is closed
-var pin_tags := {}         # city -> its name on the globe
-var dots: Control          # the cities on the globe
-var dot_at := {}           # city -> [where on screen, how solid]
+var pin_tags := {}         # city -> its round sign on the globe, and its name, which only the chosen one shows
+var dots: Control          # holds the signs; drawn below them: where the cities really are, and the ring around the one you are in
+var dot_at := {}           # city -> [where on screen, how solid, where its sign is]
 var cards := {}            # city -> its line in the list
 var card := {}             # the city that was tapped on the globe
 var city_list := false     # the list of cities is open
+
+const SIGNS := {"kyoto": "inari", "gastein": "therme", "hongkong": "buddha"}      # the symbol of a city, where it is not that of its main sight
+const SMALL := 0.8         # the signs of the cities that are not chosen
+
+static func _sign(c: String) -> Medal: return Medal.new(SIGNS.get(c, Game.meta(c).hero))
+
+## Its colour is what the sights of the city have reached on average: diamond only when every one has all its stars.
+static func _show_sign(m: Medal, c: String) -> void:
+	m.display(floori(float(Economy.stars_in(c)) / Game.meta(c).order.size()), "" if Economy.is_open_city(c) else "lock")
 
 func _style_pin_tag(c: String) -> void:
 	if not pin_tags.has(c): return
 	var pt: Dictionary = pin_tags[c]
 	var sel: bool = c == main.globe.sel
-	var open := Economy.is_open_city(c)
-	pt.small.visible = sel
-	pt.name.add_theme_font_size_override("font_size", 13 if sel else 12)
-	var st := style(NIGHT if sel else Color.TRANSPARENT, 10, 9 if sel else 5, 3 if sel else 4)   # only the chosen city has a frame, the others are plain names
-	pt.node.add_theme_stylebox_override("panel", st)
-	pt.name.add_theme_constant_override("outline_size", 0 if sel else 5)
-	pt.name.add_theme_color_override("font_outline_color", Color(0.1, 0.16, 0.28, 0.75))
-	pt.alpha = 1.0 if open or sel else 0.85
-	if sel: pt.node.move_to_front()
+	_show_sign(pt.medal, c)
+	pt.medal.scale = Vector2.ONE * (1.0 if sel else SMALL)
+	if sel:
+		pt.medal.move_to_front()
+		pt.node.move_to_front()
 
 func open() -> void:
 	if main.globe.on: return
@@ -61,8 +66,11 @@ func open() -> void:
 		tb.focus_mode = Control.FOCUS_NONE
 		tb.pressed.connect(pick.bind(c))
 		tag.add_child(tb)
-		box.add_child(tag)
-		pin_tags[c] = {"node": tag, "name": name, "small": small, "side": 0, "alpha": 1.0}
+		dots.add_child(tag)
+		var face := _sign(c)
+		face.pivot_offset = Vector2.ONE * Medal.SIZE / 2
+		dots.add_child(face)
+		pin_tags[c] = {"node": tag, "name": name, "small": small, "side": 0, "medal": face}
 		# its line in the list: a tap turns the globe there, the button flies there at once
 		var title_l := label(Texts.city_name(c), 18, INK, HEAD)
 		var info := label("", 12, SOFT)
@@ -77,9 +85,11 @@ func open() -> void:
 		back.pressed.connect(pick.bind(c))
 		var line := panel(SAND, 14, 8, 5, [])
 		line.add_child(back)
-		line.add_child(row(8, [picture("res://icons/%s_%s_5.png" % [c, Game.meta(c).hero], Vector2(54, 44)), wide(column(-1, [row(6, [title_l, picture(icon_file("cash", c), Vector2(26, 22))]), info])), go]))
+		var pic := _sign(c)
+		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(row(8, [pic, wide(column(-1, [row(6, [title_l, picture(icon_file("cash", c), Vector2(26, 22))]), info])), go]))
 		lines.add_child(line)
-		cards[c] = {"node": line, "title": title_l, "info": info, "go": go, "go_l": go_l}
+		cards[c] = {"node": line, "title": title_l, "info": info, "go": go, "go_l": go_l, "medal": pic}
 	w.lines_grid = lines
 	w.list = panel(PAPER, 20, 9, 9, [lines])
 	w.list.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -123,7 +133,12 @@ func pick(c: String, tap := true) -> void:
 ## A tap on the globe itself: the city under the finger, or away with what is open.
 func tap(p: Vector2) -> void:
 	if main.flying: return
-	var c: String = main.globe.city_at(p, 40.0)
+	var c := ""
+	var reach := 34.0
+	for k in dot_at:
+		if dot_at[k][2].distance_to(p) < reach:
+			reach = dot_at[k][2].distance_to(p)
+			c = k
 	if c != "": pick(c)
 	else:
 		city_list = false
@@ -151,6 +166,7 @@ func refresh() -> void:
 	for c in cards:
 		var q: Dictionary = cards[c]
 		q.title.text = Texts.city_name(c)
+		_show_sign(q.medal, c)
 		q.info.text = _city_state(c) if Economy.is_open_city(c) else Game.t("Opens at %d stars") % Game.meta(c).stars
 		q.go_l.text = _city_button(c)
 		q.go.disabled = c == Game.city or not Economy.is_open_city(c)
@@ -205,51 +221,70 @@ func update() -> void:
 	var hb: float = ui.w.top.position.y + ui.w.top.size.y
 	main.globe.lift = s.y / 2 - (hb + (foot if wide_screen else y)) / 2
 	main.globe.band = (foot if wide_screen else y) - hb - 12
-	# every city is a dot; its name stands beside it, on the first side where nothing is in the way
+	# every city has its sign over it; the chosen one also its name beside it, on the first side where nothing is in the way
 	dot_at = {}
 	var top: float = (hb if wide_screen else how.position.y + how.size.y) + 4
 	for c in pin_tags:
 		var p: Array = main.globe.spot(c)
 		var solid := smoothstep(Globe.FRONT, Globe.FRONT + 0.15, p[1]) if not city_list and not main.flying else 0.0
-		if solid > 0 and p[0].y > top + 8 and p[0].y < y - 8: dot_at[c] = [p[0], solid]
-		else: pin_tags[c].node.visible = false
+		pin_tags[c].medal.visible = solid > 0 and p[0].y > top + 22 and p[0].y < y - 22
+		pin_tags[c].node.visible = false
+		if pin_tags[c].medal.visible: dot_at[c] = [p[0], solid, p[0]]
+	_spread()
+	for c in dot_at:
+		pin_tags[c].medal.position = dot_at[c][2] - Vector2.ONE * Medal.SIZE / 2
+		pin_tags[c].medal.modulate.a = dot_at[c][1]
 	dots.queue_redraw()
+	var on: String = main.globe.sel
+	if not dot_at.has(on): return
 	var room := Rect2(maxf(6.0, a.position.x), top, minf(s.x - 6.0, a.end.x) - maxf(6.0, a.position.x), y - 6 - top)
-	var order: Array = dot_at.keys()
-	order.sort_custom(func(u, v): return u == main.globe.sel and v != main.globe.sel)   # the chosen one first
-	var full: Array[Rect2] = []
-	for c in order: full.append(Rect2(dot_at[c][0], Vector2.ZERO).grow(9))
-	for i in order.size():
-		var tag: Dictionary = pin_tags[order[i]]
-		var t: Control = tag.node
-		var p: Vector2 = dot_at[order[i]][0]
-		t.visible = true
-		t.modulate.a = dot_at[order[i]][1] * tag.alpha
-		t.reset_size()
-		var best := INF
-		var was: int = tag.side
-		for k in 4:
-			var side := (was + k) % 4       # where it was before comes first, so names do not jump about
-			var r := Rect2(p + [Vector2(11, -t.size.y / 2), Vector2(-11 - t.size.x, -t.size.y / 2), Vector2(-t.size.x / 2, -11 - t.size.y), Vector2(-t.size.x / 2, 11)][side], t.size)
-			var bad := r.get_area() - r.intersection(room).get_area()
-			for j in full.size(): if j != i: bad += r.intersection(full[j]).get_area()
-			if bad < best - 1.0:
-				best = bad
-				tag.side = side
-				t.position = r.position
-			if best < 1.0: break
-		full.append(Rect2(t.position, t.size))
+	var tag: Dictionary = pin_tags[on]
+	var t: Control = tag.node
+	var at: Vector2 = dot_at[on][2]
+	t.visible = true
+	t.modulate.a = dot_at[on][1]
+	t.reset_size()
+	var best := INF
+	var was: int = tag.side
+	var off := Medal.SIZE / 2 + 4
+	for k in 4:
+		var side := (was + k) % 4       # where it was before comes first, so that it does not jump about
+		var r := Rect2(at + [Vector2(off, -t.size.y / 2), Vector2(-off - t.size.x, -t.size.y / 2), Vector2(-t.size.x / 2, -off - t.size.y), Vector2(-t.size.x / 2, off)][side], t.size)
+		var bad := r.get_area() - r.intersection(room).get_area()
+		for c in dot_at: if c != on: bad += r.intersection(Rect2(dot_at[c][2], Vector2.ZERO).grow(Medal.SIZE * SMALL / 2)).get_area()
+		if bad < best - 1.0:
+			best = bad
+			tag.side = side
+			t.position = r.position
+		if best < 1.0: break
 
-## Gold: open, pale: still locked, with a slow ring: where you are.
+func _radius(c: String) -> float: return Medal.SIZE / 2 * (1.0 if c == main.globe.sel else SMALL)
+
+## The cities of Europe lie so close together that their signs would cover each other: they push each other away until they do not.
+func _spread() -> void:
+	var list: Array = dot_at.keys()
+	for n in 24:
+		var calm := true
+		for i in list.size():
+			for j in i:
+				var way: Vector2 = dot_at[list[i]][2] - dot_at[list[j]][2]
+				var miss := _radius(list[i]) + _radius(list[j]) + 3 - way.length()
+				if miss <= 0.1: continue
+				calm = false
+				way = way.normalized() * miss / 2 if way.length() > 0.01 else Vector2(miss / 2, 0)
+				dot_at[list[i]][2] += way
+				dot_at[list[j]][2] -= way
+		if calm: return
+
+## Where a sign had to move away, a line leads to its city. A slow ring: where you are.
 func _draw_dots() -> void:
 	for c in dot_at:
 		var p: Vector2 = dot_at[c][0]
 		var a: float = dot_at[c][1]
-		var open := Economy.is_open_city(c)
-		var r := (7.0 if c == main.globe.sel else 5.0) if open else (6.0 if c == main.globe.sel else 4.0)
+		var at: Vector2 = dot_at[c][2]
 		if c == Game.city:
 			var u := fmod(main.globe.clock * 0.45, 1.0)
-			dots.draw_circle(p, r + 3 + u * 11, Color(1, 0.85, 0.4, 0.45 * (1 - u) * a), true, -1, true)
-		dots.draw_circle(p + Vector2(0, 1.5), r + 2.5, Color(0.08, 0.1, 0.2, 0.35 * a), true, -1, true)
-		dots.draw_circle(p, r + 2, Color(1, 0.98, 0.93, a * (1.0 if open else 0.75)), true, -1, true)
-		dots.draw_circle(p, r, Color(GOLD if open else Color("#7d8aa3"), a), true, -1, true)
+			dots.draw_circle(at, _radius(c) + u * 13, Color(1, 0.85, 0.4, 0.55 * (1 - u) * a), true, -1, true)
+		if at.distance_to(p) < 3: continue
+		dots.draw_line(p, at, Color(1, 0.98, 0.93, a), 2.0, true)
+		dots.draw_circle(p, 3.5, Color(1, 0.98, 0.93, a), true, -1, true)
