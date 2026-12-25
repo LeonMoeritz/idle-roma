@@ -156,6 +156,7 @@ func _leave_title() -> void:
 	if Game.away > 0: show_panel("away")
 	Game.save()
 
+var card_room := 0.0      # what layout() has left for the card
 ## The tutorial starts as soon as nothing else is open, and goes on where it was left.
 func _teach(dt: float) -> void:
 	if tutor and tutor.gone: tutor = null
@@ -166,6 +167,9 @@ func _teach(dt: float) -> void:
 		tutor.main = main
 		front.add_child(tutor)
 	tips.update(dt)
+	if sheet and in_middle() and card_room != _card_room():
+		card_room = _card_room()
+		layout()
 
 # ---- top of the screen ----
 ## One bar: what the player can spend (money, hearts, gems) and the settings, and below them the state of the city: weather and season,
@@ -460,11 +464,20 @@ func _squeeze(n: String) -> void:
 	while size > 6 and l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > l.custom_minimum_size.x: size -= 1
 	if l.get_theme_font_size("font_size") != size: l.add_theme_font_size_override("font_size", size)
 
+## Panels about the whole game stand in the middle, and the camera stays where it is. Those about a place in the city leave it in sight.
+var of_place := false      # Build was opened by a tap on the station or the like
+func in_middle() -> bool: return mode in ["settings", "figures"] or DOCK.any(func(q): return q[0] == mode) and not of_place
+
+## The room a card of the tutorial or the tips needs above a panel in the middle.
+func _card_room() -> float:
+	var c: Coach = tutor if tutor and not tutor.gone else tips
+	return c.card.size.y + 14 if c.visible and c.card else 0.0
+
 func layout() -> void:
 	var a := safe_area()
 	var top := maxf(10, a.position.y)
 	var desk := desktop()
-	var alone := mode in ["settings", "figures"]   # the panel stands in the middle; at the settings the bars are gone and it may use their room
+	var alone := in_middle()      # at the settings the bars are gone and the panel may use their room
 	var s: Vector2 = main.camera.size()
 	# on a computer the open panel is a sidebar from under the top bar to the bottom of the window, and the bars never move
 	var side_w := clampf(s.x * 0.3, 400, 480)
@@ -527,18 +540,21 @@ func layout() -> void:
 	if alone:
 		tall = minf(a.size.y - 24, 720)
 		if desk: wdt = 520.0
-		if mode == "figures": tall = minf(a.end.y - under - 12, 680)      # the top bar stays
+		if mode != "settings":      # the top bar stays
+			under += _card_room()
+			tall = minf(a.end.y - under - 12, 680)
 	var body: ScrollContainer = w.scroll
 	if w.sheet_head: tall -= w.sheet_head.get_combined_minimum_size().y
 	sheet.custom_minimum_size = Vector2(wdt, 0)
-	var inside: float = tall - 76 if desk or alone else minf(w.body.get_combined_minimum_size().y, tall - 76)   # the sidebar always reaches the bottom, and statistics and settings are as large on every page
+	var fixed: bool = mode not in ["festa", "goals", "staff"] if alone else desk
+	var inside: float = tall - 76 if fixed else minf(w.body.get_combined_minimum_size().y, tall - 76)   # the sidebar always reaches the bottom, and statistics and settings are as large on every page; staff, party and goals need only a little room
 	body.custom_minimum_size = Vector2(wdt - 15, inside)
 	sheet.reset_size()
 	sheet.size.x = wdt
 	sheet.position = Vector2((s.x - sheet.size.x) / 2, bar.position.y + SINK - sheet.size.y) if narrow else Vector2(s.x - sheet.size.x - 18, s.y - sheet.size.y - 18)
 	if desk: sheet.position = Vector2(s.x - wdt - 12, under)
 	if alone: sheet.position = a.position + (a.size - sheet.size) / 2
-	if mode == "figures": sheet.position.y = maxf(sheet.position.y, under)
+	if alone and mode != "settings": sheet.position.y = maxf(sheet.position.y, under)
 	w.scroll.scroll_vertical = roundi(sheet_pos)
 	# centre the attraction in what the panel leaves free
 	main.camera.aim.side = 0.0 if narrow or alone else 212.0
@@ -655,7 +671,7 @@ func open_transit(id: String) -> void:
 	sound("tap")
 	tab = "projects" if Economy.transit_info(id).kind == "falls" else "transit"
 	main.camera.focus_transit(id)
-	show_panel("projects")
+	show_panel("projects", true)
 
 ## Hangs a label over the city. Godot puts controls on whole pixels of the layout, and one of those is up to three on a phone:
 ## what follows somebody who walks would jerk along. So each has a holder that takes the rest.
@@ -804,7 +820,8 @@ func show_figures(at := "overview") -> void:
 	figure = at
 	show_panel("figures")
 
-func show_panel(m: String) -> void:
+func show_panel(m: String, place := false) -> void:
+	of_place = place
 	if m in FIGURES:
 		figure = m
 		m = "figures"
