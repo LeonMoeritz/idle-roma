@@ -538,10 +538,10 @@ function buildSki(k, s, out) {
 /* ---------- 5 Healing tunnel, 16 x 13: the train takes its guests into the warm mountain and brings them back ----------
    tools/outskirts.py heaps the hillside behind the plot (hill: true). */
 const BORE = { ax: -5.4, bx: 1.2, z: -3.4, front: 0.9 };
-/* The foot of the mountain behind the healing tunnel. back: so many metres further back, behind the fence of the building site: there the hillside is whole, nobody has dug into it yet */
-function hillFoot(k, back) {
-  const H = (x, z) => (8.6 + bump(x * 0.7, z * 0.7) * 0.8) * smooth(-3.2 - back, -6.4 - back, z + (Math.abs(x) > 6.3 ? 0.8 : 0)) * (1 - smooth(7.2, 10.5, Math.abs(x) + bump(z, x) * 0.4)) - 1.6 * smooth(-9 - back, -11 - back, z) - 0.05;      // its back edge goes down into the mountain, or it lies on it as a step
-  field(k, -10.5, 10.5, 14, -11 - back, -3 - back, 7, H, (x, y, z, up) => up > 0.62 ? (k.rand() < 0.5 ? GA.moss : GA.mossD) : k.rand() < 0.5 ? GA.rock : k.rand() < 0.6 ? GA.rockD : GA.rockL);
+/* The foot of the mountain behind the healing tunnel. back: so many metres further back, behind the fence of the building site: there the hillside is whole, nobody has dug into it yet. more: so much wider to both sides, and steeper: the coarse ground of the mountain begins to rise right behind the fence and must stay under it */
+function hillFoot(k, back, more = 0) {
+  const H = (x, z) => (8.6 + bump(x * 0.7, z * 0.7) * 0.8) * smooth(-3.2 - back, (more ? -5.4 : -6.4) - back, z + (Math.abs(x) > 6.3 && !more ? 0.8 : 0)) * (1 - smooth(7.2 + more, 10.5 + more, Math.abs(x) + bump(z, x) * 0.4)) - 1.6 * smooth(-9 - back, -11 - back, z) - 0.05;      // its back edge goes down into the mountain, or it lies on it as a step
+  field(k, -10.5 - more, 10.5 + more, more ? 16 : 14, -11 - back, (more ? -3.3 : -3) - back, more ? 8 : 7, H, (x, y, z, up) => up > 0.62 ? (k.rand() < 0.5 ? GA.moss : GA.mossD) : k.rand() < 0.5 ? GA.rock : k.rand() < 0.6 ? GA.rockD : GA.rockL);
   for (const [x, z, q] of [[-7.6, -6.6, 0.95], [-5.6, -8, 1.1], [-2.2, -8.4, 1], [1.4, -7.9, 0.9], [4.4, -8.3, 1.1], [7.2, -6.8, 0.9], [-8.6, -4.6, 0.7]]) k.fir(x, z - back, q, Math.max(0, H(x, z - back)) - 0.3);
 }
 function buildStollen(k, s, out) {
@@ -660,7 +660,7 @@ const GASTEIN_SITES = [
     spot: (s, r) => [(r() - 0.5) * 13, 0.14, 5.1 + r() * 1.9], look: [0, 0] },
   { id: 'hirt', name: 'Haus Hirt', the: 'Haus Hirt', build: buildHirt, unlock: 900, cost: 300, growth: 1.11, income: 55, time: 6, guide: 4.5e4, x: 52, z: -10, ry: 0.45, gate: [0, 7.5], q: [0, 1], exit: 4.4, road: 'hirt', glow: '#ffd9a0', guideName: 'Resi', fact: 'Every balcony looks straight at the mountains.',
     spot: (s, r) => [(r() - 0.5) * 10, 0.14, 4.3 + r() * 1.9], look: [0, 0] },
-  { id: 'stollen', name: 'Healing Tunnel', the: 'the Healing Tunnel', build: buildStollen, wild: (k) => hillFoot(k, 3.6), unlock: 8000, cost: 8500, growth: 1.115, income: 1000, time: 10, guide: 1.1e6, x: 57.4, z: -39.6, ry: 0, gate: [0, 6.5], q: [0, 1], exit: 4.2, hill: true, road: 'stollen', glow: '#ffcf8f', guideName: 'Toni', fact: 'Miners looked for gold here. They found warm air.', shot: [[26, 21, 34], [0, 2.2, -1.5]],
+  { id: 'stollen', name: 'Healing Tunnel', the: 'the Healing Tunnel', build: buildStollen, wild: (k) => hillFoot(k, 3.2, 1.3), unlock: 8000, cost: 8500, growth: 1.115, income: 1000, time: 10, guide: 1.1e6, x: 57.4, z: -39.6, ry: 0, gate: [0, 6.5], q: [0, 1], exit: 4.2, hill: true, road: 'stollen', glow: '#ffcf8f', guideName: 'Toni', fact: 'Miners looked for gold here. They found warm air.', shot: [[26, 21, 34], [0, 2.2, -1.5]],
     spot: (s, r) => [(r() - 0.5) * 9, 0.14, 3 + r() * 1.6], look: [-2, -3] },
   { id: 'ski', name: 'Ski Slope', the: 'the Ski Slope', build: buildSki, unlock: 1.5e6, cost: 2.5e5, growth: 1.12, income: 2.2e4, time: 18, guide: 3.5e7, x: -46, z: -40, ry: 0.1, gate: [0, 9], q: [0, 1], exit: 4.6, mount: MOUNT, road: 'ski', glow: '#dfeaff', hours: [7, 24], guideName: 'Sepp', fact: 'The last run ends at the hut. Always.',
     spot: (s, r) => [(r() - 0.5) * 15, 0.14, 4.6 + r() * 2.6], look: [0, -8], tall: 2.4 },
