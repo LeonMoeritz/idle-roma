@@ -257,7 +257,7 @@ func _make_top() -> void:
 # ---- bottom bar ----
 const DOCK := [["projects", "crane", "Build"], ["staff", "staff", "Staff"], ["world", "globe", "World"], ["festa", "festa", "Festa"], ["goals", "goals", "Goals"]]
 const HIGH := 82.0          # of a button; less on a low window, see layout()
-const WATCH := ["watch", "watch", "Watch"]      # lights up all tourists: last on the rail of a computer, above the right end of the bar on a phone
+const WATCH := ["watch", "watch", "Watch"]      # lights up all tourists: last on the rail of a computer, under the right end of the top bar on a phone
 var dock := {}
 
 func _dock_text(id: String, fallback: String) -> String:
@@ -562,7 +562,11 @@ func layout() -> void:
 	else:
 		bar.position = Vector2((s.x - bar.size.x) / 2, s.y - low - bar.size.y)
 		w.watch.reset_size()
-		w.watch.position = Vector2(bar.position.x + bar.size.x - w.watch.size.x, bar.position.y - w.watch.size.y - 10)
+		w.watch.position = Vector2(w.top.position.x + bar_w - w.watch.size.x, under)
+		# the city service makes room for it, and goes under what stands on the left if it has to
+		w.alarm.position.x = minf(w.alarm.position.x, w.watch.position.x - w.alarm.size.x - 6)
+		for n in ["party", "fps"]:
+			if w[n].visible and w.alarm.get_rect().intersects(w[n].get_rect()): w.alarm.position.y = w[n].position.y + w[n].size.y + 6
 	for m in dock: dock[m].badge.position = Vector2(minf(dock[m].button.custom_minimum_size.x / 2 + 14, dock[m].button.custom_minimum_size.x - 23), -4)
 	board_new = 2
 	if not sheet: return
@@ -966,6 +970,7 @@ func refresh(all := true) -> void:
 	_write("rate", "+" + Texts.fmt(Economy.per_day()) + Game.t("/day"))
 	_write("hearts", Texts.fmt(Happiness.hearts()))
 	_write("gems", str(Game.gems))
+	var row := [w.fps.visible, w.party.visible]      # what stands under the top bar: the rest of that row moves when it changes
 	w.fps.visible = show_fps and not title
 	var h := Game.hour()
 	_write("time", "%d:%d0" % [int(h), int(fmod(h, 1) * 6)])
@@ -992,6 +997,7 @@ func refresh(all := true) -> void:
 	_refresh_houses()
 	w.party.visible = Game.w.festa > 0 and not main.globe.on
 	w.party_t.text = "2x " + Texts.fmt_time(Game.w.festa)
+	if row != [w.fps.visible, w.party.visible]: layout.call_deferred()
 	for m in dock:
 		var on: bool = main.watch.on and not main.globe.on if m == "watch" else main.globe.on if m == "world" else mode == m and not main.globe.on
 		if dock[m].get("on") == on: continue
@@ -1099,7 +1105,7 @@ func _sheet_glide(dt: float) -> void:
 	w.scroll.scroll_vertical = roundi(sheet_pos)
 
 ## While the settings are open the top bar fades out, and comes back afterwards. The bottom bar always stays, over the globe as well;
-## only the title screen and the flight to another city do without it. The eye above its right end makes way for the panels.
+## only the title screen and the flight to another city do without it. The eye under the top bar makes way for the panels.
 var bars := 1.0
 var low_bar := 1.0
 var eye := 1.0
