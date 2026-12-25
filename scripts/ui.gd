@@ -49,7 +49,9 @@ var dev := "city"                  # and which one of the developer page: city, 
 var figure := "overview"          # and which page of the statistics, a key of PAGES in figures_panel.gd
 var key := ""
 var buy: String:                   # so many levels at once, see Economy.amount()
-	get: return str(Game.w.get("buy", "1"))
+	get:
+		var b := str(Game.w.get("buy", "1"))
+		return b if b in ["1", "10", "star"] else "1"      # there was a "max" until December 2026
 	set(v): Game.w.buy = v
 var incoming := {}                 # the save of another device, until the player has said yes
 var note := ""                     # and what became of the last try
