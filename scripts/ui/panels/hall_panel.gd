@@ -21,7 +21,7 @@ func _level() -> Control:
 	var body := column(4, [stars_row(l, TownHall.MAX), facts([
 		fact("gem", "Places for items", str(TownHall.ITEMS[l - 1]), "" if full else str(TownHall.ITEMS[l])),
 		fact("heart", "Places for policies", str(TownHall.POLICIES[l - 1]), "" if full else str(TownHall.POLICIES[l]))])])
-	return item("townhall", Game.t("Town hall") + " " + Texts.city_name(), body, label(Game.t("Max"), 16, GREEN, HEAD) if full else price_button("hall_c", TownHall.cost(), TownHall.improve))
+	return item("townhall", Game.t("Town hall of %s") % Texts.city_name(), body, label(Game.t("Max"), 16, GREEN, HEAD) if full else price_button("hall_c", TownHall.cost(), TownHall.improve))
 
 # ---- somebody special at the door ----
 func _visitor(id: String) -> Control:
@@ -29,13 +29,12 @@ func _visitor(id: String) -> Control:
 	var n := TownHall.price_of(id)
 	var hire := price_button(str(n), n, func():
 		if TownHall.hire(): changed("up"), true)
-	var c := item_card(id, [wide(label(Game.t("Hire for good"), 15, BROWN, HEAD)), press(label(Game.t("No, thanks"), 13, SOFT), 40, Color.TRANSPARENT, Color.TRANSPARENT, func():
+	var no := press(line_free(label(Game.t("Sure?" if ui.sure else "No, thanks"), 13, RED2 if ui.sure else SOFT)), 40, Color("#ffedbd"), Color("#ffedbd"), func():
 		if ui.sure: TownHall.send_away()
 		ui.sure = not ui.sure
-		changed(), 10, 6) if not ui.sure else text_button(Game.t("Sure?"), func():
-		ui.sure = false
-		TownHall.send_away()
-		changed()), hire], Color("#ffe39a"))
+		changed(), 12, 6)
+	no.custom_minimum_size.x = 92
+	var c := item_card(id, [middle(label(Game.t("Hire for good"), 15, BROWN, HEAD)), no, hire], Color("#ffe39a"))
 	return column(3, [row(6, [line(label(Game.t("Somebody waits at the door!"), 17, RED2, HEAD)), w.stay]), c])
 
 # ---- the items ----
@@ -69,7 +68,9 @@ func _place(open: bool) -> Control:
 		plus.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		p.add_child(plus)
 	else:
-		var lock := icon("lock", 20)
+		var lock := icon("lock", 22)
+		lock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		lock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		lock.modulate = Color(0.5, 0.38, 0.28, 0.5)
 		p.add_child(lock)
 	return p

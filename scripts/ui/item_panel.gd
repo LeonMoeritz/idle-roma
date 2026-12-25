@@ -51,9 +51,9 @@ func _corner(b: Control, what: Control, color: Color, where: Control.LayoutPrese
 ## Many tiles, and the card of the one that was tapped right below its row. each = {id, count, from, known}.
 func tiles(list: Array, card: Callable) -> Control:
 	var out := column(7, [])
-	const ACROSS := 5
-	for i in range(0, list.size(), ACROSS):
-		var some := list.slice(i, i + ACROSS)
+	var across := int((minf(520.0 if ui.desktop() else 460.0, ui.root.size.x - 20) - 40) / 66)
+	for i in range(0, list.size(), across):
+		var some := list.slice(i, i + across)
 		var r := row(6, [])
 		for q in some: r.add_child(tile(q.id, 60, q.get("count", 0), q.get("from", ""), q.get("known", true)))
 		out.add_child(r)
