@@ -8,6 +8,7 @@
    python3 tools/board.py free <number> ["<text>"]             put it back into the backlog
    python3 tools/board.py done <number> ["<text>"]             finished and on main
    python3 tools/board.py wait [seconds]                       ends as soon as somebody else writes something, and prints it (run it in the background)
+   python3 tools/board.py deployed [commit]                    ends when the commit (or this branch as it is) is live, or its deploy failed (run it in the background)
    python3 tools/board.py hook <event>                         for .claude/settings.json: what is new since the last look
 Needs gh (signed in). The repo is public, so only what people with write access say is shown."""
 import json, os, re, subprocess, sys, time
@@ -189,6 +190,26 @@ def wait(secs):
     print('\n'.join(['nothing to answer on the board'] + kept))
 
 
+def deployed(commit, secs=1700):
+    """Waits until a deploy that contains the commit is finished. Not only its own run: one that waits is cancelled as soon as somebody pushes after it, the next one brings both.
+    Ends with 0: live, 1: failed, 2: not known yet"""
+    def holds(sha): return subprocess.run(['git', 'merge-base', '--is-ancestor', commit, sha], capture_output=True).returncode == 0
+    commit = sh('git', 'rev-parse', '--verify', commit + '^{commit}'); start = time.time(); trouble = ''
+    sh('git', 'fetch', '-q', 'origin', 'main')
+    if not holds('origin/main'): sys.exit(f'{commit[:7]} is not on main. Was it squashed or rebased, name the commit it became there: board.py deployed <commit>')
+    while time.time() - start < secs:
+        try:
+            runs = api('actions/workflows/deploy-web.yml/runs?branch=main&per_page=50')['workflow_runs']; sh('git', 'fetch', '-q', 'origin', 'main'); trouble = ''
+            runs = [r for r in runs if r['event'] != 'pull_request' and holds(r['head_sha'])]      # newest first
+            good = next((r for r in runs if r['conclusion'] == 'success'), None)
+            if good: return print(f"LIVE: {commit[:7]} is deployed, {good['html_url']}\nTell your user now, and that this chat can be archived if nothing is left to do in it (CLAUDE.md, rule 6).")
+            if runs and all(r['status'] == 'completed' for r in runs) and time.time() - start > 60:      # a minute for the run of a newer push to appear
+                sys.exit(f"NOT LIVE: the deploy of {commit[:7]} ended with {runs[0]['conclusion']}, {runs[0]['html_url']}\nFind out why and mend it, or tell your user. The chat is still needed.")
+        except (RuntimeError, subprocess.TimeoutExpired) as e: trouble = f' Last trouble: {str(e)[:200]}'
+        time.sleep(20)
+    print(f'{commit[:7]}: no finished deploy yet, start this again.{trouble}'); sys.exit(2)
+
+
 def main(a):
     if not a: return print('\n'.join(show()))
     if a[0] == 'hook':
@@ -197,6 +218,7 @@ def main(a):
             if a[1] == 'SessionStart': print(json.dumps({'hookSpecificOutput': {'hookEventName': a[1], 'additionalContext': f'The board of this repo could not be read ({str(e)[:200]}). Run python3 tools/board.py before you start a task; does it fail too, tell your user that you do not see the notes of the others.'}}))
         return
     if a[0] == 'wait': return wait(int(a[1]) if len(a) > 1 else 7000)
+    if a[0] == 'deployed': return deployed(a[1] if len(a) > 1 else 'HEAD')
     n = int(a[1].lstrip('#')) if a[0] in ('take', 'read', 'say', 'free', 'done') else 0; text = ' '.join(x for x in a[2:] if x != '--anyway')
     if a[0] == 'new':
         odd = [x.strip() for x in a[2].split(',') if x.strip().lower() not in AREAS and '/' not in x]
@@ -208,7 +230,7 @@ def main(a):
     elif a[0] == 'take': take(n, '--anyway' in a); own(n, True); print(f'#{n} is yours. Read this before you start:'); main(['read', str(n)])
     elif a[0] == 'say': say(n, text)
     elif a[0] == 'free': change(n, me(), False); own(n, False); say(n, 'Free again. ' + text)
-    elif a[0] == 'done': say(n, 'Done. ' + text); change(n, me(), False); own(n, False); api(f'issues/{n}', 'PATCH', state='closed', state_reason='completed')
+    elif a[0] == 'done': say(n, 'Done. ' + text); change(n, me(), False); own(n, False); api(f'issues/{n}', 'PATCH', state='closed', state_reason='completed'); print('Is it on main: board.py deployed in the background now, and tell your user when it is live (CLAUDE.md, rule 6).')
     else: sys.exit(__doc__)
 
 
