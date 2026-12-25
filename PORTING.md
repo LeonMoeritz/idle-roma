@@ -391,3 +391,8 @@ A roof of leaves that goes up and down, crowns on it (their sway of 0.0015 tells
 
 ## The globe (scripts/globe.gd, shaders/globe.gdshader, shaders/space.gdshader)
 The Earth is not exported from the page: tools/globe.py makes land, sea, clouds and the lights of the towns out of free maps (what they are and where they come from is written at its top; they are not in the repo), tools/globe.gd turns that into models/globe_*.res. The coast is cut into the triangles exactly, so there is no texture. All of it is five draws and has no shadows and no lamps: the shader works out the light from where the sun stands by the clock of the game, so that it is day or night at a city on the globe when it is in the city. Only the small picture of the clouds' shadow is a texture.
+
+### Streets for people only
+
+A street of a city's plan (`streets` in tools/web/js/<city>.js) with `foot: <metres from its middle to the houses>` belongs to those who walk: no cars, no lights, no crossings, pavement from wall to wall (colour `lane` in STYLE of tools/town_ground.py), houses right up to it. Its ends may be bare points `[x, z]`, which become nodes. `Streets.edges` holds the streets for cars only, `Streets.walks` those for people; `Streets.nearest()` knows the first kind, `Streets.around()` both. `blocks.lane(kit, street, o)` of the theme puts stalls, lanterns and posts into it. Under the ring line of Hong Kong `foot` must be 4.
+`blocks.dense` makes rows without a gap: every house takes the room there is, up to the next one or the end of the row.

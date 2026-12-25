@@ -89,6 +89,7 @@ function makeStreets() {
   /* Crossings at junctions: e.cross = how far from either end of a street, or 0. Where streets meet at a sharp
      angle they move back until both ends lie on a pavement instead of in the other street. */
   /* On the ground there are only the two ends of a road on pillars, up to where its ramp begins; `roads` has all of it, for the cars. */
+  for (const n in NODES) { deg[n] ??= 0; meet[n] ??= 0; }
   const walks = edges.filter((e) => e.foot); for (const e of walks) edges.splice(edges.indexOf(e), 1);
   const roads = edges.slice(), decks = roads.filter((e) => e.air); for (const e of decks) { edges.splice(edges.indexOf(e), 1); for (const end of [0, 1]) { const n = end ? e.b : e.a, tip = n + '^' + (end ? e.a : e.b), pts = cut(e.pts, end ? e.len - DECK.foot : 0, end ? 0 : e.len - DECK.foot).map((p) => [...p]); if (end) pts.reverse(); if (end) for (const p of pts) { p[2] *= -1; p[3] *= -1; } NODES[tip] = pts.at(-1).slice(0, 2); deg[tip] = 1; edges.push({ ...e, a: n, b: tip, len: DECK.foot, air: 0, stub: true, pts }); } }
   const town = edges.filter((e) => !e.outer);
