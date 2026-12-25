@@ -32,10 +32,12 @@ const onLadder = (list) => list.map((l, i) => Object.assign({}, LADDER[i], l));
 
 /* City projects: each adds something to the map. The bus service is of use by itself and has mult 1, the others raise all income of the city. */
 const STREET_PROJECTS = { signals: ['Traffic lights', 'Lights guide cars and people at every junction.'], bus: ['Bus service', 'Buses bring guests to stops at every sight.'] };   // the same words everywhere
+/* What fills the streets of a city whose theme builds it in layers (T.layers, tools/web/js/world.js), each after the project it follows in the shop */
+const STREET_LAYERS = [{ id: 'market', after: 'gelato', cost: 3000, mult: 1.03, icon: 'bag' }, { id: 'greens', after: 'bus', cost: 9000, mult: 1.03, icon: 'spring' }, { id: 'lanterns', after: 'lights', cost: 2e5, mult: 1.04, icon: 'festa' }, { id: 'bustle', after: 'signals', cost: 1e6, mult: 1.04, icon: 'cash' }, { id: 'neon', after: 'vespa', cost: 5e6, mult: 1.06, icon: 'sign_arc' }];
 const makeProjects = (t) => [
   { id: 'gelato', cost: 2500, mult: 1.25, icon: 'gelato' }, { id: 'bus', cost: 5000, mult: 1, icon: 'bus' }, { id: 'lights', cost: 1.5e5, mult: 1.3, icon: 'lamp' }, { id: 'signals', cost: 8e5, mult: 1.2, icon: 'signal' }, { id: 'vespa', cost: 4e6, mult: 1.4, icon: 'vespa' },
   { id: 'metro', cost: 1.5e8, mult: 1.4, icon: 'train' }, { id: 'boats', cost: 2.5e9, mult: 1.75, icon: 'boat' }, { id: 'balloon', cost: 4e10, mult: 2, icon: 'balloon' }
-].filter((p) => t[p.id] !== null && (p.id !== 'metro' || t.metro)).map((p) => Object.assign(p, { name: (t[p.id] || STREET_PROJECTS[p.id])[0], text: (t[p.id] || STREET_PROJECTS[p.id])[1] }));
+].flatMap((p) => [p, ...STREET_LAYERS.filter((q) => q.after === p.id)]).filter((p) => t[p.id] !== null && (!p.after || t[p.id]) && (p.id !== 'metro' || t.metro)).map((p) => Object.assign(p, { name: (t[p.id] || STREET_PROJECTS[p.id])[0], text: (t[p.id] || STREET_PROJECTS[p.id])[1] }));
 
 /* City services: one of each in every city (stations, vehicles and incidents are in services.js). */
 const SERVICES = [

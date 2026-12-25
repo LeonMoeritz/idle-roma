@@ -5,6 +5,7 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 #include "res://shaders/ground.gdshaderinc"
 global uniform float g_night;
 global uniform float g_time;
+global uniform vec3 g_near;
 varying vec3 tint;
 void vertex() {
 	vec3 off = vec3(0.0);
@@ -15,7 +16,7 @@ void vertex() {
 		shine = 2.2 * smoothstep(-0.2, 0.8, sin(g_time * 1.3 + own * 4.0));
 	}
 	vec4 p = VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz + off + vec3(0.0, ground_at(MODEL_MATRIX[3].xz).r, 0.0), 1.0);
-	p.xy += VERTEX.xy * INSTANCE_CUSTOM.w;
+	p.xy += VERTEX.xy * INSTANCE_CUSTOM.w * step(g_near.y, -p.z);      // gone with its lamp
 	POSITION = PROJECTION_MATRIX * p;
 	tint = INSTANCE_CUSTOM.rgb * shine;
 }

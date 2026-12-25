@@ -32,8 +32,6 @@ function buildDecks(k, look = {}) {
         if (air) { const q = [[UP + 0.06, 0.92]]; for (const [y, z] of q) for (const D of [1, -1]) slope(u + s * 0.012 * D, a.h + y, b.h + y, u + s * (0.1 + 0.012 * D), a.h + z, b.h + z, i % 4 === 1 ? shadeHex(c.glass, 1.12) : c.glass, N.map((v) => v * D)); }
       }
       if (A > 0 && Z > 0) face(a.P(-W * 0.52, a.f - 0.46), a.P(W * 0.52, a.f - 0.46), b.P(W * 0.52, b.f - 0.46), b.P(-W * 0.52, b.f - 0.46), shadeHex(c.under, 0.9), [0, -1, 0]); else if (A > 0 || Z > 0) { const q = A > 0 ? a : b, o = A > 0 ? b : a; face(q.P(-W, 0), q.P(W, 0), q.P(W, q.f), q.P(-W, q.f), c.wall, q.P(0, 0).map((v, i) => v - o.P(0, 0)[i])); }
-      /* a joint in the carriageway every now and then, and studs that shine back */
-      if (i % 9 === 4) { const f = 0.05; face(a.P(-W + B, a.h + 0.014), a.P(W - B, a.h + 0.014), b.P(W - B, a.h + 0.014 + (b.h - a.h) * f).map((v, j) => j === 1 ? v : a.P(W - B, 0)[j] + (v - a.P(W - B, 0)[j]) * f), b.P(-W + B, a.h + 0.014 + (b.h - a.h) * f).map((v, j) => j === 1 ? v : a.P(-W + B, 0)[j] + (v - a.P(-W + B, 0)[j]) * f), '#3f434c'); }
     }
     const stand = (d, fn) => { const p = deckPoint(e, d); k.at(p[0], deckAt(e, d) + 0.1, p[1], Math.atan2(-p[3], p[2]), fn); };      // x = across the road
     for (const end of [0, 1]) {

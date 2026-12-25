@@ -7,6 +7,7 @@ for what, to in plan.items():
     id, _, s = what.rpartition(' ')
     if what == 'town': own = D
     elif what in ('cafes', 'park'): own = D[what]
+    elif what in D.get('layers', {}): own = D['layers'][what]
     elif id in D['sites']: own = D['sites'][id]['stages'][int(s)]
     else: own = next(t for t in D['transit'] if t['id'] == id)['looks'][int(s) + 1]
     out = []

@@ -39,6 +39,10 @@ var hollows := Hollows.new()
 var light_show := LightShow.new()
 var beams := Beams.new()
 var metro := Metro.new()
+var firmament := Firmament.new()
+var afar := Afar.new()
+var rising := Rising.new()
+var layers := {}            # city project -> the tiles of the town it adds (tools/tile_models.gd)
 var blend := Blend.new()
 var plate := Plate.new()
 var people := People.new()
@@ -124,7 +128,8 @@ func _ready() -> void:
 	pictures.main = self
 	pictures.simulation.main = self
 	await _build_town()
-	for n in [night, light_show, metro, people, watch, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, halls, globe, quality, sunlight, hollows, beams, plate, blend]: add_child(n)
+	rising.fx = fx
+	for n in [firmament, afar, night, light_show, metro, people, watch, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, halls, globe, quality, sunlight, hollows, beams, plate, blend]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	wildlife.setup()
@@ -338,13 +343,17 @@ func _build_town() -> void:
 		var town: Node3D = load(town_at).instantiate()
 		for t: MeshInstance3D in town.get_children():   # each tile keeps its own shadow setting
 			t.material_override = land if t.name.begins_with("tg") else mat      # tg...: the ground around the city (tools/tile_models.gd)
+			if t.name.begins_with("tp_"): layers.get_or_add(t.name.get_slice("_", 1), []).append(t)
 			Ground.tell(t)
 			Plate.still(t)
 		if Game.data.has("bare") and not Relief.on: Roads.strip(town, Game.data.bare, Game.data.crossings)
 		add_child(town)
 	else:
 		for q in Game.data.statics:
-			if Game.res(q.name).get_surface_count(): Plate.still(mesh(q.name, self, q.cast))
+			if not Game.res(q.name).get_surface_count(): continue
+			var part := mesh(q.name, self, q.cast)
+			Plate.still(part)
+			if q.has("project"): layers[q.project] = [part]
 	River.build(self)
 	if Game.has_res("outer_harbour"): Plate.still(mesh("outer_harbour", self))      # moored along the quays
 	await _built(0.2)
@@ -401,7 +410,7 @@ func _build_town() -> void:
 			var a: Array = q.at.slice(i * 16, i * 16 + 16)
 			xforms.append(Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10])), Vector3(a[12], a[13], a[14])))
 		var made := _tiled(Game.res(q.name), xforms, [], mat if q.name.begins_with("around_low") else leafy, not q.name.begins_with("around_low"))   # grass and flowers throw no shadow
-		if not q.name.begins_with("around_low"): for n in made: Far.add(n.multimesh, "res://models/%s/%s.res" % [Game.city, q.name])
+		if not q.name.begins_with("around_low"): for n in made: Far.add(n.multimesh, "res://models/%s/%s.res" % [Game.city, q.name], true)
 		if q.has("when"): slope[q.when].append_array(made)
 	for q in Game.data.get("parked", []):      # cars that nobody drives (tools/parked.py)
 		var xforms := []
@@ -507,7 +516,7 @@ func _relight() -> void:
 	for id in _built_up(): dark[id] = sites[id].dark
 	var lit := {}
 	for id in transit.places: lit[id] = transit.places[id].look - 1
-	night.refresh(looks, mats, Economy.has_project("lights") or preview == 5, lit, dark)
+	night.refresh(looks, mats, Economy.has_project("lights") or preview == 5, lit, dark, layers.keys().filter(_has))
 
 ## Sights that are closed at night and really go dark then.
 func _lights_out() -> void:
@@ -534,6 +543,9 @@ func set_preview(s: int) -> void:
 ## What city projects add to the streets.
 func _projects() -> void:
 	extras.refresh()
+	for id: String in layers: for n: MeshInstance3D in layers[id]: n.visible = _has(id)
+	people.show_folk(_has)
+	light_show.allowed = not layers.has("neon") or _has("neon")
 	for k in ["vespa", "bus"]: traffic.show_kind(k, _has(k))
 	buses.on = _has("bus")
 	metro.run(Metro.TRAINS if _has("metro") else 1)
@@ -671,7 +683,10 @@ func _on_built(id: String) -> void:
 	_projects()
 	_relight()
 	ui.sound("stage")
-	camera.visit(_added(id), 24.0 if id == "vespa" else 0.0)
+	var spots := _added(id)
+	camera.visit(spots, 24.0 if id == "vespa" else 0.0)
+	if spots.is_empty() or id in ["vespa", "boats", "balloon"]: return
+	rising.start(layers.get(id, extras.groups[id].get_children() if extras.groups.has(id) else []), spots, Vector3(camera.aim.x, 0, camera.aim.z))
 
 ## A decoration is up: show it. Fireworks begin with a salute, whatever the hour is.
 func _on_decorated(id: String) -> void:
@@ -694,6 +709,7 @@ func _added(id: String) -> Array:
 		"metro": return metro.stations()
 		"boats": return extras.sailing(clock + 3).map(func(p): return flat.call(p.x, p.z))      # the camera gets there first, then they pass by
 		"balloon": return Game.data.extras.balloons.map(func(q): return Vector3(q.x, maxf(0, q.y - Relief.around(q.x, q.z) - Ground.at(q.x, q.z)), q.z))
+	if layers.has(id): return Game.data.layers[id].spots.map(func(q): return flat.call(q[0], q[1]))
 	return []
 
 func _on_lined(id: String) -> void:
@@ -787,7 +803,9 @@ func _process(real: float) -> void:
 		else: night.update()
 		quality.set_night(night.night > 0)
 		if not globe.on: Look.update(Game.hour(), night.night, sun)
-	var growing := false
+	rising.update(dt)
+	if rising.busy(): sunlight.stale = true
+	var growing := rising.busy()
 	for id in _built_up():
 		var v: Site = sites[id]
 		if v.pop >= 1: continue
@@ -820,6 +838,8 @@ func _process(real: float) -> void:
 	decor.update(clock, dt)
 	mood.update(clock, Vector3(camera.now.x, 0, camera.now.z), camera.now.dist, camera.eye.position, night.night, not globe.on)
 	weather.update(Vector3(camera.now.x, 0, camera.now.z), camera.now.dist, not globe.on)
+	firmament.update(camera.eye, night, clock, globe.on)
+	afar.update(camera.eye, camera.now.dist, quality.step <= 2 and not globe.on)
 	_gleam(dt)
 	if frame.visible: frame.position.y = Relief.rise(frame.position.x, frame.position.z) + 0.16 + sin(clock * 3) * 0.05
 	camera.place(dt)

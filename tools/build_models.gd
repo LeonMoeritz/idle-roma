@@ -133,6 +133,7 @@ func _init() -> void:
 			if f.ends_with(".bin"): _model(from + f, to + f.get_basename() + ".res", f.begins_with("static"))
 		_lamps(from + "lamps.f32", to + "lamps.res", int(data.lamps.w), int(data.lamps.h))
 		_lamps(from + "lamps_cafes.f32", to + "lamps_cafes.res", int(data.cafes.patch[2]), int(data.cafes.patch[3]))
+		for id: String in data.get("layers", {}): _lamps(from + "lamps_%s.f32" % id, to + "lamps_%s.res" % id, int(data.layers[id].patch[2]), int(data.layers[id].patch[3]))
 		if data.has("park"): _lamps(from + "lamps_park.f32", to + "lamps_park.res", int(data.park.patch[2]), int(data.park.patch[3]))
 		for id in data.sites:
 			for s in range(1, data.sites[id].stages.size()):

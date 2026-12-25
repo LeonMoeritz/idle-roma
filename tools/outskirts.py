@@ -440,7 +440,27 @@ def away(t):
     """The frame of a terminus: from a point (metres behind it, metres to the side) to the town. Its tracks run off behind it, whichever way it looks."""
     s, c = math.sin(t['ry']), math.cos(t['ry']); return lambda a, b=0.0: (t['x'] - a * s + b * c, t['z'] - a * c - b * s)
 
-def level_crossing(town_mesh, avenue, t, dist):
+# The line out of town: bed and sleepers. A great city has it on grey ballast between two kerbs, with walls of glass against the noise and masts for the wire
+TRACK = {'shanghai': dict(bed='#858b93', sleeper='#c3c7cc', wall=['#aeb4bb', '#8fb9c9', '#dfe4e8'], mast='#7b838d')}
+def track_walls(t, dist, S):
+    """What stands beside the tracks (away), from the avenue on until the haze takes it"""
+    A, q, out = away(t), TRACK[S], []; s, c = math.sin(t['ry']), math.cos(t['ry'])
+    def put(a0, a1, b0, b1, y0, y1, col):
+        P = [A(a, b) for a, b in ((a0, b0), (a1, b0), (a1, b1), (a0, b1))]; m = Mesh(); lo, hi = [(x, y0, z) for x, z in P], [(x, y1, z) for x, z in P]; m.quad(*hi, rgb(col))
+        for i in range(4): j = (i + 1) % 4; m.quad(lo[i], lo[j], hi[j], hi[i], rgb(col))
+        m.outward(np.array([sum(p[0] for p in P) / 4, (y0 + y1) / 2, sum(p[1] for p in P) / 4])); out.extend(m.v)
+    start = next(a for a in np.arange(12, 120, 0.5) if all(dist(*A(a, b)) > 9.5 for b in (-7.4, 0, 7.4)))
+    for i in range(24):
+        a = start + i * 4
+        for e in (-7.2, 7.2):
+            put(a, a + 4, e - 0.16, e + 0.16, -0.1, 0.62, q['wall'][0]); put(a + 0.1, a + 3.9, e - 0.04, e + 0.04, 0.62, 1.9, q['wall'][1]); put(a, a + 4, e - 0.09, e + 0.09, 1.9, 2.0, q['wall'][2]); put(a - 0.09, a + 0.09, e - 0.13, e + 0.13, 0.5, 2.05, q['wall'][2])
+        if i % 4 == 2:
+            for e in (-6.6, 6.6): put(a - 0.13, a + 0.13, e - 0.13, e + 0.13, 0, 5.4, q['mast'])
+            put(a - 0.09, a + 0.09, -6.6, 6.6, 5.1, 5.3, q['mast']); [put(a - 0.04, a + 0.04, b - 0.04, b + 0.04, 4.3, 5.1, q['mast']) for b in (-5, 0, 5)]
+    for b in (-5, 0, 5): put(start, start + 96, b - 0.02, b + 0.02, 4.26, 4.3, '#4a5058')
+    return out
+
+def level_crossing(town_mesh, avenue, t, dist, sleeper='#86604a'):
     """Where the tracks of a terminus go over the ring avenue: rails and sleepers in the open, planks between the rails on the street,
        a line to stop at and a barrier on both sides. Returns what stands up, and the gates. Built in the frame of the station (away() above), tracks at z = -5, 0 and 5."""
     A, sn, cs, x, z, g, there = away(t), math.sin(t['ry']), math.cos(t['ry']), 0.0, 0.0, Mesh(), dist
@@ -456,7 +476,7 @@ def level_crossing(town_mesh, avenue, t, dist):
             up += box((a - 1.5, 0.02, z + t + o - 0.06), (b + 0.6, 0.185, z + t + o + 0.06), steel)
             for e in (-0.14, 0.14): g.quad((a, 0.156, z + t + o + e - 0.05), (b, 0.156, z + t + o + e - 0.05), (b, 0.156, z + t + o + e + 0.05), (a, 0.156, z + t + o + e + 0.05), rgb('#4e4a52'))      # the grooves for the wheels
         e = b + 0.6                              # behind it: sleepers, and rails into the haze
-        while e < x + 110: g.quad((e, 0.05, z + t - 1), (e + 0.42, 0.05, z + t - 1), (e + 0.42, 0.05, z + t + 1), (e, 0.05, z + t + 1), rgb('#86604a')); e += 1.3
+        while e < x + 110: g.quad((e, 0.05, z + t - 1), (e + 0.42, 0.05, z + t - 1), (e + 0.42, 0.05, z + t + 1), (e, 0.05, z + t + 1), rgb(sleeper)); e += 1.3
         for o in (-0.62, 0.62): up += box((b + 0.6, -0.1, z + t + o - 0.06), (x + 190, 0.16, z + t + o + 0.06), steel)
     for k in (-1, 1):                            # an arm from the outer kerb over the whole avenue, and a line on the road in front of it
         s = ring_.intersection(LineString([(x, z + k * 7.6), (x + 60, z + k * 7.6)])); s = ring_.project(s); p = ring_.interpolate(s); (ux, uz) = street_net.heading(ring_, s); nx, nz = -uz, ux
@@ -1663,7 +1683,7 @@ def build(city):
             nx, nz = slope(x, z)
             for o in (-3.9, 3.9): P = lambda p, y, k: (p[0] + nx * (o + k), y, p[1] + nz * (o + k)); g.quad(P(a, 0, 0), P(b, 0, 0), P(b, 0.7, 0), P(a, 0.7, 0), rgb(S['kerb'])); g.quad(P(a, 0, .3), P(b, 0, .3), P(b, 0.7, .3), P(a, 0.7, .3), rgb(S['kerb'])); g.quad(P(a, .7, 0), P(b, .7, 0), P(b, .7, .3), P(a, .7, .3), rgb('#fff6e0'))
     for t in rail:
-        line = [away(t)(i) for i in range(0, 200, 5)]; strip(line, -8, 8, 0.02, rgb('#b3a294'), 0.0); along(line, 13, keep)
+        line = [away(t)(i) for i in range(0, 200, 5)]; strip(line, -8, 8, 0.02, rgb(TRACK.get(city, {}).get('bed', '#b3a294')), 0.0); along(line, 13, keep)
     for line in high: along(line, 5.2, keep); along(line, 4.2, laned)
     if wild:
         for pts in roads:
@@ -1883,7 +1903,7 @@ def build(city):
                     e = hit.centroid; l = math.dist((x, z), (e.x, e.y)) or 1; x += (x - e.x) / l * 0.8; z += (z - e.y) / l * 0.8
             homes[name] = left
         lawns = infill(city, D, S, net, L, w_, [*tracks, *room], homes, home, dist, busy, trees); g.v += lawns.outward(np.array([0, -1e6, 0])).v
-        for t in rail: up, gate = level_crossing(g_ := Mesh(), avenue, t, dist); g.v += g_up(g_).v + up; rails = gate; barriers(raw)
+        for t in rail: up, gate = level_crossing(g_ := Mesh(), avenue, t, dist, TRACK.get(city, {}).get('sleeper', '#86604a')); g.v += g_up(g_).v + up + (track_walls(t, dist, city) if city in TRACK else []); rails = gate; barriers(raw)
         for t in trees: t[:] = [v for i in range(0, len(t), 16) if not green_.contains(Point(t[i + 12], t[i + 14])) for v in t[i:i + 16]]
     for v in range(3): house(city, S, v, True).save(raw + f'around_house{v}.bin'); house(city, S, v, False).save(raw + f'around_far{v}.bin')
     D['around'] = {'roofs': S['roofs'] + S.get('near', []), 'houses': homes, **({'rails': rails} if net and rail else {})}

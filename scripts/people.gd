@@ -153,7 +153,7 @@ func setup() -> void:
 	mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
 	mm.mesh = load("res://models/person.res")
 	Far.add(mm, "res://models/person.res")
-	var most := maxi(Game.RUSH_PEOPLE if Game.full else MAX, Game.stress.people + LOCALS + 40) + int(MORE.get(Game.city, 0))
+	var most: int = maxi(Game.RUSH_PEOPLE if Game.full else MAX, Game.stress.people + LOCALS + 40) + int(MORE.get(Game.city, 0)) + Game.data.get("folk", []).size()
 	mm.instance_count = most
 	for i in most: mm.set_instance_color(i, Color.WHITE)
 	var node := MultiMeshInstance3D.new()
@@ -193,6 +193,7 @@ func setup() -> void:
 		rounds.append(h)
 	_setup_tickets()
 	_setup_hearts()
+	for q: Array in Game.data.get("folk", []): all_folk.append(Folk.new(q))
 
 func _mark(runs: Array, kind: int, crossing: int) -> void:
 	for i in range(0, runs.size(), 2):
@@ -607,6 +608,52 @@ func _seat(p: Person, h: Place) -> void:
 	face(p, h)
 	p.ry = p.want
 
+## People who stay at one place of the city: at the stalls, on the stools, under the shelters. They turn to each other and back now and then,
+## the rest is up to the graphics card; one of them is looked at per picture.
+class Folk:
+	var at: Vector3
+	var ry: float
+	var turned := 0.0
+	var until := 0.0
+	var own := randf() * 0.99
+	var msg: Transform3D
+	var looks: Color
+	var layer := 0       # 1 and more: comes with a project of the streets, counted as in Game.data.layers
+	func _init(q: Array) -> void:
+		layer = int(q[5]) if q.size() > 5 else 0
+		at = Vector3(q[0], q[1], q[2])
+		ry = q[3]
+		looks = Color(q[4], randi() % 6 + 6 * (randi() % 3) + 60 * (randi() % 9), randi() % 6 + 12 * (randi() % 4), (1 if randf() < 0.45 else 0) + (256 if q[4] == 2 and randf() < 0.5 else 4 if randf() < 0.2 else 0))
+		msg = Glide.say(at, at, ry, ry, 0, Glide.BODY, Glide.BODY, 1, own)
+
+var folk: Array[Folk] = []
+var all_folk: Array[Folk] = []
+var folk_at := 0
+var folk_seen := -1
+## Those at the stalls are only there once the stalls are.
+func show_folk(has: Callable) -> void:
+	var ids: Array = Game.data.get("layers", {}).keys()
+	var there := all_folk.filter(func(f): return f.layer < 1 or f.layer > ids.size() or has.call(ids[f.layer - 1]))
+	for f in folk: if f not in there: shapes.take(f)
+	folk.assign(there)
+	folk_seen = -1
+
+func _mind_folk(t: float) -> void:
+	if folk.is_empty(): return
+	if folk_seen != Glide.looks_new:
+		folk_seen = Glide.looks_new
+		for f in folk:
+			if Glide.sees(f.at): shapes.put(f, f.msg, f.looks)
+			else: shapes.take(f)
+	folk_at = (folk_at + 1) % folk.size()
+	var f := folk[folk_at]
+	if t < f.until or not shapes.place.has(f): return
+	f.until = t + randf_range(5, 16)
+	var to := 0.0 if f.turned != 0 or f.looks.r == 2 else randf_range(0.5, 1.1) * (1 if randf() < 0.5 else -1)
+	f.msg = Glide.say(f.at, f.at, f.ry + f.turned, f.ry + to, t, Glide.BODY, Glide.BODY, 0.7, f.own)
+	f.turned = to
+	shapes.put(f, f.msg, f.looks)
+
 ## Somewhere along the way already.
 func _skip_ahead(p: Person, part: float) -> void:
 	var n := int(p.path.size() * part)
@@ -860,6 +907,7 @@ var time := 0.0              # the one everything is drawn by
 var kerb := {}               # those on a crossing or about to use one, for traffic.gd
 var local_in := 0.0
 func update(t: float, dt: float) -> void:
+	_mind_folk(t)
 	clock += dt
 	time = t
 	if life:

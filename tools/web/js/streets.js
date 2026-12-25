@@ -4,8 +4,9 @@
 /* Half widths: edge of the pavement, kerb, edge of the carriageway; off = middle of a lane. */
 const ROAD = { walk: 3, kerb: 2.1, lane: 1.92, off: 0.95 };
 /* Two more kinds of street beside the usual one: wide = how much further from the middle all of these lie, front = from the middle to the houses (else 4).
-   `main`: a strip of green between the two directions, room for buses and taxis at the kerb; `alley`: one lane, one way, houses close on both sides. */
-const KINDS = { main: { wide: 0.86, front: 6 }, alley: { wide: -0.74, front: 2.75 } }, MEDIAN = 0.72;
+   `main`: a strip of green between the two directions, room for buses and taxis at the kerb; `alley`: one lane, one way, houses close on both sides.
+   `grand` (a main street with lanes: 2 in the plan): two lanes each way; `off` = the middle between the two, see Traffic.TWIN in scripts/traffic.gd. */
+const KINDS = { main: { wide: 0.86, front: 6 }, grand: { wide: 2, front: 6.6, off: 2.32 }, alley: { wide: -0.74, front: 2.75 } }, MEDIAN = 0.72;
 let WATER_Y = -0.85;      // `level` of a river in the plan of its city
 
 /* The plan in use. The town is a rounded blob (superellipse) cut by a winding river. */
@@ -68,7 +69,7 @@ function makeStreets() {
     edges.push(e); for (const n of [a, b]) { meet[n] = (meet[n] || 0) + 1; deg[n] = (deg[n] || 0) + (e.foot ? 0 : 1); } find[a + '>' + b] = { e, pts: e.pts }; find[b + '>' + a] = { e, back: true, pts: e.pts.slice().reverse().map((p) => [p[0], p[1], -p[2], -p[3]]) };
   };
   for (const s of STREETS) {
-    const o = { street: s.name, pave: s.pave, ring: s.ring || null, rank: s.rank || 2, bridge: !!s.bridge, oneway: !!s.ring || !!s.alley, main: !!s.main, alley: !!s.alley, wide: s.main ? KINDS.main.wide : s.alley ? KINDS.alley.wide : 0, front: s.main ? KINDS.main.front : s.alley ? KINDS.alley.front : s.outer || s.bridge || s.ring ? 4 : s.front || 4, outer: !!s.outer, air: s.air || 0, foot: s.foot || 0 };
+    const o = { street: s.name, pave: s.pave, ring: s.ring || null, rank: s.rank || 2, bridge: !!s.bridge, oneway: !!s.ring || !!s.alley, main: !!s.main, twin: s.main && s.lanes === 2, alley: !!s.alley, wide: s.main ? KINDS[s.lanes === 2 ? 'grand' : 'main'].wide : s.alley ? KINDS.alley.wide : 0, front: s.main ? KINDS[s.lanes === 2 ? 'grand' : 'main'].front : s.alley ? KINDS.alley.front : s.outer || s.bridge || s.ring ? 4 : s.front || 4, outer: !!s.outer, air: s.air || 0, foot: s.foot || 0 };
     if (s.ring) {
       s.pts.forEach((a, i) => {
         const b = s.pts[(i + 1) % s.pts.length], ang = (n) => Math.atan2(NODES[n][1] - s.c.z, NODES[n][0] - s.c.x), t0 = ang(a); let t1 = ang(b); while (t1 >= t0) t1 -= Math.PI * 2;
@@ -112,7 +113,7 @@ function makeStreets() {
     for (const s of [1, -1]) for (let d = 1.5, k = s > 0 ? 0 : 1; d < e.len - 4;) { const bus = k % 2 === 0, m = bus ? 4.1 : 2.5; let n = bus ? 3 : 4; while (n > 1 && !(d + n * m + 1.6 < e.len - 1.5 && [0, 0.25, 0.5, 0.75, 1].every((t) => knot(d + (n * m + 1.6) * t) > 0))) n--; if (n < 2) { d += 0.5; continue; } out.push([s, d, n, bus ? 'bus' : 'taxi']); d += n * m + 1.6 + 3.4 + R() * 2; k++; }
     return out;
   };
-  for (const e of edges) if (e.main) e.bays = bays(e);
+  for (const e of edges) if (e.main) e.bays = e.twin ? [] : bays(e);
   /* Nearest point on any street: how far, as if they were all as wide as usual, and where. */
   const nearest = (x, z, by = 'wide') => { let best = 1e9, hit = null; for (const e of edges) { const w = by === 'wide' ? e.wide : e.front - 4; for (const p of e.pts) { const d = Math.hypot(p[0] - x, p[1] - z) - w; if (d < best) { best = d; hit = p; } } } return { d: best, x: hit[0], z: hit[1] }; };
   /* the same with the streets for people, as far off as if their houses stood 4 m from the middle too; e = which one it is, or null for a street */

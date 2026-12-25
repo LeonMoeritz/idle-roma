@@ -6,6 +6,7 @@ class_name LightShow extends MultiMeshInstance3D
 const EACH := 1          # beams of a spotlight
 const FADE := 0.4        # so quickly the show comes and goes, per second
 var _level := 0.0
+var allowed := true      # not before the project that puts them up
 
 func setup() -> void:
 	var list: Array = Game.data.extras.get("towers", []); _level = -1.0; visible = false
@@ -25,5 +26,6 @@ func setup() -> void:
 
 func update(dt: float, here: bool) -> void:
 	if multimesh == null: return
+	here = here and allowed
 	var aim := 1.0 if CityRule.show() else 0.0; _level = aim if _level < 0 else move_toward(_level, aim, dt * FADE); visible = here and (_level > 0.0 or Night.dark > 0.0)
 	if visible: material_override.set_shader_parameter("level", _level)

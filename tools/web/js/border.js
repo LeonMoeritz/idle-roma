@@ -114,7 +114,35 @@ function buildClosed(k, l) {
     k.box(0, 0.36, 0.5, 1.66, 0.6, 0.06, C.white); k.box(0, 0.41, 0.53, 1.54, 0.5, 0.06, '#d8433b'); k.ao = false; k.lit(0.25, () => lettering(k, 'CLOSED', 0, 0.49, 0.58, 0.066, C.white));
   });
 }
+/* No fence: loose beds with bushes, grasses and flowers follow the edge of the plot, small lamps stand between them, and trees behind the
+   sight. It gets richer with every stage. Nobody walks through, the same line as that of a fence stays shut (pastFence). */
+function lampPost(k, s) { k.cyl(0, 0, 0, 0.07, 0.09, 0.62, 6, '#4a505c'); k.cyl(0, 0.62, 0, 0.085, 0.085, 0.12, 6, s >= 3 ? '#fff0c8' : '#d9dce2'); k.cyl(0, 0.74, 0, 0.05, 0.1, 0.05, 6, '#4a505c'); }
+function buildBeds(k, l, s, T) {
+  const f = fenceOf(l), P = PLOTS[l.id], r = rng(Math.round(P.w * 97 + P.d) + 5), Y = 0.12, leaf = T.leaf;
+  for (const q of f.runs) {
+    const cum = [0]; for (let i = 1; i < q.length; i++) cum.push(cum[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
+    const L = cum.at(-1), at = (d, o) => { d = Math.max(0, Math.min(L, d)); let j = 0; while (j < q.length - 2 && cum[j + 1] < d) j++; const t = (d - cum[j]) / (cum[j + 1] - cum[j] || 1), a = q[j], b = q[j + 1], x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, m = Math.hypot(x, z) || 1; return [x - x / m * o, z - z / m * o]; };
+    for (let d = 0.75; d < L - 1.6;) {
+      const len = Math.min(1.9 + r() * 2.4, L - 0.7 - d), n = Math.max(3, Math.round(len / 0.55)), half = (t) => (0.16 + 0.17 * Math.sin(Math.PI * Math.min(1, Math.max(0, t))) ** 0.6), wob = r() * 6, edge = [], back = [];
+      for (let i = 0; i <= n; i++) { const t = i / n, h = half(t) * (1 + 0.16 * Math.sin(i * 2.1 + wob)); edge.push(at(d + len * t, 0.05 - h)); back.unshift(at(d + len * t, 0.05 + h)); }
+      const shape = [...edge, ...back], c = at(d + len / 2, 0.05), small = shape.map(([x, z]) => [c[0] + (x - c[0]) * 0.94 + (c[0] - x) * 0.02, c[1] + (z - c[1]) * 0.94]);
+      k.slab(shape, Y + 0.17, 0.17, T.kerb, T.kerb); k.slab(small, Y + 0.178, 0, s === 1 ? '#6f8a4a' : '#5a8a45');
+      const m = Math.round(len / (s === 1 ? 0.8 : 0.52));
+      for (let i = 0; i < m; i++) {
+        const [x, z] = at(d + len * (i + 0.5) / m, 0.05 + (r() - 0.5) * 0.16), kind = r(), g = leaf[Math.floor(r() * leaf.length)];
+        if (kind < 0.5 || s === 1) { const b = 0.2 + r() * 0.14 + s * 0.012; k.wave(0.004, () => k.ball(x, Y + 0.14 + b * 0.7, z, b, g, { detail: 0, sy: 0.9 })); if (s >= 3 && kind < 0.24) for (let j = 0; j < 3; j++) k.ball(x + Math.cos(j * 2.1) * b * 0.7, Y + 0.2 + b * 1.25, z + Math.sin(j * 2.1) * b * 0.7, 0.06, T.bloom[Math.floor(r() * T.bloom.length)], { detail: 0 }); }
+        else if (kind < 0.78) k.wave(0.014, () => { for (let j = 0; j < 4; j++) k.cyl(x + Math.cos(j * 1.6) * 0.07, Y + 0.14, z + Math.sin(j * 1.6) * 0.07, 0, 0.06, 0.34 + r() * 0.24, 3, j % 2 ? '#8fae5a' : '#a9bf6e'); });
+        else k.ball(x, Y + 0.2, z, 0.15 + r() * 0.08, '#8d929b', { detail: 0, sy: 0.6 });
+      }
+      if (s >= 2 && c[1] < -P.d * 0.12 && r() < 0.34 + s * 0.07) T.tree(k, c[0], c[1], 0.62 + r() * 0.2, Y + 0.1);
+      d += len; const gap = 0.9 + r() * 0.7, [x, z] = at(d + gap / 2, 0); if (d + gap < L - 0.4) k.at(x, Y, z, 0, () => lampPost(k, s)); d += gap;
+    }
+  }
+  for (const g of [f.entry, f.exit]) k.at(g.x, Y, g.z, Math.atan2(g.nx, g.nz), () => { for (const e of [-1, 1]) k.at(e * g.half, 0, 0, 0, () => lampPost(k, s)); });
+  return k;
+}
 function buildBorder(k, l, s) {
+  if (TONES[PLOTS[l.id].tone].soft) return buildBeds(k, l, s, TONES[PLOTS[l.id].tone]);
   const f = fenceOf(l), T = TONES[PLOTS[l.id].tone], B = BORDERS[T.fence ? 'rome' : T.rail ? 'paris' : PLOTS[l.id].tone], Y = 0.11; let n = 0;
   for (const q of f.runs) for (let i = 0; i < q.length - 1; i++) {
     if ((l.mount || l.hill) && q[i][1] < -3 && q[i + 1][1] < -3) continue;      // open towards the mountain

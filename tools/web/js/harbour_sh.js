@@ -84,15 +84,15 @@ function hbFinger(k, i) {
 function hkHarbour(k) {
   const HALF = RIVER_HALF, on = hbOn(k);
   on(27, -HALF + 2.75, 0, hbPier, 0.02); on(80, -HALF + 3.9, 0, hbPalace, 0); on(-12, -HALF + 3.35, 0, hbConvention, 0); for (const i of [0, 1, 2]) on(39 + i * 5, HALF - 2.8, Math.PI, () => hbFinger(k, i), 0.02);
-  /* a jetty of planks with boats on both its sides: [z, side, kinds] */
+  /* a jetty of planks with boats on both its sides: [z, side, kinds]. None under a bridge: what stands on a boat comes up through the road */
   const KIND = { s: hbSampan, h: hbHome, j: hbJunk }; let n = 0;
-  for (const [z, e, list] of [[26, 1, 'sjs'], [-45, 1, 'ss'], [42, -1, 'ss'], [72, 1, 'hsj'], [90, 1, 'shhs'], [-72, 1, 'jss'], [-88, 1, 'hssj'], [-82, -1, 'ss'], [122, -1, 'jsh'], [126, 1, 'hhs']]) {
+  for (const [z, e, list] of [[26, 1, 'sjs'], [-45, 1, 'ss'], [42, -1, 'ss'], [72, 1, 'hsj'], [89, 1, 'ss'], [-69, 1, 'ss'], [-84, 1, 'hss'], [-82, -1, 'ss']]) {
     const L = { s: 4.6, h: 6.7, j: 7.7 }, all = [...list].reduce((a, c) => a + L[c], 0); let at = z - all / 2; on(z, e * (HALF - 0.95), 0, () => hbRaft(k, 0, Math.round(all * 0.8)), 0);
     for (const c of list) { const m = at + L[c] / 2; at += L[c]; n++; on(m, e * (HALF - (c === 's' ? 2.6 : 3)), n % 3 ? 0 : Math.PI, (q) => KIND[c](q, n)); }
   }
   for (let j = 0; j < 9; j++) on(-14 + j * 3, HALF - 1.3, Math.PI, () => hbStars(k, j, 9), 0);
   /* a ribbon of light under the edge of the quays, its colour runs along the river */
-  for (let z = -100; z < 130; z += 3) for (const e of [-1, 1]) { if ([-104, -58, 57, 103].some((q) => Math.abs(z - q) < 6.5) || (e > 0 && z > -17 && z < 13)) continue; on(z, e * (HALF - 0.2), 0, () => tube(k, 0, 1.2, 0, 0.06, 0.07, 3.04, HB_GLOW[Math.floor((z + 100) / 12 + (e > 0 ? 3 : 0)) % 8], 1.35), 0); }
+  for (let z = -94; z < 95; z += 3) for (const e of [-1, 1]) { if ([-58, 57].some((q) => Math.abs(z - q) < 6.5) || (e > 0 && z > -17 && z < 13)) continue; on(z, e * (HALF - 0.2), 0, () => tube(k, 0, 1.2, 0, 0.06, 0.07, 3.04, HB_GLOW[Math.floor((z + 100) / 12 + (e > 0 ? 3 : 0)) % 8], 1.35), 0); }
   for (const [z, e] of [[27, -1], [45, 1], [-28, -1], [-46, 1], [57, 1], [92, -1], [-57, -1], [-96, 1]]) on(z, e * 5, 0, (q) => hbBuoy(q, e > 0 ? '#ff4a3a' : '#19e3ff'));
 }
 HK_THEME.harbour = hkHarbour;

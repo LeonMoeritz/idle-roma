@@ -1,5 +1,4 @@
 # The vehicles that only one city has, made out of the ones that all share: Shanghai's red taxi with the white roof and its bus with two floors.
-# Its trams with two floors are built here from nothing.
 # Run it after the shared vehicles were built anew (tools/car_parts.gd, tools/details.gd), before weld_models.gd:
 # cp tools/fleet.gd models/_f.gd && godot --headless --path . --script res://models/_f.gd ; rm models/_f.gd
 # Berlin's yellow trams alone: the same with `-- berlin` behind it. They need no other vehicle.
@@ -17,8 +16,6 @@ func _init() -> void:
 		return
 	_taxi("res://models/car_taxi.res", "res://models/shanghai/car_taxi.res")
 	_double("res://models/bus.res", "res://models/shanghai/bus.res")
-	_tram("res://models/shanghai/tram.res", Color("#1e7a52"), Color("#f2ead2"), Color("#f2ead2"))
-	_tram("res://models/shanghai/tram1.res", Color("#c8322f"), Color("#ffcf4a"), Color("#f6f1e2"))
 	quit()
 
 ## The triangles of a model, each as its three corners [point, normal, colour, uv, uv2]
@@ -81,35 +78,6 @@ func _double(from: String, to: String) -> void:
 			all.append(t)
 		else: all.append(t)
 	_close(all, to, [])
-
-## A tram as they run through Central since 1904: narrow and tall, both ends drawn in, windows all round on both floors. It looks towards +z and is as long as a bus.
-func _tram(to: String, body: Color, band: Color, frame: Color) -> void:
-	var s := Shell.new()
-	var o: Array = s.plan(0.74, 2.3, 0.26)
-	var inn: Array = s.plan(0.7, 2.25, 0.25)
-	var glass := Color("#bdb596")      # lit from within at night
-	s.layer(s.plan(0.6, 2.0, 0.2), 0.08, s.plan(0.6, 2.0, 0.2), 0.36, Color("#2f333b"))
-	s.layer(o, 0.34, o, 1.12, body)
-	s.layer(s.plan(0.75, 2.31, 0.26), 0.98, s.plan(0.75, 2.31, 0.26), 1.08, band)
-	s.layer(inn, 1.12, inn, 1.86, glass, -1.55)
-	s.layer(o, 1.86, o, 2.32, body)
-	s.layer(s.plan(0.75, 2.31, 0.26), 1.96, s.plan(0.75, 2.31, 0.26), 2.2, band)
-	s.layer(inn, 2.32, inn, 2.98, glass, -1.7)
-	s.layer(o, 2.98, o, 3.12, body)
-	s.layer(s.plan(0.78, 2.34, 0.27), 3.12, s.plan(0.5, 2.0, 0.2), 3.34, frame, 0.0, true)
-	for f: Array in [[1.49, 0.37], [2.65, 0.33]]:      # posts between the windows
-		for i in 6:
-			for e: float in [-1.0, 1.0]: s.box(e * 0.71, f[0], -1.75 + i * 0.7, 0.035, f[1], 0.05, frame)
-		for e: float in [-1.0, 1.0]: for z: float in [-2.26, 2.26]: s.box(e * 0.46, f[0], z, 0.05, f[1], 0.04, frame)
-	for z: float in [-1.15, 1.15]: s.box(0.0, 3.42, z, 0.2, 0.1, 0.34, Color("#9aa3ad"))
-	s.box(0.0, 3.62, 0.0, 0.03, 0.3, 0.03, Color("#4a5364"))
-	s.box(0.0, 3.92, 0.0, 0.5, 0.025, 0.05, Color("#4a5364"))
-	s.box(0.0, 2.08, 2.32, 0.34, 0.12, 0.02, Color("#ffe9a8"), -2.0)         # where it goes
-	for e: float in [-1.0, 1.0]:
-		s.box(e * 0.3, 0.66, 2.31, 0.09, 0.08, 0.03, Color("#fff4cf"), -2.8)
-		s.box(e * 0.3, 0.66, -2.31, 0.07, 0.07, 0.03, Color("#ff3b30"), -1.8)
-		s.box(e * 0.745, 1.0, -1.72, 0.015, 0.62, 0.3, Color("#3c4a55"), -0.4)      # doors
-	_close(s.all, to, [])
 
 ## Berlin's yellow trams, on one floor and as long as a bus. young: low, three parts with dark bellows between them, glass all round and a slanting face; else one from the seventies, with a white belt and posts between its windows.
 func _low_tram(to: String, young: bool) -> void:
