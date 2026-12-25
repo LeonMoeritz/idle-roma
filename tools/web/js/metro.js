@@ -79,3 +79,9 @@ function metroCar(k, head) {
   for (let i = 0; i < 2; i++) { const [w, a, b, z] = R[i], [v, c, d, y] = R[i + 1]; for (const s of [1, -1]) { const A = [s * w, a, z], B = [s * v, c, y], C = [s * v, d, y], E = [s * w, b, z]; s > 0 ? k.raw([...A, ...C, ...B, ...A, ...E, ...C], i ? T : W) : k.raw([...A, ...B, ...C, ...A, ...C, ...E], i ? T : W); } k.lit(-1, () => q([-w, b, z], [w, b, z], [v, d, y], [-v, d, y], '#33475f')); q([-v, c, y], [v, c, y], [w, a, z], [-w, a, z], D); }
   const [w, a, b, z] = R[2]; q([-w, a, z], [w, a, z], [w, b, z], [-w, b, z], W); k.lit(-2.3, () => { for (const s of [1, -1]) k.box(s * 0.4, 0.5, z, 0.26, 0.1, 0.05, '#fff6d8'); });
 }
+/* A cabin of the cable car (tools/ropeway.py, scripts/ropeway.gd); it hangs from the rope at 0, front to +z */
+function ropeCabin(k) {
+  const W = '#f6f8fa', D = '#39424f'; k.ao = false; k.box(0, -0.12, 0, 0.16, 0.16, 0.7, D); k.beam([0, -0.05, 0], [0, -1.05, 0], 0.09, D);
+  k.box(0, -1.12, 0, 1.3, 0.12, 1.4, W, { taper: 0.8 }); k.lit(-1.36, () => k.box(0, -2.02, 0, 1.44, 0.9, 1.56, '#5b86a3')); k.box(0, -2.5, 0, 1.36, 0.48, 1.46, '#e3343c'); k.box(0, -2.62, 0, 1.1, 0.13, 1.2, D);
+  for (const x of [-0.7, 0.7]) for (const z of [-0.76, 0.76]) k.box(x, -2.04, z, 0.1, 0.95, 0.1, W); k.lit(-2, () => { for (const s of [1, -1]) k.box(s * 0.7, -2.1, 0, 0.04, 0.07, 1.4, '#ffe2a0'); });
+}

@@ -206,6 +206,7 @@ func frame() -> void:
 		if shot.has("world"):
 			main.ui.world.open()
 			if shot.has("pick"): main.ui.world.pick(shot.pick)
+			if shot.has("lon"): main.globe.t_yaw = -deg_to_rad(float(shot.lon)); main.globe.t_pitch = deg_to_rad(float(shot.get("lat", "10"))); main.globe.yaw = main.globe.t_yaw; main.globe.pitch = main.globe.t_pitch      # lon=-90 lat=20: this side of the Earth
 			if shot.has("cities"):
 				main.ui.world.city_list = true
 				main.ui.world.refresh()

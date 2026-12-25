@@ -12,7 +12,7 @@ import heapq, glob, json, math, os, random, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 import alps as cliffs
-import shapely, street_net, town_ground
+import ropeway, shapely, street_net, town_ground
 from shapely.geometry import LineString, Point, Polygon, box as rect
 from shapely.ops import unary_union
 from scipy import ndimage
@@ -1136,7 +1136,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
 def town_tag():
     return town_ground.Ground.tag
 
-def jungle(D, S, dist, ways, tree):
+def jungle(D, S, dist, ways, tree, free_at, reserve):
     """The green mountains behind Hong Kong: ridges under a thick roof of leaves, a road with lamps winding up to a few villas. They leave the harbour, the roads out of town and the
     way of the planes open. Gives back their triangles and how high they are at a spot, so that no house of the plain stands there"""
     g = Mesh(); small = Mesh()
@@ -1157,10 +1157,13 @@ def jungle(D, S, dist, ways, tree):
             for t in (((0, 1, 2), (0, 2, 3)) if (i + j) % 2 else ((0, 1, 3), (1, 2, 3))):
                 g.tri(*[p[m] for m in t], tuple(green(p[0][0], p[0][2], q.uniform(-0.35, 0.35))))
     g.outward(np.array([0, -1e6, 0])); f = RegularGridInterpolator((a, a), np.where(free, h, 0.0), bounds_error=False, fill_value=0.0); at = lambda x, z: float(f((z, x)))
+    hall = D['sites']['buddha']; ride = ropeway.build(Mesh, rgb, at, lambda x, z: dist(x, z) > 9 and W.query((x, z))[0] > 8 and at(x, z) < 1 and free_at(x, z), free_at, (hall['x'], hall['z']), (-186, -140, -135, -60)); stand = []
+    if ride: small.v += ride[0].v; D['extras']['ropeway'] = ride[1]; stand = ride[2]; D['rope_room'] = stand
+    for spot in stand: reserve(*spot)
     crowns = []                               # the roof of the forest: crown beside crown where it is near enough to be seen
     for _ in range(30000):
         x, z = q.uniform(-170, 120), q.uniform(-170, 120); w = at(x, z)
-        if w < 2 or dist(x, z) > 100 or len(crowns) > 1500 or any(abs(x - a_) < 3.1 and abs(z - b_) < 3.1 for a_, b_ in crowns): continue
+        if w < 2 or dist(x, z) > 100 or len(crowns) > 1500 or any(abs(x - a_) < 3.1 and abs(z - b_) < 3.1 for a_, b_ in crowns) or any(math.hypot(x - q_[0], z - q_[1]) < q_[2] + 1.5 for q_ in stand): continue
         crowns.append((x, z)); r_ = q.uniform(1.7, 2.7); t = q.uniform(0, 6.28); c = green(x, z, q.uniform(0.1, 1.3)); low = []; top = []
         for i in range(5):
             u, v = math.cos(t + i * 1.2566), math.sin(t + i * 1.2566); k = r_ * q.uniform(0.85, 1.1); low.append((x + u * k, at(x + u * k, z + v * k) - 0.35, z + v * k)); top.append((x + u * k * 0.66, w + r_ * q.uniform(0.5, 0.68), z + v * k * 0.66))
@@ -1177,12 +1180,14 @@ def jungle(D, S, dist, ways, tree):
             c = rgb('#ffd9a0'); t = [(x - 0.22, w + 1.5, z + 0.22), (x + 0.22, w + 1.5, z - 0.22), (x, w + 2.0, z)]; m = Mesh(); m.tri(*t, c, -2.6); m.tri(t[1], t[0], (x, w + 1.15, z), c, -2.6); m.outward(np.array([x, w, z - 9])); small.v += m.v; lamps += 1
         if _ % 19 == 7:                       # a villa: white, a flat roof, one wall of glass towards the town
             p = lambda s, o, t: (x + s * 2.2, w + o, z + t * 1.7); wall, roof, glass = rgb('#eef0f2'), rgb('#c3c9d2'), rgb('#ffe2ae')
-            hut = Mesh(); near = np.array([x, w + 0.5, z])
-            for o, k, m in ((-1.5, 2.6, 1.0),):
-                b = [(-m, -m), (m, -m), (m, m), (-m, m)]
-                for (s, t_), (s2, t2) in zip(b, b[1:] + b[:1]): hut.quad(p(s, o, t_), p(s, k, t_), p(s2, k, t2), p(s2, o, t2), wall)
-                hut.quad(p(-m, k, -m), p(-m, k, m), p(m, k, m), p(m, k, -m), roof); hut.quad(p(-.8, .9, m + .02), p(.8, .9, m + .02), p(.8, 2.2, m + .02), p(-.8, 2.2, m + .02), glass, -0.4); hut.quad(p(m + .02, .9, .8), p(m + .02, .9, -.8), p(m + .02, 2.2, -.8), p(m + .02, 2.2, .8), glass, -0.4)
-            small.v += hut.outward(near).v
+            hut = Mesh(); D.setdefault('rope_room', []).append((x, z, 6))
+            def box(s0, s1, y0, y1, t0, t1, col, glow=0.0):
+                c = [(s0, t0), (s1, t0), (s1, t1), (s0, t1)]; hut_ = Mesh()
+                for (s, t_), (s2, t2) in zip(c, c[1:] + c[:1]): hut_.quad(p(s, y0, t_), p(s, y1, t_), p(s2, y1, t2), p(s2, y0, t2), col, glow)
+                hut_.quad(*[p(s, y1, t_) for s, t_ in c], roof if col is wall else col, glow); hut.v.extend(hut_.outward(np.mean([p(s0, y0, t0), p(s1, y1, t1)], axis=0)).v)
+            stone = rgb('#9a958a'); box(-1.25, 1.7, -4.5, 0.1, -1.25, 1.9, stone); box(-1.2, 1.65, 0.1, 0.22, -1.2, 1.85, rgb('#d9d2c2')); box(0.2, 1.45, 0.22, 0.3, 1.15, 1.7, rgb('#3fc9e8'), -0.3)      # a terrace on a wall, with a pool
+            box(-1, 1, 0.2, 2.3, -1, 1, wall); box(-0.86, 1.03, 0.6, 2.0, -0.86, 1.03, glass, -0.4); box(-1.08, 1.14, 2.3, 2.5, -1.08, 1.14, wall); box(-0.9, 0.35, 2.5, 4.3, -0.9, 0.7, wall); box(-0.75, 0.38, 2.9, 3.9, -0.75, 0.73, glass, -0.4); box(-0.98, 0.5, 4.3, 4.48, -0.98, 0.85, wall)
+            small.v += hut.v
     for _ in range(420):                      # single trees at the foot, where the forest begins
         x, z = q.uniform(-R_, R_), q.uniform(-R_, R_)
         if 0.3 < at(x, z) < 1.6 and dist(x, z) < 110: tree(x, z, 1.2)
@@ -1763,7 +1768,7 @@ def build(city):
             continue
         home(x, z, math.atan2(nx, nz), 6.5 + R.random() * 0.4, S['high'][0] + R.random() * (S['high'][1] - S['high'][0]), 6 + R.random() * 0.8); row.append((x, z))
     for x, z in row: mark(x, z, 5.5, keep)
-    woods, peaks = jungle(D, S, dist, [p for q in roads for p in q] + [p for q in laid for p in q], tree) if city == 'hongkong' else (None, lambda x, z: 0.0)
+    woods, peaks = jungle(D, S, dist, [p for q in roads for p in q] + [p for q in laid for p in q], tree, lambda x, z: not taken(x, z, keep) and not taken(x, z, laned), lambda x, z, r: mark(x, z, r, keep)) if city == 'hongkong' else (None, lambda x, z: 0.0)
     for x0, z0, x1, z1 in blocks:
         U, V = x1 - x0, z1 - z0; nu = max(2, round((U - 5) / 6.9)); eu, ev = 2.7 / U, 2.7 / V
         at = lambda u, v: bend(x0 + u * U, z0 + v * V)
@@ -1851,16 +1856,19 @@ def build(city):
         if not any(q['name'] == 'edge' for q in D['statics']): D['statics'].append({'name': 'edge', 'cast': True})
         print(city, 'houses of its own along the edge', len(edge), 'triangles', len(v) // 27)
     if net:
+        room = [Point(x, z).buffer(r - 1) for x, z, r in D.pop('rope_room', [])]      # the cable car, its stations and the ropes near the ground
+        no_house = shapely.union_all([near_tar, *room]) if room else near_tar
         for name, q in homes.items():           # houses keep off the carriageways: a step back, or they are left out
             left = []
             for i in range(0, len(q), 7):
                 x, z, ry, w, depth = q[i:i + 5]; c_, s_ = math.cos(ry), math.sin(ry)
                 for _ in range(3):
-                    hit = Polygon([(x + a * w * c_ + b * depth * s_, z - a * w * s_ + b * depth * c_) for a, b in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]).intersection(near_tar)
+                    hit = Polygon([(x + a * w * c_ + b * depth * s_, z - a * w * s_ + b * depth * c_) for a, b in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]).intersection(no_house)
                     if hit.is_empty: left += [round(x, 2), round(z, 2), *q[i + 2:i + 7]]; break
                     e = hit.centroid; l = math.dist((x, z), (e.x, e.y)) or 1; x += (x - e.x) / l * 0.8; z += (z - e.y) / l * 0.8
             homes[name] = left
-        lawns = infill(city, D, S, net, L, w_, tracks, homes, home, dist, busy, trees); g.v += lawns.outward(np.array([0, -1e6, 0])).v
+        lawns = infill(city, D, S, net, L, w_, [*tracks, *room], homes, home, dist, busy, trees); g.v += lawns.outward(np.array([0, -1e6, 0])).v
+        for name, q in homes.items(): homes[name] = [v for i in range(0, len(q), 7) if peaks(q[i], q[i + 1]) < 0.4 * q[i + 5] for v in q[i:i + 7]]      # none that the mountain has swallowed
         for x, z in rail: up, gate = level_crossing(g_ := Mesh(), avenue, x, z, dist); g.v += g_up(g_).v + up; rails = gate; barriers(raw)
         for t in trees: t[:] = [v for i in range(0, len(t), 16) if not green_.contains(Point(t[i + 12], t[i + 14])) for v in t[i:i + 16]]
     for v in range(3): house(city, S, v, True).save(raw + f'around_house{v}.bin'); house(city, S, v, False).save(raw + f'around_far{v}.bin')
