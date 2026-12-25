@@ -1,5 +1,7 @@
 // How high the ground is at a spot (scripts/relief.gd): 0 in every city but Bad Gastein
+#ifndef BACKDROP
 global uniform highp sampler2D g_relief : filter_nearest, repeat_disable;
+#endif
 global uniform vec4 g_rise;            // how wide the net is, half of the whole, how many knots, 1 = there is one
 float rise(vec2 p) {
 	if (g_rise.w < 0.5) return 0.0;
