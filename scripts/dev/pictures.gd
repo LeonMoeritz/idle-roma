@@ -19,6 +19,7 @@ func read_args() -> void:
 	Game.saving = false
 	seed(int(shot.get("seed", "7")))
 	Plate.on = not shot.has("noplate")                    # noplate=1: the real city also while the camera stands still, as when it moves (scripts/plate.gd)
+	Quality.phone = shot.has("phone")                     # phone=1: as fine as on a phone or a tablet (scripts/quality.gd)
 	Look.on = not shot.has("nolook")                      # nolook=1: without mist, mirrored light and colour grading (scripts/look.gd)
 	Look.force = float(shot.get("mist", -1))              # mist=0.04: so thick, whatever the hour
 	Game.away = 0
