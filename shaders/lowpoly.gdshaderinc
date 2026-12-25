@@ -184,7 +184,8 @@ float made_of(vec3 s, int kind, float sways, vec3 wn) {
 	if (sways > 0.0) return 0.0;                            // bushes, flags, blades of grass
 	else if (kind == 21 || kind == 22) {                    // the ground, by its height (PORTING.md: heights)
 		float stones = cobbled(s);
-		if (stones > 0.5) k = int(stones < 1.5 ? g_ways.x : g_ways.y);
+		if (distance(s, vec3(0.5608, 0.5412, 0.5137)) < 0.008) k = SETTS;      // Berlin: the small dark stones along kerbs and walls (foot in tools/town_ground.py)
+		else if (stones > 0.5) k = int(stones < 1.5 ? g_ways.x : g_ways.y);
 		else if (green) return 0.0;
 		else if (over_ground < -0.05) k = SAND;
 		else k = int(over_ground > 0.105 && light < 0.58 ? g_ways.x : over_ground < 0.075 ? g_ways.z : g_ways.y);

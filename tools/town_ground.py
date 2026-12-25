@@ -36,8 +36,8 @@ STYLE = {
                   river=dict(stone='#9aa0a9', cap='#cfd4da', moss='#5f7468'), foot='#8b9099', lane='#b3a39d'),
 }
 # the shader lays cobbles where a face has exactly the colour of `tar` or `pave` (cobbles() in shaders/lowpoly.gdshaderinc): there every face keeps its shade
-STYLE['berlin'] = dict(tar='#6f7174', under='#79746a', kerb='#b3aea2', pave='#a7a194', base='#9f9786', square='#b3aa99', trim='#c4bdae', lawn='#879d50', path='#b9ab87',
-                       river=dict(stone='#a39b8a', cap='#bfb7a6', moss='#5f6a4e'), foot='#8b8478', worn=True)      # worn: patched streets, stains, litter and weeds, see wear()
+STYLE['berlin'] = dict(tar='#6f7174', under='#79746a', kerb='#b9b4a8', pave='#bab2a4', base='#9f9786', square='#b3aa99', trim='#c4bdae', lawn='#879d50', path='#b9ab87',
+                       river=dict(stone='#a39b8a', cap='#bfb7a6', moss='#5f6a4e'), foot='#8f8a83', mosaic=True, worn=True)      # worn: patched streets, stains, litter and weeds, see wear(); mosaic: large light slabs between bands of small dark stones
 STYLE['gastein'] = dict(tar='#918b82', under='#8a8576', kerb='#a39c8e', pave='#d6cfbd', base='#cfc6b2', square='#c2b8a8', trim='#b7b0a0', lawn='#7fbb50', path='#cdbf9c', foot='#b0a695', stone='#b9b5aa', cobbled=True)
 dim = lambda c, f: tuple(min(1, v * float(f)) for v in c)
 rgb = lambda h: tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
@@ -438,7 +438,10 @@ def main(city):
                     for t in ((0, 1, 2), (0, 2, 3)):
                         for i in (t[::-1] if flip else t): g.v.append((*F_[i], *(v * 0.9 for v in C['stone']), 0.0, 0.0, 0.0))
     else:
-        red = opened(lanes.buffer(-0.5), 0.6).intersection(paving) if not lanes.is_empty else Polygon(); g.facets(paving.difference(red), WALK_Y, C['pave'], 1.7, 0.07)
+        red = opened(lanes.buffer(-0.5), 0.6).intersection(paving) if not lanes.is_empty else Polygon(); small = Polygon()
+        if S.get('mosaic'):                      # one shade only: shaders/lowpoly.gdshaderinc knows the small stones by it (cobbled())
+            small = unary_union([tar.buffer(KERB + 0.36, quad_segs=6), houses.buffer(0.72, join_style='mitre')]).intersection(paving); small = MultiPolygon([q for q in areas(opened(small.difference(red), 0.06).simplify(0.02)) if q.area > 0.15]); g.fill(small, WALK_Y, C['foot'], FACETS)
+        g.facets(paving.difference(red).difference(small), WALK_Y, C['pave'], 1.7, 0.07)
         if not red.is_empty: g.facets(red, WALK_Y, C.get('lane', C['pave']), 1.5, 0.08)      # pavers of their own in the middle, the grey slabs go on along the houses
     g.facets(court, BASE_Y, C['base'], 1.5, 0.09)
     foot = houses.buffer(0.34, join_style='mitre').difference(houses.buffer(-0.1)).difference(tar.buffer(KERB)).intersection(land)      # every house stands in a band of stone
