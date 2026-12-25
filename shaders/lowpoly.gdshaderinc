@@ -1155,11 +1155,16 @@ void fragment() {
 #ifdef VEIL
 uniform float veil = 1.0;       // 0 = only how far away things are, so that afterwards the nearest alone is seen
 #endif
+#ifdef PLATE
+uniform float land = 0.0;       // 1 = the ground around the city: a hillside is not a tower and stays
+#else
+const float land = 0.0;
+#endif
 void fragment() {
 #if defined(NEARBY) || defined(PLATE) || defined(VEIL)
 	// A tower between the camera and the street dissolves softly instead of being cut open, and nobody looks into it from within.
 	// Up to g_near.y it is left out of the city and drawn over it as a veil (shaders/veil.gdshader)
-	if (g_near.y > 0.0 && over_ground > 1.0 && PROJECTION_MATRIX[3][3] == 0.0 && -VERTEX.z < g_near.z && (-VERTEX.z < g_near.y || !FRONT_FACING)) {
+	if (g_near.y > 0.0 && land < 0.5 && over_ground > 1.0 && PROJECTION_MATRIX[3][3] == 0.0 && -VERTEX.z < g_near.z && (-VERTEX.z < g_near.y || !FRONT_FACING)) {
 #ifdef VEIL
 		if (!FRONT_FACING || -VERTEX.z < g_near.x) discard;
 	} else discard;
