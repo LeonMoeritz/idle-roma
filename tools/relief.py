@@ -26,8 +26,8 @@ SITES = {'gastein': dict.fromkeys(('termini', 'ski', 'stollen', 'hirt', 'therme'
 VIA = {'gastein': {}}            # {(a, b): (0.4, 9)}: on the way from a to b: how far, and how high it is there
 
 # Houses of its own that stand higher or lower than the ground would be there: x, z, half width, half depth, how high
-SPOTS = {'gastein': [(18.8, -9.6, 3, 3, 3), (22.3, -14.2, 2.6, 2.2, 3), (8.5, -19.5, 2, 1.8, 3), (14, -12, 2.4, 1.4, 2.4), (17.6, -14.4, 1.2, 0.8, 2.6), (36.8, -13.8, 4.6, 3.3, 3), (38.2, -4, 5.3, 2.2, 3), (41, -43.4, 5.2, 2.8, 4.2), (31, -41.6, 2.4, 2.3, 4.2), (31.8, -50, 2.7, 2.4, 6.6), (39.4, -50.2, 2.7, 2.4, 7),
-                      (44.6, 29.8, 6, 4, 3), (12.4, -37.2, 2.6, 2.4, 3.8), (12.3, -45.4, 2.4, 2.3, 5.4), (12.8, -53.4, 2.5, 2.5, 7)]}
+SPOTS = {'gastein': [(18.8, -9.6, 3, 3, 3), (22.3, -14.2, 2.6, 2.2, 3), (8.5, -19.5, 2, 1.8, 3), (14, -12, 2.4, 1.4, 2.4), (17.6, -14.4, 1.2, 0.8, 2.6), (36.8, -13.8, 4.6, 3.3, 3), (38.2, -4, 5.3, 2.2, 3), (41, -43.4, 5.2, 2.8, 4.2), (31, -41.6, 2.4, 2.3, 4.2),
+                      (44.6, 29.8, 6, 4, 3), (12.4, -37.2, 2.6, 2.4, 3.8), (12.3, -45.4, 2.4, 2.3, 5.4)]}
 # The river comes down the valley with the town, so that it never lies deep below its meadows: from z to z it falls by so many metres, and it is level under the bridges.
 # Written into the data (extras.river.fall) for scripts/river.gd; the lowest stretch lies as high as in the flat city
 FALL = {'gastein': [(-90, -53, 1.2), (-43, -19, 0.6)]}      # below the falls it is level, so that they stay as high as they can be

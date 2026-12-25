@@ -922,11 +922,11 @@ const GASTEIN_THEME = {
   dress(k, { free, markBox, markDisc }) {
     const put = (x, z, w, d, ry, fn) => { k.at(x, 0, z, ry, () => { k.box(0, 0, d / 2 + 0.45, 1.7, 0.14, 0.9, GA.stone); fn(); }); markBox(x, z, w + 1.6, d + 2.4, ry); }, G = (w, d, fl, wall, o = {}) => () => grandHotel(k, w, d, fl, Object.assign({ town: true, fh: 1.45, wall, roof: GA.slate, awning: '#b8433a' }, o));
     { const c = Math.cos(1.2), s = Math.sin(1.2), a = -2.5, b = -20; markBox(-48.2 + a * c + b * s, 19.4 - a * s + b * c, 26, 20, 1.2); }   // the mountain that comes down to the rock spa: tools/outskirts.py
-    /* left of the falls, one above the other: the Straubinger at the bridge, the Badeschloss, the tower */
-    put(12.4, -37.2, 5.4, 5, -0.2, () => straubinger(k, 5.4, 5)); put(12.3, -45.4, 4.8, 4.6, -0.15, G(4.8, 4.6, 7, '#fbfaf5', { awning: '#5f7f9a', roof: '#4a4f5c' })); put(12.8, -53.4, 5, 5, 0, () => tower(k, 5, 9));
-    /* right of them: the Sponfeldner at the edge of the gorge, the hotel that closed long ago, the Europe, and more hotels up the slope */
+    /* left of the falls, one above the other: the Straubinger at the bridge, the Badeschloss. Behind them stands the mountain of the falls (hillock() in tools/outskirts.py): no houses north of z = -47 between the road and x = 50 */
+    put(12.4, -37.2, 5.4, 5, -0.2, () => straubinger(k, 5.4, 5)); put(12.3, -45.4, 4.8, 4.6, -0.15, G(4.8, 4.6, 7, '#fbfaf5', { awning: '#5f7f9a', roof: '#4a4f5c' }));
+    /* right of them: the Sponfeldner at the edge of the gorge, the hotel that closed long ago, the Europe */
     put(27.2, -33.4, 5, 4.4, -0.25, () => sponfeldner(k, 5, 4.4)); put(LOST.x, LOST.z, LOST.w, LOST.d, LOST.ry, () => lostHotel(k)); put(41, -43.4, 10.4, 5.4, 0.05, () => europe(k, 10.4, 5.4));
-    put(31, -41.6, 4.8, 4.6, -0.1, G(4.8, 4.6, 8, '#f3dc9c', { roof: '#7a5548' })); put(31.8, -50, 5.4, 4.6, -0.05, G(5.4, 4.6, 7, '#fbf1dc', { roof: '#4f6b58', tower: true })); put(39.4, -50.2, 5.4, 4.6, 0.05, G(5.4, 4.6, 8, '#f6e3a6', { roof: '#7a5548' }));
+    put(31, -41.6, 4.8, 4.6, -0.1, G(4.8, 4.6, 8, '#f3dc9c', { roof: '#7a5548' }));
     /* on the tongue of land between the gorge and the lower falls: the Villa Solitude, which really hangs over the water like that */
     put(8.5, -19.5, 4.4, 3.8, 2.6, () => { grandHotel(k, 4.4, 3.8, 3, { town: true, fh: 1.5, wall: '#f3d999', roof: '#7a4a40', awning: '#3f7d5c' }); });
     /* where the park was: hotels in the bend of the street up to the station */
@@ -935,7 +935,9 @@ const GASTEIN_THEME = {
     put(22.3, -14.2, 5.2, 4.2, 0.1, () => powerHouse(k)); k.at(18.8, 0, -9.6, 0, () => terrace(k, 3.3)); markDisc(18.8, -9.6, 4); markDisc(21, -11.6, 2.4);
     put(36.8, -13.8, 9, 6.3, 0, () => congress(k, 9, 6.3)); put(38.2, -4, 10.4, 4.2, 0, G(10.4, 4.2, 4, '#fbfaf5', { roof: '#4a4f5c' }));
     /* in the bend behind the northern bridge */
-    put(-11.8, -55.2, 5.2, 4.4, 0.05, G(5.2, 4.4, 5, '#fbf1dc', { roof: '#4f6b58' })); put(-18.8, -54.4, 5.4, 4.6, 0.35, G(5.4, 4.6, 6, '#f0cfb4', { tower: true })); put(-25.4, -51.4, 4.8, 4.4, 0.6, G(4.8, 4.4, 5, '#dfe4d2')); put(-23, -44, 4.8, 4.4, 1.5, G(4.8, 4.4, 4, '#f6e3a6', { roof: '#7a5548' }));
+    put(-11.8, -55.2, 5.2, 4.4, 0.05, G(5.2, 4.4, 5, '#fbf1dc', { roof: '#4f6b58' })); put(-18.8, -54.4, 5.4, 4.6, 0.35, G(5.4, 4.6, 6, '#f0cfb4', { tower: true })); put(-25.4, -51.4, 4.8, 4.4, 0.6, G(4.8, 4.4, 5, '#dfe4d2'));
+    /* and down the street from there: a hotel and the tower, which once stood in the way of the mountain behind the falls. South of them, at (-20.4, -24.4), is a plot */
+    put(-23, -44, 5.4, 4.6, 1.5, G(5.4, 4.6, 7, '#fbf1dc', { roof: '#4f6b58', tower: true })); put(-22.6, -36.9, 5, 5, 1.52, () => tower(k, 5, 9));
     put(41, 19.5, 5.4, 9.6, 0.5, () => church(k)); for (const [x, z, w, d] of CITY.plan().yards) markBox(x, z, w + 0.2, d + 0.2, 0); marketPlace(k, 44.6, 30.2);
     /* the village inn with its terrace */
     put(18.7, 21.1, 9.4, 5, Math.PI / 2, () => {

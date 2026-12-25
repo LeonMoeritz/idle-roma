@@ -1335,6 +1335,7 @@ void fragment() {
 #ifdef FOOT
 	if (over_ground < 0.35 && wn.y > 0.95) wn = normalize(vec3(1.8 * wn.x, wn.y, 1.8 * wn.z));      // hills a little steeper than they are, as above
 #endif
+	float level_ = wn.y;      // water that runs down a slope is no mirror
 	vec3 c = paint;
 	float gleam = 0.0;   // this face of the water throws the light right back
 #ifndef PERSON
@@ -1460,7 +1461,7 @@ void fragment() {
 	seen = mix(seen, min(seen / max(encode(paint), vec3(0.04)), vec3(1.3)) * vec3(0.90, 0.97, 0.98), froth);
 	seen = mirrored(seen, normalize(wn * vec3(0.3, 1.0, 0.3)), g_grade.w * (1.0 - mist) * (1.0 - froth), CAMERA_POSITION_WORLD, 0.0);
 #elif !defined(CASCADE)
-	if (wet > 0.2 && g_border > 0.0) seen = mirrored(seen, wn, g_grade.w, CAMERA_POSITION_WORLD, 0.0);
+	if (wet > 0.2 && g_border > 0.0) seen = mirrored(seen, wn, g_grade.w * smoothstep(0.80, 0.97, level_), CAMERA_POSITION_WORLD, 0.0);
 #endif
 	ALBEDO = finish(seen, wn, SCREEN_UV, CAMERA_POSITION_WORLD, CAMERA_DIRECTION_WORLD);
 #else
