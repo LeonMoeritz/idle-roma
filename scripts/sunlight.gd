@@ -45,6 +45,7 @@ var turned := 0              # counts these steps
 var moved := 0               # counts how often the still picture shows another part of the city
 var twins := {}              # what throws a shadow -> its double, seen by the sun only
 var flat := ShaderMaterial.new()
+var flat_trees := {}         # mesh of a tree -> the same shader, told where its crown begins
 var flat_house := ShaderMaterial.new()
 var flat_person := ShaderMaterial.new()
 var flat_car := ShaderMaterial.new()
@@ -117,7 +118,7 @@ func _sort(n: Node) -> void:
 	t.extra_cull_margin = n.extra_cull_margin
 	t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var shader: Shader = n.material_override.shader if n.material_override is ShaderMaterial else null
-	t.material_override = flat_person if shader == People.SHADER else flat_car if shader == Traffic.SHADER else flat_pet if shader == Scenes.SHADER else flat_house if shader == preload("res://shaders/tinted.gdshader") else flat
+	t.material_override = flat_person if shader == People.SHADER else flat_car if shader == Traffic.SHADER else flat_pet if shader == Scenes.SHADER else flat_house if shader == preload("res://shaders/tinted.gdshader") else _tree(n.multimesh.mesh) if n is MultiMeshInstance3D and shader == preload("res://shaders/tree.gdshader") else flat
 	t.layers = MOVES if n.has_meta("moves") else STILL
 	twins[n] = t
 	n.tree_exiting.connect(func(): twins.erase(n))
@@ -135,6 +136,22 @@ func _patience() -> float: return 6.0 if Quality.lame else 2.5 if not calm else 
 func _behind() -> float: return rad_to_deg(aim.angle_to(sun.global_basis.z)) if aim != Vector3.ZERO else 0.0
 
 func _aimed() -> Basis: return Basis.looking_at(-aim) if aim != Vector3.ZERO else sun.global_basis
+
+## Seen from above a tree is as solid as a tower. For mirrored light (scripts/hollows.gd) the picture also tells where the crown begins:
+## at the lowest corner far from the trunk, but for the earth around its foot.
+func _tree(mesh: Mesh) -> ShaderMaterial:
+	if flat_trees.has(mesh): return flat_trees[mesh]
+	var m := ShaderMaterial.new()
+	m.shader = flat.shader
+	var box := mesh.get_aabb()
+	var wide := minf(box.size.x, box.size.z) * 0.25
+	var crown := box.end.y
+	for i in mesh.get_surface_count():
+		for v: Vector3 in mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+			if v.y > box.end.y * 0.12 and v.y < crown and Vector2(v.x, v.z).length() > wide: crown = v.y
+	m.set_shader_parameter("crown_from", crown)
+	flat_trees[mesh] = m
+	return m
 
 func update(dt: float) -> void:
 	if not used:

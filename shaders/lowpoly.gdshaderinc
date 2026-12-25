@@ -55,6 +55,11 @@ global uniform vec4 g_shadow;        // pixels along one side (0 = no shadows), 
 global uniform sampler2D g_still : filter_nearest, repeat_disable;    // depth of what stands still in red and green
 global uniform sampler2D g_moving : filter_linear, repeat_disable;    // and of what moves; alpha = there is something
 #endif
+#ifdef DEPTH
+uniform float crown_from = 0.0;      // trees: how high above their foot the crown begins (scripts/sunlight.gd)
+varying flat float crown_at;         // that in the city, in half metres
+varying vec2 stem;                   // how far from the middle of the trunk
+#endif
 varying flat vec3 haze;              // colour of the haze, ready for the screen
 #if !defined(DEPTH) && !defined(PLATE) && !defined(BACKDROP) && !defined(FX) && !defined(PERSON)
 #define READY                        // most faces have the same light all over: their colours are worked out once per face, see tools/weld_models.gd
@@ -493,7 +498,7 @@ float foam() {
 	}
 	float bank = g_river_half - abs(at.x - river_x(at.z));
 	float strand = sin(at.x * 2.1 + 1.4 * sin(at.z * 0.35 - g_time * 0.2));
-	much = max(much, 0.36 * smoothstep(0.75, 0.1, bank) + falls[0].z * (0.07 + 0.07 * strand));      // torn off along the banks, and all over a mountain stream
+	much = max(much, 0.6 * smoothstep(0.42, 0.0, bank) + falls[0].z * (0.07 + 0.07 * strand));      // torn off along the banks, and all over a mountain stream
 	vec3 f = water_face(vec2(at.x, at.z - g_time * SPEED * 1.35) / 0.3, g_time * 0.6);      // it is made of small triangles that run with the current
 	float seen = smoothstep(0.55, 0.2, length(fwidth(at.xz)) / 0.3);
 	return clamp(mix(much * much * 0.8, smoothstep(0.0, 0.16, much - 0.12 - 0.8 * f.z), seen), 0.0, 1.0) * 0.85;
@@ -868,6 +873,10 @@ void vertex() {
 	vec3 hill = ground_at(at.xz);
 #endif
 	at.y += hill.r;
+#if defined(OPENGL) && defined(DEPTH)
+	crown_at = crown_from > 0.0 ? floor((MODEL_MATRIX[3].y + crown_from * length(MODEL_MATRIX[1].xyz) + ground_at(MODEL_MATRIX[3].xz).r) * 2.0 + 0.5) : 0.0;
+	stem = at.xz - MODEL_MATRIX[3].xz;
+#endif
 	mat3 stands = mat3(MODEL_MATRIX);        // straight up, whichever way the model is turned: the sails of a mill, the wings of a bird
 	VERTEX += hill.r * vec3(stands[0].y, stands[1].y, stands[2].y) / max(vec3(dot(stands[0], stands[0]), dot(stands[1], stands[1]), dot(stands[2], stands[2])), vec3(1e-6));
 #endif
@@ -1082,7 +1091,11 @@ void fragment() {
 #elif defined(DEPTH)
 void fragment() {
 	float deep = clamp(-VERTEX.z / (2.0 / abs(PROJECTION_MATRIX[2][2]) + 0.1), 0.0, 0.9999) * 255.0;   // the same as g_sun_map tells, which may still be that of the picture before
-	ALBEDO = exactly(vec3(floor(deep) / 255.0, fract(deep), 0.0));
+	float tree = 0.0;      // for scripts/hollows.gd, two numbers in one: 1 to 15 = where the crown begins in half metres, over and over; what is left = how far to the trunk, up to a metre
+#ifdef OPENGL
+	if (crown_from > 0.0) tree = (1.0 + mod(crown_at, 15.0) + 0.1 + min(length(stem) / 1.3, 0.78)) / 16.0;
+#endif
+	ALBEDO = exactly(vec3(floor(deep) / 255.0, fract(deep), tree));
 }
 #else
 void fragment() {

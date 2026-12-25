@@ -9,44 +9,117 @@ global uniform vec3 g_high;            // ... and the bright ones
 global uniform vec4 g_grade;           // contrast, saturation, darker towards the corners, how much water and wet streets mirror
 global uniform sampler2D g_tops : filter_linear, repeat_disable;    // the town from above in its own colours (scripts/hollows.gd)
 
-float height_at(vec2 p) { return textureLod(g_hollow, (p - g_hollow_box.xy) * g_hollow_box.zw, 0.0).g * 64.0; }
-vec3 top_at(vec2 p) { return textureLod(g_tops, (p - g_hollow_box.xy) * g_hollow_box.zw, 0.0).rgb; }
-// Follows a ray over the picture of heights that belongs to the soft shade: what does it hit first? rgb = its colour, a = how sure that is
-vec4 traced(vec3 from, vec3 way, int steps, float wider) {
-	if (g_hollow_box.z == 0.0) return vec4(0.0);
-	float t = 0.7, last = 0.0;
-	if (from.y < -0.25) {         // a river lies lower than the picture knows: first out of its bed, or against its bank
-		t = max(t, (0.35 - from.y) / way.y);
-		vec3 p = from + way * t;
-		if (abs(p.x - river_x(p.z)) > g_river_half + 0.3) return vec4(top_at(p.xz) * 0.62, 1.0);
-		last = t;
-		t += 0.6;
-	}
-	for (int i = 0; i < steps; i++) {
-		vec3 p = from + way * t;
-		if (height_at(p.xz) > p.y) {
-			for (int k = 0; k < 5; k++) {          // where exactly
-				float m = 0.5 * (last + t);
-				p = from + way * m;
-				if (height_at(p.xz) > p.y) t = m; else last = m;
-			}
-			p = from + way * (t + 0.35);
-			vec2 across = normalize(vec2(-way.z, way.x)) * 0.55;
-			float broad = smoothstep(-1.3, -0.1, min(min(height_at(p.xz + across), height_at(p.xz - across)), height_at(p.xz + way.xz * 0.5)) - p.y);      // nothing as thin as a lamp post: that would be a row of dots
-			return vec4(top_at(p.xz), smoothstep(30.0, 14.0, t) * broad);
-		}
-		last = t;
-		t = t * wider + 0.25;
-	}
-	return vec4(0.0);
+const float LEAN = 0.07;      // how much of its slope a face shifts what it mirrors
+#ifdef WATER
+const int HALVES = 4;         // how often the way to a wall is halved to find it
+const float RICH = 1.4;       // the colour of the water takes some of what it mirrors: a cherry tree would come out grey
+#else
+const int HALVES = 5;
+const float RICH = 1.0;
+#endif
+// How high things are: x = with soft edges, y = as they are, z = from there down they are open, under the crown of a tree, w = how far it is to its trunk (hollows.gdshader)
+vec4 heights_at(vec2 p) {
+	vec3 h = textureLod(g_hollow, (p - g_hollow_box.xy) * g_hollow_box.zw, 0.0).bga;
+	float high = h.y * 64.0, tree = (1.0 - h.z) * 16.0 + 0.04, from = (floor(tree) - 1.0) * 0.5;
+	return vec4(h.x * h.x * 32.0, high, tree < 1.0 ? 0.0 : from + 7.5 * max(0.0, floor((high - from) / 7.5)), max(0.0, fract(tree) - 0.14) * 1.3);
 }
+vec3 top_at(vec2 p) { return textureLod(g_tops, (p - g_hollow_box.xy) * g_hollow_box.zw, 0.0).rgb; }
+// Follows a ray over the picture of heights, from metre t on, and adds up what it runs into. rgb = the colours, a = how much of the ray they take.
+// Each step looks at one spot, but asks how much of the way up to the next one lies within what stands there: so nothing flat is missed.
+// Every answer is a "how much", never a plain yes or no, and so the picture has soft edges and does not jump between two pixels.
+// stride = how long the first step is, and how much longer each next one. Two are enough up to metre `near`: over the river there is nothing but a bridge.
+vec4 traced(vec3 from, vec3 way, float t, float near, int steps, vec2 stride, vec2 reach_) {
+	vec3 c = vec3(0.0), wall = vec3(0.0);
+	float rest = 1.0, known = 0.0, len = length(way.xz), last = t;
+	bool stem = false, front = false;
+	for (int i = 0; i < steps && rest > 0.03; i++) {
+		float far = t + max(stride.x, i < 2 ? (near - t) / float(2 - i) : 0.0);
+		stride.x *= stride.y;
+		vec2 p = from.xz + way.xz * 0.5 * (t + far), y = from.y + way.y * vec2(t, far);
+		vec4 h = heights_at(p);
+		if (!stem && h.z > 0.0 && h.w < 0.95 && y.x < h.z && h.y > h.z) {      // below the crown of a tree: does the ray hit its trunk? Two spots tell how far that is, a third how far beside it
+			stem = true;
+			vec2 on_ = way.xz / len;
+			float next = heights_at(p + on_ * 0.7).w, ahead = next > 0.95 ? -h.w : (h.w * h.w - next * next + 0.49) / 1.4, at_ = from.y + way.y * (0.5 * (t + far) + ahead / len);
+			vec4 q = heights_at(p + on_ * ahead);
+			float much = 0.8 * smoothstep(0.3, 0.1, q.w) * step(q.z, q.y) * smoothstep(0.0, 0.2, at_ - from.y) * smoothstep(h.z + 0.4, h.z, at_) * smoothstep(reach_.y, reach_.x, t);
+			c += rest * much * vec3(0.40, 0.21, 0.10);
+			known += rest * much;
+			rest *= 1.0 - much;
+		}
+		float within = min(h.x, y.y) - max(h.z, y.x);
+		if (within > 0.0) {
+			float on = smoothstep(0.3, 0.7, h.y / (h.x + 0.01)), much = smoothstep(0.0, min(0.7, y.y - y.x), within) * smoothstep(reach_.y, reach_.x, t);
+			much *= 0.6 + 0.4 * on;      // just beside a thing: its soft edge, but the colour there is that of the ground
+			known += rest * much * on;
+			if (on > 0.0 && h.z == 0.0 && !front) {      // a house: its colour is that of its front, not of wherever on the roof the step ended
+				front = true;
+				float in_ = 0.5 * (t + far);
+				for (int k = 0; k < HALVES; k++) {
+					float m = 0.5 * (last + in_);
+					if (heights_at(from.xz + way.xz * m).y > from.y + way.y * m) in_ = m; else last = m;
+				}
+				wall = top_at(from.xz + way.xz * (in_ + 0.35 / len)) * mix(0.7, 1.0, smoothstep(0.0, 3.0, way.y * in_));      // darker further down
+			}
+			if (on > 0.0) c += rest * much * on * (h.z == 0.0 ? wall : top_at(p) * (1.0 - 0.3 * smoothstep(0.3, 3.0, h.x - y.x)));
+			rest *= 1.0 - much;
+		}
+		last = 0.5 * (t + far);
+		t = far;
+	}
+	return vec4(c / max(known, 0.001), (1.0 - rest) * smoothstep(0.03, 0.3, known));
+}
+#ifdef WATER
+// The wall of the quay is no part of the picture of heights, but where it stands is known. How much of it does the ray meet, and after how many metres?
+vec4 quay(vec3 from, vec3 way, out float t) {
+	float z = from.z, side_ = 1.0;
+	t = 0.0;
+	for (int i = 0; i < 2; i++) {      // to the straight line along the bank, and once more from there
+		float a = (z + g_river.w) * g_river.z, bends = g_river.y * g_river.z * cos(a), to = way.x - bends * way.z;
+		if (i == 0) side_ = to < 0.0 ? -1.0 : 1.0;
+		t += (side_ * g_river_half - (from.x + way.x * t - g_river.x - g_river.y * sin(a))) / (side_ * max(abs(to), 0.05));
+		t = clamp(t, 0.0, 30.0);
+		z = from.z + way.z * t;
+	}
+	vec3 p = from + way * t;
+	float up = p.y - from.y;
+	if (up > 5.0) return vec4(0.0);
+	p.x += side_ * 0.2;
+	float high = max(heights_at(p.xz).y, from.y + 0.8);
+	p.x += side_ * 0.15;
+	return vec4(top_at(p.xz) * mix(0.34, 0.62, smoothstep(0.1, 0.7, up)), smoothstep(0.25, -0.15, p.y - high));      // wet and dark at its foot
+}
+#endif
 // Light mirrored by water or a wet street that faces wn: what stands behind it, or else the sky
 vec3 mirrored(vec3 seen, vec3 wn, float much, vec3 eye) {
-	vec3 look = normalize(at - eye), way = reflect(look, wn);
-	way = normalize(vec3(way.x, max(way.y, 0.12), way.z));
+	vec3 look = normalize(at - eye), from = at;
 	float flat_ = 1.0 - max(0.0, dot(-look, wn)), much_ = much * (0.5 + 0.5 * flat_ * flat_);
-	bool river = at.y < -0.25;
-	vec4 hit = traced(at + vec3(0.0, river ? 0.1 : 0.4, 0.0), way, river && !SIMPLE ? 9 : 6, river && !SIMPLE ? 1.45 : 1.75);      // a wet street shows less of it
+	// The picture is that of a still surface. Each face only shifts it a little, and all of it wavers: the faces' own slopes would tear it to shreds
+	vec3 way = normalize(vec3(look.x + wn.x * LEAN, max(-look.y, 0.12), look.z + wn.z * LEAN));
+	vec2 sway = waves(vec3(at.x * 1.9 + at.z * 1.3 - g_time * 1.1, at.z * 2.7 - at.x * 0.8 + g_time * 0.9, 0.0)).xy;
+	from.xz += sway * 0.05;
+	way.xz += vec2(-way.z, way.x) * 0.02 * (sway.x + sway.y);
+	vec4 hit = vec4(0.0);
+#ifdef WATER
+	from.y = level + fall(at.z);
+	from.xz += wn.xz * 0.6;
+	if (g_hollow_box.z > 0.0) {
+		float bank;
+		hit = quay(from, way, bank);
+		if (hit.a < 0.97) {
+			float t = max(0.35 - from.y, 0.9) / way.y;
+			bank = min(bank, t + 5.0);
+			vec4 more = traced(from, way, t, bank, SIMPLE ? 6 : 9, SIMPLE ? vec2(0.9, 1.4) : vec2(0.6, 1.25), vec2(12.0, 32.0));
+			hit = vec4(mix(more.rgb * more.a, hit.rgb, hit.a), 1.0 - (1.0 - hit.a) * (1.0 - more.a));
+			hit.rgb /= max(hit.a, 0.001);
+		}
+	}
+	much_ *= mix(1.0, 1.0 + 0.3 * flat_, hit.a);
+#else
+	if (g_hollow_box.z > 0.0) hit = traced(from, way, max(0.35, 0.3 - from.y) / way.y, 0.0, 6, vec2(0.9, 1.3), vec2(6.0, 18.0));
+	much_ *= 1.0 + 0.35 * hit.a;
+#endif
+	hit.rgb = max(mix(vec3(dot(hit.rgb, vec3(0.33))), hit.rgb, RICH), vec3(0.0)) * mix(1.12, 0.8, g_night);
 	vec3 light = encode(mix(g_down, g_up, 0.55) / PI + g_sun_color * 0.05);
 	if (g_night > 0.0) {
 		vec2 u = (at.xz + way.xz * 5.0 - g_box.xy) * g_box.zw;
