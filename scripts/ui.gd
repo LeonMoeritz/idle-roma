@@ -75,15 +75,14 @@ const SIZES := {"s": 0.85, "m": 1.0, "l": 1.15, "xl": 1.3}
 ## A phone or a tablet: fingers, not a mouse.
 static func touch() -> bool: return OS.has_feature("mobile") or OS.has_feature("web_ios") or OS.has_feature("web_android")
 
-## A computer with a window large enough for the desktop layout: the menus as a rail on the left, the open panel as a sidebar on the right.
+## A computer with a window large enough for the desktop layout: the menus as a rail on the left instead of a bar along the bottom.
 func desktop() -> bool:
 	var s: Vector2 = main.camera.size()
 	return not touch() and s.x >= 900 and s.y >= 520
 
 ## The keys 1 to 5 press the buttons of the menu bar, 6 the one with the eye.
 func dock_key(i: int) -> void:
-	var hidden := sheet != null and mode != "settings" and not main.globe.on      # the bar is only out of the way of a panel
-	if (w.dock.visible or hidden) and not title: dock[DOCK[i][0] if i < DOCK.size() else "watch"].button.pressed.emit()
+	if w.dock.visible and not title: dock[DOCK[i][0] if i < DOCK.size() else "watch"].button.pressed.emit()
 
 func _ready() -> void:
 	add_child(root)
@@ -135,6 +134,7 @@ func sound(note: String) -> void:
 func open_title() -> void:
 	bars = 0.0
 	low_bar = 0.0
+	eye = 0.0
 	seen = 0.0
 	main.camera.title_view(true)
 	title = Title.new()
@@ -252,7 +252,6 @@ func _make_top() -> void:
 
 # ---- bottom bar ----
 const DOCK := [["projects", "crane", "Build"], ["staff", "staff", "Staff"], ["world", "globe", "World"], ["festa", "festa", "Festa"], ["goals", "goals", "Goals"]]
-const SINK := 34.0          # so far a panel reaches down over the bar, which fades out meanwhile
 const HIGH := 82.0          # of a button; less on a low window, see layout()
 const WATCH := ["watch", "watch", "Watch"]      # lights up all tourists: last on the rail of a computer, under the right end of the top bar on a phone
 var dock := {}
@@ -503,19 +502,16 @@ func _squeeze(n: String) -> void:
 	while size > 6 and l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > l.custom_minimum_size.x: size -= 1
 	if l.get_theme_font_size("font_size") != size: l.add_theme_font_size_override("font_size", size)
 
-## Panels about the whole game stand in the middle, and the camera stays where it is. Those about a place in the city leave it in sight.
+## Every panel stands in the middle, between the bars. With those about the whole game the camera stays where it is; those about a place
+## in the city shift the picture, so that the place is seen beside the panel, or above it on a phone held upright.
 var of_place := false      # Build was opened by a tap on the station or the like
-func in_middle() -> bool: return mode in ["settings", "figures"] or DOCK.any(func(q): return q[0] == mode) and not of_place
+func _about_place() -> bool: return of_place or mode in ["land", "hotel", "service"]
 
 func layout() -> void:
 	var a := safe_area()
 	var top := maxf(10, a.position.y)
 	var desk := desktop()
-	var alone := in_middle()      # at the settings the bars are gone and the panel may use their room
 	var s: Vector2 = main.camera.size()
-	# on a computer the open panel is a sidebar from under the top bar to the bottom of the window, and the bars never move
-	var side_w := clampf(s.x * 0.3, 400, 480)
-	var side := side_w + 24 if desk and sheet and not alone else 0.0
 	var bar_w := minf(a.size.x - 16, 480)
 	var one := a.size.x >= 800   # everything fits on one line
 	if one != (w.facts.get_parent() == w.first):
@@ -539,17 +535,17 @@ func layout() -> void:
 	w.fps.position = Vector2(a.position.x + 10, top if w.top.position.x > a.position.x + 120 else under)
 	if w.party.visible and w.fps.position.y == under: w.fps.position.y = under + w.party.size.y + 6
 	w.alarm.reset_size()
-	w.alarm.position = Vector2(a.position.x + (a.size.x - side - w.alarm.size.x) / 2, under)
+	w.alarm.position = Vector2(a.position.x + (a.size.x - w.alarm.size.x) / 2, under)
 	if w.fps.visible and w.alarm.get_rect().intersects(w.fps.get_rect()): w.alarm.position.y = w.fps.position.y + w.fps.size.y + 6
 	var narrow := s.x < 900
 	var low := maxf(8, s.y - a.end.y)   # room the home bar needs
-	# bottom bar: buttons share a phone's width, and on a wide screen it stays clear of the side panel
+	# bottom bar: buttons share a phone's width
 	var bw := minf(96, (s.x - 12) / DOCK.size()) if s.x < 560 else 78.0
 	for m in dock: dock[m].button.custom_minimum_size.x = bw
 	var bar: BoxContainer = w.dock
 	bar.vertical = desk   # on a computer a rail down the left side, on a phone a bar along the bottom
 	if desk != (w.watch.get_parent() == bar): w.watch.reparent(bar if desk else board, false)
-	var each := clampf((s.y - under - 76) / dock.size(), 62, HIGH) if desk else HIGH
+	var each := clampf((s.y - under - 76) / dock.size(), 62, HIGH) if desk else clampf(s.y * 0.16, 62, HIGH)      # lower on a phone held sideways: the panels need the room
 	for m in dock:
 		dock[m].button.custom_minimum_size.y = each
 		dock[m].pic.custom_minimum_size.y = each - 24
@@ -570,33 +566,29 @@ func layout() -> void:
 	for m in dock: dock[m].badge.position = Vector2(minf(dock[m].button.custom_minimum_size.x / 2 + 14, dock[m].button.custom_minimum_size.x - 23), -4)
 	board_new = 2
 	if not sheet: return
-	var wdt := minf(460, s.x - 20) if narrow else 410.0
-	var tall := minf(s.y * 0.6, 560) if narrow else s.y - 90
-	if desk:
-		wdt = side_w
-		tall = s.y - under - 12
-	if alone:
-		tall = minf(a.size.y - 24, 720)
-		if desk: wdt = 520.0
-		if mode != "settings":      # the top bar stays
-			tall = minf(a.end.y - under - 12, 680)
+	var wdt := 520.0 if desk else minf(460, s.x - 20)
+	var from := a.position.y + 12 if mode == "settings" else under      # at the settings the top bar is gone and the panel may use its room
+	var to := a.end.y - 12 if desk else bar.position.y - 6
+	var tall := minf(to - from, 720 if mode == "settings" else 680)
+	if narrow and s.y > s.x and _about_place(): tall = minf(tall, s.y * 0.6)      # the place is seen above it
 	var body: ScrollContainer = w.scroll
 	if w.sheet_head: tall -= w.sheet_head.get_combined_minimum_size().y
 	sheet.custom_minimum_size = Vector2(wdt, 0)
-	var fixed: bool = mode not in ["festa", "goals", "staff"] if alone else desk
-	var inside: float = tall - 76 if fixed else minf(w.body.get_combined_minimum_size().y, tall - 76)   # the sidebar always reaches the bottom, and statistics and settings are as large on every page; staff, party and goals need only a little room
+	var fixed: bool = mode in ["settings", "figures", "projects"]      # as large on every page; the others need only the room for what is in them
+	var inside: float = tall - 76 if fixed else minf(w.body.get_combined_minimum_size().y, tall - 76)
 	body.custom_minimum_size = Vector2(wdt - 15, inside)
 	sheet.reset_size()
 	sheet.size.x = wdt
-	sheet.position = Vector2((s.x - sheet.size.x) / 2, bar.position.y + SINK - sheet.size.y) if narrow else Vector2(s.x - sheet.size.x - 18, s.y - sheet.size.y - 18)
-	if desk: sheet.position = Vector2(s.x - wdt - 12, under)
-	if alone: sheet.position = a.position + (a.size - sheet.size) / 2
-	if alone and mode != "settings": sheet.position.y = maxf(sheet.position.y, under)
+	sheet.position = a.position + (a.size - sheet.size) / 2
+	sheet.position.y = maxf(minf(sheet.position.y, to - sheet.size.y), from)
 	w.scroll.scroll_vertical = roundi(sheet_pos)
 	# centre the attraction in what the panel leaves free
-	main.camera.aim.side = 0.0 if narrow or alone else 212.0
-	if desk and not alone: main.camera.aim.side = (side - bar.size.x - 10) / 2
-	main.camera.aim.lift = maxf(0, (s.y / 2 - (80 + sheet.position.y) / 2) / s.y * 2 * tan(main.camera.fov() / 2) / sin(main.camera.tilt)) if narrow and not alone else 0.0
+	var aim: Dictionary = main.camera.aim
+	aim.side = 0.0
+	aim.lift = 0.0
+	if not _about_place(): return
+	if s.x > s.y: aim.side = (s.x - (bar.get_rect().end.x if desk else a.position.x) - sheet.position.x) / 2
+	else: aim.lift = maxf(0, (s.y / 2 - (under + sheet.position.y) / 2) / s.y * 2 * tan(main.camera.fov() / 2) / sin(main.camera.tilt))
 
 # ---- labels over the attractions ----
 ## Every place has a round sign with a symbol of it, in the colour of its grade (ui/medal.gd). Prices, stars and opening hours are in its panel.
@@ -1082,26 +1074,28 @@ func _sheet_glide(dt: float) -> void:
 	sheet_pos = clampf(sheet_pos, 0.0, sheet_max())
 	w.scroll.scroll_vertical = roundi(sheet_pos)
 
-## While the settings are open there is nothing else on the screen: the bars fade out and come back afterwards.
-## Any other panel only sends away the bottom bar. The rail of a computer stays: it is beside the panels.
+## While the settings are open the top bar fades out, and comes back afterwards. The bottom bar always stays, over the globe as well;
+## only the title screen and the flight to another city do without it. The eye above its right end makes way for the panels.
 var bars := 1.0
 var low_bar := 1.0
+var eye := 1.0
 func _fade_bars(dt: float) -> void:
 	var to := 0.0 if mode == "settings" or title else 1.0
-	var to_low := to if desktop() or mode == "" else 0.0
-	var there: bool = not main.globe.on
-	if bars == to and low_bar == to_low and w.dock.visible == (low_bar > 0.01 and there): return
+	var to_low := 0.0 if title or main.flying else 1.0
+	var apart: bool = w.watch.get_parent() == board
+	var to_eye := to_low if not apart or mode == "" and not main.globe.on else 0.0
+	if bars == to and low_bar == to_low and eye == to_eye and w.dock.visible == (low_bar > 0.01) and w.watch.visible == (eye > 0.01): return
 	var step := dt * (6 if Game.started else 2)
 	bars = move_toward(bars, to, step)
 	low_bar = move_toward(low_bar, to_low, step)
+	eye = move_toward(eye, to_eye, step)
 	board_new = 2
 	for n in ["top", "party"]: w[n].modulate.a = bars
 	w.dock.modulate.a = low_bar
-	var apart: bool = w.watch.get_parent() == board
-	w.watch.modulate.a = low_bar if apart else 1.0
+	w.watch.modulate.a = eye if apart else 1.0
 	w.top.visible = bars > 0.01
-	w.dock.visible = low_bar > 0.01 and there
-	w.watch.visible = w.dock.visible or not apart
+	w.dock.visible = low_bar > 0.01
+	w.watch.visible = eye > 0.01
 
 func _input(e: InputEvent) -> void:
 	if sheet and not world.box: _sheet_input(e)
