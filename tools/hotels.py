@@ -13,11 +13,11 @@ import numpy as np
 from queues import rgb, shade
 from stations import Plot, site, jroof, lantern, lit, person, G, NIGHT, GLASS, WHITE, DARK, GOLD, GREY, WOOD, WOODD, BLACK
 
-PLOT = {'rome': 2, 'paris': 0, 'cairo': 3, 'kyoto': 1, 'berlin': 1, 'hongkong': 2}       # which of the "plots": near the first sights, the front to the camera; not the one in tools/stations.py
+PLOT = {'rome': 2, 'paris': 0, 'cairo': 3, 'kyoto': 1, 'berlin': 1, 'shanghai': 2}       # which of the "plots": near the first sights, the front to the camera; not the one in tools/stations.py
 NAME = {'rome': ('Hotel Aurora', '#ffd9a0', 'The key is as heavy as the breakfast is late.'), 'paris': ('Hôtel Étoile', '#ffe0b0', 'The lift holds one and a half guests.'),
         'cairo': ('Nile Palace', '#ffcf8a', 'Mint tea arrives before the luggage does.'), 'kyoto': ('Ryokan Tsuki', '#ffd2a0', 'Shoes stay at the door, worries too.'),
         'berlin': ('Hotel Kiez', '#ffd6a0', 'Check-out is at noon. For many that is early.'),
-        'hongkong': ('Lotus Sky Hotel', '#7fe6ff', 'The lift has a pillow. It takes that long.')}
+        'shanghai': ('Lotus Sky Hotel', '#7fe6ff', 'The lift has a pillow. It takes that long.')}
 W, D, BACK = 7.0, 3.9, -0.75            # the house, and its middle; its front is at FRONT
 FRONT = BACK + D / 2                    # 1.2
 FACES = [(0, FRONT, 0, 1), (0, BACK - D / 2, 0, -1), (W / 2, BACK, 1, 0), (-W / 2, BACK, -1, 0)]
@@ -269,7 +269,7 @@ def berlin(l):
     if l > 4: s.box(0, FRONT + 0.95, 0.9, 1.5, G, G + 0.06, rgb('#a83a34')); s.box(0, BACK, W + 0.38, D + 0.38, top + 0.03, top + 0.08, GOLD); [flag(s, x, G + F0 + 0.5, FRONT + 0.1, (DARK, rgb('#c8372f'), rgb('#e0a92e'))) for x in (-0.8, 0.8)]
     return s
 
-def hongkong(l):                          # a slim tower that grows with its stars, a sky garden halfway, a crown of light
+def shanghai(l):                          # a slim tower that grows with its stars, a sky garden halfway, a crown of light
     s = Plot(); s.floor('#a9adb5'); ST, SD, GL, W = rgb('#dfe4e9'), rgb('#3a4152'), rgb('#4f7fa6'), rgb('#f4f7f9'); CY, PK, AM = rgb('#19e3ff'), rgb('#ff2f8e'), rgb('#ffb01f'); SH = -2.5; n = (3, 5, 7, 9, 11)[l - 1]; w, d = W_HK, 3.5; y = 1.95
     s.box(0, BACK, W_, D, G, 1.75, ST); s.box(0, BACK, W_ + 0.3, D + 0.3, 1.75, 1.95, W); s.box(0, FRONT + 0.16, W_ + 0.3, 0.05, 1.78, 1.88, CY, glow=SH)
     for i in range(6): x = -2.9 + i * 1.16; s.box(x, FRONT + 0.02, 0.98, 0.05, 0.25, 1.55, GLASS, glow=lit())
@@ -294,7 +294,7 @@ def hongkong(l):                          # a slim tower that grows with its sta
     return s
 
 W_, W_HK = W, 4.4
-STYLE = {'rome': (rome, '#e6d2aa'), 'paris': (paris, '#d8d0be'), 'cairo': (cairo, '#ead2a4'), 'kyoto': (kyoto, '#d9d6cc'), 'berlin': (berlin, '#bab2a4'), 'hongkong': (hongkong, '#a9adb5')}
+STYLE = {'rome': (rome, '#e6d2aa'), 'paris': (paris, '#d8d0be'), 'cairo': (cairo, '#ead2a4'), 'kyoto': (kyoto, '#d9d6cc'), 'berlin': (berlin, '#bab2a4'), 'shanghai': (shanghai, '#a9adb5')}
 
 # ---- its light in the street, added to that of the town (scripts/night.gd) ----
 def lamps(city, data, plot, l):

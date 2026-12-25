@@ -122,7 +122,7 @@ func _behind_house(p: Vector3, solid: Dictionary) -> bool:
 	return false
 
 ## As far away as the camera gets. A phone held upright sees less to the sides, so it may go a little further.
-func farthest() -> float: return 270.0 if Game.city == "hongkong" else 225.0 if tall() else 205.0      # its towers are high
+func farthest() -> float: return 270.0 if Game.city == "shanghai" else 225.0 if tall() else 205.0      # its towers are high
 
 ## Never past the edge of the map, never too close or too far, and never so that the ends of the models come into the picture:
 ## the further away the camera is, the closer to the middle of the town it has to stay. Only what there is to see can always be

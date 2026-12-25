@@ -1,5 +1,74 @@
 {
   "ui": {
+    "/day": "/Tag",
+    "Per day": "Pro Tag",
+    ",  %s per day": ",  %s pro Tag",
+    "Hearts per day": "Herzen pro Tag",
+    "Guests/day": "Gäste/Tag",
+    "Income per day": "Einnahmen pro Tag",
+    "Income": "Einnahmen",
+    "Sights, per day": "Sehenswürdigkeiten, pro Tag",
+    "Services, per day": "Dienste, pro Tag",
+    "What guests spend more thanks to it": "Was Gäste dadurch mehr ausgeben",
+    "In the streets": "Auf den Straßen",
+    "Market, ice cream, musicians": "Markt, Eis, Straßenmusik",
+    "Station, airport, car park and buses sell no tickets. They bring the guests who pay here.": "Bahnhof, Flughafen, Parkhaus und Busse verkaufen keine Tickets. Sie bringen die Gäste, die hier bezahlen.",
+    "Income, last 2 days": "Einnahmen (letzte 2 Tage)",
+    "%s guests a day": "%s Gäste am Tag",
+    "%s nights a day": "%s Nächte am Tag",
+    "Tourists": "Touristen",
+    "Visiting a sight": "Besichtigen",
+    "Walking": "Zu Fuß unterwegs",
+    "Taking the bus": "Nehmen den Bus",
+    "Resting": "Machen Pause",
+    "Strolling in the park": "Im Park spazieren",
+    "Waiting for their group": "Warten auf ihre Gruppe",
+    "Sleeping in the hotel": "Schlafen im Hotel",
+    "Just arrived": "Gerade angekommen",
+    "Seeing the city": "Sehen sich die Stadt an",
+    "Staying the night": "Bleiben über Nacht",
+    "Going home": "Fahren nach Hause",
+    "Arrivals per day": "Ankünfte pro Tag",
+    "What they are doing right now": "Was sie gerade tun",
+    "What they have in mind": "Was sie vorhaben",
+    "On average": "Im Schnitt",
+    "Tourists in town, last 2 days": "Touristen in der Stadt (letzte 2 Tage)",
+    "%s a day": "%s am Tag",
+    "%s visits so far, %d skipped for the queue, %d gave up. Now %d inside, %d waiting.": "%s Besuche bisher, %d wegen Schlange ausgelassen, %d aufgegeben. Jetzt %d drin, %d warten.",
+    "Nobody special in town just now.": "Gerade ist niemand Besonderes in der Stadt.",
+    "%s h": "%s Std.",
+    "Weather and season": "Wetter und Jahreszeit",
+    "Warm and mostly sunny. A shower now and then washes the old stones.": "Warm und meist sonnig. Ab und zu wäscht ein Schauer die alten Steine.",
+    "Mild, with a shower now and then. The best hours come after dark.": "Mild, ab und zu ein Schauer. Die besten Stunden kommen nach Einbruch der Dunkelheit.",
+    "Desert climate: rain is rare. What counts here is the heat at midday.": "Wüstenklima: Regen ist selten. Hier zählt die Hitze am Mittag.",
+    "Mild, with a shower now and then that empties the temple gardens.": "Mild, ab und zu ein Schauer, der die Tempelgärten leert.",
+    "A valley in the Alps. The seasons change everything here, and in summer there are thunderstorms.": "Ein Tal in den Alpen. Die Jahreszeiten verändern hier alles, und im Sommer gibt es Gewitter.",
+    "Changeable, with a shower now and then. The city wakes up at night.": "Wechselhaft, ab und zu ein Schauer. Die Stadt wacht nachts auf.",
+    "Warm and humid, with a shower now and then. The evenings belong to the lights.": "Warm und feucht, ab und zu ein Schauer. Die Abende gehören den Lichtern.",
+    "When it rains": "Wenn es regnet",
+    "The seasons": "Die Jahreszeiten",
+    "The hours of the day": "Die Stunden des Tages",
+    "How full of tourists the town gets, hour by hour. At night only the guests of the hotel stay.": "Wie voll die Stadt wird, Stunde für Stunde. Nachts bleiben nur die Hotelgäste.",
+    "A shower comes every %d to %d hours and lasts %d to %d.": "Alle %d bis %d Stunden kommt ein Schauer und dauert %d bis %d.",
+    "In summer more than half of them are thunderstorms. In winter it snows instead.": "Im Sommer ist mehr als die Hälfte davon ein Gewitter. Im Winter schneit es stattdessen.",
+    "Nobody goes for a walk in the park. Guests see the next sight instead, or go home.": "Niemand geht im Park spazieren. Die Gäste sehen sich gleich das Nächste an oder fahren nach Hause.",
+    "No ice cream and no street music, so guests spend a little less in the streets.": "Kein Eis und keine Straßenmusik, also geben Gäste auf den Straßen etwas weniger aus.",
+    "Without an umbrella they hurry, or wait under a roof until it is over.": "Ohne Schirm beeilen sie sich oder warten unter einem Dach, bis es vorbei ist.",
+    "Each season lasts one day. Here they pass without a change: guests come and spend the same all year.": "Jede Jahreszeit dauert einen Tag. Hier ändern sie nichts: Gäste kommen und zahlen das ganze Jahr gleich.",
+    "Favourite: %s. It draws 60%% more guests, who pay 50%% more.": "Liebling: %s. Zieht 60%% mehr Gäste an, die 50%% mehr zahlen.",
+    "Thunderstorms.": "Gewitter.",
+    "Snow, and more calls for the mountain rescue.": "Schnee und mehr Einsätze für die Bergrettung.",
+    "Each season lasts one day.": "Jede Jahreszeit dauert einen Tag.",
+    "Thunderstorm": "Gewitter",
+    "Rain": "Regen",
+    "Clouds are gathering": "Wolken ziehen auf",
+    "Clear night": "Klare Nacht",
+    "Sunny": "Sonnig",
+    "%s in %d hours": "%s in %d Stunden",
+    "Beds taken tonight": "Betten belegt",
+    "Nights per day": "Nächte pro Tag",
+    "%d asleep now, %d have a room and are still out.": "%d schlafen gerade, %d haben ein Zimmer und sind noch unterwegs.",
+    "Guests take their rooms in the evening. Nights so far: %d": "Zimmer werden am Abend bezogen. Nächte bisher: %d",
     "Digs": "Grabung",
     "Archaeologist": "Archäologie",
     "Digs for finds, also while you are away. A new find makes its sight famous for a day: more guests, who pay 50% more.": "Gräbt nach Funden, auch während du weg bist. Ein neuer Fund macht seine Sehenswürdigkeit einen Tag lang berühmt: mehr Gäste, und sie zahlen 50 % mehr.",
@@ -126,10 +195,6 @@
     "%s of the arrivals are special guests. They pay %d times as much.": "%s der Ankommenden sind besondere Gäste. Sie zahlen %d-mal so viel.",
     "Hotel": "Hotel",
     "Guests stay the night and see more the next day.": "Gäste bleiben über Nacht und sehen am nächsten Tag mehr.",
-    "Tonight": "Heute Nacht",
-    "%d of %d beds taken": "%d von %d Betten belegt",
-    "A night costs about %s.": "Eine Nacht kostet etwa %s.",
-    "Nights so far: %d": "Übernachtungen bisher: %d",
     "Without a hotel everybody goes home in the evening.": "Ohne Hotel fahren am Abend alle heim.",
     "Open the hotel": "Eröffne das Hotel",
     "Let 100 guests stay the night": "Lass 100 Gäste übernachten",
@@ -210,7 +275,6 @@
     "Let the dog say hello": "Der Hund sagt Hallo",
     "Open the station of the city service": "Eröffne die Station des Stadtdienstes",
     "Let the crew help 10 times": "Lass das Team 10-mal helfen",
-    "Hearts per minute": "Herzen pro Minute",
     "Of the normal price": "des Normalpreises",
     "What spoils their day": "Was ihnen den Tag verdirbt",
     "Waiting in line": "Anstehen",
@@ -240,7 +304,7 @@
     "Midday heat": "Mittagshitze",
     "11:00 to 16:00: waiting is twice as bad.": "11:00 bis 16:00: Anstehen ist doppelt so schlimm.",
     "Quiet, please": "Bitte Ruhe",
-    "Symphony of Lights": "Sinfonie der Lichter",
+    "Lights on the Huangpu": "Lichter am Huangpu",
     "19:00 to 22:00: the towers shine, more guests come and spend 40% more.": "19:00 bis 22:00: Die Türme leuchten, es kommen mehr Gäste und sie geben 40 % mehr aus.",
     "Guests are happiest while the town is at most 60% full.": "Gäste sind am zufriedensten, wenn die Stadt höchstens zu 60% voll ist.",
     "Four seasons": "Vier Jahreszeiten",
@@ -326,10 +390,7 @@
     "Per tour": "Pro Tour",
     "Tour time": "Tourdauer",
     "Average visit": "Ø Besuch",
-    "Let in/min": "Einlass/Min.",
     "Lv %d": "Lv %d",
-    "/min": "/min",
-    "Per minute": "Pro Minute",
     "x1": "x1",
     "x10": "x10",
     "Max": "Max",
@@ -417,14 +478,6 @@
     "Add an hour of income": "Eine Stunde Einnahmen hinzufügen",
     "Add 50 gems": "50 Edelsteine hinzufügen",
     "Every city is open": "Alle Städte sind geöffnet",
-    "A coffee in the shade!": "Ein Kaffee im Schatten!",
-    "My feet need a rest.": "Meine Füße brauchen eine Pause.",
-    "Smile!": "Bitte lächeln!",
-    "Which flavour should I take?": "Welche Sorte nehme ich nur?",
-    "Best ice cream ever!": "Das beste Eis aller Zeiten!",
-    "I am waiting for the others.": "Ich warte auf die anderen.",
-    "Follow me, please!": "Bitte folgen Sie mir!",
-    "Cheese!": "Spaghettiii!",
     "Always rush hour": "Immer Hauptverkehrszeit",
     "Always rain": "Immer Regen",
     "Stress test": "Stresstest",
@@ -458,7 +511,6 @@
     "star": "Stern",
     "stars": "Sterne",
     "%d of %d stars": "%d von %d Sternen",
-    ",  %s per minute": ",  %s pro Minute",
     "Opens at %d stars. You have %d.": "Öffnet ab %d Sternen. Du hast %d.",
     "You are here": "Du bist hier",
     "Travel": "Reisen",
@@ -484,27 +536,17 @@
     "Active bonus": "Aktiver Bonus",
     "%d tourists in town, room for %d.": "%d Touristen in der Stadt, Platz für %d.",
     "Tourist statistics": "Tourismus-Statistik",
-    "Statistics": "Statistik",
     "Tourists in town": "Touristen in der Stadt",
-    "Income per minute": "Einnahmen pro Minute",
     "Average stay": "Ø Aufenthalt",
     "Sights per tourist": "Ziele pro Tourist",
     "Spent per tourist": "Ausgaben pro Tourist",
     "Tourists so far": "Touristen bisher",
-    "Bus service active": "Buslinie aktiv",
-    "Walking on foot": "Zu Fuß unterwegs",
-    "%d sightseeing · %d in queues · %d moving (%s)": "%d besichtigen · %d warten · %d unterwegs (%s)",
     "Arrivals": "Ankünfte",
     "By car": "Mit dem Auto",
     "By train": "Mit dem Zug",
     "By plane": "Mit dem Flugzeug",
     "%d could not come: the town or the garage was full.": "%d abgewiesen: Stadt oder Parkhaus voll.",
     "Most visited sights": "Meistbesuchte Sehenswürdigkeiten",
-    "Income, last 30 minutes": "Einnahmen (letzte 30 Min.)",
-    "Tourists in town, last 30 minutes": "Touristen in der Stadt (letzte 30 Min.)",
-    "Long lines make tourists skip a sight. Buses make room for more.": "Bei langen Schlangen lassen Touristen Orte aus. Busse schaffen Platz für mehr.",
-    "%s visits": "%s Besuche",
-    "%s earned, %d skipped for the queue, %d gave up. Now %d inside, %d waiting.": "%s verdient, %d wegen Schlange ausgelassen, %d aufgegeben. Jetzt %d drin, %d warten.",
     "The first tourists are on their way.": "Die ersten Touristen sind unterwegs.",
     "The parking garage is full. Upgrade it under Build, Transport.": "Das Parkhaus ist voll. Baue es unter Bauen › Verkehr aus.",
     "The town is full. The bus service makes room.": "Die Stadt ist voll. Der Busdienst schafft Platz.",
@@ -535,18 +577,8 @@
     "Raise every attraction to level 150": "Bringe jede Attraktion auf Stufe 150",
     "Welcome 100,000 visitors": "Empfange 100.000 Besucher",
     "Waiting line": "Warteschlange",
-    "I live here.": "Ich wohne hier.",
-    "Now I am going home.": "Jetzt fahre ich nach Hause.",
-    "A walk in the park, how nice!": "Ein Spaziergang im Park, wie schön!",
-    "Off to bed. I am staying until tomorrow.": "Ab ins Bett. Ich bleibe bis morgen.",
-    "I am waiting for %s.": "Ich warte auf: %s.",
-    "I am visiting %s.": "Ich besuche: %s.",
-    "My next stop: %s.": "Mein nächstes Ziel: %s.",
     "Tourist": "Tourist",
-    "1 sight so far": "1 Attraktion gesehen",
-    "%d sights so far": "%d Attraktionen gesehen",
     "Lasts until the game is closed.": "Gilt, bis das Spiel geschlossen wird.",
-    "Tourists/min": "Touristen/Min.",
     "The city is built anew.": "Die Stadt wird neu aufgebaut.",
     "The Berlin bear": "Der Berliner Bär",
     "Night owls": "Nachteulen",
@@ -1323,25 +1355,25 @@
         "Raise the TV Tower to level 100": "Bringe den Fernsehturm auf Stufe 100"
       }
     },
-    "hongkong": {
+    "shanghai": {
       "transit": {
         "parking": {
           "name": "Tiefgarage",
           "text": "Gäste stellen ihr Auto unter der Stadt ab."
         },
         "termini": {
-          "name": "Bahnhof West Kowloon",
-          "text": "Schnellzüge kommen vom Festland, unter den Hügeln hindurch, ins Licht."
+          "name": "Bahnhof Hongqiao",
+          "text": "Alle paar Minuten gleitet ein Schnellzug aus dem ganzen Land herein."
         },
         "airport": {
-          "name": "Flughafen Hongkong",
+          "name": "Flughafen Pudong",
           "text": "Flugzeuge bringen Gäste aus aller Welt."
         }
       },
-      "name": "Hongkong",
+      "name": "Shanghai",
       "country": "China",
-      "tagline": "Das Neon geht an",
-      "text": "Türme, Neon und ein Hafen, der nie schläft.",
+      "tagline": "Lichter an am Huangpu",
+      "text": "Alte Gassen, neue Türme und dazwischen ein Fluss aus Licht.",
       "stages": [
         "Verstaubt",
         "Ausgebessert",
@@ -1357,7 +1389,7 @@
         "Hier entlang, bitte!",
         "Vorsicht an der Bahnsteigkante!",
         "Folgt der Fahne!",
-        "Danach gibt es Dim Sum.",
+        "Danach gibt es Suppentäschchen.",
         "Noch Fragen?",
         "Schaut nach oben!",
         "Bitte zusammenbleiben!"
@@ -1369,7 +1401,7 @@
         "Mein Nacken...",
         "So viele Lichter!",
         "Danach Teigtaschen?",
-        "Nei hou!",
+        "Nihao!",
         "Foto, bitte?"
       ],
       "sites": {
@@ -1377,31 +1409,43 @@
           "name": "Lotus Sky Hotel",
           "fact": "Der Aufzug hat ein Kissen. So lange dauert es."
         },
-        "wheel": {
-          "name": "Hafenrad",
-          "fact": "Sechzig Meter hoch, und die Schlange ist fast so lang."
+        "pearl": {
+          "name": "Oriental Pearl Tower",
+          "fact": "Elf Perlen, große und kleine. Die Auster hat noch niemand gefunden."
         },
-        "temple": {
-          "name": "Wong-Tai-Sin-Tempel",
-          "fact": "Schüttle die Stäbchen. Das eine, das herausfällt, weiß Bescheid."
+        "garden": {
+          "name": "Yu-Garten",
+          "fact": "Die Brücke hat neun Knicke. Geister können nur geradeaus."
         },
-        "monster": {
-          "name": "Monster Building",
-          "fact": "Zehntausend Menschen wohnen hier. Alle sind auf deinem Foto."
+        "bund": {
+          "name": "Der Bund",
+          "fact": "Die Uhr spielt seit 1927 dasselbe Lied. Sie kennt nur das eine."
         },
-        "buddha": {
-          "name": "Großer Buddha",
-          "fact": "Es sind 268 Stufen. Er ist noch keine davon gegangen."
+        "jingan": {
+          "name": "Jing'an-Tempel",
+          "fact": "Das Gold auf dem Dach ist echt. Der Wächter auch."
         },
-        "peak": {
-          "name": "Victoria Peak",
-          "fact": "Die Bahn ist so steil, dass die Häuser schief aussehen."
+        "trees": {
+          "name": "1000 Trees",
+          "fact": "Wir haben nachgezählt. Dann wuchs noch einer."
+        },
+        "stars": {
+          "name": "Astronomiemuseum",
+          "fact": "Das größte der Erde. Im Weltall fällt es kaum auf."
+        },
+        "dream": {
+          "name": "Schloss der Träume",
+          "fact": "Einmal pro Nacht explodiert der Himmel. Mit Absicht."
+        },
+        "tower": {
+          "name": "Shanghai Tower",
+          "fact": "Er dreht sich um 120 Grad, damit sich der Wind verläuft."
         }
       },
       "projects": {
         "gelato": {
-          "name": "Eiertörtchen-Stände",
-          "text": "Warm, wackelig und mit zwei Bissen weg."
+          "name": "Suppentäschchen-Stände",
+          "text": "Vorsicht, die Suppe ist innen."
         },
         "lights": {
           "name": "Neonschilder",
@@ -1409,7 +1453,7 @@
         },
         "vespa": {
           "name": "Roller-Verleih",
-          "text": "Roller schlüpfen zwischen den Bussen hindurch."
+          "text": "Elektrisch. Man hört nur die Klingel."
         },
         "signals": {
           "name": "Ampeln",
@@ -1420,12 +1464,12 @@
           "text": "Busse bringen Gäste zu Haltestellen an jeder Sehenswürdigkeit."
         },
         "metro": {
-          "name": "Hafenring",
-          "text": "Mehr Züge auf der Hochbahn über den Straßen."
+          "name": "Magnetbahn-Ring",
+          "text": "Sie schwebt über der Schiene und über jedem Stau."
         },
         "boats": {
-          "name": "Star Ferry",
-          "text": "Grün und weiß über den Hafen."
+          "name": "Huangpu-Rundfahrt",
+          "text": "Am Bund und an den Türmen vorbei, am schönsten im Dunkeln."
         },
         "balloon": {
           "name": "Ballonfahrten",

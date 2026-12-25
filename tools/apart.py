@@ -21,7 +21,7 @@ def overlap(a, b):
 def cut(h, n, by):
     """the wall of h that faces n steps back so that h reaches `by` less in that direction"""
     u = sides(h); k = 0 if abs(u[0] @ n) >= abs(u[1] @ n) else 1; f = abs(u[k] @ n); by = by / f; s = 1 if u[k] @ n > 0 else -1; h[3 + k] -= by; h[0] -= u[k][0] * s * by / 2; h[1] -= u[k][1] * s * by / 2
-def least(h): return LEAST if min(h[3:5]) >= LEAST - .05 else 2.6      # a pencil in a gap (Hong Kong) is narrower from the start, and gives way first
+def least(h): return LEAST if min(h[3:5]) >= LEAST - .05 else 2.6      # a pencil in a gap (Shanghai) is narrower from the start, and gives way first
 def pairs(H):
     P = cKDTree(np.array([h[:2] for h in H])); return [(i, j, *q) for i, j in P.query_pairs(13) for q in [overlap(H[i], H[j])] if q[0] > 0.01]
 

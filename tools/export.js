@@ -63,7 +63,7 @@ async function openCity(to) { Game.save = () => {}; if (!to || to === CITY.id) r
 async function exportPlots(to, plots, service) { await openCity(to); const g = plotHouses(plots, service).geometry(); await X.mesh(`${CITY.id}/plots`, [[g, new THREE.Matrix4()]]); await X.send(`tools/raw/${CITY.id}/plots.homes`, new Float32Array(g.userData.homes)); return g.attributes.position.count / 3; }
 /* The houses around the town, of the same kind as those in it: OUTER of them, 6.5 x 5.85 m, every other one a floor lower. scripts/main.gd puts them
    where data/<city>.json has its "around_house", a little wider or taller each. */
-const OUTER = 8, FLOORS = { rome: [2, 3], paris: [2, 3], cairo: [2, 3], berlin: [2, 3], kyoto: [2, 2], gastein: [2, 3], hongkong: [3, 4] };
+const OUTER = 8, FLOORS = { rome: [2, 3], paris: [2, 3], cairo: [2, 3], berlin: [2, 3], kyoto: [2, 2], gastein: [2, 3], shanghai: [3, 4] };
 async function exportOuter(to) {
   await openCity(to); const n = [];
   const own = CITY.theme.outer || [];      // a town can have a set of its own (estates.js)
@@ -159,7 +159,7 @@ async function exportCity(to) {
   /* for scripts/river.gd: where the river ends, its two colours, and how wide it is if not RIVER_HALF; `mouth`: where a stream runs into it */
   const RIVER_LOOK = {
     rome: { ends: [-244, 264], water: ['#2b8a84', '#4ba89c'] }, paris: { ends: [-244, 264], water: ['#357f8c', '#569caa'] }, kyoto: { ends: [-244, 264], water: ['#3d9380', '#5db09b'] },
-    cairo: { ends: [-244, 264], water: ['#2a789a', '#4696b4'] }, berlin: { ends: [-244, 264], water: ['#3f6f6a', '#5f8f86'] }, hongkong: { ends: [-244, 264], water: ['#256f8c', '#3f93ab'] }, gastein: { wide: 3.9, ends: [-400, 400], water: ['#2f9c93', '#4fbfb2'] } };
+    cairo: { ends: [-244, 264], water: ['#2a789a', '#4696b4'] }, berlin: { ends: [-244, 264], water: ['#3f6f6a', '#5f8f86'] }, shanghai: { ends: [-244, 264], water: ['#256f8c', '#3f93ab'] }, gastein: { wide: 3.9, ends: [-400, 400], water: ['#2f9c93', '#4fbfb2'] } };
   const G = W.group; D.extras = {};
   await mesh(M('gelato'), G.gelato.children.map((m) => [m.geometry, m.matrixWorld])); await mesh(M('cafes'), G.lights.children.map((m) => [m.geometry, m.matrixWorld]));
   for (let i = 0; i < G.boats.children.length; i++) await mesh(M('boat' + i), [[G.boats.children[i].geometry, null]]);

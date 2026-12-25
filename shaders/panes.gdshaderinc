@@ -137,7 +137,7 @@ vec3 painted(vec3 c, vec3 wn, vec3 eye, float px, float id, out float glass, out
 		float bars = max(max(rule(every(p.x + h.x, w), 0.05, px), rule(q.y - h.y + 0.05, 0.055, px)), rule(p.y - h.y * 0.3, 0.032, px));
 		return mix(vec3(0.82, 0.77, 0.66) * mix(1.0, 0.9, smoothstep(0.35, 0.0, h.y - p.y)), c, bars);      // the eaves shade the top
 	}
-	// ---- Hong Kong: a whole front of a tower, a neon sign, a wall of light on two triangles each. They have a glow below -1 (light at night only); what is not
+	// ---- Shanghai: a whole front of a tower, a neon sign, a wall of light on two triangles each. They have a glow below -1 (light at night only); what is not
 	// lit gets darker by night instead. The digits behind the comma of the glow are the number of the house.
 	if (kind > 15 && kind < 20) id = mod(floor(id * 4.0 + 0.5), 977.0);      // the same for every pixel, or the dice fall anew in each
 	if (kind == 16 || kind == 17) {

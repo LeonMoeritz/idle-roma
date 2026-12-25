@@ -4,7 +4,7 @@ class_name Main extends Node3D
 
 const SUN := Vector3(-0.46, 1, 0.62)
 ## What streets, pavements and yards are made of, as tiles of tools/detail.py: 1 cobbles, 2 setts, 3 slabs, 7 sand, 8 asphalt; last: browns with more green than this are rock (Abu Simbel) or iron (Eiffel Tower) instead of wood
-const WAYS := {"rome": Vector4(8, 3, 3, 9), "paris": Vector4(8, 3, 7, 0.62), "cairo": Vector4(8, 3, 7, 0.635), "kyoto": Vector4(8, 3, 7, 9), "gastein": Vector4(8, 2, 2, 9), "berlin": Vector4(8, 3, 3, 9), "hongkong": Vector4(8, 3, 3, 9)}
+const WAYS := {"rome": Vector4(8, 3, 3, 9), "paris": Vector4(8, 3, 7, 0.62), "cairo": Vector4(8, 3, 7, 0.635), "kyoto": Vector4(8, 3, 7, 9), "gastein": Vector4(8, 2, 2, 9), "berlin": Vector4(8, 3, 3, 9), "shanghai": Vector4(8, 3, 3, 9)}
 const OLD := {"gastein": Vector3(3, -22, 31)}      # only the mountain town has cobbled streets, and only around its bridge and the waterfall: x, z, how far
 const DUST := ["#fff3dc", "#e9cfa2", "#d9bf92"]
 const CONFETTI := ["#d92f36", "#ffc629", "#ffffff", "#7d2f86", "#35b89a", "#ff6fa3"]
@@ -38,9 +38,6 @@ var hollows := Hollows.new()
 var light_show := LightShow.new()
 var beams := Beams.new()
 var metro := Metro.new()
-var ropeway := Ropeway.new()
-var peak_tram := PeakTram.new()
-var gliders := Gliders.new()
 var blend := Blend.new()
 var plate := Plate.new()
 var people := People.new()
@@ -123,7 +120,7 @@ func _ready() -> void:
 	pictures.main = self
 	pictures.simulation.main = self
 	await _build_town()
-	for n in [night, light_show, metro, ropeway, peak_tram, gliders, people, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, beams, plate, blend]: add_child(n)
+	for n in [night, light_show, metro, people, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, beams, plate, blend]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	wildlife.setup()
@@ -133,9 +130,6 @@ func _ready() -> void:
 	night.setup(sun, env)
 	light_show.setup()
 	metro.setup(self)
-	ropeway.setup(mat)
-	peak_tram.setup(self)
-	gliders.setup(self)
 	people.traffic = traffic
 	people.buses = buses
 	traffic.buses = buses
@@ -374,7 +368,7 @@ func _build_town() -> void:
 		for i in xforms.size():
 			var t: Transform3D = xforms[i]
 			var own := int(q[i * 7 + 6])
-			if Game.city != "hongkong": _outer(t, homes)
+			if Game.city != "shanghai": _outer(t, homes)
 			else: homes.get_or_add(own, []).append(Transform3D(t.basis.orthonormalized() * Basis.from_scale(Vector3(q[i * 7 + 3] / (6.5 if own < 16 else 5.2), clampf(q[i * 7 + 5] / TOWERS[own], 0.92, 1.1), q[i * 7 + 4] / (5.85 if own < 16 else 3.4))), t.origin))      # tools/towers.py
 	for i in homes: for n in _tiled(Game.res("outer%d" % i), homes[i], [], mat, true): Plate.still(n)
 	await _built(0.35)
@@ -823,9 +817,6 @@ func _process(real: float) -> void:
 	Far.update(camera.now.dist)
 	light_show.update(dt, not globe.on)
 	metro.update(dt, not globe.on)
-	ropeway.update(dt, not globe.on)
-	peak_tram.update(dt, not globe.on)
-	gliders.update(dt, not globe.on and night.night < 0.4)
 	blend.update()
 	plate.paint.set_shader_parameter("power", night.power)
 	plate.update(dt, flying or growing or transit.growing or camera.high > 0, mood.season + [Weather.damp] + night.now)

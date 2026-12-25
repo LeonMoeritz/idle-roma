@@ -1,6 +1,6 @@
 # Tourist Tycoon
 
-Ein Low-Poly-Idle-Spiel in Godot: Restauriere die berühmten Sehenswürdigkeiten von Rom, Paris, Kairo, Kyoto, Bad Gastein, Berlin und Hongkong.
+Ein Low-Poly-Idle-Spiel in Godot: Restauriere die berühmten Sehenswürdigkeiten von Rom, Paris, Kairo, Kyoto, Bad Gastein, Berlin und Shanghai.
 
 Spielbare Web-Version (wird bei jedem Merge in `main` neu gebaut): GitHub Pages dieses Repos.
 

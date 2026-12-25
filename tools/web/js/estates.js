@@ -1,4 +1,4 @@
-/* The houses around the middle of Hong Kong: sixteen towers and old blocks and four pencils for the gaps, models outer0 to outer19. tools/towers.py says which one stands where, and how high.
+/* The houses around the middle of Shanghai: sixteen towers and old blocks and four pencils for the gaps, models outer0 to outer19. tools/towers.py says which one stands where, and how high.
    Each has the plot of any other house out there, 6.5 x 5.85 m, its front at +z. They are drawn hundreds of times: 150 to 500 triangles each, windows on panes. */
 const ledge = (k, pts, y, h, color, out = 0.12) => { const q = pts.map(([x, z]) => { const l = Math.hypot(x, z) || 1; return [x * (1 + out / l), z * (1 + out / l)]; }), a = []; for (let i = 0; i < q.length; i++) { const [A, B] = [q[i], q[(i + 1) % q.length]]; a.push(A[0], y, A[1], B[0], y, B[1], B[0], y + h, B[1], A[0], y, A[1], B[0], y + h, B[1], A[0], y + h, A[1]); } k.raw(a, color); k.slab(q.slice().reverse(), y + h, 0, color); };
 const crossPlan = (w, d, a, b) => { const x = w / 2, z = d / 2; return [[-a, z], [a, z], [a, b], [x, b], [x, -b], [a, -b], [a, -z], [-a, -z], [-a, -b], [-x, -b], [-x, b], [-a, b]]; };

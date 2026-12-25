@@ -16,7 +16,7 @@ const LOOKS := {
 	"kyoto": ["#c4342d", "#f7efe0", "#f3a5c0", "#ffffff", "#e26a93"],
 	"gastein": ["#c22f38", "#f7f3ea", "#d8303f", "#ffffff", "#e8476a"],
 	"berlin": ["#c9282d", "#f7f3ea", "#f0b428", "#ffffff", "#d8303f"],
-	"hongkong": ["#c8282a", "#ffd36a", "#e884c0", "#ffffff", "#ffb01f"]}
+	"shanghai": ["#c8282a", "#ffd36a", "#e884c0", "#ffffff", "#ffb01f"]}
 const GOLD := Color("#e3a21f")
 const MARBLE := [Color("#e9e2d3"), Color("#cfc5b2"), Color("#8c4a3c")]
 const IRON := Color("#33413f")
@@ -326,7 +326,7 @@ func _make_statue() -> Array:
 	var n := _stand(_places().statue, SEEN)
 	_place(st.commit(), n, main.mat)
 	st = _begin()
-	call("_" + {"rome": "wolf", "paris": "rooster", "cairo": "cat", "kyoto": "fox", "gastein": "ibex", "berlin": "bear", "hongkong": "dragon"}.get(Game.city, "wolf"), st)
+	call("_" + {"rome": "wolf", "paris": "rooster", "cairo": "cat", "kyoto": "fox", "gastein": "ibex", "berlin": "bear", "shanghai": "dragon"}.get(Game.city, "wolf"), st)
 	var gold := _place(st.commit(), n, _golden(0.45))
 	gold.position.y = 1.23
 	gold.scale = Vector3.ONE * 1.25

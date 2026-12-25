@@ -12,7 +12,7 @@ import hashlib, heapq, glob, json, math, os, random, shutil, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 import alps as cliffs
-import peak_tram, ridge_walk, ropeway, shapely, street_net, town_ground
+import shapely, street_net, town_ground
 from shapely.geometry import LineString, Point, Polygon, box as rect
 from shapely.ops import unary_union
 from scipy import ndimage
@@ -24,13 +24,13 @@ from heights import Hills
 ROAD = (3.0, 2.1, 1.92)       # half widths of a street in town: pavement, kerb, carriageway (tools/web/js/streets.js)
 HALF, OUT = 400.0, 1024      # all of this covers 800 x 800 metres
 SEEN = 150                   # nothing is left to see this far behind the border
-PAD = {'rome': 7, 'paris': 11, 'cairo': 11, 'kyoto': 11, 'gastein': 11, 'berlin': 11, 'hongkong': 11}   # from the edge of town to the border
+PAD = {'rome': 7, 'paris': 11, 'cairo': 11, 'kyoto': 11, 'gastein': 11, 'berlin': 11, 'shanghai': 11}   # from the edge of town to the border
 STYLE = {   # colours of the ground as in the centre; roofs are tints; high = height of the walls
     'rome': dict(setts=['#8d858a', '#9b9397'], slabs=['#ead6b0', '#fdf3dd'], ground='#ecd3a4', kerb='#f6e8ca', tar='#958d92', edge='#c9ae86', near=['#d97a52', '#cd6845', '#e29a63', '#c96248'], lane='#b3a596', grass='#93c553', roofs=['#dc8253', '#cd6a44', '#e7a96a', '#c9654c', '#e39a72'], water='#3fb0b4', walls=['#ecd9b4', '#e2b98a', '#d99a78'], park=0.09, high=(3.4, 6.0), trees=[0, 0, 2]),
     'paris': dict(ground='#c8bda9', kerb='#c8bda9', tar='#7c7e80', edge='#e3dccc', near=['#93a5be', '#8799b5', '#a0aec4'], lane='#aeaba6', grass='#8fc256', roofs=['#8294ac', '#6f809b', '#93a1b4', '#8a90a8', '#a3adb8'], water='#4f9fb6', walls=['#e8decd', '#ded2bf', '#efe7da'], park=0.10, high=(4.2, 5.8), trees=[0, 0, 1]),
     'cairo': dict(setts=['#97887f', '#ab9c95'], slabs=['#ecd2a0', '#fdf2d8'], ground='#f0d7a6', kerb='#f8e6c2', tar='#a1928c', edge='#c79f68', lane='#c4ad8a', grass='#dcc18c', dry=True, roofs=['#f6e6c2', '#ead2a4', '#e2bf98', '#f1dcb6', '#d8bd98'], water='#3a90bc', walls=['#e3c493', '#b9795a', '#efdcb4'], park=0.03, high=(3.0, 6.2), trees=[0, 0, 0]),
     'kyoto': dict(setts=['#7d7f8b', '#94969f'], slabs=['#d2cec0', '#f3f1ea'], ground='#e6e3d8', kerb='#e0dccf', tar='#878994', edge='#a5a294', near=['#5d6b85', '#69788f', '#667470'], lane='#aeada6', grass='#86bb55', roofs=['#62718a', '#74829a', '#6a7c7c', '#83786e', '#566379'], water='#5ab5a5', walls=['#f3ecdc', '#8d6a4c', '#e9dfc8'], park=0.17, high=(2.9, 3.9), trees=[0, 0, 1]),
-    'hongkong': dict(setts=['#7b7e88', '#8f929c'], slabs=['#b5b9c0', '#d6d9de'], ground='#a9adb5', kerb='#ced2d8', tar='#74777f', edge='#8d929b', near=['#8f949c', '#7f8690', '#9aa1ab'], lane='#9b9fa8', grass='#76b653', roofs=['#8f949c', '#7f8690', '#a2a7af', '#868d99'], water='#3f93ab', walls=['#b9c2cc', '#c9c4ba', '#5d86a8'], park=0.2, high=(5.0, 14.0), trees=[0, 0, 1]),
+    'shanghai': dict(setts=['#7b7e88', '#8f929c'], slabs=['#b5b9c0', '#d6d9de'], ground='#a9adb5', kerb='#ced2d8', tar='#74777f', edge='#8d929b', near=['#8f949c', '#7f8690', '#9aa1ab'], lane='#9b9fa8', grass='#76b653', roofs=['#8f949c', '#7f8690', '#a2a7af', '#868d99'], water='#3f93ab', walls=['#b9c2cc', '#c9c4ba', '#5d86a8'], park=0.2, high=(5.0, 14.0), trees=[0, 0, 1]),
     'gastein': dict(ground='#86c257', kerb='#d6cfbd', edge='#a39c8e', tar='#918b82', lane='#c9c4b0', grass='#7ab84e', roofs=['#8a6a54', '#a07658', '#74675e', '#97604a', '#b0875f'], walls=['#f3ead6', '#a8754a', '#8a5a38'], park=0, high=(3.4, 5.2), trees=[0], shore='#a9adb0', water='#3aada2'),
     'berlin': dict(setts=['#6d6e73', '#7f8185'], slabs=['#a8a192', '#c0b9ab'], ground='#b8b0a2', kerb='#bdb6a7', tar='#75777b', edge='#8f8879', near=['#94584a', '#83503f', '#a0664f', '#744640'], lane='#8f8b83', grass='#889e52', roofs=['#8e5344', '#7d4d40', '#9a6350', '#66676c', '#706761'], water='#4a7a73', walls=['#c0b089', '#a48c7a', '#aeada5'], park=0.13, high=(4.4, 6.0), trees=[0, 0, 1]),
 }
@@ -86,7 +86,7 @@ def house(city, S, wall, windows):
     def look(P, col, to, tag=0.0):               # a flat shape that is seen from the side of `to`
         a, b, c_ = (np.array(q) for q in P[:3]); P = P if np.dot(np.cross(b - a, c_ - a), to) > 0 else P[::-1]
         for i in range(1, len(P) - 1): own.tri(P[0], P[i], P[i + 1], col, 0.0, tag)
-    if city == 'hongkong':                  # a tower: rows of windows right round, some of them lit, a flat roof with a line of light
+    if city == 'shanghai':                  # a tower: rows of windows right round, some of them lit, a flat roof with a line of light
         G_ = wall == 2; K_ = 9; box(0.5, 0.5, 0, 1); pane = rgb(('#54667c', '#5a6470', '#2f6f9c')[wall]); neon = rgb(('#19e3ff', '#ffb01f', '#ff2f8e')[wall])
         m.quad((-.5, 1, -.5), (.5, 1, -.5), (.5, 1, .5), (-.5, 1, .5), W, 0.0, 1.0)
         for side in range(4):
@@ -1204,90 +1204,9 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
 def town_tag():
     return town_ground.Ground.tag
 
-def jungle(D, S, dist, ways, tree, free_at, reserve):
-    """The green mountains behind Hong Kong: ridges under a thick roof of leaves, a road with lamps winding up to a few villas. They leave the harbour, the roads out of town and the
-    way of the planes open. Gives back their triangles and how high they are at a spot, so that no house of the plain stands there"""
-    g = Mesh(); small = Mesh()
-    G, R_ = 3.4, 232; a = np.arange(-R_, R_ + 1, G); n = len(a); X, Z = np.meshgrid(a, a); N = cliffs.Noise(9); W = cKDTree(np.array(ways)); r = D['extras']['river']; q = random.Random(4)
-    e = np.array([dist(x, z) for x, z in zip(X.ravel(), Z.ravel())]).reshape(n, n); step = cliffs.step
-    bank = np.abs(X - r['x'] - r['amp'] * np.sin((Z + r['phase']) * r['freq'])); plane = np.array([bool(under_planes(D, x, z)) for x, z in zip(X.ravel(), Z.ravel())]).reshape(n, n); sky = ndimage.distance_transform_edt(~plane) * G if plane.any() else np.full((n, n), 99.0)
-    side = step(0.02, 0.5, -(X + Z) / (1.4142 * np.maximum(np.hypot(X, Z), 1))); road = W.query(np.c_[X.ravel(), Z.ravel()])[0].reshape(n, n)
-    ridge = np.clip(1 - np.abs(2 * N.many(X / 74 + 3, Z / 74 + 8, 2) - 1) * 1.7, 0, 1); spur = np.clip(1 - np.abs(2 * N.many(X / 31 + 21, Z / 31 + 5, 2) - 1) * 1.6, 0, 1)
-    h = 54 * side * step(20, 52, bank) * step(6, 34, road) * step(4, 40, sky) * step(18, 84, e) * (0.34 + 0.56 * ridge + 0.24 * spur); free = h > 0.5
-    leaf = np.array([[q.uniform(-1.25, 1.25) for _ in range(n)] for _ in range(n)]); y = np.where(free, h + leaf * np.minimum(1, h / 6), -0.6)      # the roof of leaves goes up and down
-    tone = np.array([rgb(c) for c in ('#276b45', '#2f7a48', '#39884a', '#4a984c', '#5aa650')])
-    stone_ = np.array([rgb(c) for c in ('#857f74', '#938c80', '#777269', '#9d9587')]); bloom = [rgb(c) for c in ('#c9709a', '#c8603f', '#b58f3f', '#9ab84a', '#a9c25a')]
-    def green(x, z, more=0.0):
-        k = min(3.999, max(0.0, 4.4 * N(x / 23 + 50, z / 23 + 9) - 0.2 + more)); i = int(k); return tone[i] * (1 - k + i) + tone[i + 1] * (k - i)
-    for j in range(n - 1):
-        for i in range(n - 1):
-            if not (free[j, i] or free[j, i + 1] or free[j + 1, i] or free[j + 1, i + 1]) or e[j, i] > SEEN + 40: continue
-            p = [(float(a[i + u]), float(y[j + v, i + u]), float(a[j + v])) for u, v in ((0, 0), (1, 0), (1, 1), (0, 1))]
-            bare = N(p[0][0] / 17 + 70, p[0][2] / 17 + 31) > 0.7 and max(c[1] for c in p) - min(c[1] for c in p) > 3.4      # granite looks out where it is steep
-            for t in (((0, 1, 2), (0, 2, 3)) if (i + j) % 2 else ((0, 1, 3), (1, 2, 3))):
-                g.tri(*[p[m] for m in t], tuple(stone_[q.randrange(4)] if bare else green(p[0][0], p[0][2], q.uniform(-0.35, 0.35)) * (0.86 + 0.1 * max(-1, min(1, sum(p[m][1] - float(h[j, i]) for m in t) / 3)))))
-    g.outward(np.array([0, -1e6, 0])); f = RegularGridInterpolator((a, a), np.where(free, h, 0.0), bounds_error=False, fill_value=0.0); at = lambda x, z: float(f((z, x)))
-    hall = D['sites']['buddha']; ride = ropeway.build(Mesh, rgb, at, lambda x, z: dist(x, z) > 9 and W.query((x, z))[0] > 8 and at(x, z) < 1 and free_at(x, z), free_at, (hall['x'], hall['z']), (-186, -140, -135, -60)); stand = []
-    if ride: small.v += ride[0].v; D['extras']['ropeway'] = ride[1]; stand = ride[2]; D['rope_room'] = stand
-    hall = D['sites']['peak']; tram = peak_tram.build(Mesh, rgb, at, lambda x, z: dist(x, z) > 9 and all(W.query((x + u, z + v))[0] > 8 and at(x + u, z + v) < 2.5 and free_at(x + u, z + v) for u, v in ((0, 0), (5, 0), (-5, 0), (0, 5), (0, -5))), free_at, (hall['x'], hall['z']), stand)
-    if tram: small.v += tram[0].v; D['extras']['peak_tram'] = tram[1]; D['tram_lamps'] = tram[3]; peak_tram.car(Mesh, rgb).save(f'tools/raw/hongkong/peak_car.bin'); stand = stand + tram[2]; D['rope_room'] = list(stand)
-    for spot in stand: reserve(*spot)
-    def path(P, wide, col, side=None):                   # a way along the slope, a little raised, with sides that go down into the leaves
-        L_ = []
-        for i, (x, z) in enumerate(P):
-            u, v = P[min(i + 1, len(P) - 1)]; s, t = P[max(i - 1, 0)]; l = math.hypot(u - s, v - t) or 1; d = -(v - t) / l * wide / 2, (u - s) / l * wide / 2; y_ = max(at(x + d[0] * k, z + d[1] * k) for k in (-1.6, 0, 1.6)) + 0.45; L_.append(((x + d[0], y_, z + d[1]), (x - d[0], y_, z - d[1])))
-        for (p, o), (p1, o1) in zip(L_, L_[1:]):
-            m = Mesh(); m.quad(p, p1, o1, o, tuple(np.array(col) * q.uniform(0.96, 1.04))); down = lambda c: (c[0], c[1] - 1.7, c[2])
-            for s, t in ((p, p1), (o, o1)): m.quad(s, t, down(t), down(s), tuple(np.array(col) * 0.72 if side is None else np.array(side) * q.uniform(0.9, 1.1)))
-            small.v += m.outward(np.mean([p, p1, o, o1], axis=0) - [0, 1.2, 0]).v
-        return L_
-    best = np.unravel_index(np.argmax(np.where((e < 95) & np.all([np.hypot(X - s_[0], Z - s_[1]) > s_[2] + 22 for s_ in stand] or [free], axis=0), h, 0)), h.shape); x, z = float(a[best[1]]), float(a[best[0]]); turn = 0.0; lamps = 0; drive = []
-    for _ in range(150):
-        u, v = (at(x + 1, z) - at(x - 1, z)) / 2, (at(x, z + 1) - at(x, z - 1)) / 2; l = math.hypot(u, v) or 1; turn = 0.93 * math.sin(_ / 17); d = -u / l * 0.42 - v / l * turn, -v / l * 0.42 + u / l * turn
-        x, z = x + d[0] * 1.6, z + d[1] * 1.6; w = at(x, z)
-        if w < 2 or any(math.hypot(x - q_[0], z - q_[1]) < q_[2] + 1 for q_ in stand): break
-        drive.append((x, z))
-        if _ % 3 == 0:
-            c = rgb('#ffd9a0'); t = [(x - 0.22, w + 1.5, z + 0.22), (x + 0.22, w + 1.5, z - 0.22), (x, w + 2.0, z)]; m = Mesh(); m.tri(*t, c, -2.6); m.tri(t[1], t[0], (x, w + 1.15, z), c, -2.6); m.outward(np.array([x, w, z - 9])); small.v += m.v; lamps += 1
-        if _ % 19 == 7:                       # a villa: white, a flat roof, one wall of glass towards the town
-            p = lambda s, o, t: (x + s * 2.2, w + o, z + t * 1.7); wall, roof, glass = rgb('#eef0f2'), rgb('#c3c9d2'), rgb('#ffe2ae')
-            hut = Mesh(); D.setdefault('rope_room', []).append((x, z, 6))
-            def box(s0, s1, y0, y1, t0, t1, col, glow=0.0):
-                c = [(s0, t0), (s1, t0), (s1, t1), (s0, t1)]; hut_ = Mesh()
-                for (s, t_), (s2, t2) in zip(c, c[1:] + c[:1]): hut_.quad(p(s, y0, t_), p(s, y1, t_), p(s2, y1, t2), p(s2, y0, t2), col, glow)
-                hut_.quad(*[p(s, y1, t_) for s, t_ in c], roof if col is wall else col, glow); hut.v.extend(hut_.outward(np.mean([p(s0, y0, t0), p(s1, y1, t1)], axis=0)).v)
-            stone = rgb('#9a958a'); box(-1.25, 1.7, -4.5, 0.1, -1.25, 1.9, stone); box(-1.2, 1.65, 0.1, 0.22, -1.2, 1.85, rgb('#d9d2c2')); box(0.2, 1.45, 0.22, 0.3, 1.15, 1.7, rgb('#3fc9e8'), -0.3)      # a terrace on a wall, with a pool
-            box(-1, 1, 0.2, 2.3, -1, 1, wall); box(-0.86, 1.03, 0.6, 2.0, -0.86, 1.03, glass, -0.4); box(-1.08, 1.14, 2.3, 2.5, -1.08, 1.14, wall); box(-0.9, 0.35, 2.5, 4.3, -0.9, 0.7, wall); box(-0.75, 0.38, 2.9, 3.9, -0.75, 0.73, glass, -0.4); box(-0.98, 0.5, 4.3, 4.48, -0.98, 0.85, wall)
-            small.v += hut.v
-    if len(drive) > 2: path(drive, 1.9, rgb('#8d8f96'))
-    walk = ridge_walk.find(at, lambda x, z: 8 < dist(x, z) < 72 and all(math.hypot(x - s_[0], z - s_[1]) > s_[2] + 5 for s_ in D.get('rope_room', []) + list(stand)) and all(math.hypot(x - p_[0], z - p_[1]) > 7 for p_ in drive), dist)
-    if len(walk) > 20:                        # Dragon's Back
-        L_ = path(walk, 1.0, rgb('#c2a679'), rgb('#4c7a4a')); up = [(l[1] + r_[1]) / 2 for (l, r_) in L_]; more, view = ridge_walk.furnish(Mesh, rgb, at, walk, up); small.v += more.v; drive += walk; D['rope_room'] = D.get('rope_room', []) + [(view[0], view[2], 4.6)]
-        D['extras']['gliders'] = [[round(view[0] + u, 1), round(view[1] + v, 1), round(view[2] + w, 1), r_] for u, v, w, r_ in ((9, 7, 9, 11), (3, 11, 14, 15), (15, 9, 2, 8))]
-        for i, c in enumerate((('#ff4a3a', '#f4f1ea', '#ffb01f'), ('#19a3c0', '#f4f1ea', '#e8476a'), ('#ffb01f', '#8a5bff', '#f4f1ea'))): ridge_walk.glider(Mesh, rgb, c).save(f'tools/raw/hongkong/glider{i}.bin')
-    print('hongkong ridge walk', len(walk), 'steps', walk[::8], [round(dist(*p_)) for p_ in walk[::8]], [round(at(*p_)) for p_ in walk[::8]])
-    crowns = []                               # the roof of the forest: crown beside crown where it is near enough to be seen
-    for _ in range(30000):
-        x, z = q.uniform(-170, 120), q.uniform(-170, 120); w = at(x, z)
-        if w < 2 or dist(x, z) > 100 or len(crowns) > 2000 or any(abs(x - a_) < 2.7 and abs(z - b_) < 2.7 for a_, b_ in crowns) or any(math.hypot(x - q_[0], z - q_[1]) < q_[2] + 1.5 for q_ in stand) or any(math.hypot(x - q_[0], z - q_[1]) < 3.0 for q_ in drive) or any(math.hypot(x - q_[0], z - q_[1]) < q_[2] for q_ in D['rope_room'][len(stand):]): continue
-        crowns.append((x, z)); r_ = q.uniform(1.7, 2.7); t = q.uniform(0, 6.28); c = green(x, z, q.uniform(0.1, 1.3)); low = []; mid = []; top = []
-        for i in range(5):
-            u, v = math.cos(t + i * 1.2566), math.sin(t + i * 1.2566); k = r_ * q.uniform(0.85, 1.1); low.append((x + u * k * 0.8, at(x + u * k * 0.8, z + v * k * 0.8) - 0.35, z + v * k * 0.8)); mid.append((x + u * k, w + r_ * q.uniform(0.3, 0.42), z + v * k)); top.append((x + u * k * 0.6, w + r_ * q.uniform(0.78, 0.92), z + v * k * 0.6))
-        m = Mesh(); cap = (x, w + r_ * 1.06, z)
-        b_ = N(x / 13 + 15, z / 13 + 44)      # flame trees, bauhinias and young leaves, a few together
-        if b_ > 0.66 and q.random() < 0.6: c = 0.25 * c + 0.75 * np.array(bloom[int(b_ * 100) % 5])
-        for i in range(5): j = (i + 1) % 5; s = q.uniform(0.94, 1.04); m.quad(low[i], low[j], mid[j], mid[i], tuple(c * s * 0.8)); m.quad(mid[i], mid[j], top[j], top[i], tuple(c * s * 0.97)); m.tri(top[i], top[j], cap, tuple(c * s * 1.1))
-        m.v = [(*v_[:6], 0.0015, *v_[7:]) for v_ in m.v]      # leaves, not wood; the seasons know them (leafy in shaders/lowpoly.gdshaderinc)
-        small.v += m.outward(np.array([x, w - 0.5, z])).v
-    # the road up: always a little higher, along the slope; its lamps are out by day
-    for _ in range(420):                      # single trees at the foot, where the forest begins
-        x, z = q.uniform(-R_, R_), q.uniform(-R_, R_)
-        if 0.3 < at(x, z) < 1.6 and dist(x, z) < 110: tree(x, z, 1.2)
-    print('hongkong mountains up to', round(float(h.max())), 'm,', int(free.sum() * G * G), 'm2,', lamps, 'lamps on the road up,', (len(g.v) + len(small.v)) // 3, 'triangles'); g.v += small.v; return g, at
+BAND = {'rome': 34, 'paris': 31, 'cairo': 31, 'kyoto': 31, 'gastein': 31, 'berlin': 31, 'shanghai': 31}    # this far inside the border the open country is built over
 
-BAND = {'rome': 34, 'paris': 31, 'cairo': 31, 'kyoto': 31, 'gastein': 31, 'berlin': 31, 'hongkong': 31}    # this far inside the border the open country is built over
-
-QUAYS = {'rome': (-74, 70), 'paris': (-70, 70), 'cairo': (-66, 66), 'kyoto': (-68, 68), 'berlin': (-68, 68), 'hongkong': (-72, 72)}
+QUAYS = {'rome': (-74, 70), 'paris': (-70, 70), 'cairo': (-66, 66), 'kyoto': (-68, 68), 'berlin': (-68, 68), 'shanghai': (-72, 72)}
 
 class Quays:
     """The walled river of a city between the last bridge of the town and the haze. Everything here follows the banks themselves, and ends
@@ -1797,7 +1716,7 @@ def build(city):
         if wild:                                                    # looking into the valley
             rim.append((x - 3.9 * math.sin(ry), z - 3.9 * math.cos(ry), x, z, 4)); return stand.append((x, z, ry + math.pi))
         if not wild and dist(x, z) > 0 and under_planes(D, x, z): return
-        if city == 'hongkong': q = min(1, max(0, .5 - (x + z) / 190)); h = S['high'][0] * (.8 + .5 * q) + (h - S['high'][0]) * q      # tall behind the town, low in front of it, where they would hide it
+        if city == 'shanghai': q = min(1, max(0, .5 - (x + z) / 190)); h = S['high'][0] * (.8 + .5 * q) + (h - S['high'][0]) * q      # tall behind the town, low in front of it, where they would hide it
         if w < depth: w, depth, ry = depth, w, ry + math.pi / 2     # the ridge runs along the longer side
         e = dist(x, z); name = f"around_{'house' if e < 55 else 'far'}{R.randrange(3)}"
         homes.setdefault(name, []).extend([round(v, 2) for v in (x, z, ry, w, depth, h)] + [len(S['roofs']) + R.randrange(len(S['near'])) if S.get('near') and R.random() < 1.15 - max(e, 0) / 60 else R.randrange(len(S['roofs']))])      # close to the town in its colours
@@ -1817,7 +1736,7 @@ def build(city):
                 if dist(q[i], q[i + 1]) < 0: homes.setdefault(name, []).extend(q[i:i + 7]); built.append((q[i], q[i + 1]))
     for level in () if AGAIN else (-4.6, -11.0, -20.4, -26.8, -33.2, -39.6):
         if level < -BAND[city] - 2: break
-        line = ring(level, True); gone = 9; dense = city == 'hongkong'
+        line = ring(level, True); gone = 9; dense = city == 'shanghai'
         if dense: line = [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for a, b in zip(line, line[1:]) for t in np.arange(0, 1, 0.12 / max(0.12, math.dist(a, b)))]      # wall to wall: to the hand's breadth
         for a, b in zip(line, line[1:]):
             gone += math.dist(a, b)
@@ -1839,7 +1758,7 @@ def build(city):
             if not w: continue
             built.append((x, z)); home(x, z, math.atan2(nx, nz), w, (S['high'][0] + R.random() * (S['high'][1] - S['high'][0])) * 0.8, w * 0.88)
             q = Image.fromarray(busy); ImageDraw.Draw(q).polygon([px(x - nz * s * w / 2 + nx * t * w * 0.45, z + nx * s * w / 2 + nz * t * w * 0.45) for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))], fill=1); busy = np.array(q)
-    def pencils(busy):                      # Hong Kong: narrow towers in what gaps are left, wall to wall as far as one sees
+    def pencils(busy):                      # Shanghai: narrow towers in what gaps are left, wall to wall as far as one sees
         n = 0
         for w, deep in ((3.6, 5.2), (3.1, 4.6)):
             for z in np.arange(-150, 151, 0.8):
@@ -1849,8 +1768,8 @@ def build(city):
                     if not way: continue
                     nx, nz = way; n += 1; built.append((x, z)); home(x, z, math.atan2(nx, nz), w, 10, deep)
                     q = Image.fromarray(busy); ImageDraw.Draw(q).polygon([px(x - nz * s * w / 2 + nx * t * deep / 2, z + nx * s * w / 2 + nz * t * deep / 2) for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))], fill=1); busy = np.array(q)
-        print('hongkong', n, 'pencils in the gaps'); return busy
-    if city == 'hongkong' and not AGAIN: busy = pencils(busy)
+        print('shanghai', n, 'pencils in the gaps'); return busy
+    if city == 'shanghai' and not AGAIN: busy = pencils(busy)
     near_built = lambda x, z: any(abs(x - p[0]) < 4.6 and abs(z - p[1]) < 4.6 for p in built)
     row = []; R2 = random.Random(11); bank_trees = []
     for way, k, pts in streets:                 # houses that look over the road at the river, and trees along the wall
@@ -1876,12 +1795,11 @@ def build(city):
             continue
         home(x, z, math.atan2(nx, nz), 6.5 + R.random() * 0.4, S['high'][0] + R.random() * (S['high'][1] - S['high'][0]), 6 + R.random() * 0.8); row.append((x, z))
     for x, z in row: mark(x, z, 5.5, keep)
-    woods, peaks = jungle(D, S, dist, [p for q in roads for p in q] + [p for q in laid for p in q], tree, lambda x, z: not taken(x, z, keep) and not taken(x, z, laned), lambda x, z, r: mark(x, z, r, keep)) if city == 'hongkong' else (None, lambda x, z: 0.0)
     for x0, z0, x1, z1 in blocks:
         U, V = x1 - x0, z1 - z0; nu = max(2, round((U - 5) / 6.9)); eu, ev = 2.7 / U, 2.7 / V
         at = lambda u, v: bend(x0 + u * U, z0 + v * V)
         e = dist(*at(0.5, 0.5))
-        if not -10 < e < SEEN - 8 or peaks(*at(0.5, 0.5)) > 3: continue
+        if not -10 < e < SEEN - 8: continue
         if R.random() < S['park'] and e > 32:
             P = [at(u, v) for u, v in [(.13, .13), (.5, .1), (.87, .13), (.9, .5), (.87, .87), (.5, .9), (.13, .87), (.1, .5)]]
             if not any(taken(*p, keep) for p in P):
@@ -1896,7 +1814,7 @@ def build(city):
             if not taken(x, z, keep) and dist(x, z) > 24: tree(x, z, 0.8)
         for u, v, du, dv in slots:
             x, z = at(u, v); e = dist(x, z)
-            if R.random() < 0.04 or taken(x, z, keep) or not 19 < e < SEEN - 8 or peaks(x, z) > 0.4: continue
+            if R.random() < 0.04 or taken(x, z, keep) or not 19 < e < SEEN - 8: continue
             a, b, c, f = at(u - du / 2, v), at(u + du / 2, v), at(u, v - dv / 2), at(u, v + dv / 2)
             home(x, z, -math.atan2(b[1] - a[1], b[0] - a[0]), math.dist(a, b) * 0.97, S['high'][0] + R.random() * (S['high'][1] - S['high'][0]), math.dist(c, f) * (0.85 + R.random() * 0.12))
     if not wild:
@@ -1921,7 +1839,6 @@ def build(city):
             else: planted(*p, 0.85)
     g.outward(np.array([0, -1e6, 0]))
     if net: g.v += sides.v
-    if woods: g.v += woods.v
     if quays: g.v += quays.m.v                  # its walls know already where they look
     if wild:
         solid = {(round(p[0]), round(p[1])): (p[0], p[1], 4.4) for q in D['traffic']['paths'] for p in q['pts']}; solid.update({(round(x), round(z)): (x, z, 4.4) for q in roads for x, z in q if tunnel.of(x, z)[0] < 1}); solid.update({(round(x), round(z)): (x, z, 6.5) for x, z in river})
@@ -1976,7 +1893,6 @@ def build(city):
                     e = hit.centroid; l = math.dist((x, z), (e.x, e.y)) or 1; x += (x - e.x) / l * 0.8; z += (z - e.y) / l * 0.8
             homes[name] = left
         lawns = infill(city, D, S, net, L, w_, [*tracks, *room], homes, home, dist, busy, trees); g.v += lawns.outward(np.array([0, -1e6, 0])).v
-        for name, q in homes.items(): homes[name] = [v for i in range(0, len(q), 7) if peaks(q[i], q[i + 1]) < 0.4 * q[i + 5] for v in q[i:i + 7]]      # none that the mountain has swallowed
         for t in rail: up, gate = level_crossing(g_ := Mesh(), avenue, t, dist); g.v += g_up(g_).v + up; rails = gate; barriers(raw)
         for t in trees: t[:] = [v for i in range(0, len(t), 16) if not green_.contains(Point(t[i + 12], t[i + 14])) for v in t[i:i + 16]]
     for v in range(3): house(city, S, v, True).save(raw + f'around_house{v}.bin'); house(city, S, v, False).save(raw + f'around_far{v}.bin')
@@ -1987,7 +1903,6 @@ def build(city):
     D['halos'] = [h for h in D['halos'] if dist(h[0], h[2]) < 0]
     lamp = street_lamp(city)
     def post(x, z): g.v.extend((q[0] + x, q[1], q[2] + z, *q[3:]) for q in lamp)
-    for x, z in D.pop('tram_lamps', []): D['halos'].append([round(x, 3), 2.8, round(z, 3), 1, 0.462, 0.112, 3.0]); post(x, z)
     for x, z in posts if quays else []: k = 1 - dist(x, z) / 110; D['halos'].append([round(v, 3) for v in (x, 2.8, z, k, 0.462 * k, 0.112 * k, 3.0)]); post(x, z)
     for pts, o in [(q, -3.2 * out_) for q in (laid if net else [avenue])] + [([p for p in q if n not in own.values() or dist(*p) < 10.5], 2.6) for n, q in enumerate(roads)]:
         gone = 0

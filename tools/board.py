@@ -11,8 +11,8 @@
    python3 tools/board.py hook <event>                         for .claude/settings.json: what is new since the last look
 Needs gh (signed in). The repo is public, so only what people with write access say is shown."""
 import json, os, re, subprocess, sys, time
-AREAS = 'rome paris cairo kyoto gastein berlin hongkong  traffic people life weather water light sky globe ui sounds save economy  models shaders performance build ci docs'.split()
-FILES = [(r'^(?:data|models|tools/raw)/(rome|paris|cairo|kyoto|gastein|berlin|hongkong)\b', None), (r'^tools/web/js/(rome|paris|cairo|kyoto|gastein|berlin|hongkong)\.js', None), (r'^shaders/', 'shaders'), (r'^scripts/(traffic|roads|signals|parking|transit)', 'traffic'),
+AREAS = 'rome paris cairo kyoto gastein berlin shanghai  traffic people life weather water light sky globe ui sounds save economy  models shaders performance build ci docs'.split()
+FILES = [(r'^(?:data|models|tools/raw)/(rome|paris|cairo|kyoto|gastein|berlin|shanghai)\b', None), (r'^tools/web/js/(rome|paris|cairo|kyoto|gastein|berlin|shanghai)\.js', None), (r'^shaders/', 'shaders'), (r'^scripts/(traffic|roads|signals|parking|transit)', 'traffic'),
          (r'^scripts/people', 'people'), (r'^scripts/life', 'life'), (r'^scripts/(weather|lightning)', 'weather'), (r'^scripts/ui', 'ui'), (r'^scripts/(globe|loading|skies)', 'globe'), (r'^\.github/', 'ci')]
 CITIES = set(AREAS[:7])
 EVERY, TEAM = 60, ('OWNER', 'MEMBER', 'COLLABORATOR')      # seconds between two looks of the hook

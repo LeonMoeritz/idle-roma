@@ -9,7 +9,7 @@ const TOWNS := {     # mist: how thick by day and in the morning, how high above
 	"kyoto": {"day": 0.0, "dawn": 0.040, "top": 8.0, "mist": "#ebeaee", "low": [0.94, 0.97, 1.06], "high": [1.03, 0.995, 0.97], "contrast": 0.32, "colour": 1.04},
 	"gastein": {"day": 0.0, "dawn": 0.050, "top": 9.0, "mist": "#dfeaf0", "low": [0.92, 0.98, 1.09], "high": [1.03, 1.0, 0.955], "contrast": 0.33, "colour": 1.05},
 	"berlin": {"day": 0.0, "dawn": 0.046, "top": 8.0, "mist": "#dde1e4", "low": [0.94, 0.98, 1.05], "high": [1.01, 1.0, 0.98], "contrast": 0.35, "colour": 0.93},
-	"hongkong": {"day": 0.0, "dawn": 0.046, "top": 10.0, "mist": "#dfe5ec", "low": [0.93, 0.96, 1.09], "high": [1.03, 0.995, 0.97], "contrast": 0.36, "colour": 1.08, "beams": 26.0}}
+	"shanghai": {"day": 0.0, "dawn": 0.046, "top": 10.0, "mist": "#dfe5ec", "low": [0.93, 0.96, 1.09], "high": [1.03, 0.995, 0.97], "contrast": 0.36, "colour": 1.08, "beams": 26.0}}
 const VIGNETTE := 0.16
 const MIRROR := 1.0          # how much water and wet streets mirror
 static var on := true        # off to compare

@@ -82,8 +82,9 @@ static func per_sec() -> float:      # the sum of all rates; what they have in c
 		if l and Game.is_open(id): t += Game.site(id).income * l * level_mult(l) / tour_time(id)
 	return t * city_mult() * Game.busy()
 
-## Per minute, on average over the last one.
-static func income_now() -> float: return Game.tourism.income.shown
+## What a city earns in a day of the game: the one on screen as counted, the others worked out, as if somebody were there.
+static func per_day(c := Game.city) -> float:
+	return Game.tourism.per_day() if c == Game.city else income_in(c) * efficiency(c) * float(Game.world.day.seconds)
 
 ## Per second, worked out.
 static func income_in(c: String) -> float:

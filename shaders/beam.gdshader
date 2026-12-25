@@ -1,4 +1,4 @@
-// A beam of the show of lights over Hong Kong (scripts/light_show.gd): one strip that turns to the camera round its own axis.
+// A beam of the show of lights over Shanghai (scripts/light_show.gd): one strip that turns to the camera round its own axis.
 // custom = phase of its swing, direction it leans to, length in metres, 1 = shines all night, not only during the show; colour = that of its tower
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;

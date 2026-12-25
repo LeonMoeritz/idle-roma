@@ -44,7 +44,7 @@ class Plot(At):
 
 def site(city, col):
     """Before it is built: a plot with a fence, a heap of what it will be made of, and a sign"""
-    s = Plot(); s.floor(col); stuff = {'rome': '#efe6d6', 'paris': '#e6d7b8', 'cairo': '#e2bf8c', 'kyoto': '#a98060', 'gastein': '#8a5a38', 'berlin': '#b4553f', 'hongkong': '#9aa3b0'}[city]; c = rgb(stuff)
+    s = Plot(); s.floor(col); stuff = {'rome': '#efe6d6', 'paris': '#e6d7b8', 'cairo': '#e2bf8c', 'kyoto': '#a98060', 'gastein': '#8a5a38', 'berlin': '#b4553f', 'shanghai': '#9aa3b0'}[city]; c = rgb(stuff)
     for x in np.arange(-3.9, 4.0, 1.3): s.box(x, 2.75, 0.1, 0.1, G, G + 0.75, WOOD); s.box(x, -2.75, 0.1, 0.1, G, G + 0.75, WOOD)
     for z in (2.75, -2.75):
         for y in (0.35, 0.62): s.bar((-3.9, G + y, z), (3.9, G + y, z), 0.05, 0.1, WOOD)
@@ -95,8 +95,8 @@ def kyoto(l):
         s.post(1.6, 2.2, 0.09, G, 1.0, WOODD, 0.06); s.k.ball(1.45, 1.05, 2.2, 0.42, rgb('#3f7a4a'), 0.5); s.k.ball(1.85, 1.4, 2.2, 0.34, rgb('#4f8f55'), 0.5)
     return s
 
-# ---- Hong Kong: a fire station of glass and steel, three storeys of it hang over the red doors ----
-def hongkong(l):
+# ---- Shanghai: a fire station of glass and steel, three storeys of it hang over the red doors ----
+def shanghai(l):
     s = Plot(); s.floor('#a9adb5'); ST, SD, GL, W = rgb('#dfe4e9'), rgb('#3a4152'), rgb('#5d86a8'), rgb('#f4f7f9'); CY, PK = rgb('#19e3ff'), rgb('#ff2f8e'); SH = -2.5; top = (3.4, 5.0, 6.6)[l - 1]
     s.box(DOOR, -0.7, 3.2, 3.8, G, G + 0.03, rgb('#7b7f88')); s.box(DOOR, -2.55, 3.2, 0.12, G, 2.6, SD)                                              # the hall for the engine, its red doors folded up
     for q in (-1, 1): s.box(DOOR + q * 1.55, -0.7, 0.14, 3.8, G, 2.6, ST); s.box(DOOR + q * 1.46, 1.2, 0.2, 0.2, G, 2.6, RED)
@@ -386,7 +386,7 @@ def crew(city):
         IN = rgb('#2b3a6a')
         for x in (a, b): person(s, x, 0, IN, rgb('#f0ece0'), WHITE, 'band'); s.box(x, 0, 0.5, 0.34, 0.55, 0.95, IN, 0.44, 0.28); s.box(x, 0.16, 0.12, 0.04, 0.56, 1.24, RED); s.box(x, -0.16, 0.28, 0.03, 0.85, 1.15, WHITE)
         s.k.beam((a + 0.1, 0.88, 0.25), (a + 0.05, 1.0, 0.75), 0.08, 0.08, GOLD); s.post(b + 0.28, 0.3, 0.13, 0.42, 0.7, WOOD, 0.16, 8)
-    elif city == 'hongkong':             # firefighters with yellow helmets and a jack for the lift
+    elif city == 'shanghai':             # firefighters with yellow helmets and a jack for the lift
         for x in (a, b): person(s, x, 0, rgb('#2f3a52'), rgb('#2f3a52'), GOLD, 'helmet'); s.box(x, 0, 0.48, 0.3, 0.74, 0.8, rgb('#e6f04a')); s.box(x, 0, 0.48, 0.3, 1.05, 1.11, rgb('#e6f04a'))
         s.box(b + 0.3, 0.34, 0.3, 0.2, 0.46, 0.76, RED); s.k.beam((a + 0.1, 0.88, 0.25), (a + 0.05, 1.0, 0.75), 0.07, 0.07, GREY)
     elif city == 'paris':
@@ -407,9 +407,9 @@ def crew(city):
         s.k.beam((a + 0.28, 0.84, 0.24), (a + 0.32, 1.15, 0.5), 0.05, 0.05, WOOD); s.box(a + 0.32, 0.52, 0.14, 0.1, 1.1, 1.24, GREY); s.k.beam((b + 0.28, 0.84, 0.24), (b + 0.28, 1.05, 0.55), 0.04, 0.04, WOOD); s.box(b + 0.28, 0.6, 0.12, 0.06, 1.02, 1.12, rgb('#e8c98a')); s.post(0, 0.3, 0.14, 0.0, 0.26, rgb('#d8452f'), 0.17, 8)
     return s
 
-PLOT = {'rome': 3, 'paris': 1, 'cairo': 2, 'kyoto': 2, 'gastein': 0, 'berlin': 2, 'hongkong': 1}     # those that face the camera, near a sight that opens early
-STATION = {'rome': (rome, '#e6d2aa'), 'paris': (paris, '#d8d0be'), 'cairo': (cairo, '#ead2a4'), 'kyoto': (kyoto, '#d9d6cc'), 'gastein': (gastein, '#c9c4b8'), 'berlin': (berlin, '#cdc6b8'), 'hongkong': (hongkong, '#a9adb5')}
-CAR = {'rome': ape, 'paris': bicycles, 'cairo': ambulance, 'kyoto': fire_engine, 'gastein': offroader, 'berlin': sweeper, 'hongkong': fire_engine}
+PLOT = {'rome': 3, 'paris': 1, 'cairo': 2, 'kyoto': 2, 'gastein': 0, 'berlin': 2, 'shanghai': 1}     # those that face the camera, near a sight that opens early
+STATION = {'rome': (rome, '#e6d2aa'), 'paris': (paris, '#d8d0be'), 'cairo': (cairo, '#ead2a4'), 'kyoto': (kyoto, '#d9d6cc'), 'gastein': (gastein, '#c9c4b8'), 'berlin': (berlin, '#cdc6b8'), 'shanghai': (shanghai, '#a9adb5')}
+CAR = {'rome': ape, 'paris': bicycles, 'cairo': ambulance, 'kyoto': fire_engine, 'gastein': offroader, 'berlin': sweeper, 'shanghai': fire_engine}
 if __name__ == '__main__':
     for c in sys.argv[1:] or list(STATION):
         to = f'tools/raw/{c}/'; os.makedirs(to, exist_ok=True); make, col = STATION[c]; made = {'service_0': site(c, col), 'service_car': CAR[c](), 'service_crew': crew(c)}

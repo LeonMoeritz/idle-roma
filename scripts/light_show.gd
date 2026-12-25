@@ -1,5 +1,5 @@
 class_name LightShow extends MultiMeshInstance3D
-## Hong Kong in the evening: beams of light from the roofs of the towers (extras.towers in data/hongkong.json), while CityRule.show() lasts.
+## Shanghai in the evening: beams of light from the roofs of the towers (extras.towers in data/shanghai.json), while CityRule.show() lasts.
 ## Every third one also turns slowly through any other night (custom.w).
 ## One strip each, moved by shaders/beam.gdshader alone: two triangles a beam, and nothing at all to do at other hours or in other cities.
 

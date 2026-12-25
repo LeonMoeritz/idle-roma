@@ -226,7 +226,7 @@ func frame() -> void:
 			Game.s.coins = float(shot.rich)
 			Game.w.gems = 1250
 			Game.w.festa = 754.0
-			Game.tourism.income.shown = float(shot.rich) / 7
+			Game.tourism.book.shown["c:" + Game.sites[0]] = float(shot.rich) / 7 / Game.tourism.price(Game.sites[0])
 			main.ui.show_fps = true
 		if shot.has("open") and Game.sites.has(shot.open): main.ui.open(shot.open)   # open=1 only raises every sight
 		if shot.has("tab"): main.ui.tab = shot.tab

@@ -57,7 +57,7 @@ func _service_card() -> Control:
 func _income(p: Dictionary, done: bool) -> Control:
 	var times := "x%s" % str(p.mult)
 	if done: return facts([fact("cash", "All income", times)])
-	var now := fact("cash", "Per minute", " ", " ", INK, "ps_" + p.id)
+	var now := fact("cash", "Per day", " ", " ", INK, "ps_" + p.id)
 	w["ps_box_" + p.id] = now
 	return facts([fact("cash", "All income", "", times), now])
 
@@ -126,7 +126,7 @@ func refresh() -> void:
 		return
 	for p in Game.data.city.projects:      # what they earn changes all the time
 		if not w.has("ps_" + p.id): continue
-		var now := Economy.income_now()
+		var now := Economy.per_day()
 		w["ps_box_" + p.id].visible = now > 0
 		w["ps_" + p.id].text = Texts.fmt(now)
 		w["ps_" + p.id + "_next"].text = Texts.fmt(now * p.mult)

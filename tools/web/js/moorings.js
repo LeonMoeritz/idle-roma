@@ -1,6 +1,6 @@
 /* What lies along the rivers of the towns and does not move: house boats, landings, decks over the water. THEME.harbour of a city draws it all into one model (outer_harbour, exportOuter() in
    tools/export.js), which is part of the picture of the resting town. The boats that sail (scripts/extras.gd) pass (half - 3) * 0.45 beside the middle, at most 1.5 m: nothing here may reach that far.
-   Hong Kong's harbour has a file of its own, harbour_hk.js. */
+   Shanghai's harbour has a file of its own, harbour_sh.js. */
 const HB_LEVEL = -1.5;
 /* on(z, off, turn, fn, y): draws something at that place of the river, off metres beside its middle, along its current; y over the water */
 const hbOn = (k) => (z, off, turn, fn, y = -0.2) => { const lean = Math.atan(riverX(z + 0.5) - riverX(z - 0.5)); k.at(riverX(z), HB_LEVEL + y, z, lean, () => k.at(off, 0, 0, turn, () => fn(k))); };

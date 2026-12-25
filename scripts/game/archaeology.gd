@@ -63,13 +63,13 @@ const FINDS := {
 		{"id": "chisel", "site": "gallery", "rare": 1, "icon": "tool", "name": "Hammer of a wall pecker"},
 		{"id": "pickelhaube", "site": "reichstag", "rare": 1, "icon": "helmet", "name": "Spiked helmet"},
 		{"id": "crown", "site": "berlinerdom", "rare": 2, "icon": "crown", "name": "Crown of a king"}],
-	"hongkong": [
-		{"id": "token", "site": "wheel", "rare": 0, "icon": "coin", "name": "Token of the old ferry"},
-		{"id": "teapot", "site": "temple", "rare": 0, "icon": "pot", "name": "Jar for tea leaves"},
-		{"id": "poster", "site": "monster", "rare": 0, "icon": "paper", "name": "Old film poster"},
-		{"id": "jade", "site": "peak", "rare": 1, "icon": "crystal", "name": "Piece of rare jade"},
-		{"id": "chart", "site": "wheel", "rare": 1, "icon": "paper", "name": "Sea chart of a captain"},
-		{"id": "ingot", "site": "buddha", "rare": 2, "icon": "nugget", "name": "Gold of a merchant"}],
+	"shanghai": [
+		{"id": "token", "site": "bund", "rare": 0, "icon": "coin", "name": "Token of the old ferry"},
+		{"id": "teapot", "site": "garden", "rare": 0, "icon": "pot", "name": "Jar for tea leaves"},
+		{"id": "poster", "site": "pearl", "rare": 0, "icon": "paper", "name": "Old film poster"},
+		{"id": "jade", "site": "garden", "rare": 1, "icon": "crystal", "name": "Piece of rare jade"},
+		{"id": "chart", "site": "bund", "rare": 1, "icon": "paper", "name": "Sea chart of a captain"},
+		{"id": "ingot", "site": "jingan", "rare": 2, "icon": "nugget", "name": "Gold of a merchant"}],
 }
 
 ## What the last dig has brought, for the panel: {city, find, new, whole}, or empty.

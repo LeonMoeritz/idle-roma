@@ -12,7 +12,7 @@ var cards := {}            # city -> its line in the list
 var card := {}             # the city that was tapped on the globe
 var city_list := false     # the list of cities is open
 
-const SIGNS := {"kyoto": "inari", "gastein": "therme", "hongkong": "buddha"}      # the symbol of a city, where it is not that of its main sight
+const SIGNS := {"kyoto": "inari", "gastein": "therme"}      # the symbol of a city, where it is not that of its main sight
 const SMALL := 0.8         # the signs of the cities that are not chosen
 
 static func _sign(c: String) -> Medal: return Medal.new(SIGNS.get(c, Game.meta(c).hero))
@@ -148,7 +148,7 @@ func tap(p: Vector2) -> void:
 func _city_state(c: String) -> String:
 	if not Economy.is_open_city(c): return Game.t("Opens at %d stars. You have %d.") % [Game.meta(c).stars, Economy.stars()]
 	var t: String = Game.t("%d of %d stars") % [Economy.stars_in(c), Game.meta(c).order.size() * 5]
-	if Game.w.cities.has(c): t += Game.t(",  %s per minute") % Texts.fmt(60.0 * Economy.income_in(c) * (1.0 if c == Game.city else Gems.rate() * (1.0 + Marketing.away(c))))
+	if Game.w.cities.has(c): t += Game.t(",  %s per day") % Texts.fmt(Economy.per_day(c) * (1.0 if c == Game.city else Gems.rate() * (1.0 + Marketing.away(c))))
 	if Marketing.city() == c: t += "\n" + Game.t("The marketing manager is here.")
 	if Archaeology.dig().get("city", "") == c: t += "\n" + Game.t("The archaeologist is back with a find." if Archaeology.ready() else "The archaeologist digs here.")
 	return t
