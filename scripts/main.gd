@@ -314,7 +314,7 @@ func _tiled(m: Mesh, xforms: Array, extra: Array, material: Material, cast: bool
 
 ## The houses next to the town are of the same kind as those in it (exportOuter() in tools/export.js): eight looks, every other one a floor
 ## lower. t = place and size of a house that is a metre in every direction.
-const TOWERS := [5.6, 6.4, 7.2, 8.6, 9.6, 11.0, 12.4, 13.2, 13.8, 14.6, 17.0, 18.0, 19.5, 20.5, 21.5, 23.0]      # as in tools/web/js/estates.js
+const TOWERS := [5.6, 6.4, 7.2, 8.6, 9.6, 11.0, 12.4, 13.2, 13.8, 14.6, 17.0, 18.0, 19.5, 20.5, 21.5, 23.0, 8.8, 12.0, 15.5, 19.0]      # as in tools/web/js/estates.js
 func _outer(t: Transform3D, homes: Dictionary) -> void:
 	var size := t.basis.get_scale()
 	var tall := size.y > 4.0
@@ -372,7 +372,7 @@ func _build_town() -> void:
 			var t: Transform3D = xforms[i]
 			var own := int(q[i * 7 + 6])
 			if Game.city != "hongkong": _outer(t, homes)
-			else: homes.get_or_add(own, []).append(Transform3D(t.basis.orthonormalized() * Basis.from_scale(Vector3(q[i * 7 + 3] / 6.5, clampf(q[i * 7 + 5] / TOWERS[own], 0.92, 1.1), q[i * 7 + 4] / 5.85)), t.origin))      # tools/towers.py
+			else: homes.get_or_add(own, []).append(Transform3D(t.basis.orthonormalized() * Basis.from_scale(Vector3(q[i * 7 + 3] / (6.5 if own < 16 else 5.2), clampf(q[i * 7 + 5] / TOWERS[own], 0.92, 1.1), q[i * 7 + 4] / (5.85 if own < 16 else 3.4))), t.origin))      # tools/towers.py
 	for i in homes: for n in _tiled(Game.res("outer%d" % i), homes[i], [], mat, true): Plate.still(n)
 	await _built(0.35)
 	# a sheet under it all, so that the haze never ends
