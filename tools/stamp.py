@@ -73,7 +73,7 @@ QUIET = """<script>
 # work. The browser shows a picture only when it is complete anyway, so the detour is not needed.
 SWAP = 'if(contextAttributes.explicitSwapControl&&!contextAttributes.renderViaOffscreenBackBuffer){contextAttributes.renderViaOffscreenBackBuffer=true}'
 
-CITIES = ['rome', 'paris', 'kyoto', 'cairo', 'gastein', 'hongkong']
+CITIES = ['rome', 'paris', 'kyoto', 'cairo', 'gastein', 'berlin', 'hongkong']
 
 def moved(d):
     """An unpacked model begins with four letters more, and the file knows where in it each of its parts lies: four further on

@@ -1,5 +1,6 @@
 """The hotel of each city (scripts/game/hotel.gd): one house on an old plot, in the style of that city, one look for every star.
-     Rome a palazzo with a loggia, Paris a grand hotel under zinc, Cairo a palace with a dome, Kyoto a ryokan with tiled eaves.
+     Rome a palazzo with a loggia, Paris a grand hotel under zinc, Cairo a palace with a dome, Kyoto a ryokan with tiled eaves,
+     Berlin an old tenement that begins as a hostel with paint on its walls.
      Bad Gastein has Haus Hirt: it is modelled with the sights (buildHirt in tools/web/js/gastein.js) and needs nothing from here.
    python tools/hotels.py [city ...]     writes
      tools/raw/<city>/hotel_0.bin          the building site, hotel_1..5.bin the hotel with so many stars
@@ -12,9 +13,10 @@ import numpy as np
 from queues import rgb, shade
 from stations import Plot, site, jroof, lantern, lit, person, G, NIGHT, GLASS, WHITE, DARK, GOLD, GREY, WOOD, WOODD, BLACK
 
-PLOT = {'rome': 2, 'paris': 0, 'cairo': 3, 'kyoto': 1, 'hongkong': 2}       # which of the "plots": near the first sights, the front to the camera; not the one in tools/stations.py
+PLOT = {'rome': 2, 'paris': 0, 'cairo': 3, 'kyoto': 1, 'berlin': 1, 'hongkong': 2}       # which of the "plots": near the first sights, the front to the camera; not the one in tools/stations.py
 NAME = {'rome': ('Hotel Aurora', '#ffd9a0', 'The key is as heavy as the breakfast is late.'), 'paris': ('Hôtel Étoile', '#ffe0b0', 'The lift holds one and a half guests.'),
         'cairo': ('Nile Palace', '#ffcf8a', 'Mint tea arrives before the luggage does.'), 'kyoto': ('Ryokan Tsuki', '#ffd2a0', 'Shoes stay at the door, worries too.'),
+        'berlin': ('Hotel Kiez', '#ffd6a0', 'Check-out is at noon. For many that is early.'),
         'hongkong': ('Lotus Sky Hotel', '#7fe6ff', 'The lift has a pillow. It takes that long.')}
 W, D, BACK = 7.0, 3.9, -0.75            # the house, and its middle; its front is at FRONT
 FRONT = BACK + D / 2                    # 1.2
@@ -231,6 +233,42 @@ def kyoto(l):
     if l > 4: s.box(0, 2.4, 0.95, 0.9, G + 0.03, G + 0.06, rgb('#b8323c')); s.box(0, BACK + (d + 0.35) / 2 + 0.2, 0.9, 0.06, y + 0.12, y + 0.5, GOLD, 0.1)
     return s
 
+def berlin(l):
+    s = Plot(); s.floor('#a8a192'); n = (2, 2, 3, 3, 4)[l - 1]; W_, ST, R, FR = rgb(('#a59b89', '#b9a680', '#b9a680', '#c4ae80', '#cbb486')[l - 1]), rgb('#cfc6b2'), rgb('#7d5044'), rgb('#4a4d52'); top = G + F0 + n * F
+    s.box(0, BACK, W, D, G, top, W_); s.box(0, BACK, W + 0.1, D + 0.1, G, G + F0 - 0.08, rgb('#8d8474')); s.box(0, BACK, W + 0.24, D + 0.24, G + F0 - 0.08, G + F0 + 0.04, ST)
+    rows(s, 0, 0, lambda x, z, nx, nz, i: pane(s, x + nx * 0.05, z + nz * 0.05, nx, nz, 0.84 if nz else 0.6, G + 0.45, G + 1.38, FR), skip=(2,))
+    for f in range(n):
+        y = G + F0 + f * F
+        def up(x, z, nx, nz, i, y=y, f=f):
+            pane(s, x, z, nx, nz, 0.5, y + 0.2, y + 1.0, ST)
+            if nz: s.box(x, z + nz * 0.07, 0.82, 0.16, y + 1.06, y + 1.13, ST)
+            if nz == 1 and i in (0, 4) and l > 1: rail(s, x, z, nx, nz, 1.05, y + 0.1, FR, ST)
+        rows(s, 0, 0, up)
+    if l < 4:                                                                # plaster has come off here and there: brick, in steps
+        for x, y, w in ((-1.45, G + F0 + 0.42, 0.36), (1.42, G + F0 + F + 0.5, 0.3), (2.12, G + F0 + 0.75, 0.24)):
+            for k, e in enumerate((0.7, 1.0, 0.8, 0.5)): s.box(x + (k % 2) * 0.05, FRONT + 0.012, w * e, 0.02, y + k * 0.1, y + k * 0.1 + 0.09, rgb(('#94604e', '#85503f')[k % 2]))
+    if l < 5:                                                                # paint by night, less of it with every star
+        for x, c in ((-2.75, '#d8453c'), (2.7, '#2f7ac0'), (1.35, '#e0a51e'))[:max(1, 4 - l)]:
+            for k in range(4): h = 0.26 + 0.07 * (k % 2); s.box(x - 0.42 + k * 0.28, FRONT + 0.115, 0.27, 0.03, G + 0.06, G + 0.12 + h, DARK); s.box(x - 0.42 + k * 0.28, FRONT + 0.135, 0.17, 0.03, G + 0.1, G + 0.07 + h, rgb(c))
+    s.box(0, BACK, W + 0.34, D + 0.34, top, top + 0.14, ST); y = top + 0.14; s.box(0, BACK, W + 0.1, D + 0.1, y, y + 1.0, R, W - 0.8, D - 0.9); s.box(0, BACK, W - 0.8, D - 0.9, y + 1.0, y + 1.08, rgb('#66676c'))
+    def dormer(x, z, nx, nz, i):
+        x, z = x - nx * 0.28, z - nz * 0.28; a = (0.62, 0.6) if nz else (0.6, 0.62); s.box(x, z, *a, y + 0.1, y + 0.78, W_); pane(s, x + nx * 0.3, z + nz * 0.3, nx, nz, 0.36, y + 0.2, y + 0.68, ST, bars=False); s.box(x, z, a[0] + 0.14, a[1] + 0.14, y + 0.78, y + 0.86, rgb('#66676c'))
+    if l > 1: rows(s, 0, 0, dormer, 5, 1)
+    for x in (-2.5, 2.3): s.box(x, BACK - 0.4, 0.4, 0.8, y + 0.8, y + 1.75, rgb('#8a5646')); s.box(x, BACK - 0.4, 0.5, 0.9, y + 1.75, y + 1.83, rgb('#6f6a63'))
+    door(s, 0, 1.0, 1.36, ST, rgb('#4f5f52')); stars(s, 0, 1.7 if l > 1 else G + F0 + 0.16, FRONT + 0.16, l)
+    if l > 1: awning(s, 0, 1.7, 1.86, rgb('#a83a34'))
+    s.box(0, FRONT + 0.34, 2.1, 0.06, top - 0.1, top - 0.02, DARK); sign(s, 0, top - 0.02, FRONT + 0.34, 0.1, rgb('#ff8f7a'))
+    for i, (x, c) in enumerate(((-1.75, '#3f6272'), (-1.45, '#a83a34'), (1.6, '#4a6650'))[:3 if l < 4 else 2]):      # bikes against the wall
+        for q in (-0.24, 0.24): s.k.hull([[(x + q + math.cos(t) * 0.17, G + 0.18 + math.sin(t) * 0.17, FRONT + 0.5 + i * 0.1 + e) for t in np.arange(8) * math.tau / 8] for e in (0.0, 0.03)], DARK)
+        s.bar((x - 0.24, G + 0.2, FRONT + 0.51 + i * 0.1), (x + 0.16, G + 0.46, FRONT + 0.51 + i * 0.1), 0.035, 0.035, rgb(c)); s.bar((x + 0.24, G + 0.2, FRONT + 0.51 + i * 0.1), (x + 0.14, G + 0.55, FRONT + 0.51 + i * 0.1), 0.035, 0.035, rgb(c))
+    if l > 2: parasol(s, -2.7, 2.2, rgb('#b08a3a')); parasol(s, 2.7, 2.2, rgb('#b08a3a'))
+    if l > 3:                                                                # a bar on the roof, with bulbs on a wire
+        q = y + 1.08; [s.post(x, BACK + z, 0.035, q, q + 1.1, FR) for x in (-1.6, 1.5) for z in (-0.9, 0.9)]; s.box(0, BACK - 0.7, 1.7, 0.4, q, q + 0.45, WOOD)
+        for z in (-0.9, 0.9): [s.k.ball(x, q + 1.05 - 0.18 * (1 - (x / 1.55) ** 2), BACK + z, 0.05, rgb('#ffe0a0')) for x in np.linspace(-1.4, 1.3, 8)]
+        for z in (-0.9, 0.9): s.box(-0.05, BACK + z, 3.0, 0.02, q + 0.5, q + 0.54, FR)
+    if l > 4: s.box(0, FRONT + 0.95, 0.9, 1.5, G, G + 0.06, rgb('#a83a34')); s.box(0, BACK, W + 0.38, D + 0.38, top + 0.03, top + 0.08, GOLD); [flag(s, x, G + F0 + 0.5, FRONT + 0.1, (DARK, rgb('#c8372f'), rgb('#e0a92e'))) for x in (-0.8, 0.8)]
+    return s
+
 def hongkong(l):                          # a slim tower that grows with its stars, a sky garden halfway, a crown of light
     s = Plot(); s.floor('#a9adb5'); ST, SD, GL, W = rgb('#dfe4e9'), rgb('#3a4152'), rgb('#4f7fa6'), rgb('#f4f7f9'); CY, PK, AM = rgb('#19e3ff'), rgb('#ff2f8e'), rgb('#ffb01f'); SH = -2.5; n = (3, 5, 7, 9, 11)[l - 1]; w, d = W_HK, 3.5; y = 1.95
     s.box(0, BACK, W_, D, G, 1.75, ST); s.box(0, BACK, W_ + 0.3, D + 0.3, 1.75, 1.95, W); s.box(0, FRONT + 0.16, W_ + 0.3, 0.05, 1.78, 1.88, CY, glow=SH)
@@ -256,7 +294,7 @@ def hongkong(l):                          # a slim tower that grows with its sta
     return s
 
 W_, W_HK = W, 4.4
-STYLE = {'rome': (rome, '#e6d2aa'), 'paris': (paris, '#d8d0be'), 'cairo': (cairo, '#ead2a4'), 'kyoto': (kyoto, '#d9d6cc'), 'hongkong': (hongkong, '#a9adb5')}
+STYLE = {'rome': (rome, '#e6d2aa'), 'paris': (paris, '#d8d0be'), 'cairo': (cairo, '#ead2a4'), 'kyoto': (kyoto, '#d9d6cc'), 'berlin': (berlin, '#a8a192'), 'hongkong': (hongkong, '#a9adb5')}
 
 # ---- its light in the street, added to that of the town (scripts/night.gd) ----
 def lamps(city, data, plot, l):

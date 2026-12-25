@@ -15,6 +15,7 @@ const LOOKS := {
 	"cairo": ["#12806f", "#f0c04a", "#e23f6d", "#f58a3c", "#fff3e2"],
 	"kyoto": ["#c4342d", "#f7efe0", "#f3a5c0", "#ffffff", "#e26a93"],
 	"gastein": ["#c22f38", "#f7f3ea", "#d8303f", "#ffffff", "#e8476a"],
+	"berlin": ["#c9282d", "#f7f3ea", "#f0b428", "#ffffff", "#d8303f"],
 	"hongkong": ["#c8282a", "#ffd36a", "#e884c0", "#ffffff", "#ffb01f"]}
 const GOLD := Color("#e3a21f")
 const MARBLE := [Color("#e9e2d3"), Color("#cfc5b2"), Color("#8c4a3c")]
@@ -325,7 +326,7 @@ func _make_statue() -> Array:
 	var n := _stand(_places().statue, SEEN)
 	_place(st.commit(), n, main.mat)
 	st = _begin()
-	call("_" + {"rome": "wolf", "paris": "rooster", "cairo": "cat", "kyoto": "fox", "gastein": "ibex", "hongkong": "dragon"}.get(Game.city, "wolf"), st)
+	call("_" + {"rome": "wolf", "paris": "rooster", "cairo": "cat", "kyoto": "fox", "gastein": "ibex", "berlin": "bear", "hongkong": "dragon"}.get(Game.city, "wolf"), st)
 	var gold := _place(st.commit(), n, _golden(0.45))
 	gold.position.y = 1.23
 	gold.scale = Vector3.ONE * 1.25
@@ -376,6 +377,22 @@ func _wolf(st: SurfaceTool) -> void:
 	for x: float in [-0.075, 0.075]: _bar(st, Vector3(x, 0.96, 0.5), Vector3(x * 1.2, 1.13, 0.48), 0.05, 0.0, GOLD, 4)
 	_bar(st, Vector3(0, 0.56, -0.46), Vector3(0, 0.36, -0.66), 0.04, 0.065, GOLD)
 	_bar(st, Vector3(0, 0.36, -0.66), Vector3(0, 0.16, -0.7), 0.065, 0.0, GOLD)
+
+## Upright, its arms in the air, as on the arms of the city
+func _bear(st: SurfaceTool) -> void:
+	_ball(st, Vector3(0, 0.56, 0), Vector3(0.21, 0.32, 0.19), GOLD)
+	_ball(st, Vector3(0, 0.44, 0.04), Vector3(0.2, 0.2, 0.19), GOLD)
+	_ball(st, Vector3(0, 1.0, 0.03), Vector3(0.16, 0.15, 0.15), GOLD)
+	_bar(st, Vector3(0, 0.98, 0.12), Vector3(0, 0.95, 0.27), 0.085, 0.06, GOLD)
+	_ball(st, Vector3(0, 0.98, 0.28), Vector3(0.035, 0.03, 0.025), Color("#3a2a20"))
+	for x: float in [-1, 1]:
+		_ball(st, Vector3(x * 0.12, 1.12, 0.01), Vector3(0.05, 0.055, 0.035), GOLD)
+		_bar(st, Vector3(x * 0.12, 0.36, 0.02), Vector3(x * 0.16, 0.05, 0.03), 0.11, 0.085, GOLD)
+		_ball(st, Vector3(x * 0.17, 0.045, 0.09), Vector3(0.085, 0.045, 0.13), GOLD)
+		_bar(st, Vector3(x * 0.15, 0.76, 0.02), Vector3(x * 0.34, 0.88, 0.08), 0.085, 0.07, GOLD)
+		_bar(st, Vector3(x * 0.34, 0.88, 0.08), Vector3(x * 0.4, 1.12, 0.12), 0.07, 0.06, GOLD)
+		_ball(st, Vector3(x * 0.4, 1.15, 0.13), Vector3(0.07, 0.075, 0.06), GOLD)
+	_ball(st, Vector3(0, 0.4, -0.2), Vector3(0.05, 0.05, 0.05), GOLD)
 
 func _ibex(st: SurfaceTool) -> void:
 	_four_legs(st, 0.42, 0.12, 0.27, 0.042)
