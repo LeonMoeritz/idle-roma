@@ -922,11 +922,10 @@ const GASTEIN_THEME = {
   dress(k, { free, markBox, markDisc }) {
     const put = (x, z, w, d, ry, fn) => { k.at(x, 0, z, ry, () => { k.box(0, 0, d / 2 + 0.45, 1.7, 0.14, 0.9, GA.stone); fn(); }); markBox(x, z, w + 1.6, d + 2.4, ry); }, G = (w, d, fl, wall, o = {}) => () => grandHotel(k, w, d, fl, Object.assign({ town: true, fh: 1.45, wall, roof: GA.slate, awning: '#b8433a' }, o));
     { const c = Math.cos(1.2), s = Math.sin(1.2), a = -2.5, b = -20; markBox(-48.2 + a * c + b * s, 19.4 - a * s + b * c, 26, 20, 1.2); }   // the mountain that comes down to the rock spa: tools/outskirts.py
-    /* left of the falls, one above the other: the Straubinger at the bridge, the Badeschloss. Behind them stands the mountain of the falls (hillock() in tools/outskirts.py): no houses north of z = -47 between the road and x = 50 */
-    put(12.4, -37.2, 5.4, 5, -0.2, () => straubinger(k, 5.4, 5)); put(12.3, -45.4, 4.8, 4.6, -0.15, G(4.8, 4.6, 7, '#fbfaf5', { awning: '#5f7f9a', roof: '#4a4f5c' }));
+    /* left of the falls: the Straubinger at the bridge. Beside and behind the falls stands their mountain (hillock() in tools/outskirts.py): no houses north of z = -40 between the road and x = 35 */
+    put(12.4, -37.2, 5.4, 5, -0.2, () => straubinger(k, 5.4, 5));
     /* right of them: the Sponfeldner at the edge of the gorge, the hotel that closed long ago, the Europe */
     put(27.2, -33.4, 5, 4.4, -0.25, () => sponfeldner(k, 5, 4.4)); put(LOST.x, LOST.z, LOST.w, LOST.d, LOST.ry, () => lostHotel(k)); put(41, -43.4, 10.4, 5.4, 0.05, () => europe(k, 10.4, 5.4));
-    put(31, -41.6, 4.8, 4.6, -0.1, G(4.8, 4.6, 8, '#f3dc9c', { roof: '#7a5548' }));
     /* on the tongue of land between the gorge and the lower falls: the Villa Solitude, which really hangs over the water like that */
     put(8.5, -19.5, 4.4, 3.8, 2.6, () => { grandHotel(k, 4.4, 3.8, 3, { town: true, fh: 1.5, wall: '#f3d999', roof: '#7a4a40', awning: '#3f7d5c' }); });
     /* where the park was: hotels in the bend of the street up to the station */
