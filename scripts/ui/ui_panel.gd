@@ -57,12 +57,13 @@ func price_button(n: String, price: float, action: Callable, gems := false) -> B
 ## How many levels one tap on an upgrade button buys. The same choice counts in every panel.
 ## Grey until guides are known: then a tap says when it comes.
 func steps_choice() -> Control:
-	var c := choice([["1", Game.t("x1")], ["10", Game.t("x10")], ["star", "", "star"], ["max", Game.t("Max")]], ui.buy, func(v):
+	var c := choice([["1", Game.t("x1")], ["10", Game.t("x10")], ["star", "", "star"]], ui.buy, func(v):
 		if ui._later("guide", Game.t("Upgrade by")): return
 		ui.buy = v
 		ui.sound("tap")
 		ui.render(), 28)
 	c.custom_minimum_size.x = 168
+	c.get_child(0).get_child(2).size_flags_stretch_ratio = 1.6      # up to the next star: the one used most
 	c.modulate.a = 1.0 if Discovery.knows("guide") else 0.5
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return c
