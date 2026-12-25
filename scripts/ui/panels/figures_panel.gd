@@ -19,7 +19,7 @@ func head() -> Control:
 		var pic := icon(PAGES[id][0], 26)
 		if id == "stats": dark(pic)      # white, for the dark bar
 		var on: bool = id == ui.figure
-		var c := Color.WHITE if on else Color("#ecd5aa")
+		var c := Color.WHITE if on else TAB
 		var b := press(pic, 40, c, RED if on else c, _go.bind(id), 10, 2)
 		tabs.add_child(wide(b))
 	return panel(Color("#ecd5aa"), 14, 4, 4, [tabs])

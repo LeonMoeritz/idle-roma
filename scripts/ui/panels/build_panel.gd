@@ -13,12 +13,12 @@ func _show_badges() -> void:
 
 func title() -> String: return Game.t("Build")
 
-func build() -> Control:
-	if not ui.knows_tab(ui.tab): ui.tab = "sights"
-	if not ui.knows_tab("projects") and not ui.knows_tab("transit"):      # only the sights so far: no pages yet
-		var only := column(8, [])
-		_show(Sights.new(), only)
-		return only
+## Only the sights so far: no pages yet.
+func _paged() -> bool: return ui.knows_tab("projects") or ui.knows_tab("transit")
+
+## The tabs stay where they are while the page below them scrolls.
+func head() -> Control:
+	if not _paged(): return null
 	var tabs := choice([["sights", Game.t("dock_list") if Game.lang == "de" else Game.t("Sights")], ["projects", Game.t("Projects")], ["transit", Game.t("Transport")], ["hall", Game.t("Town hall")], ["decor", Game.t("Decor")]].filter(func(q): return ui.knows_tab(q[0])), ui.tab, func(v):
 		ui.tab = v
 		ui.sound("tap")
@@ -34,7 +34,13 @@ func build() -> Control:
 		b.offset_bottom = 7
 		badges[pages[i]] = b
 	_show_badges()
-	var rows := column(8, [Control.new(), tabs])      # a gap above, so that the numbers are not cut off
+	var gap := Control.new()      # so that the numbers stay clear of the title
+	gap.custom_minimum_size.y = 5
+	return column(0, [gap, tabs])
+
+func build() -> Control:
+	if not ui.knows_tab(ui.tab) or not _paged(): ui.tab = "sights"
+	var rows := column(8, [])
 	if ui.tab == "sights":
 		_show(Sights.new(), rows)
 		return rows
