@@ -42,6 +42,7 @@ var metro := Metro.new()
 var blend := Blend.new()
 var plate := Plate.new()
 var people := People.new()
+var watch := Watch.new()              # the lights on all tourists
 var traffic := Traffic.new()
 var signals := Signals.new()
 var buses := Buses.new()
@@ -122,7 +123,7 @@ func _ready() -> void:
 	pictures.main = self
 	pictures.simulation.main = self
 	await _build_town()
-	for n in [night, light_show, metro, people, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, beams, plate, blend]: add_child(n)
+	for n in [night, light_show, metro, people, watch, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, beams, plate, blend]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	wildlife.setup()
@@ -783,6 +784,7 @@ func _process(real: float) -> void:
 	people.facing = camera.eye.global_basis
 	people.solid = 0.0 if globe.on else 1 - smoothstep(ui.FADE_SMALL.x, ui.FADE_SMALL.y, camera.now.dist)
 	people.update(clock, dt)
+	watch.update(clock, dt, people, not globe.on)
 	signals.update(dt)
 	buses.update(dt)
 	traffic.update(clock, dt, night.night)

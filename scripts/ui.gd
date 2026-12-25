@@ -81,10 +81,10 @@ func desktop() -> bool:
 	var s: Vector2 = main.camera.size()
 	return not touch() and s.x >= 900 and s.y >= 520
 
-## The keys 1 to 5 press the buttons of the menu bar.
+## The keys 1 to 5 press the buttons of the menu bar, 6 the one with the eye.
 func dock_key(i: int) -> void:
 	var hidden := sheet != null and mode != "settings" and not main.globe.on      # the bar is only out of the way of a panel
-	if i < DOCK.size() and (w.dock.visible or hidden) and not title: dock[DOCK[i][0]].button.pressed.emit()
+	if (w.dock.visible or hidden) and not title: dock[DOCK[i][0] if i < DOCK.size() else "watch"].button.pressed.emit()
 
 func _ready() -> void:
 	add_child(root)
@@ -258,23 +258,30 @@ func _make_top() -> void:
 const DOCK := [["projects", "crane", "Build"], ["staff", "staff", "Staff"], ["world", "globe", "World"], ["festa", "festa", "Festa"], ["goals", "goals", "Goals"]]
 const SINK := 34.0          # so far a panel reaches down over the bar, which fades out meanwhile
 const HIGH := 82.0          # of a button; less on a low window, see layout()
+const WATCH := ["watch", "watch", "Watch"]      # lights up all tourists: last on the rail of a computer, above the right end of the bar on a phone
 var dock := {}
 
 func _dock_text(id: String, fallback: String) -> String:
 	return Game.t("dock_" + id) if Game.lang == "de" else fallback
 
 func _apply_lang() -> void:
-	for q in DOCK:
+	for q in DOCK + [WATCH]:
 		if dock.has(q[0]): dock[q[0]].label.text = _dock_text(q[0], q[2])
 	if sheet: render()
 	if main.globe.on: world.refresh()
 	layout.call_deferred()      # the words of the top bar are of another length now
 
+## The lights on all tourists, see watch.gd. From the globe it first leads back to the city.
+func toggle_watch() -> void:
+	main.watch.on = not main.watch.on or main.globe.on
+	world.close()
+	refresh(false)
+
 func _make_dock() -> void:
 	var bar := BoxContainer.new()   # a row on a phone, a column on a computer, see layout()
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	for q in DOCK:
+	for q in DOCK + [WATCH]:
 		var pic := UiKit.picture("res://icons/%s_s.svg" % q[1], Vector2(58, 58))
 		var tag_l := UiKit.label(_dock_text(q[0], q[2]), 13, Color.WHITE)
 		var tag := UiKit.panel(UiKit.NIGHT, 9, 9, 1, [tag_l])
@@ -301,6 +308,9 @@ func _make_dock() -> void:
 		b.add_child(badge)
 		b.pressed.connect(func():
 			sound("tap")
+			if q == WATCH:
+				toggle_watch()
+				return
 			if q[0] == "world":
 				if main.globe.on: world.close()
 				else: world.open()
@@ -313,6 +323,7 @@ func _make_dock() -> void:
 	bar.draw.connect(func():   # on a computer the rail has a dark background, like the top bar
 		if bar.vertical: bar.draw_style_box(UiKit.style(Color(UiKit.NIGHT, 0.9), 22), Rect2(-6, -9, bar.size.x + 12, bar.size.y + 18)))
 	w.dock = bar
+	w.watch = dock.watch.button
 	board.add_child(bar)
 	_make_board()
 
@@ -336,9 +347,10 @@ func _make_board() -> void:
 	board_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	board_pic.draw.connect(func():
 		var to := get_window().get_final_transform()
-		for part in [["top", "party", "fps"], ["alarm"], ["dock"]]:
+		for part in [["top", "party", "fps"], ["alarm"], ["dock"], ["watch"]]:
 			var r := Rect2()
 			for n in part:
+				if n == "watch" and w.watch.get_parent() != board: continue      # on the rail it is part of that
 				if w[n].visible: r = r.merge(w[n].get_rect()) if r.has_area() else w[n].get_rect()
 			if not r.has_area(): continue
 			r = (to * r.grow(10)).intersection(Rect2(Vector2.ZERO, board_vp.size))
@@ -384,7 +396,7 @@ func safe_area() -> Rect2:   # what the notch and the home bar leave free
 ## A narrow phone: smaller letters, the season without its name, at last smaller icons, until the top bar fits. On two lines each
 ## line on its own: what the player can spend, and the facts about the city.
 func _fit(room: float) -> void:
-	w.top.custom_minimum_size.x = 0
+	w.top.custom_minimum_size.x = 0      # what is written in the fields does not count, see _reserve()
 	var one: bool = w.facts.get_parent() == w.first
 	for step in 7:
 		_fit_facts(step)
@@ -396,38 +408,52 @@ func _fit(room: float) -> void:
 		if w.top.get_combined_minimum_size().x <= room: return
 
 func _fit_facts(step: int) -> void:
-	for n in ["time", "tourists_l", "beds_l"]: if w.has(n): w[n].add_theme_font_size_override("font_size", [17, 15, 16, 14, 12, 12, 11][step])
+	for n in ["time", "tourists_l", "beds_l"]: if w.has(n): letters[n] = [17, 15, 16, 14, 12, 12, 11][step]
 	w.season_l.visible = step < 2
 	for i in w.fact_i.size(): w.fact_i[i].custom_minimum_size.x = [24, 21, 24][i] if step < 5 else [18, 15, 18][i]
 	for r: Container in [w.facts, w.sun.get_parent()]: r.add_theme_constant_override("separation", (5 if r == w.facts else 6) if step < 6 else 3)
 	_reserve()
 
 func _fit_purse(step: int) -> void:
-	for n in ["hearts", "gems"]: w[n].add_theme_font_size_override("font_size", [20, 20, 19, 17, 17, 15, 13][step])
-	w.coins.add_theme_font_size_override("font_size", [22, 22, 21, 19, 19, 17, 16][step])
-	w.rate.add_theme_font_size_override("font_size", [12, 12, 12, 12, 12, 11, 10][step])
+	for n in ["hearts", "gems"]: letters[n] = [20, 20, 19, 17, 17, 15, 13][step]
+	letters.coins = [22, 22, 21, 19, 19, 17, 16][step]
+	letters.rate = [12, 12, 12, 12, 12, 11, 10][step]
 	for i in 3: w.purse_i[i].custom_minimum_size.x = [32, 25, 26][i] if step < 4 else [22, 18, 18][i]
 	w.cog.custom_minimum_size.x = 30 if step < 6 else 20
 	w.first.add_theme_constant_override("separation", 5 if step < 4 else 3)
 	_reserve()
 
-## The longest that usually stands in each field of the top bar, 0 for any digit. Every number has that much room from the
-## start, so nothing on the bar moves when the numbers change.
+## The longest that usually stands in each field of the top bar, 0 for any digit. Every number has exactly that much room, whatever
+## it is: what is longer is written smaller (_write). So the bar has the width that the window gives it, and never another one.
 const LONGEST := {"coins": ["00,000", "000K", "0.00M"], "rate": ["+00,000", "+000K", "+0.00M"], "hearts": ["00,000"], "gems": ["0000"],
 	"time": ["00:00"], "tourists_l": ["000/000"], "beds_l": ["00/00"]}
+var letters := {}         # how large they are in each field, if there is room
 func _reserve() -> void:
-	for n: String in LONGEST:
-		if w.has(n): w[n].custom_minimum_size.x = _widest(w[n], LONGEST[n].map(func(t): return t + (Game.t("/day") if n == "rate" else "")))
-	w.season_l.custom_minimum_size.x = _widest(w.season_l, Game.SEASONS.map(func(q): return Game.t(q)))
+	for n: String in letters:
+		w[n].clip_text = true      # else a label is never narrower than its text
+		w[n].custom_minimum_size.x = _widest(w[n], letters[n], LONGEST[n].map(func(t): return t + (Game.t("/day") if n == "rate" else "")))
+		_squeeze(n)
+	w.season_l.custom_minimum_size.x = _widest(w.season_l, w.season_l.get_theme_font_size("font_size"), Game.SEASONS.map(func(q): return Game.t(q)))
 
-func _widest(l: Label, texts: Array) -> float:
+func _widest(l: Label, size: int, texts: Array) -> float:
 	var font := l.get_theme_font("font")
-	var size := l.get_theme_font_size("font_size")
 	var most := 0.0
 	for t: String in texts:
 		for digit in ("0123456789" if "0" in t else "0"):      # they are not all of the same width
 			most = maxf(most, font.get_string_size(t.replace("0", digit), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
 	return ceilf(most)
+
+## Everything in the fields of the top bar is written by this.
+func _write(n: String, text: String) -> void:
+	if w[n].text == text: return
+	w[n].text = text
+	_squeeze(n)
+
+func _squeeze(n: String) -> void:
+	var l: Label = w[n]
+	var size: int = letters.get(n, l.get_theme_font_size("font_size"))
+	while size > 6 and l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > l.custom_minimum_size.x: size -= 1
+	if l.get_theme_font_size("font_size") != size: l.add_theme_font_size_override("font_size", size)
 
 func layout() -> void:
 	var a := safe_area()
@@ -445,11 +471,13 @@ func layout() -> void:
 		if one: w.first.move_child(w.facts, w.split.get_index() + 1)
 		w.facts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		w.facts.size_flags_stretch_ratio = 1.5
-	if one: bar_w = 440.0 if main.globe.on else a.size.x - 16
+	if one: bar_w = a.size.x - 16
+	w.facts.visible = true       # measured with everything on it, so it is as wide over the globe
+	w.split.visible = one
+	_fit(bar_w)
+	if one: bar_w = minf(bar_w, maxf(w.top.get_combined_minimum_size().x, 720))      # no wider than it has to be
 	w.facts.visible = not main.globe.on
 	w.split.visible = one and not main.globe.on
-	_fit(bar_w)
-	if one and not main.globe.on: bar_w = minf(bar_w, maxf(w.top.get_combined_minimum_size().x, 720))      # no wider than it has to be
 	w.top.custom_minimum_size.x = bar_w
 	w.top.reset_size()
 	w.top.position = Vector2(a.position.x + (a.size.x - bar_w) / 2, top)
@@ -468,17 +496,21 @@ func layout() -> void:
 	for m in dock: dock[m].button.custom_minimum_size.x = bw
 	var bar: BoxContainer = w.dock
 	bar.vertical = desk   # on a computer a rail down the left side, on a phone a bar along the bottom
-	var each := clampf((s.y - under - 76) / DOCK.size(), 62, HIGH) if desk else HIGH
+	if desk != (w.watch.get_parent() == bar): w.watch.reparent(bar if desk else board, false)
+	var each := clampf((s.y - under - 76) / dock.size(), 62, HIGH) if desk else HIGH
 	for m in dock:
 		dock[m].button.custom_minimum_size.y = each
 		dock[m].pic.custom_minimum_size.y = each - 24
 	if desk:
 		for m in dock: dock[m].button.custom_minimum_size.x = 84
-		bar.add_theme_constant_override("separation", int(clampf((s.y - 160) / DOCK.size() - HIGH, 0, 6)))
+		bar.add_theme_constant_override("separation", int(clampf((s.y - 160) / dock.size() - HIGH, 0, 6)))
 	else: bar.add_theme_constant_override("separation", 0 if s.x < 560 else int(clampf((s.x - 12) / DOCK.size() - bw, 0, 26)))
 	bar.reset_size()
 	if desk: bar.position = Vector2(a.position.x + 10, maxf(under + 50, (s.y - bar.size.y) / 2))
-	else: bar.position = Vector2((s.x - bar.size.x) / 2, s.y - low - bar.size.y)
+	else:
+		bar.position = Vector2((s.x - bar.size.x) / 2, s.y - low - bar.size.y)
+		w.watch.reset_size()
+		w.watch.position = Vector2(bar.position.x + bar.size.x - w.watch.size.x, bar.position.y - w.watch.size.y - 10)
 	for m in dock: dock[m].badge.position = Vector2(minf(dock[m].button.custom_minimum_size.x / 2 + 14, dock[m].button.custom_minimum_size.x - 23), -4)
 	board_new = 2
 	if not sheet: return
@@ -857,13 +889,13 @@ static func sky_icon() -> String:
 var rounds := -1
 ## Five times a second. all = also what hardly ever changes, or is slow to count
 func refresh(all := true) -> void:
-	w.coins.text = Texts.fmt(Game.coins)
-	w.rate.text = "+" + Texts.fmt(Economy.per_day()) + Game.t("/day")
-	w.hearts.text = Texts.fmt(Happiness.hearts())
-	w.gems.text = str(Game.gems)
+	_write("coins", Texts.fmt(Game.coins))
+	_write("rate", "+" + Texts.fmt(Economy.per_day()) + Game.t("/day"))
+	_write("hearts", Texts.fmt(Happiness.hearts()))
+	_write("gems", str(Game.gems))
 	w.fps.visible = show_fps and not title
 	var h := Game.hour()
-	w.time.text = "%d:%d0" % [int(h), int(fmod(h, 1) * 6)]
+	_write("time", "%d:%d0" % [int(h), int(fmod(h, 1) * 6)])
 	w.sun.texture = load("res://icons/%s.svg" % sky_icon())
 	var part := int(Game.year) % 4
 	if w.get("season_now", -1) != part or w.season_l.text != Game.t(Game.SEASONS[part]):
@@ -877,9 +909,9 @@ func refresh(all := true) -> void:
 	if w.get("season_passed", -1) != passed:
 		w.season_passed = passed
 		w.season_bar.queue_redraw()
-	w.tourists_l.text = "%d/%d" % [Game.tourism.in_city(), Game.tourism.city_cap()]
-	if w.has("beds_l"): w.beds_l.text = "%d/%d" % [Game.tourism.sleepers(), Hotel.beds()] if Hotel.level() else "-"
-	if w.facts.visible == main.globe.on or w.top.get_combined_minimum_size().x > w.top.custom_minimum_size.x + 1: layout()
+	_write("tourists_l", "%d/%d" % [Game.tourism.in_city(), Game.tourism.city_cap()])
+	if w.has("beds_l"): _write("beds_l", "%d/%d" % [Game.tourism.sleepers(), Hotel.beds()] if Hotel.level() else "-")
+	if w.facts.visible == main.globe.on: layout()
 	for id in tags: _refresh_tag(id)
 	for id in hubs: _refresh_hub(id)
 	_refresh_service()
@@ -887,7 +919,7 @@ func refresh(all := true) -> void:
 	w.party.visible = Game.w.festa > 0 and not main.globe.on
 	w.party_t.text = "2x " + Texts.fmt_time(Game.w.festa)
 	for m in dock:
-		var on: bool = main.globe.on if m == "world" else mode == m and not main.globe.on
+		var on: bool = main.watch.on and not main.globe.on if m == "watch" else main.globe.on if m == "world" else mode == m and not main.globe.on
 		if dock[m].get("on") == on: continue
 		dock[m].on = on
 		dock[m].tag.add_theme_stylebox_override("panel", UiKit.style(UiKit.RED if on else UiKit.NIGHT, 9, 9, 1))
@@ -1007,8 +1039,11 @@ func _fade_bars(dt: float) -> void:
 	board_new = 2
 	for n in ["top", "party"]: w[n].modulate.a = bars
 	w.dock.modulate.a = low_bar
+	var apart: bool = w.watch.get_parent() == board
+	w.watch.modulate.a = low_bar if apart else 1.0
 	w.top.visible = bars > 0.01
 	w.dock.visible = low_bar > 0.01 and there
+	w.watch.visible = w.dock.visible or not apart
 
 func _input(e: InputEvent) -> void:
 	if sheet and not world.box: _sheet_input(e)
