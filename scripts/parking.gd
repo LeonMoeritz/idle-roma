@@ -94,6 +94,7 @@ func setup() -> void:
 		g.node.multimesh = mm
 		g.node.material_override = ShaderMaterial.new()
 		g.node.material_override.shader = preload("res://shaders/tinted.gdshader")
+		g.node.material_override.set_shader_parameter("drives", 1.0)
 		g.c = traffic.add_guest(kind, g.node, Game.data.cars[kind].len / 2 * Glide.SCALE, Game.data.cars[kind].speed)
 		Sunlight.moves(g.node)
 		add_child(g.node)
