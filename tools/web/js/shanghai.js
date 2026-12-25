@@ -9,12 +9,12 @@ function shanghaiPlan() {
   const river = { x: -4, amp: 34, freq: 0.028, phase: 56.1, half: 11, level: -1.5 }, { bridges, end } = riverPoints(river, [-58, 57]), P = { x: -43, z: 0, r: 7.5 }, G = (d) => { const p = ringPoint(d, 116.5, 92); return [p[0] + 4.5, p[1]]; };
   const X = (z) => river.x + river.amp * Math.sin(river.freq * (z + river.phase)), L = (z) => river.amp * river.freq * Math.cos(river.freq * (z + river.phase)), quay = (z, side) => [X(z) + side * (river.half + 4.15 * Math.hypot(1, L(z))), z], E = (z) => quay(z, 1), W = (z) => quay(z, -1);
   return {
-    map: { x: 4.5, z: 0, a: 116.5, b: 92, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[-14, 8, 0.1], [12, 11, 0.08], [34, 9, 0.12]], park: [-71, -51], hills: SHANGHAI_HILLS, balloons: [[81, 34, 34], [-62, 38, 22], [79, 34, -52]],
+    map: { x: 4.5, z: 0, a: 116.5, b: 92, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[-14, 8, 0.1], [12, 11, 0.08], [34, 9, 0.12]], park: [-53.5, 69.5], hills: SHANGHAI_HILLS, balloons: [[81, 34, 34], [-62, 38, 22], [79, 34, -52]],
     nodes: {
-      gateNW: G(-150), gateN: [W(-91)[0], -91], gateQn: [E(-91)[0], -91], gateNE: G(-38), gateE: G(3), gateSE: G(50), gateQs: [E(91)[0], 91], gateS: [W(91)[0], 91], gateSW: G(150), gateW: G(176),
+      gateNW: G(-150), gateN: [W(-91)[0], -91], gateQn: [E(-91)[0], -91], gateNE: G(-38), gateE: G(3), gateSE: G(50), gateQs: [E(91)[0], 91], gateS: [W(91)[0], 91], gateW: G(176),
       gE: ringAt(P, 0), gC: ringAt(P, -135), gS: ringAt(P, 90),
       bW1: end(0, -1), bE1: end(0, 1), bW2: end(1, -1), bE2: end(1, 1),
-      pearl: [-5, 0], cw: W(-37), cc: W(0), cl: W(17), cs: W(37), qn: [-38, -64], qc: [-43, 17], qm: [-43, 40], qs: [-42, 65], hn: [-62, -65], hw: [-80, -37], hl: [-74.5, -12], hc: [-72.5, 14], hs: [-72, 40.6], dream: [-94, 8.4], airport: [-62, 67],
+      pearl: [-5, 0], cw: W(-37), cc: W(0), cl: W(17), cs: W(37), qn: [-38, -64], qc: [-43, 17], qm: [-43, 40], qs: [-36.5, 55.8], hn: [-60, -64.8], hw: [-80, -37], hl: [-74.5, -12], hc: [-72.5, 14], hs: [-72, 40.6], dream: [-94, 8.4], airport: [-88, 50],
       ca: [-61.5, -18.5], tower: [-47, -27.5], lw: [-28.4, -33.6], mz: [-28, 0], ms: [-28, 17], stars: [-57.5, 40.4],
       tn: E(-27), tst: E(0), hung: E(25), nn: [66, -61], jordan: [68.6, -27], yau: [69.4, 0], nr: [68.8, 25], ns: [66, 60], kn: [97, -59], kw: [97.4, -28], ke: [96, 3.4], ks: [97, 33], termini: [98, 61], fn: [83.6, -61], fs: [83.6, 60.4], jingan: [109, 4.2], garden: [50.5, -27.4], trees: [49, 58.6], bund: [57.6, 0]
     },
@@ -23,42 +23,42 @@ function shanghaiPlan() {
       /* The great axis of the new town: wide, straight, at an angle to everything else, trees and lamps between its two directions */
       { name: 'Century Avenue', rank: 1, pave: 9, main: true, pts: ['gC', 'ca', 'hw'] }, { name: 'Century Avenue', rank: 1, pave: 9, front: 3.55, pts: ['hw', 'gateNW'] },
       { name: 'Lujiazui Ring Road', rank: 1, pave: 9, front: 3.55, pts: ['gE', 'mz', 'pearl', 'cc'] },
-      { name: 'Pudong South Road', rank: 1, pave: 9, front: 3.55, pts: ['gS', 'qc', 'qm', 'qs'] },
-      { name: 'Dongfang Road', pave: 9, front: 3.55, pts: ['hn', 'hw'] }, { name: 'Dongfang Road', pave: 9, front: 3.55, pts: ['hw', 'hl', 'hc', 'hs', [-69.5, 54], 'airport'] },
-      { name: 'Pudong Avenue', pave: 9, front: 3.55, pts: ['hn', 'qn', 'bW1'] },
-      { name: 'Dongchang Road', rank: 1, pave: 9, front: 3.55, pts: ['hs', 'stars', 'qm', 'cs'] },
-      { name: 'Longyang Road', pave: 9, front: 3.55, pts: ['airport', 'qs', 'bW2'] },
-      { name: 'Castle Road', pave: 9, front: 3.55, pts: ['gateW', 'dream', [-94, 25], [-86, 37], 'hs'] }, { name: 'Meadow Road', pave: 9, front: 3.55, pts: ['hc', 'dream'] }, { name: 'Lianyang Road', pave: 9, front: 3.55, pts: ['hs', 'gateSW'] },
+      { name: 'Pudong South Road', rank: 1, pave: 9, main: true, pts: ['gS', 'qc', 'qm', [-42.4, 49], 'qs', 'bW2'] },
+      { name: 'Dongfang Road', pave: 9, front: 3.55, pts: ['hw', 'hl', 'hc', 'hs'] }, { name: 'Airport Road', pave: 9, front: 3.55, pts: ['dream', [-97.6, 20], [-100, 33], [-97, 45], 'airport', [-79.5, 47.4], 'hs'] },
+      { name: 'Pudong Avenue', pave: 9, front: 3.55, pts: ['hw', [-74.6, -50], [-69, -59.4], 'hn', [-49, -65.6], 'qn', 'bW1'] },
+      { name: 'Dongchang Road', rank: 1, pave: 9, main: true, pts: ['hs', 'stars', 'qm', 'cs'] },
+      { name: 'Castle Road', pave: 9, front: 3.55, pts: ['gateW', 'dream'] }, { name: 'Meadow Road', pave: 9, front: 3.55, pts: ['hc', 'dream'] }, 
       { name: 'The Bund', rank: 1, pave: 9, front: 3.55, pts: ['gateQn', E(-75), 'bE1', E(-42), 'tn', E(-13), 'tst', E(12.4), 'hung', E(42), 'bE2', E(74), 'gateQs'] },
-      { name: 'Renmin Road', pave: 9, front: 3.55, pts: ['bE1', 'nn', 'fn', 'kn', 'gateNE'] },
+      { name: 'Renmin Road', rank: 1, pave: 9, main: true, pts: ['bE1', 'nn', 'fn', 'kn'] }, { name: 'Renmin Road', pave: 9, front: 3.55, pts: ['kn', 'gateNE'] },
       { name: 'West Nanjing Road', pave: 9, front: 3.55, pts: ['ke', 'jingan', 'gateE'] },
-      { name: 'Hengfeng Road', pave: 9, front: 3.55, pts: ['bE2', 'trees', 'ns', 'fs', 'termini'] },
+      { name: 'Hengfeng Road', rank: 1, pave: 9, main: true, pts: ['bE2', 'trees', 'ns', 'fs', 'termini'] },
       { name: 'Chengdu Road', pave: 9, front: 3.55, pts: ['kn', [98.6, -44], 'kw', [96, -12], 'ke', [97.6, 18], 'ks', [97, 47], 'termini', 'gateSE'] },
       { name: 'Tibet Road', rank: 1, pave: 9, main: true, pts: ['nn', [66.8, -44], 'jordan', [69.4, -13], 'yau', [69.4, 12.4], 'nr', [67.2, 43], 'ns'] },
       /* Alleys for cars, one lane and one way under the boards */
-      { name: 'Fuzhou Road', pave: 5, alley: true, pts: [[69.4, 12.4], [83, 12.2], [97.2, 14]] }, { name: 'Yincheng Road', pave: 5, alley: true, pts: ['hl', [-62, -5], [-57, 8], 'qc'] },
+      { name: 'Fuzhou Road', pave: 5, alley: true, pts: [[69.4, 12.4], [83, 12.2], [97.2, 14]] }, { name: 'Yincheng Road', pave: 5, alley: true, pts: ['hl', [-64.5, -5.5], [-56.5, 6], 'qc'] },
       { name: "Yan'an Elevated Road", rank: 1, pave: 0, air: 3.7, pts: ['fn', [83.6, -44], [82.6, -12], [84.2, 18], [83.6, 46], 'fs'] },
       { name: 'Yangpu Bridge', pave: 0, bridge: true, pts: ['bW1', 'bE1'] }, { name: 'Nanpu Bridge', pave: 0, bridge: true, pts: ['bW2', 'bE2'] },
       { name: 'Mingzhu Circle', pave: 10, ring: 'piazza', c: P, pts: ['gE', 'gC', 'gS'] },
       /* The heart of the town belongs to those who walk: cars go round it and are left at its edge. foot = from the middle to the houses: 4 where the Maglev runs over it, about 2.5 in a lane. */
       { name: 'Tower Walk', foot: 4, pts: ['ca', 'tower', 'lw'] }, { name: 'Pearl Walk', foot: 4, pts: ['lw', 'cw'] }, { name: 'Mingzhu Walk', foot: 4, pts: ['lw', 'mz'] }, { name: 'Mingzhu Walk', foot: 4, pts: ['mz', 'ms'] }, { name: 'Shiji Lane', foot: 2.6, pts: ['ms', [-27.6, 39]] },
       { name: 'Garden Lane', foot: 2.4, pts: ['lw', [-28.4, -48], [-32, -64.2]] }, { name: 'Fucheng Road', foot: 4, pts: ['ms', 'cl'] }, { name: 'Fucheng Road', foot: 2.8, pts: ['qc', 'ms'] },
-      { name: 'Shangcheng Lane', foot: 2.4, pts: [[-42.6, 52], [-29, 52], W(50)] }, { name: 'Huayuan Lane', foot: 2.4, pts: [[-28, 39.4], [-29, 52], [-33, 62]] }, { name: 'Weifang Lane', foot: 2.4, pts: [[-69.5, 54], [-56, 53.4], [-42.6, 52]] },
+      { name: 'Shangcheng Lane', foot: 2.4, pts: [[-42.6, 52], [-29, 52], W(50)] }, { name: 'Huayuan Lane', foot: 2.4, pts: [[-28, 39.4], [-29, 52], [-33, 62]] }, { name: 'Weifang Lane', foot: 2.4, pts: ['hs', [-69, 47], [-58, 49], [-42.8, 48.6]] },
       { name: 'Nanjing Road', foot: 4, pts: ['tst', 'bund', 'yau'] }, { name: 'Nanjing Road', foot: 3.4, pts: ['yau', [83, -0.6], [96, -1]] },
       { name: 'Fuyou Road', foot: 4, pts: ['tn', 'garden', 'jordan'] }, { name: 'Jiujiang Road', foot: 2.4, pts: [E(12.4), [57, 12.6], [69.4, 12.4]] }, { name: 'Hankou Road', foot: 4, pts: ['hung', 'nr'] }, { name: 'Shandong Lane', foot: 2.4, pts: ['bund', [57, 12.6], [56.4, 25]] },
-      { name: 'Huaihai Road', foot: 2.8, pts: ['jordan', 'kw'] }, { name: 'Xintiandi', foot: 2.6, pts: ['nr', 'ks'] }, { name: 'Fumin Lane', foot: 2.4, pts: [[69.4, -13], [83, -13.2], [96, -12]] },
+      { name: 'Huaihai Road', foot: 4, pts: ['jordan', 'kw'] }, { name: 'Xintiandi', foot: 4, pts: ['nr', 'ks'] }, { name: 'Fumin Lane', foot: 2.4, pts: [[69.4, -13], [83, -13.2], [96, -12]] },
       { name: 'Yongkang Lane', foot: 2.4, pts: [[67.2, 43], [83, 45], [97, 47]] }, { name: 'Tianzifang', foot: 2.4, pts: [[66.8, -44], [83, -44.6], [98.6, -44]] }
     ],
-    entrances: ['gateNW', 'gateN', 'gateQn', 'gateNE', 'gateE', 'gateSE', 'gateQs', 'gateS', 'gateSW', 'gateW', 'termini', 'airport'],
+    entrances: ['gateNW', 'gateN', 'gateQn', 'gateNE', 'gateE', 'gateSE', 'gateQs', 'gateS', 'gateW', 'termini', 'airport'],
     bus: ['gE', 'pearl', 'cc', 'cw', 'bW1', 'bE1', 'tn', 'tst', 'hung', 'bE2', 'bW2', 'qs', 'qm', 'qc', 'gS']
   };
 }
 
 /* ---------- colours ---------- */
 const HK = { neon: ['#ff2f8e', '#19e3ff', '#3f7bff', '#ff2f8e', '#19e3ff', '#ff9a4a'], wall: ['#a9b3be', '#b9b7b1', '#96a3ae', '#b5a89c', '#a2afb2', '#aea2a4', '#c4c4c0'], glass: ['#1f5078', '#1f6272', '#33477e', '#44586c', '#234c68', '#2b3a5c'], steel: '#c6ced8', steelD: '#7f8a99', dark: '#2b3140', paver: '#b3b5ba', red: '#d8322a', jade: '#2f9e7c', roof: '#e0a02c', roofD: '#b9761e', bronze: '#8f7a52', bronzeL: '#b39a68', granite: '#a7a6a4' };
-Object.assign(PLOTS, { pearl: { w: 20, d: 20, rf: 4, rb: 4, tone: 'neon' }, garden: { w: 21, d: 18, rf: 3.5, rb: 3, tone: 'incense' }, bund: { w: 17, d: 13, rf: 3, rb: 2.5, tone: 'neon' }, jingan: { w: 16, d: 17, rf: 3.5, rb: 3, tone: 'incense' }, trees: { w: 22, d: 17, rf: 3, rb: 3, tone: 'neon' }, stars: { w: 19, d: 16, rf: 4, rb: 4, tone: 'neon' }, dream: { w: 22, d: 19, rf: 4, rb: 4, tone: 'incense' }, tower: { w: 24, d: 20, rf: 4, rb: 4, tone: 'neon' } });
-TONES.neon = { field: ['#8f929b', '#9b9ea6', '#a7aab2', '#b0b3ba', '#b9bcc3'], line: ['#8792a6', '#6f9fc0', '#58c6dc'], side: '#6c7079', top: ['#b4b7be', '#cfd2d8'], old: ['#a3a6ae', '#7f828c', '#9396a0'], fine: ['#bfc2c9', '#a0a3ac', '#adb0b8'], plain: true, weed: ['#7fbb57', '#92cc66'], rail: 'iron' };
-TONES.incense = { field: ['#b7ae9f', '#beb5a6', '#c6beb0', '#cdc6b9', '#d3cdc1'], line: ['#a99c86', '#b77f5a', C.goldDark], side: '#8d8475', top: ['#cbc3b4', '#dcd6c9'], old: ['#c6bcab', '#a89e8d', '#b5ab9a'], fine: ['#d9d2c5', '#beb6a7', '#cac2b4'], plain: true, weed: ['#7fbb57', '#92cc66'], rail: 'stone' };
+/* `free`: so far may the outline of a plot swing inwards without cutting its sight, measured on the models */
+Object.assign(PLOTS, { pearl: { w: 20, d: 20, rf: 4, rb: 4, free: [0.69, 0.69, 0.73, 0.03, 0.03, 0, 0, 0, 0.03, 0.03, 0.73, 0.69, 0, 0, 0, 0, 0, 0.58, 0.58, 0.8, 0, 0, 0, 1.14], tone: 'neon' }, garden: { w: 21, d: 18, rf: 3.5, rb: 3, free: [0, 0, 0, 0, 0.02, 0, 0, 0, 0.17, 0.17, 0.03, 0, 0, 0.1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], tone: 'incense' }, bund: { w: 17, d: 13, rf: 3, rb: 2.5, free: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.11, 0.11, 0.44, 0.46, 0.16, 0, 0, 0], tone: 'neon' }, jingan: { w: 16, d: 17, rf: 3.5, rb: 3, free: [0.04, 0, 0, 0, 0.31, 0, 0, 0, 0.29, 0.02, 0, 0, 0.04, 0.04, 0.32, 0, 0, 0.68, 0.38, 0.32, 0, 0, 0, 0], tone: 'incense' }, trees: { w: 22, d: 17, rf: 3, rb: 3, free: [0.06, 0.06, 0.07, 0.37, 0.44, 0, 0, 0, 0.48, 0.28, 0, 0.06, 0.06, 0.06, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.06], tone: 'neon' }, stars: { w: 19, d: 16, rf: 4, rb: 4, free: [0.95, 1.16, 0.31, 0.31, 0.45, 0, 0, 0, 0.45, 0, 0, 1.07, 0.95, 0.74, 0, 0, 0, 0.08, 0.08, 0.21, 0, 0, 0, 0.83], tone: 'neon' }, dream: { w: 22, d: 19, rf: 4, rb: 4, free: [1, 0.8, 0.38, 0.18, 0.45, 0, 0, 0, 0.41, 0.24, 0.47, 0.78, 0.9, 1.1, 0.42, 0.42, 1.22, 0.31, 0, 0.42, 1.28, 0.42, 0.42, 1.12], tone: 'incense' }, tower: { w: 24, d: 20, rf: 4, rb: 4, free: [0.16, 0.16, 0, 0, 0.07, 0.05, 0, 0, 0.03, 0, 0, 0.45, 0.45, 0.47, 0.5, 0.62, 0.28, 0.37, 0, 0, 1.35, 0, 0, 0.16], tone: 'neon' } });
+TONES.neon = { field: ['#8f929b', '#9b9ea6', '#a7aab2', '#b0b3ba', '#b9bcc3'], line: ['#8792a6', '#6f9fc0', '#58c6dc'], side: '#6c7079', top: ['#b4b7be', '#cfd2d8'], old: ['#a3a6ae', '#7f828c', '#9396a0'], fine: ['#bfc2c9', '#a0a3ac', '#adb0b8'], plain: true, weed: ['#7fbb57', '#92cc66'], soft: '#a9adb5', kerb: '#c3c7ce', leaf: ['#3f7d42', '#356f3b', '#4c8c49'], bloom: ['#e884c0', '#ffffff', '#ffb01f'], tree: (k, x, z, s, y) => k.plane(x, z, s, y) };
+TONES.incense = { field: ['#b7ae9f', '#beb5a6', '#c6beb0', '#cdc6b9', '#d3cdc1'], line: ['#a99c86', '#b77f5a', C.goldDark], side: '#8d8475', top: ['#cbc3b4', '#dcd6c9'], old: ['#c6bcab', '#a89e8d', '#b5ab9a'], fine: ['#d9d2c5', '#beb6a7', '#cac2b4'], plain: true, weed: ['#7fbb57', '#92cc66'], soft: '#a9adb5', kerb: '#b9b3a6', leaf: ['#3f7d42', '#356f3b', '#4c8c49'], bloom: ['#d8433a', '#ffffff', '#f3b3d8'], tree: (k, x, z, s, y) => k.plane(x, z, s, y) };
 const SHINE = (k, g, fn) => k.lit(-1 - g, fn);          // gives light by night only
 /* A sign on two triangles, seen from the front only: x, y = its middle */
 const neon = (k, x, y, z, w, h, color, ry = 0, g = 1.5) => SHINE(k, g + (Math.floor(k.rand() * 60) + 1) / 4096, () => k.at(x, y, z, ry, () => k.pane(PANE.sign, [0, 0, 0], [w / 2, 0, 0], [0, h / 2, 0], color)));
@@ -396,6 +396,33 @@ function hkRoad(k, e, o) {
     for (let d = 3; d < e.len - 2; d += 2.4 + r() * 2) { const p = at(d); if (!o.house(p[0] + p[2] * s * 6.6, p[1] + p[3] * s * 6.6)) continue; put(d, 5.7, s, () => HK_THINGS[Math.floor(r() * 5)](k, r), 0.4); }
   }
 }
+/* The town park behind its wall: a wood round a pond, a meadow, two moon gates. r = where the wall stands */
+const HK_WOOD = [['#2f6b3f', '#28593a'], ['#3b7a48', '#2f6b3f'], ['#356f4c', '#2a5e3f'], ['#447f43', '#33693c']];
+function hkPark(k, x, z) {
+  const r = 10.2, N = 44, gates = [-0.7, 2.45], at = (a, q, c = 1) => [x + Math.cos(a) * q * c, z + Math.sin(a) * q], off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))), gate = (a, w) => gates.some((g) => off(a, g) < w);
+  k.slab(Array.from({ length: 30 }, (_, i) => at(-i / 30 * TAU, r - 0.2)), 0.02, 0.13, '#5f9a4c', '#4f8a42'); k.slab(Array.from({ length: 18 }, (_, i) => { const p = at(-i / 18 * TAU, 2.6 + 0.35 * Math.sin(i * 1.7), 1.35); return [p[0] - 2.4, p[1] + 3.6]; }), 0.1, 0.09, '#76b653', '#5f9a4c');
+  /* the walk: in through one gate, round the pond, out through the other */
+  const way = []; for (let i = 0; i <= 40; i++) { const t = i / 40, a = gates[0] + (gates[1] - gates[0]) * t, q = 5.1 + 5.4 * Math.pow(Math.abs(2 * t - 1), 5); way.push(at(a, q)); }
+  const lane = (P, w, c, y) => { for (let i = 0; i < P.length - 1; i++) { const n = (j) => { const a = P[Math.max(0, j - 1)], b = P[Math.min(P.length - 1, j + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l * w, (b[0] - a[0]) / l * w]; }, u = n(i), v = n(i + 1), A = P[i], B = P[i + 1]; k.quad([A[0] - u[0], y, A[1] - u[1]], [A[0] + u[0], y, A[1] + u[1]], [B[0] + v[0], y, B[1] + v[1]], [B[0] - v[0], y, B[1] - v[1]], c); } };
+  lane(way, 0.82, '#8d929b', 0.165); lane(way, 0.7, '#c9ccd2', 0.175); lane(Array.from({ length: 21 }, (_, i) => at(gates[1] + (gates[0] + TAU - gates[1]) * i / 20, 5.1)), 0.7, '#c9ccd2', 0.175);
+  /* the pond, a pavilion on its island, stones round the edge */
+  pool(k, x, z, 3.7, 3.1, 0, TAU, 0.2, 18, 5); for (let i = 0; i < 22; i++) { const a = i / 22 * TAU, s = 0.3 + 0.2 * ((i * 7) % 5) / 4; k.ball(x + Math.cos(a) * 3.9, 0.2, z + Math.sin(a) * 3.3, s, ['#8f959d', '#a5abb2', '#7c828b'][i % 3], { detail: 0, sy: 0.7 }); }
+  k.at(x - 0.4, 0, z + 0.2, 0.4, () => { k.cyl(0, 0, 0, 1.6, 1.8, 0.45, 8, '#a5abb2'); HK_THEME.pavilion(k); }, 0.8);
+  for (let i = 0; i < 7; i++) k.box(x + 1.2 + i * 0.42, 0.42, z + 0.2 + (i % 2) * 0.05, 0.38, 0.08, 0.9, i % 2 ? '#8a5a34' : '#9a6a40'); for (const e of [-0.42, 0.46]) k.box(x + 2.5, 0.82, z + 0.22 + e, 3, 0.07, 0.07, HK.red);
+  /* the wall: white, a dark roof of tiles, openings with a lattice, a line of light under the eaves */
+  for (let i = 0; i < N; i++) {
+    const a = (i + 0.5) / N * TAU; if (gate(a, 0.17)) continue; const [px, pz] = at(a, r), L = r * TAU / N + 0.06;
+    k.at(px, 0, pz, Math.PI / 2 - a, () => { k.box(0, 0, 0, L, 0.34, 0.42, '#7c828b'); k.box(0, 0.34, 0, L, 1.16, 0.3, '#eceae2'); k.box(0, 1.5, 0, L, 0.12, 0.62, '#4a525c'); k.box(0, 1.62, 0, L, 0.12, 0.34, '#59626d');
+      if (i % 3 === 1) { k.box(0, 0.62, 0, 0.72, 0.6, 0.34, '#4a525c'); for (const e of [-0.18, 0, 0.18]) k.box(e, 0.66, 0, 0.05, 0.52, 0.38, '#c9ccd2'); k.box(0, 0.9, 0, 0.6, 0.05, 0.38, '#c9ccd2'); } });
+  }
+  for (const g of gates) { const [px, pz] = at(g, r); k.at(px, 0, pz, Math.PI / 2 - g, () => {
+    for (const e of [-1, 1]) { k.box(e * 1.55, 0, 0, 0.62, 2.7, 0.5, '#eceae2'); k.box(e * 1.55, 0, 0, 0.72, 0.4, 0.6, '#7c828b'); } k.torus(0, 1.45, 0, 1.28, 0.13, 20, '#7c828b', { rx: Math.PI / 2 }); k.box(0, 2.7, 0, 4.2, 0.3, 0.5, '#eceae2'); k.box(0, 3.0, 0, 4.7, 0.13, 1, '#4a525c'); k.box(0, 3.13, 0, 4.3, 0.14, 0.5, '#59626d');
+    for (const e of [-1, 1]) { k.cyl(e * 1.95, 1.95, 0.42, 0.17, 0.17, 0.36, 7, HK.red); k.mark(e * 1.95, 2.1, 0.5, '#ffb05a', 0.8); } }); }
+  /* the wood: dark crowns close to each other, bushes at their feet */
+  const stand = []; for (let i = 0, n = 0; i < 500 && n < 34; i++) { const a = k.rand() * TAU, q = 6.7 + k.rand() * 2.7, p = at(a, q); if (gate(a, 0.24) || Math.hypot(p[0] - x + 2.4, p[1] - z - 3.6) < 2.9 || stand.some((o) => Math.hypot(o[0] - p[0], o[1] - p[1]) < 1.45)) continue; stand.push(p); n++; k.plane(p[0], p[1], 0.85 + k.rand() * 0.55, 0.12, HK_WOOD[n % 4]); if (n % 3 === 0) k.bush(p[0] + 0.7, p[1] + 0.4, 0.7, 0.12, HK_WOOD[n % 4][1]); }
+  for (const a of [0.7, 1.6, 3.6, 4.6]) { const p = at(a, 6.05); k.bench(p[0], p[1], Math.PI * 1.5 - a, 0.14); } for (const a of [0.1, 1.2, 3.1, 4.1, 5]) { const p = at(a, 6); k.cyl(p[0], 0.12, p[1], 0.05, 0.07, 1.5, 6, '#4a525c'); k.lit(-1, () => k.ball(p[0], 1.72, p[1], 0.17, '#fff0c8')); k.mark(p[0], 1.72, p[1], '#ffd98a', 1.1); }
+  for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + 0.2, p = at(a, 4.35); if (i % 4) bloom(k, p[0], 0.24, p[1] * 1, 0.2, ['#e884c0', '#ffffff', '#ffb01f'][i % 3]); }
+}
 /* A garden to sit in between the walls: a small pond with a pavilion, trees and benches, no more than 5 m from its middle */
 function hkGarden(k, x, z) {
   pool(k, x, z, 3.1, 2.5, 0, TAU, 0.22, 16, 5); rim(k, arcPts(x, z, 3.3, 2.7, 0, TAU, 16), 0, 0.34, 0.5, HK.steel);
@@ -587,7 +614,8 @@ function shRing(k) {
 }
 const HK_THEME = {
   carPark: HK_CAR_PARK, blocks: HK_BLOCKS,
-  metro: { way: ['cw', 'tn', 'garden', 'jordan', 'yau', 'nr', 'hung', 'cl', 'ms', 'mz', 'lw'], stops: [{ at: ['mz', 'ms'], name: 'Lujiazui' }, { at: ['garden', 'jordan'], name: 'Yu Garden' }, { at: ['yau', 'nr'], name: "People's Square" }, { at: ['hung', 'nr'], name: 'The Bund' }] }, deck: { tar: '#6f737c', side: '#b4b9c1' },
+  metro: { way: ['cw', 'tn', 'garden', 'jordan', 'kw', 'ke', 'ks', 'nr', 'hung', 'cl', 'cs', 'qm', 'stars', 'hs', 'hc', 'hl', 'hw', 'hn', 'qn', 'bW1'],
+    stops: [{ at: ['bW1', 'cw'], name: 'Lujiazui' }, { at: ['garden', 'jordan'], name: 'Yu Garden' }, { at: ['kw', 'ke'], name: "Jing'an Temple" }, { at: ['ke', 'ks'], name: 'Hongqiao' }, { at: ['hung', 'nr'], name: 'The Bund' }, { at: ['cs', 'qm'], name: 'Pudong South Road' }, { at: ['stars', 'hs'], name: 'Astronomy Museum' }, { at: ['hc', 'hl'], name: 'Castle of Dreams' }, { at: ['hn', 'qn'], name: 'Pudong Avenue' }] }, deck: { tar: '#6f737c', side: '#b4b9c1' },
   alley(k) { k.cyl(0, 0.05, 0, 0.08, 0.14, 1.6, 6, '#6d5647'); k.wave(0.03, () => { k.ball(0, 2.2, 0, 0.95, '#5fae55', { sy: 0.85 }); k.ball(0.5, 2, 0.25, 0.55, '#e884c0', { detail: 0 }); k.ball(-0.4, 2.65, -0.15, 0.55, '#79c25f', { detail: 0 }); k.ball(-0.45, 1.95, 0.35, 0.42, '#d85fa8', { detail: 0 }); }); },
   roadGlow: ['#ff8f4a', 0.62, 4.6], calm: { trim: '#c6cad1', square: '#a0a4ac' }, spots: HK_SPOTS, water: ['#2a7f9c', '#3593ac', '#48a8bd', '#9fdcea', '#e6f8fc'],
   grass: '#7dbb58', blobs: ['#8fca66', '#6cab4c'], pave: '#a9adb5', stones: ['#c3c7ce', '#969aa3', '#b4b8bf'], walk: '#b9bdc4', slabs: ['#a7abb3', '#d2d5da'], kerb: '#8d929b', tar: '#74777f', setts: ['#6f727c', '#878a94'], bank: '#8f959f', wall: '#a9afb9', flowers: ['#e884c0', '#ffb01f', '#ffffff', '#ff5f6a'],
@@ -610,8 +638,8 @@ const HK_THEME = {
     shRing(k);
   },
   pavilion(k) { for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; k.cyl(Math.sin(a) * 1.35, 0.45, Math.cos(a) * 1.35, 0.1, 0.12, 1.9, 7, HK.red); } k.cyl(0, 2.35, 0, 1.6, 2.1, 0.35, 6, HK.jade); k.cyl(0, 2.7, 0, 0.3, 1.7, 0.7, 6, '#38b08c'); k.cyl(0, 3.4, 0, 0.75, 1, 0.3, 6, HK.jade); k.cyl(0, 3.7, 0, 0.05, 0.8, 0.7, 6, '#38b08c'); k.ball(0, 4.5, 0, 0.16, C.gold, { detail: 0 }); k.lantern(0, 1.9, 0, 0.26); },
-  park: hkGarden, parkR: 5.6,
-  parkTree: (k, x, z, i, s) => i % 4 === 0 ? k.plane(x, z, s) : i % 4 === 2 ? k.tree(x, z, s * 1.15) : bauhinia(k, x, z, s * 1.05),
+  park: hkPark, parkR: 11,
+  parkTree: (k, x, z, i, s) => i % 5 === 4 ? bauhinia(k, x, z, s * 1.05) : k.plane(x, z, s * 1.1, 0.1, HK_WOOD[i % 4]),
   tree(k, x, z, q, s) { if (q < 0.3) bauhinia(k, x, z, s); else if (q < 0.55) k.tree(x, z, s * 1.05); else if (q < 0.72) k.plane(x, z, s); else if (q < 0.84) k.bamboo(x, z, s * 0.9); else k.bush(x, z, s * 1.2, 0.02, q > 0.94 ? '#e884c0' : null); },
   /* a slim mast that bends over the pavement, light along it */
   lamp(k, x, z) { k.cyl(x, 0.1, z, 0.045, 0.075, 2.5, 6, HK.steelD); k.torus(x, 2.72, z, 0.3, 0.05, 12, HK.steel); k.lit(0.8, () => k.torus(x, 2.66, z, 0.3, 0.045, 12, '#fff1cc')); tube(k, x, 0.5, z + 0.07, 0.05, 1.7, 0.03, '#19e3ff', 1); k.mark(x, 2.5, z, '#ffd9a0'); },
