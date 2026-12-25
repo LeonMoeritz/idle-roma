@@ -295,7 +295,7 @@ func queue_len(id: String) -> int: return spots[id].queue.size() if spots.has(id
 const NIGHTS := [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 3, 2]      # when they go to bed, roughly
 
 func _counted() -> Dictionary:
-	var out := {"came": Daily.COMING, "nights": NIGHTS}
+	var out := {"came": Daily.GUESTS, "nights": NIGHTS}
 	for id in Game.sites:
 		if not Economy.lv(id): continue
 		var open := range(24).map(func(h): return Daily.GUESTS[h] if Game.is_open(id, h + 0.5) else 0.0)
@@ -304,7 +304,8 @@ func _counted() -> Dictionary:
 
 func site_per_day(id: String) -> float: return book.per_day("c:" + id) * price(id)
 func visits_per_day(id: String) -> int: return roundi(book.per_day("v:" + id))
-func arrivals_per_day() -> int: return roundi(book.per_day("came"))
+## A new city fills up within minutes, which would count as a rush: no town is filled more than twice a day.
+func arrivals_per_day() -> int: return mini(roundi(book.per_day("came")), crowd() * 2)
 func nights_per_day() -> float: return book.per_day("nights")
 func hotel_per_day() -> float: return nights_per_day() * Hotel.price()
 ## The market, the ice cream, the musicians.

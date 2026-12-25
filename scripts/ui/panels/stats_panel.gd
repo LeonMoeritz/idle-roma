@@ -6,7 +6,7 @@ func title() -> String: return Game.t("Tourists")
 ## See Tourism.doing() and Tourism.plan().
 const DOING := [["sight", "temple", "Visiting a sight"], ["line", "ticket", "Waiting in line"], ["walk", "person", "Walking"], ["bus", "bus", "Taking the bus"],
 	["rest", "gelato", "Resting"], ["park", "spring", "Strolling in the park"], ["meet", "clock", "Waiting for their group"], ["bed", "bed", "Sleeping in the hotel"]]
-const PLANS := [["new", "bag", "Just arrived"], ["see", "temple", "Seeing the city"], ["stay", "moon", "Staying the night"], ["home", "car", "Going home"]]
+const PLANS := [["new", "bag", "Just arrived"], ["see", "temple", "Seeing the city"], ["stay", "hotel", "Staying the night"], ["home", "car", "Going home"]]
 const WHITE := ["person", "clock"]      # these icons are white, for the dark bar
 const BLUE := Color("#3d8bea")
 
