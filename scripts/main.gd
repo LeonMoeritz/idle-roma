@@ -38,6 +38,7 @@ var hollows := Hollows.new()
 var light_show := LightShow.new()
 var metro := Metro.new()
 var ropeway := Ropeway.new()
+var peak_tram := PeakTram.new()
 var blend := Blend.new()
 var plate := Plate.new()
 var people := People.new()
@@ -120,7 +121,7 @@ func _ready() -> void:
 	pictures.main = self
 	pictures.simulation.main = self
 	await _build_town()
-	for n in [night, light_show, metro, ropeway, people, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, plate, blend]: add_child(n)
+	for n in [night, light_show, metro, ropeway, peak_tram, people, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, plate, blend]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	wildlife.setup()
@@ -131,6 +132,7 @@ func _ready() -> void:
 	light_show.setup()
 	metro.setup(self)
 	ropeway.setup(mat)
+	peak_tram.setup(self)
 	people.traffic = traffic
 	people.buses = buses
 	traffic.buses = buses
@@ -810,6 +812,7 @@ func _process(real: float) -> void:
 	light_show.update(dt, not globe.on)
 	metro.update(dt, not globe.on)
 	ropeway.update(dt, not globe.on)
+	peak_tram.update(dt, not globe.on)
 	blend.update()
 	plate.paint.set_shader_parameter("power", night.power)
 	plate.update(dt, flying or growing or transit.growing or camera.high > 0, mood.season + [Weather.damp] + night.now)
