@@ -87,7 +87,7 @@ function romePlan() {
   const river = { x: -27, amp: 14, freq: 0.0593, phase: -11.49, half: 4.6, level: -1.5 }, { bridges, end } = riverPoints(river, [-15, 40, 12, -74, 70]), P = { x: 14, z: -2, r: 7.5 }, A = { x: 64.5, z: 33.5, r: 17.5 };
   const X = (z) => river.x + river.amp * Math.sin(river.freq * (z + river.phase)), S = (z) => river.amp * river.freq * Math.cos(river.freq * (z + river.phase)), quay = (z, side) => [X(z) + side * (river.half + 3.75 * Math.hypot(1, S(z))), z], E = (z) => quay(z, 1), W = (z) => quay(z, -1), G = (d) => ringPoint(d, 112, 86);
   return {
-    map: { x: 0, z: 0, a: 112, b: 86, p: 2.8 }, river, bridges, piazza: P, rings: [A], boats: [[26, 5.6, 0.16], [-44.5, 21.1, 0.08]], park: [84, -55], hills: ROME_HILLS,
+    map: { x: 0, z: 0, a: 112, b: 86, p: 2.8 }, river, bridges, piazza: P, rings: [A], boats: [[26, 4.8, 0.16], [-44.5, 21.1, 0.08]], park: [84, -55], hills: ROME_HILLS,
     nodes: {
       gateN: [13, -86], gateNE: G(-49), gateEn: G(-24), gateE: G(9), gateSE: G(37), gateS: G(64), gateSW: G(158), gateW: G(184), gateNW: G(-136),
       /* Piazza Venezia, then the ring of the Colosseum, both listed in driving order */

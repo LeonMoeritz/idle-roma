@@ -923,10 +923,7 @@ const GASTEIN_THEME = {
   pavilion(k) { k.cyl(0, 0.4, 0, 1.4, 1.45, 0.16, 8, GA.woodL); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; k.box(Math.cos(a) * 1.25, 0.5, Math.sin(a) * 1.25, 0.12, 1.7, 0.12, '#fffaf0'); } k.cyl(0, 2.2, 0, 0.1, 1.75, 1, 8, '#4b7f86'); k.ball(0, 3.3, 0, 0.16, C.gold, { detail: 0 }); },
   parkTree: (k, x, z, i, s) => i % 3 === 0 ? k.tree(x, z, s * 1.1) : k.fir(x, z, s * 1.1),
 tree(k, x, z, q, s) { grove(x, z) === 'fir' ? k.fir(x, z, s * 1.05) : k.tree(x, z, s); },
-  boat(q, i) { /* a rafting boat */
-    const c = i ? '#ffb52e' : '#e5533f'; for (const d of [-0.72, 0.72]) q.cyl(d, 0.32, -2, 0.34, 0.34, 4, 8, c, { rx: Math.PI / 2 }); for (const e of [-1, 1]) q.cyl(0.75, 0.32, e * 2, 0.34, 0.34, 1.5, 8, c, { rz: Math.PI / 2 }); q.box(0, 0.1, 0, 1.3, 0.12, 4, '#4a5264');
-    for (const z of [-1.1, 0.2, 1.3]) for (const x of [-0.55, 0.55]) { q.box(x, 0.55, z, 0.4, 0.5, 0.28, z > 0 ? '#2f7de0' : '#2f9e57'); q.ball(x, 1.24, z, 0.19, '#f3c39b'); q.dome(x, 1.26, z, 0.22, 0.2, 7, '#ffffff'); q.beam([x, 0.8, z + 0.2], [x * 2.6, 0.05, z + 0.5], 0.06, GA.woodL); }
-  },
+  boat: boGastein,
   land: {
     haze: '#dde9f1', hill: 6, peak: 8, seed: 61, road: '#b9b6a8', shore: '#a9adb0', woods: 0.3, ground: ['#86c257', '#97cf66', '#74b34b', '#8cc75c', '#7dba50'], high: ['#6fa85a', '#7fb566'], bird: '#4a4f5a', lakes: [], fields: [], fieldCount: 0,
     trees: [[7, (k) => k.fir(0, 0, 1.4, 0)], [2, (k) => k.tree(0, 0, 1.3, 0)]], treeCount: 700, avenue: 0, farm: null

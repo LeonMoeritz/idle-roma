@@ -67,6 +67,11 @@ func _init() -> void:
 	if towns:
 		quit()
 		return
+	if only.has("boats"):   # just what exportBoats() in tools/export.js makes
+		for city in only: for i in 3:
+			if FileAccess.file_exists(raw + city + "/boat%d.bin" % i): _model(raw + city + "/boat%d.bin" % i, "res://models/%s/boat%d.res" % [city, i])
+		quit()
+		return
 	if only.has("sights"):   # just what exportSights() in tools/export.js makes: the looks of the attractions and their light
 		for city: String in world.cities:
 			if not only.has(city): continue

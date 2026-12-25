@@ -144,7 +144,7 @@ function kyotoPlan() {
   const river = { x: 18, amp: 12, freq: 0.02, phase: 88.5, half: 4.2, level: -1.5 }, { bridges, end } = riverPoints(river, [-30, 6, 33]), P = { x: 54, z: 5, r: 7.5 }, G = (d) => ringPoint(d, 88, 78);
   const X = (z) => river.x + river.amp * Math.sin(river.freq * (z + river.phase)), L = (z) => river.amp * river.freq * Math.cos(river.freq * (z + river.phase)), quay = (z, side) => [X(z) + side * (river.half + 4.15 * Math.hypot(1, L(z))), z], E = (z) => quay(z, 1), W = (z) => quay(z, -1);
   return {
-    map: { x: 0, z: 0, a: 88, b: 78, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[19.5, 6.6, 0.12], [-12, 11, 0.09]], park: [6.5, -12.5], hills: KYOTO_HILLS, balloons: [[70, 26, 20], [-60, 24, 8], [2, 24, -58]],
+    map: { x: 0, z: 0, a: 88, b: 78, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[19.5, 5.4, 0.12], [-12, 9.2, 0.09]], park: [6.5, -12.5], hills: KYOTO_HILLS, balloons: [[70, 26, 20], [-60, 24, 8], [2, 24, -58]],
     nodes: {
       gateN: [-9, -78], gateQn: [W(-77)[0], -77], gateQe: [E(-77)[0], -77], gateNE: G(-40), gateE: G(2), gateSE: G(66), gateQs: [E(77)[0], 77], gateS: [W(77)[0], 77], gateSW: G(152), gateW: G(178), gateNW: G(-141),
       gE: ringAt(P, -6), gN: ringAt(P, -88), gW: ringAt(P, 180), gS: ringAt(P, 88),
@@ -208,7 +208,7 @@ const KYOTO_SPOTS = [
 const KYOTO_ROOFS = ['#62718a', '#74829a', '#6a7c7c', '#83786e', '#566379', '#8a939f'];
 /* Town houses side by side as in Gion, see blocks.js; between them wayside shrines, small gardens, and yards with a lantern, bamboo, moss or a pine */
 const KYOTO_BLOCKS = {
-  walls: ['#f3ecdc'], base: KYOTO_WOOD, roofs: [[KYOTO_ROOFS[0], KYOTO_ROOFS[1]]], shutters: KYOTO_WOOD, cloth: NOREN, mansard: true, floors: [1, 2, 2, 2], flat: 0, court: '#cfcabb', build: (...a) => inRow(kyotoHouse)(...a),
+  eaves: 1.0, walls: ['#f3ecdc'], base: KYOTO_WOOD, roofs: [[KYOTO_ROOFS[0], KYOTO_ROOFS[1]]], shutters: KYOTO_WOOD, cloth: NOREN, mansard: true, floors: [1, 2, 2, 2], flat: 0, court: '#cfcabb', build: (...a) => inRow(kyotoHouse)(...a),
   shrine: [7, 8.4, 34, (k, n) => {
     FLOOR(k, 7, 8.4, 0.12, KY.moss, true); k.box(0, 0.08, 1.4, 1.5, 0.08, 5.2, KY.stone); k.torii(0, 3.1, 3, 2.9, KY.red, { y: 0.1 }); for (const e of [-1, 1]) stoneLantern(k, e * 1.4, 1.4, 0.8); hall(k, 0, -1.9, 3.4, 2.6, 1.7, { y: 0.1, rh: 1.3, over: 1.35, lit: 0.4 });
     n % 2 ? maple(k, 2.5, 0.6, 0.75) : k.blossom(2.5, 0.6, 0.75); pine(k, -2.5, 0.2, 0.7);
@@ -275,7 +275,7 @@ const KYOTO_THEME = {
   parkTree: (k, x, z, i, s) => i % 4 === 0 ? maple(k, x, z, s * 1.1) : i % 4 === 2 ? pine(k, x, z, s * 1.1) : k.blossom(x, z, s * 1.05),
   tree(k, x, z, q, s) { if (q < 0.34) k.blossom(x, z, s); else if (q < 0.52) maple(k, x, z, s); else if (q < 0.66) pine(k, x, z, s * 1.1); else if (q < 0.78) k.fir(x, z, s); else if (q < 0.88) k.bamboo(x, z, s * 0.9); else k.bush(x, z, s * 1.2, 0.02, q > 0.94 ? '#f06a9c' : null); },
   lamp(k, x, z) { k.cyl(x, 0.1, z, 0.05, 0.07, 2, 5, KY.woodD); k.box(x, 2.05, z, 0.5, 0.08, 0.5, KY.woodD); k.lit(0.7, () => k.box(x, 1.5, z, 0.36, 0.55, 0.36, '#ffe3a0')); k.mark(x, 1.8, z); k.cyl(x, 2.12, z, 0.05, 0.4, 0.22, 4, KY.red, { ry: 0.785 }); },
-  boat(q, i) { q.box(0, 0, 0, 1.7, 0.55, 4.8, '#a9713f', { taper: 1.12 }); q.cyl(0, 0, 2.6, 0.96, 0.85, 0.65, 4, '#a9713f'); q.box(0, 0.52, 0, 1.75, 0.08, 4.8, '#d9aa6e'); for (const x of [-0.72, 0.72]) for (const z of [-1.7, 0, 1.4]) q.cyl(x, 0.55, z, 0.05, 0.05, 1.35, 5, KY.woodD); q.box(-0.48, 2, -0.15, 1.15, 0.1, 3.9, i ? KY.red : KY.tile, { rz: 0.32 }); q.box(0.48, 2, -0.15, 1.15, 0.1, 3.9, i ? KY.red : KY.tile, { rz: -0.32 }); for (const z of [-1.4, -0.2, 1]) for (const x of [-0.85, 0.85]) q.lantern(x, 1.65, z, 0.15); for (const z of [-1, 0.6]) { q.box(z > 0 ? 0.3 : -0.3, 0.6, z, 0.4, 0.5, 0.28, NOREN[z > 0 ? 0 : 1]); q.ball(z > 0 ? 0.3 : -0.3, 1.28, z, 0.19, '#f3c39b'); } },
+  boat: boKyoto,
   land: {
     haze: '#dcebe6', hill: 14, peak: 34, seed: 53, road: '#b9b4a2', shore: '#c8c2a8', woods: 0.36, snow: 25,
     ground: ['#8fc75c', '#a2d46b', '#7db84f', '#95cc60', '#86c056'], high: ['#5f9f5c', '#6fae66', '#83a58c'], bird: '#ffffff',
