@@ -322,13 +322,24 @@ func _run() -> void:
 	_assert_approx(float(_game.coins), before_up10 - c_up10, 1.0, "10x upgrade deducted exact cost")
 	_assert_true(_sig_stage.has("pantheon"), "stage_reached signal fired for pantheon")
 
-	# max upgrade with bounded coins
+	# x10 with money for three only: it buys those three
 	_game.coins = float(_economy.call("cost", "pantheon", 3)) + 0.5
-	var lv_before_max: int = int(_economy.call("lv", "pantheon"))
-	_assert_true(bool(_economy.call("upgrade", "pantheon", "max")), "upgrade pantheon max succeeds with bounded coins")
-	_assert_eq_int(int(_economy.call("lv", "pantheon")), lv_before_max + 3, "max upgrade bought exact affordable count (3)")
+	var lv_before_few: int = int(_economy.call("lv", "pantheon"))
+	_assert_true(bool(_economy.call("upgrade", "pantheon", "10")), "upgrade pantheon x10 succeeds with bounded coins")
+	_assert_eq_int(int(_economy.call("lv", "pantheon")), lv_before_few + 3, "x10 bought exact affordable count (3)")
 	var next_cost: float = float(_economy.call("cost", "pantheon", 1))
-	_assert_true(float(_game.coins) >= 0.0 and float(_game.coins) < next_cost, "max upgrade left coins non-negative and below next cost")
+	_assert_true(float(_game.coins) >= 0.0 and float(_game.coins) < next_cost, "x10 left coins non-negative and below next cost")
+
+	# up to the next star: all of it or nothing
+	var lv_before_star: int = int(_economy.call("lv", "pantheon"))
+	var star_level: int = int(_economy.call("next_star", lv_before_star))
+	var star_cost: float = float(_economy.call("cost", "pantheon", star_level - lv_before_star))
+	_game.coins = star_cost - 1.0
+	_assert_true(not bool(_economy.call("upgrade", "pantheon", "star")), "star upgrade refused with too little money")
+	_assert_eq_int(int(_economy.call("lv", "pantheon")), lv_before_star, "refused star upgrade changed no level")
+	_game.coins = star_cost
+	_assert_true(bool(_economy.call("upgrade", "pantheon", "star")), "star upgrade succeeds with exact money")
+	_assert_eq_int(int(_economy.call("lv", "pantheon")), star_level, "star upgrade reached the next star")
 
 	# Hire keeper on trevi (now Economy.take pays directly instead of pot)
 	_game.coins = 1e12
@@ -535,7 +546,7 @@ func _run() -> void:
 		return
 	var rome_sites: Dictionary = rome_main.get("sites") as Dictionary
 	_assert_true(rome_sites.has("pantheon"), "rome reloaded pantheon sight")
-	_assert_eq_int(int(_economy.call("lv", "pantheon")), 15, "pantheon level persisted in memory across city switch")
+	_assert_eq_int(int(_economy.call("lv", "pantheon")), 25, "pantheon level persisted in memory across city switch")
 	var orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	print("CHECK 7 ok: reload rome->paris->rome (orphans before=%d after=%d)" % [orphans_before, orphans_after])
 
