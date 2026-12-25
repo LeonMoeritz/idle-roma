@@ -130,9 +130,6 @@ func _globe_input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE: main.ui.world.close()
 
 func _tap(p: Vector2) -> void:
-	if main.ui.tutor:
-		main.ui.tutor.tap(p)
-		return
 	var from := camera.eye.project_ray_origin(p)
 	var dir := camera.eye.project_ray_normal(p)
 	var guest := main.people.vip

@@ -43,10 +43,6 @@ func read_args() -> void:
 		main.weather.begin(true)         # storm=1: a thunderstorm, with a bolt in the picture; nobolt=1: without
 	main.extras.refresh()
 	Game.coins = 1234567
-	if shot.has("tutorial"):   # tutorial=6: this step of the tutorial (scripts/tutorial.gd)
-		Game.coins = 0 if int(shot.tutorial) < 3 else 10      # what the fountain has given
-		Game.w.tutorial = int(shot.tutorial)
-	if shot.has("tip"): Game.w.tutorial = -1      # tip=policies: this tip (scripts/tips.gd), only without panel=
 	if shot.has("transit"):
 		for t in Game.data.get("transit", []): Game.s.transit[t.id] = mini(int(shot.transit), Economy.transit_max(t.id))      # transit=6: every star everywhere
 	if shot.has("buses"): Game.s.projects["bus"] = int(shot.buses)      # buses=5: the bus service with all its stars

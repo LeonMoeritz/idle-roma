@@ -125,7 +125,7 @@ func ask_city(c: String) -> void: if page and not has_city(c): page.ask(c)
 func city_part(c: String) -> float: return float(page.state(c)) if page else -1.0
 
 # ---- saving ----
-func fresh_world() -> Dictionary: return {"v": 2, "euros": true, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "de" if OS.get_locale_language() == "de" else "en", "tutorial": 0, "tips": {}, "tips_on": true, "manager": 0, "cities": {}}
+func fresh_world() -> Dictionary: return {"v": 2, "euros": true, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "de" if OS.get_locale_language() == "de" else "en", "manager": 0, "cities": {}}
 func fresh_city(c: String) -> Dictionary: return {"coins": float(prices.budget), "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "hub_stars": true, "stats": {}, "mood": Happiness.START, "hearts": 0, "hotel": 0, "service": 0, "helped": 0, "policies": {}, "active": [], "desks": {}, "fast": {}, "quests": {}, "vips": 0, "decor": {}, "pots": {}, "last": now()}
 
 func _load() -> void:
@@ -137,11 +137,7 @@ func _load() -> void:
 		_to_shanghai(d)
 		if not d.has("euros"): _to_euros(d)
 		w.merge(d, true)
-	if d is Dictionary and not d.has("tutorial") and w.seen: w.tutorial = -1   # who has played before knows the basics
-	if d is Dictionary and not d.has("tips") and w.tutorial == -1:      # nor does it have to be told what everybody sees on the first day
-		for k in ["pot", "night", "mood", "festa", "many"]: w.tips[k] = 1
-		for c in w.cities: w.tips["rule_" + c] = 1
-	w.tutorial = int(w.tutorial)
+	for k in ["tutorial", "tips", "tips_on"]: w.erase(k)      # the game had a tutorial until December 2026
 	if w.get("lang", "en") not in ["en", "de"]: w.lang = "en"
 	if not cities.has(w.city): w.city = "rome"
 	if has_city(w.city): enter(w.city)
@@ -226,7 +222,7 @@ func _from_sight(id: String) -> void:
 func reset() -> void:
 	started = false
 	var keep := {}
-	for k in ["lang", "muted", "quality", "uncapped", "ui_size", "lens", "fps", "tips_on"]: if w.has(k): keep[k] = w[k]   # how the device is set up is not progress
+	for k in ["lang", "muted", "quality", "uncapped", "ui_size", "lens", "fps"]: if w.has(k): keep[k] = w[k]   # how the device is set up is not progress
 	w = fresh_world().merged(keep, true)
 	enter("rome")
 	save()

@@ -53,8 +53,6 @@ var show_fps := true    # frame rate top left; can be hidden in the settings
 var fps_n := 0
 var fps_t := 0.0
 var title: Title          # the title screen, while it is up
-var tutor: Tutorial       # the tutorial, while it runs
-var tips := Tips.new()    # and what explains the rest of the game later on
 var front := CanvasLayer.new()   # for all of them: over all panels
 var seen := 1.0           # how solid the labels over the city are; none on the title screen
 
@@ -125,9 +123,6 @@ func _ready() -> void:
 	show_fps = Game.w.get("fps", true)
 	world.ui = self
 	world.main = main
-	tips.ui = self
-	tips.main = main
-	front.add_child(tips)
 	Game.lang_changed.connect(_apply_lang)
 	get_window().size_changed.connect(func(): fit(get_window()); layout())   # browser zoom, or the window moved to another screen
 	layout()
@@ -136,7 +131,7 @@ func _ready() -> void:
 func sound(note: String) -> void:
 	if main.shot.is_empty(): sounds.play_note(note)
 
-# ---- title screen and tutorial ----
+# ---- title screen ----
 func open_title() -> void:
 	bars = 0.0
 	low_bar = 0.0
@@ -150,26 +145,15 @@ func open_title() -> void:
 func _leave_title() -> void:
 	title = null
 	Game.started = true
-	Game.w.seen = true
 	sound("stage")
 	main.camera.title_view(false)
+	if not Game.w.seen:      # a new game begins at the first sight, with something in the fountain to collect
+		var first: String = Game.sites[0]
+		main.camera.focus(first)
+		if Economy.is_fountain(first): Game.s.pots[first] = Economy.FIRST_COINS
+	Game.w.seen = true
 	if Game.away > 0: show_panel("away")
 	Game.save()
-
-var card_room := 0.0      # what layout() has left for the card
-## The tutorial starts as soon as nothing else is open, and goes on where it was left.
-func _teach(dt: float) -> void:
-	if tutor and tutor.gone: tutor = null
-	if tutor: tutor.update(dt)
-	elif Game.w.tutorial >= 0 and not title and mode == "" and not main.globe.on and not main.flying and (main.shot.is_empty() or main.shot.has("tutorial")):
-		tutor = Tutorial.new()
-		tutor.ui = self
-		tutor.main = main
-		front.add_child(tutor)
-	tips.update(dt)
-	if sheet and in_middle() and card_room != _card_room():
-		card_room = _card_room()
-		layout()
 
 # ---- top of the screen ----
 ## One bar: what the player can spend (money, hearts, gems) and the settings, and below them the state of the city: weather and season,
@@ -523,9 +507,6 @@ func _squeeze(n: String) -> void:
 var of_place := false      # Build was opened by a tap on the station or the like
 func in_middle() -> bool: return mode in ["settings", "figures"] or DOCK.any(func(q): return q[0] == mode) and not of_place
 
-## The room a card of the tutorial needs above a panel in the middle. (The tips stay away from panels.)
-func _card_room() -> float: return tutor.card.size.y + 14 if tutor and not tutor.gone and tutor.card else 0.0
-
 func layout() -> void:
 	var a := safe_area()
 	var top := maxf(10, a.position.y)
@@ -594,7 +575,6 @@ func layout() -> void:
 		tall = minf(a.size.y - 24, 720)
 		if desk: wdt = 520.0
 		if mode != "settings":      # the top bar stays
-			under += _card_room()
 			tall = minf(a.end.y - under - 12, 680)
 	var body: ScrollContainer = w.scroll
 	if w.sheet_head: tall -= w.sheet_head.get_combined_minimum_size().y
@@ -669,7 +649,7 @@ func _tap_label(p: PanelContainer, action: Callable) -> PanelContainer:
 
 func _refresh_service() -> void:
 	var c := CityService.job
-	var needed: bool = CityService.exists() and not c.is_empty() and c.state == "open" and mode not in ["service", "figures"] and not main.globe.on and not title and not tutor and bars > 0.01
+	var needed: bool = CityService.exists() and not c.is_empty() and c.state == "open" and mode not in ["service", "figures"] and not main.globe.on and not title and bars > 0.01
 	var text: String = Game.t("We are needed!") if needed else ""
 	if w.alarm.visible != needed or w.alarm_l.text != text:
 		w.alarm.visible = needed
@@ -782,7 +762,6 @@ func update(dt: float) -> void:
 		f.node.modulate.a = ((1.3 - f.t) / 0.4 if f.t > 0.9 else 1.0) * small
 	_talk(dt)
 	world.update()
-	_teach(dt)
 	_draw_board()
 
 var dots := 1.0      # pixels of the screen for one of the layout

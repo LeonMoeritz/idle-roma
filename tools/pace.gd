@@ -14,7 +14,6 @@ func _ready() -> void:
 	Game.saving = false
 	seed(7)
 	Game.w = Game.fresh_world()
-	Game.w.tutorial = -1
 	Game.s = {}
 	Game.enter(arg.city)
 	Game.started = true

@@ -201,6 +201,7 @@ const SELLERS := ["steps"]
 
 static func is_fountain(id: String) -> bool: return id in FOUNTAINS
 
+const FIRST_COINS := 10.0      # nobody begins with money: so much lies in the fountain when a new game starts
 static func pot(id: String) -> float: return float(Game.s.get("pots", {}).get(id, 0.0))
 
 static func pot_cap(id: String) -> float: return maxf(10.0, rate(id) * POT_SECONDS)
