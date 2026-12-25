@@ -62,8 +62,10 @@ func steps_choice() -> Control:
 		ui.buy = v
 		ui.sound("tap")
 		ui.render(), 28)
-	c.custom_minimum_size.x = 168
-	c.get_child(0).get_child(2).size_flags_stretch_ratio = 1.6      # up to the next star: the one used most
+	c.custom_minimum_size.x = 132
+	var star: Control = c.get_child(0).get_child(2)      # up to the next star: a square
+	star.custom_minimum_size.x = star.custom_minimum_size.y
+	star.size_flags_horizontal = Control.SIZE_FILL
 	c.modulate.a = 1.0 if Discovery.knows("guide") else 0.5
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return c
