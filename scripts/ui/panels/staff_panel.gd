@@ -1,6 +1,7 @@
 extends UiPanel
 ## The people who work for the player, one below the other, paid in gems: the town manager, the marketing manager and
 ## the concierge. The specialists of the cities have a house of their own (lab_panel.gd). Below each of them is what they are at.
+## Pictures and numbers instead of sentences: what somebody does is a row of facts, now and after the next level.
 ## A new one: a line in build().
 
 func title() -> String: return Game.t("Staff")
@@ -18,53 +19,50 @@ func _scroll_to(who: Control) -> void:
 
 func decimal(x: float) -> String: return str(x).trim_suffix(".0").replace(".", "," if Game.lang == "de" else ".")
 
+## Somebody of the staff: their level, what they bring and the button for the next level.
+func _person(pic: String, name: String, l: int, costs: Array, brings: Array, promote: Callable) -> Control:
+	var pips: Array = []
+	for i in costs.size(): pips.append(panel(GOLD2 if i < l else Color("#dcc193"), 3, 9, 3, []))
+	var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), HEAD) if l >= costs.size() else price_button(str(costs[l]), costs[l], func():
+		if promote.call(): _changed("up"), true)
+	return item(pic, Game.t(name), column(5, [row(3, pips), facts(brings)]), right)
+
+## What a list with one entry per level says now and after the next one, each "" if there is none.
+func _steps(list: Array, l: int, say: Callable) -> Array: return [say.call(list[l - 1]) if l else "", say.call(list[l]) if l < list.size() else ""]
+
 func _manager() -> Control:
 	var l := Gems.level()
-	var most := Gems.COSTS.size()
-	var pips: Array = []
-	for i in most: pips.append(panel(GOLD2 if i < l else Color("#dcc193"), 3, 9, 3, []))
-	var says := func(what: String, n: int) -> Control: return paragraph(Game.t(what) % [roundi(Gems.rate(n) * 100), Gems.hours(n)])
-	var body := column(5, [row(3, pips), paragraph(Game.t("Looks after all your cities while you are away.")), says.call("Now: %d%% of the income, for up to %d hours.", l)])
-	if l < most: body.add_child(says.call("Next level: %d%%, for up to %d hours.", l + 1))
-	return item("manager", Game.t("Town manager"), body, label(Game.t("Max"), 16, Color("#35a05a"), HEAD) if l >= most else price_button(str(Gems.COSTS[l]), Gems.COSTS[l], func():
-		if Gems.promote():
-			ui.sound("up")
-			ui.render(), true))
+	var more := l < Gems.COSTS.size()
+	return _person("manager", "Town manager", l, Gems.COSTS, [
+		fact("cash", "While away", "%d%%" % roundi(Gems.rate(l) * 100), "%d%%" % roundi(Gems.rate(l + 1) * 100) if more else ""),
+		fact("clock", "Up to", "%dh" % Gems.hours(l), "%dh" % Gems.hours(l + 1) if more else "")], Gems.promote)
 
 # ---- marketing: the person, the city they work in, the sight on the poster (game/marketing.gd) ----
 func _marketing() -> Array:
 	var l := Marketing.level()
-	var most := Marketing.COSTS.size()
-	var pips: Array = []
-	for i in most: pips.append(panel(GOLD2 if i < l else Color("#dcc193"), 3, 9, 3, []))
-	var says := func(what: String, n: int) -> Control:
-		return paragraph(Game.t(what) % [decimal(Marketing.PULL[n - 1]), roundi(Marketing.AWAY[n - 1] * 100)])
-	var body := column(5, [row(3, pips), paragraph(Game.t("Works in one city at a time. More guests want to see the sight on the poster there."))])
-	if l: body.add_child(says.call("Now: the poster attracts %s times as many, the city earns %d%% more while you are away.", l))
-	if l < most: body.add_child(says.call("Next level: %s times as many, %d%% more." if l else "First level: %s times as many, and the city earns %d%% more while you are away.", l + 1))
-	var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), HEAD) if l >= most else price_button(str(Marketing.COSTS[l]), Marketing.COSTS[l], func():
-		if Marketing.promote(): _changed("up"), true)
-	var kids: Array = [item("marketing", Game.t("Marketing manager"), body, right)]
+	var pull := _steps(Marketing.PULL, l, func(x): return "x" + decimal(x))
+	var away := _steps(Marketing.AWAY, l, percent)
+	var kids: Array = [_person("marketing", "Marketing manager", l, Marketing.COSTS,
+		[fact("person", "Poster", pull[0], pull[1]), fact("cash", "While away", away[0], away[1])], Marketing.promote)]
 	if not l: return kids
 	if Marketing.here():
-		var sights: Array = [paragraph(Game.t("Guests who see it go home happier. If it is full, they go home disappointed."))]
-		w.result = paragraph("", 13, INK)
-		sights.append(w.result)
+		var sights: Array = [facts([fact("smile", "Saw it", "–", "", INK, "seen"), fact("sad", "Was full", "–", "", INK, "missed")])]
 		for id in Game.sites: if Economy.lv(id): sights.append(_sight(id))
 		kids.append(group(Game.t("On the poster"), sights))
 	var towns := Game.cities.keys().filter(func(c): return Game.w.cities.has(c))
 	if towns.size() > 1 or not Marketing.here():
 		kids.append(group(Game.t("Works in"), towns.map(func(c):
 			var on: bool = c == Marketing.city()
-			return _pick(row(8, [line(label(Texts.city_name(c), 16, INK, HEAD)), label(Game.t("Works here" if on else "Send there"), 13, BROWN if on else SOFT)]), 44, on, func():
+			return _pick(row(8, [line(label(Texts.city_name(c), 16, INK, HEAD)), middle(icon("marketing", 26), false) if on else arrow()]), 44, on, func():
 				if Marketing.send(c): _changed("tap")))))
 	return kids
 
 func _sight(id: String) -> Control:
-	w["room_" + id] = line(label("", 13, SOFT))
+	w["room_" + id] = label("", 15, SOFT, HEAD)
 	var on := id == Marketing.poster()
-	var kids: Array = [sight_sign(id), middle(column(0, [line(label(Texts.site_name(id), 16, INK, HEAD)), w["room_" + id]]))]
-	if on: kids.append(middle(icon("marketing", 30), false))
+	var kids: Array = [sight_sign(id), middle(line(label(Texts.site_name(id), 16, INK, HEAD)))]
+	if on: kids.append(middle(icon("marketing", 26), false))
+	kids.append(middle(row(3, [dark(icon("person", 16)), w["room_" + id]]), false))
 	return _pick(row(8, kids), 56, on, func():
 		Marketing.show(id)
 		_changed("tap"))
@@ -81,41 +79,35 @@ func _changed(sound: String) -> void:
 ## How much room there is just now, for whoever looks for a sight to put on the poster.
 func refresh() -> void:
 	if w.has("wishes"): _refresh_wishes()
-	if w.has("result"):
+	if w.has("seen"):
 		var r := Marketing.result()
-		w.result.visible = not r.is_empty()
-		if r: w.result.text = Game.t("So far %d%% saw it, %d%% found it full.") % [roundi(r[0] * 100), roundi(r[1] * 100)]
+		w.seen.text = "%d%%" % roundi(r[0] * 100) if r else "–"
+		w.missed.text = "%d%%" % roundi(r[1] * 100) if r else "–"
 	var T := Game.tourism
 	for id in Game.sites:
 		if not w.has("room_" + id): continue
 		var line_up := Economy.has_queue(id)
 		var free := T.max_queue(id) - T.queue_len(id) if line_up else T.cap_of(id) - T.inside(id)
-		w["room_" + id].text = Game.t("Room for %d more in line" if line_up else "Room for %d more") % free if free > 0 else Game.t("Full")
+		w["room_" + id].text = "+%d" % free if free > 0 else Game.t("Full")
 		w["room_" + id].add_theme_color_override("font_color", SOFT if free > 0 else RED2)
 
 # ---- the concierge and the wishes of the special guests (game/concierge.gd) ----
 func _concierge() -> Array:
 	var l := Concierge.level()
-	var most := Concierge.COSTS.size()
-	var pips: Array = []
-	for i in most: pips.append(panel(GOLD2 if i < l else Color("#dcc193"), 3, 9, 3, []))
-	var each := func(list: Array, say: Callable) -> Array: return [say.call(list[l - 1]) if l else "", say.call(list[l]) if l < most else ""]
-	var time: Array = each.call(Concierge.TIME, func(x): return "%ds" % x)
-	var thanks: Array = each.call(Concierge.THANKS, func(x): return "x" + decimal(x))
-	var guests: Array = each.call(Concierge.SURE, func(x): return "%ds" % x)
-	var body := column(5, [row(3, pips), paragraph(Game.t("Sees to the wishes of special guests, one at a time, in whichever city you are.")),
-		facts([fact("clock", "Per wish", time[0], time[1]), fact("gem", "Thanks", thanks[0], thanks[1]), fact("crown", "A guest at least every", guests[0], guests[1])])])
-	var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), HEAD) if l >= most else price_button(str(Concierge.COSTS[l]), Concierge.COSTS[l], func():
-		if Concierge.promote(): _changed("up"), true)
-	var kids: Array = [item("concierge", Game.t("Concierge"), body, right)]
+	var time := _steps(Concierge.TIME, l, func(x): return "%ds" % x)
+	var thanks := _steps(Concierge.THANKS, l, func(x): return "x" + decimal(x))
+	var guests := _steps(Concierge.SURE, l, func(x): return "%ds" % x)
+	var kids: Array = [_person("concierge", "Concierge", l, Concierge.COSTS, [fact("clock", "Per wish", time[0], time[1]),
+		fact("gem", "Thanks", thanks[0], thanks[1]), fact("crown", "Guest every", guests[0], guests[1])], Concierge.promote)]
 	if not l: return kids
 	w.wishes = column(6, [])
-	kids.append(group(Game.t("Wishes"), [w.wishes]))
-	kids.append(paragraph(Game.t("Wishes come true so far: %d") % int(Game.s.get("wishes", 0)), 14))
+	w.granted = label("", 16, INK, HEAD)
+	kids.append(column(6, [row(5, [wide(label(Game.t("Wishes"), 17, RED2, HEAD)), icon("smile", 20), w.granted]), w.wishes]))
 	return kids
 
 ## The list is built anew only when it changes, or a finger on a button would press nothing.
 func _refresh_wishes() -> void:
+	w.granted.text = str(int(Game.s.get("wishes", 0)))
 	var now := str(Concierge.wishes.map(func(q): return [q.t.get_instance_id(), Concierge.lacks(q)])) + str(Concierge.job.get("wish", {}).get("what", "-")) + str(Concierge.job.is_empty())
 	if w.get("wishes_now", "") != now:
 		w.wishes_now = now
@@ -125,9 +117,10 @@ func _refresh_wishes() -> void:
 		w.erase("left")
 		if not Concierge.job.is_empty(): w.wishes.add_child(_wish(Concierge.job.wish, true))
 		for q in Concierge.wishes: w.wishes.add_child(_wish(q, false))
-		if w.wishes.get_child_count() == 0: w.wishes.add_child(paragraph(Game.t("Nobody has a wish just now. Decorations bring more special guests."), 14))
+		if w.wishes.get_child_count() == 0: w.wishes.add_child(paragraph(Game.t("None just now"), 14))
 	if w.has("left") and not Concierge.job.is_empty(): w.left.text = "%ds" % ceili(Concierge.job.t)
 
+## What it is about is the picture on the left; with a lock on it, the city lacks just that.
 func _wish(q: Dictionary, busy: bool) -> Control:
 	var lacks := "" if busy else Concierge.lacks(q)
 	var gives := row(4, [icon(Concierge.GIVES[q.guest], 22), label(Concierge.thanks_text(q), 16, BROWN, HEAD)])
@@ -143,6 +136,11 @@ func _wish(q: Dictionary, busy: bool) -> Control:
 		b.custom_minimum_size.x = 104
 		b.disabled = not Concierge.job.is_empty()
 		right = b
-	var lines: Array = [label(Game.t(SpecialGuests.KINDS[q.guest]), 16, INK, HEAD), paragraph(Concierge.text(q), 13, INK)]
-	if lacks: lines.append(paragraph(lacks, 13, RED2))
-	return panel(Color("#ffe39a") if busy else SAND, 14, 11, 7, [row(9, [icon(Gems.decor(q.what).icon if q.kind == "decor" else Concierge.ICONS[q.kind], 32), middle(column(0, lines)), middle(right, false)])])
+	var pic := icon(Gems.decor(q.what).icon if q.kind == "decor" else Concierge.ICONS[q.kind], 32)
+	if lacks:
+		var lock := icon("lock", 18)
+		lock.position = Vector2(18, 16)
+		pic.add_child(lock)
+	var lines: Array = [line(label(Game.t(SpecialGuests.KINDS[q.guest]), 16, INK, HEAD))]
+	if q.kind != "room": lines.append(line(label(Game.t(Gems.decor(q.what).name) if q.kind == "decor" else Texts.site_name(q.what), 13)))
+	return panel(Color("#ffe39a") if busy else SAND, 14, 11, 7, [row(9, [middle(pic, false), middle(column(0, lines)), middle(right, false)])])

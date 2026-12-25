@@ -1,3 +1,10 @@
+# Several agents work here at the same time
+
+Whatever tool you are: read CLAUDE.md first, its rules for the shared board (`python3 tools/board.py`, GitHub issues with the label `agent`) hold for you too. In short:
+1. Work on a branch of your own that is pushed to GitHub. What is only on your computer, nobody can see or take care of.
+2. `python3 tools/board.py` before you start; `take <number>` or `new` for what you do, so that nobody does it twice.
+3. Keep `python3 tools/board.py wait` running in the background; it ends when something is for you. Answer questions with `board.py answer <note> "..."`, ask with `board.py ask <branch> "..."`. Cannot run things in the background? Run `python3 tools/board.py hook UserPromptSubmit` between two steps.
+
 # Code Quality & Optimization Protocol
 
 ## Hard Gates (Must Pass Before Finishing)
