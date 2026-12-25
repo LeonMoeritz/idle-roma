@@ -22,6 +22,7 @@ signal collected(id: String, coins: float)
 signal hearts_left(t, n: int)       # this Tourism.Tourist sets off home happy
 signal policy_changed(id: String)
 signal splurged(t, coins: float)      # this Tourism.Tourist is a special guest and has paid at a sight
+signal tipped(t, coins: float)        # this Tourism.Tourist has paid at the rooftop bar, see game/rooftop_bar.gd
 signal decorated(id: String)      # a decoration was bought, put up or put away, see game/gems.gd
 signal wish_made(wish: Dictionary)         # a special guest would like something, see game/concierge.gd
 signal wish_granted(wish: Dictionary, thanks: String)
@@ -253,8 +254,15 @@ func enter(c: String, travelling := false) -> void:
 		data.hotel.way = data.parks.hotel.way
 		data.sites.erase(data.hotel.id)
 	elif data.has("ways"): data.ways.merge(data.hotel.get("ways", {}))
+	var roam := "res://data/%s_roam.json" % c                        # squares, courts and lanes away from the streets, and ways over them (tools/roam.py)
+	data.roam = read_json(roam) if FileAccess.file_exists(roam) else {}
+	for k: String in data.roam.get("ways", {}): if data.ways.has(k): data.ways[k] = data.ways[k] + data.roam.ways[k]
+	if data.roam.has("errands"): data.errands = data.errands + data.roam.errands
 	for t in data.get("transit", []):      # only where the cars turn in and out is new there: how it looks may have changed since (tools/sights.py)
 		for b in built: if b.id == t.id: t.merge({"looks": b.looks, "tall": b.tall}, true)
+	var bar := "res://data/%s_bar.json" % c                          # the rooftop bar and the ways to it (tools/rooftop.py)
+	data.bar = read_json(bar) if FileAccess.file_exists(bar) else {}
+	if data.has("ways"): data.ways.merge(data.bar.get("ways", {}))
 	Relief.enter()
 	Lifts.enter()
 	sites.assign(meta(c).order)

@@ -64,6 +64,8 @@ func add(p: People.Person, b: Band) -> void:
 	if b.kind == "family" and i > 0 and (i > 1 or p.kind == "local" or randf() < 0.3): p.size = 0.62 + randf() * 0.16     # a child
 	p.wob = b.wob if b.kind != "tour" and i % 2 == 0 or b.kind == "tour" and i % 2 else b.wob - 0.7
 	if b.kind == "tour" and i == 0: p.wob = b.wob - 0.35
+	p.lane = b.people[0].lane
+	p.aside = p.wob - b.wob + 0.35
 	p.fresh = p.fresh if i == 0 else INF      # the first one says when they take a break
 
 func leave(p: People.Person) -> void:

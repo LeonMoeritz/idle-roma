@@ -7,6 +7,8 @@ class_name DecorRome extends RefCounted
 const BAR := Vector3(2.42, 0, 34.82)          # the tall corner house, its longer side along x ...
 const BAR_TURN := -0.036
 const BAR_EAVES := 6.3                        # ... and from where on its roof is built over
+const BAR_DECK := 8.27                         # how high one stands up there
+const STAIRS := [2.95, -2.1]                  # the little house over its stairs, in the frame of the roof
 const POOL := Vector3(4.18, 0, 7.73)          # the orange house beside the obelisk
 const POOL_TURN := -0.169
 const POOL_EAVES := 4.62
@@ -30,6 +32,7 @@ const ROOFS := ["rooftop", "pool"]
 
 var decor: Decor
 var main: Main
+var folk: Node3D                              # who is up at the rooftop bar as long as it is open, besides the tourists
 var wheel: Node3D                             # of the carousel
 var horses: MultiMesh
 var reel: Array[MeshInstance3D] = []          # the pictures of the film
@@ -92,7 +95,11 @@ func _lean(z: float) -> float:
 ## The top edge of the west wall: x goes out over the water, z along it
 func _wall(z: float) -> Transform3D: return Transform3D(Basis(Vector3.UP, _lean(z)), Vector3(_middle(z) - float(Game.data.extras.river.half), CAP, z))
 
+## A place on the roof of the bar, for people.gd
+static func on_roof(x: float, z: float) -> Vector3: return BAR + Vector3(x, BAR_DECK, z).rotated(Vector3.UP, BAR_TURN)
+
 func update(t: float, dt: float) -> void:
+	if folk: folk.visible = RooftopBar.is_open()
 	if wheel and Gems.is_up("carousel"):
 		wheel.rotation.y += dt * 0.55
 		for i in horses.instance_count:
@@ -167,10 +174,7 @@ func _rooftop() -> Array:
 			k.bottles(c + Vector3(0.5, h, 0.5), c + Vector3(0.5, h, -0.7), 8)
 		for x: float in [-1.15, 1.15]: for z: float in [-1.15, 1.15]: k.beam(c + Vector3(x, 0.84, z), c + Vector3(x, 2.25, z), 0.05, WOOD)
 		for i in 5: k.spritz(c + Vector3(-0.8 + i * 0.42, 0.91, 1.05))
-		k.person(c + Vector3(0.35, 0.3, 0.86), 0.2, "stand", true, "#f4f1ea")
 		for x: float in [-0.95, -0.35, 0.3, 0.95]: k.stool(c + Vector3(x, 0, 1.52), 0.5, "#e0a83a")
-		k.person(c + Vector3(-0.35, 0.06, 1.52), PI, "sit", false, "", 0.46)
-		k.person(c + Vector3(0.3, 0.06, 1.52), PI - 0.3, "sit", false, "", 0.46)
 		# sofas around low tables
 		for q: Array in [[Vector3(-2.75, y, 1.75), 0.0], [Vector3(-2.75, y, -1.6), 0.0]]: k.inside(q[0], q[1], func():
 			for s: Array in [[Vector3(0, 0, -0.62), 0.0, 1.5], [Vector3(-0.58, 0, 0.2), PI / 2, 1.1]]: k.inside(s[0], s[1], func():
@@ -179,16 +183,17 @@ func _rooftop() -> Array:
 				for i in 2: k.box(Vector3(-0.32 + i * 0.62, 0.44, -0.08), Vector3(0.26, 0.24, 0.1), ["#e0527a", "#2f8fae"][i]))
 			k.box(Vector3(0.2, 0.16, 0.16), Vector3(0.62, 0.3, 0.5), WOOD)
 			k.spritz(Vector3(0.1, 0.32, 0.1))
-			k.spritz(Vector3(0.34, 0.32, 0.24))
-			k.person(Vector3(0.22, 0, -0.55), 0.1, "sit", true)
-			k.person(Vector3(-0.56, 0, 0.26), PI / 2, "sit", false))
+			k.spritz(Vector3(0.34, 0.32, 0.24)))
 		for q: Vector3 in [Vector3(-0.75, y, 1.9), Vector3(-0.85, y, -1.7)]:
 			k.table(q, 0.3, 0.72)
 			k.spritz(q + Vector3(0.1, 0.77, 0.05))
-			k.person(q + Vector3(0.5, 0, 0.1), -PI / 2, "stand", true)
-			k.person(q + Vector3(-0.38, 0, -0.32), 0.9, "stand", true)
-		k.person(Vector3(-1.1, y, 0.15), 2.5, "stand", true)
-		for x: float in [-1, 1]: for z: float in [-1, 1]: k.pot(Vector3(x * (w / 2 - 0.3), y, z * (d / 2 - 0.3)), 1.25, BLOOM if z > 0 else [], "#f4efe4")
+		# the little house over the stairs, where the guests come out
+		var s := Vector3(STAIRS[0], y, STAIRS[1])
+		k.box(s + Vector3(0.08, 0.95, 0), Vector3(1.0, 1.9, 1.05), "#f3dcae")
+		k.box(s + Vector3(0.05, 1.95, 0), Vector3(1.24, 0.12, 1.25), "#c8643c")
+		k.box(s + Vector3(-0.43, 0.8, 0), Vector3(0.04, 1.6, 0.78), WHITE)
+		k.box(s + Vector3(-0.45, 0.76, 0), Vector3(0.04, 1.5, 0.62), "#3a2f3a")
+		for x: float in [-1, 1]: for z: float in [-1, 1]: if x < 0 or z > 0: k.pot(Vector3(x * (w / 2 - 0.3), y, z * (d / 2 - 0.3)), 1.25, BLOOM if z > 0 else [], "#f4efe4")
 		k.palm(Vector3(-1.75, y, 0.72), 2.0)
 		k.palm(Vector3(-3.1, y, 0.1), 1.7))
 	for q: Array in [[-w / 2 + 0.5, -0.75], [-0.1, w / 2 - 0.5]]: k.trough(Vector3(q[0], y + 0.24, d / 2 + 0.14), Vector3(q[1], y + 0.24, d / 2 + 0.14), BLOOM)
@@ -214,6 +219,17 @@ func _rooftop() -> Array:
 	for q: Array in [[0, 1], [2, 3], [0, 3], [2, 1], [0, 2]]: k.string(posts[q[0]] + Vector3.UP * 2.18, posts[q[1]] + Vector3.UP * 2.18, 10, 0.3)
 	var n := _stand(BAR, BAR_TURN)
 	_put(k, n, "rooftop")
+	# a barkeeper and those who are always there; the others are tourists (scripts/game/rooftop_bar.gd)
+	var f := DecorKit.new(12)
+	f.lit(EVENING, func():
+		var b := Vector3(1.9, y, 0)
+		f.person(b + Vector3(0.35, 0.3, 0.86), 0.2, "stand", true, "#f4f1ea")
+		f.person(b + Vector3(-0.35, 0.06, 1.52), PI, "sit", false, "", 0.46)
+		f.person(b + Vector3(0.3, 0.06, 1.52), PI - 0.3, "sit", false, "", 0.46)
+		for q: Vector3 in [Vector3(-2.75, y, 1.75), Vector3(-2.75, y, -1.6)]:
+			f.person(q + Vector3(0.22, 0, -0.55), 0.1, "sit", true)
+			f.person(q + Vector3(-0.56, 0, 0.26), PI / 2, "sit", false))
+	folk = _put(f, n, "rooftop", true)
 	return [n]
 
 func _pool() -> Array:
