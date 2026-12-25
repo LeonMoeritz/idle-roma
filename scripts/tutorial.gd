@@ -123,7 +123,7 @@ func words() -> Array:
 			if _coins_wait(): return [Game.t("Collect your first coins"), Game.t("%s: visitors toss coins into the water. Tap it, then collect them with the button.") % name]
 			return [Game.t("Visit a sight"), Game.t("Tap this sight: %s.") % name]
 		3: return [Game.t("Upgrade it"), Game.t("With every level, each visitor pays more.")]
-		4: return [Game.t("Reach for the stars"), Game.t("The first star comes at level %d. Stars bring more tourists.") % Economy.STAR_LEVELS[0]]
+		4: return [Game.t("Reach for the stars"), Game.t("The first star comes at level %d. Stars bring more tourists, and each gives the sign a new colour, from bronze to diamond.") % Economy.STAR_LEVELS[0]]
 		5: return [Game.t("Your city at a glance"), Game.t("Tap any of these to learn more.")]
 		6: return [Game.t("More sights"), Game.t("Tap here to see all sights.")]
 		7:
