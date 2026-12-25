@@ -1,5 +1,5 @@
 class_name Globe extends Node3D
-## The world menu: a low-poly Earth. The cities on it are small dots with a name, drawn by ui/world_menu.gd.
+## The world menu: a low-poly Earth. The cities on it are round signs, drawn by ui/world_menu.gd.
 ## It sits far below the city with a camera of its own; the city keeps running while it is open.
 
 signal arriving        # the plane goes down: time for the clouds
@@ -118,18 +118,6 @@ func drag(rel: Vector2) -> void:
 
 func closer(k: float) -> void:
 	if flight.is_empty(): t_near = clampf(t_near * k, 1, 2.6)
-
-## The city that stands within so many pixels of a spot on screen, or "".
-func city_at(p: Vector2, reach: float) -> String:
-	var best := ""
-	for c in pins:
-		var at := spot(c)
-		if at[1] < FRONT: continue
-		var d: float = at[0].distance_to(p)
-		if d < reach:
-			reach = d
-			best = c
-	return best
 
 func fly(a: String, b: String, sec: float) -> void:
 	var A := ll(_pin(a)[0], _pin(a)[1], 1)

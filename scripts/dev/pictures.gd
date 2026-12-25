@@ -54,6 +54,13 @@ func read_args() -> void:
 		if shot.has("level"): Game.levels[shot.open] = int(shot.level)      # level=120: that of the sight whose panel is open
 	if shot.has("grades"):    # grades=1: the sights at different grades, from diamond down to not open yet
 		for i in Game.sites.size(): Game.levels[Game.sites[i]] = [200, 100, 50, 25, 10, 1, 0, 0][i]
+		if shot.has("world"):      # and the other cities too, one of each colour
+			var level := [200, 100, 50, 25, 10, 1]
+			for c in Game.cities:
+				if c == Game.city or level.is_empty(): continue
+				Game.w.cities[c] = Game.fresh_city(c)
+				var l: int = level.pop_front()
+				for id in Game.meta(c).order: Game.w.cities[c].levels[id] = l
 	if shot.has("lines"):
 		for id in Game.sites: if Economy.has_queue(id): Game.s.lines[id] = int(shot.lines)
 	if shot.has("desks"):    # desks=1: second desks and fast lanes everywhere

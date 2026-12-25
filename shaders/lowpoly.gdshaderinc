@@ -4,12 +4,24 @@ global uniform float g_time;
 global uniform float g_night;
 global uniform float g_win;
 global uniform sampler2D g_lamps : filter_linear, repeat_disable;
+#ifdef BACKDROP
+// Phones and many laptops have room for 16 textures, and Godot puts its own (shadows, sky, globals) into the last ones without a word. The sheet has
+// the four pictures of the city on top, so what only its unused functions ask for must not take a place. tools/check_textures.py counts them
+#define g_edge g_lamps
+#define g_blend g_lamps
+#define g_still g_lamps
+#define g_ground g_lamps
+#define g_floor g_lamps
+#define g_relief g_lamps
+#endif
 global uniform vec4 g_box;
 global uniform vec3 g_up;
 global uniform vec3 g_down;
 global uniform vec3 g_haze;
 global uniform vec2 g_fog;
+#ifndef BACKDROP
 global uniform sampler2D g_edge : filter_linear, repeat_disable;   // distance to the border of the centre: 128 = on it, one step = 1.5 metres
+#endif
 global uniform float g_border;                    // 0 = no border (the globe)
 global uniform float g_lite;                      // 1 = a slow device (scripts/quality.gd): shadows with simpler edges
 global uniform vec4 g_river;                      // its middle is at x = .x + .y * sin((z + .w) * .z), see riverX in tools/web
@@ -22,7 +34,9 @@ global uniform vec4 g_leaves;                    // the trees of this city: how 
 global uniform sampler2DArray g_detail : filter_linear_mipmap, repeat_enable;   // what surfaces are made of, tools/detail.py: colour times twice this
 global uniform vec3 g_old;                       // the old part of a mountain town, where the streets are cobbled: x, z, how far around
 global uniform vec4 g_ways;                      // and what the streets, the pavements and the yards of this city are made of (Main.WAYS); w: a brown with more green in it than this is rock or iron, not wood
+#ifndef BACKDROP
 global uniform sampler2D g_blend : filter_linear, repeat_disable;     // what lies around each spot of the ground: its colour, alpha = how much of it is something else (scripts/blend.gd)
+#endif
 global uniform vec4 g_blend_box;                 // from where in the city, and 1 / its size; 0 = none
 uniform vec4 flood = vec4(0.0, 0.0, 0.0, 1.0);   // floodlight colour, and how high it reaches
 uniform float shade = 1.0;                        // 0 = shadows of others do not fall on it
@@ -56,7 +70,9 @@ global uniform sampler2D g_hollow : filter_linear, repeat_disable;   // how much
 global uniform vec4 g_hollow_box;    // from where in the city, and 1 / its size; 0 = none yet
 global uniform vec4 g_shadow;        // pixels along one side (0 = no shadows), metres to step off a slanting wall, depth to spare, how far away shadows end
 #ifndef DEPTH                        // a picture cannot be looked up while it is being taken
+#ifndef BACKDROP
 global uniform sampler2D g_still : filter_nearest, repeat_disable;    // depth of what stands still in red and green
+#endif
 global uniform sampler2D g_moving : filter_linear, repeat_disable;    // and of what moves; alpha = there is something
 #endif
 #ifdef DEPTH
