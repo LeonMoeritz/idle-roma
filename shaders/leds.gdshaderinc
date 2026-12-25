@@ -1,4 +1,4 @@
-// The towers of Hong Kong as one screen: thin strips of lamps along their floors (where they are says painted() in panes.gdshaderinc) that all show a part of the same
+// The towers of Shanghai as one screen: thin strips of lamps along their floors (where they are says painted() in panes.gdshaderinc) that all show a part of the same
 // picture, as in Shanghai and Shenzhen. Calm, as there: slow washes of colour that run into one another, and each picture melts into the next. Worked out for the spot in the
 // city, so that it moves on while the camera rests as well (the sheet of scripts/plate.gd knows from the blue of its deep picture where strips are). In the colours of the screen.
 const float SCENE = 45.0;       // seconds of each picture ...

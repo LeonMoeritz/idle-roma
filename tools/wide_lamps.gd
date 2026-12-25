@@ -5,7 +5,7 @@ extends SceneTree
 
 const ROOM := 9.0      # past the last lamp, in metres
 const DOORS := {      # what falls out of the houses at the edge onto the pavement: colours, how bright
-	"hongkong": [["#ff5a7a", "#ffb54a", "#35dcff", "#ffd49a", "#ff7ad0", "#ffc070"], 0.85],
+	"shanghai": [["#ff5a7a", "#ffb54a", "#35dcff", "#ffd49a", "#ff7ad0", "#ffc070"], 0.85],
 	"kyoto": [["#ffa858", "#ffbc70", "#ff9c50"], 0.8],
 	"": [["#ffc27a", "#ffb060", "#ffd39a"], 0.95]}
 

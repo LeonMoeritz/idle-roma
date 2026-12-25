@@ -1,4 +1,4 @@
-# The vehicles that only one city has, made out of the ones that all share: Hong Kong's red taxi with the white roof and its bus with two floors.
+# The vehicles that only one city has, made out of the ones that all share: Shanghai's red taxi with the white roof and its bus with two floors.
 # Its trams with two floors are built here from nothing.
 # Run it after the shared vehicles were built anew (tools/car_parts.gd, tools/details.gd), before weld_models.gd:
 # cp tools/fleet.gd models/_f.gd && godot --headless --path . --script res://models/_f.gd ; rm models/_f.gd
@@ -15,10 +15,10 @@ func _init() -> void:
 		_low_tram("res://models/berlin/tram1.res", false)
 		quit()
 		return
-	_taxi("res://models/car_taxi.res", "res://models/hongkong/car_taxi.res")
-	_double("res://models/bus.res", "res://models/hongkong/bus.res")
-	_tram("res://models/hongkong/tram.res", Color("#1e7a52"), Color("#f2ead2"), Color("#f2ead2"))
-	_tram("res://models/hongkong/tram1.res", Color("#c8322f"), Color("#ffcf4a"), Color("#f6f1e2"))
+	_taxi("res://models/car_taxi.res", "res://models/shanghai/car_taxi.res")
+	_double("res://models/bus.res", "res://models/shanghai/bus.res")
+	_tram("res://models/shanghai/tram.res", Color("#1e7a52"), Color("#f2ead2"), Color("#f2ead2"))
+	_tram("res://models/shanghai/tram1.res", Color("#c8322f"), Color("#ffcf4a"), Color("#f6f1e2"))
 	quit()
 
 ## The triangles of a model, each as its three corners [point, normal, colour, uv, uv2]

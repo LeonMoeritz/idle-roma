@@ -1,5 +1,5 @@
 class_name Metro extends Node3D
-## Hong Kong's ring line: trains of three cars that all go the same way round on one beam over the streets and the harbour
+## Shanghai's ring line: trains of three cars that all go the same way round on one beam over the streets and the harbour
 ## (tools/web/js/metro.js builds the beam, the portals and the stations; extras.metro says where it runs).
 
 const TRAINS := 3

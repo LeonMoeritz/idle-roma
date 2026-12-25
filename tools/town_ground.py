@@ -33,7 +33,7 @@ STYLE = {
                   river=dict(stone='#a9a89c', cap='#d6d3c6', moss='#6c7a58'), foot='#aaa698'),
     'rome': dict(tar='#827d78', under='#9c8a74', kerb='#ecdcbc', pave='#d2b88f', base='#dcb883', square='#dcbf91', trim='#f2e2c2', lawn='#86b548', path='#e6cc98',
                  river=dict(stone='#d8bd92', cap='#f0ddb6', moss='#7b7a55'), foot='#bd9c74'),
-    'hongkong': dict(tar='#74777f', under='#7f838c', kerb='#ced2d8', pave='#a9adb5', base='#a1a5ad', square='#a9adb4', trim='#c9cdd3', lawn='#76b653', path='#c2c5cb',
+    'shanghai': dict(tar='#74777f', under='#7f838c', kerb='#ced2d8', pave='#a9adb5', base='#a1a5ad', square='#a9adb4', trim='#c9cdd3', lawn='#76b653', path='#c2c5cb',
                   river=dict(stone='#9aa0a9', cap='#cfd4da', moss='#5f7468'), foot='#8b9099', lane='#b3a39d'),
 }
 # the shader lays cobbles where a face has exactly the colour of `tar` or `pave` (cobbles() in shaders/lowpoly.gdshaderinc): there every face keeps its shade
@@ -315,7 +315,7 @@ def main(city):
         for k, i in ((e['a'], 0), (e['b'], -1)):
             if k.startswith('gate'): a, b = l.coords[i], l.coords[1 if i == 0 else -2]; d = math.dist(a, b); ends.append((*a, ((b[0] - a[0]) / d, (b[1] - a[1]) / d)))
     decks = unary_union([l.buffer(3.4, cap_style='flat') for e, l in lines if e['bridge']]); dry = land.union(decks)
-    near = town.buffer(1.2); water = Waterside(g, T, S['river'], lambda x, z: near.contains(Point(x, z)), fit=city in ('rome', 'paris', 'cairo', 'kyoto', 'hongkong')) if channel else None
+    near = town.buffer(1.2); water = Waterside(g, T, S['river'], lambda x, z: near.contains(Point(x, z)), fit=city in ('rome', 'paris', 'cairo', 'kyoto', 'shanghai')) if channel else None
     # parapets and pillars with 0.2 m to spare, and the walls of the quays: nobody walks there. With more the pavements lose a row of cells and get too narrow for the crossings
     # at Ponte Sant'Angelo (tools/crossings.py): the way to the Castel became 120 m longer
     stone = water.solid().buffer(0.2, quad_segs=2).union(river.buffer(WALL + 0.09).difference(unary_union([l.buffer(3.15, cap_style='square') for e, l in lines if e['bridge']]))) if channel and water.fit else Polygon()      # the other cities: once their bridges end at the quay as well, or the way over them is cut

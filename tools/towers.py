@@ -1,5 +1,5 @@
-"""Which tower stands where around the middle of Hong Kong: python3 tools/towers.py hongkong, after tools/apart.py.
-Writes into "around" of data/hongkong.json for every near house its height and, in place of the colour of its roof, the number of its model (outer0-19, see
+"""Which tower stands where around the middle of Shanghai: python3 tools/towers.py shanghai, after tools/apart.py.
+Writes into "around" of data/shanghai.json for every near house its height and, in place of the colour of its roof, the number of its model (outer0-19, see
 tools/web/js/estates.js). Districts of old blocks, offices and estates; high towards the hills and the harbour, low where planes come in and in front of the camera; no twins side by side."""
 import json, math, random, sys
 import numpy as np
@@ -23,7 +23,7 @@ for city in sys.argv[1:]:
         if 'far' in name: continue
         for i in range(0, len(q), 7):
             x, z, w, d = q[i], q[i + 1], q[i + 3], q[i + 4]; bank = abs(x - r['x'] - r['amp'] * math.sin((z + r['phase']) * r['freq'])); back = -(x + z) / 1.4142
-            want = 9 + 13 * (noise(0, x, z, 42) - 0.45) + 5 * min(1, max(-1, back / 90)) + 5 * max(0, 1 - bank / 45) + R.uniform(-4, 5); live = noise(1, x, z, 55) + 0.12 * (back > 60) > 0.5
+            want = 10 + 14 * (noise(0, x, z, 42) - 0.42) + 6 * min(1, max(-1, back / 90)) + 4 * max(0, 1 - bank / 45) + R.uniform(-4, 6); live = noise(1, x, z, 55) + 0.12 * (back > 60) > 0.5
             if want > 9: want = 9 + (want - 9) * 1.75
             if back < -40: want = min(want, 13)
             if min(w, d) < 5: want = min(want, 16)

@@ -1,14 +1,14 @@
 class_name CityRule extends Object
 ## What is special about each city, so that none of them is run like the one before.
 ## Rome: a stop at an open square makes people happy. Paris: the evening pays best. Cairo: at midday nobody wants to stand in line.
-## Kyoto: it should be quiet. Bad Gastein: every season has its favourite sight. Berlin: happy at night, grumpy in the morning. Hong Kong: the show of lights in the evening.
+## Kyoto: it should be quiet. Bad Gastein: every season has its favourite sight. Berlin: happy at night, grumpy in the morning. Shanghai: the show of lights in the evening.
 
 const TEXTS := {
 	"rome": ["temple", "Street life", "The Trevi Fountain and the Spanish Steps make guests happier."],
 	"paris": ["moon", "City of Light", "Guests spend 35% more from 18:00, 15% less before noon."],
 	"cairo": ["sun", "Midday heat", "11:00 to 16:00: waiting is twice as bad."],
 	"kyoto": ["spring", "Quiet, please", "Guests are happiest while the town is at most 60% full."],
-	"hongkong": ["lamp", "Symphony of Lights", "19:00 to 22:00: the towers shine, more guests come and spend 40% more."],
+	"shanghai": ["lamp", "Lights on the Huangpu", "19:00 to 22:00: the towers shine, more guests come and spend 40% more."],
 	"gastein": ["winter", "Four seasons", "Each season's favourite sight draws more guests, who pay 50% more."],
 	"berlin": ["moon", "Night owls", "Guests are happier from 20:00 to 4:00 and grumpy from 6:00 to 10:00."],
 }
@@ -22,7 +22,7 @@ const NIGHT := [20.0, 4.0]
 const PARTY := 0.12         # what a long night adds to a rating ...
 const MORNING := [6.0, 10.0]
 const GRUMPY := 0.12         # ... and the morning after takes away
-const SHOW := [19.0, 22.0]    # Hong Kong: when the towers shine
+const SHOW := [19.0, 22.0]    # Shanghai: when the towers shine
 const FAVOURITES := ["stollen", "steg", "therme", "ski"]     # spring, summer, autumn, winter
 
 static func id() -> String: return Game.city
@@ -43,7 +43,7 @@ static func hot() -> bool: return id() == "cairo" and Game.hour() >= HEAT[0] and
 
 static func favourite() -> String: return FAVOURITES[int(Game.year) % 4] if id() == "gastein" else ""
 
-static func show() -> bool: return id() == "hongkong" and Game.hour() >= SHOW[0] and Game.hour() < SHOW[1]
+static func show() -> bool: return id() == "shanghai" and Game.hour() >= SHOW[0] and Game.hour() < SHOW[1]
 
 static func spend(site: String) -> float:
 	if show(): return 1.4

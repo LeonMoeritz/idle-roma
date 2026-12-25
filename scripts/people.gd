@@ -6,7 +6,7 @@ class_name People extends Node3D
 
 const MAX := 380
 const LOCALS := 60           # by day; fewer live in the valley
-const MORE := {"hongkong": 50}      # so many more of them in the streets of a big town
+const MORE := {"shanghai": 50}      # so many more of them in the streets of a big town
 const SHADER := preload("res://shaders/person.gdshader")
 const HATS := ["#f7dfa6", "#ffffff", "#f3b35c", "#e8483f"]
 const PACKS := ["#e8483f", "#3d8bea", "#36b08f", "#ffb52e", "#7a5238"]

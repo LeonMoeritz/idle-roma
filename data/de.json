@@ -240,7 +240,7 @@
     "Midday heat": "Mittagshitze",
     "11:00 to 16:00: waiting is twice as bad.": "11:00 bis 16:00: Anstehen ist doppelt so schlimm.",
     "Quiet, please": "Bitte Ruhe",
-    "Symphony of Lights": "Sinfonie der Lichter",
+    "Lights on the Huangpu": "Lichter am Huangpu",
     "19:00 to 22:00: the towers shine, more guests come and spend 40% more.": "19:00 bis 22:00: Die Türme leuchten, es kommen mehr Gäste und sie geben 40 % mehr aus.",
     "Guests are happiest while the town is at most 60% full.": "Gäste sind am zufriedensten, wenn die Stadt höchstens zu 60% voll ist.",
     "Four seasons": "Vier Jahreszeiten",
@@ -1323,25 +1323,25 @@
         "Raise the TV Tower to level 100": "Bringe den Fernsehturm auf Stufe 100"
       }
     },
-    "hongkong": {
+    "shanghai": {
       "transit": {
         "parking": {
           "name": "Tiefgarage",
           "text": "Gäste stellen ihr Auto unter der Stadt ab."
         },
         "termini": {
-          "name": "Bahnhof West Kowloon",
-          "text": "Schnellzüge kommen vom Festland, unter den Hügeln hindurch, ins Licht."
+          "name": "Bahnhof Hongqiao",
+          "text": "Alle paar Minuten gleitet ein Schnellzug aus dem ganzen Land herein."
         },
         "airport": {
-          "name": "Flughafen Hongkong",
+          "name": "Flughafen Pudong",
           "text": "Flugzeuge bringen Gäste aus aller Welt."
         }
       },
-      "name": "Hongkong",
+      "name": "Shanghai",
       "country": "China",
-      "tagline": "Das Neon geht an",
-      "text": "Türme, Neon und ein Hafen, der nie schläft.",
+      "tagline": "Lichter an am Huangpu",
+      "text": "Alte Gassen, neue Türme und dazwischen ein Fluss aus Licht.",
       "stages": [
         "Verstaubt",
         "Ausgebessert",
@@ -1357,7 +1357,7 @@
         "Hier entlang, bitte!",
         "Vorsicht an der Bahnsteigkante!",
         "Folgt der Fahne!",
-        "Danach gibt es Dim Sum.",
+        "Danach gibt es Suppentäschchen.",
         "Noch Fragen?",
         "Schaut nach oben!",
         "Bitte zusammenbleiben!"
@@ -1369,7 +1369,7 @@
         "Mein Nacken...",
         "So viele Lichter!",
         "Danach Teigtaschen?",
-        "Nei hou!",
+        "Nihao!",
         "Foto, bitte?"
       ],
       "sites": {
@@ -1377,31 +1377,43 @@
           "name": "Lotus Sky Hotel",
           "fact": "Der Aufzug hat ein Kissen. So lange dauert es."
         },
-        "wheel": {
-          "name": "Hafenrad",
-          "fact": "Sechzig Meter hoch, und die Schlange ist fast so lang."
+        "pearl": {
+          "name": "Oriental Pearl Tower",
+          "fact": "Elf Perlen, große und kleine. Die Auster hat noch niemand gefunden."
         },
-        "temple": {
-          "name": "Wong-Tai-Sin-Tempel",
-          "fact": "Schüttle die Stäbchen. Das eine, das herausfällt, weiß Bescheid."
+        "garden": {
+          "name": "Yu-Garten",
+          "fact": "Die Brücke hat neun Knicke. Geister können nur geradeaus."
         },
-        "monster": {
-          "name": "Monster Building",
-          "fact": "Zehntausend Menschen wohnen hier. Alle sind auf deinem Foto."
+        "bund": {
+          "name": "Der Bund",
+          "fact": "Die Uhr spielt seit 1927 dasselbe Lied. Sie kennt nur das eine."
         },
-        "buddha": {
-          "name": "Großer Buddha",
-          "fact": "Es sind 268 Stufen. Er ist noch keine davon gegangen."
+        "jingan": {
+          "name": "Jing'an-Tempel",
+          "fact": "Das Gold auf dem Dach ist echt. Der Wächter auch."
         },
-        "peak": {
-          "name": "Victoria Peak",
-          "fact": "Die Bahn ist so steil, dass die Häuser schief aussehen."
+        "trees": {
+          "name": "1000 Trees",
+          "fact": "Wir haben nachgezählt. Dann wuchs noch einer."
+        },
+        "stars": {
+          "name": "Astronomiemuseum",
+          "fact": "Das größte der Erde. Im Weltall fällt es kaum auf."
+        },
+        "dream": {
+          "name": "Schloss der Träume",
+          "fact": "Einmal pro Nacht explodiert der Himmel. Mit Absicht."
+        },
+        "tower": {
+          "name": "Shanghai Tower",
+          "fact": "Er dreht sich um 120 Grad, damit sich der Wind verläuft."
         }
       },
       "projects": {
         "gelato": {
-          "name": "Eiertörtchen-Stände",
-          "text": "Warm, wackelig und mit zwei Bissen weg."
+          "name": "Suppentäschchen-Stände",
+          "text": "Vorsicht, die Suppe ist innen."
         },
         "lights": {
           "name": "Neonschilder",
@@ -1409,7 +1421,7 @@
         },
         "vespa": {
           "name": "Roller-Verleih",
-          "text": "Roller schlüpfen zwischen den Bussen hindurch."
+          "text": "Elektrisch. Man hört nur die Klingel."
         },
         "signals": {
           "name": "Ampeln",
@@ -1420,12 +1432,12 @@
           "text": "Busse bringen Gäste zu Haltestellen an jeder Sehenswürdigkeit."
         },
         "metro": {
-          "name": "Hafenring",
-          "text": "Mehr Züge auf der Hochbahn über den Straßen."
+          "name": "Magnetbahn-Ring",
+          "text": "Sie schwebt über der Schiene und über jedem Stau."
         },
         "boats": {
-          "name": "Star Ferry",
-          "text": "Grün und weiß über den Hafen."
+          "name": "Huangpu-Rundfahrt",
+          "text": "Am Bund und an den Türmen vorbei, am schönsten im Dunkeln."
         },
         "balloon": {
           "name": "Ballonfahrten",

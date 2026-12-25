@@ -31,7 +31,7 @@ const ALL := {
 	"kyoto": {"icon": "fire", "name": "Fire brigade", "text": "Guards the wooden temples.",
 		"fact": ["person", "Crowd stress"],
 		"call": "Incense is smouldering at %s.", "hearts": "Put it out quietly", "rush": "Show the old fire drill"},
-	"hongkong": {"icon": "fire", "name": "Fire station", "text": "Gets guests out of stuck lifts.",
+	"shanghai": {"icon": "fire", "name": "Fire station", "text": "Gets guests out of stuck lifts.",
 		"fact": ["clock", "Waiting stress"],
 		"call": "A lift is stuck at %s.", "hearts": "Get everybody out", "rush": "Sell tickets for the view"},
 	"gastein": {"icon": "rescue", "name": "Mountain rescue", "text": "Brings lost hikers down safely.",

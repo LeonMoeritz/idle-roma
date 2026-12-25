@@ -24,7 +24,7 @@ check() {   # name, then the arguments for the game
 }
 
 jobs=()
-for city in rome paris cairo kyoto gastein berlin hongkong; do
+for city in rome paris cairo kyoto gastein berlin shanghai; do
 	check "$city" city="$city" open=1 look=5 lines=3 transit=4 desks=1 service=3 hotel=3 &
 	jobs+=($!)
 done

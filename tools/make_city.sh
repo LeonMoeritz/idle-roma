@@ -17,7 +17,7 @@ if step 4 plots; then
   if [ -f "data/${c}_hills.bin" ]; then python3 tools/heights.py settle "$c" plots; fi
   python3 tools/plots.py room "$c"
 fi
-if step 5 outskirts; then python3 tools/outskirts.py "$c"; python3 tools/apart.py "$c"; if [ "$c" = hongkong ]; then python3 tools/towers.py "$c"; fi; python3 tools/plots.py room "$c"; python3 tools/verge.py "$c"; fi      # no &&: a step that fails has to stop it all
+if step 5 outskirts; then python3 tools/outskirts.py "$c"; python3 tools/apart.py "$c"; if [ "$c" = shanghai ]; then python3 tools/towers.py "$c"; fi; python3 tools/plots.py room "$c"; python3 tools/verge.py "$c"; fi      # no &&: a step that fails has to stop it all
 if step 6 models; then cp tools/clean_models.gd models/_c.gd; made+=(_c); G build_models _b -- "$c"; if [ "$c" != gastein ]; then node tools/browser.js outer "$c"; G build_models _b -- outer "$c"; fi; G build_models _b -- service; G river_bed _q -- "$c"; fi
 if step 7 streets; then
   python3 tools/queues.py extra "$c"; for f in models/$c/*_desk.res models/$c/*_fast.res; do [ -f "$raw/$(basename "$f" .res).bin" ] || rm -f "$f"; done      # those of the last plan

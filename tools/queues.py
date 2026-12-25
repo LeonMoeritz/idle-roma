@@ -48,11 +48,14 @@ STYLE = {
     'reichstag': ('snake', 'crowd', ('#a8b0ba', '#a8b0ba'), 'sentry', '#3f4a5c'),
     'berlinerdom': ('wrap', 'chain', ('#4a6a60', '#8fa89c'), 'desk', '#4f8f7c'),
     'fernsehturm': ('snake', 'belt', ('#c4cad2', '#c9372f'), 'kiosk', '#c9372f'),
-    'wheel': ('snake', 'belt', ('#c4cad2', '#19b4d8'), 'kiosk', '#19b4d8'),
-    'temple': ('out', 'rope', ('#c9a24a', '#c8282a'), 'counter', '#c8282a'),
-    'monster': ('along', None, (), 'stall', '#ff7a3c'),
-    'buddha': ('wrap', 'stone', ('#c9ccc8', '#8f9a92'), 'counter', '#2f7a66'),
-    'peak': ('snake', 'crowd', ('#a8b0ba', '#a8b0ba'), 'kiosk', '#c8282a'),
+    'pearl': ('snake', 'belt', ('#c4cad2', '#c2487c'), 'kiosk', '#c2487c'),
+    'garden': ('out', 'bamboo', ('#b9a85a', '#cfc27a'), 'counter', '#a8332a'),
+    'bund': ('along', None, (), 'counter', '#8a6a3a'),
+    'jingan': ('out', 'rope', ('#c9a24a', '#c8282a'), 'counter', '#c8282a'),
+    'trees': ('along', None, (), 'stall', '#5fae55'),
+    'stars': ('wrap', 'chain', ('#3f4f7a', '#7fd0ff'), 'desk', '#2f3f8a'),
+    'dream': ('snake', 'rope', ('#e8b8d0', '#8a5bff'), 'kiosk', '#e0527a'),
+    'tower': ('snake', 'belt', ('#c4cad2', '#19b4d8'), 'kiosk', '#19b4d8'),
 }
 OPEN = ('trevi', 'steps')      # no tickets, no line
 
@@ -425,4 +428,4 @@ def extra(city):
 
 if __name__ == '__main__':
     todo = extra if 'extra' in sys.argv else join if 'join' in sys.argv else build
-    for c in [a for a in sys.argv[1:] if a not in ('join', 'extra')] or ['rome', 'paris', 'cairo', 'kyoto', 'gastein', 'berlin', 'hongkong']: todo(c)
+    for c in [a for a in sys.argv[1:] if a not in ('join', 'extra')] or ['rome', 'paris', 'cairo', 'kyoto', 'gastein', 'berlin', 'shanghai']: todo(c)

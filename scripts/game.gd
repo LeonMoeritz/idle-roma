@@ -123,7 +123,9 @@ func _load() -> void:
 	var d = SaveFile.read()
 	if d is Dictionary and d.get("v") == 1:   # the first Godot version held Rome only
 		d = {"v": 2, "city": "rome", "gems": d.get("gems", 15), "day": d.get("day", w.day), "seen": true, "cities": {"rome": {"coins": d.get("coins", 20.0), "levels": d.get("levels", {}), "guides": d.get("guides", {}), "last": d.get("last", now())}}}
-	if d is Dictionary and d.get("v") == 2: w.merge(d, true)
+	if d is Dictionary and d.get("v") == 2:
+		_to_shanghai(d)
+		w.merge(d, true)
 	if d is Dictionary and not d.has("tutorial") and w.seen: w.tutorial = -1   # who has played before knows the basics
 	w.tutorial = int(w.tutorial)
 	if w.get("lang", "en") not in ["en", "de"]: w.lang = "en"
@@ -135,6 +137,23 @@ func save() -> void:
 	if not saving: return
 	s.last = now()
 	SaveFile.write(JSON.stringify(w))
+
+## Shanghai was Hong Kong until December 2026: what was reached there counts here, sight for sight in the order in which they open.
+const WERE := {"wheel": "pearl", "temple": "garden", "monster": "bund", "buddha": "jingan", "peak": "trees"}
+func _to_shanghai(d: Dictionary) -> void:
+	if d.get("city") == "hongkong": d.city = "shanghai"
+	var all: Dictionary = d.get("cities", {})
+	if not all.has("hongkong"): return
+	var old: Dictionary = all.hongkong
+	all.erase("hongkong")
+	if all.has("shanghai"): return
+	for k in ["levels", "guides", "lines", "desks", "fast", "pots"]:
+		if not old.get(k) is Dictionary: continue
+		for id: String in WERE:
+			if not old[k].has(id): continue
+			old[k][WERE[id]] = old[k][id]
+			old[k].erase(id)
+	all.shanghai = old
 
 ## The waterfall is open from the start, without a star. It used to be a sight with tickets: its levels go to the
 ## first sight now, its stars stay.
@@ -264,7 +283,7 @@ func saved(c: String) -> Dictionary: return s if c == city else w.cities.get(c, 
 
 # ---- time of day ----
 ## One clock for the whole world, in the time of Rome (w.day). Every city shows its own local time.
-const ZONES := {"kyoto": 8, "cairo": 1, "hongkong": 7}   # hours ahead of Rome in winter; the other cities have the time of Rome
+const ZONES := {"kyoto": 8, "cairo": 1, "shanghai": 7}   # hours ahead of Rome in winter; the other cities have the time of Rome
 var summer_time := is_summer_time(Time.get_datetime_dict_from_system(true))
 ## Is it summer time in Europe? From the last Sunday in March to the last one in October, 1:00 UTC.
 static func is_summer_time(d: Dictionary) -> bool:
@@ -272,10 +291,10 @@ static func is_summer_time(d: Dictionary) -> bool:
 	var sunday: int = d.day - d.weekday   # the latest one, today included
 	var over: bool = sunday + 7 > 31 and (d.weekday > 0 or d.hour >= 1)
 	return over == (d.month == 3)
-## Hours ahead of Rome. Japan and Hong Kong have no summer time; Egypt has one much like Europe's.
+## Hours ahead of Rome. Japan and Shanghai have no summer time; Egypt has one much like Europe's.
 func zone(c := city) -> int:
 	var z := int(ZONES.get(c, 0))
-	return z - 1 if summer_time and c in ["kyoto", "hongkong"] else z
+	return z - 1 if summer_time and c in ["kyoto", "shanghai"] else z
 func hour() -> float: return fposmod(w.day / data.day.hour + zone(), 24.0)
 ## The season is the same in every city and always in the header, but so far only Bad Gastein changes with it (has_seasons).
 ## Each lasts one day of the game (12 minutes). year = 0 to 4: spring, summer, autumn, winter.
