@@ -213,7 +213,7 @@ func _ready() -> void:
 	Game.wish_granted.connect(_on_wish)
 	Game.found.connect(func(_c, _q): ui.sound("stage"))
 	Game.tossed.connect(_on_tossed)
-	Game.splurged.connect(func(t, c): if t.body and not globe.on and not ui.title: ui.float_text(t.body.pos + Vector3(0, 2, 0), "+" + Texts.fmt(c)))
+	Game.splurged.connect(func(t, c): if t.body and not globe.on and not ui.title: ui.float_text(t.body.pos + Vector3(0, 2, 0), "+" + Texts.money(c)))
 	Game.collected.connect(_on_collected)
 	_open()
 
@@ -573,7 +573,7 @@ func greet_vip() -> void:
 	var p := people.vip
 	if not p or p.state == "gone": return
 	var c := Economy.vip_reward()
-	ui.float_text(p.pos + Vector3(0, 2, 0), "+" + Texts.fmt(c))
+	ui.float_text(p.pos + Vector3(0, 2, 0), "+" + Texts.money(c))
 	fx.burst(p.pos + Vector3(0, 1.2, 0), 40, ["#ffc629", "#fff3bd", "#7d2f86"], {"speed": 5.0})
 	ui.sound("vip")
 	p.state = "gone"
@@ -605,7 +605,7 @@ func _on_rose(seller: People.Person, buyer: People.Person) -> void:
 ## The coins are scooped out of the water.
 func _on_collected(id: String, c: float) -> void:
 	var s: Dictionary = Game.site(id)
-	ui.float_text(Vector3(s.x, height(id) * 0.75, s.z), "+" + Texts.fmt(c))
+	ui.float_text(Vector3(s.x, height(id) * 0.75, s.z), "+" + Texts.money(c))
 	ui.sound("coin")
 	fx.burst(Vector3(s.lookAt[0], 0.6, s.lookAt[1]), 30, ["#ffc629", "#ffe27a", "#e2950f", "#ffffff"], {"w": 2.0, "speed": 6.0, "up": 1.3, "spread": 0.35, "life": 1.1, "size": 0.2})
 
@@ -710,7 +710,7 @@ func _on_paid(id: String, c: float) -> void:
 	v.owed += c
 	if clock - v.paid_at < 0.9: return
 	v.paid_at = clock
-	ui.float_text(Vector3(v.s.x, height(id) * 0.75, v.s.z), "+" + Texts.fmt(v.owed))
+	ui.float_text(Vector3(v.s.x, height(id) * 0.75, v.s.z), "+" + Texts.money(v.owed))
 	v.owed = 0
 	if selected == id: ui.sound("coin")
 
@@ -720,7 +720,7 @@ func _on_slept(c: float) -> void:
 	v.owed += c
 	if clock - v.paid_at < 0.9: return
 	v.paid_at = clock
-	ui.float_text(Vector3(v.s.x, height(v.id) * 0.75, v.s.z), "+" + Texts.fmt(v.owed))
+	ui.float_text(Vector3(v.s.x, height(v.id) * 0.75, v.s.z), "+" + Texts.money(v.owed))
 	v.owed = 0
 
 func height(id: String) -> float: return Game.site(id).stages[maxi(0, sites[id].look)].h
