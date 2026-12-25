@@ -69,6 +69,13 @@ keep += [d[:2] for d in D['doors']]
 for q in (T.get('bus') or D['bus'])['stops']: keep += [q['stand'], q['door']]
 keep += [[c['x'], c['z']] for c in T['crossings']]
 keep = cKDTree(np.array(keep, float))
+# where cars cross the pavement, at the car park and at the city service: [plot, middle, half the width, front], in the frame of the plot (_on_drive() in scripts/parking.gd and scripts/services.gd)
+drives = [(q, q['ramp']['ramp'], q['ramp']['half'] + 1.2, q['ramp']['d'] / 2) for q in D['transit'] if q['kind'] == 'parking'] + ([(D['service'], -2.2, 1.15, 3.0)] if D.get('service') else [])
+def driven(x, z, more):          # nobody stands still there: the cars could not get out
+    for q, mid, half, front in drives:
+        a, b, c, s = x - q['x'], z - q['z'], math.cos(q['ry']), math.sin(q['ry']); u, v = a * c - b * s, a * s + b * c
+        if abs(u - mid) < half + more and front - .4 - more < v < front + 3.5: return True
+    return False
 seats = []
 
 # ---- chairs: three at each table, as tools/web/js/world.js puts them ----
@@ -151,7 +158,7 @@ for j in range(4, H - 4):
         if roads.query((x, z))[0] < 3.6 or keep.query((x, z))[0] < 2.6: continue
         if any(roads.query((x - gx * t, z - gz * t))[0] < 3.6 for t in (1, 2, 3)): continue      # no road behind it
         r = ways.query((x, z))[0]
-        if r < BENCH_FROM_WAY: continue
+        if r < BENCH_FROM_WAY or driven(x, z, .8): continue
         cand.append((x, z, math.atan2(gx, gz)))
 rng = np.random.default_rng(3); rng.shuffle(cand)
 benches = []
@@ -176,7 +183,7 @@ for n, s in enumerate(D['sites'].values()):
             v = np.array([x - s['x'], z - s['z']]) / far
             if v @ np.array(s['dir']) < .25: continue            # from the front
             if ways.query((x, z))[0] < .85 or ways.query((x, z))[0] > 3 or keep.query((x, z))[0] < 1.6: continue
-            if flat[j, i] < .4: continue
+            if flat[j, i] < .4 or driven(x, z, .5): continue
             if any(math.hypot(x - c_['x'], z - c_['z']) < c_['half'] + 2 for c_ in T['crossings']): continue       # nobody stands in front of a crossing
             found.append((x, z))
     rng.shuffle(found); mine = []
@@ -213,7 +220,7 @@ for id, s in D['sites'].items():
             if abs(z - e[1]) > far: continue
             for i in range(W):
                 x = X0 + (i + .5) * S; d = math.hypot(x - e[0], z - e[1])
-                if ok[j, i] != 2 or d > far or ways.query((x, z))[0] < off_way or keep.query((x, z))[0] < 1.0 or flat[j, i] < .3 or not clear(e, (x, z)): continue
+                if ok[j, i] != 2 or d > far or ways.query((x, z))[0] < off_way or keep.query((x, z))[0] < 1.0 or flat[j, i] < .3 or driven(x, z, .5) or not clear(e, (x, z)): continue
                 if any(math.hypot(x - c[2], z - c[4]) < .8 for c in seats) or any(math.hypot(x - a, z - b) < .7 for a, b in lines_): continue
                 if any(math.hypot(x - c_['x'], z - c_['z']) < c_['half'] + 1.5 for c_ in T['crossings']): continue
                 found.append((d, x, z))
@@ -223,7 +230,7 @@ for id, s in D['sites'].items():
     meet[id] = [v for q in mine for v in q]
     print(id, 'places to meet', len(mine))
 # ---- small scenes ----
-crossed = lambda x, z, more: any(math.hypot(x - q['x'], z - q['z']) < q['half'] + more for q in T['crossings'])
+crossed = lambda x, z, more: any(math.hypot(x - q['x'], z - q['z']) < q['half'] + more for q in T['crossings']) or driven(x, z, more)
 meets = [(m[k], m[k + 1]) for m in meet.values() for k in range(0, len(m), 2)]
 def taken(x, z, r): return any(math.hypot(x - c[2], z - c[4]) < r for c in seats) or any(math.hypot(x - a, z - b) < r for a, b in lines_) or any(math.hypot(x - a, z - b) < r * .8 for a, b in meets)
 def free_line(a, b, r=.2):       # nothing stands between the two
