@@ -520,7 +520,8 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
     lairs = []
     for cz, k in CAVES: cx, a, b = (float(np.interp(w, bed[:, 1], bed[:, 0])) for w in (cz, cz - 2, cz + 2)); l = math.hypot(b - a, 4); lairs.append((cx, cz, k * (b - a) / l, k * 4 / l))
     a, b = (brook.x[-6], brook.z[-6]), (brook.x[-1], brook.z[-1]); l = math.dist(a, b); spring = (float(b[0]), float(b[1]), float(b[0] - a[0]) / l, float(b[1] - a[1]) / l); water_ = float(brook.y[-1])
-    KNOLL = (25.0, -64.0, 21.0, 34.0); RUN = 7.0      # the mountain that carries the falls: its middle, how high, how far it reaches; so far behind the lip the stream springs
+    KNOLL = (23.0, -47.5, 17.0); RUN = 7.0      # where the stream springs above the falls: middle and reach; so far behind the lip
+    CREST = np.array([(23.5, -45, 12.5), (30, -55, 17), (42, -66, 21.5), (51, -79, 25), (54, -93, 31), (52, -108, 40)])      # the ridge that carries the falls, up to the mountain with the road tunnel in it: x, z, height
     LOW, SEA = 2.5, -2.7                        # the caves of the river: how high they are over its water, and where that lies before tools/relief.py lifts the rock around it
     def into(c, x, z): a, b = x - c[0], z - c[1]; return a * c[2] + b * c[3], a * c[3] - b * c[2]      # metres into the mountain, metres beside the water
     def buried_(x, z): return any(into(c, x, z)[0] > 0.8 for c in lairs)
@@ -554,7 +555,8 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         y = plain(x, z); a, t = steg(x, z)
         if abs(a) < 50 and t > 0.2: w = (1 - step(30, 50, abs(a))) * (1 - step(42, 66, t)) * step(0.2, 3, t) * step(0, 7, -30.5 - ski(x, z)[0]) * max(step(7.5, 16, abs(x - X)), step(south + 1, south + 9, z)); y += (gorge(a, t) - y) * w
         a, t = bore(x, z)
-        if abs(a) < 18 and -4 < t < 40: y = max(y, (8.1 + 0.36 * max(0, t - 5) + 2 * (noise(x / 7, z / 7) - 0.5)) * (1 - step(5.5, 17, abs(a))) * step(1.6, 5.2, t) * (1 - step(16, 40, t)) - 0.45)
+        a += 7 * (noise(x / 9 + 71, z / 9 + 3) - 0.5) * step(9, 16, t)      # no block with straight sides
+        if abs(a) < 26 and -4 < t < 40: y = max(y, (8.1 + 0.36 * max(0, t - 5) + 2 * (noise(x / 7, z / 7) - 0.5)) * (1 - step(5.5, 17 + 8 * step(9, 20, t), abs(a))) * step(1.6, 5.2, t) * (1 - step(16, 40, t)) - 0.45)
         a, t = spa(x, z)                        # the foot of the mountain comes down to the back wall of the rock spa, whatever stands there
         if -24.5 < a < 12 and -1 < t < 48: y = max(y, (6.6 + 0.36 * max(0, t - 2) + 3 * (noise(x / 8 + 4, z / 8) - 0.5) * step(1, 7, t)) * (1 - step(4, 9, a + 1.6 * (noise(x / 5, z / 5) - 0.5))) * (1 - step(8.5, 24, -a)) * step(-0.8 + 0.3 * max(0, -a - 9), 1.2 + 1.1 * max(0, -a - 9) + 4 * noise(x / 4 + 7, z / 4) * step(9, 13, -a), t) * (1 - step(20, 46, t)) - 0.45)
         for c in lairs:                         # the mountain that closes the valley over the river: a face of rock with the cave in it, and shoulders to both sides
@@ -581,13 +583,20 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
     def hillock(x, z):
         """The mountain that carries the falls: it rises beside them, stays higher than the water everywhere and goes on behind the spring. -9 = not here.
         What was wrong before: with houses close by on both sides there was room for a wall only, and the water lay on top of it"""
-        lx, lz = brook.frame(x, z); p = -lz; far = math.hypot(x - KNOLL[0], z - KNOLL[1])
-        if p < -0.5 or far > KNOLL[3] or p < 7.4 and abs(lx) < 3.4 + 1.0 * step(6, 3.5, p): return -9.0
-        room = (np.hypot(solid[:, 0] - x, solid[:, 1] - z) - solid[:, 2]).min(); road = np.hypot(WAY[:, 0] - x, WAY[:, 1] - z).min(); cliff = step(3.5, 6, p) * (1 - step(8, 12, p))
-        up_from = lambda d: min(0.75 * d + max(0, d - 2.2) * 2.1 * cliff, 1.18 * d + 60 * cliff) - 0.45      # beside the falls a grassy foot, a band of rock and a grassy top, further back all of it a meadow
-        y = min(10.6 * step(-0.5, 6.7, p) + 0.72 * max(0, p - 7), KNOLL[2] * (1 - (far / KNOLL[3]) ** 2.4), 0.98 * (KNOLL[3] - far)) + 2.2 * (noise(x / 9 + 11, z / 9 + 35) - 0.5) * step(4, 10, p); w_, o_ = tunnel.of(x, z)
+        lx, lz = brook.frame(x, z); p = -lz
+        if not ridged(x, z) or p < -0.5 or p < 7.4 and abs(lx) < 3.4 + 1.0 * step(6, 3.5, p): return -9.0
+        room = (np.hypot(OPEN[:, 0] - x, OPEN[:, 1] - z) - OPEN[:, 2]).min(); road = np.hypot(WAY[:, 0] - x, WAY[:, 1] - z).min(); cliff = step(3.5, 6, p) * (1 - step(8, 12, p)); bold = 1.12 + 0.6 * step(0.4, 0.62, noise(x / 13 + 44, z / 13 + 9))
+        def up_from(d): a = min(0.75 * d + max(0, d - 2.2) * 2.1 * cliff, 1.18 * d + 60 * cliff); return a + (bold * d - a) * step(12, 20, p) - 0.45      # beside the falls a grassy foot, a band of rock and a grassy top; further back slopes and faces of rock take turns
+        # a ridge like the others: ribs and gullies run down from its crest, steeper towards the road
+        A, B = CREST[:-1], CREST[1:]; v = B - A; k = np.clip(((x - A[:, 0]) * v[:, 0] + (z - A[:, 1]) * v[:, 1]) / (v[:, 0] ** 2 + v[:, 1] ** 2), 0, 1); d_ = np.hypot(A[:, 0] + k * v[:, 0] - x, A[:, 1] + k * v[:, 1] - z); m = int(d_.argmin()); d = float(d_[m]); east = (x - A[m, 0]) * -v[m, 1] + (z - A[m, 1]) * v[m, 0] > 0
+        along = m * 18 + float(k[m]) * 18; rib = abs(2 * noise(along / 8 + (3 if east else 23), d / 26 + 14) - 1); back = step(9, 18, p)
+        crest = float(A[m, 2] + k[m] * v[m, 2]) - (0.62 if east else 0.8) * (math.hypot(d, 5) - 5) + back * (4.5 * (noise(x / 15 + 61, z / 15 + 40) - 0.5) + 2.6 * (noise(x / 6 + 11, z / 6 + 35) - 0.5) - 6.5 * (0.45 - rib) * step(3, 14, d) * step(18, 34, p))
+        y = min(10.6 * step(-0.5, 6.7, p) + 0.72 * max(0, p - 7), crest) + 2.2 * (noise(x / 9 + 11, z / 9 + 35) - 0.5) * step(4, 10, p) * (1 - back); w_, o_ = tunnel.of(x, z)
         if w_ < 14 and abs(o_) < 17: y = min(y, 7.4 + 1.7 * max(0, w_ - 1) + 1.8 * max(0, abs(o_) - 6) if w_ > 0 else 99)
-        wob = 2.4 * (noise(x / 5 + 5, z / 5 + 21) - 0.5); return min(y, up_from(room - 0.3 + wob), up_from(road - 6.6 + wob))
+        wob = 2.4 * (noise(x / 5 + 5, z / 5 + 21) - 0.5); bank = np.abs(bed[:, 0] - x)[np.abs(bed[:, 1] - z).argmin()] - shore(x, z) - 1.2      # beside the river the ground drops: a slope that reached it ended in splinters
+        return min(y, *(up_from(q + wob * step(0.5, 4, q)) for q in (room - 0.3, road - 6.6, bank)))
+    OPEN = solid[tunnel.of(solid[:, 0], solid[:, 1])[0] < 0.6]      # the road inside the mountain keeps nothing free
+    ridged = lambda x, z: 0 < x < 84 and -116 < z < -36
     def plain(x, z):
         e = dist(x, z)
         if np.abs(bed[:, 0] - x)[np.abs(bed[:, 1] - z).argmin()] < shore(x, z) and not buried_(x, z): return -1.9      # under the river
@@ -620,7 +629,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         if z > 50 and (q := np.hypot(bed[:, 0] - x, bed[:, 1] - z).min()) < 40: y = min(y, -0.45 + 0.16 * max(0, q - 13) + 0.012 * max(0, q - 13) ** 2 + 60 * step(76, 100, z))      # down the valley the meadow beside the river rises softly, no step in it
         if z < -40 and (q := float(np.interp(z, bed[:, 1], bed[:, 0])) - x) > 0 and q < 44: y = min(y, -0.45 + 0.4 * max(0, q - 12) + 0.03 * max(0, q - 12) ** 2 + 60 * step(-8, -2, max(into(c, x, z)[0] for c in lairs)))      # and up the valley on the side without a road
         if tunnel.of(x, z)[0] < 1 and (q := np.hypot(WAY[:, 0] - x, WAY[:, 1] - z).min()) < 26 and dist(x, z) > 1: y = min(y, -0.35 + 0.55 * max(0, q - 10.5) + 0.04 * max(0, q - 10.5) ** 2)      # the last pieces of the slope end beside the road
-        if (top := hillock(x, z)) > 0: y = smax(y, top, 1.5)
+        if (top := hillock(x, z)) > 0: y = smax(y, top, 1.5 + 4.5 * step(-58, -72, z))      # it flows into the slopes around it
         q, off = rav(x, z)
         if -0.9 < q < RUN + 2.6 and abs(off) < 4.4: y = min(y, run_y(min(q, RUN)) - 2.4)      # under the finer net
         for r, p in sorted(((r, p) for p in pads if (r := math.hypot(p[0] - x, p[1] - z)) < 12.5), reverse=True): k = 1 - step(6.0 if z < 50 else 4.6, 12.5, r); y = (y if z < 50 else max(y, -0.45)) * (1 - k) + p[2] * k
@@ -645,7 +654,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         bare = 1 - step(0.56, 0.70, lean + 0.13 * (noise(x / 8 + 12, z / 8) - 0.5)); bare = max(bare, step(line - 5, line, y) * 0.8) * step(0.3, 1.8, y)
         for q, off, wide in ((*tunnel.of(x, z), 13), (*portal(x, z), 12), *((*into(c, x, z), 20) for c in lairs)):      # bare rock over and beside every mouth
             if -4 < q < 14 and abs(off) < wide + 4: bare = max(bare, (1 - step(2.5, 8, q + 7 * (noise(x / 5 + 9, z / 5) - 0.5))) * (1 - step(wide - 5, wide + 2, abs(off))) * step(0.6, 2, y))
-        on_knoll = math.hypot(x - KNOLL[0], z - KNOLL[1]) < KNOLL[3] - 1
+        on_knoll = math.hypot(x - KNOLL[0], z - KNOLL[1]) < KNOLL[2] - 1
         if on_knoll: bare = float(min(lean + 0.10 * (noise(x / 5 + 12, z / 5) - 0.5), up) < 0.60)      # one or the other, faces of both colours were olive. Steeper than that no grass is drawn
         if bare > 0.8: return wall
         tone = noise(x / 13 + 60, z / 13 + 5) * 0.8 + R.random() * 0.2; pick = lambda q: q[min(len(q) - 1, int(tone * len(q)))]
@@ -656,7 +665,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
     # small pieces near the town, where the huts stand, and along the stream; far away big ones
     FINE = 3; fine = {}; tiny = {}; shake = noise
     def small(i, j):
-        if (i, j) not in fine: x, z = -387 + (i + 0.5) * grid, -387 + (j + 0.5) * grid; q, off = portal(x, z); fine[(i, j)] = -4 < dist(x, z) < 56 or any(-20 < q[0] < 40 and abs(q[1]) < 40 for q in (into(c, x, z) for c in lairs)) or lift(x, z) > 0 or (lambda q: -21 < q[0] < 14 and -4 < q[1] < 48)(spa(x, z)) or (lambda q: abs(q[0]) < 46 and -6 < q[1] < 62)(steg(x, z)) or brook.near(x, z)[0] < 26 or math.hypot(x - KNOLL[0], z - KNOLL[1]) < 34 or -18 < q < 44 and off < 32 or (lambda q: -14 < q[0] < 44 and abs(q[1]) < 28)(tunnel.of(x, z))
+        if (i, j) not in fine: x, z = -387 + (i + 0.5) * grid, -387 + (j + 0.5) * grid; q, off = portal(x, z); fine[(i, j)] = -4 < dist(x, z) < 56 or any(-20 < q[0] < 40 and abs(q[1]) < 40 for q in (into(c, x, z) for c in lairs)) or lift(x, z) > 0 or (lambda q: -21 < q[0] < 14 and -4 < q[1] < 48)(spa(x, z)) or (lambda q: abs(q[0]) < 46 and -6 < q[1] < 62)(steg(x, z)) or brook.near(x, z)[0] < 26 or ridged(x, z) or -18 < q < 44 and off < 32 or (lambda q: -14 < q[0] < 44 and abs(q[1]) < 28)(tunnel.of(x, z))
         return fine[(i, j)]
     def dot(i, j, a, b):                        # corner a, b of the 3 x 3 pieces of a cell
         key = (i * FINE + a, j * FINE + b)
@@ -695,7 +704,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         a, b = dist(x + 2, z) - dist(x - 2, z), dist(x, z + 2) - dist(x, z - 2); ry = math.atan2(-a, -b) + R.uniform(-.3, .3)
         co, si = math.cos(ry), math.sin(ry); h = [natural(x + p * 3.7 * co + q * 3.4 * si, z - p * 3.7 * si + q * 3.4 * co) for p in (-1, 0, 1) for q in (-1, 0, 1)]
         if x < -78 and z < -30: continue         # behind the ski slope: no path gets there
-        if z < -78 and -30 < x < 32 or (lambda q: -46 < q[0] < 74 and q[1] > -3)(steg(x, z)) or h[4] > SNOW(x, z) - 11 or max(h) - min(h) > 4.4 or brook.near(x, z)[0] < 15 or any(q[0] < 24 and abs(q[1]) < 16 and q[0] > -8 for q in (portal(x, z),)): continue
+        if z < -78 and -30 < x < 32 or z < -42 and 0 < x < 74 or (lambda q: -46 < q[0] < 74 and q[1] > -3)(steg(x, z)) or h[4] > SNOW(x, z) - 11 or max(h) - min(h) > 4.4 or brook.near(x, z)[0] < 15 or any(q[0] < 24 and abs(q[1]) < 16 and q[0] > -8 for q in (portal(x, z),)): continue
         y = max(0.0, sum(h) / 9 - 0.15); pads.append((x, z, y)); homes.append((x, z)); doors.append((x + 4.3 * si, z + 4.3 * co, x, z, 3.7))
         near(x, y - 0.12, z, ry); count['huts'] += 1
         if count['huts'] >= 46: break
@@ -753,7 +762,7 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
     first_ground = len(g.v); faces = []
     # where something goes into the mountain the ground is open: metres into it and beside the middle, half the width, the height (straight for what is built, round for a cave), the foot, how far down, from where to where
     holes = [(portal, 4.2, 6.3, 0.3, True, -0.3, -2.5, 6), (tunnel.of, 4.8, 6.4, 0.3, True, -0.3, -2.5, 6), *((lambda x, z, c=c: into(c, x, z), 4.6, LOW + 0.5, SEA, False, -9, -7, 9) for c in lairs)]
-    brook.holes = holes[2:]; brook.wet = lambda x, z: (lambda q: -3 < q[0] < RUN + 3.5 and abs(q[1]) < 5.6)(rav(x, z)); brook.knoll = [*KNOLL[:2], KNOLL[3]]
+    brook.holes = holes[2:]; brook.wet = lambda x, z: (lambda q: -3 < q[0] < RUN + 3.5 and abs(q[1]) < 5.6)(rav(x, z)); brook.knoll = KNOLL
     for i in range(n):
         for j in range(n):
             for t in pieces(i, j):
@@ -831,8 +840,8 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         put = []
         for _ in range(4000):
             if len(put) > 34: break
-            a_ = bq.uniform(0, 6.28); d_ = KNOLL[3] * bq.uniform(0.2, 0.95); x, z = KNOLL[0] + d_ * math.cos(a_), KNOLL[1] + d_ * math.sin(a_); y = ground(x, z)
-            if y < 1.5 or abs(rav(x, z)[1]) < 6 and -2 < rav(x, z)[0] < RUN + 4 or any(math.dist((x, z), p) < 2.3 for p in put) or np.hypot(H_[:, 0] - x, H_[:, 1] - z).min() < 7: continue
+            x, z = bq.uniform(6, 52), bq.uniform(-84, -40); y = ground(x, z)
+            if y < 3.5 or abs(rav(x, z)[1]) < 6 and -2 < rav(x, z)[0] < RUN + 4 or any(math.dist((x, z), p) < 2.3 for p in put) or np.hypot(H_[:, 0] - x, H_[:, 1] - z).min() < 7: continue
             gx, gz = (ground(x + 1, z) - ground(x - 1, z)) / 2, (ground(x, z + 1) - ground(x, z - 1)) / 2
             if math.hypot(gx, gz) < 1.25: continue
             put.append((x, z)); k = bq.uniform(0.9, 1.9); cliffs.lump(g, (x, y - 0.15 * k, z), (k * 1.25, k * 0.8, k), bq, 0.8)
@@ -1018,11 +1027,11 @@ def alps(city, D, S, R, g, dist, river, roads, busy, homes, near, rim, brook, so
         if not -28 < e < 150 or R.random() < max(0, e - 55) / 90 or e < 9 and busy(x, z) and not (brook.near(x, z)[0] < 30 and ground(x, z) > 1.2) and lift(x, z) < 1 and not on_spa(*spa(x, z)): continue
         wood = noise(x / 26 + 3, z / 26 + 50)
         if on_spa(*spa(x, z)): wood += 0.4
-        if brook.near(x, z)[0] < 11 or math.hypot(x - KNOLL[0], z - KNOLL[1]) < 24: wood += 0.4          # firs line the stream, and stand on the hill behind it
+        if brook.near(x, z)[0] < 11 or ridged(x, z) and x < 66: wood += 0.4          # firs line the stream, and stand on the hill behind it
         if tunnel.of(x, z)[0] > 5 and tunnel.over(x, z) < 26: wood += 0.4      # and stand on the mountain over the road
         if wood < 0.2 + max(0, 16 - e) * 0.011 * (brook.near(x, z)[0] > 30) or not free(x, z, 1.5) or np.hypot(trod[:, 0] - x, trod[:, 1] - z).min() < 2.3 or np.hypot(H[:, 0] - x, H[:, 1] - z).min() < 6.2: continue
         around = [ground(x + p, z + q) for p, q in ((0, 0), (.7, 0), (-.7, 0), (0, .7), (0, -.7))]; y = min(around)
-        if max(around) - y > (1.5 if math.hypot(x - KNOLL[0], z - KNOLL[1]) < KNOLL[3] else 2.4): continue             # not on a bare wall of rock
+        if max(around) - y > (1.5 if ridged(x, z) else 2.4): continue             # not on a bare wall of rock
         if y > SNOW(x, z) + 1 or y > SNOW(x, z) - 6 and R.random() < 0.55: continue
         k = 0.62 + 0.85 * R.random() ** 0.8 * (1 - 0.4 * float(step(SNOW(x, z) - 14, SNOW(x, z), y))); a = R.random() * 6.28; co, si = math.cos(a) * k, math.sin(a) * k
         (white if y > SNOW(x, z) - 1.5 * R.random() else green).extend(round(v, 3) for v in (co, 0, -si, 0, 0, k, 0, 0, si, 0, co, 0, x, max(-0.1, y - 0.5), z, 1))
@@ -1716,6 +1725,7 @@ def build(city):
         kinds = [h for h in plots.houses(city, D) if h[1] <= 7.4 and h[2] <= 7 and 0.7 < h[1] / h[2] < 1.6 and h[3] < 6.1]; edge = []
         def chalet(x, y, z, ry): t = plots.place(R.choice(kinds)[0], {'x': x, 'z': z, 'ry': ry}, 0, 0); t[:, :, 1] += y; edge.append(t)
     def home(x, z, ry, w, h, depth):
+        if wild and 0 < x < 74 and z < -44: return                   # the mountain with the falls, hillock(): no huts on it
         if wild and -20 < x < -4 and z > 52: return                 # cut off between the railway and the river: no path gets there
         if wild:                                                    # looking into the valley
             rim.append((x - 3.9 * math.sin(ry), z - 3.9 * math.cos(ry), x, z, 4)); return stand.append((x, z, ry + math.pi))
@@ -1863,7 +1873,7 @@ def build(city):
             if id in ('stollen', 'steg') or q.get('mount'): continue
             c_, s_ = math.cos(q['ry']), math.sin(q['ry']); solid.update({(id, i, j): (q['x'] + i * c_ + j * s_, q['z'] - i * s_ + j * c_, 3.6) for i in np.arange(-q['w'] / 2, q['w'] / 2 + 0.1, 2) for j in np.arange(-q['d'] / 2, q['d'] / 2 + 0.1, 2)})
         solid.update({(i, -j): (*(brook.f['x'] + i * brook.c + j * brook.s, brook.f['z'] - i * brook.s + j * brook.c), 0.4) for i in range(-7, 8) for j in range(1, 9)})
-        firs, buried = alps(city, D, S, R, g, dist, river, roads, lambda x, z: taken(x, z, busy), built, chalet, rim, brook, list(solid.values()), calm, stand, tunnel)
+        firs, buried = alps(city, D, S, R, g, dist, river, roads, lambda x, z: taken(x, z, busy), [q for q in built if not (0 < q[0] < 74 and q[1] < -44)], chalet, rim, brook, list(solid.values()), calm, stand, tunnel)
         for k, look in enumerate(brook.f['flow']):           # the stream had small falls of its own once
             look['move'] = [q for q in look['move'] if not q.get('brook')]
         for name in glob.glob(raw + 'around_tree_*') + glob.glob(raw + 'around_fir*'): os.remove(name)
