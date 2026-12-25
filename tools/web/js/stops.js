@@ -12,11 +12,11 @@ function placeStops(free, markBox, atDoor, zebras) {
   const exits = LANDMARKS.flatMap((l) => { const { x, z, nx, nz } = fenceOf(l).exit; return [1, 2.5, 4, 5.5].map((d) => toWorld(l, x + nx * d, z + nz * d)); });
   for (const g of goals) {
     let best = null, most = 38;
-    for (const e of Streets.edges) { if (e.stub) continue;
+    for (const e of Streets.edges) { if (e.stub || e.alley || e.main) continue;
       if (e.outer || e.ring || e.bridge || (e.a + e.b).includes('gate')) continue; const n = e.pts.length - 1;
       for (let i = 1; i < n; i++) for (const s of [1, -1]) {
         const p = e.pts[i], d = e.len * i / n; if (d < streetEnd(e, 0) + 2.7 || d > e.len - streetEnd(e, 1) - 2.7) continue;
-        const x = p[0] + p[2] * 4.4 * s, z = p[1] + p[3] * 4.4 * s, far = Math.hypot(x - g.at[0], z - g.at[1]); if (far >= most) continue; const ry = Math.atan2(-p[2] * s, -p[3] * s);
+        const x = p[0] + p[2] * (4.4 + e.wide) * s, z = p[1] + p[3] * (4.4 + e.wide) * s, far = Math.hypot(x - g.at[0], z - g.at[1]); if (far >= most) continue; const ry = Math.atan2(-p[2] * s, -p[3] * s);
         if (!free(x, z, 3.4, 0.9, ry) || atDoor(x, z) || exits.some((q) => Math.hypot(q[0] - x, q[1] - z) < 3.6) || zebras.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 3.8) || out.some((q) => Math.hypot(q.x - x, q.z - z) < 7)) continue;
         most = far; best = { id: g.id, node: 'bus_' + g.id, hub: g.node || null, x, z, ry, e, s, mid: [p[0] + p[2] * ROAD.off * s, p[1] + p[3] * ROAD.off * s], stand: [p[0] + p[2] * 2.95 * s, p[1] + p[3] * 2.95 * s], door: [p[0] + p[2] * 2.3 * s, p[1] + p[3] * 2.3 * s], along: [p[3] * s, -p[2] * s] };
       }
@@ -35,13 +35,14 @@ function buildStop(k) {   // +z faces the street
 function placeLights() {
   const out = []; let nr = 0;
   for (const n of Object.keys(NODES)) {
-    if (Streets.deg[n] < 3) continue; const arms = Streets.edges.flatMap((e) => [e.a === n ? { e, end: 0, from: e.b } : null, e.b === n ? { e, end: 1, from: e.a } : null]).filter(Boolean); if (arms.some((a) => a.e.ring || a.e.outer)) continue;
+    if (Streets.deg[n] < 3) continue; const arms = Streets.edges.flatMap((e) => [e.a === n ? { e, end: 0, from: e.b } : null, e.b === n ? { e, end: 1, from: e.a } : null]).filter(Boolean); if (arms.some((a) => a.e.ring || a.e.outer)) continue; if (arms.filter((a) => !a.e.alley || a.end).length < 3) continue;      // only two streets lead there, the third goes away from it: no lights
+   
     for (const a of arms) { const P = a.e.pts, i = Math.min(3, P.length - 1), q = a.end ? P[P.length - 1 - i] : P[i]; a.dir = Math.atan2(q[1] - NODES[n][1], q[0] - NODES[n][0]); }
     const off = (a, b) => { const d = a.dir - b.dir; return Math.abs(Math.PI - Math.abs(Math.atan2(Math.sin(d), Math.cos(d)))); }, pairs = []; let left = arms.slice(), phases = 0; for (let i = 0; i < arms.length; i++) for (let j = 0; j < i; j++) pairs.push([off(arms[i], arms[j]), arms[i], arms[j]]);
     for (const [d, a, b] of pairs.sort((x, y) => x[0] - y[0])) if (d < 0.9 && left.includes(a) && left.includes(b)) { a.phase = b.phase = phases++; left = left.filter((q) => q !== a && q !== b); } for (const a of left) a.phase = phases++;
     const J = { n, nr: nr++, phases, arms: [] }; out.push(J);
     for (const a of arms) {
-      const cross = a.e.cross[a.end], arm = { from: a.from, phase: a.phase, e: a.e, end: a.end, post: null }; J.arms.push(arm); if (!cross) continue; const at = cross + 1, p = Streets.cut(a.e.pts, a.end ? a.e.len - at : at, 0.01)[0], s = a.end ? 1 : -1, o = a.e.bridge ? 3.2 : 3.3, x = p[0] + p[2] * o * s, z = p[1] + p[3] * o * s;
+      const cross = a.e.alley && !a.end ? 0 : a.e.cross[a.end], arm = { from: a.from, phase: a.phase, e: a.e, end: a.end, post: null }; J.arms.push(arm); if (!cross) continue; const at = cross + 1, p = Streets.cut(a.e.pts, a.end ? a.e.len - at : at, 0.01)[0], s = a.end ? 1 : -1, o = (a.e.bridge ? 3.2 : 3.3) + a.e.wide, x = p[0] + p[2] * o * s, z = p[1] + p[3] * o * s;
       if (Streets.nearest(x, z).d > 2.5) arm.post = { x, z, ry: Math.atan2(-p[3] * s, p[2] * s) };   // facing the cars that come towards the junction
     }
   }

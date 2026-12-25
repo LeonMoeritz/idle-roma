@@ -11,6 +11,7 @@ import bays
 import numpy as np
 import shapely
 from scipy.spatial import Delaunay
+from shapely.ops import substring
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import unary_union
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -283,6 +284,17 @@ def wear(g, tar, paving, foot, lines, decks, busy, C):
                 for j in range(4): a = R.uniform(0, 6.28); u, w = math.cos(a), math.sin(a); r_, h = R.uniform(.05, .13), R.uniform(.09, .16); T_ = [(p.x - w * .035, WALK_Y + .01, p.y + u * .035), (p.x + w * .035, WALK_Y + .01, p.y - u * .035), (p.x + u * r_, WALK_Y + h, p.y + w * r_)]; [g.v.append((*v, *c, 0.0, 0.0, 0.0)) for v in T_]
     print(len(taken), 'patches and cracks in the streets,', len(mine), 'things on the pavement,', tufts, 'tufts of weeds')
 
+def double(l, half, a, b):
+    """Two yellow lines along both kerbs of an alley: nobody may stop there"""
+    if l.length < a + b + 2: return []
+    s = substring(l, a, l.length - b); return [(s.buffer(half - o, cap_style='flat').difference(s.buffer(half - o - 0.07, cap_style='flat')), '#f0c33c') for o in (0.1, 0.24)]
+def arrows(l):
+    """One way: an arrow on the ground now and then"""
+    out = []
+    for d in np.arange(7.5, l.length - 6, 12.5):
+        p, q = l.interpolate(d - 0.7), l.interpolate(d + 0.7); u = np.array([q.x - p.x, q.y - p.y]); u /= np.hypot(*u); n = np.array([-u[1], u[0]]); c = np.array([p.x, p.y])
+        out.append((Polygon([c + u * a + n * b for a, b in ((0, -0.06), (0.85, -0.06), (0.85, -0.24), (1.5, 0), (0.85, 0.24), (0.85, 0.06), (0, 0.06))]), '#fff3d6'))
+    return out
 def main(city):
     raw = f'{ROOT}/tools/raw/{city}/'; T = json.load(open(raw + 'town.json')); S = STYLE[city]; hills = Hills(city) if T.get('hills') else None; hills and hills.save(); g = Ground(hills); even = S.get('cobbled'); C = {k: rgb(v) for k, v in S.items() if isinstance(v, str)}
     m, rv = T['map'], T['river']; channel = rv.get('y', -0.85) < -1; p = m.get('p', 2.8); river_x = lambda z: rv['x'] + rv['amp'] * math.sin(rv['freq'] * (z + rv['phase']))
@@ -296,7 +308,8 @@ def main(city):
     if even: brook = stream(raw, T, land); land = land.difference(brook)
     lines = [(e, LineString([q[:2] for q in e['pts']])) for e in T['edges']]
     # ---- streets ----
-    cap = lambda r: unary_union([l.buffer(r, quad_segs=8, cap_style='flat', join_style='round') for _, l in lines] + [Point(n).buffer(r, quad_segs=8) for k, n in T['nodes'].items() if not k.startswith(('gate', 'far'))])
+    span = lambda k: (sorted((e.get('wide', 0) for e in T['edges'] if k in (e['a'], e['b'])), reverse=True) + [0])[:2]      # a junction is as wide as the second widest street there; `wide`: see KINDS in tools/web/js/streets.js
+    cap = lambda r: unary_union([l.buffer(r + e.get('wide', 0), quad_segs=8, cap_style='flat', join_style='round') for e, l in lines] + [Point(n).buffer(r + min(span(k)), quad_segs=8) for k, n in T['nodes'].items() if not k.startswith(('gate', 'far'))])
     ends = []
     for e, l in lines:
         for k, i in ((e['a'], 0), (e['b'], -1)):
@@ -311,7 +324,8 @@ def main(city):
     if channel and water.fit: tar = opened(tar.difference(water.solid().buffer(0.85)), 0.5).union(first).simplify(0.01)      # the rounding of a corner leaves a way past the last pillar of a parapet
     parks, lines_, stand = (Polygon(), [], Polygon()) if even else bays.plan(raw, T, json.load(open(f'{ROOT}/data/{city}.json')), tar, land, river, triangles)      # the kerb steps back where cars park
     if not parks.is_empty: tar = opened(closed(tar.union(parks), 0.35), 0.3).union(first).union(parks.buffer(-0.12)).simplify(0.01)
-    walk = tar.buffer(WALK - LANE, quad_segs=8); behind = [Point(x - t[0] * 4, z - t[1] * 4).buffer(4, cap_style='square') for x, z, t in ends]
+    green = unary_union([substring(l, a, b).buffer(e['strip'], quad_segs=6) for e, l in lines for a, b in e.get('strips', [])]); tar = tar.difference(green)      # the strip between the two directions of a main street
+    walk = tar.buffer(WALK - LANE, quad_segs=8).union(unary_union([l.buffer(e['front'] - 0.1, cap_style='flat') for e, l in lines if e.get('wide')])).difference(green); behind = [Point(x - t[0] * 4, z - t[1] * 4).buffer(4, cap_style='square') for x, z, t in ends]
     yards = unary_union([box(x - w / 2, z - d / 2, x + w / 2, z + d / 2) for x, z, w, d in T.get('yards') or []]).intersection(land)      # a market place and its lanes: pavement away from the streets
     walk = walk.difference(unary_union([Polygon([(x - t[1] * s - t[0] * d, z + t[0] * s - t[1] * d) for s, d in ((-6, 0), (6, 0), (6, 6), (-6, 6))]) for x, z, t in ends])).intersection(dry)
     lanes = unary_union([LineString([p[:2] for p in q['pts']]).buffer(q['half'] - 0.1, cap_style='flat', join_style='round') for q in T.get('lanes') or []]).intersection(land).difference(tar.buffer(WALK - LANE))      # streets for people: pavement from wall to wall
@@ -351,18 +365,21 @@ def main(city):
     for line, round_ in kerbs:
         strip(line, round_, 0.0, KERB, KERB_Y, C['kerb'], PLAIN, dry)
     # the line in the middle, as long strokes that stop well before a junction
-    deg = {}
+    deg = {}; marks = []
     for e in T['edges']:
         for k in (e['a'], e['b']): deg[k] = deg.get(k, 0) + 1
     for e, l in lines:
-        if e['ring'] or e['bridge']: continue
+        if e.get('alley'): marks += double(l, LANE + e['wide'], *((2.6 if deg[k] < 3 else 4.6) for k in (e['a'], e['b']))) + arrows(l)
+        if e['ring'] or e['bridge'] or e.get('wide'): continue
         a, b = (6.4 if deg[k] > 2 else 0.6 for k in (e['a'], e['b'])); room = l.length - a - b; k = int(room / 2.4)
         for i in range(k):
             s = a + room * (i + 0.5) / k; q = l.interpolate(s); u = l.interpolate(s + 0.55), l.interpolate(s - 0.55); d = (u[0].x - u[1].x, u[0].y - u[1].y); n = math.hypot(*d); d = (d[0] / n, d[1] / n)
             P = [(q.x + d[0] * x - d[1] * w, q.y + d[1] * x + d[0] * w) for x, w in ((-0.6, -0.06), (0.6, -0.06), (0.6, 0.06), (-0.6, 0.06))]; g.fill(Polygon(P), 0.138, rgb('#fff3d6'))      # it bends with the road on a hill, or half of it goes under
     for q in lines_: g.fill(q.intersection(tar), 0.138, rgb('#fff3d6'))
+    for q, c in marks: g.fill(q.intersection(tar), 0.138, rgb(c))
+    if not green.is_empty: g.facets(green.buffer(0.02 - KERB), 0.16, C['lawn'], 1.1, 0.1, (0.05, 0.03, 0))
     # ---- squares round the sights, and the islands of the roundabouts ----
-    free = land.difference(walk); hole = unary_union([Polygon(h).buffer(0) for h in T['hole']]) if T['hole'] else Polygon(); free = free.difference(hole)
+    free = land.difference(walk); hole = unary_union([Polygon(h).buffer(0) for h in T['hole']]) if T['hole'] else Polygon(); hole = hole.union(green); free = free.difference(hole)
     plots = [Polygon(q['out']) for q in T['plots'] if not q['inRing']]; islands = [q for q in areas(free) if any(q.contains(Point(r['x'], r['z'])) for r in [*T['rings'], *([T['piazza']] if T['piazza'] else [])])]
     square = unary_union([q.buffer(2.7, quad_segs=6) for q in plots]).intersection(free).union(unary_union(islands).buffer(-0.45))
     trim = unary_union(islands).difference(square)
@@ -455,7 +472,7 @@ def main(city):
         bank = old[old[:, :, 1].min(1) < -0.05]
         if even: y_ = np.round(bank[:, :, 1], 2); bank = bank[~(np.abs(y_[:, :, None] - np.array([0.0, -0.3, -1.15])) < 0.006).any(2).all(1)]      # tools/relief.py builds its walls anew, of rock (walls())
         g.v += [tuple(q) for q in bank.reshape(-1, 9).tolist()]
-    json.dump({k: shapely.to_wkt(v, rounding_precision=3) for k, v in dict(tar=tar, walk=walk, built=houses, lawn=lawn, river=river, stone=stone, corners=water.pillars().buffer(1.3).intersection(walk).difference(unary_union([stone, tar.buffer(0.05)])) if channel else Polygon(), decks=decks, square=square, town=town, court=court, **({'brook': brook, 'rim': rim, 'way': way, 'trail': trail} if even else {})).items()}, open(raw + 'shapes.json', 'w'))
+    json.dump({k: shapely.to_wkt(v, rounding_precision=3) for k, v in dict(tar=tar, walk=walk, built=houses, lawn=lawn, river=river, stone=stone.union(green), corners=water.pillars().buffer(1.3).intersection(walk).difference(unary_union([stone, tar.buffer(0.05)])) if channel else Polygon(), decks=decks, square=square, town=town, court=court, **({'brook': brook, 'rim': rim, 'way': way, 'trail': trail} if even else {})).items()}, open(raw + 'shapes.json', 'w'))
     g.save(raw + own); print(len(old), 'triangles before,', len(g.v) // 3, 'now; lawns', round(lawn.area), 'square metres, houses', round(built.area))
     return locals()
 

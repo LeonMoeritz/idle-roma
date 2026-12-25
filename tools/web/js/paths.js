@@ -44,16 +44,16 @@ function buildPaths(world) {
 
   /* how far every spot is from the middle of the nearest street, and on which pavement it lies */
   Streets.edges.forEach((e) => {
-    const n = town.indexOf(e), M = 4.2;
+    const n = town.indexOf(e), M = 4.2 + Math.max(0, e.front - 4);
     for (let i = 0; i < e.pts.length - 1; i++) {
       const [ax, az, nx, nz] = e.pts[i], [bx, bz] = e.pts[i + 1], ux = bx - ax, uz = bz - az, l = ux * ux + uz * uz || 1;
       around(Math.min(ax, bx) - M, Math.min(az, bz) - M, Math.max(ax, bx) + M, Math.max(az, bz) + M, (c, x, z) => {
-        const t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / l)), dx = x - ax - ux * t, dz = z - az - uz * t, d = Math.hypot(dx, dz); if (d >= road[c]) return; road[c] = d;
-        lane[c] = n < 0 ? 0 : 1 + n * 2 + (dx * nx + dz * nz > 0 ? 1 : 0); ok[c] = n >= 0 && d >= EDGE && d <= (e.bridge ? 2.95 : e.pave ? 3.8 : ROAD.walk) ? 1 : 0;
+        const t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / l)), dx = x - ax - ux * t, dz = z - az - uz * t, d = Math.hypot(dx, dz) - e.wide; if (d >= road[c]) return; road[c] = d;
+        lane[c] = n < 0 ? 0 : 1 + n * 2 + (dx * nx + dz * nz > 0 ? 1 : 0); ok[c] = n >= 0 && d >= EDGE && d <= (e.bridge ? 2.95 : e.pave ? e.front - 0.2 - e.wide : ROAD.walk) ? 1 : 0;
       });
     }
   });
-  for (const id in NODES) if (Streets.deg[id] > 2) { const [x, z] = NODES[id]; around(x - 4.4, z - 4.4, x + 4.4, z + 4.4, (c, a, b) => { if (Math.hypot(a - x, b - z) < 4.4 && road[c] >= EDGE) ok[c] = 1; }); }
+  for (const id in NODES) if (Streets.deg[id] > 2) { const [x, z] = NODES[id], r = 4.4 + 1.5 * Streets.wider(id); around(x - r, z - r, x + r, z + r, (c, a, b) => { if (Math.hypot(a - x, b - z) < r && road[c] >= EDGE) ok[c] = 1; }); }
   for (const e of Streets.walks) for (const p of e.pts) around(p[0] - e.foot, p[1] - e.foot, p[0] + e.foot, p[1] + e.foot, (c, x, z) => { if (road[c] >= EDGE && !ok[c] && Math.hypot(x - p[0], z - p[1]) < e.foot - 0.15 && onLand(x, z, 0.6)) { ok[c] = 1; if (road[c] > 4) lane[c] = 0; } });
   if (PIAZZA) around(PIAZZA.x - PIAZZA.r, PIAZZA.z - PIAZZA.r, PIAZZA.x + PIAZZA.r, PIAZZA.z + PIAZZA.r, (c, x, z) => { if (Math.hypot(x - PIAZZA.x, z - PIAZZA.z) < PIAZZA.r) ok[c] = 0; });
   /* roads on pillars: nobody walks through a ramp or a pillar, but under the bridge between them */
@@ -66,7 +66,7 @@ function buildPaths(world) {
   for (const l of LANDMARKS) { const R = Math.hypot(l.w, l.d) / 2 + 0.6, c0 = Math.cos(l.ry), s0 = Math.sin(l.ry), P = PLOTS[l.id]; around(l.x - R, l.z - R, l.x + R, l.z + R, (c, x, z) => { const dx = x - l.x, dz = z - l.z; if (inPlot(P, c0 * dx - s0 * dz, s0 * dx + c0 * dz, -0.25)) { ok[c] = 0; yard[c] = 1; } }); }
   for (let c = 0; c < N; c++) if (ok[c] && lane[c] && !town[(lane[c] - 1) >> 1].bridge && Math.abs(cx(c) - riverX(cz(c))) < RIVER_HALF + 0.5) ok[c] = 0;
   if (STREAM) for (let c = 0; c < N; c++) if (ok[c] && road[c] > ROAD.walk && inStream(cx(c), cz(c), 0.35)) ok[c] = 0;
-  world.zebras.forEach((p, i) => around(p[0] - 3, p[1] - 3, p[0] + 3, p[1] + 3, (c, x, z) => { const dx = x - p[0], dz = z - p[1], across = Math.abs(dx * p[2] + dz * p[3]); const off = Math.abs(dx * p[3] - dz * p[2]); if (off < 0.6 && across < EDGE + 0.4) ok[c] = 3; if (off < 1.1 && across < ROAD.kerb && road[c] < EDGE) zeb[c] = i + 1; }));
+  world.zebras.forEach((p, i) => around(p[0] - 4, p[1] - 4, p[0] + 4, p[1] + 4, (c, x, z) => { const dx = x - p[0], dz = z - p[1], across = Math.abs(dx * p[2] + dz * p[3]); const off = Math.abs(dx * p[3] - dz * p[2]); if (off < 0.6 && across < EDGE + 0.4 + (p.wide || 0)) ok[c] = 3; if (off < 1.1 && across < ROAD.kerb + (p.wide || 0) && road[c] < EDGE) zeb[c] = i + 1; }));
   /* take away whatever stands there between knee and head height */
   for (const m of world.solid) eachSlice(m.geometry, 0.34, 1.6, (A, n) => {
     let x0 = A[0], x1 = x0, z0 = A[2], z1 = z0; for (let i = 3; i < n * 3; i += 3) { if (A[i] < x0) x0 = A[i]; else if (A[i] > x1) x1 = A[i]; if (A[i + 2] < z0) z0 = A[i + 2]; else if (A[i + 2] > z1) z1 = A[i + 2]; }

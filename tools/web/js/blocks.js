@@ -20,10 +20,10 @@ function buildBlocks(o) {
 
   /* ---- a few temples and little squares first, each beside a street and well apart ---- */
   const special = [], spots = []; for (const e of town) { if (e.bridge || e.ring) continue; for (let i = 7; i < e.pts.length - 7; i += 2) for (const s of [1, -1]) spots.push([e, i, s, R()]); } spots.sort((a, b) => a[3] - b[3]);
-  const claim = (n, w, d, gap, make, stands, where) => { for (const [e, i, s] of spots) { if (!n) return; FRONT = e.foot || 4; const p = e.pts[i], q = s * (FRONT + d / 2), x = p[0] + p[2] * q, z = p[1] + p[3] * q, ry = Math.atan2(-p[2] * s, -p[3] * s); if (Math.sin(ry) + Math.cos(ry) < -0.2 || where && !where(x, z) || special.some(([a, b]) => Math.hypot(a - x, b - z) < gap) || !free(x, z, w + 0.6, d + 0.4, ry) || veils(x, z, 7)) continue; special.push([x, z]); markBox(x, z, w + 0.5, d + 0.5, ry); kitAt(x, z).at(x, 0, z, ry, (k) => stands ? k.upright(x, z, () => make(k, n)) : make(k, n)); n--; } };
+  const claim = (n, w, d, gap, make, stands, where) => { for (const [e, i, s] of spots) { if (!n) return; FRONT = e.foot || e.front; const p = e.pts[i], q = s * (FRONT + d / 2), x = p[0] + p[2] * q, z = p[1] + p[3] * q, ry = Math.atan2(-p[2] * s, -p[3] * s); if (Math.sin(ry) + Math.cos(ry) < -0.2 || where && !where(x, z) || special.some(([a, b]) => Math.hypot(a - x, b - z) < gap) || !free(x, z, w + 0.6, d + 0.4, ry) || veils(x, z, 7)) continue; special.push([x, z]); markBox(x, z, w + 0.5, d + 0.5, ry); kitAt(x, z).at(x, 0, z, ry, (k) => stands ? k.upright(x, z, () => make(k, n)) : make(k, n)); n--; } };
   /* houses with a place of their own: [width, depth, [x, z] where it should stand, build(k, x, z), fits(x, z) 0..1 = how well, name]; each takes the best plot near there, front to the street */
   window.towers = []; for (const [w, d, at, make, fits, id] of L.towers || []) {
-    let best = null, top = -1e9; for (const [e, i, s] of spots) { FRONT = e.foot || 4; const p = e.pts[i], q = s * (FRONT + d / 2), x = p[0] + p[2] * q, z = p[1] + p[3] * q, far = Math.hypot(x - at[0], z - at[1]); if (far > 50) continue; const ry = Math.atan2(-p[2] * s, -p[3] * s), v = -far * 0.03 + 2.2 * fits(x, z) + (Math.sin(ry) + Math.cos(ry) > -0.2 ? 0.5 : 0); if (v > top && free(x, z, w + 0.4, d + 0.3, ry)) { top = v; best = [x, z, ry]; } }
+    let best = null, top = -1e9; for (const [e, i, s] of spots) { FRONT = e.foot || e.front; const p = e.pts[i], q = s * (FRONT + d / 2), x = p[0] + p[2] * q, z = p[1] + p[3] * q, far = Math.hypot(x - at[0], z - at[1]); if (far > 50) continue; const ry = Math.atan2(-p[2] * s, -p[3] * s), v = -far * 0.03 + 2.2 * fits(x, z) + (Math.sin(ry) + Math.cos(ry) > -0.2 ? 0.5 : 0); if (v > top && free(x, z, w + 0.4, d + 0.3, ry)) { top = v; best = [x, z, ry]; } }
     if (!best) { window.towers.push([id]); continue; } const [x, z, ry] = best; special.push([x, z]); markBox(x, z, w + 0.4, d + 0.4, ry); kitAt(x, z).at(x, 0, z, ry, (k) => make(k, x, z)); window.towers.push([id, Math.round(x), Math.round(z), +fits(x, z).toFixed(2)]);
   }
   for (const [n, w, d, gap, make, where] of L.first || []) claim(n, w, d, gap, (k) => make(k, R), false, where);      // these choose their place before the houses
@@ -40,7 +40,7 @@ function buildBlocks(o) {
   /* ---- rows of houses ---- */
   const backs = [];
   for (const e of town) {
-    if (e.bridge || e.ring === 'piazza') continue; FRONT = e.foot || 4; const front = FRONT;
+    if (e.bridge || e.ring === 'piazza') continue; FRONT = e.foot || e.front; const front = FRONT;
     const n = e.pts.length - 1, step = e.len / n, point = (d, off) => { const t = Math.max(0, Math.min(n - 1e-6, d / step)), i = Math.floor(t), p = e.pts[i], q = e.pts[i + 1], m = p.map((v, j) => v + (q[j] - v) * (t - i)); return [m[0] + m[2] * off, m[1] + m[3] * off]; };
     for (const s of [1, -1]) {
       if (e.ring && s < 0) continue; const rows = []; let run = null, limit = 0;

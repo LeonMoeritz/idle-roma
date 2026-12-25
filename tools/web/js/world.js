@@ -20,7 +20,7 @@ function buildWorld(scene) {
   for (const t of TRANSIT[CITY.id] || []) if (t.line) { const q = t.line; markBox(q.x - 0.5, 0, 8.5, MAP.b * 2 + 8, 0); q.cross = []; for (const e of Streets.edges) for (let i = 1; i < e.pts.length; i++) { const [a, b] = [e.pts[i - 1], e.pts[i]]; if ((a[0] - q.x) * (b[0] - q.x) < 0) q.cross.push(a[1] + (b[1] - a[1]) * (q.x - a[0]) / (b[0] - a[0])); } q.cross.sort((a, b) => a - b); }
   for (const t of TRANSIT[CITY.id] || []) if (t.back) markBox(...toWorld(t, 0, t.back.foot - 20), 27, 42, t.ry);
   for (const t of TRANSIT[CITY.id] || []) markBox(...toWorld(t, t.box[0], t.box[1]), t.box[2] + 1, t.box[3] + 1, t.ry);
-  for (const e of Streets.edges) for (const p of e.pts) markDisc(p[0], p[1], ROAD.walk + 0.45);
+  for (const e of Streets.edges) for (const p of e.pts) markDisc(p[0], p[1], e.front - 0.55);
   for (const e of Streets.decks) for (const p of e.pts) markDisc(p[0], p[1], DECK.half + 1.3);
   for (const e of Streets.walks) for (const p of e.pts) markDisc(p[0], p[1], e.foot - 0.55);
   if (PIAZZA) markDisc(PIAZZA.x, PIAZZA.z, PIAZZA.r); for (const r of RINGS) markDisc(r.x, r.z, r.r);
@@ -99,8 +99,8 @@ function buildWorld(scene) {
     const P = [[p.px, p.pz]]; for (let k = 0; k <= 8; k++) P.push([cx + Math.cos(u + v * k / 8) * r, cz + Math.sin(u + v * k / 8) * r]); P.push([q.px, q.pz]); if (Math.hypot(p.px - q.px, p.pz - q.pz) > 0.1) P.push([x, z]);
     for (let k = 0; k < P.length; k++) { const c = [x + Math.cos(m) * w * 0.6, z + Math.sin(m) * w * 0.6], s = P[k], t = P[(k + 1) % P.length], o = (s[0] - c[0]) * (t[1] - c[1]) - (s[1] - c[1]) * (t[0] - c[0]); if (Math.abs(o) > 1e-4) g.slab(o > 0 ? [c, s, t] : [c, t, s], y, 0, color); } }); } };
   /* the edges run evenly beside the middle: made a little uneven, they looked like a mistake */
-  const strip_ = (e, w, y, c) => ribbon(e.pts, () => -w, () => w, y, c);
-  for (const e of town) { strip_(e, ROAD.walk, 0.1, T.walk); for (const s of [-1, 1]) for (let i = 0; i < e.pts.length - 1; i++) { const P = e.pts[i], Q = e.pts[i + 1], w = s * ROAD.walk; g.quad([P[0] + P[2] * w, 0.1, P[1] + P[3] * w], [Q[0] + Q[2] * w, 0.1, Q[1] + Q[3] * w], [Q[0] + Q[2] * w, 0, Q[1] + Q[3] * w], [P[0] + P[2] * w, 0, P[1] + P[3] * w], T.kerb); } }
+  const strip_ = (e, w, y, c) => ribbon(e.pts, () => -w - e.wide, () => w + e.wide, y, c);
+  for (const e of town) { strip_(e, ROAD.walk, 0.1, T.walk); for (const s of [-1, 1]) for (let i = 0; i < e.pts.length - 1; i++) { const P = e.pts[i], Q = e.pts[i + 1], w = s * (ROAD.walk + e.wide); g.quad([P[0] + P[2] * w, 0.1, P[1] + P[3] * w], [Q[0] + Q[2] * w, 0.1, Q[1] + Q[3] * w], [Q[0] + Q[2] * w, 0, Q[1] + Q[3] * w], [P[0] + P[2] * w, 0, P[1] + P[3] * w], T.kerb); } }
   corners(ROAD.walk, 0.1, T.walk); curves(ROAD.walk, 0.1, T.walk); for (const e of town) strip_(e, ROAD.kerb, 0.112, T.kerb); corners(ROAD.kerb, 0.112, T.kerb); curves(ROAD.kerb, 0.112, T.kerb);
   for (const e of town) strip_(e, ROAD.lane, 0.124, T.tar); corners(ROAD.lane, 0.124, T.tar); curves(ROAD.lane, 0.124, T.tar);
   const onStreet = (p, t, o, len, wid, y, color) => { const dx = p[3], dz = -p[2], x = p[0] + p[2] * o, z = p[1] + p[3] * o, a = len / 2, b = wid / 2; g.quad([x - dx * a - p[2] * b, y, z - dz * a - p[3] * b], [x + dx * a - p[2] * b, y, z + dz * a - p[3] * b], [x + dx * a + p[2] * b, y, z + dz * a + p[3] * b], [x - dx * a + p[2] * b, y, z - dz * a + p[3] * b], color); };
@@ -112,10 +112,12 @@ function buildWorld(scene) {
       /* a few darker setts and lighter slabs so long stretches are not one flat colour */
       if (R() < 0.45) onStreet(p, 0, (R() - 0.5) * 3, 0.55 + R() * 0.7, 0.35 + R() * 0.45, 0.13, T.setts[R() < 0.5 ? 0 : 1]); if (!e.bridge) for (const s of [-1, 1]) if (R() < 0.4) onStreet(p, 0, s * 2.55, 0.65 + R() * 0.3, 0.75, 0.106, T.slabs[R() < 0.5 ? 0 : 1]);
     });
-    if (e.ring) continue; [e.cross[0], e.cross[1] && e.len - e.cross[1]].forEach((at, end) => { if (at) zebra(Streets.cut(e.pts, at, 0.01)[0], [e, end]); });
+    if (e.ring) continue; [e.cross[0], e.cross[1] && e.len - e.cross[1]].forEach((at, end) => { if (at) { const p = Streets.cut(e.pts, at, 0.01)[0]; p.wide = e.wide; zebra(p, [e, end]); } });
   }
+  /* where a street for people crosses a wide one, or an alley for cars, there is a crossing as well */
+  for (const n in NODES) if (Streets.deg[n] === 2 && Streets.meet[n] > 2) { const e = town.find((q) => q.b === n && (q.main || q.alley)); if (e) { const p = e.pts.at(-1).slice(); p.wide = e.wide; zebra(p); } }
   for (const l of LANDMARKS) { const e = town.find((q) => q.b === l.road); if (e && Streets.deg[l.road] < 3) zebra(e.pts.at(-1)); }
-  if (plan.park) markDisc(...plan.park, 9.5);   // no car park in the pond
+  if (plan.park) markDisc(...plan.park, T.parkR || 9.5);   // no car park in the pond
   const parking = placeParking(free, markBox, veils, zebras), ground = g.mesh({ cast: false }); if (parking) ground.geometry = cutHoles(ground.geometry, parking.grid.cut); if (STREAM) ground.geometry = cutHoles(ground.geometry, streamPlan().cells, 0.09); scene.add(ground);
 
   /* ---- river: long strips along the current, with loose ripples instead of tiles ---- */
@@ -149,7 +151,7 @@ function buildWorld(scene) {
   });
   if (plan.built) for (let i = 0; i < 11; i++) R();      // houses stand there instead (dress() of the theme); the rest of the town keeps its place
   /* a park with a pond and a pavilion; a city can have one of its own (`park` of the theme, js/park.js). It throws the dice as often as the common one, so everything after it keeps its place. */
-  else if (plan.park && T.park) { const dice = k.rand; markDisc(...plan.park, 9.5); for (let i = 0; i < 11; i++) R(); k.rand = rng(66); const g = k.glows.length; T.park(k, ...plan.park); k.parkGlows = k.glows.slice(g); k.rand = dice; }
+  else if (plan.park && T.park) { const dice = k.rand; markDisc(...plan.park, T.parkR || 9.5); for (let i = 0; i < 11; i++) R(); k.rand = rng(66); const g = k.glows.length; T.park(k, ...plan.park); k.parkGlows = k.glows.slice(g); k.rand = dice; }
   else if (plan.park) {
     const [px, pz] = plan.park; markDisc(px, pz, 9.5); pool(k, px, pz, 6, 4, 0, PI2, 0.22, 18, 5); rim(k, arcPts(px, pz, 6.2, 4.2, 0, PI2, 18), 0, 0.34, 0.6, T.wall);
     k.at(px, 0, pz, 0, () => { k.cyl(0, 0, 0, 1.6, 1.8, 0.45, 8, C.grassDark); T.pavilion(k); });
@@ -220,9 +222,9 @@ function buildWorld(scene) {
   const metro = T.metro ? metroLine(T.metro, stops.map((q) => [q.x, q.z, 3.2])) : null; window.metro = metro;      // its portals stand in the row of the lamps
   const lamps = [], alley = [], roomAt = (x, z, r) => pavement(x, z) && !(metro && metro.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2])) && !atDoor(x, z) && !inStream(x, z, 0.7) && !inRiver(x, z, 0.15) && Streets.nearest(x, z).d > 2.42 && !nearLight(x, z) && !stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.9) && !cafes.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.2)
     && !LANDMARKS.some((l) => { const [a, b] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); return Math.hypot(a - x, b - z) < 4.4; }) && !cafeHit([x, z], r, 0.35, 3.4, dressFrom) && ![...lamps, ...alley].some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.3);
-  if (T.alley) for (const e of town) if (!e.bridge) {
+  if (T.alley) for (const e of town) if (!e.bridge && !e.alley && !e.main) {
     const len = e.pts.length, gap = e.rank === 1 ? 3.4 : 4.4, n = Math.floor((e.len - 9) / gap); if (n < 1) continue;
-    for (const s of [1, -1]) { if (e.ring && s < 0) continue; for (let i = 0; i <= n; i++) { const [p] = Streets.cut(e.pts, (e.len - n * gap) / 2 + i * gap, 0.01), x = p[0] + p[2] * 2.56 * s, z = p[1] + p[3] * 2.56 * s, lamp = (i + (s > 0 ? 0 : 1)) % 3 === 0; if (roomAt(x, z, lamp ? 0.42 : 0.95)) (lamp ? lamps : alley).push([x, z]); } }
+    for (const s of [1, -1]) { if (e.ring && s < 0) continue; for (let i = 0; i <= n; i++) { const [p] = Streets.cut(e.pts, (e.len - n * gap) / 2 + i * gap, 0.01), x = p[0] + p[2] * (2.56 + e.wide) * s, z = p[1] + p[3] * (2.56 + e.wide) * s, lamp = (i + (s > 0 ? 0 : 1)) % 3 === 0; if (roomAt(x, z, lamp ? 0.42 : 0.95)) (lamp ? lamps : alley).push([x, z]); } }
   }
   /* street lamps stand clear of the trees; they are there from the first day and light up at dusk */
   if (!T.alley) for (const e of town) if (!e.bridge) for (let i = 5, s = 1; i < e.pts.length - 4; i += 9, s = -s) { const p = e.pts[i], x = p[0] + p[2] * 3.3 * s, z = p[1] + p[3] * 3.3 * s; if (!LANDMARKS.some((l) => { const [a, b] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); return Math.hypot(a - x, b - z) < 3.4; }) && !atDoor(x, z) && !inStream(x, z, 0.7) && !inRiver(x, z, 0.15) && Streets.nearest(x, z).d > 2.7 && !nearLight(x, z) && !stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.6) && !cafes.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.6)) lamps.push([x, z]); }
@@ -242,7 +244,8 @@ function buildWorld(scene) {
   for (let i = 0; i < 1500 * area; i++) { const x = MAP.x + (R() - 0.5) * 2 * MAP.a, z = (R() - 0.5) * 2 * MAP.b, q = R(), s = 0.75 + R() * 0.45; if (!free(x, z, 1.8, 1.8) || T.grove && (veils(x, z, 6) || !T.grove(x, z))) continue; if (veils(x, z, 6)) { if (q < 0.5) { bed(x, z, 0.85); k.bush(x, z, s * 1.1, 0.02, q < 0.12 ? C.pink : null); markDisc(x, z, 1.7); } continue; } bed(x, z, 1.05); T.tree(k, x, z, q, s); markDisc(x, z, 1.4); }
   const lamp0 = new Kit(62); for (const [x, z] of lamps) T.lamp ? T.lamp(lamp0, x, z) : lamp0.lamp(x, z); const lampMesh = lamp0.mesh(); scene.add(lampMesh);
   if (Streets.decks.length) { const q = new Kit(92); buildDecks(q, T.deck); extraKits.push(q); }
-  if (T.blocks && T.blocks.lane && Streets.walks.length) { const q = new Kit(94); for (const e of Streets.walks) T.blocks.lane(q, e, { house: (x, z) => used[cell(x, z)] === 2, feet: metro ? metro.feet : [], atDoor }); extraKits.push(q); }      // what stands in the streets for people
+  if (T.blocks && T.blocks.lane && Streets.walks.length) { const q = new Kit(94); for (const e of Streets.walks) T.blocks.lane(q, e, { house: (x, z) => used[cell(x, z)] === 2, feet: metro ? metro.feet : [], atDoor }); extraKits.push(q); }
+  if (T.blocks && T.blocks.road) { const q = new Kit(96); for (const e of town) if (e.main || e.alley) T.blocks.road(q, e, { house: (x, z) => used[cell(x, z)] === 2, feet: metro ? metro.feet : [], atDoor, zebras, stops }); extraKits.push(q); }      // what stands in the streets for people
   if (metro) { const q = new Kit(93); buildMetro(q, metro, T.metro.look); extraKits.push(q); }
   const build = k.mesh(), solid = [build, lampMesh], glows = [...k.glows, ...lamp0.glows]; scene.add(build);
   for (const q of extraKits) { const m = q.mesh(); solid.push(m); scene.add(m); glows.push(...q.glows); }
