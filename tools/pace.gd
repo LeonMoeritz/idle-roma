@@ -8,6 +8,8 @@ extends Node
 const SAVES := 10.0          # rather something new that costs up to ten levels than one level more
 const EVERY := 20            # steps of the tourists between two looks at the shop
 
+var clock := 0.0
+
 func _ready() -> void:
 	var arg := {"city": "rome", "hours": "6"}
 	for a in OS.get_cmdline_user_args(): if a.contains("="): arg[a.get_slice("=", 0)] = a.get_slice("=", 1)
@@ -17,6 +19,7 @@ func _ready() -> void:
 	Game.s = {}
 	Game.enter(arg.city)
 	Game.started = true
+	Game.discovered.connect(func(id): print("%5.1f h  NEW %s, %d stars" % [clock / 3600.0, id, Economy.stars()]))
 	var t := 0.0
 	var day := 0
 	var seen := {}
@@ -24,6 +27,7 @@ func _ready() -> void:
 	while t < float(arg.hours) * 3600.0:
 		for i in EVERY: Game.tick(Tourism.STEP)
 		t += EVERY * Tourism.STEP
+		clock = t
 		for id in Game.sites: if Economy.is_fountain(id): Economy.collect(id)
 		while _buy(bought): pass
 		for id in Game.sites:
@@ -65,7 +69,10 @@ func _buy(bought: Dictionary) -> bool:
 	if Hotel.exists() and Hotel.level() < Hotel.MAX: shop.append(["hotel", Hotel.cost(), Hotel.improve])
 	if TownHall.level() < TownHall.MAX: shop.append(["hall", TownHall.cost(), TownHall.improve])
 	if Specialist.level() < Specialist.MAX: shop.append(["lab", Specialist.cost(), Specialist.improve])
+	const NEEDS := {"guide": "guide", "line": "line", "desk": "line", "project": "projects", "hotel": "hotel", "hall": "hall", "lab": "lab", "sight": "", "level": ""}      # the rest is transport
 	for q in shop:
+		var need: String = NEEDS.get(q[0], "transit")
+		if need and not Discovery.knows(need): continue
 		var x: float = q[1] * (SAVES if q[0] == "level" else 1.0)
 		if x >= least: continue
 		what = q[0]

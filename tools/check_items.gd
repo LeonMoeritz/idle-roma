@@ -29,6 +29,7 @@ func _fresh(c: String) -> void:
 	Game.s = {}
 	Game.enter(c)
 	Game.started = true
+	Discovery.everything()
 	Game.coins = 1e9
 	Game.w.gems = 1000
 

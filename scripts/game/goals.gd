@@ -65,13 +65,13 @@ static func count(q: Dictionary) -> Array:
 		"all": have = 1 if Game.sites.all(func(id): return Economy.lv(id) >= q.level) else 0
 	return [have, int(q.want)]
 
-## The next three goals of the city not yet claimed, and one of those every city has (more once the others are done).
+## The next three goals of the city not yet claimed, among those about things the player knows (discovery.gd), and one of those every city has (more once the others are done).
 static func open() -> Array:
 	var out := []
 	var all: Array = range(Game.data.city.goals.size()) + range(EXTRA, EXTRA + MORE_GOALS.size())
 	for i in all:
 		if out.size() >= (4 if i >= EXTRA else 3): continue
-		if Game.s.quests.has(str(i)) or not possible(i): continue
+		if Game.s.quests.has(str(i)) or not possible(i) or not Discovery.goal(goal(i).kind): continue
 		var c := count(goal(i))
 		out.append({"i": i, "q": goal(i), "have": mini(c[0], c[1]), "want": c[1], "done": c[0] >= c[1]})
 	return out

@@ -188,9 +188,10 @@ static func badge(high := 24, letters := 15) -> PanelContainer:
 	b.visible = false
 	return b
 
-static func count(b: PanelContainer, n: int) -> void:
-	b.visible = n > 0
-	b.get_child(0).text = str(n)
+## news: something new is there, whatever else there is to do.
+static func count(b: PanelContainer, n: int, news := false) -> void:
+	b.visible = n > 0 or news
+	b.get_child(0).text = "!" if news else str(n)
 
 ## Text on one line that ends in "…" where there is no more room.
 static func line(l: Label) -> Label:

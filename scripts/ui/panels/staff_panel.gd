@@ -8,6 +8,7 @@ func title() -> String: return Game.t("Staff")
 
 func build() -> Control:
 	var people := {"manager": column(8, [_manager()]), "marketing": column(8, _marketing()), "concierge": column(8, _concierge())}
+	for who in people.keys(): if not Discovery.knows(who): people.erase(who)
 	if people.has(ui.staff): _scroll_to(people[ui.staff])
 	ui.staff = ""
 	return column(16, people.values())

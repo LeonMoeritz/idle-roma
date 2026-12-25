@@ -13,12 +13,14 @@ const BLUE := Color("#3d8bea")
 func build() -> Control:
 	var T := Game.tourism
 	w.live = paragraph("", 13, SOFT)
+	var special := column(8, [heading("Special guests"), _guests()])
+	special.visible = Discovery.knows("decor")
 	var rows := column(8, [
 		row(8, [cell("now", "Tourists in town"), cell("came", "Arrivals per day")]),
 		w.live,
 		heading("What they are doing right now"), _list("d_", DOING, GOLD),
 		heading("What they have in mind"), _list("p_", PLANS, BLUE),
-		heading("Special guests"), _guests(),
+		special,
 		heading("On average"),
 		row(8, [cell("stay", "Average stay"), cell("sights", "Sights per tourist")]),
 		row(8, [cell("spend", "Spent per tourist"), cell("total", "Tourists so far")]),

@@ -31,6 +31,7 @@ func _style_pin_tag(c: String) -> void:
 
 func open() -> void:
 	if main.globe.on: return
+	Discovery.saw("world")
 	ui.close()
 	main.open_world()
 	ui.labels.visible = false
