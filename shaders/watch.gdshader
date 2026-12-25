@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode unshaded, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled;
 // The light on a tourist while the player watches them (scripts/watch.gd), seen through houses.
 // custom.x = how solid, custom.y = 1 for somebody inside a building or a bus: a ring instead of a dot
-const float LEAST = 0.011;      // never smaller than this part of half the height of the picture
+const float LEAST = 0.013;      // never smaller than this part of half the height of the picture
 varying vec2 how;
 
 void vertex() {
