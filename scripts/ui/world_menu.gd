@@ -12,7 +12,7 @@ var cards := {}            # city -> its line in the list
 var card := {}             # the city that was tapped on the globe
 var city_list := false     # the list of cities is open
 
-const SIGNS := {"kyoto": "inari", "gastein": "therme", "hongkong": "buddha"}      # the symbol of a city, where it is not that of its main sight
+const SIGNS := {"kyoto": "inari", "gastein": "therme"}      # the symbol of a city, where it is not that of its main sight
 const SMALL := 0.8         # the signs of the cities that are not chosen
 
 static func _sign(c: String) -> Medal: return Medal.new(SIGNS.get(c, Game.meta(c).hero))

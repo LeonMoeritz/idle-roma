@@ -12,9 +12,9 @@ const PLACES := {
 	"kyoto": "Mild, with a shower now and then that empties the temple gardens.",
 	"gastein": "A valley in the Alps. The seasons change everything here, and in summer there are thunderstorms.",
 	"berlin": "Changeable, with a shower now and then. The city wakes up at night.",
-	"hongkong": "Warm and humid, with a shower now and then. The evenings belong to the lights.",
+	"shanghai": "Warm and humid, with a shower now and then. The evenings belong to the lights.",
 }
-const BY_HOUR := ["paris", "cairo", "berlin", "hongkong"]
+const BY_HOUR := ["paris", "cairo", "berlin", "shanghai"]
 
 func build() -> Control:
 	w.sky = icon("sun", 40)
