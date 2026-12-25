@@ -16,13 +16,13 @@ func _init() -> void:
 		var file := "res://data/%s_hotel.json" % city
 		if FileAccess.file_exists(file): plots_of.append(JSON.parse_string(FileAccess.get_file_as_string(file)))
 		var invs := plots_of.map(func(d): return Transform3D(Basis(Vector3.UP, d.ry), Vector3(d.x, 0, d.z)).affine_inverse())
+		var on_plot := func(m: Vector3, more := 0.0) -> bool: return invs.any(func(inv: Transform3D) -> bool:
+			var p := inv * m
+			return absf(p.x) <= HALF.x + more and absf(p.z) <= HALF.y + more)
 		var gone := {}
 		var path := "res://models/%s/plots.res" % city
 		var plots := _without(load(path), func(a: Vector3, b: Vector3, c: Vector3) -> bool:
-			var m := (a + b + c) / 3.0
-			if not invs.any(func(inv: Transform3D) -> bool:
-				var p := inv * m
-				return absf(p.x) <= HALF.x and absf(p.z) <= HALF.y): return false
+			if not on_plot.call((a + b + c) / 3.0): return false
 			gone[_key(a, b, c)] = true
 			return true)
 		if gone.is_empty():
@@ -30,20 +30,62 @@ func _init() -> void:
 			continue
 		ResourceSaver.save(plots, path, ResourceSaver.FLAG_COMPRESS)
 		var town: Node3D = load("res://models/%s/town.scn" % city).instantiate()
-		var n := [0]
-		for t: MeshInstance3D in town.get_children():
-			var had: int = n[0]
-			var mesh := _without(t.mesh, func(a: Vector3, b: Vector3, c: Vector3) -> bool:
-				var hit := gone.has(_key(a, b, c))
-				n[0] += int(hit)
-				return hit)
-			if n[0] > had: t.mesh = mesh
+		var n := _clear(town, func(a: Vector3, b: Vector3, c: Vector3) -> bool: return gone.has(_key(a, b, c)))
+		if n == 0:      # Bad Gastein: its houses in the tiles are others than those in plots.res. Whatever stands on the plot goes, piece by piece
+			for t: MeshInstance3D in town.get_children():
+				var pieces := _pieces(t.mesh, on_plot)
+				if pieces.is_empty(): continue
+				n += pieces.size()
+				t.mesh = _without(t.mesh, func(a: Vector3, b: Vector3, c: Vector3) -> bool: return pieces.has(_key(a, b, c)))
 		var scene := PackedScene.new()
 		scene.pack(town)
 		ResourceSaver.save(scene, "res://models/%s/town.scn" % city, ResourceSaver.FLAG_COMPRESS)
-		print("%s: %d triangles of the old houses, %d of them in the tiles" % [city, gone.size(), n[0]])
+		print("%s: %d triangles of the old houses, %d of them in the tiles" % [city, gone.size(), n])
 		town.free()
 	quit()
+
+func _clear(town: Node3D, drop: Callable) -> int:
+	var n := [0]
+	for t: MeshInstance3D in town.get_children():
+		var had: int = n[0]
+		var mesh := _without(t.mesh, func(a: Vector3, b: Vector3, c: Vector3) -> bool:
+			var hit: bool = drop.call(a, b, c)
+			n[0] += int(hit)
+			return hit)
+		if n[0] > had: t.mesh = mesh
+	return n[0]
+
+## The triangles of everything that hangs together, has its middle on a plot and is no larger than a house.
+func _pieces(m: ArrayMesh, on_plot: Callable) -> Dictionary:
+	var up := {}      # corner -> corner of the same piece, up to the one all of them end at
+	var top := func(p: Vector3i) -> Vector3i:
+		while up[p] != p:
+			up[p] = up[up[p]]
+			p = up[p]
+		return p
+	var all := []
+	for s in m.get_surface_count():
+		var a := m.surface_get_arrays(s)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for t in range(0, ix.size(), 3):
+			var q := [v[ix[t]], v[ix[t + 1]], v[ix[t + 2]]]
+			if not on_plot.call((q[0] + q[1] + q[2]) / 3.0, 5.0): continue
+			var k := q.map(func(p): return Vector3i((p * 200).round()))
+			for p in k: if not up.has(p): up[p] = p
+			for i in [1, 2]: up[top.call(k[i])] = top.call(k[0])
+			all.append([q, k[0]])
+	var box := {}
+	for t in all:
+		var id: Vector3i = top.call(t[1])
+		var b: AABB = box.get(id, AABB(t[0][0], Vector3.ZERO))
+		for p in t[0]: b = b.expand(p)
+		box[id] = b
+	var out := {}
+	for t in all:
+		var b: AABB = box[top.call(t[1])]
+		if on_plot.call(b.get_center()) and maxf(b.size.x, b.size.z) < 13.0: out[_key(t[0][0], t[0][1], t[0][2])] = true
+	return out
 
 func _key(a: Vector3, b: Vector3, c: Vector3) -> String:
 	var q := [Vector3i((a * 500).round()), Vector3i((b * 500).round()), Vector3i((c * 500).round())]

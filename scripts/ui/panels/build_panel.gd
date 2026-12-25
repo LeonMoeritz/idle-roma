@@ -6,6 +6,11 @@ const Hall := preload("res://scripts/ui/panels/hall_panel.gd")
 const Lab := preload("res://scripts/ui/panels/lab_panel.gd")
 var page: UiPanel            # the page with the sights or the town hall, while it is open: a panel of its own
 
+var badges := {}             # page -> the red number on its button
+
+func _show_badges() -> void:
+	for p in badges: count(badges[p], ui.build_badges.get(p, 0))
+
 func title() -> String: return Game.t("Build")
 
 func build() -> Control:
@@ -13,7 +18,18 @@ func build() -> Control:
 		ui.tab = v
 		ui.sound("tap")
 		ui.render())
-	var rows := column(8, [tabs])
+	var pages := ["sights", "projects", "transit", "hall", "decor"]
+	for i in pages.size():      # the number of the button in the bar, here for each page
+		var b := badge(20, 12)
+		tabs.get_child(0).get_child(i).add_child(b)
+		b.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		b.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		b.offset_right = 4
+		b.offset_top = -13      # above the word
+		b.offset_bottom = 7
+		badges[pages[i]] = b
+	_show_badges()
+	var rows := column(8, [Control.new(), tabs])      # a gap above, so that the numbers are not cut off
 	if ui.tab == "sights":
 		_show(Sights.new(), rows)
 		return rows
@@ -85,6 +101,7 @@ func _decor_card(q: Dictionary) -> Control:
 			ui.render())]), label(Game.t("Bought"), 16, Color("#35a05a"), HEAD))
 
 func refresh() -> void:
+	_show_badges()
 	if page:
 		page.refresh_prices()
 		page.refresh()
