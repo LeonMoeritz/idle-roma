@@ -22,6 +22,8 @@ func build() -> Control:
 		others.add_child(press(bar_line("hotel", icon("hotel", 36), Texts.site_name(Hotel.id()), GOLD, line(w.hotel_n)), 66, SAND, SAND, _go.bind("hotel"), 14, 10))
 	if CityService.level():
 		others.add_child(press(bar_line("service", icon(CityService.info().icon, 36), Game.t(CityService.info().name), GOLD, line(label(Game.t("What guests spend more thanks to it"), 12, SOFT))), 66, SAND, SAND, _go.bind("service"), 14, 10))
+	if RooftopBar.on():
+		others.add_child(panel(SAND, 14, 10, 8, [bar_line("bar", icon("cocktail", 36), Game.t("Rooftop bar"), GOLD, line(label(Game.t("A quarter of what its guests have spent that day"), 12, SOFT)))]))
 	others.add_child(panel(SAND, 14, 10, 8, [bar_line("street", icon("gelato", 36), Game.t("In the streets"), GOLD, line(label(Game.t("Market, ice cream, musicians"), 12, SOFT)))]))
 	return column(8, [head, heading("Sights, per day"), list, heading("Services, per day"), others,
 		paragraph(Game.t("Station, airport, car park and buses sell no tickets. They bring the guests who pay here.")),
@@ -43,6 +45,7 @@ func refresh() -> void:
 	var earns := {"street": T.street_per_day()}
 	for id in open: earns["c_" + id] = T.site_per_day(id)
 	if w.has("hotel"): earns.hotel = T.hotel_per_day()
+	if w.has("bar"): earns.bar = T.bar_per_day()
 	if w.has("service"): earns.service = T.service_per_day()
 	var sum := 0.001
 	for k in earns: sum += earns[k]

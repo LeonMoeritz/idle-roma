@@ -305,7 +305,8 @@ def lamps(city, data, plot, l):
     warm = np.array([1.0, .62, .28]) * (.22 + .07 * l); (sum_[:, :, None] * most[:, :, None] * warm).astype(np.float32).tofile(f'tools/raw/{city}/lamps_hotel_{l}.f32'); return q
 
 # ---- the ways from there to every other place, over the same map as tools/routes.gd ----
-def ways(city, data, spot):
+def ways(city, data, spot, me=('t:hotel', 'x:hotel'), more={}):
+    """me: the names of the spot, more: further places to go to (tools/rooftop.py)"""
     T = json.load(open(f'data/{city}_streets.json')); g = data['grid']; W_, H, S, X0, Z0 = int(g['W']), int(g['H']), g['S'], g['X0'], g['Z0']
     ok = np.frombuffer(open(f'data/{city}_walk.bin', 'rb').read(), np.uint8)[:W_ * H].copy()
     def mark(runs, kind):
@@ -336,7 +337,7 @@ def ways(city, data, spot):
             out.append(cells[j]); i = j
         return [(round(X0 + (c[1] + .5) * S, 2), round(Z0 + (c[0] + .5) * S, 2)) for c in out]
     parks = json.load(open(f'data/{city}_parks.json')) if os.path.exists(f'data/{city}_parks.json') else {}
-    goals = {f't:{i}': s['tail'] for i, s in data['sites'].items()} | {f'x:{i}': s['stages'][1]['exit'] for i, s in data['sites'].items()} | {f'g:{i}': s[0] for i, s in data['starts'].items()} | {f'p:{i}': q['at'] for i, q in enumerate(parks.get('gates', []))}
+    goals = {f't:{i}': s['tail'] for i, s in data['sites'].items()} | {f'x:{i}': s['stages'][1]['exit'] for i, s in data['sites'].items()} | {f'g:{i}': s[0] for i, s in data['starts'].items()} | {f'p:{i}': q['at'] for i, q in enumerate(parks.get('gates', []))} | more
     out = {}; none = []
     for name, p in goals.items():
         b = near(*p); k = b[0] * W_ + b[1]
@@ -344,7 +345,7 @@ def ways(city, data, spot):
         cells = []
         while k >= 0: cells.append((int(k // W_), int(k % W_))); k = back[k]
         q = corners(cells[::-1]); q[0] = tuple(round(v, 2) for v in spot); q[-1] = (round(p[0], 2), round(p[1], 2)); w = [[v for e in q for v in e]]
-        for me in ('t:hotel', 'x:hotel'): out[f'{me}>{name}'] = w
+        for n in me: out[f'{n}>{name}'] = w
     assert not none, (city, 'no way to', none); return out, near
 
 if __name__ == '__main__':

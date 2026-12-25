@@ -78,8 +78,8 @@ function romePark(k, px, pz) {
   /* ---- shrubs along the edge, oleander, and flowers in the grass ---- */
   [[0.15, 0.93, 1.1], [0.95, 0.92, 0.9], [1.4, 0.93, 1], [2.05, 0.92, 0.9], [2.62, 0.93, 1.1], [3.3, 0.94, 0.9], [3.95, 0.92, 1.1], [4.65, 0.93, 1], [5.45, 0.93, 1.1], [5.95, 0.6, 0.7], [3.62, 0.33, 0.75], [4.62, 0.33, 0.7]].forEach(([a, t, s], i) => put(a, t, () => k.bush(0, 0, s, -0.05, i % 4 === 1 ? '#e58aa8' : i % 4 === 3 ? '#5b9443' : null)));
   flowers([[0.75, 0.55], [1.15, 0.5], [2.0, 0.55], [3.25, 0.5], [5.45, 0.6], [6.15, 0.45], [1.5, 0.62]]);
-  /* ---- benches beside the walk, looking at the water ---- */
-  for (const a of [0.78, 1.85, 5.2]) { const [x0, z0] = spot(a, 0), [x1, z1] = spot(a, 0.33); put(a, 0.33, () => k.bench(0, 0, 0, 0.02), Math.atan2(x0 - x1, z0 - z1)); }
+  /* ---- benches beside the walk, looking at the water, and clear of the ways out (`ways` above); the same places are in tools/parks.py ---- */
+  for (const [a, t] of [[1.04, 0.36], [1.85, 0.33], [5.2, 0.33]]) { const [x0, z0] = spot(a, 0), [x1, z1] = spot(a, t); put(a, t, () => k.bench(0, 0, 0, 0.02), Math.atan2(x0 - x1, z0 - z1)); }
   parkLights(k, put, afloat);
 }
 

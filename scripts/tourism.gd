@@ -50,7 +50,7 @@ class Tourist:
 	var mode := "car"
 	var gate := "parking"           # where they came in, and leave again
 	var here := ""                  # the last place they were at, by its name in the list of ways (tools/routes.gd)
-	var state := "walk"             # walk, queue, visit, out, meet, park, inn, sleep, leave
+	var state := "walk"             # walk, queue, visit, out, meet, park, bar, inn, sleep, leave
 	var t := 0.0                    # time left in this state
 	var waited := 0.0               # time in this line
 	var waits := 0.0                # and in all of them
@@ -83,6 +83,10 @@ class Tourist:
 	var born := 0.0
 	var came := 0.0                 # when they went into the sight they are in; 0 = before the game began
 	var spent := 0.0
+	var before := 0.0               # and how much of it before this day began
+	func today() -> float: return spent - before
+	var partied := false            # has been to the rooftop bar tonight, or is on the way there ...
+	var after := "-"                # ... and where they go then: home or to bed. - = nothing planned
 	var rated := false              # has said how they liked it, see Happiness.rate
 	var ready := false              # stands in their place in the line
 	var body                        # the person in the streets, a People.Person; none in tests
@@ -128,6 +132,7 @@ var gap := {}                 # by mode: how much must be owed until the next on
 var aboard := {"train": 0, "plane": 0}      # those on their way in the next train or plane. Only where people can see it; else they come one by one
 var trips: Array[Trip] = []   # those that stand there and let people off
 var tide := {}                # by mode: [how busy just now, where that is heading, seconds until it turns]
+var bar := RooftopBar.new()
 var parked := 0
 var rate_now := 0.0           # total tourist income per second, smoothed; the menus show per_day()
 var book := DayBook.new()
@@ -153,6 +158,7 @@ func begin() -> void:
 	_each = -1.0
 	for q in trips: q.left = 0
 	trips.clear()
+	bar = RooftopBar.new()
 	aboard = {"train": 0, "plane": 0}
 	clock = 0.0
 	acc = 0.0
@@ -247,7 +253,7 @@ func plain_cap(id: String, l: int) -> int:
 	if l <= 0: return 0
 	var st := Economy.stage_of(l)
 	var sr := Economy.stars_of(l)
-	var c := 2 + 2 * st + sr + mini(6, l / 35)
+	var c := 3 + 2 * st + sr + mini(6, l / 35)
 	return roundi(c * 1.6) if not Economy.has_queue(id) else c
 
 # ---- the waiting line ----
@@ -300,6 +306,7 @@ const NIGHTS := [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 
 
 func _counted() -> Dictionary:
 	var out := {"came": Daily.GUESTS, "nights": NIGHTS}
+	if RooftopBar.on(): out.bar = range(24).map(func(h): return Daily.GUESTS[h] if RooftopBar.is_open(h + 0.5) else 0.0)
 	for id in Game.sites:
 		if not Economy.lv(id): continue
 		var open := range(24).map(func(h): return Daily.GUESTS[h] if Game.is_open(id, h + 0.5) else 0.0)
@@ -316,7 +323,12 @@ func hotel_per_day() -> float: return nights_per_day() * Hotel.price()
 func street_per_day() -> float: return _all_sights("t:")
 func service_per_day() -> float: return _all_sights("x:")
 func _all_sights(k: String) -> float: return Game.sites.reduce(func(sum, id): return sum + book.per_day(k + id) * price(id), 0.0)
-func per_day() -> float: return _all_sights("c:") + street_per_day() + service_per_day() + hotel_per_day()
+## The rooftop bar: counted in average tickets of the city
+func bar_per_day() -> float: return book.per_day("bar") * _ticket() if RooftopBar.on() else 0.0
+func _ticket() -> float:
+	var ids := Game.sites.filter(func(id): return Economy.lv(id) > 0)
+	return ids.reduce(func(sum, id): return sum + price(id), 0.0) / maxi(1, ids.size())
+func per_day() -> float: return _all_sights("c:") + street_per_day() + service_per_day() + hotel_per_day() + bar_per_day()
 ## Seconds a visitor spends in the sight, ways in and out included. Worked out until the first one is out again.
 func avg_visit(id: String) -> float:
 	var last: Array = spots[id].stays if spots.has(id) else []
@@ -352,6 +364,7 @@ func _step(dt: float) -> void:
 	_arrivals(dt)
 	_let_off()
 	for id in spots: _run(id, dt)
+	bar.run(dt)
 	for i in range(all.size() - 1, -1, -1):
 		var t := all[i]
 		if t.state == "meet":
@@ -548,6 +561,7 @@ func _gate_of(mode: String) -> String:
 ## Where a place is, by its name in the list of ways.
 func at(name: String) -> Vector2:
 	var id := name.substr(2)
+	if name == RooftopBar.PLACE: return Vector2(Game.data.bar.at[0], Game.data.bar.at[1])
 	var p: Array = Game.data.starts[id][0] if name[0] == "g" else Game.data.parks.gates[int(id)].at if name[0] == "p" else Game.site(id).tail if name[0] == "t" else Game.site(id).stages[1].exit
 	return Vector2(p[0], p[1])
 
@@ -559,7 +573,7 @@ func _travel(a: String, b: String) -> float:
 ## Where they are going, by its name in the list of ways.
 static func place(t: Tourist) -> String:
 	if t.state == "leave" or t.goal == "": return "g:" + t.gate
-	return t.goal if t.goal[0] == "p" and t.goal[1] == ":" else "t:" + t.goal.trim_prefix("h:")
+	return t.goal if t.goal.begins_with("p:") or t.goal == RooftopBar.PLACE else "t:" + t.goal.trim_prefix("h:")
 
 # ---- the course of their day ----
 const LAST := 0.5            # nobody begins anything new in the last half hour before they set off
@@ -690,6 +704,9 @@ func _wake(t: Tourist) -> void:
 			for k in ["began", "since", "stay", "wants", "parks"]: m.set(k, t.get(k))
 			m.woke = true
 	t.room = false
+	t.before = t.spent
+	t.partied = false
+	t.after = "-"
 	t.again = 0
 	t.turned.clear()
 	_next(t)
@@ -711,9 +728,9 @@ func _hotel_night(t: Tourist) -> bool:
 func _next(t: Tourist) -> void:
 	var best := ""
 	if t.group:                      # the first who has to know decides for all
-		if t.group.picks.size() <= t.step: t.group.picks.append(_pick(t))
+		if t.group.picks.size() <= t.step: t.group.picks.append(_choose(t))
 		best = t.group.picks[t.step]
-	else: best = _pick(t)
+	else: best = _choose(t)
 	t.step += 1
 	t.ready = false
 	if best.begins_with("p:"):
@@ -728,6 +745,29 @@ func _next(t: Tourist) -> void:
 		if not t.done.is_empty(): Happiness.rate(t)      # here, where everybody can see the heart over them, not at the station door
 	t.t = _travel(t.here, place(t))
 	if people: people.send(t)
+
+## Where to now? Whoever is done for the day may go to the rooftop bar first, and does what they had in mind after that.
+func _choose(t: Tourist) -> String:
+	var those: Array = t.group.members if t.group else [t]
+	var best := t.after
+	if best != "-":
+		for m: Tourist in those: m.after = "-"
+		return best
+	best = _pick(t)
+	if (best == "" or best.begins_with("h:")) and bar.wants(t, those):
+		bar.book(those)
+		for m: Tourist in those: m.after = best
+		return RooftopBar.PLACE
+	return best
+
+## What somebody leaves at the bar
+func tip(t: Tourist, c: float) -> void:
+	if c <= 0: return
+	t.spent += c
+	_earned += c
+	book.add("bar", c / maxf(0.001, _ticket()))
+	Economy.earn(c)
+	Game.tipped.emit(t, c)
 
 ## The next sight, weighted by attraction, distance and queue wait, or "" to head home.
 func _pick(t: Tourist) -> String:
@@ -808,6 +848,10 @@ func arrived(t: Tourist) -> void:
 		t.t = 60.0
 		t.here = "p:%d" % (int((t.group.dice(-10 - t.step) if t.group else randf()) * 0.999 * Game.data.parks.gates.size()))      # where they come out again
 		if people: people.stroll.enter(t)
+		return
+	if t.goal == RooftopBar.PLACE:
+		t.here = t.goal
+		if not bar.enter(t): _next(t)
 		return
 	if t.goal.begins_with("h:"):
 		t.state = "inn"
@@ -1006,7 +1050,7 @@ func treat(t: Tourist, share: float) -> void:
 static func doing(t: Tourist) -> String:
 	var p: People.Person = t.body
 	if t.state in ["sleep", "inn"]: return "bed"
-	if p and p.rest: return "rest"
+	if p and p.rest or t.state == "bar": return "rest"
 	match t.state:
 		"visit", "out": return "sight"
 		"queue": return "line"

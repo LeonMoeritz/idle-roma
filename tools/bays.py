@@ -19,7 +19,7 @@ def runs(line, d0, d1, a, b, side, step=0.4):
     ds = np.linspace(d0, d1, max(2, math.ceil((d1 - d0) / step) + 1)); return Polygon([off(d, a) for d in ds] + [off(d, b) for d in ds[::-1]])
 
 def plan(raw, T, city, tar, land, river, tri):
-    """Returns the bays as one shape, what is painted in them, and the floor of the places; tri(path) reads the triangles of a model"""
+    """Returns the bays as one shape, what is painted in them, their floor and the row of stones between it and the carriageway; tri(path) reads the triangles of a model"""
     LANE, LONG = 1.92, USUAL; own = f"static{T['ground']}.bin"; stand = [np.zeros((0, 3, 2))]
     for f in sorted(os.listdir(raw)):
         if not (f.startswith('static') and f.endswith('.bin') and f != own): continue
@@ -52,18 +52,25 @@ def plan(raw, T, city, tar, land, river, tri):
                     if not fits: n -= 1
                 if not fits: d += 0.5; continue
                 found.append((i, side, d, n)); d += n * LONG + 2 * SLANT + float(R.uniform(2.2, 9))
-    R.shuffle(found); out = []; paint = []; floor = []; slots = []; total = 0
-    for i, side, d, n, *kind in [*laid, *found]:
-        if not kind and total + n > MOST: continue
-        if not kind: total += n
+    R.shuffle(found); total = 0
+    for q in found:
+        if total + q[3] <= MOST: laid.append(q); total += q[3]
+    slots = []; bays = draw(T, laid, slots); json.dump(slots, open(raw + 'bays.json', 'w')); print(len(slots), 'places to park in', len(laid), 'bays'); return bays
+
+def draw(T, laid, slots):
+    """laid: number of the street, side, metres along it, how many cars, and 'bus' where buses stand"""
+    out = []; paint = []; floor = []; rim = []
+    for i, side, d, n, *kind in laid:
         line = LineString([q[:2] for q in T['edges'][int(i)]['pts']]); i, side, d, n = int(i), int(side), float(d), int(n); LONG = BUS if kind == ['bus'] else USUAL; LANE = 1.92 + T['edges'][i].get('wide', 0); a, b = d + SLANT, d + SLANT + n * LONG
         wide = runs(line, a, b, LANE - 0.3, LANE + DEEP, side); P = [np.array(q) for q in wide.exterior.coords[:-1]]; m = len(P) // 2; ends = runs(line, d, b + SLANT, LANE - 0.3, LANE, side); E = [np.array(q) for q in ends.exterior.coords[:-1]]; h = len(E) // 2
         out.append(Polygon([*E[:h], E[h], *P[m:], E[-1]]).buffer(0)); out[-1] = out[-1] if out[-1].geom_type == 'Polygon' else unary_union([wide, ends])
-# one line along the carriageway from end to end, and one from there to the kerb between two cars: tools/town_ground.py cuts them off where the kerb begins
-        w = LINE / 2; paint.append(unary_union([runs(line, a - w, b + w, LANE - w, LANE + w, side)] + [runs(line, a + k * LONG - w, a + k * LONG + w, LANE, LANE + DEEP + 0.3, side) for k in range(n + 1)]))
-        floor.append(runs(line, a, b, LANE, LANE + DEEP + 0.3, side))
+# nothing is painted but the two corners at the carriageway and a line between two cars; what tells the bay from the street is its paving, from kerb to kerb
+        w = LINE / 2; o, L, B = LANE + 0.26, 0.5, 0.42      # o: beside the row of stones along the carriageway
+        paint.append(unary_union([runs(line, *sorted((v, v + s * L)), o, o + LINE, side) for v, s in ((a, 1), (b, -1))] + [runs(line, *sorted((v, v + s * LINE)), o, o + B, side) for v, s in ((a, 1), (b, -1))]
+            + [runs(line, a + k * LONG - w, a + k * LONG + w, o, LANE + DEEP + 0.3, side) for k in range(1, n)]))
+        floor.append(out[-1].buffer(0.45, join_style='mitre').difference(line.buffer(LANE, cap_style='flat')))
+        rim.append(runs(line, d - 0.6, b + SLANT + 0.6, LANE - 0.02, LANE + 0.18, side).intersection(floor[-1].buffer(0.02)))
         for k in range(n):
             o = a + (k + 0.5) * LONG; p, q = (np.array(line.interpolate(o + v).coords[0]) for v in (-0.6, 0.6)); u = (q - p) / np.hypot(*(q - p)) * side; at = np.array(line.interpolate(o).coords[0]) + np.array([-u[1], u[0]]) * (LANE + DEEP / 2 + 0.05)
             slots.append([*(round(float(v), 3) for v in (*at, *u)), *kind])
-    json.dump(slots, open(raw + 'bays.json', 'w')); print(len(slots), 'places to park in', len(out), 'bays')
-    return unary_union(out) if out else Polygon(), paint, unary_union(floor) if floor else Polygon()
+    return unary_union(out) if out else Polygon(), paint, unary_union(floor) if floor else Polygon(), unary_union(rim) if rim else Polygon()

@@ -133,6 +133,13 @@ func frame() -> void:
 			main.people.spawn_vip()
 			main.vip_in = 999
 		if shot.has("hire"): Game.s.guides[shot.hire] = 1
+		if shot.has("drinks"):   # drinks=9 (with decor=rooftop, in the evening): so many tourists are up at the bar and about to pay
+			for t: Tourism.Tourist in Game.tourism.all.filter(func(o): return o.body and o.state == "walk").slice(0, int(shot.drinks)):
+				t.spent += 40.0
+				Game.tourism.bar.book([t])
+				t.goal = RooftopBar.PLACE
+				Game.tourism.arrived(t)
+				if t.body: main.people.put_at(t.body, main.people.xyz(t.body.path[0]))
 		simulation.run(int(float(shot.get("run", "10")) / float(shot.get("step", "0.05"))))   # let the city run for a while first
 		if shot.has("rose"):   # until Matteo sells one
 			for i in 4000:
@@ -246,9 +253,6 @@ func frame() -> void:
 			main.ui.world.open()
 			if shot.has("pick"): main.ui.world.pick(shot.pick)
 			if shot.has("lon"): main.globe.t_yaw = -deg_to_rad(float(shot.lon)); main.globe.t_pitch = deg_to_rad(float(shot.get("lat", "10"))); main.globe.yaw = main.globe.t_yaw; main.globe.pitch = main.globe.t_pitch      # lon=-90 lat=20: this side of the Earth
-			if shot.has("cities"):
-				main.ui.world.city_list = true
-				main.ui.world.refresh()
 		if shot.has("go") and Game.city != shot.go:
 			Game.w.openAll = true
 			main.ui.world.open()

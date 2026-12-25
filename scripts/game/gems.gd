@@ -25,7 +25,7 @@ const ROME := [
 	{"id": "carousel", "cost": 120, "points": 14, "icon": "carousel", "name": "Carousel", "text": "Eight white horses go round beside the Colosseum."},
 	{"id": "cinema", "cost": 130, "points": 14, "icon": "cinema", "name": "Floating cinema", "text": "Films on the Tiber. The seats float, too."},
 	{"id": "pool", "cost": 140, "points": 16, "icon": "pool", "name": "Rooftop pool", "text": "A swim high above the obelisk, with palms and a flamingo."},
-	{"id": "rooftop", "cost": 150, "points": 18, "icon": "cocktail", "name": "Rooftop bar", "text": "Drinks under strings of lights, with a view over the whole city."},
+	{"id": "rooftop", "cost": 150, "points": 18, "icon": "cocktail", "name": "Rooftop bar", "text": "Opens at 19:00. Before they go home, tourists have a drink up here and leave a quarter of what they have spent that day."},
 ]
 const STATUES := {"paris": "The proud rooster", "cairo": "The cat of the pharaohs", "kyoto": "The fox of the shrines", "gastein": "The ibex", "berlin": "The Berlin bear", "shanghai": "The golden dragon"}
 
