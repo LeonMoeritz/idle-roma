@@ -4,7 +4,8 @@
 
 The exporter knows one path for each direction, in the middle of its half of the road. Here it becomes two: "R" at the kerb, in the
 place of the old one, and "L" beside the strip in the middle, at the end of the list. Turns are made anew for all that may be driven
-(§ 9 StVO): right from the right lane, left from the left one, straight on from both, each into its own lane. Who comes from a street
+(§ 9 StVO): right from the right lane, left from the left one, straight on from both, each into its own lane; where the road goes on
+with one lane, straight on from the left one and the right one is only for turning right. Who comes from a street
 with one lane may turn into either. scripts/traffic.gd picks the lanes for a trip from its end to its start, so that everybody is in
 the right one in time. Writes data/<city>_streets.json."""
 import json, os, sys
@@ -55,12 +56,13 @@ def main(city):
     for q in olds:
         f, t = int(q['from']), int(q['to']); A, B = of[f], of[t]
         if len(A) == 1 and len(B) == 1: new.append((q, A[''], B[''])); continue
-        w = way(q); arm = {way(o) for o in olds if o['from'] == q['from']}; left = -1 in arm; both = len(arm) == 1; fresh.add(q['node'])      # both: a roundabout, there is only one way to go
+        w = way(q); arm = {way(o) for o in olds if o['from'] == q['from']}; both = len(arm) == 1; fresh.add(q['node'])      # both: a roundabout, there is only one way to go
+        only = 'R' if 1 in arm else 'L' if -1 in arm else None
         for l in A:
             if not both and (l == 'L' and w > 0 or l == 'R' and w < 0): continue
             for m in B:
                 if (w == 0 or both) and l and m and l != m: continue
-                if w == 0 and l == 'L' and not m and left: continue      # two into one: the left lane is for those who turn left
+                if w == 0 and l == only and not m: continue      # straight on there is one lane only: the other one is for those who turn (sign 297)
                 new.append((moved(q, beside(P(q), side(l), side(m))), A[l], B[m]))
     lanes = [of[i].get('R') or of[i][''] for i in of] + [of[i]['L'] for i in of if 'L' in of[i]]; T['paths'] = lanes + [q for q, _, _ in new]
     number = {id(q): i for i, q in enumerate(T['paths'])}; before = {id(q): i for i, q in enumerate(paths)}; turned = {}

@@ -1,9 +1,10 @@
 /* Roads on pillars (`air` in a plan, see DECK in streets.js): ramp, deck, parapets with a line of light, pillars. Cars drive on them as on every street
    (`up` of a lane says how high), people walk underneath. */
 const deckPoint = (e, d) => { const n = e.pts.length - 1, t = Math.max(0, Math.min(n, d / e.len * n)), i = Math.min(n - 1, Math.floor(t)), f = t - i; return e.pts[i].map((v, q) => v + (e.pts[i + 1][q] - v) * f); };
-/* Where the pillars stand: every eleven metres, but never on a street below */
+/* Where the pillars stand: every eleven metres, but never on a street below, in the river, under a railway or in a house the road leads through */
+const nearMetro = (x, z, r) => !!window.metro && window.metro.pts.some((p) => Math.hypot(p[0] - x, p[1] - z) < r);
 function deckPillars(e) {
-  const out = [], ground = Streets.edges.filter((q) => !q.outer), clear = (x, z) => ground.every((q) => q.pts.every((p) => Math.hypot(p[0] - x, p[1] - z) > ROAD.kerb + 1.5));
+  const out = [], ground = Streets.edges.filter((q) => !q.outer), clear = (x, z) => Math.abs(x - riverX(z)) > RIVER_HALF + 1.4 && !nearMetro(x, z, 2) && !(CITY.theme.through && CITY.theme.through.at.some(([a, b, r]) => Math.hypot(a - x, b - z) < r)) && ground.every((q) => q.pts.every((p) => Math.hypot(p[0] - x, p[1] - z) > ROAD.kerb + 1.5));
   const from = DECK.flat + DECK.ramp * 0.62, n = Math.max(2, Math.round((e.len - 2 * from) / 11)); for (let i = 0; i <= n; i++) for (const o of [0, 1, -1, 2, -2, 3, -3, 4, -4]) { const d = from + (e.len - 2 * from) * i / n + o, p = deckPoint(e, d); if (d < from - 0.1 || d > e.len - from + 0.1 || !clear(p[0], p[1])) continue; out.push({ x: p[0], z: p[1], ry: Math.atan2(-p[3], p[2]), h: deckAt(e, d) }); break; }
   return out;
 }
@@ -45,7 +46,7 @@ function buildDecks(k, look = {}) {
       });
     }
     /* lamps that lean in over the road, left and right in turn */
-    const from = DECK.flat + DECK.ramp * 0.7, m = Math.max(2, Math.round((e.len - 2 * from) / 8.5)); for (let i = 0; i <= m; i++) stand(from + (e.len - 2 * from) * i / m, () => { const s = i % 2 ? 1 : -1; k.at(s * (W + 0.06), 0, 0, 0, () => { k.box(0, -0.1, 0, 0.16, 0.5, 0.2, c.steel); let q = [0, 0.3, 0]; for (const [u, v] of [[0.03, 1.4], [0, 2.2], [-0.22, 2.75], [-0.7, 3.02], [-1.25, 3.05]]) { const r = [s * u, v, 0]; k.beam(q, r, 0.075, c.edge); q = r; } k.lit(-2.2, () => k.box(-s * 0.98, 2.96, 0, 0.6, 0.05, 0.14, '#fff0cf')); k.mark(-s * 0.98, 2.9, 0, '#ffe2b0', 0.75, 2.6); }); });
+    const from = DECK.flat + DECK.ramp * 0.7, m = Math.max(2, Math.round((e.len - 2 * from) / 8.5)); for (let i = 0; i <= m; i++) { const d = from + (e.len - 2 * from) * i / m, p = deckPoint(e, d); if (!nearMetro(p[0], p[1], 5.5)) stand(d, () => { const s = i % 2 ? 1 : -1; k.at(s * (W + 0.06), 0, 0, 0, () => { k.box(0, -0.1, 0, 0.16, 0.5, 0.2, c.steel); let q = [0, 0.3, 0]; for (const [u, v] of [[0.03, 1.4], [0, 2.2], [-0.22, 2.75], [-0.7, 3.02], [-1.25, 3.05]]) { const r = [s * u, v, 0]; k.beam(q, r, 0.075, c.edge); q = r; } k.lit(-2.2, () => k.box(-s * 0.98, 2.96, 0, 0.6, 0.05, 0.14, '#fff0cf')); k.mark(-s * 0.98, 2.9, 0, '#ffe2b0', 0.75, 2.6); }); }); }
     for (const q of deckPillars(e)) k.at(q.x, 0, q.z, q.ry, () => { const h = q.h - T - 0.46; k.box(0, 0, 0, 1.5, 0.2, 1.3, c.wall); k.box(0, 0.18, 0, 0.8, Math.max(0.2, h - 0.68), 0.66, c.pillar); k.box(0, h - 0.52, 0, 2.7, 0.56, 0.74, c.pillar); for (const s of [1, -1]) k.beam([s * 0.3, h - 1, 0], [s * 1.2, h - 0.3, 0], 0.4, c.pillar); k.lit(-1.4, () => { for (const z of [0.34, -0.34]) k.box(0, 0.5, z, 0.09, Math.max(0.3, h - 1.3), 0.02, glow); }); });
   });
 }

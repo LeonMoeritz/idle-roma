@@ -4,19 +4,19 @@
 const SHANGHAI_HILLS = [];
 
 /* The streets are those of the real town, much simplified: Riverside Avenue round the headland, Century Avenue at an angle from the roundabout with the round footbridge,
-   the Bund along the water, Nanjing Road for those who walk, Tibet Road from end to end, Yan'an Road on its pillars, bridges like those of Nanpu and Yangpu. */
+   the Bund along the water, Nanjing Road for those who walk, Tibet Road from end to end, the expressway that winds across all of it on its pillars, bridges like those of Nanpu and Yangpu. */
 function shanghaiPlan() {
   const river = { x: -4, amp: 34, freq: 0.028, phase: 56.1, half: 11, level: -1.5 }, { bridges, end } = riverPoints(river, [-58, 57]), P = { x: -43, z: 0, r: 7.5 }, G = (d) => { const p = ringPoint(d, 116.5, 92); return [p[0] + 4.5, p[1]]; };
   const X = (z) => river.x + river.amp * Math.sin(river.freq * (z + river.phase)), L = (z) => river.amp * river.freq * Math.cos(river.freq * (z + river.phase)), quay = (z, side) => [X(z) + side * (river.half + 4.15 * Math.hypot(1, L(z))), z], E = (z) => quay(z, 1), W = (z) => quay(z, -1);
   return {
     map: { x: 4.5, z: 0, a: 116.5, b: 92, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[-14, 8, 0.1], [12, 11, 0.08], [34, 9, 0.12]], park: [-52, 67], hills: SHANGHAI_HILLS, balloons: [[81, 34, 34], [-62, 38, 22], [79, 34, -52]],
     nodes: {
-      gateNW: G(-150), gateN: [W(-91)[0], -91], gateQn: [E(-91)[0], -91], gateNE: G(-38), gateE: G(3), gateSE: G(50), gateQs: [E(91)[0], 91], gateS: [W(91)[0], 91], gateW: G(176),
+      gateNW: G(-150), gateN: [W(-91)[0], -91], gateQn: [E(-91)[0], -91], gateNE: G(-38), gateE: G(3), gateSE: G(50), gateQs: [E(91)[0], 91], gateS: [W(91)[0], 91], gateW: G(176), gateHW: G(-134), gateHE: G(15),
       gE: ringAt(P, 0), gC: ringAt(P, -135), gS: ringAt(P, 90),
       bW1: end(0, -1), bE1: end(0, 1), bW2: end(1, -1), bE2: end(1, 1),
       pearl: [-5, 0], cw: W(-37), cc: W(0), cl: W(17), cs: W(37), qn: [-38, -64], qc: [-43, 17], qm: [-43, 40], qs: [-36.5, 55.8], hn: [-60, -64.8], hw: [-80, -37], hl: [-74.5, -12], hc: [-72.5, 14], hs: [-72, 40.6], dream: [-94, 8.4], airport: [-88, 50],
       ca: [-61.5, -18.5], tower: [-47, -27.5], lw: [-28.4, -33.6], mz: [-28, 0], ms: [-28, 17], stars: [-57.5, 40.4],
-      tn: E(-27), tst: E(0), hung: E(25), nn: [66, -61], jordan: [68.6, -27], yau: [70.4, 0], nr: [68.8, 25], ns: [66, 60], kn: [97, -59], kw: [97.4, -28], ke: [96, 3.4], ks: [97, 33], termini: [98, 61], fn: [83.6, -61], fs: [83.6, 60.4], jingan: [109, 4.2], garden: [50.5, -27.4], trees: [49, 58.6], bund: [57.6, 0]
+      tn: E(-27), tst: E(0), hung: E(25), nn: [66, -61], jordan: [68.6, -27], yau: [70.4, 0], nr: [68.8, 25], ns: [66, 60], kn: [97, -59], kw: [97.4, -28], ke: [96, 3.4], ks: [97, 33], termini: [98, 61], jingan: [109, 4.2], garden: [50.5, -27.4], trees: [49, 58.6], bund: [57.6, 0]
     },
     streets: [
       { name: 'Riverside Avenue', rank: 1, pave: 9, front: 3.55, pts: ['bW1', 'cw', W(-18), 'cc', 'cl', 'cs', 'bW2'] },
@@ -31,14 +31,15 @@ function shanghaiPlan() {
       { name: 'Dongchang Road', rank: 1, pave: 9, main: true, lanes: 2, pts: ['hs', 'stars', 'qm', 'cs'] },
       { name: 'Castle Road', pave: 9, front: 3.55, pts: ['gateW', 'dream'] }, { name: 'Meadow Road', pave: 9, front: 3.55, pts: ['hc', 'dream'] }, 
       { name: 'The Bund', rank: 1, pave: 9, front: 3.55, pts: ['gateQn', E(-75), 'bE1', E(-42), 'tn', E(-13), 'tst', E(12.4), 'hung', E(42), 'bE2', E(74), 'gateQs'] },
-      { name: 'Renmin Road', rank: 1, pave: 9, main: true, lanes: 2, pts: ['bE1', 'nn', 'fn', 'kn'] }, { name: 'Renmin Road', pave: 9, front: 3.55, pts: ['kn', 'gateNE'] },
+      { name: 'Renmin Road', rank: 1, pave: 9, main: true, lanes: 2, pts: ['bE1', 'nn', [83.6, -61], 'kn'] }, { name: 'Renmin Road', pave: 9, front: 3.55, pts: ['kn', 'gateNE'] },
       { name: 'West Nanjing Road', pave: 9, front: 3.55, pts: ['ke', 'jingan', 'gateE'] },
-      { name: 'Hengfeng Road', rank: 1, pave: 9, main: true, lanes: 2, pts: ['bE2', 'trees', 'ns', 'fs', 'termini'] },
+      { name: 'Hengfeng Road', rank: 1, pave: 9, main: true, lanes: 2, pts: ['bE2', 'trees', 'ns', [83.6, 60.4], 'termini'] },
       { name: 'Chengdu Road', pave: 9, front: 3.55, pts: ['kn', [98.6, -44], 'kw', [96, -12], 'ke', [97.6, 18], 'ks', [97, 47], 'termini', 'gateSE'] },
       { name: 'Tibet Road', rank: 1, pave: 9, main: true, lanes: 2, pts: ['nn', [66.8, -44], 'jordan', [70.4, -13], 'yau', [70.4, 12.4], 'nr', [67.2, 43], 'ns'] },
       /* Alleys for cars, one lane and one way under the boards */
-      { name: 'Fuzhou Road', pave: 5, alley: true, pts: [[70.4, 12.4], [83, 12.2], [97.2, 14]] }, { name: 'Yincheng Road', pave: 5, alley: true, pts: ['hl', [-64.5, -5.5], [-56.5, 6], 'qc'] },
-      { name: "Yan'an Elevated Road", rank: 1, pave: 0, air: 3.7, pts: ['fn', [83.6, -44], [82.6, -12], [84.2, 18], [83.6, 46], 'fs'] },
+      { name: 'Fuzhou Road', pave: 5, alley: true, pts: [[70.4, 14.4], [83, 20], [97.5, 19]] }, { name: 'Yincheng Road', pave: 5, alley: true, pts: ['hl', [-64.5, -5.5], [-56.5, 6], 'qc'] },
+/* From one end of the map to the other: in from the hills, past the towers of Lujiazui, high over the river, through a skyscraper and out into the country. It never comes down in between. */
+      { name: "Yan'an Elevated Road", rank: 1, pave: 0, air: 3.7, ramp: 16, hill: [32, 58, 3.9], pts: ['gateHW', [-75, -69.5], [-65, -62], [-51, -60.2], [-38, -58.4], [-29.6, -50.4], [-28, -36], [-27.6, -20], [-24.8, -4.6], [-16.5, 6.4], [-3, 12], [12, 12], [28, 9.6], [42, 7], [53, 6.2], [64, 6.6], [74, 8.2], [83, 9], [91, 8.4], [98, 8.8], [107, 14.5], 'gateHE'] },
       { name: 'Yangpu Bridge', pave: 0, bridge: true, pts: ['bW1', 'bE1'] }, { name: 'Nanpu Bridge', pave: 0, bridge: true, pts: ['bW2', 'bE2'] },
       { name: 'Mingzhu Circle', pave: 10, ring: 'piazza', c: P, pts: ['gE', 'gC', 'gS'] },
       /* The heart of the town belongs to those who walk: cars go round it and are left at its edge. foot = from the middle to the houses: 4 where the Maglev runs over it, about 2.5 in a lane. */
@@ -48,6 +49,7 @@ function shanghaiPlan() {
       { name: 'Nanjing Road', foot: 4, pts: ['tst', 'bund', 'yau'] }, { name: 'Nanjing Road', foot: 3.4, pts: ['yau', [83, -0.6], [96, -1]] },
       { name: 'Fuyou Road', foot: 4, pts: ['tn', 'garden', 'jordan'] }, { name: 'Jiujiang Road', foot: 2.4, pts: [E(12.4), [57, 12.6], [70.4, 12.4]] }, { name: 'Hankou Road', foot: 4, pts: ['hung', 'nr'] }, { name: 'Shandong Lane', foot: 2.4, pts: ['bund', [57, 12.6], [56.4, 25]] },
       { name: 'Huaihai Road', foot: 4, pts: ['jordan', 'kw'] }, { name: 'Xintiandi', foot: 4, pts: ['nr', 'ks'] }, { name: 'Fumin Lane', foot: 2.4, pts: [[70.4, -13], [83, -13.2], [96, -12]] },
+      { name: 'Shanxi Lane', foot: 2.6, pts: [[83.6, -61], [87, -52], [83, -44.6]] }, { name: 'Shanxi Lane', foot: 2.6, pts: [[83, -44.6], [79.6, -36], [82.4, -27.4]] }, { name: 'Shanxi Lane', foot: 2.4, pts: [[82.4, -27.4], [86, -20], [83, -13.2]] }, { name: 'Maoming Lane', foot: 2.6, pts: [[83, 45], [87, 53], [83.6, 60.4]] },
       { name: 'Yongkang Lane', foot: 2.4, pts: [[67.2, 43], [83, 45], [97, 47]] }, { name: 'Tianzifang', foot: 2.4, pts: [[66.8, -44], [83, -44.6], [98.6, -44]] }
     ],
     entrances: ['gateNW', 'gateN', 'gateQn', 'gateNE', 'gateE', 'gateSE', 'gateQs', 'gateS', 'gateW', 'termini', 'airport'],
@@ -699,8 +701,48 @@ function shRing(k) {
   }
   let last = -9; for (let i = 0; i < 72; i++) { const a = i / 72 * TAU; if (a - last < 0.6 || a > TAU - 0.5 || !open(a, 5)) continue; last = a; const [x, z] = P(R, a); k.cyl(x, 0.1, z, 0.13, 0.17, Y - 0.44, 8, '#dfe4e9'); k.beam([x, Y - 0.9, z], [...P(R - W * 0.8, a)].flatMap((v, j) => j ? [Y - 0.34, v] : [v]), 0.1, '#dfe4e9'); k.beam([x, Y - 0.9, z], [...P(R + W * 0.8, a)].flatMap((v, j) => j ? [Y - 0.34, v] : [v]), 0.1, '#dfe4e9'); }
 }
+/* ---------- the skyscraper the expressway goes through, and the pylons that carry it over the river ---------- */
+const GATE = { at: [83, 9], half: 3.35, north: 3.1, south: 4, deep: 8.4, y: 10.4, h: 36 };
+const deckBy = (e, [x, z]) => { let best = [1e9, 0]; e.pts.forEach((p, i) => { const l = Math.hypot(p[0] - x, p[1] - z); if (l < best[0]) best = [l, i / (e.pts.length - 1) * e.len]; }); return best[1]; };
+const gateStands = () => Streets.decks.flatMap((e) => { const p = deckPoint(e, deckBy(e, GATE.at)), out = []; for (const [s, w] of [[-1, GATE.north], [1, GATE.south]]) for (const u of [-0.32, 0, 0.32]) out.push([p[0] + p[2] * s * (GATE.half + w / 2) + p[3] * u * GATE.deep, p[1] + p[3] * s * (GATE.half + w / 2) - p[2] * u * GATE.deep, 1.9]); return out; });
+function shGate(k, e) {
+  const d = deckBy(e, GATE.at), p = deckPoint(e, d), { half, north, south, deep, y: Y, h } = GATE, N = -half - north, S = half + south, mid = (N + S) / 2, wide = S - N, T = Y + floors(h - Y), C = '#1f3f5c', glow = ['#19e3ff', '#ff2f8e'];
+  /* x = across the road, to the right of who drives from west to east */
+  k.at(p[0], 0, p[1], Math.atan2(-p[3], p[2]), () => {
+    const box = (x0, x1, z0, z1) => [[x0, z1], [x1, z1], [x1, z0], [x0, z0]], D = deep / 2;
+    for (const [a, b, c] of [[N, -half, 0], [half, S, 1]]) {
+      const m = (a + b) / 2, w = b - a; k.box(m, 0.1, 0, w + 0.1, 0.5, deep + 0.1, '#3a4252'); k.at(m, 0, 0, 0, () => { for (const s of [1, -1]) k.at(0, 0, s * D, s > 0 ? 0 : Math.PI, () => { SHINE(k, 1.1, () => k.box(0, 0.6, 0.02, w - 0.6, 1.5, 0.05, '#bfe9ff')); k.box(0, 2.2, 0.35, w - 0.2, 0.12, 0.8, HK.dark); tube(k, 0, 2.14, 0.72, w - 0.3, 0.06, 0.05, glow[c]); }); });
+      walls(k, PANE.tower, [[2.3, box(a, b, -D, D)], [Y, box(a, b, -D, D)]], C);
+    }
+    /* the ceiling of the passage: dark, with ribs of light over the lanes */
+    k.box(0, Y - 0.25, 0, half * 2, 0.25, deep, '#2b3140'); for (let i = 0; i < 4; i++) tube(k, 0, Y - 0.32, -D + 1 + i * (deep - 2) / 3, half * 2 - 0.5, 0.07, 0.16, i % 2 ? '#ffffff' : glow[0]);
+    /* a frame of light round the mouth on either side, so that one sees from afar where the road goes in */
+    for (const s of [1, -1]) { for (const x of [-1, 1]) { tube(k, x * half, 0.6, s * (D + 0.05), 0.16, Y - 0.6, 0.08, glow[0], 1.6); tube(k, x * (half + 0.3), 0.6, s * (D + 0.05), 0.07, Y - 0.3, 0.06, glow[1]); } tube(k, 0, Y - 0.02, s * (D + 0.05), half * 2 + 0.16, 0.16, 0.08, glow[0], 1.6); tube(k, 0, Y + 0.32, s * (D + 0.05), half * 2 + 0.66, 0.07, 0.06, glow[1]); k.mark(0, Y - 0.8, s * (D + 0.4), glow[0], 1.1, 3.4); }
+    /* the house above: the glass draws in twice, terraces with trees on the shoulders */
+    const a = Y + floors((T - Y) * 0.42), b = Y + floors((T - Y) * 0.78), R = (q, z) => box(N + q, S - q, -D + z, D - z);
+    walls(k, PANE.tower, [[Y, R(0, 0)], [a, R(0, 0)]], C); walls(k, PANE.tower, [[a, R(1.3, 0.8)], [b, R(1.3, 0.8)]], '#24506e'); walls(k, PANE.tower, [[b, R(2.6, 1.6)], [T, R(3, 1.9)]], '#2a6079');
+    for (const [y, q, z] of [[a, 0, 0], [b, 1.3, 0.8], [T, 3, 1.9]]) { cap(k, R(q, z), y, '#6f7888'); band(k, R(q, z), y - 0.12, 0.12, y === b ? glow[1] : glow[0], 1.4); }
+    k.wave(0.02, () => { for (const [y, q, z] of [[a, 0.65, 0.4], [b, 1.95, 1.2]]) for (const x of [N + q, S - q]) for (const u of [-0.6, 0, 0.6]) k.ball(x, y + 0.42, u * (D - z), 0.46, HK_WOOD[Math.abs(Math.round(u * 2 + y)) % 4], { detail: 0 }); });
+    for (const x of [N, S]) for (const z of [-D, D]) tube(k, x, Y, z, 0.1, a - Y, 0.1, glow[x > 0 ? 1 : 0]);
+    k.box(mid, T, 0, wide - 7.6, 0.9, 2.2, '#8b95a5'); mast(k, mid + 0.8, T + 0.9, 0, 4.2); k.box(mid - 0.9, T + 0.9, 0.3, 0.9, 0.5, 0.9, HK.steelD);
+    /* the name over the road, on both sides */
+    for (const s of [1, -1]) k.at(0, 0, 0, s > 0 ? 0 : Math.PI, () => { k.box(0, Y + 0.75, D + 0.08, 4.6, 1.25, 0.14, '#10151f'); neon(k, 0, Y + 1.38, D + 0.17, 4.3, 1.05, glow[1]); });
+  });
+}
+/* Over the river the road hangs from two pylons that stand in the water at the walls, cables like the strings of a harp, light along each */
+function shPylons(k, e) {
+  let last = false; const banks = []; for (let d = 0; d < e.len; d += 0.4) { const p = deckPoint(e, d), wet = Math.abs(p[0] - riverX(p[1])) < RIVER_HALF - 1.3; if (wet !== last) banks.push(d); last = wet; }
+  if (banks.length !== 2) return; const W = DECK.half + 0.42, half = (banks[1] - banks[0]) / 2;
+  banks.forEach((d, n) => { const p = deckPoint(e, d), h = deckAt(e, d), top = h + 11.5; k.at(p[0], 0, p[1], Math.atan2(-p[3], p[2]), () => {
+    for (const s of [1, -1]) { k.box(s * (W + 0.5), WATER_Y - 0.6, 0, 1.5, 1.5, 1.9, '#9aa1ad'); k.beam([s * (W + 0.5), WATER_Y + 0.6, 0], [s * (W + 0.12), h - 0.7, 0], 0.62, '#dfe5eb'); k.beam([s * (W + 0.12), h - 0.8, 0], [s * 0.34, top, 0], 0.5, '#eef2f6'); SHINE(k, 1.5, () => k.beam([s * (W + 0.4), h, 0], [s * 0.62, top - 0.3, 0], 0.07, '#19e3ff')); }
+    k.box(0, h - 1.15, 0, W * 2 + 0.5, 0.45, 0.7, '#cfd6de'); k.box(0, h + 7.2, 0, 2.3, 0.3, 0.4, '#dfe5eb'); mast(k, 0, top - 0.1, 0, 1.5);
+  });
+    const up = (y, s) => { const f = (y - h) / 11.5; return [p[0] + p[2] * s * (W * (1 - f) + 0.34 * f), y, p[1] + p[3] * s * (W * (1 - f) + 0.34 * f)]; };
+    for (const s of [1, -1]) for (const f of [1, -1]) for (let i = 1; i <= 5; i++) { const to = d + f * i * half / 5.4, q = deckPoint(e, to), end = [q[0] + q[2] * s * (DECK.half + 0.02), deckAt(e, to) + 0.36, q[1] + q[3] * s * (DECK.half + 0.02)]; ray(k, up(h + 5.4 + i * 1.1, s), end, 0.045, n ? '#ff7ab8' : '#8fefff', 1.1); }
+  });
+}
 const HK_THEME = {
-  stands: ringStands, climbs: ringWays,
+  stands: () => [...ringStands(), ...gateStands()], climbs: ringWays, through: { at: [[...GATE.at, 7]], build(k, e) { shGate(k, e); shPylons(k, e); } },
   carPark: HK_CAR_PARK, blocks: HK_BLOCKS,
   metro: { way: ['cw', 'tn', 'garden', 'jordan', 'kw', 'ke', 'ks', 'nr', 'hung', 'cl', 'cs', 'qm', 'stars', 'hs', 'hc', 'hl', 'hw', 'hn', 'qn', 'bW1'],
     stops: [{ at: ['bW1', 'cw'], name: 'Lujiazui' }, { at: ['garden', 'jordan'], name: 'Yu Garden' }, { at: ['kw', 'ke'], name: "Jing'an Temple" }, { at: ['ke', 'ks'], name: 'Hongqiao' }, { at: ['hung', 'nr'], name: 'The Bund' }, { at: ['cs', 'qm'], name: 'Pudong South Road' }, { at: ['stars', 'hs'], name: 'Astronomy Museum' }, { at: ['hc', 'hl'], name: 'Castle of Dreams' }, { at: ['hn', 'qn'], name: 'Pudong Avenue' }] }, deck: { tar: '#6f737c', side: '#b4b9c1' },
