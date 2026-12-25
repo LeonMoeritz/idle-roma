@@ -210,7 +210,7 @@ float made_of(vec3 s, int kind, float sways, vec3 wn) {
 		if (distance(s, vec3(0.5608, 0.5412, 0.5137)) < 0.008) k = SETTS;      // Berlin: the small dark stones along kerbs and walls (foot in tools/town_ground.py)
 		else if (stones > 0.5) k = int(stones < 1.5 ? g_ways.x : g_ways.y);
 		else if (green) return 0.0;
-		else if (over_ground < -0.05) k = SAND;
+		else if (over_ground < -0.05 || kind == 22 && g_rise.w > 0.0 && s.r > s.b * 1.3) k = SAND;      // also the trodden paths to the huts of Bad Gastein
 		else k = int(over_ground > 0.105 && light < 0.58 ? g_ways.x : over_ground < 0.075 ? g_ways.z : g_ways.y);
 	}
 	else if (kind == 12) k = WOOD;

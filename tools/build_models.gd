@@ -275,6 +275,9 @@ func _pave(parts: Array) -> Array:
 					if band > 40 and _lawn(piece) > 0:   # nor its airport
 						all.append(piece)
 						continue
+					if piece[0][8] >= 22 * PANE and piece[0][8] < 23 * PANE:      # a trodden path of Bad Gastein: tread() in tools/outskirts.py
+						all.append(piece)
+						continue
 					for q in piece:
 						q[3] = paved.r; q[4] = paved.g; q[5] = paved.b
 						if band > 40 and q[1] < 0.13 and absf(q[0] - river.x - river.amp * sin((q[2] + river.phase) * river.freq)) > river.half + 0.5: q[1] = 0.0   # small waves and the old river bank of the open country look like cracks in the paving

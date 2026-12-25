@@ -94,23 +94,23 @@ def bite(t, where, wide, q0, q1, inside, touches, small=0.55):
     a, b, c = t[k], t[(k + 1) % 3], t[(k + 2) % 3]; m = tuple((u + v) / 2 for u, v in zip(a, b)); A, B = (a, m, c), (m, b, c); x, y = (bite(q, where, wide, q0, q1, inside, touches, small) for q in (A, B))
     return [t] if x == [A] and y == [B] else x + y
 
-def cave(m, at, R, high, low, q, deep=11.0, bed=-3.3, front=0.0):
-    """Where water comes out of the mountain, or goes into it: a mouth of natural rock, black inside. R: half its width, high: of the vault, low: where its walls begin, below the water, bed: how deep that is, front: where the bed begins"""
-    N = 11; ring = [(-1.0, low)] + [(-math.cos(i / N * math.pi) * (1 + 0.1 * math.sin(i * 2.3)), max(low + 0.8, high * math.sin(i / N * math.pi) ** 0.8 * (1 + 0.08 * math.sin(i * 1.7 + 1)))) for i in range(N + 1)] + [(1.0, low)]; rows = []
-    for k, d in enumerate((-0.6, 1.8, 4.2, 7.0, deep)): w = R * (1 - 0.05 * k); rows.append([at(s * w * q.uniform(0.95, 1.05), y * (1 - 0.05 * k) + (q.uniform(-0.2, 0.2) if y > low else 0), d + q.uniform(-0.35, 0.35)) for s, y in ring])
+def cave(m, at, R, high, low, q, deep=11.0, bed=-3.3, front=0.0, base=0.0, flat=0.8, block=1.9):
+    """Where water comes out of the mountain, or goes into it: a mouth of natural rock, black inside. R: half its width, high: of the vault, low: where its walls begin, below the water, bed: how deep that is, front: where the bed begins. base: how high its water lies (high is counted from there), flat: the smaller, the flatter its roof, block: how big the rocks around it are"""
+    N = 11; ring = [(-1.0, low)] + [(-math.cos(i / N * math.pi) * (1 + 0.1 * math.sin(i * 2.3)), max(low + 0.8, base + high * max(0.0, math.sin(i / N * math.pi)) ** flat * (1 + (0.08 if flat > 0.7 else 0.17) * math.sin(i * 1.7 + 1)))) for i in range(N + 1)] + [(1.0, low)]; rows = []
+    for k, d in enumerate((-0.6, 1.8, 4.2, 7.0, deep)): w = R * (1 - 0.05 * k); rows.append([at(s * w * q.uniform(0.95, 1.05), base + (y - base) * (1 - 0.05 * k) + (q.uniform(-0.2, 0.2) if y > low else 0), d + q.uniform(-0.35, 0.35)) for s, y in ring])
     shade = [0.72, 0.42, 0.22, 0.1]
     for k, (A, B) in enumerate(zip(rows, rows[1:])):
         for i in range(len(ring) - 1):
-            for t in ((A[i], B[i], B[i + 1]), (A[i], B[i + 1], A[i + 1])): c = stone(*np.mean(t, 0)); facing(m, t, at(0, high * 0.3, 0), tuple(v * shade[k] for v in c))
-    for i in range(1, len(ring) - 1): facing(m, (rows[-1][0], rows[-1][i], rows[-1][i + 1]), at(0, high * 0.3, 0), (0.03, 0.035, 0.045))
+            for t in ((A[i], B[i], B[i + 1]), (A[i], B[i + 1], A[i + 1])): c = stone(*np.mean(t, 0)); facing(m, t, at(0, base + high * 0.3, 0), tuple(v * shade[k] for v in c))
+    for i in range(1, len(ring) - 1): facing(m, (rows[-1][0], rows[-1][i], rows[-1][i + 1]), at(0, base + high * 0.3, 0), (0.03, 0.035, 0.045))
     floor = [at(s * R * 1.7, bed, d) for d in (front, deep + 1) for s in (-1, 1)]
-    for t in ((floor[0], floor[1], floor[2]), (floor[1], floor[3], floor[2])): facing(m, t, at(0, high * 4, 0), (0.1, 0.16, 0.18))      # the bed below the water
+    for t in ((floor[0], floor[1], floor[2]), (floor[1], floor[3], floor[2])): facing(m, t, at(0, base + high * 4, 0), (0.1, 0.16, 0.18))      # the bed below the water
     # behind the boulders a face of rock spreads out from the edge of the mouth and runs into the mountain: nothing shows of where the ground ends
-    skirt = [[at(s * R * f, low if y <= low else y * (1 + (f - 1) * R / high) + (q.uniform(-0.25, 0.25) if f > 1 else 0), d) for s, y in ring] for f, d in ((0.97, -0.1), (1.35, 0.9), (1.75, 2.6), (2.2, 4.4))]
+    skirt = [[at(s * R * f, low if y <= low else base + (y - base) * (1 + (f - 1) * R / max(high, 4.0)) + (q.uniform(-0.25, 0.25) if f > 1 else 0), d) for s, y in ring] for f, d in ((0.97, -0.1), (1.35, 0.9), (1.75, 2.6), (2.2, 4.4))]
     for A, B in zip(skirt, skirt[1:]):
         for i in range(len(ring) - 1):
-            for t in ((A[i], B[i], B[i + 1]), (A[i], B[i + 1], A[i + 1])): facing(m, t, at(0, high * 0.4, -30), stone(*np.mean(t, 0), q.uniform(-0.3, 0.3)))
-    collar(m, at, [(s * R, y) for s, y in ring[1:-1]], q, low)
+            for t in ((A[i], B[i], B[i + 1]), (A[i], B[i + 1], A[i + 1])): facing(m, t, at(0, base + high * 0.4, -30), stone(*np.mean(t, 0), q.uniform(-0.3, 0.3)))
+    collar(m, at, [(s * R, y) for s, y in ring[1:-1]], q, low, block)
 
 def collar(m, at, rim, q, low=-0.6, size=1.9, out=1.0, rows=2):
     """Rock all around an opening, so that it belongs to the mountain and nothing shows of where the ground was cut open for it. rim: its edge from the left foot over the top to the right one"""
