@@ -50,6 +50,36 @@ PARIS_THEME.harbour = (k) => {
 };
 const PA_COPING = 1.85;
 
+/* ---------- Rome: rowing clubs with their eights, a bar on a raft, painted boats, men with rods on the wall, ducks ---------- */
+function rmShell(k, i) {      /* a four, slim as a needle, its oars flat on the water */
+  hbHull(k, { L: 5, W: 0.55, H: 0.26, bow: 0.05, back: 0.03, stern: 0.3, deck: 0.1, sharp: 1.6, lean: 0.1, cols: ['#8a2f2a', '#f4efe4', ['#c8452f', '#2f5f9e', '#e0a83a'][i % 3], '#f4efe4'], inner: '#d9b27c' });
+  for (let j = 0; j < 4; j++) { const z = -1.3 + j * 0.8, d = j % 2 ? 1 : -1; k.box(0, 0.2, z, 0.28, 0.34, 0.24, ['#f4efe4', '#c8452f'][(i + 1) % 2]); k.box(0, 0.54, z, 0.18, 0.2, 0.18, '#e8b48c'); k.beam([d * 0.1, 0.42, z + 0.15], [d * 0.95, 0.12, z + 0.35], 0.04, '#e8d0a0'); k.box(d * 1.08, 0.1, z + 0.37, 0.32, 0.03, 0.14, '#c8452f'); }
+}
+function rmClub(k, i) {      /* the club house on its raft: boats in a rack below, a terrace on top */
+  const W = ['#f0c98a', '#e79a6a', '#f6e6c4'][i % 3], T = ['#c8452f', '#2f5f9e', '#3a7a5c'][i % 3]; k.box(0, -0.2, 0, 2.2, 0.62, 6.4, '#6a5a48'); k.box(0, 0.42, 0, 2.3, 0.08, 6.5, '#c9a06a'); k.box(-0.1, 0.5, -0.6, 1.6, 1.4, 4.4, W); k.box(-0.1, 1.9, -0.6, 1.9, 0.1, 4.7, '#f6ecd6');
+  k.lit(-0.3, () => { for (let j = 0; j < 4; j++) k.box(0.71, 0.95, -2.2 + j * 1.06, 0.04, 0.6, 0.6, '#ffe0a0'); k.box(-0.1, 0.55, 1.61, 0.7, 1.05, 0.04, '#ffe0a0'); }); for (let j = 0; j < 4; j++) k.box(0.76, 1.6, -2.2 + j * 1.06, 0.14, 0.08, 0.8, T);
+  for (const x of [-1, 0.8]) for (let j = 0; j < 5; j++) k.box(x, 2, -2.8 + j * 1.1, 0.05, 0.42, 0.05, '#f6ecd6'); for (const x of [-1, 0.8]) k.box(x, 2.4, -0.6, 0.06, 0.05, 4.5, '#f6ecd6'); hbParasol(k, -0.2, 2, -1.7, '#f6ecd6', T); hbParasol(k, -0.1, 2, 0.4, '#f6ecd6', T); hbMan(k, 0.45, 1.9, -0.7, i); hbMan(k, -0.6, 1.9, 0.9, i + 1);
+  for (let j = 0; j < 5; j++) k.box(-0.1, 1.72 - j * 0.03, 1.8 + j * 0.28, 1.7, 0.05, 0.28, j % 2 ? '#fbf6ea' : T); for (const x of [-0.85, 0.65]) k.box(x, 0.5, 2.95, 0.05, 1.15, 0.05, '#f6ecd6'); k.beam([0.95, 0.5, 2.9], [0.95, 3.3, 2.9], 0.05, '#e4e0d6'); k.box(0.95, 2.85, 2.6, 0.03, 0.4, 0.55, T); k.box(0.95, 2.98, 2.6, 0.04, 0.13, 0.55, '#fbf6ea'); hbBulbs(k, [-1, 2.75, -2.8], [0.95, 3.2, 2.9], 9, 0.25); k.mark(0, 1.6, 2.4, '#ffc27a', 1); k.mark(0, 2.5, -0.8, '#ffc27a', 0.8);
+}
+function rmBar(k) {      /* a summer bar: planks, tables, deck chairs, lemons in pots, strings of lights */
+  k.box(0, -0.2, 0, 2.3, 0.6, 8, '#6a5a48'); for (let j = 0; j < 10; j++) k.box(0, 0.4, -3.6 + j * 0.8, 2.36, 0.07, 0.76, j % 2 ? '#d8b27a' : '#c9a06a'); k.box(0, 0.47, -3.1, 1.7, 1.2, 1.2, '#3f8f9a'); k.box(0, 1.2, -2.48, 1.3, 0.05, 0.3, '#f6ecd6'); k.lit(-0.25, () => k.box(0, 1.24, -2.52, 1.3, 0.4, 0.05, '#ffe0a0')); for (let j = 0; j < 6; j++) k.box(-0.83 + j * 0.332, 1.72, -2.9, 0.332, 0.07, 1.9, j % 2 ? '#fbf6ea' : '#e0a83a');
+  for (let j = 0; j < 3; j++) { const z = -1.2 + j * 1.45, x = j % 2 ? 0.45 : -0.4; k.cyl(x, 0.47, z, 0.05, 0.05, 0.5, 5, '#8a8f96'); k.cyl(x, 0.97, z, 0.33, 0.33, 0.05, 8, '#fbf6ea'); hbMan(k, x + (j % 2 ? -0.65 : 0.7), 0.4, z, j); k.lit(-1.9, () => k.box(x, 1.02, z, 0.08, 0.12, 0.08, '#ffd98a')); }
+  hbParasol(k, 0.45, 0.6, 0.25, '#fbf6ea', '#e0a83a'); for (const [x, z] of [[-0.6, 3.1], [0.35, 3.1]]) { k.box(x, 0.62, z, 0.5, 0.06, 1.2, '#fbf6ea'); k.box(x, 0.78, z - 0.6, 0.5, 0.06, 0.5, '#e0a83a', { rx: -0.8 }); } for (const [x, z] of [[-0.95, 3.75], [0.95, 3.75], [-0.95, -2.1], [0.95, -2.1]]) { k.cyl(x, 0.47, z, 0.2, 0.15, 0.3, 7, '#c8703a'); k.ball(x, 1, z, 0.32, '#5fa046', { detail: 0 }); k.ball(x + 0.16, 1.05, z + 0.2, 0.09, '#ffd84a', { detail: 0 }); }
+  for (const x of [-1.05, 1.05]) { k.box(x, 0.47, 3.8, 0.06, 2, 0.06, '#7a5a42'); hbBulbs(k, [x, 2.4, 3.8], [x * 0.8, 1.9, -2.2], 11, 0.3); } hbBulbs(k, [-1.05, 2.4, 3.8], [1.05, 2.4, 3.8], 5, 0.15); for (const z of [-2, 0.6, 3]) k.mark(0, 1.5, z, '#ffbe6a', 0.95);
+}
+const rmBoat = (k, i) => { hbHull(k, { L: 3, W: 1.05, H: 0.38, bow: 0.22, back: 0.1, stern: 0.6, deck: 0.14, sharp: 2.4, lean: 0.2, cols: ['#3a4a5a', '#fbf6ea', ['#2f7fae', '#c8452f', '#e0a83a', '#3f8a5c'][i % 4], '#d9b27c'], inner: '#c79a63' }); for (const z of [-0.7, 0.3]) k.box(0, 0.3, z, 0.85, 0.05, 0.22, '#c79a63'); if (i % 3 === 0) hbTilt(k, -1.1, 0.1, 0.95, 0.4, 0.55, '#f6ecd6'); };
+/* stands at the wall, the water at +x */
+const rmFisher = (k, i) => { hbMan(k, 0, 0, 0, i); k.beam([0.2, 0.65, 0.1], [1.9, 1.7, 0.3], 0.035, '#7a5a42'); k.beam([1.9, 1.7, 0.3], [2.05, -1.8, 0.35], 0.015, '#dfe6ec'); k.box(-0.15, 0, 0.6, 0.36, 0.26, 0.26, '#3f8a5c'); k.cyl(-0.05, 0, -0.5, 0.15, 0.12, 0.28, 7, '#5fa0c8'); };
+const rmDucks = (k, n, r) => { for (let j = 0; j < n; j++) { const x = (r() - 0.5) * 1.1, z = j * 0.5, c = j ? '#d9c08c' : '#fbf6ea', s = j ? 0.6 : 1; k.ball(x, 0.16, z, 0.2 * s, c, { detail: 0, sy: 0.6 }); k.ball(x, 0.16 + 0.24 * s, z - 0.16 * s, 0.1 * s, j ? '#d9c08c' : '#3f8a5c', { detail: 0 }); k.box(x, 0.12 + 0.24 * s, z - 0.3 * s, 0.07, 0.04, 0.1, '#f0a02a'); } };
+ROME_THEME.harbour = (k) => {
+  const H = RIVER_HALF, on = hbOn(k), r = rng(23); let n = 0; const raft = (z, e, len) => { for (let j = 0; j < len; j += 2) on(z - len / 2 + 1 + j, e * (H - 0.35), 0, () => { k.box(0, 0.08, 0, 0.65, 0.14, 2.05, '#b99a6e'); if (j % 4 === 0) hbPost(k, -e * 0.36, 0.8); }, 0); };
+  for (const [z, e] of [[-34, 1], [27, -1], [88, 1], [-92, -1]]) { on(z, e * (H - 1.5), e > 0 ? Math.PI : 0, (q) => rmClub(q, n)); raft(z + 6, e, 5); on(z + 6, e * (H - 1.35), n % 2 ? 0 : Math.PI, (q) => rmShell(q, n)); n++; }
+  for (const [z, e] of [[-46, -1], [55, 1]]) on(z, e * (H - 1.5), 0, rmBar);
+  for (const [z, e, c] of [[-58, 1, 2], [-25, -1, 2], [-3, 1, 2], [2, -1, 1], [22, 1, 2], [32, 1, 1], [49, -1, 2], [61, -1, 1], [80, -1, 2], [99, -1, 2], [-83, 1, 2], [-101, 1, 1]]) { raft(z, e, c * 2 + 2); for (let j = 0; j < c; j++) on(z + (j - (c - 1) / 2) * 3.3, e * (H - 1.25), (n + j) % 2 ? 0 : Math.PI, (q) => rmBoat(q, n + j)); n++; }
+  for (const [z, e] of [[-52, 1], [-50.5, 1], [-28, 1], [-9.5, -1], [6, 1], [19, -1], [46.5, 1], [63.5, 1], [82, 1], [-64, -1]]) on(z, e * (H + 0.3), e > 0 ? Math.PI : 0, () => rmFisher(k, n++), PA_COPING);
+  for (const [z, e, c] of [[-40, -1, 4], [5, 1, 5], [24, 1, 4], [58, -1, 5], [93, -1, 4], [-19.5, 1, 3]]) on(z, e * (H - 2.2), 0, () => rmDucks(k, c, r), 0);
+};
+
 /* ---------- Cairo: feluccas with their sails tied up, painted rowing boats, white house boats, papyrus along the walls ---------- */
 function caFelucca(k, i) {
   hbHull(k, { L: 6.4, W: 1.9, H: 0.7, bow: 0.55, back: 0.2, stern: 0.6, deck: 0.42, sharp: 2.3, lean: 0.4, cols: [['#7b4a34', '#2f8f9e', '#fff8ea', '#2f8f9e'], ['#5a3a2a', '#e8b04a', '#f7eeda', '#c8452f'], ['#6a4632', '#c8452f', '#fffaf0', '#2f6fae']][i % 3], inner: '#e9d5a8' }); k.cyl(0, 0.42, 0.9, 0.05, 0.09, 4.2, 6, '#8a5a38'); const A = [0, 1.5, 2.9], B = [0, 7, -0.9]; k.beam(A, B, 0.08, '#8a5a38');
