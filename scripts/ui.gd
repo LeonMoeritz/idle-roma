@@ -581,7 +581,8 @@ func layout() -> void:
 	sheet.reset_size()
 	sheet.size.x = wdt
 	sheet.position = a.position + (a.size - sheet.size) / 2
-	if s.x > s.y: sheet.position.x = a.end.x - (20 if desk else 10) - wdt
+	if mode == "away": pass      # welcome back: in the middle of the screen, it is about no place on the map
+	elif s.x > s.y: sheet.position.x = a.end.x - (20 if desk else 10) - wdt
 	else: sheet.position.y = lerpf(from, to - sheet.size.y, 0.75)
 	sheet.position.y = maxf(minf(sheet.position.y, to - sheet.size.y), from)
 	w.scroll.scroll_vertical = roundi(sheet_pos)
