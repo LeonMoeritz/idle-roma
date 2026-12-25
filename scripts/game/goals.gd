@@ -76,6 +76,14 @@ static func open() -> Array:
 		out.append({"i": i, "q": goal(i), "have": mini(c[0], c[1]), "want": c[1], "done": c[0] >= c[1]})
 	return out
 
+static func ready() -> Array: return open().filter(func(o): return o.done)
+
+## All that are reached, also those that only come up because others are claimed.
+static func claim_all() -> int:
+	var n := 0
+	while ready(): n += ready().reduce(func(sum, o): return sum + claim(o.i), 0)
+	return n
+
 static func claim(i: int) -> int:
 	var q := goal(i)
 	var c := count(q)

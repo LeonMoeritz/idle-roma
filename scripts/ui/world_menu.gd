@@ -19,11 +19,15 @@ static func _sign(c: String) -> Medal: return Medal.new(SIGNS.get(c, Game.meta(c
 static func _show_sign(m: Medal, c: String) -> void:
 	m.display(floori(float(Economy.stars_in(c)) / Game.meta(c).order.size()), "" if Economy.is_open_city(c) else "lock")
 
+## Is there something to fetch in this city? The specialist is back, or no more money comes in.
+static func waits(c: String) -> bool: return c != Game.city and (Specialist.ready(c) or Economy.box_full(c))
+
 func _style_pin_tag(c: String) -> void:
 	if not pin_tags.has(c): return
 	var pt: Dictionary = pin_tags[c]
 	var sel: bool = c == main.globe.sel
 	_show_sign(pt.medal, c)
+	pt.mark.visible = waits(c)
 	pt.medal.scale = Vector2.ONE * (1.0 if sel else SMALL)
 	if sel:
 		pt.medal.move_to_front()
@@ -62,7 +66,11 @@ func open() -> void:
 		var face := _sign(c)
 		face.pivot_offset = Vector2.ONE * Medal.SIZE / 2
 		dots.add_child(face)
-		pin_tags[c] = {"node": tag, "name": name, "small": small, "side": 0, "medal": face}
+		var mark := badge(20, 13)
+		mark.get_child(0).text = "!"
+		mark.position = Vector2(Medal.SIZE - 14, -5)
+		face.add_child(mark)
+		pin_tags[c] = {"node": tag, "name": name, "small": small, "side": 0, "medal": face, "mark": mark}
 	# the one city that was tapped
 	card = {"pic": picture("res://icons/rome_colosseum_5.png", Vector2(76, 62)), "title": label("", 21, INK, HEAD), "desc": paragraph("", 13), "info": label("", 13, SOFT), "go_l": label("", 18, BROWN, HEAD), "go_c": cash(w, "wc", 16, BROWN)}
 	card.go = press(row(6, [wide(card.go_l), card.go_c]), 46, GOLD, GOLD2, func(): main.travel(main.globe.sel), 14, 14)
@@ -109,6 +117,7 @@ func _city_state(c: String) -> String:
 	var t: String = Game.t("%d of %d stars") % [Economy.stars_in(c), Game.meta(c).order.size() * 5]
 	if Game.w.cities.has(c): t += Game.t(",  %s per day") % Texts.fmt(Economy.per_day(c) * (1.0 if c == Game.city else Gems.rate() * (1.0 + Marketing.away(c))))
 	if Marketing.city() == c: t += "\n" + Game.t("The marketing manager is here.")
+	if Economy.box_full(c): t += "\n" + Game.t("No more bank notes come in: %d hours are the most.") % Gems.hours()
 	if Specialist.away(c): t += "\n" + Game.t(Specialist.info(c).name) + ": " + Game.t("back from the journey!" if Specialist.ready(c) else "on a journey")
 	return t
 

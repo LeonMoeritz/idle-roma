@@ -104,6 +104,19 @@ $GODOT_HEAD_INCLUDE
 			bring(packs[city], (part) => { g.part = Math.min(part, 0.999); }).then((data) => { g.data = data; g.part = 1; }, () => { g.part = -1; });
 		},
 		state: (city) => got[city] ? got[city].part : -1,
+		// A saved game out of a file, for the settings
+		open(then) {
+			const box = document.createElement('input');
+			box.type = 'file';
+			box.accept = '.txt,text/plain';
+			box.style.display = 'none';
+			box.onchange = () => { const f = box.files[0]; box.remove(); if (f && f.size < 16e6) f.text().then(then); };
+			box.oncancel = () => box.remove();
+			document.body.append(box);
+			box.click();
+		},
+		// Please do not clear the save when space is short. Firefox would ask the player about it.
+		keep() { if (navigator.storage && navigator.storage.persist && !/firefox/i.test(navigator.userAgent)) navigator.storage.persist().catch(() => {}); },
 		take(city) { const d = got[city].data; delete got[city]; engine.copyToFS('/cities/' + city + '.pck', d); },
 	};
 

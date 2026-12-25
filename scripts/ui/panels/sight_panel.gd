@@ -7,7 +7,7 @@ func title() -> String: return Texts.site_name(ui.land)
 func build() -> Control:
 	var s: Dictionary = Game.site(ui.land)
 	if not Economy.lv(ui.land):
-		var price := cash(w, "price", 23, BROWN)
+		var price := price_tag("price")
 		w.price.text = Texts.fmt(s.unlock)
 		w.unlock = press(row(8, [wide(label(Game.t("Open this attraction"), 21, BROWN, HEAD)), price]), 56, GOLD, GOLD2, func(): Economy.unlock(ui.land))
 		return column(8, [w.unlock, row(10, [sight_sign(ui.land), middle(paragraph(Texts.site_fact(ui.land), 14))])])
@@ -30,10 +30,12 @@ func _head() -> Control:
 func _upgrade() -> Control:
 	w.next = label("", 21, BROWN, HEAD)
 	w.gain = label("", 14, BROWN)
-	w.buy = press(row(8, [wide(column(-3, [w.next, w.gain])), cash(w, "cost", 23, BROWN)]), 58, GOLD, GOLD2, func():
-		Economy.upgrade(ui.land, ui.buy)
-		ui.refresh())
-	return w.buy
+	w.buy = press(row(8, [wide(column(-3, [w.next, w.gain])), price_tag("cost")]), 58, GOLD, GOLD2, _buy)
+	return hold(w.buy, _buy)
+
+func _buy() -> void:
+	Economy.upgrade(ui.land, ui.buy)
+	ui.refresh()
 
 func _collect() -> Control:
 	w.potn = label("", 13, SOFT)
@@ -152,7 +154,7 @@ func _guide(s: Dictionary, fountain: bool) -> Control:
 	var pic := icon("rose" if seller else "guide", 30)
 	if Game.guides.has(ui.land):
 		return row(9, [pic, paragraph(Game.t("%s collects the coins for you." if fountain else "%s sells roses. Each brings 1 gem." if seller else "%s leads the tours. Twice the speed.") % s.guideName)])
-	w.hire = press(row(9, [pic, wide(column(-3, [line(label(Game.t("Hire %s") % s.guideName, 15, BROWN)), line(label(Game.t("Collects the coins for you" if fountain else "Sells roses, 1 gem each" if seller else "Tours run twice as fast"), 12, BROWN))])), cash(w, "guide", 17, BROWN)]), 50, GOLD, GOLD2, func(): Economy.hire(ui.land), 14, 11)
+	w.hire = press(row(9, [pic, wide(column(-3, [line(label(Game.t("Hire %s") % s.guideName, 15, BROWN)), line(label(Game.t("Collects the coins for you" if fountain else "Sells roses, 1 gem each" if seller else "Tours run twice as fast"), 12, BROWN))])), price_tag("guide", 17)]), 50, GOLD, GOLD2, func(): Economy.hire(ui.land), 14, 11)
 	w.guide.text = Texts.fmt(s.guide)
 	return w.hire
 
@@ -161,6 +163,7 @@ func refresh() -> void:
 	var s: Dictionary = Game.site(ui.land)
 	if not lv:
 		w.unlock.disabled = Game.coins < s.unlock
+		show_soon(w.price_soon, s.unlock)
 		return
 	var T := Game.tourism
 	var st := Economy.stage(ui.land)
@@ -178,6 +181,7 @@ func refresh() -> void:
 	w.gain.text = Game.t("+%s per tourist") % Texts.money(dp) + (Game.t(", +%d capacity") % dc if dc > 0 else "")
 	w.cost.text = Texts.fmt(c)
 	w.buy.disabled = Game.coins < c
+	show_soon(w.cost_soon, c)
 	if w.has("collect"):
 		var full := Economy.pot(ui.land) >= Economy.pot_cap(ui.land) * 0.999
 		w.pot.text = Texts.fmt(Economy.pot(ui.land))
@@ -203,4 +207,6 @@ func refresh() -> void:
 			w.ticket_next.text = "%.1fs" % T.ticket_time(ui.land, l + 1)
 			w.room_next.text = str(T.max_queue(ui.land, l + 1))
 	if w.has("fast"): w.fast.disabled = Happiness.hearts() < Economy.fast_cost()
-	if w.has("hire"): w.hire.disabled = Game.coins < s.guide
+	if w.has("hire"):
+		w.hire.disabled = Game.coins < s.guide
+		show_soon(w.guide_soon, s.guide)

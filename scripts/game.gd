@@ -37,6 +37,7 @@ signal slept(coins: float)         # a guest has paid for a night there
 signal service_built               # the city service has opened or got better, see game/city_service.gd
 signal service_called              # something has happened, or it is over
 signal service_done(site: String, choice: String)
+signal woke                        # the device had put the game to sleep: the time in between has been paid, see wake()
 signal lang_changed
 
 const SHARED := ["gems", "festa", "muted", "seen", "day", "year", "lang"]   # the same in every city; coins stay local
@@ -153,6 +154,7 @@ func _load() -> void:
 
 func save() -> void:
 	if not saving: return
+	wake()      # before the time of the last save is lost
 	s.last = now()
 	SaveFile.write(JSON.stringify(w))
 
@@ -227,11 +229,14 @@ func _from_sight(id: String) -> void:
 	if s.fast.has(id): s.hearts = int(s.hearts) + Economy.FAST_COST * s.fast.size()      # each one costs more than the one before: this was the last
 	for k in ["levels", "guides", "lines", "desks", "fast", "pots"]: s[k].erase(id)
 
+func device() -> Dictionary:
+	var keep := {}
+	for k in ["lang", "muted", "quality", "uncapped", "ui_size", "lens", "fps", "volume"]: if w.has(k): keep[k] = w[k]   # how the device is set up is not progress
+	return keep
+
 func reset() -> void:
 	started = false
-	var keep := {}
-	for k in ["lang", "muted", "quality", "uncapped", "ui_size", "lens", "fps"]: if w.has(k): keep[k] = w[k]   # how the device is set up is not progress
-	w = fresh_world().merged(keep, true)
+	w = fresh_world().merged(device(), true)
 	enter("rome")
 	save()
 
@@ -293,7 +298,7 @@ func enter(c: String, travelling := false) -> void:
 	tourism.begin()
 	CityService.begin()
 	Concierge.begin()
-	away = 0
+	forget_away()
 	_welcome_back(travelling)
 	entered.emit(c)
 
@@ -320,6 +325,13 @@ func travel(c: String) -> void:
 	enter(c, true)
 	save()
 
+## A phone or a browser stops a game nobody looks at and lets it go on later, without starting it anew: that time counts like time away.
+## Called with every frame. The save is written every few seconds, so a long time since then means the game stood still.
+func wake() -> void:
+	if not saving or s.is_empty() or now() - float(s.last) < float(data.offline.min): return
+	_welcome_back(false)
+	woke.emit()
+
 ## Time away from a city, or with the app closed, pays out at a reduced rate.
 func _welcome_back(travelling: bool) -> void:
 	var gap := maxf(0, now() - float(s.last))
@@ -331,8 +343,20 @@ func _welcome_back(travelling: bool) -> void:
 	var c: float = Economy.income_in(city) * Economy.efficiency() * worth * (1.0 + Items.sum("away"))
 	if c > 0:
 		Economy.earn(c)
-		away = c
-		away_for = gap
+		away += c       # (perhaps the last sum has not been shown yet)
+		away_for += gap
+
+## The time away has been shown.
+func forget_away() -> void:
+	away = 0.0
+	away_for = 0.0
+
+## Goes on with a save from another device (SaveFile.unpack). What was here is the backup from now on. The settings of this device stay.
+func take_over(d: Dictionary) -> void:
+	started = false
+	SaveFile.write(JSON.stringify(d.merged(device(), true)))
+	s = {}
+	_load()
 
 ## A city inside the save, {} if nobody has been there yet.
 func saved(c: String) -> Dictionary: return s if c == city else w.cities.get(c, {})

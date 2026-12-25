@@ -6,7 +6,7 @@ class_name UiPanel extends UiKit
 var ui: GameUI
 var main: Main
 var w := {}                 # widgets that change, by name
-var prices: Array = []      # [button, price, is it in gems?] of every price button
+var prices: Array = []      # [button, price, is it in gems?, the line that says how long until there is money] of every price button
 
 func title() -> String: return ""
 ## What is inside the panel.
@@ -19,24 +19,38 @@ func refresh() -> void: pass
 func refresh_prices() -> void:
 	for id in signs: _show_sign(signs[id], id)
 	for q in prices:
-		if not q[2]: q[0].disabled = Game.coins < q[1]
+		if not q[2]:
+			q[0].disabled = Game.coins < q[1]
+			show_soon(q[3], q[1])
 		elif q[1] > 0: q[0].disabled = Game.gems < q[1]      # (those that give some are goals, see goals_panel.gd)
 
+## An amount of money with a small line below it, as long as there is not enough: "in 12m". Kept in `w` as n and n + "_soon".
+func price_tag(n: String, size := 23) -> Control:
+	w[n + "_soon"] = label("", 11, BROWN)
+	w[n + "_soon"].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	w[n + "_soon"].visible = false
+	return middle(column(-5, [cash(w, n, size, BROWN), w[n + "_soon"]]), false)
+
+func show_soon(l: Label, price: float) -> void:
+	var t := Texts.soon(Economy.seconds_to(price))
+	if l.text != t: l.text = t
+	l.visible = t != ""
+
 func price_button(n: String, price: float, action: Callable, gems := false) -> Button:
-	var b := press(cash(w, n, 16, BROWN) if not gems else row(5, [icon("gem", 24), label(n, 16, BROWN, HEAD)]), 42, GOLD, GOLD2, action, 13, 10)
+	var b := press(price_tag(n, 16) if not gems else row(5, [icon("gem", 24), label(n, 16, BROWN, HEAD)]), 42, GOLD, GOLD2, action, 13, 10)
 	if not gems: w[n].text = Texts.fmt(price)
 	b.custom_minimum_size.x = 104
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	prices.append([b, price, gems])
+	prices.append([b, price, gems, null if gems else w[n + "_soon"]])
 	return b
 
 ## How many levels one tap on an upgrade button buys. The same choice counts in every panel.
 func steps_choice() -> Control:
-	var c := choice([["1", Game.t("x1")], ["10", Game.t("x10")], ["max", Game.t("Max")]], ui.buy, func(v):
+	var c := choice([["1", Game.t("x1")], ["10", Game.t("x10")], ["star", "", "star"], ["max", Game.t("Max")]], ui.buy, func(v):
 		ui.buy = v
 		ui.sound("tap")
 		ui.render(), 28)
-	c.custom_minimum_size.x = 126
+	c.custom_minimum_size.x = 150
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return c
 
@@ -156,6 +170,14 @@ func draw_chart(n: String, vals: Array) -> void:
 	for i in box.get_child_count():
 		var k := vals.size() - box.get_child_count() + i
 		box.get_child(i).custom_minimum_size.y = 2.0 + 60.0 * (float(vals[k]) if k >= 0 else 0.0) / peak
+
+## The camera goes to the famous guest, and the panel makes room.
+func find_famous() -> void:
+	var p := main.people.vip
+	if not p: return
+	ui.sound("tap")
+	ui.close()
+	main.camera.look(p.pos.x, p.pos.z, 34.0)
 
 static var found := 0
 ## The camera goes to one special guest after the other.

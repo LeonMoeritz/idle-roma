@@ -48,12 +48,16 @@ var page := "game"                 # which page of the settings is open: game, g
 var dev := "city"                  # and which one of the developer page: city, progress or speed
 var figure := "overview"          # and which page of the statistics, a key of PAGES in figures_panel.gd
 var key := ""
-var buy := "1"
+var buy: String:                   # so many levels at once, see Economy.amount()
+	get: return str(Game.w.get("buy", "1"))
+	set(v): Game.w.buy = v
+var incoming := {}                 # the save of another device, until the player has said yes
+var note := ""                     # and what became of the last try
 var every := 0.0
 var sure := false
 var chip := Quality.chip()
 var no_card := Quality.no_card(chip)
-var show_fps := true    # frame rate top left; can be hidden in the settings
+var show_fps := false   # frame rate top left; can be shown in the settings
 var fps_n := 0
 var fps_t := 0.0
 var title: Title          # the title screen, while it is up
@@ -118,12 +122,14 @@ func _ready() -> void:
 	for t in Game.data.get("transit", []): _make_hub(t)
 	if CityService.exists(): _make_service()
 	for i in Concierge.MOST: marks.append(_tap_label(UiKit.panel(UiKit.GOLD, 20, 6, 6, [UiKit.icon("concierge", 26)]), open_wishes))
+	famous = _tap_label(UiKit.panel(UiKit.GOLD, 20, 6, 6, [UiKit.icon("crown", 26)]), func(): main.greet_vip())
 	for n in main.halls.houses: _make_house(n)
 	if Hotel.exists(): _make_hotel()
 	_make_top()
 	add_child(sounds)
 	sounds.muted = Game.w.muted
-	show_fps = Game.w.get("fps", true)
+	sounds.loud = str(Game.w.get("volume", "full"))
+	show_fps = Game.w.get("fps", false)
 	world.ui = self
 	world.main = main
 	Game.lang_changed.connect(_apply_lang)
@@ -156,8 +162,22 @@ func _leave_title() -> void:
 		main.camera.focus(first)
 		if Economy.is_fountain(first): Game.s.pots[first] = Economy.FIRST_COINS
 	Game.w.seen = true
-	if Game.away > 0: show_panel("away")
 	Game.save()
+	if Game.away > 0: show_panel("away")
+	if Game.page: Game.page.keep()      # the browser is asked not to throw the save away
+
+## The game goes on after the device had put it to sleep. A short time is not worth a panel, and it waits until the city is on screen again.
+const GREET := 300.0
+var greeting := false
+func welcome() -> void:
+	if title: return      # it is shown when the title screen is left
+	greeting = Game.away_for >= GREET
+	if not greeting: Game.forget_away()
+
+func _greet() -> void:
+	if main.globe.on or main.flying or title: return
+	greeting = false
+	if Game.away > 0: show_panel("away")
 
 # ---- top of the screen ----
 ## One bar: what the player can spend (money, hearts, gems) and the settings, and below them the state of the city: weather and season,
@@ -682,6 +702,13 @@ func open_wishes() -> void:
 	staff = "concierge"
 	show_panel("staff")
 
+## The crown over the famous guest: a tap says hello.
+var famous: PanelContainer
+func famous_here() -> bool: return main.people.vip != null and main.people.vip.state != "gone"
+func _show_famous(near: bool) -> void:
+	famous.visible = near and famous_here() and not main.people.vip.hidden
+	if famous.visible and _put(famous, main.people.seen_at(main.people.vip, main.clock) + Vector3.UP * 1.5 * main.people.vip.size, Vector2(0.5, 1.1), true): _below_bar(famous)
+
 ## The signs of the town hall and of the house of the specialist, and a golden mark above them: the face of whoever waits at the town
 ## hall, or of the specialist who is back.
 var houses := {}
@@ -773,11 +800,13 @@ func update(dt: float) -> void:
 		every = 0.2
 		rounds += 1
 		refresh(rounds % 5 == 0)
+		if greeting: _greet()
 		tidy = true
 	dots = get_window().content_scale_factor
 	if main.camera.moved or tidy: _place_labels()
 	tidy = false
 	var small := 1 - smoothstep(FADE_SMALL.x, FADE_SMALL.y, main.camera.now.dist)
+	_show_famous(small > 0.5)
 	for f in floats:
 		f.t += dt
 		if f.t > 1.3:
@@ -861,6 +890,7 @@ func open(id: String) -> void:
 	show_panel("land")
 
 func close() -> void:
+	if mode == "away": Game.forget_away()
 	sheet_of = ""
 	sheet_touch = -1
 	sheet_mouse = false
@@ -873,6 +903,18 @@ func close() -> void:
 	main.camera.aim.side = 0.0
 	main.camera.aim.lift = 0.0
 	layout.call_deferred()
+
+## The sights the arrows in the title of a panel lead to: all that are open, and the next two that are not.
+func _tour() -> Array:
+	var closed := Game.sites.filter(func(id): return not Economy.lv(id)).slice(0, 2)
+	return Game.sites.filter(func(id): return Economy.lv(id) or id in closed or id == land)
+
+func _arrow(sign: String, by: int) -> Button:
+	var b := UiKit.press(UiKit.label(sign, 30, Color.WHITE, UiKit.HEAD), 40, Color.TRANSPARENT, Color.TRANSPARENT, func():
+		var all := _tour()
+		open(all[posmod(all.find(land) + by, all.size())]), 0, 12)
+	b.custom_minimum_size.x = 38
+	return b
 
 ## The statistics, at this page.
 func show_figures(at := "overview") -> void:
@@ -887,8 +929,11 @@ func show_panel(m: String, place := false) -> void:
 	if m != "land":
 		land = ""
 		main.select("")
+	if mode == "away" and m != "away": Game.forget_away()
 	mode = m
 	sure = false
+	incoming = {}
+	note = ""
 	render()
 
 func _key() -> String:
@@ -908,7 +953,8 @@ func render() -> void:
 	var st := UiKit.style(UiKit.RED, 0, 16, 2, UiKit.RED2, 4)
 	st.corner_radius_top_left = 15; st.corner_radius_top_right = 15
 	bar.add_theme_stylebox_override("panel", st)
-	bar.add_child(UiKit.row(4, [UiKit.wide(UiKit.label(current.title(), 25, Color.WHITE, UiKit.HEAD)), x]))
+	var name := UiKit.label(current.title(), 25, Color.WHITE, UiKit.HEAD)
+	bar.add_child(UiKit.row(4, [UiKit.line(name), _arrow("‹", -1), _arrow("›", 1), x] if mode == "land" else [UiKit.wide(name), x]))
 	var body := MarginContainer.new()
 	body.add_theme_constant_override("margin_left", 14)
 	body.add_theme_constant_override("margin_right", 7)
@@ -1033,7 +1079,8 @@ func _refresh_badges() -> void:
 	var badges := {
 		"staff": int(Gems.can_promote()) + int(Marketing.can_promote()) + int(Marketing.here() and Marketing.poster() == "") + int(Concierge.can_promote()) + Concierge.wishes.filter(Concierge.can_grant).size(),
 		"projects": build_badges.values().reduce(func(a, b): return a + b, 0),
-		"world": Game.cities.keys().filter(func(c): return not Game.w.cities.has(c) and Economy.is_open_city(c)).size(),
+		"world": Game.cities.keys().filter(func(c): return not Game.w.cities.has(c) and Economy.is_open_city(c) or WorldMenu.waits(c)).size(),
+		"festa": int(famous_here()),
 		"goals": Goals.open().filter(func(o): return o.done).size()}
 	for m in badges: UiKit.count(dock[m].badge, badges[m])
 

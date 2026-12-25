@@ -112,7 +112,17 @@ static func waiting_in(c: String) -> float:
 	if not Game.w.cities.has(c) or c == Game.city: return 0
 	return income_in(c) * efficiency(c) * (Gems.worth(Game.now() - float(Game.w.cities[c].last)) + Marketing.extra(c)) * (1.0 + Items.sum("away", "", c))
 
+## Nothing more comes in there: the time away counts only for so many hours.
+static func box_full(c: String) -> bool:
+	return Game.w.cities.has(c) and c != Game.city and waiting_in(c) >= 1 and Game.now() - float(Game.w.cities[c].last) >= Gems.hours() * 3600.0
+
 # ---- money ----
+## So many seconds until there is money enough, if the city goes on earning like this; 0 = there is, INF = it earns nothing yet.
+static func seconds_to(price: float) -> float:
+	if Game.coins >= price: return 0.0
+	var each := per_day() / float(Game.data.day.seconds)
+	return (price - Game.coins) / each if each > 0 else INF
+
 static func spend(c: float) -> bool:
 	if Game.s.coins < c * (1 - 1e-9): return false
 	Game.s.coins = maxf(0.0, Game.s.coins - c); return true
@@ -159,8 +169,14 @@ static func steps(list: Array, purse: float) -> int:
 		n += 1
 	return n
 
+## So many levels does one tap buy: "1", "10" (fewer if there is not money for all of them), "star" (all that are missing up to the next
+## star, or after the last one up to the next step in the price) or "max".
 static func amount(id: String, mode: String) -> int:
-	return maxi(1, can_buy(id)) if mode == "max" else int(mode)
+	match mode:
+		"max": return maxi(1, can_buy(id))
+		"10": return clampi(can_buy(id), 1, 10)
+		"star": return (next_star(lv(id)) if next_star(lv(id)) else next_look(lv(id))) - lv(id)
+	return 1
 
 static func upgrade(id: String, mode: String) -> bool:
 	var n := amount(id, mode); var before := stage(id)

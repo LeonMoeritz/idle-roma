@@ -164,13 +164,32 @@ static func press(content: Control, height: int, color: Color, edge: Color, acti
 	b.pressed.connect(func(): if Time.get_ticks_msec() > blocked_until: action.call())   # not at the end of a swipe
 	return b
 
+## Held down, the button goes on doing it, until it is let go, cannot be pressed any more or the finger begins to swipe.
+static func hold(b: Button, action: Callable) -> Button:
+	var again := Timer.new()
+	b.add_child(again)
+	var mine := [0]      # what this has set blocked_until to: another value comes from a swipe
+	b.button_down.connect(func():
+		mine[0] = blocked_until
+		again.start(0.45))
+	b.button_up.connect(again.stop)
+	again.timeout.connect(func():
+		if b.disabled or not b.is_pressed() or blocked_until != mine[0]:
+			again.stop()
+			return
+		blocked_until = Time.get_ticks_msec() + 220      # letting go is no further tap
+		mine[0] = blocked_until
+		again.start(0.13)
+		action.call())
+	return b
+
 static func choice(list: Array, on: String, pick: Callable, height := 36) -> Control:
 	var r := row(4, [])
 	for q in list:
 		var l := label(q[1], 14 if list.size() < 4 else 13, RED2 if q[0] == on else INK)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var c := Color.WHITE if q[0] == on else Color("#ecd5aa")
-		var b := press(wide(l), height, c, c, pick.bind(q[0]), 10, 2)
+		var b := press(wide(l) if q.size() < 3 else middle(icon(q[2], 18)), height, c, c, pick.bind(q[0]), 10, 2)      # a third entry: a picture instead of the word
 		b.size_flags_stretch_ratio = 1.0 if list.size() < 4 else 3.0 + q[1].length()      # four have no room to spare on a phone
 		r.add_child(wide(b))
 	return panel(Color("#ecd5aa"), 14, 4, 4, [r])
