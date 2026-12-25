@@ -510,7 +510,7 @@ func layout() -> void:
 	var body: ScrollContainer = w.scroll
 	if w.sheet_head: tall -= w.sheet_head.get_combined_minimum_size().y
 	sheet.custom_minimum_size = Vector2(wdt, 0)
-	var inside: float = tall - 76 if desk and not alone else minf(w.body.get_combined_minimum_size().y, tall - 76)   # the sidebar always reaches the bottom
+	var inside: float = tall - 76 if desk and not alone or mode == "figures" else minf(w.body.get_combined_minimum_size().y, tall - 76)   # the sidebar always reaches the bottom, and the statistics are as large on every page
 	body.custom_minimum_size = Vector2(wdt - 15, inside)
 	sheet.reset_size()
 	sheet.size.x = wdt
