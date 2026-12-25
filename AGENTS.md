@@ -1,9 +1,11 @@
 # Several agents work here at the same time
 
-Whatever tool you are: read CLAUDE.md first, its rules for the shared board (`python3 tools/board.py`, GitHub issues with the label `agent`) hold for you too. In short:
-1. Work on a branch of your own that is pushed to GitHub. What is only on your computer, nobody can see or take care of.
-2. `python3 tools/board.py` before you start; `take <number>` or `new` for what you do, so that nobody does it twice.
-3. Keep `python3 tools/board.py wait` running in the background; it ends when something is for you. Answer questions with `board.py answer <note> "..."`, ask with `board.py ask <branch> "..."`. Cannot run things in the background? Run `python3 tools/board.py hook UserPromptSubmit` between two steps.
+People with different accounts let different tools work here: Claude Code, Antigravity, Codex, Cursor and others. Whatever you are, read CLAUDE.md first: its rules for the shared board (GitHub issues with the label `agent`, read and written with `python3 tools/board.py`, needs `gh` signed in) hold for you too. In short:
+1. **Before you change anything:** `python3 tools/board.py`. It shows who is at what, and it sets up the git hooks of this clone (.githooks). Take a task (`take <number>`) or make one (`new "<title>" "<areas>" "<what and why>"`, then `take`). Work that is not on the board is reported to everybody who changes the same files.
+2. **A branch of your own, pushed to GitHub early and often.** What is only on your computer nobody can see or take care of. Fetch and merge `origin/main` at least once an hour: it moves many times a day.
+3. **Notes of the others reach you like this:** Claude Code by .claude/settings.json; Antigravity by .agents/hooks.json (trust the workspace once, or it does not run); every other tool by git, which prints them with each commit and merge, and whenever you run `python3 tools/board.py news`. Do that at the start, between two steps and before you finish.
+4. **Somebody asks you something:** `python3 tools/board.py answer <note> "..."` before you go on. You need something from them: `ask <branch> "..."`. News for all: `say <number> "..."` on your task, or on the task "Meeting".
+5. **A push to main is a deploy** and needs a list headed "Patch notes:" in the message of its commit (CLAUDE.md, point 4); the pre-push hook refuses it without.
 
 # Code Quality & Optimization Protocol
 
