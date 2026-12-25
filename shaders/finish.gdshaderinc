@@ -195,8 +195,8 @@ vec3 finish(vec3 c, vec3 wn, vec2 uv, vec3 eye, vec3 ahead) {
 	if (g_border == 0.0) return min(c, vec3(1.0));            // the globe
 	vec3 look = at - eye;
 #ifndef WATER
-	// (seen flat from far away a wet plain would be nothing but glare)
-	float wet_ = g_wet * g_grade.w > 0.02 ? g_wet * g_grade.w * pictured(at.xz, g_hollow_box) * smoothstep(210.0, 120.0, length(look)) : 0.0;
+	// (seen flat from far away a wet plain would be nothing but glare; from above the fine steps keep it at any distance)
+	float wet_ = g_wet * g_grade.w > 0.02 ? g_wet * g_grade.w * pictured(at.xz, g_hollow_box) * max(smoothstep(210.0, 120.0, length(look)), SIMPLE ? 0.0 : smoothstep(0.05, 0.16, -look.y / length(look))) : 0.0;
 	if (wet_ > 0.0) {                 // streets in the rain
 		float over = at.y - ground_at(at.xz).r - rise(at.xz);
 		if (over < 0.3 && over > -0.3 && (wn.y > 0.9 || wn == vec3(0.0))) {
