@@ -42,7 +42,7 @@ TR_LOOK.rome = { ...TR_ROME, ground: { pave: '#d8bd92', gravel: '#b3a294', earth
 const trLook = () => TR_LOOK[CITY.id] || TR_ROME;
 /* Flat, empty ground for railways and airports, as points: hills, fields and woods stay away from them */
 function transitKeep() {
-  const out = []; for (const t of TRANSIT[CITY.id] || []) { const box = t.kind === 'train' && !t.line ? [-9, 9, -300, 4] : t.kind === 'plane' ? [-60, 32, -4, 44] : null; if (box) for (let a = box[0]; a <= box[1]; a += 5) for (let b = box[2]; b <= box[3]; b += 5) out.push(toWorld(t, a, b)); } return out;
+  const out = []; for (const t of TRANSIT[CITY.id] || []) { const box = t.kind === 'train' && !t.line && !t.rail ? [-9, 9, -300, 4] : t.kind === 'plane' ? [-60, 32, -4, 44] : null; if (box) for (let a = box[0]; a <= box[1]; a += 5) for (let b = box[2]; b <= box[3]; b += 5) out.push(toWorld(t, a, b)); } return out;
 }
 
 /* Rounded/chamfered rectangle outline in XZ for forecourts, aprons, and clearings. */
@@ -350,7 +350,7 @@ const hubPair = (x, z, ax, az, ry, station, airport) => [
   { id: 'termini', name: station[0], kind: 'train', x: x + 13.7, z, ry: -Math.PI / 2, box: [0, -0.4, 27, 21], tall: [3, 7, 7.6, 8.2, 8.8, 9.6, 10.6], node: 'termini', glow: '#ffd9a0', costs: [5e3, 6e4, 1.5e6, 6e7, 3e9, 1.5e11], text: station[1], build: buildTermini },
   { id: 'airport', name: airport[0], kind: 'plane', x: ax + 10.6 * Math.sin(ry), z: az + 10.6 * Math.cos(ry), ry, box: [-3, 0, 48, 14], tall: [3, 9, 10, 11, 12, 13, 14], node: 'airport', glow: '#dfeaff', costs: [2.5e5, 5e6, 2e8, 8e9, 3e11, 1e13], text: airport[1], build: buildAirport }];
 TRANSIT.paris = hubPair(77, 33, 38, 70, 0.2, ['Gare du Nord', 'Fast trains bring guests from London, Brussels and all over France.'], ['Charles de Gaulle Airport', 'Planes bring guests from all over the world.']);
-TRANSIT.berlin = hubPair(70, -36, -50, 53, -0.1, ['Berlin Hauptbahnhof', 'Trains cross on two levels and bring guests from Hamburg, Munich and Warsaw.'], ['Berlin Brandenburg Airport', 'Opened late. Planes are on time.']);
+TRANSIT.berlin = [{ id: 'termini', name: 'Berlin Hauptbahnhof', kind: 'train', x: 16, z: -51, ry: 0, box: [0, -0.2, 28, 17], tall: [3, 9, 11, 14.5, 15.5, 16.5, 17], node: 'termini', glow: '#ffe6c0', costs: [5e3, 6e4, 1.5e6, 6e7, 3e9, 1.5e11], text: 'A hall of glass high over the street. Trains from Hamburg and Warsaw meet in it and go on right through the town.', build: (k, s) => buildHauptbahnhof(k, s), rail: true }, hubPair(70, -36, -50, 53, -0.1, ['Berlin Hauptbahnhof', 'Trains cross on two levels and bring guests from Hamburg, Munich and Warsaw.'], ['Berlin Brandenburg Airport', 'Opened late. Planes are on time.'])[1]];      // rail: its trains go through the town on the viaduct of the plan (viaduct.js)
 TRANSIT.cairo = hubPair(70, -36, -50, 53, -0.1, ['Ramses Station', 'Trains bring guests along the Nile, from Alexandria to Aswan.'], ['Cairo International Airport', 'Planes bring guests from all over the world.']);
 TRANSIT.kyoto = hubPair(70, 50, -50, 56.4, -0.06, ['Kyoto Station', 'The bullet train brings guests from Tokyo and Osaka.'], ['Kansai Airport', 'Planes bring guests from all over the world.']);
 TRANSIT.hongkong = hubPair(74, 53, -54, 57.5, 0, ['West Kowloon Station', 'Fast trains glide in from the mainland, under the hills and into the light.'], ['Hong Kong Airport', 'Planes bring guests from all over the world.']);

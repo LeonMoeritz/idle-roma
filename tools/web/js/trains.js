@@ -75,6 +75,7 @@ function railFront(rings, x, y) {
 }
 
 const TIP = (c) => ({ 4: { 2: c, 3: c }, 5: { 2: c, 3: c } });      // the front below the pane
+const CITY_RAIL = { skirt: '#3a3f46', wall: '#a3242c', band: '#e2a63c', eaves: '#e2a63c', roof: '#8d9298', door: '#b52c33', lines: [[0.98, 1.05, '#23282f']], nose: { 1: { 0: '#3a3f46', 1: '#a3242c', 2: '#23282f', 3: '#e2a63c', 4: '#8d9298' } } };
 const TRAINS = {
   /* red Alpine express: an engine at one end, a car with a cab at the other, so it runs both ways */
   gastein: { sets: [['loco', 'coach', 'coach', 'cab']], paint: { skirt: '#7c1424', wall: '#b3152c', band: '#343a42', eaves: '#c8202f', roof: '#7a828b', door: '#d9343c', lines: [[0.98, 1.05, '#ef4a3c'], [0.36, 0.44, '#4d545d']] }, cars: {
@@ -84,9 +85,11 @@ const TRAINS = {
     coach: { len: 5, bare: true, doors: [-1.6, 1.6], boxes: [-0.9, 0.9], under: true },
     cab: { len: 5, nose: 'taurus', bare: true, pane: [1], wide: true, lamps: [[0.56, 0.66, 0.22]], doors: [-1.6], boxes: [-0.4], cab: 0.55, under: true, paint: { nose: TIP('#c8202f') } } } },
   /* white, a black ribbon of windows, one red line */
-  berlin: { sets: [['head', 'mid', 'head']], paint: { skirt: '#b9c0c7', wall: '#f7f9fa', band: '#23282f', eaves: '#f7f9fa', roof: '#cfd5da', door: '#eef1f3', lines: [[0.76, 0.87, '#e2001a']], nose: { 2: { 1: '#f7f9fa', 2: '#f7f9fa', 3: '#f7f9fa', 4: '#f7f9fa' }, 4: { 0: '#dfe4e8', 3: '#f7f9fa', 4: '#f7f9fa' }, 5: { 0: '#dfe4e8', 3: '#f7f9fa', 4: '#f7f9fa' } } }, cars: {
+  berlin: { sets: [['head', 'mid', 'head'], ['city', 'inner', 'city']], paint: { skirt: '#b9c0c7', wall: '#f7f9fa', band: '#23282f', eaves: '#f7f9fa', roof: '#cfd5da', door: '#eef1f3', lines: [[0.76, 0.87, '#e2001a']], nose: { 2: { 1: '#f7f9fa', 2: '#f7f9fa', 3: '#f7f9fa', 4: '#f7f9fa' }, 4: { 0: '#dfe4e8', 3: '#f7f9fa', 4: '#f7f9fa' }, 5: { 0: '#dfe4e8', 3: '#f7f9fa', 4: '#f7f9fa' } } }, cars: {
     head: { len: 6.1, nose: 'ice', pane: [1, 2], wide: true, doors: [-2.1], lamps: [[0.42, 0.74, 0.24]], boxes: [-1.4], cab: 0.5 },
-    mid: { len: 5.2, doors: [-1.7, 1.7], boxes: [0.9], arm: -0.7 } } },
+    mid: { len: 5.2, doors: [-1.7, 1.7], boxes: [0.9], arm: -0.7 },
+    /* the train of the city railway: crimson below, ochre above, as ever */
+    city: { len: 5.2, shape: 'square', nose: 'flat', pane: [1], wide: true, bare: true, doors: [-1.7, 0.6], lamps: [[0.56, 0.62, 0.22]], boxes: [-0.6], cab: 0.5, paint: CITY_RAIL }, inner: { len: 5.2, shape: 'square', bare: true, doors: [-1.7, 0, 1.7], boxes: [-0.85, 0.85], paint: CITY_RAIL } } },
   /* silver with plum and blue, two decks of windows between two low engines */
   paris: { sets: [['head', 'deck', 'deck', 'head']], paint: { skirt: '#5c636d', wall: '#d5dae0', band: '#c3cad2', eaves: '#aeb6c0', roof: '#7f8893', door: '#8b2148', lines: [[0.34, 0.46, '#8b2148']] }, cars: {
     head: { len: 4.2, nose: 'tgv', rows: 0, pane: [1], wide: true, lamps: [[0.5, 0.66, 0.26]], arm: -1.2, boxes: [-0.3], wheels: [-1.25, 0.3], paint: { wall: '#d5dae0', band: '#8b2148', eaves: '#5b2a63', roof: '#5f6772', nose: { 1: { 1: '#c9cfd6', 2: '#2b3a78', 3: '#2b3a78', 4: '#2b3a78' }, 2: { 1: '#5b2a63', 2: '#2b3a78', 3: '#2b3a78', 4: '#2b3a78' }, 3: { 1: '#5b2a63', 2: '#2b3a78', 3: '#2b3a78' }, 4: { 2: '#2b3a78', 3: '#2b3a78', 4: '#2b3a78' }, 5: { 2: '#2b3a78', 3: '#2b3a78', 4: '#2b3a78' } } },

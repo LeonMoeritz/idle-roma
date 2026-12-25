@@ -40,7 +40,7 @@ def places_of(data):
     """The station and the airport reach over the border: middle, half width, half depth and turn of the ground they need"""
     out = []
     for t in data.get('transit', []):
-        box = (0, -1.5, 15.5, 12) if t['kind'] == 'train' and not t.get('line') else (-14, 16, 42, 24) if t['kind'] == 'plane' else None
+        box = (0, -1.5, 15.5, 12) if t['kind'] == 'train' and not t.get('line') and not t.get('rail') else (-14, 16, 42, 24) if t['kind'] == 'plane' else None
         if box: c, s = math.cos(t['ry']), math.sin(t['ry']); out.append((t['x'] + box[0] * c + box[1] * s, t['z'] - box[0] * s + box[1] * c, box[2], box[3], c, s))
     return out
 def in_place(q, x, z):   # how far outside of it, in its own frame
@@ -1634,7 +1634,8 @@ def build(city):
         roads.append(pts); last = [[p[:2] for p in o['pts']][::k] for o, k in ((next(o for o in D['traffic']['paths'] if o.get('b') == q['a'] and o.get('a') != q['b']), 1), (next(o for o in D['traffic']['paths'] if o.get('a') == q['a'] and o.get('b') != q['b']), -1))]; e = [((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2) for a_, b_ in zip(last[0][-3:], last[1][-3:])]; gates.append([p for p in e if 0.3 < math.dist(p, roads[-1][0]) < 1.4])
         if made:                                # straight on from the gate itself, or a piece is missing where two streets meet there
             n = town_json['nodes'][q['a']]; p = next(p for p in pts if math.dist(n, p) > 1.0); l = math.dist(n, p); gates[-1] = [(n[0] + (n[0] - p[0]) / l * 2.5, n[1] + (n[1] - p[1]) / l * 2.5), tuple(n)]; pts[:] = [q for q in pts if math.dist(n, q) > 0.3]
-    rail = [(t['x'], t['z']) for t in D['transit'] if t['kind'] == 'train']
+    rail = [(t['x'], t['z']) for t in D['transit'] if t['kind'] == 'train' and not t.get('rail')]
+    high = [[tuple(p) for p in t['rail']['tracks'][0]] for t in D['transit'] if t.get('rail')]      # a line that goes through the town on a viaduct (tools/web/js/viaduct.js): no house, no tree and no lane under it
     if wild: rail = []
     if wild:                                                        # the walled channel of the town, at the same level
         # water, gravel and boulders as in the middle of town, all the way up and down the valley
@@ -1695,6 +1696,7 @@ def build(city):
             for o in (-3.9, 3.9): P = lambda p, y, k: (p[0] + nx * (o + k), y, p[1] + nz * (o + k)); g.quad(P(a, 0, 0), P(b, 0, 0), P(b, 0.7, 0), P(a, 0.7, 0), rgb(S['kerb'])); g.quad(P(a, 0, .3), P(b, 0, .3), P(b, 0.7, .3), P(a, 0.7, .3), rgb(S['kerb'])); g.quad(P(a, .7, 0), P(b, .7, 0), P(b, .7, .3), P(a, .7, .3), rgb('#fff6e0'))
     for x, z in rail:
         line = [(x + i, z) for i in range(0, 200, 5)]; strip(line, -8, 8, 0.02, rgb('#b3a294'), 0.0); along(line, 13, keep)
+    for line in high: along(line, 5.2, keep); along(line, 4.2, laned)
     if wild:
         for pts in roads:
             for k in (-1, 1): strip(pts, k * 2.98, k * 4.6, 0.08, rgb(S['ground']), 1, y1=-0.05); strip(pts, k * 4.6, k * 8.2, -0.05, rgb(S['ground']), 1, y1=-0.6)
@@ -1715,7 +1717,7 @@ def build(city):
     lanes = [([bend(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n + 1)], w) for a, b, w in cuts for n in [max(8, round(math.dist(a, b) / 4))]]
     net = None
     if not wild:                                # all of them together, see tools/street_net.py
-        main_ = np.array([p for n, q in enumerate(roads) if n not in own.values() for p in q]); L = LineString(river); w_ = r['half']; tracks = [rect(x, z - 9, x + 200, z + 9) for x, z in rail]
+        main_ = np.array([p for n, q in enumerate(roads) if n not in own.values() for p in q]); L = LineString(river); w_ = r['half']; tracks = [rect(x, z - 9, x + 200, z + 9) for x, z in rail] + [LineString(q).buffer(3) for q in high]
         net = street_net.Net(avenue, dist, SEEN - 4, laid)
         for pts in lines_: net.road(pts)
         for way, k, pts in streets:

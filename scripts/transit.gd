@@ -63,6 +63,7 @@ var clock := 0.0
 var rest := 4.0
 var line := {}                     # the line through the town, empty in cities with a terminus
 var runs: Array[Through] = []
+var meet: Array[Through] = []       # the two trains that meet in the hall over the street (Berlin), one from each end
 var crossing := {}                 # where the tracks of a terminus cross the ring avenue: "from" and "to" metres behind the station, "gates"
 var barriers: Array[Barrier] = []
 var growing := false               # one of the buildings, right now
@@ -89,6 +90,7 @@ func setup(material: ShaderMaterial) -> void:
 			p.flow.transform = Relief.lift(p.tr)
 			add_child(p.flow)
 		if d.has("line"): _lay_line(d)
+		elif d.has("rail"): _lay_viaduct(p)
 		elif d.kind == "train":
 			for i in TRACKS.size():
 				var q := Train.new()
@@ -149,6 +151,20 @@ func _arrive_line(p: Place, q: Through) -> void:
 		var at := inv * q.there.at(q.run.halt - d)
 		if absf(at.x) < 8.0: doors.append(Vector3(at.x, FLOOR, track + 1.45))
 	q.trip = Game.tourism.arrive("train", "train", _off_train(p, doors, Vector3(INF, 0, track + 2.6), Vector3(Doors._middle(p.d, p.look), FLOOR, 6.3)))
+
+## The hall over the street: the platform lies between the two tracks, its stairs in the middle go down behind the front (HBF in tools/web/js/viaduct.js)
+func _arrive_island(p: Place, q: Through, i: int) -> void:
+	var inv := p.tr.affine_inverse()
+	var beside: float = (inv * q.stop).z
+	var edge := signf(beside + 2.0)                 # on which side of the platform it stands
+	var floor_: float = p.d.rail.floor
+	var ways: Array[PackedVector4Array] = []
+	for d in q.train.ways_out():
+		var at := inv * q.there.at(q.run.halt - d)
+		if absf(at.x) > 11.0: continue
+		var to := signf(at.x) if absf(at.x) > 0.5 else edge
+		ways.append(_ways(p, [Vector3(at.x, floor_, beside - edge * 0.7), Vector3(at.x, floor_, -2.0 + edge * 0.85), Vector3(to * 3.3, floor_, -2.0 + edge * 0.3), Vector3(to * 1.3, floor_ - 1.6, -2.0 + edge * 0.3)]))
+	q.trip = Game.tourism.arrive("train", "train%d" % i, ways)
 
 ## Down the stairs, across the apron and in at the back of the terminal; it grows with its stars (W in buildAirport(), tools/web/js/transit.js)
 const TERMINAL := [12, 17, 22, 27, 32, 35]
@@ -240,6 +256,7 @@ func update(dt: float) -> void:
 			var w := Main.wobble(p.pop)
 			p.mat.set_shader_parameter("squash", Vector4(w.x, w.y, p.d.cx, p.d.cz))
 		if p.d.has("line"): _run_line(p, dt)
+		elif p.d.has("rail"): _run_viaduct(p, dt)
 		elif p.d.kind == "train": _run_trains(p, dt)
 		elif p.d.kind == "plane": _fly(p, dt)
 
@@ -265,6 +282,45 @@ func _lay_line(d: Dictionary) -> void:
 		b.z = line.cross.reduce(func(m, c): return c if absf(c - g[1]) < absf(m - g[1]) else m)
 		b.turn = 0.0 if b.side > 0 else PI
 		_put_barrier(b, Vector2(g[0], g[1]), 0.0)
+
+## One track goes through the whole town and has two only in the hall: trains set off from both ends so that they are there at the same moment,
+## and each then has the way free that the other one came. Every pair is of another kind, if the city has several.
+func _lay_viaduct(p: Place) -> void:
+	for i in 2:
+		var q := Through.new()
+		var pts := PackedVector3Array()
+		for v in p.d.rail.tracks[i]: pts.append(Vector3(v[0], p.d.rail.top, v[1]))
+		q.there = Rail.Track.new(pts)
+		q.stop = q.there.at(q.there.near(Vector3(p.d.x, p.d.rail.top, p.d.z - 2.0)))
+		q.train = Rail.convoy(_part, i)
+		q.other = Rail.convoy(_part, i + 1)
+		q.run = Rail.Run.new(13.0, 8.0, 9.5)
+		meet.append(q)
+	_pair(p, 1.0)
+
+func _pair(p: Place, rest_: float) -> void:
+	var stay := 9.0 + randf() * 4 if p.look >= 1 else 0.0
+	for q in meet:
+		if randf() < 0.5:
+			var train := q.train
+			q.train = q.other
+			q.other = train
+		q.run.dwell = stay
+		q.run.halt = q.there.near(q.stop) + q.train.long / 2
+		q.trip = null
+	var first := maxf(meet[0].run.arrives(), meet[1].run.arrives())
+	for q in meet: q.t = -rest_ - (first - q.run.arrives())
+
+func _run_viaduct(p: Place, dt: float) -> void:
+	for i in meet.size():
+		var q := meet[i]
+		q.t += dt
+		var front := q.run.front(q.t)
+		if q.t >= 0 and not q.trip and q.run.stands(q.t): _arrive_island(p, q, i)
+		_stand(q.train, q.run, q.t, _busy(q.trip), dt)
+		q.train.show(q.t >= 0 and front < q.there.length + 2)
+		if q.train.shown: q.train.place(q.there, front)
+	if meet.all(func(q): return q.t > 0 and not q.train.shown): _pair(p, 2.0 + randf() * 4 + (6 - maxi(p.look, 0)) * 3)
 
 ## The tracks of a terminus go over the ring avenue, on which nobody drives: only the barriers know about it (level_crossing() in tools/outskirts.py).
 func _lay_crossing() -> void:

@@ -34,7 +34,8 @@ class Hills:
         # the river, the airport and the railway lie as low as ever
         flat = [LineString([(rv['x'] + rv['amp'] * math.sin(rv['freq'] * (z + rv['phase'])), z) for z in np.arange(m['z'] - m['b'] - ROUND, m['z'] + m['b'] + ROUND, 2.0)]).buffer(rv['half'] + 7.5)]
         for q in D.get('transit', []):
-            if q['kind'] == 'train': flat += [rect(q, q['w'] + 2, q['d'] + 2), box(q['x'], q['z'] - 11, q['x'] + 260, q['z'] + 11)]
+            if q.get('rail'): flat += [rect(q, q['w'] + 2, q['d'] + 2)]      # its tracks go up and down with the town
+            elif q['kind'] == 'train': flat += [rect(q, q['w'] + 2, q['d'] + 2), box(q['x'], q['z'] - 11, q['x'] + 260, q['z'] + 11)]
             if q['kind'] == 'plane': flat += [rect(q, q['w'] + 6, q['d'] + 6), rect(q, 150, 60, 0, 28)]
         flat = unary_union(flat); fixed = shapely.contains(flat, P) | (h <= 0.0); h[fixed] = 0.0
         # what has to lie level

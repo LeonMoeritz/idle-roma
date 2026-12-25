@@ -125,7 +125,7 @@ func frame() -> void:
 			print("getting off: ", main.people.list.filter(off).map(func(q): return q.pos.snappedf(0.1)))
 			simulation.run(int(float(shot.get("later", "0")) / 0.05))
 		if shot.has("rail"):   # rail=stands, brakes or leaves: until the first train (track=1: the second) does that; later=2: so many seconds on; film= and gap= for more pictures from there on
-			var on: Array = main.transit.runs if main.transit.trains.is_empty() else main.transit.trains
+			var on: Array = [main.transit.trains, main.transit.runs, main.transit.meet].filter(func(l): return not l.is_empty())[0]
 			var q = on[int(shot.get("track", "0"))]
 			simulation.run(6000, func(): return q.t < 0)
 			simulation.run(6000, func(): return q.t >= 0 and q.t >= {"brakes": q.run.arrives() - q.run.brake, "stands": q.run.arrives() + 2, "leaves": q.run.leaves()}[shot.rail])
