@@ -11,6 +11,8 @@ var prices: Array = []      # [button, price, is it in gems?] of every price but
 func title() -> String: return ""
 ## What is inside the panel.
 func build() -> Control: return Control.new()
+## What stands above it and does not scroll, or null.
+func head() -> Control: return null
 ## Five times a second: bring the numbers up to date.
 func refresh() -> void: pass
 

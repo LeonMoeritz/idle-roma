@@ -34,7 +34,8 @@ func cash_only(n: String) -> Label:
 
 func _go(m: String) -> void:
 	ui.sound("tap")
-	ui.show_panel(m)
+	if m == "hotel": ui.show_figures(m)
+	else: ui.show_panel(m)
 
 func refresh() -> void:
 	var T := Game.tourism

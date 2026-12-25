@@ -231,6 +231,7 @@ func frame() -> void:
 		if shot.has("open") and Game.sites.has(shot.open): main.ui.open(shot.open)   # open=1 only raises every sight
 		if shot.has("tab"): main.ui.tab = shot.tab
 		if shot.has("page"): main.ui.page = shot.page
+		if shot.has("figure"): main.ui.show_figures(shot.figure)      # figure=overview: that page of the statistics
 		if shot.has("panel"): main.ui.show_panel(shot.panel)
 		if shot.has("world"):
 			main.ui.world.open()

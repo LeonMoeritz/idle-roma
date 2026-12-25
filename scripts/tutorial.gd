@@ -58,7 +58,7 @@ func _has_point(p: Vector2) -> bool:
 	if gone: return false
 	match _step().kind:
 		"look":
-			if ui.w.top.get_rect().has_point(p) or ui.w.dock.get_rect().has_point(p): return true
+			if ui.w.top.get_rect().has_point(p) or ui.w.dock.get_rect().has_point(p) or ui.w.side.get_rect().has_point(p): return true
 			for t in ui.tags.values() + ui.hubs.values(): if t.node.is_visible_in_tree() and t.node.get_rect().has_point(p): return true
 			return false
 		"info": return true
