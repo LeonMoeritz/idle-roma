@@ -22,7 +22,7 @@ func build() -> Control:
 	elif Economy.has_queue(ui.land):
 		kids.append(_line())
 		if Economy.has_desk(ui.land) or Game.tourism.line_level(ui.land) > 0: kids.append(_desk())
-	if Economy.can_fast(ui.land) and Economy.has_queue(ui.land): kids.append(_fast() if Economy.has_fast(ui.land) or Discovery.knows("hearts") else locked("hearts", "heart", Game.t("Fast lane")))
+	if Economy.can_fast(ui.land) and Economy.has_queue(ui.land): kids.append(_fast() if Economy.has_fast(ui.land) or Discovery.knows("interest") else locked("interest", "up", Game.t("Fast lane")))
 	kids.append(_guide(s, fountain) if Discovery.knows("guide") or Game.guides.has(ui.land) else locked("guide", "rose" if Economy.sells(ui.land) else "guide", Game.t("Hire %s") % s.guideName))
 	return column(7, kids)
 
@@ -141,14 +141,10 @@ func _desk() -> Control:
 	var right: Control = label(Game.t("Open"), 16, GREEN, HEAD) if has else price_button("desk_c", Economy.desk_cost(ui.land), func(): Economy.second_desk(ui.land)) if ready else icon("lock", 26)
 	return _extra("ticket", "Second ticket desk", Game.t("Serves two at a time.") if has or ready else Game.t("From line level %d.") % Economy.DESK_FROM, right)
 
-## The fast lane, paid with hearts.
+## The fast lane.
 func _fast() -> Control:
-	var right: Control = label(Game.t("Open"), 16, GREEN, HEAD)
-	if not Economy.has_fast(ui.land):
-		right = press(row(5, [icon("heart", 24), label(str(Economy.fast_cost()), 16, BROWN, HEAD)]), 42, GOLD, GOLD2, func(): Economy.fast_lane(ui.land), 13, 10)
-		right.custom_minimum_size.x = 104
-		w.fast = right
-	return _extra("heart", "Fast lane", Game.t("Some guests pay 50% more to skip the line."), right)
+	var right: Control = label(Game.t("Open"), 16, GREEN, HEAD) if Economy.has_fast(ui.land) else price_button("fast_c", Economy.fast_cost(ui.land), func(): Economy.fast_lane(ui.land))
+	return _extra("up", "Fast lane", Game.t("Some guests pay 50% more to skip the line."), right)
 
 func _extra(pic: String, name: String, text: String, right: Control) -> Control:
 	return panel(SAND, 14, 11, 6, [row(9, [icon(pic, 28), middle(column(0, [label(Game.t(name), 16, INK, HEAD), paragraph(text)])), middle(right, false)])])
@@ -210,7 +206,6 @@ func refresh() -> void:
 		if w.has("ticket_next"):
 			w.ticket_next.text = "%.1fs" % T.ticket_time(ui.land, l + 1)
 			w.room_next.text = str(T.max_queue(ui.land, l + 1))
-	if w.has("fast"): w.fast.disabled = Happiness.hearts() < Economy.fast_cost()
 	if w.has("hire"):
 		w.hire.disabled = Game.coins < s.guide
 		show_soon(w.guide_soon, s.guide)

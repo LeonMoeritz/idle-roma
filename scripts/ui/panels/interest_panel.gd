@@ -15,7 +15,7 @@ func build() -> Control:
 	var rule: Array = CityRule.TEXTS[CityRule.id()]
 	w.rule_l = paragraph("", 13, INK)
 	var rows := [
-		row(8, [_cell("rate", "heart", "Hearts per day"), _cell("spend", "cash", "Of the normal price")]),
+		row(8, [_cell("rate", "smile", "Mood of the guests"), _cell("spend", "cash", "Of the normal price")]),
 		bar,
 		label(Game.t("What spoils their day"), 19, INK, HEAD),
 		_why("wait", "ticket", "Waiting in line", "A better line, a second desk or a fast lane helps."),
@@ -35,8 +35,7 @@ func _why(k: String, pic: String, name: String, text: String) -> Control:
 
 func refresh() -> void:
 	w.bar.value = Happiness.mood()
-	var rate := Happiness.per_day()
-	w.rate.text = "+" + Texts.fmt(rate) if rate >= 0 else "-"
+	w.rate.text = "%d%%" % roundi(Happiness.mood() * 100)
 	w.spend.text = "%d%%" % roundi(Happiness.spend() * 100)
 	var why: Dictionary = Game.s.stats.get("why", {})
 	for k in ["wait", "skip", "unseen"]:

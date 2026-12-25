@@ -12,9 +12,9 @@ const STEPS := {
 	"projects": {"stars": 2, "icon": "crane", "name": "Projects", "text": "They raise the income of the whole city.", "dock": "projects", "tab": "projects"},
 	"line": {"stars": 3},           # waiting lines and second desks
 	"transit": {"stars": 4, "icon": "bus", "name": "Transport", "text": "Brings more tourists into town.", "dock": "projects", "tab": "transit"},
-	"hearts": {"stars": 5, "icon": "heart", "name": "Hearts", "text": "Happy guests leave them, and spend more."},
+	"interest": {"stars": 5, "icon": "smile", "name": "Public interest", "text": "Happy guests spend more."},      # and fast lanes
 	"world": {"stars": 6, "icon": "globe", "name": "World", "text": "Stars open other cities.", "dock": "world"},
-	"manager": {"stars": 7, "icon": "manager", "name": "Town manager", "text": "Earns more while you are away.", "dock": "staff"},
+	"manager": {"stars": 7, "icon": "staff", "name": "Staff", "text": "The town manager earns more while you are away.", "dock": "staff"},
 	"hotel": {"stars": 9, "icon": "hotel", "name": "Hotel", "text": "Guests stay the night and see more the next day.", "dock": "projects", "tab": "projects"},
 	"decor": {"stars": 11, "icon": "crown", "name": "Decorations", "text": "They bring special guests who pay far more.", "dock": "projects", "tab": "decor"},
 	"service": {"stars": 13},       # its name depends on the city, see step()
@@ -26,7 +26,7 @@ const STEPS := {
 
 ## Goals of these kinds (goals.gd) wait until the thing is known.
 const GOALS := {"guides": "guide", "project": "projects", "projects": "projects", "lines": "line", "line": "line", "desks": "line",
-	"transport": "transit", "stars": "transit", "hearts": "hearts", "fast": "hearts", "hotel": "hotel", "nights": "hotel",
+	"transport": "transit", "stars": "transit", "interest": "interest", "fast": "interest", "hotel": "hotel", "nights": "hotel",
 	"service": "service", "helped": "service", "hall": "hall", "items": "hall", "policy": "hall", "lab": "lab", "finds": "lab"}
 
 const PAUSE := 45.0            # seconds between two new things, however fast the stars come
@@ -62,7 +62,7 @@ static func used(id: String) -> bool:
 		"projects": return any.call(func(q): return q.get("projects", {}).keys().any(func(p): return p != "bus"))
 		"line": return any.call(func(q): return not q.get("lines", {}).is_empty())
 		"transit": return any.call(func(q): return q.get("projects", {}).has("bus") or q.get("transit", {}).keys().any(func(t): return int(q.transit[t]) > int(Economy.starts_open(t))))
-		"hearts": return any.call(func(q): return not q.get("fast", {}).is_empty() or not q.get("policies", {}).is_empty())
+		"interest": return any.call(func(q): return not q.get("fast", {}).is_empty() or not q.get("policies", {}).is_empty())
 		"world": return Game.w.openAll or Game.w.cities.size() > 1
 		"manager", "concierge": return int(Game.w.get(id, 0)) > 0
 		"marketing": return not Game.w.get("marketing", {}).is_empty()

@@ -19,7 +19,6 @@ signal entered(city: String)
 signal tossed(id: String, coins: float)   # a visitor threw a coin into a fountain
 signal rose_sold
 signal collected(id: String, coins: float)
-signal hearts_left(t, n: int)       # this Tourism.Tourist sets off home happy
 signal policy_changed(id: String)
 signal splurged(t, coins: float)      # this Tourism.Tourist is a special guest and has paid at a sight
 signal tipped(t, coins: float)        # this Tourism.Tourist has paid at the rooftop bar, see game/rooftop_bar.gd
@@ -134,7 +133,7 @@ func city_part(c: String) -> float: return float(page.state(c)) if page else -1.
 
 # ---- saving ----
 func fresh_world() -> Dictionary: return {"v": 2, "euros": true, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "de" if OS.get_locale_language() == "de" else "en", "manager": 0, "items": {}, "known": [], "unseen": [], "cities": {}}
-func fresh_city(c: String) -> Dictionary: return {"coins": float(prices.budget), "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "hub_stars": true, "stats": {}, "mood": Happiness.START, "hearts": 0, "hotel": 0, "service": 0, "helped": 0, "hall": 1, "lab": 0, "items": [], "policies": {}, "active": [], "desks": {}, "fast": {}, "quests": {}, "vips": 0, "decor": {}, "pots": {}, "last": now()}
+func fresh_city(c: String) -> Dictionary: return {"coins": float(prices.budget), "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "hub_stars": true, "stats": {}, "mood": Happiness.START, "hotel": 0, "service": 0, "helped": 0, "hall": 1, "lab": 0, "items": [], "policies": {}, "active": [], "desks": {}, "fast": {}, "quests": {}, "vips": 0, "decor": {}, "pots": {}, "last": now()}
 
 func _load() -> void:
 	w = fresh_world()
@@ -144,6 +143,7 @@ func _load() -> void:
 	if d is Dictionary and d.get("v") == 2:
 		_to_shanghai(d)
 		if not d.has("euros"): _to_euros(d)
+		_no_hearts(d)
 		w.merge(d, true)
 		if not d.has("known"): w.erase("known")      # enter() finds out what it knows
 	if w.has("archaeologist") or w.has("dig") or w.cities.values().any(func(q): return q.has("finds")): Specialist.from_archaeologist(w)
@@ -176,6 +176,17 @@ func _to_shanghai(d: Dictionary) -> void:
 			old[k][WERE[id]] = old[k][id]
 			old[k].erase(id)
 	all.shanghai = old
+
+## Until December 2026 happy guests left hearts, which paid for policies and fast lanes. Those cost money and gems now: hearts that were
+## not spent become gems, HEARTS for one, and no more than so many in a city.
+const HEARTS := 25
+const HEARTS_MOST := 100
+func _no_hearts(d: Dictionary) -> void:
+	for k in ["known", "unseen"]: if d.get(k) is Array: d[k] = d[k].map(func(id): return "interest" if id == "hearts" else id)
+	for q in d.get("cities", {}).values():
+		if not q is Dictionary: continue
+		d.gems = int(d.get("gems", 0)) + clampi(int(q.get("hearts", 0)) / HEARTS, 0, HEARTS_MOST)
+		for k in ["hearts", "hearts_ever"]: q.erase(k)
 
 ## Until December 2026 a coin in the Trevi Fountain could be worth millions. Everything built stays; the money is brought down to
 ## the new prices: small sums hardly change, 1 million becomes about 1,500 and 1 trillion about 380,000.
@@ -228,7 +239,7 @@ func _from_sight(id: String) -> void:
 	if s.guides.has(id): s.coins += data.hotel.guide
 	for i in int(s.lines.get(id, 0)): s.coins += Economy.line_price(id, i)
 	if s.desks.has(id): s.coins += Economy.desk_cost(id)
-	if s.fast.has(id): s.hearts = int(s.hearts) + Economy.FAST_COST * s.fast.size()      # each one costs more than the one before: this was the last
+	if s.fast.has(id): s.coins += Economy.fast_cost(id)
 	for k in ["levels", "guides", "lines", "desks", "fast", "pots"]: s[k].erase(id)
 
 func device() -> Dictionary:

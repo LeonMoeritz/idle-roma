@@ -36,7 +36,7 @@ func setup(clothes: ShaderMaterial, most: int) -> void:
 	for i in 3:
 		var m := ShaderMaterial.new() if i < 2 else clothes.duplicate() as ShaderMaterial
 		m.shader = shaders[i]
-		m.render_priority = 7 + i      # over the hearts and the pies of the ticket desks, one after the other
+		m.render_priority = 7 + i      # over the pies of the ticket desks, one after the other
 		paints.append(m)
 		nodes[i].material_override = m
 		nodes[i].custom_aabb = AABB(Vector3(-1000, -100, -1000), Vector3(2000, 400, 2000))

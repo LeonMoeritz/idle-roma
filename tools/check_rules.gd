@@ -22,8 +22,10 @@ func _ready() -> void:
 	_sleep()
 	_levels()
 	_goals()
+	_prices()
 	_other_cities()
 	_save()
+	_old_hearts()
 	print("ok      rules" if wrong == 0 else "FAILED  rules: %d wrong" % wrong)
 	get_tree().quit(int(wrong > 0))
 
@@ -75,6 +77,39 @@ func _goals() -> void:
 	var had := Game.gems
 	var got := Goals.claim_all()
 	ok("all goals at once", many > 1 and got > 0 and Game.gems == had + got and Goals.ready().is_empty())
+
+## Policies, city service and fast lanes: money first, gems for the last level.
+func _prices() -> void:
+	Game.gems = 0
+	Game.coins = Policies.cost("slow") - 1
+	ok("no policy without the money", not Policies.can_improve("slow") and not Policies.improve("slow"))
+	Game.coins = Game.prices.policy[0] + Game.prices.policy[1]
+	ok("two levels of a policy for money", Policies.improve("slow") and Policies.improve("slow") and Game.coins < 1)
+	Game.coins = 1e9
+	ok("the last one not for money", not Policies.improve("slow"))
+	Game.gems = Policies.GEMS
+	ok("but for gems", Policies.improve("slow") and Game.gems == 0 and Game.coins == 1e9 and not Policies.can_improve("slow"))
+	var had: float = Game.coins
+	ok("a fast lane costs money", Economy.fast_lane("colosseum") and is_equal_approx(had - Game.coins, Economy.fast_cost("colosseum")) and not Economy.fast_lane("colosseum"))
+	Game.coins = Game.prices.service[0] + Game.prices.service[1]
+	ok("so do two levels of the city service", CityService.improve() and CityService.steps() == 1 and CityService.improve() and Game.coins < 1 and CityService.steps() == 0 and not CityService.improve())
+	Game.gems = CityService.GEMS
+	ok("the last one costs gems", CityService.steps() == 1 and CityService.improve() and Game.gems == 0 and CityService.level() == CityService.MAX and not CityService.can_buy())
+
+## A save with hearts in it: they become gems, once.
+func _old_hearts() -> void:
+	_fresh()
+	Game.w.known = ["guide", "hearts"]
+	Game.gems = 7
+	Game.s.hearts = 260
+	Game.w.cities.paris = Game.fresh_city("paris").merged({"hearts": 1e6}, true)
+	var d: Dictionary = JSON.parse_string(JSON.stringify(Game.w))
+	Game.take_over(d)
+	ok("hearts become gems: %d" % Game.gems, Game.gems == 7 + 10 + Game.HEARTS_MOST)
+	ok("and are gone", not Game.s.has("hearts") and not Game.w.cities.paris.has("hearts") and "interest" in Game.w.known and "hearts" not in Game.w.known)
+	Game.save()
+	Game.take_over(SaveFile.read())
+	ok("only once", Game.gems == 7 + 10 + Game.HEARTS_MOST)
 
 func _other_cities() -> void:
 	Game.w.cities.paris = Game.fresh_city("paris")

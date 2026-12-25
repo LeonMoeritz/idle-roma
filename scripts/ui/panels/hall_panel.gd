@@ -20,7 +20,7 @@ func _level() -> Control:
 	var full := l >= TownHall.MAX
 	var body := column(4, [stars_row(l, TownHall.MAX), facts([
 		fact("gem", "Places for items", str(TownHall.ITEMS[l - 1]), "" if full else str(TownHall.ITEMS[l])),
-		fact("heart", "Places for policies", str(TownHall.POLICIES[l - 1]), "" if full or TownHall.POLICIES[l] == TownHall.POLICIES[l - 1] else str(TownHall.POLICIES[l]))])])
+		fact("goals", "Places for policies", str(TownHall.POLICIES[l - 1]), "" if full or TownHall.POLICIES[l] == TownHall.POLICIES[l - 1] else str(TownHall.POLICIES[l]))])])
 	return item("townhall", Game.t("Town hall of %s") % Texts.city_name(), body, label(Game.t("Max"), 16, GREEN, HEAD) if full else price_button("hall_c", TownHall.cost(), TownHall.improve))
 
 # ---- somebody special at the door ----
@@ -117,9 +117,8 @@ func unknown(id: String) -> Control:
 
 # ---- the policies ----
 func _policies() -> Array:
-	w.hearts = label("", 24, INK, HEAD)
 	w.places = paragraph("", 14, INK)
-	return [row(8, [icon("heart", 32), w.hearts, w.places])] + Policies.ALL.keys().map(_policy_card)
+	return [row(8, [icon("goals", 32), middle(w.places)])] + Policies.ALL.keys().map(_policy_card)
 
 ## What gets better, now and with the next level, and in red the price of it.
 func _policy_effects(id: String, l: int) -> Control:
@@ -142,11 +141,9 @@ func _policy_card(id: String) -> Control:
 	var on := Policies.is_on(id)
 	var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), HEAD)
 	if l < Policies.MAX:
-		var b := press(row(5, [icon("heart", 24), label(str(Policies.cost(id)), 16, BROWN, HEAD)]), 42, GOLD, GOLD2, func():
-			if Policies.improve(id): ui.sound("up"), 13, 10)
-		b.custom_minimum_size.x = 92
-		w["pol_" + id] = b
-		right = b
+		var gems := Policies.for_gems(id)
+		right = price_button(str(Policies.GEMS) if gems else "pol_" + id, Policies.cost(id), func():
+			if Policies.improve(id): ui.sound("up"), gems)
 	var pips: Array = []
 	for i in Policies.MAX: pips.append(panel(GOLD2 if i < l else Color("#dcc193"), 3, 9, 3, []))
 	var body := column(5, [row(3, pips), _policy_effects(id, l)])
@@ -161,9 +158,7 @@ func _policy_card(id: String) -> Control:
 
 func refresh() -> void:
 	if w.has("stay"): w.stay.text = Game.t("stays %s more") % Texts.fmt_time(TownHall.visitor_left())
-	if not w.has("hearts"): return
-	w.hearts.text = Texts.fmt(Happiness.hearts())
+	if not w.has("places"): return
 	w.places.text = Game.t("%d of %d policies in force") % [Policies.active().size(), Policies.slots()]
 	for id in Policies.ALL:
-		if w.has("pol_" + id): w["pol_" + id].disabled = Happiness.hearts() < Policies.cost(id)
 		if w.has("sw_" + id): w["sw_" + id].modulate.a = 1.0 if Policies.is_on(id) or Policies.active().size() < Policies.slots() else 0.45

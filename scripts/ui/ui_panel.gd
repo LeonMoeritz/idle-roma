@@ -133,7 +133,7 @@ func service_facts() -> Control:
 	var what: Array = CityService.info().fact
 	var brings := [fact(what[0], what[1], percent(CityService.eases(l)) if l else "", percent(CityService.eases(l + 1)) if more else "")]
 	if CityService.calls():
-		brings.append(fact("heart", "Per call", "+%d" % CityService.REWARD[l - 1] if l else "", "+%d" % CityService.REWARD[l] if more else ""))
+		brings.append(fact("gem", "Per call", "+%d" % CityService.REWARD[l - 1] if l else "", "+%d" % CityService.REWARD[l] if more else ""))
 		brings.append(fact("cash", "Or double pay", "%ds" % CityService.RUSH[l - 1] if l else "", "%ds" % CityService.RUSH[l] if more else ""))
 	return facts(brings)
 
