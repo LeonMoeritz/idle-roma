@@ -76,7 +76,7 @@ const ROME_GOALS = [
 /* Rome as it lies on the map, much simplified: north is up (-z), east is right (+x). The Tiber runs in an S, with
    the Vatican and Castel Sant'Angelo on the far bank and Trastevere below them. The Corso leads north from Piazza
    Venezia, the Via dei Fori Imperiali past the Forum to the Colosseum, and the Circus Maximus lies south of both.
-   Termini station is in the east, the airport in the south-west. */
+   Termini station is in the east, the airport in the west, towards the sea. */
 const ringPoint = (deg, a = 102, b = 74) => { const t = deg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t), e = 2 / 2.8; return [a * Math.sign(c) * Math.abs(c) ** e, b * Math.sign(s) * Math.abs(s) ** e]; };
 /* How high the town lies, see PARIS_HILLS: Quirinal and Pincio in the north-east, Esquiline, Capitoline, Caelian and Aventine in the south;
    on the other bank the Gianicolo, highest of all, and the Vatican. */
@@ -89,7 +89,7 @@ function romePlan() {
   return {
     map: { x: 0, z: 0, a: 112, b: 86, p: 2.8 }, river, bridges, piazza: P, rings: [A], boats: [[26, 4.8, 0.16], [-44.5, 21.1, 0.08]], park: [84, -55], hills: ROME_HILLS,
     nodes: {
-      gateN: [13, -86], gateNE: G(-49), gateEn: G(-24), gateE: G(9), gateSE: G(37), gateS: G(64), gateSW: G(158), gateW: G(184), gateNW: G(-136),
+      gateN: [13, -86], gateNE: G(-49), gateEn: G(-24), gateE: G(9), gateSE: G(37), gateS: G(64), gateSW: G(136), gateNW: G(-136),
       /* Piazza Venezia, then the ring of the Colosseum, both listed in driving order */
       vE: ringAt(P, -28), vN: ringAt(P, -98), vW: ringAt(P, 180), vT: ringAt(P, 112), vS: ringAt(P, 42),
       aNE: ringAt(A, -48), aNW: ringAt(A, 238), forum: ringAt(A, 204), aSW: ringAt(A, 152), aS: ringAt(A, 101), colosseum: ringAt(A, 66), aSE: ringAt(A, 24),
@@ -97,7 +97,7 @@ function romePlan() {
       bW1: end(0, -1), bE1: end(0, 1), bW2: end(1, -1), bE2: end(1, 1), bW3: end(2, -1), bE3: end(2, 1), bW4: end(3, -1), bE4: end(3, 1), bW5: end(4, -1), bE5: end(4, 1),
       popolo: [10, -72], corso: [9, -36], steps: [39, -46.5], barberini: [54, -39], repubblica: [73, -33], termini: [95, -13], trevi: [39, -9], esquilino: [77, -5], fori: [42, 9], labicana: [93, 13], laterano: [96, 43],
       circus: [48.4, 58.5], aventino: [24, 73], capena: [46, 72], bocca: [10, 41.4], teatro: [9.2, 17], pantheon: [-10.2, -1.6], ripetta: E(-43),
-      castel: [-43.5, -37], cola: [-51, -70], risorgimento: [-78, -57], aurelia: [-98, -8], peter: [-68, -9.5], trastevere: [-51, 36], magliana: [-88, 54], airport: [-84, 79.4]
+      castel: [-43.5, -37], cola: [-51, -70], risorgimento: [-78, -57], aurelia: [-98, -8], peter: [-68, -9.5], trastevere: [-51, 36], magliana: [-88, 54], airport: [-97, 20]
     },
     /* A street is a smooth curve through nodes (names) and bends (points). pave = how far the paving reaches, rank 1 = a main street. */
     streets: [
@@ -125,13 +125,14 @@ function romePlan() {
       { name: 'Lungotevere east', rank: 1, pave: 9, pts: ['bE4', E(-61), E(-52), 'ripetta', E(-33), E(-24), 'bE1', E(-5), 'bE3', E(20), E(30), 'bE2', E(50), E(60), 'bE5'] },
       { name: 'Lungotevere west', rank: 1, pave: 9, pts: ['bW4', W(-62), W(-51), 'castel', W(-25), 'bW1', W(-5), W(6), 'bW3', W(28), 'bW2', W(51), W(59), 'bW5'] },
       { name: 'Via Flaminia Nuova', pave: 9, pts: ['popolo', [-4, -75], 'bE4'] },
-      { name: 'Via della Conciliazione', rank: 1, pave: 11, pts: ['bW1', [-58, -11], 'peter', [-84, -5.6], 'aurelia', 'gateW'] },
+      { name: 'Via della Conciliazione', rank: 1, pave: 11, pts: ['bW1', [-58, -11], 'peter', [-84, -5.6], 'aurelia'] },
+      { name: 'Via della Magliana', pave: 9, pts: ['aurelia', [-98, 5], 'airport', [-95.6, 37], 'magliana'] },
       { name: 'Via Cola di Rienzo', pave: 10, pts: ['bW4', 'cola', [-64, -66], 'risorgimento', 'gateNW'] },
       { name: 'Viale Vaticano', pave: 9, pts: ['risorgimento', [-89, -51], [-101, -37], [-102, -20], 'aurelia'] },
       { name: 'Passeggiata del Gianicolo', pave: 9, pts: ['peter', [-72, 2], [-70, 16], [-62, 29], 'trastevere'] },
       { name: 'Viale di Trastevere', rank: 1, pave: 10, pts: ['bW3', [-43, 24.5], 'trastevere', [-62, 48], 'magliana', 'gateSW'] },
       { name: 'Via della Lungaretta', pave: 9, pts: ['bW2', 'trastevere'] },
-      { name: 'Via Portuense', pave: 9, pts: ['bW5', [-52, 77], [-66, 79.4], 'airport', [-97, 77], [-101, 66], 'magliana'] },
+      { name: 'Via Portuense', pave: 9, pts: ['bW5', [-51, 73], [-66, 69], 'magliana'] },
       { name: 'Ponte Sant’Angelo', pave: 0, bridge: true, pts: ['bW1', 'bE1'] },
       { name: 'Ponte Palatino', pave: 0, bridge: true, pts: ['bW2', 'bE2'] },
       { name: 'Ponte Sisto', pave: 0, bridge: true, pts: ['bW3', 'bE3'] },
@@ -140,7 +141,7 @@ function romePlan() {
       { name: 'Piazza Venezia', pave: 10, ring: 'piazza', c: P, pts: ['vE', 'vN', 'vW', 'vT', 'vS'] },
       { name: 'Piazza del Colosseo', pave: 9, ring: 'arena', c: A, pts: ['aNE', 'aNW', 'forum', 'aSW', 'aS', 'colosseum', 'aSE'] }
     ],
-    entrances: ['gateN', 'gateNE', 'gateEn', 'gateE', 'gateSE', 'gateS', 'gateSW', 'gateW', 'gateNW', 'termini', 'airport'],
+    entrances: ['gateN', 'gateNE', 'gateEn', 'gateE', 'gateSE', 'gateS', 'gateSW', 'gateNW', 'termini', 'airport'],
     bus: ['bE1', 'pantheon', 'vW', 'vT', 'vS', 'fori', 'aNW', 'forum', 'aSW', 'bocca', 'bE2', 'bE3']
   };
 }
@@ -149,7 +150,7 @@ const ROME_WALLS = ['#f3b35c', '#ee9b7a', '#fbe0a6', '#e8846a', '#f7c98b', '#f5a
 /* Flat, empty ground for the railway and the airport, as points: hills, fields and woods stay away from them. */
 const ROME_KEEP = [];
 for (let x = 108; x < 420; x += 4) for (const z of [-22, -13, -4]) ROME_KEEP.push([x, z]);
-for (let x = -146; x <= -50; x += 5) for (let z = 82; z <= 134; z += 5) ROME_KEEP.push([x, z]);
+for (let x = -152; x <= -103; x += 5) for (let z = -40; z <= 54; z += 5) ROME_KEEP.push([x, z]);
 /* What fills the open ground, see places.js */
 const ROME_SPOTS = [
   /* a piece of old Rome: broken columns on a lawn */
