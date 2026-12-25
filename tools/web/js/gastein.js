@@ -215,12 +215,13 @@ function buildFalls(k, look, out = {}) {
     });
     ribbon(out, Array.from({ length: 7 }, (_, r) => Array.from({ length: 13 }, (_, j) => { const u = j / 6 - 1, t = r / 6; return [fallX(foot) + u * (w + 0.25 * t), -0.25 - 0.03 * t, foot - 0.75 + 0.3 * Math.sin(u * 7 + 1) + t * (2.8 - 0.7 * u * u)]; })), w * 2, 3, true);
     spray(out, [[fallX(foot) - w * 0.6, 0.1, foot + 0.5], [fallX(foot) + w * 0.65, 1.7, foot + 1]], 6 + s, 5.5, 1.2);
-    /* the lower falls, from the bridge down to the river: tools/relief.py has pulled the drop of the stream that high */
+    /* the lower falls, from the bridge down to the river: tools/relief.py has pulled the drop of the stream that high. Written for a drop of five metres; sink() makes it as deep as the river lies below the street now (LEVEL there) */
+    const sink = (y) => y > -0.66 ? y : -0.66 + (y + 0.66) * 0.7;
     const c = Math.cos(FALLS.ry), q = Math.sin(FALLS.ry), at = (t, y, o) => { const dx = 15.5 - t * 0.77 + o * 0.64 - FALLS.x, dz = -18.2 + t * 0.64 + o * 0.77 - FALLS.z; return [c * dx - q * dz, y, q * dx + c * dz]; };
     const drop = [[-0.95, -0.4], [-0.4, -0.38], [-0.15, -0.38], [0.12, -0.5], [0.45, -0.76], [0.75, -1.25], [1, -1.95], [1.2, -2.75], [1.38, -3.65], [1.53, -4.55], [1.66, -5.4]], L = []; for (let i = 0; i < drop.length - 1; i++) for (let e = 0; e < 3; e++) L.push([0, 1].map((k) => mix(drop[i][k], drop[i + 1][k], e / 3))); L.push(drop.at(-1));
-    ribbon(out, L.map(([t, y], r) => Array.from({ length: 11 }, (_, j) => { const u = j / 5 - 1, v = r / (L.length - 1); return at(t + u * u * (0.35 * (1 - v) ** 4 - 0.16 * v) + 0.06 * Math.sin(j * 2.4), y, u * mix(1.85, 2.2, v)); })), 4.1, 5, 0.37);
-    ribbon(out, Array.from({ length: 7 }, (_, r) => Array.from({ length: 11 }, (_, j) => { const u = j / 5 - 1, t = r / 6; return at(1.1 + 0.2 * Math.sin(u * 8) + t * (2.6 - 0.8 * u * u), -5.02 - 0.06 * t, u * (1.9 + 0.3 * t)); })), 4, 7, true);
-    spray(out, [at(1.9, -4.8, -1.2), at(2.3, -3.3, 1.3)], 5 + s, 4.5, 1);
+    ribbon(out, L.map(([t, y], r) => Array.from({ length: 11 }, (_, j) => { const u = j / 5 - 1, v = r / (L.length - 1); return at(t + u * u * (0.35 * (1 - v) ** 4 - 0.16 * v) + 0.06 * Math.sin(j * 2.4), sink(y), u * mix(1.85, 2.2, v)); })), 4.1, 5, 0.37);
+    ribbon(out, Array.from({ length: 7 }, (_, r) => Array.from({ length: 11 }, (_, j) => { const u = j / 5 - 1, t = r / 6; return at(1.1 + 0.2 * Math.sin(u * 8) + t * (2.6 - 0.8 * u * u), sink(-5.02 - 0.06 * t), u * (1.9 + 0.3 * t)); })), 4, 7, true);
+    spray(out, [at(1.9, sink(-4.8), -1.2), at(2.3, sink(-3.3), 1.3)], 5 + s, 4.5, 1);
     /* the stream from the pool to the edge of the lower falls: what the plan of the town has there lies still, tools/relief.py takes it out */
     { const bed = streamPlan().side.slice(0, 9), rows = [], turn = (x, y, z) => { const t = -(x - 15.5) * 0.77 + (z + 18.2) * 0.64, o = (x - 15.5) * 0.64 + (z + 18.2) * 0.77, wide = mix(2.6, 1.84, clamp01((t + 1.9) / 0.9)); return at(Math.min(t, -0.35), y, t > -1.9 ? Math.max(-wide, Math.min(wide, o)) : o); };      /* at the edge no wider than what falls: the ground drops away beside it */
       for (let i = 0; i < 8; i++) { const n = Math.max(1, Math.round(Math.hypot(STREAM[i + 1][0] - STREAM[i][0], STREAM[i + 1][1] - STREAM[i][1]) / 0.5)); for (let e = i ? 1 : 0; e <= n; e++) { const t = e / n, [l, r] = [0, 1].map((b) => [0, 1].map((a) => mix(bed[i][b][a], bed[i + 1][b][a], t))); rows.push(Array.from({ length: 13 }, (_, j) => { const u = -0.03 + 1.06 * j / 12; return turn(mix(l[0], r[0], u), mix(STREAM[i][3], STREAM[i + 1][3], t) + 0.03, mix(l[1], r[1], u)); })); } }
@@ -228,7 +229,7 @@ function buildFalls(k, look, out = {}) {
     out.jets = [];
     /* The rock it runs down over: one closed body from under the bridge to below the river, further down wide enough to end inside both walls (not at the top: it would stick out of the meadow), else one looks through beside the water and at the foot */
     const body = [[-2.3, -0.62], [-1.2, -0.62], [-0.3, -0.66], [0.15, -0.8], [0.4, -1.15], [0.65, -1.7], [0.85, -2.4], [1.02, -3.2], [1.18, -4.1], [1.32, -5], [1.5, -5.45], [2.4, -5.5], [3.4, -5.55], [4.6, -5.6]], half = 12;
-    const rock = body.map(([t, y], r) => Array.from({ length: half + 1 }, (_, j) => { const e = Math.sin(r * 12.9 + j * 78.2) * 43758.5, q = e - Math.floor(e) - 0.5, steep = r > 3 && r < 10 ? 1 : 0; return at(t - 0.1 * steep + q * 0.2 * steep, y + q * 0.14 * steep - 0.6 * smooth(0.6, 0.85, Math.abs(j / half * 2 - 1)) * smooth(-3, -1.2, y), (j / half * 2 - 1) * mix(2.3, 3.5, smooth(-1.6, -4.4, y))); })), ao1 = k.ao; k.ao = false;
+    const rock = body.map(([t, y], r) => Array.from({ length: half + 1 }, (_, j) => { const e = Math.sin(r * 12.9 + j * 78.2) * 43758.5, q = e - Math.floor(e) - 0.5, steep = r > 3 && r < 10 ? 1 : 0; return at(t - 0.1 * steep + q * 0.2 * steep, sink(y + q * 0.14 * steep - 0.6 * smooth(0.6, 0.85, Math.abs(j / half * 2 - 1)) * smooth(-3, -1.2, y)), (j / half * 2 - 1) * mix(2.3, 3.5, smooth(-1.6, -4.4, y))); })), ao1 = k.ao; k.ao = false;
     for (let i = 0; i < rock.length - 1; i++) for (let j = 0; j < half; j++) k.quad(rock[i + 1][j], rock[i + 1][j + 1], rock[i][j + 1], rock[i][j], (i < 3 || i > 9) && Math.abs(j + 0.5 - half / 2) < 9 ? '#3faaa0' : wetRock[(i * 3 + j) % 4]);
     k.ao = ao1;
     /* stones at the foot of the upper falls, where the rock ends between the strands */
@@ -537,12 +538,15 @@ function buildSki(k, s, out) {
 /* ---------- 5 Healing tunnel, 16 x 13: the train takes its guests into the warm mountain and brings them back ----------
    tools/outskirts.py heaps the hillside behind the plot (hill: true). */
 const BORE = { ax: -5.4, bx: 1.2, z: -3.4, front: 0.9 };
+/* The foot of the mountain behind the healing tunnel. back: so many metres further back, behind the fence of the building site: there the hillside is whole, nobody has dug into it yet */
+function hillFoot(k, back) {
+  const H = (x, z) => (8.6 + bump(x * 0.7, z * 0.7) * 0.8) * smooth(-3.2 - back, -6.4 - back, z + (Math.abs(x) > 6.3 ? 0.8 : 0)) * (1 - smooth(7.2, 10.5, Math.abs(x) + bump(z, x) * 0.4)) - 1.6 * smooth(-9 - back, -11 - back, z) - 0.05;      // its back edge goes down into the mountain, or it lies on it as a step
+  field(k, -10.5, 10.5, 14, -11 - back, -3 - back, 7, H, (x, y, z, up) => up > 0.62 ? (k.rand() < 0.5 ? GA.moss : GA.mossD) : k.rand() < 0.5 ? GA.rock : k.rand() < 0.6 ? GA.rockD : GA.rockL);
+  for (const [x, z, q] of [[-7.6, -6.6, 0.95], [-5.6, -8, 1.1], [-2.2, -8.4, 1], [1.4, -7.9, 0.9], [4.4, -8.3, 1.1], [7.2, -6.8, 0.9], [-8.6, -4.6, 0.7]]) k.fir(x, z - back, q, Math.max(0, H(x, z - back)) - 0.3);
+}
 function buildStollen(k, s, out) {
   plaza(k, 'stollen', s); out.h = 7.4; const gold = s >= 5, stone = s >= 4 ? '#e9e6dc' : GA.stone, r = (BORE.bx - BORE.ax) / 2, cx = (BORE.ax + BORE.bx) / 2;
-  /* the foot of the mountain */
-  const H = (x, z) => (8.6 + bump(x * 0.7, z * 0.7) * 0.8) * smooth(-3.2, -6.4, z + (Math.abs(x) > 6.3 ? 0.8 : 0)) * (1 - smooth(7.2, 10.5, Math.abs(x) + bump(z, x) * 0.4)) - 0.05;
-  field(k, -10.5, 10.5, 14, -11, -3, 7, H, (x, y, z, up) => up > 0.62 ? (k.rand() < 0.5 ? GA.moss : GA.mossD) : k.rand() < 0.5 ? GA.rock : k.rand() < 0.6 ? GA.rockD : GA.rockL);
-  for (const [x, z, q] of [[-7.6, -6.6, 0.95], [-5.6, -8, 1.1], [-2.2, -8.4, 1], [1.4, -7.9, 0.9], [4.4, -8.3, 1.1], [7.2, -6.8, 0.9], [-8.6, -4.6, 0.7]]) k.fir(x, z, q, Math.max(0, H(x, z)) - 0.3);
+  hillFoot(k, 0);
   /* two mouths: out on the left, in on the right */
   k.box(cx, 0.1, BORE.z - 0.9, r * 2 + 4.6, 4.3, 1.2, s === 1 ? GA.stoneD : GA.stone); k.box(cx, 4.4, BORE.z - 0.8, r * 2 + 5, 0.3, 1.5, stone);
   for (const x of [BORE.ax, BORE.bx]) { k.box(x, 0.1, BORE.z - 0.26, 2.1, 2.5, 0.12, '#1d2230'); k.arch(x, 0.1, BORE.z - 0.1, 3, 3.5, 0.34, 2.2, 2.7, stone, { seg: 8 }); if (s >= 2) { k.lit(s >= 3 ? 0.6 : 0.3, () => k.ball(x, 3.15, BORE.z + 0.2, 0.16, '#ffd98a', { detail: 0 })); k.mark(x, 2.2, BORE.z + 0.8, '#ffb35e', 1); } }
@@ -656,7 +660,7 @@ const GASTEIN_SITES = [
     spot: (s, r) => [(r() - 0.5) * 13, 0.14, 5.1 + r() * 1.9], look: [0, 0] },
   { id: 'hirt', name: 'Haus Hirt', the: 'Haus Hirt', build: buildHirt, unlock: 900, cost: 300, growth: 1.11, income: 55, time: 6, guide: 4.5e4, x: 52, z: -10, ry: 0.45, gate: [0, 7.5], q: [0, 1], exit: 4.4, road: 'hirt', glow: '#ffd9a0', guideName: 'Resi', fact: 'Every balcony looks straight at the mountains.',
     spot: (s, r) => [(r() - 0.5) * 10, 0.14, 4.3 + r() * 1.9], look: [0, 0] },
-  { id: 'stollen', name: 'Healing Tunnel', the: 'the Healing Tunnel', build: buildStollen, unlock: 8000, cost: 8500, growth: 1.115, income: 1000, time: 10, guide: 1.1e6, x: 57.4, z: -39.6, ry: 0, gate: [0, 6.5], q: [0, 1], exit: 4.2, hill: true, road: 'stollen', glow: '#ffcf8f', guideName: 'Toni', fact: 'Miners looked for gold here. They found warm air.', shot: [[26, 21, 34], [0, 2.2, -1.5]],
+  { id: 'stollen', name: 'Healing Tunnel', the: 'the Healing Tunnel', build: buildStollen, wild: (k) => hillFoot(k, 3.6), unlock: 8000, cost: 8500, growth: 1.115, income: 1000, time: 10, guide: 1.1e6, x: 57.4, z: -39.6, ry: 0, gate: [0, 6.5], q: [0, 1], exit: 4.2, hill: true, road: 'stollen', glow: '#ffcf8f', guideName: 'Toni', fact: 'Miners looked for gold here. They found warm air.', shot: [[26, 21, 34], [0, 2.2, -1.5]],
     spot: (s, r) => [(r() - 0.5) * 9, 0.14, 3 + r() * 1.6], look: [-2, -3] },
   { id: 'ski', name: 'Ski Slope', the: 'the Ski Slope', build: buildSki, unlock: 1.5e6, cost: 2.5e5, growth: 1.12, income: 2.2e4, time: 18, guide: 3.5e7, x: -46, z: -40, ry: 0.1, gate: [0, 9], q: [0, 1], exit: 4.6, mount: MOUNT, road: 'ski', glow: '#dfeaff', hours: [7, 24], guideName: 'Sepp', fact: 'The last run ends at the hut. Always.',
     spot: (s, r) => [(r() - 0.5) * 15, 0.14, 4.6 + r() * 2.6], look: [0, -8], tall: 2.4 },
@@ -668,7 +672,7 @@ function gasteinPlan() {
   const river = { x: 4, amp: 8, freq: 0.04, phase: 10, half: 3.6 }, { bridges, end } = riverPoints(river, [-48, -2, 38]), P = { x: 28, z: 8, r: 6.5 };
   return {
 /* the lower falls: right behind the bridge the water drops from -0.36 to the height of the river. That is little, but tools/relief.py lifts what is higher than -0.32 onto
-       the hill and leaves what is lower than -0.62 as low as the river, down in the gorge: five metres.
+       the hill and leaves what is lower than -0.62 as low as the river, down in the gorge: some three metres.
        middle, half width and height of the water. Up to `neck` it is a brook with water of its own; there it runs into the mouth,
        which is filled by the river (scripts/river.gd). `mouth`: where along the river its two banks run into those of the river, `reach` metres wide */
     stream: [[-1.6, 3.9, -0.33], [0.4, 3.7, -0.35], [2.6, 3.2, -0.36], [4.6, 2.6, -0.38], [6, 2.2, -0.36], [9.5, 2.05, -0.35], [10.1, 2.05, -0.34], [18, 2.1, -0.34]].map(([z, w, y]) => [FALLS.x + 0.1 + Math.sin(FALLS.ry) * z, FALLS.z + Math.cos(FALLS.ry) * z, w, y]).concat([[15.2, -17.95, 2.2, -0.36], [14.3, -17.2, 2.3, -0.84], [12.3, -15.8, 2.2, -0.84], [10.4, -14.3, 2.15, -0.84], [8.8, -13, 3.1, -0.85], [7.2, -11.8, 4.6, -0.85]]),
