@@ -50,6 +50,9 @@ func open() -> void:
 	dots.draw.connect(_draw_dots)
 	box.add_child(dots)
 	pin_tags = {}
+	dot_at = {}
+	_last_on = ""
+	_last_top = -1.0
 	for c: String in Game.cities:
 		var small := label("", 11, Color("#ffe9c0"))
 		var name := label(Texts.city_name(c), 14, Color.WHITE, HEAD)
@@ -123,24 +126,53 @@ func _city_button(c: String) -> String:
 	var need: int = int(Game.meta(c).stars) - Economy.stars()
 	return Game.t("You are here") if c == Game.city else Game.t("Travel") if Economy.is_open_city(c) else Game.t("%d more star" if need == 1 else "%d more stars") % need
 
+func _set_text(l: Label, text: String) -> bool:
+	if l.text == text:
+		return false
+	l.text = text
+	return true
+
 func refresh() -> void:
 	if not box: return
 	for c in pin_tags:
+		var pt: Dictionary = pin_tags[c]
 		var been: bool = Game.w.cities.has(c)
-		pin_tags[c].name.text = Texts.city_name(c)
-		pin_tags[c].small.text = Game.t("You are here") if c == Game.city else (Game.t("+%s bank notes") % Texts.fmt(Economy.waiting_in(c)) if been else Game.t("New city")) if Economy.is_open_city(c) else Game.t("Locked")
+		var changed: bool = _set_text(pt.name, Texts.city_name(c))
+		var small_t: String = Game.t("You are here") if c == Game.city else (Game.t("+%s bank notes") % Texts.fmt(Economy.waiting_in(c)) if been else Game.t("New city")) if Economy.is_open_city(c) else Game.t("Locked")
+		changed = _set_text(pt.small, small_t) or changed
+		if changed:
+			pt.dirty = true
 		_style_pin_tag(c)
 	var on: String = main.globe.sel
-	card.node.visible = on != Game.city
-	card.pic.texture = load("res://icons/%s_%s_5.png" % [on, Game.meta(on).hero])
-	card.title.text = Texts.city_name(on)
-	card.desc.text = Texts.city_text(on)
-	card.info.text = _city_state(on)
-	card.go_l.text = _city_button(on)
-	card.go.disabled = not Economy.is_open_city(on)
-	card.go_c.visible = Economy.is_open_city(on) and Economy.waiting_in(on) >= 1
-	w.wc.get_parent().get_child(0).texture = load(icon_file("cash", on))      # the money waiting there is that city's
-	w.wc.text = "+" + Texts.fmt(Economy.waiting_in(on))
+	var show_card: bool = on != Game.city
+	if card.node.visible != show_card:
+		card.node.visible = show_card
+	var hero_path: String = "res://icons/%s_%s_5.png" % [on, Game.meta(on).hero]
+	if card.get("hero_path", "") != hero_path:
+		card.hero_path = hero_path
+		card.pic.texture = tex(hero_path)
+	_set_text(card.title, Texts.city_name(on))
+	_set_text(card.desc, Texts.city_text(on))
+	_set_text(card.info, _city_state(on))
+	_set_text(card.go_l, _city_button(on))
+	var go_off: bool = not Economy.is_open_city(on)
+	if card.go.disabled != go_off:
+		card.go.disabled = go_off
+	var waiting: float = Economy.waiting_in(on)
+	var show_wc: bool = Economy.is_open_city(on) and waiting >= 1
+	if card.go_c.visible != show_wc:
+		card.go_c.visible = show_wc
+	var cash_path: String = icon_file("cash", on)      # the money waiting there is that city's
+	if card.get("cash_path", "") != cash_path:
+		card.cash_path = cash_path
+		w.wc.get_parent().get_child(0).texture = tex(cash_path)
+	_set_text(w.wc, "+" + Texts.fmt(waiting))
+
+var _last_on := ""
+var _last_top := -1.0
+var _last_foot := -1.0
+var _last_ax0 := -1.0
+var _last_ax1 := -1.0
 
 ## Every frame while the globe is open: the card in place, and the names over the cities kept apart.
 func update() -> void:
@@ -160,49 +192,96 @@ func update() -> void:
 	if sheet.visible:
 		var bw := minf(x1 - x0, minf(400.0, s.x * 0.4) if wide_screen else 400.0)
 		if wide_screen and not main.flying: main.globe.side = minf(bw / 2, s.x * 0.18)
-		sheet.custom_minimum_size.x = bw
-		sheet.size = Vector2(bw, 0)
+		if sheet.custom_minimum_size.x != bw:
+			sheet.custom_minimum_size.x = bw
+			sheet.size = Vector2(bw, 0)
 		# on a wide screen it stands beside the globe
-		sheet.position = Vector2(x1 - bw if wide_screen else (s.x - bw) / 2, foot - sheet.size.y)
+		var next_pos := Vector2(x1 - bw if wide_screen else (s.x - bw) / 2, foot - sheet.size.y)
+		if sheet.position != next_pos:
+			sheet.position = next_pos
 	var hb: float = ui.w.top.position.y + ui.w.top.size.y
 	main.globe.lift = s.y / 2 - (hb + foot) / 2
 	main.globe.band = foot - hb - 12
 	# every city has its sign over it; the chosen one also its name beside it, on the first side where nothing is in the way
+	var on: String = main.globe.sel
+	var prev_at: Dictionary = dot_at
 	dot_at = {}
 	var top: float = hb + 4
+	var moved: bool = prev_at.is_empty()
 	for c in pin_tags:
 		var p: Array = main.globe.spot(c)
 		var solid := smoothstep(Globe.FRONT, Globe.FRONT + 0.15, p[1]) if not main.flying else 0.0
-		pin_tags[c].medal.visible = solid > 0 and p[0].y > top + 22 and p[0].y < foot - 22
-		pin_tags[c].node.visible = false
-		if pin_tags[c].medal.visible: dot_at[c] = [p[0], solid, p[0]]
-	_spread()
-	for c in dot_at:
-		pin_tags[c].medal.position = dot_at[c][2] - Vector2.ONE * Medal.SIZE / 2
-		pin_tags[c].medal.modulate.a = dot_at[c][1]
-	dots.queue_redraw()
-	var on: String = main.globe.sel
-	if not dot_at.has(on): return
+		var vis: bool = solid > 0 and p[0].y > top + 22 and p[0].y < foot - 22
+		if pin_tags[c].medal.visible != vis:
+			pin_tags[c].medal.visible = vis
+			moved = true
+		if c != on and pin_tags[c].node.visible:
+			pin_tags[c].node.visible = false
+		if vis:
+			dot_at[c] = [p[0], solid, p[0]]
+			if not moved:
+				if not prev_at.has(c) or prev_at[c][0].distance_squared_to(p[0]) > 0.01 or absf(prev_at[c][1] - solid) > 0.002:
+					moved = true
+	if not moved and prev_at.size() != dot_at.size():
+		moved = true
+	if on != _last_on or top != _last_top or foot != _last_foot or a.position.x != _last_ax0 or a.end.x != _last_ax1:
+		_last_on = on
+		_last_top = top
+		_last_foot = foot
+		_last_ax0 = a.position.x
+		_last_ax1 = a.end.x
+		moved = true
+	if moved:
+		_spread()
+		for c in dot_at:
+			pin_tags[c].medal.position = dot_at[c][2] - Vector2.ONE * Medal.SIZE / 2
+			pin_tags[c].medal.modulate.a = dot_at[c][1]
+	else:
+		for c in dot_at:
+			dot_at[c][2] = prev_at[c][2]
+	if moved or dot_at.has(Game.city):
+		dots.queue_redraw()
+	if not dot_at.has(on):
+		if pin_tags[on].node.visible:
+			pin_tags[on].node.visible = false
+		return
 	var room := Rect2(maxf(6.0, a.position.x), top, minf(s.x - 6.0, a.end.x) - maxf(6.0, a.position.x), foot - 6 - top)
 	var tag: Dictionary = pin_tags[on]
 	var t: Control = tag.node
 	var at: Vector2 = dot_at[on][2]
-	t.visible = true
-	t.modulate.a = dot_at[on][1]
-	t.reset_size()
+	if not t.visible:
+		t.visible = true
+	var alpha: float = dot_at[on][1]
+	if t.modulate.a != alpha:
+		t.modulate.a = alpha
+	if tag.get("dirty", true):
+		tag.dirty = false
+		t.reset_size()
+		moved = true
+	if not moved:
+		return
 	var best := INF
 	var was: int = tag.side
 	var off := Medal.SIZE / 2 + 4
+	var best_pos := t.position
 	for k in 4:
 		var side := (was + k) % 4       # where it was before comes first, so that it does not jump about
-		var r := Rect2(at + [Vector2(off, -t.size.y / 2), Vector2(-off - t.size.x, -t.size.y / 2), Vector2(-t.size.x / 2, -off - t.size.y), Vector2(-t.size.x / 2, off)][side], t.size)
+		var delta: Vector2
+		match side:
+			0: delta = Vector2(off, -t.size.y / 2)
+			1: delta = Vector2(-off - t.size.x, -t.size.y / 2)
+			2: delta = Vector2(-t.size.x / 2, -off - t.size.y)
+			_: delta = Vector2(-t.size.x / 2, off)
+		var r := Rect2(at + delta, t.size)
 		var bad := r.get_area() - r.intersection(room).get_area()
 		for c in dot_at: if c != on: bad += r.intersection(Rect2(dot_at[c][2], Vector2.ZERO).grow(Medal.SIZE * SMALL / 2)).get_area()
 		if bad < best - 1.0:
 			best = bad
 			tag.side = side
-			t.position = r.position
+			best_pos = r.position
 		if best < 1.0: break
+	if t.position != best_pos:
+		t.position = best_pos
 
 func _radius(c: String) -> float: return Medal.SIZE / 2 * (1.0 if c == main.globe.sel else SMALL)
 

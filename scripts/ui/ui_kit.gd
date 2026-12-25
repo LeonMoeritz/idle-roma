@@ -73,15 +73,31 @@ static func set_lock(t: TextureRect, on: bool) -> void:
 	t.get_node("Lock").visible = on
 	t.self_modulate = Color(0.5, 0.45, 0.5, 0.85) if on else Color.WHITE
 
+static var _tex: Dictionary[String, Texture2D] = {}
+static var _cash_files: Dictionary[String, String] = {}
+
+## Cached Texture2D lookup for icons and hero pictures.
+static func tex(path: String) -> Texture2D:
+	if _tex.has(path):
+		return _tex[path]
+	var t: Texture2D = load(path) as Texture2D
+	if t != null:
+		_tex[path] = t
+	return t
+
 ## Every city has its own bank note, for its money is only good there: "cash" is that of the city on screen, or of the one named.
 ## icons/cash.svg is Rome's, and that of a city without one.
 static func icon_file(n: String, city := Game.city) -> String:
-	var own := "res://icons/cash_%s.svg" % city
-	return own if n == "cash" and ResourceLoader.exists(own) else "res://icons/%s.svg" % n
+	if n != "cash":
+		return "res://icons/%s.svg" % n
+	if not _cash_files.has(city):
+		var own := "res://icons/cash_%s.svg" % city
+		_cash_files[city] = own if ResourceLoader.exists(own) else "res://icons/cash.svg"
+	return _cash_files[city]
 
 static func picture(path: String, size: Vector2) -> TextureRect:
 	var t := TextureRect.new()
-	t.texture = load(path)
+	t.texture = tex(path)
 	t.custom_minimum_size = size
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -227,8 +243,13 @@ static func badge(high := 24, letters := 15) -> PanelContainer:
 
 ## news: something new is there, whatever else there is to do.
 static func count(b: PanelContainer, n: int, news := false) -> void:
-	b.visible = n > 0 or news
-	b.get_child(0).text = "!" if news else str(n)
+	var show_b: bool = n > 0 or news
+	if b.visible != show_b:
+		b.visible = show_b
+	var txt: String = "!" if news else str(n)
+	var l: Label = b.get_child(0) as Label
+	if l.text != txt:
+		l.text = txt
 
 ## Text on one line that ends in "…" where there is no more room.
 static func line(l: Label) -> Label:

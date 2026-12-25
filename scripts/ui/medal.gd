@@ -30,9 +30,13 @@ func _init(n: String) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
+static var _signs: Dictionary[String, String] = {}
+
 static func picture(n: String) -> Texture2D:
-	var file := "res://icons/sign_%s.svg" % n
-	return load(file if ResourceLoader.exists(file) else "res://icons/sign_sight.svg")
+	if not _signs.has(n):
+		var file := "res://icons/sign_%s.svg" % n
+		_signs[n] = file if ResourceLoader.exists(file) else "res://icons/sign_sight.svg"
+	return UiKit.tex(_signs[n])
 
 ## Another place gets this sign.
 func become(n: String) -> void:
