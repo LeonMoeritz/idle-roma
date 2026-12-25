@@ -169,11 +169,10 @@ static func steps(list: Array, purse: float) -> int:
 		n += 1
 	return n
 
-## So many levels does one tap buy: "1", "10" (fewer if there is not money for all of them), "star" (all that are missing up to the next
-## star, or after the last one up to the next step in the price) or "max".
+## So many levels does one tap buy: "1", "10" (fewer if there is not money for all of them) or "star" (all that are missing up to the next
+## star, or after the last one up to the next step in the price).
 static func amount(id: String, mode: String) -> int:
 	match mode:
-		"max": return maxi(1, can_buy(id))
 		"10": return clampi(can_buy(id), 1, 10)
 		"star": return (next_star(lv(id)) if next_star(lv(id)) else next_look(lv(id))) - lv(id)
 	return 1
@@ -213,14 +212,13 @@ static func second_desk(id: String) -> bool:
 	Game.lined.emit(id)
 	return true
 
-## A fast lane, paid with hearts: some guests pay more and walk past the line. Every further one in the city costs more.
-const FAST_COST := 100
+## A fast lane: some guests pay more and walk past the line.
 ## Only where there is a way past the line to the entrance (tools/queues.py).
 static func can_fast(id: String) -> bool: return Game.site(id).has("fast")
 static func has_fast(id: String) -> bool: return Game.s.get("fast", {}).has(id)
-static func fast_cost() -> int: return FAST_COST * (1 + Game.s.fast.size())
+static func fast_cost(id: String) -> float: return Game.site(id).cost * Game.prices.fast
 static func fast_lane(id: String) -> bool:
-	if has_fast(id) or not lv(id) or not can_fast(id) or not Happiness.pay(fast_cost()): return false
+	if has_fast(id) or not lv(id) or not can_fast(id) or not spend(fast_cost(id)): return false
 	Game.s.fast[id] = 1
 	Game.lined.emit(id)
 	return true

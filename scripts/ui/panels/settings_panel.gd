@@ -200,8 +200,7 @@ func _dev_progress() -> Control:
 	return column(16, [
 		group(Game.t("Give"), [
 			_do("Add an hour of income", func(): Economy.earn(maxf(1000, Economy.income_in(Game.city) * 3600)), "coin"),
-			_do("Add 50 gems", func(): Game.w.gems += 50, "vip"),
-			_do("Add 100 hearts", func(): Game.s.hearts = Happiness.hearts() + 100, "vip")]),
+			_do("Add 50 gems", func(): Game.w.gems += 50, "vip")]),
 		group(Game.t("Raise all sights to level"), [
 			choice(LEVELS.map(func(l): return [str(l), str(l)]), "", func(v): _raise(int(v))),
 			_do("Build everything in this city", _fill),

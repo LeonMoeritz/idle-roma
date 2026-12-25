@@ -49,7 +49,9 @@ var dev := "city"                  # and which one of the developer page: city, 
 var figure := "overview"          # and which page of the statistics, a key of PAGES in figures_panel.gd
 var key := ""
 var buy: String:                   # so many levels at once, see Economy.amount()
-	get: return str(Game.w.get("buy", "1"))
+	get:
+		var b := str(Game.w.get("buy", "1"))
+		return b if b in ["1", "10", "star"] else "1"      # there was a "max" until December 2026
 	set(v): Game.w.buy = v
 var incoming := {}                 # the save of another device, until the player has said yes
 var note := ""                     # and what became of the last try
@@ -182,11 +184,11 @@ func _greet() -> void:
 	if Game.away > 0: show_panel("away")
 
 # ---- top of the screen ----
-## One bar: what the player can spend (money, hearts, gems) and the settings, and below them the state of the city: weather and season,
+## One bar: what the player can spend (money, gems) and the settings, and below them the state of the city: weather and season,
 ## tourists, beds. On a wide screen it is a single line, on a phone a grid (_fit_grid). A tap anywhere opens the statistics, on a field at the page about it.
 func _toggle(m: String) -> void:
 	world.close()
-	if m == "interest" and _later("hearts") or m == "hotel" and _later("hotel"): return
+	if m == "interest" and _later("interest") or m == "hotel" and _later("hotel"): return
 	sound("tap")
 	if m == "settings":
 		if mode == m: close()
@@ -227,9 +229,8 @@ func _purse(content: Control, m: String) -> PanelContainer: return _part(content
 func _make_top() -> void:
 	w.coins = UiKit.label("", 22, Color.WHITE, UiKit.HEAD)
 	w.rate = UiKit.label("", 12, Color("#ffdf8e"))
-	w.purse_i = [UiKit.icon("cash", 32), UiKit.icon("heart", 25), UiKit.icon("gem", 26), UiKit.icon("star", 26)]
+	w.purse_i = [UiKit.icon("cash", 32), UiKit.icon("gem", 26), UiKit.icon("star", 26)]
 	var money := UiKit.row(6, [w.purse_i[0], UiKit.wide(UiKit.column(-5, [w.coins, w.rate]))])
-	w.hearts = UiKit.label("", 20, Color.WHITE, UiKit.HEAD)
 	w.gems = UiKit.label("", 20, Color.WHITE, UiKit.HEAD)
 	w.stars = UiKit.label("", 20, Color.WHITE, UiKit.HEAD)      # of all cities together: they open everything
 	var cog := UiKit.icon("gear", 30)
@@ -255,11 +256,10 @@ func _make_top() -> void:
 	w.fact_i = [w.sun, UiKit.icon("person", 21), UiKit.icon("bed", 24)]
 	w.facts = UiKit.row(5, [_fact("time", w.sun, "climate", w.season), _fact("tourists_l", w.fact_i[1], "stats")])
 	if Hotel.exists(): w.facts.add_child(_fact("beds_l", w.fact_i[2], "hotel"))
-	w.first = UiKit.row(5, [UiKit.wide(_purse(money, "money")), _purse(UiKit.row(6, [w.purse_i[3], w.stars]), "overview"), _purse(UiKit.row(6, [w.purse_i[1], w.hearts]), "interest"),
-		_purse(UiKit.row(6, [w.purse_i[2], w.gems]), "gems"), w.split])
-	w.above = w.first.get_children().slice(0, 4)      # the fields of the two lines on a phone
+	w.first = UiKit.row(5, [UiKit.wide(_purse(money, "money")), _purse(UiKit.row(6, [w.purse_i[2], w.stars]), "overview"), _purse(UiKit.row(6, [w.purse_i[1], w.gems]), "gems"), w.split])
+	w.above = w.first.get_children().slice(0, 3)      # the fields of the two lines on a phone
 	w.below = w.facts.get_children()
-	for pic in [w.purse_i[1], w.fact_i[2]]: UiKit.add_lock(pic)      # hearts and beds come later
+	UiKit.add_lock(w.fact_i[2])      # beds come later
 	w.gear = gear
 	w.lines = UiKit.column(GAP, [w.first, w.facts])
 	w.top = UiKit.panel(Color(UiKit.NIGHT, 0.96), 20, 6, 6, [UiKit.row(GAP, [UiKit.wide(w.lines), gear])])
@@ -445,7 +445,7 @@ func _fit(room: float) -> void:
 		if w.top.get_combined_minimum_size().x <= room: return
 
 const GAP := 5      # between the fields of the top bar, across and down
-## A phone: money, stars, hearts and gems above, the facts about the city below. Each line fills the bar with its own fields.
+## A phone: money, stars and gems above, the facts about the city below. Each line fills the bar with its own fields.
 ## The settings stand beside them, as high as both lines.
 func _fit_grid(room: float) -> void:
 	w.first.add_theme_constant_override("separation", GAP)
@@ -456,7 +456,7 @@ func _fit_grid(room: float) -> void:
 		var size: int = [18, 18, 17, 16, 15, 14, 13, 12, 11][step]
 		var pic_size: int = [26, 26, 24, 24, 22, 20, 18, 16, 16][step]
 		var pad: int = [8, 8, 7, 6, 6, 5, 5, 4, 3][step]
-		for n in ["stars", "hearts", "gems", "time", "tourists_l", "beds_l"]: if w.has(n): letters[n] = size
+		for n in ["stars", "gems", "time", "tourists_l", "beds_l"]: if w.has(n): letters[n] = size
 		letters.coins = size + 2
 		letters.rate = clampi(size - 3, 9, 12)
 		w.season_l.visible = step == 0
@@ -481,17 +481,17 @@ func _fit_facts(step: int) -> void:
 	_reserve()
 
 func _fit_purse(step: int) -> void:
-	for n in ["stars", "hearts", "gems"]: letters[n] = [20, 20, 19, 17, 17, 15, 13][step]
+	for n in ["stars", "gems"]: letters[n] = [20, 20, 19, 17, 17, 15, 13][step]
 	letters.coins = [22, 22, 21, 19, 19, 17, 16][step]
 	letters.rate = [12, 12, 12, 12, 12, 11, 10][step]
-	for i in 4: w.purse_i[i].custom_minimum_size.x = [32, 25, 26, 26][i] if step < 4 else [22, 18, 18, 18][i]
+	for i in 3: w.purse_i[i].custom_minimum_size.x = [32, 26, 26][i] if step < 4 else [22, 18, 18][i]
 	w.cog.custom_minimum_size.x = 30 if step < 6 else 20
 	w.first.add_theme_constant_override("separation", 5 if step < 4 else 3)
 	_reserve()
 
 ## The longest that usually stands in each field of the top bar, 0 for any digit. Every number has exactly that much room, whatever
 ## it is: what is longer is written smaller (_write). So the bar has the width that the window gives it, and never another one.
-const LONGEST := {"coins": ["00,000", "000K", "0.00M"], "rate": ["+00,000", "+000K", "+0.00M"], "hearts": ["00,000"], "gems": ["0000"], "stars": ["000"],
+const LONGEST := {"coins": ["00,000", "000K", "0.00M"], "rate": ["+00,000", "+000K", "+0.00M"], "gems": ["0000"], "stars": ["000"],
 	"time": ["00:00"], "tourists_l": ["000/000"], "beds_l": ["00/00"]}
 var letters := {}         # how large they are in each field, if there is room
 func _reserve() -> void:
@@ -749,13 +749,13 @@ func _open_house(n: String) -> void:
 	if main.halls.houses.has(n): main.halls.look_at_house(n)
 	show_panel(n)
 
-## A number rising from the map: bank notes, hearts, or gems when kind is "gem", "heart" or "smile".
+## A number rising from the map: bank notes, or what kind says: "gem" or "smile".
 func float_text(at: Vector3, t: String, kind := "") -> void:
 	var f: Dictionary = floats.reduce(func(a, b): return b if b.t > a.t else a)
 	f.at = at
 	f.t = 0.0
 	f.label.text = t
-	if f.has("pic"): f.pic.texture = load(UiKit.icon_file(kind if kind in ["gem", "heart", "smile"] else "cash"))
+	if f.has("pic"): f.pic.texture = load(UiKit.icon_file(kind if kind in ["gem", "smile"] else "cash"))
 
 ## A sight was tapped: its panel opens. Once a fountain's panel is open, another tap scoops the coins out of the water.
 func tap_site(id: String) -> void:
@@ -1038,7 +1038,6 @@ var rounds := -1
 func refresh(all := true) -> void:
 	_write("coins", Texts.fmt(Game.coins))
 	_write("rate", "+" + Texts.fmt(Economy.per_day()) + Game.t("/day"))
-	_write("hearts", Texts.fmt(Happiness.hearts()) if Discovery.knows("hearts") else "-")
 	_write("gems", str(Game.gems))
 	_write("stars", str(Economy.stars()))
 	var row := [w.fps.visible, w.party.visible]      # what stands under the top bar: the rest of that row moves when it changes
@@ -1096,7 +1095,7 @@ func _count_build() -> void:
 		"sights": Game.sites.filter(func(id): return not Economy.lv(id) and Game.coins >= Game.site(id).unlock).size(),
 		"projects": Game.data.city.projects.filter(func(p): return p.id != "bus" and not Economy.has_project(p.id) and Game.coins >= p.cost).size() + int(Hotel.can_improve() and Discovery.knows("hotel")) + int(Specialist.can_improve() and Discovery.knows("lab")) + int(Specialist.ready() or Specialist.idle()) + falls,
 		"transit": hubs_ready.size() - falls + int(Economy.can_improve_bus()),
-		"hall": int(TownHall.can_improve()) + int(TownHall.visitor() != "") + int(Items.places_left() > 0 and Items.all.keys().any(Items.can_place)) + int(Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Happiness.hearts() >= Policies.cost(id)))}
+		"hall": int(TownHall.can_improve()) + int(TownHall.visitor() != "") + int(Items.places_left() > 0 and Items.all.keys().any(Items.can_place)) + int(Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Policies.can_improve(id)))}
 	for p in build_badges: if not knows_tab(p): build_badges[p] = 0
 
 func _refresh_badges() -> void:
@@ -1120,7 +1119,6 @@ var shown_for := -1
 func _show_known() -> void:
 	if shown_for == Game.w.known.size(): return
 	shown_for = Game.w.known.size()
-	UiKit.set_lock(w.purse_i[1], not Discovery.knows("hearts"))
 	UiKit.set_lock(w.fact_i[2], not Discovery.knows("hotel"))
 	for id in dock: UiKit.set_lock(dock[id].pic, _locked(id))
 	tidy = true
@@ -1188,7 +1186,7 @@ func _open_news() -> void:
 		return
 	Discovery.saw(id)
 	match id:
-		"hearts": _toggle("interest")
+		"interest": _toggle("interest")
 		"hotel": open_hotel()
 		"service": open_service()
 		"hall", "lab": _open_house(id)
@@ -1205,7 +1203,7 @@ func _open_news() -> void:
 func _look_at() -> void:
 	for id in Discovery.unseen().duplicate():
 		var q := Discovery.step(id)
-		if mode == q.get("tab", "-") or mode == id or mode == "figures" and figure == "interest" and id == "hearts" \
+		if mode == q.get("tab", "-") or mode == id or mode == "figures" and figure == "interest" and id == "interest" \
 			or mode == q.get("dock", "-") and (mode != "projects" or tab == q.tab): Discovery.saw(id)
 
 ## Something was tapped that opens later: say when.

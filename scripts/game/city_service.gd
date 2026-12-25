@@ -3,14 +3,14 @@ class_name CityService extends Object
 ## heat, Kyoto watches over fire, Bad Gastein brings people down from the mountain, Berlin sweeps up
 ## after its long nights.
 ## The station helps all the time (guard). Now and then something happens at a sight, more often the harder the city is run,
-## and the player chooses between hearts and good business. Whoever does not look misses that reward, never more.
+## and the player chooses between a few gems and good business. Whoever does not look misses that reward, never more.
 ## Rome has no such calls: its workshop only makes guests spend more (care).
 ## Nothing happens without a station or while away.
 ## Saved per city: Game.s.service = level, Game.s.helped = how often the crew was out. What is going on right now is not saved.
 
 const MAX := 3
-const HEARTS := [0, 300, 1500]         # hearts for its next levels; the station itself costs money, see data/prices.json
-const REWARD := [4, 8, 14]             # hearts, by level
+const GEMS := 60                       # for the last level; the others cost money, see "service" in data/prices.json
+const REWARD := [1, 2, 3]              # gems for helping, by level
 const RUSH := [60.0, 90.0, 120.0]      # or so many seconds in which guests at that sight pay double
 const EVERY := [150.0, 260.0]          # seconds between two calls
 const PATIENCE := 90.0                 # seconds until it sorts itself out
@@ -23,25 +23,25 @@ const ALL := {
 		"fact": ["cash", "Guests spend"]},
 	"paris": {"icon": "police", "name": "Police station", "text": "Keeps pickpockets out of the lines.",
 		"fact": ["clock", "Waiting stress"],
-		"call": "A pickpocket is about at %s.", "hearts": "Bring the wallets back", "rush": "A chase as a show"},
+		"call": "A pickpocket is about at %s.", "help": "Bring the wallets back", "rush": "A chase as a show"},
 	"cairo": {"icon": "medic", "name": "Clinic", "text": "Medics help guests in the heat.",
 		"fact": ["sun", "Heat stress"],
-		"call": "Somebody feels faint in the heat at %s.", "hearts": "Look after everybody", "rush": "Cold drinks for all"},
+		"call": "Somebody feels faint in the heat at %s.", "help": "Look after everybody", "rush": "Cold drinks for all"},
 	"kyoto": {"icon": "fire", "name": "Fire brigade", "text": "Guards the wooden temples.",
 		"fact": ["person", "Crowd stress"],
-		"call": "Incense is smouldering at %s.", "hearts": "Put it out quietly", "rush": "Show the old fire drill"},
+		"call": "Incense is smouldering at %s.", "help": "Put it out quietly", "rush": "Show the old fire drill"},
 	"shanghai": {"icon": "fire", "name": "Fire station", "text": "Gets guests out of stuck lifts.",
 		"fact": ["clock", "Waiting stress"],
-		"call": "A lift is stuck at %s.", "hearts": "Get everybody out", "rush": "Sell tickets for the view"},
+		"call": "A lift is stuck at %s.", "help": "Get everybody out", "rush": "Sell tickets for the view"},
 	"gastein": {"icon": "rescue", "name": "Mountain rescue", "text": "Brings lost hikers down safely.",
 		"fact": ["temple", "Missed sights"],
-		"call": "Somebody is stuck on the way to %s.", "hearts": "Bring them down safely", "rush": "Let the dog say hello"},
+		"call": "Somebody is stuck on the way to %s.", "help": "Bring them down safely", "rush": "Let the dog say hello"},
 	"berlin": {"icon": "broom", "name": "Street sweepers", "text": "Sweep up after long nights.",
 		"fact": ["moon", "Morning grumps"],
-		"call": "Confetti everywhere at %s.", "hearts": "Sweep it up", "rush": "Let the party go on"},
+		"call": "Confetti everywhere at %s.", "help": "Sweep it up", "rush": "Let the party go on"},
 }
 
-## What is going on: {site, t = seconds since the call, state = "open" or "sent", choice = "hearts" or "rush"}, or empty.
+## What is going on: {site, t = seconds since the call, state = "open" or "sent", choice = "help" or "rush"}, or empty.
 static var job := {}
 static var next := 40.0
 static var rush := {}                  # {site, t = seconds left}
@@ -51,7 +51,8 @@ static func exists() -> bool: return Game.data.has("service")
 static func calls() -> bool: return info().has("call")      # does its crew go out?
 static func level() -> int: return int(Game.s.get("service", 0)) if exists() else 0
 
-static func cost() -> float: return Game.prices.service
+static func for_gems() -> bool: return level() == MAX - 1      # is the next level paid with gems?
+static func cost() -> float: return GEMS if for_gems() else Game.prices.service[mini(level(), MAX - 2)]
 
 static func begin() -> void:
 	job = {}
@@ -60,15 +61,18 @@ static func begin() -> void:
 
 # ---- the station ----
 static func can_buy() -> bool:
-	if level() >= MAX: return false
-	return Happiness.hearts() >= HEARTS[level()] if level() else Game.coins >= cost()
+	return level() < MAX and (Game.gems if for_gems() else Game.coins) >= cost()
 
-## So many levels there are hearts for, once the station stands.
-static func steps() -> int: return Economy.steps(HEARTS.slice(level(), MAX), Happiness.hearts()) if level() else 0
+## So many levels the player could buy, once the station stands.
+static func steps() -> int:
+	if not level() or level() >= MAX: return 0
+	if for_gems(): return int(can_buy())
+	var n := Economy.steps(Game.prices.service.slice(level()), Game.coins)
+	return n + int(level() + n == MAX - 1 and Game.gems >= GEMS)
 
 static func improve() -> bool:
 	if not exists() or level() >= MAX: return false
-	if not (Happiness.pay(HEARTS[level()]) if level() else Economy.spend(cost())): return false
+	if not (Gems.pay(GEMS) if for_gems() else Economy.spend(cost())): return false
 	Game.s.service = level() + 1
 	if level() == 1: next = minf(next, 25.0)      # the first call soon, to see what it is about
 	Game.service_built.emit()
@@ -124,7 +128,7 @@ static func tick(dt: float) -> void:
 		return
 	job.t += dt
 	if job.state == "open":
-		if level() == MAX and job.t > ALONE: choose("hearts")
+		if level() == MAX and job.t > ALONE: choose("help")
 		elif job.t > PATIENCE: _over()
 	elif job.t > 240.0: solve()       # the crew is stuck somewhere: they get there on foot
 
@@ -156,9 +160,7 @@ static func solve() -> void:
 	if job.is_empty(): return
 	var done := job
 	if done.choice == "rush": rush = {"site": done.site, "t": rush_time()}
-	else:
-		Game.s.hearts = Happiness.hearts() + reward()
-		Game.s.hearts_ever = int(Game.s.get("hearts_ever", 0)) + reward()
+	else: Game.w.gems += reward()
 	Game.s.helped = int(Game.s.get("helped", 0)) + 1
 	_over()
 	Game.service_done.emit(done.site, done.choice)

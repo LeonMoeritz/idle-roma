@@ -231,7 +231,6 @@ func setup() -> void:
 		places[id] = h
 		rounds.append(h)
 	_setup_tickets()
-	_setup_hearts()
 	_setup_notes()
 	for q: Array in Game.data.get("folk", []): all_folk.append(Folk.new(q))
 
@@ -1215,7 +1214,6 @@ func update(t: float, dt: float) -> void:
 				p.idle = 1
 	for p in dressed: if is_instance_valid(p.robe): p.robe.transform = Relief.lift(pose(p, t))
 	_draw_tickets(t)
-	_draw_hearts(t)
 	_draw_notes(t)
 
 var at := 0
@@ -1295,58 +1293,6 @@ func _draw_tickets(t: float) -> void:
 			pies.set_instance_custom_data(n, Color(part, solid, 0, 0))
 			n += 1
 	pies.visible_instance_count = n
-
-## A heart over whoever sets off home happy and leaves one (Happiness.rate): it pops up, beats, rises and is gone.
-const HEARTS := 48
-const HEART_TIME := 2.6      # seconds
-const HEART_NEXT := 0.35     # if they leave more than one: so long until the next
-var love := MultiMesh.new()
-var hearts: Array = []       # [person, when it began]
-func _setup_hearts() -> void:
-	love.transform_format = MultiMesh.TRANSFORM_3D
-	love.use_custom_data = true
-	love.use_colors = true
-	var q := QuadMesh.new()
-	q.size = Vector2(1.1, 1.1)
-	love.mesh = q
-	love.instance_count = HEARTS
-	for i in HEARTS: love.set_instance_color(i, Color.WHITE)
-	love.visible_instance_count = 0
-	var node := MultiMeshInstance3D.new()
-	node.multimesh = love
-	node.custom_aabb = AABB(Vector3(-200, -10, -200), Vector3(400, 60, 400))
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/heart.gdshader")
-	m.render_priority = 6
-	node.material_override = m
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)
-	Game.hearts_left.connect(_on_hearts)
-
-func _on_hearts(t: Tourism.Tourist, n: int) -> void:
-	if not t.body or not Discovery.knows("hearts"): return
-	for i in n: hearts.append([t.body, clock + i * HEART_NEXT])
-
-func _draw_hearts(t: float) -> void:
-	if hearts.is_empty():
-		love.visible_instance_count = 0
-		return
-	var n := 0
-	for i in range(hearts.size() - 1, -1, -1):
-		var p: Person = hearts[i][0]
-		var u: float = (t - hearts[i][1]) / HEART_TIME
-		if u >= 1.0 or p.state == "gone":
-			hearts.remove_at(i)
-			continue
-		if u < 0.0 or n >= HEARTS or solid <= 0.01 or p.hidden or not p.shown: continue
-		var pop := minf(1.0, u * 7.0)
-		var pm := pop - 1.0
-		var size := (1.0 + 1.7 * pm * pm * pm + 0.7 * pm * pm) * (1.0 + 0.1 * maxf(0.0, sin(u * TAU * 3.0)))      # a little too big at first
-		var over := (2.15 * p.size + 0.45 + 1.3 * u * u) * Glide.SCALE
-		love.set_instance_transform(n, Transform3D(facing * size, Ground.on(Glide.pose(p.msg, t).origin) + Vector3(0, over, 0)))
-		love.set_instance_custom_data(n, Color(solid * (1.0 - smoothstep(0.7, 1.0, u)), 0, 0, 0))
-		n += 1
-	love.visible_instance_count = n
 
 ## Bank notes over whoever pays at the rooftop bar: they pop up, flutter down on them and are gone.
 const NOTES := 36
@@ -1779,7 +1725,6 @@ func cheer(id: String, sec: float) -> void:
 	for t in visitors(id): if t.body: t.body.cheer = sec
 
 func clear_all() -> void:
-	hearts.clear()
 	if buses: buses.reset()
 	while not list.is_empty(): drop(list[0])
 	for id in places: places[id].guide = null

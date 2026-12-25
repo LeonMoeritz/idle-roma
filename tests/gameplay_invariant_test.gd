@@ -39,7 +39,6 @@ var _sig_policy_changed: Array[String] = []
 var _sig_entered: Array[String] = []
 var _sig_lang_changed: int = 0
 var _sig_festa_started: int = 0
-var _sig_hearts_left: int = 0
 var _sig_connected: bool = false
 
 var _save_existed_before: bool = false
@@ -129,9 +128,6 @@ func _on_lang_changed() -> void:
 func _on_festa_started() -> void:
 	_sig_festa_started += 1
 
-func _on_hearts_left(_t: Variant, _n: int) -> void:
-	_sig_hearts_left += 1
-
 
 func _connect_signals() -> void:
 	_game.unlocked.connect(_on_unlocked)
@@ -150,7 +146,6 @@ func _connect_signals() -> void:
 	_game.entered.connect(_on_entered)
 	_game.lang_changed.connect(_on_lang_changed)
 	_game.festa_started.connect(_on_festa_started)
-	_game.hearts_left.connect(_on_hearts_left)
 	_sig_connected = true
 
 
@@ -173,7 +168,6 @@ func _disconnect_signals() -> void:
 	_game.entered.disconnect(_on_entered)
 	_game.lang_changed.disconnect(_on_lang_changed)
 	_game.festa_started.disconnect(_on_festa_started)
-	_game.hearts_left.disconnect(_on_hearts_left)
 	_sig_connected = false
 
 
@@ -303,7 +297,6 @@ func _run() -> void:
 
 	# 3. Sight unlock, upgrades (1x, 10x, max), keeper/hire, queue upgrades, 2nd desk, fast lane
 	_game.coins = 1e12
-	_game.s["hearts"] = 10000
 	var c_before_unlock: float = float(_game.coins)
 	var unlock_cost: float = float(_game.site("pantheon")["unlock"])
 	_assert_true(bool(_economy.call("unlock", "pantheon")), "unlock pantheon succeeds")
@@ -361,11 +354,11 @@ func _run() -> void:
 	_assert_true(bool(_economy.call("has_desk", "pantheon")), "has_desk pantheon is true")
 	_assert_approx(float(_game.coins), c_before_desk - desk_cost, 1.0, "second_desk deducted exact cost")
 
-	var fast_cost_val: int = int(_economy.call("fast_cost"))
-	var hearts_before_fast: int = int(_happiness.call("hearts"))
+	var fast_cost_val: float = float(_economy.call("fast_cost", "pantheon"))
+	var c_before_fast: float = float(_game.coins)
 	_assert_true(bool(_economy.call("fast_lane", "pantheon")), "fast_lane pantheon succeeds")
 	_assert_true(bool(_economy.call("has_fast", "pantheon")), "has_fast pantheon is true")
-	_assert_eq_int(int(_happiness.call("hearts")), hearts_before_fast - fast_cost_val, "fast_lane deducted exact hearts")
+	_assert_approx(float(_game.coins), c_before_fast - fast_cost_val, 1.0, "fast_lane deducted exact cost")
 
 	# 4. Project build, bus improve, transit build, hotel improve, city service, policy, festa
 	var gelato_info: Dictionary = _economy.call("project", "gelato") as Dictionary
@@ -415,16 +408,12 @@ func _run() -> void:
 	_assert_true(float(_economy.call("per_day", "rome")) >= 0.0, "Economy.per_day(rome) >= 0")
 	var mood_val: float = float(_happiness.call("mood"))
 	_assert_true(mood_val >= 0.0 and mood_val <= 1.0, "Happiness.mood within [0, 1]")
-	var hearts_before_pay: int = int(_happiness.call("hearts"))
-	_assert_true(bool(_happiness.call("pay", 5)), "Happiness.pay(5) succeeds")
-	_assert_eq_int(int(_happiness.call("hearts")), hearts_before_pay - 5, "Happiness.pay deducted hearts")
-	_assert_true(not bool(_happiness.call("pay", 9999999)), "Happiness.pay fails on excessive cost")
 	print("CHECK 2-4 ok: economy, upgrades, queue/desk/fast, project, transit, hotel, service, policy, festa")
 
 	# 4b. Upstream systems smoke checks (Discovery, TownHall, Items, Specialist, RooftopBar)
 	_discovery.call("everything")
 	_assert_true(bool(_discovery.call("knows", "hall")), "Discovery.knows(hall) after Discovery.everything()")
-	_assert_true(bool(_discovery.call("knows", "hearts")), "Discovery.knows(hearts) after Discovery.everything()")
+	_assert_true(bool(_discovery.call("knows", "interest")), "Discovery.knows(interest) after Discovery.everything()")
 	_assert_eq_int(int(_town_hall.call("level")), 1, "TownHall starts at level 1")
 	_assert_eq_int(int(_town_hall.call("policy_places")), 1, "TownHall level 1 has 1 policy place")
 	_assert_approx(float(_town_hall.call("effect", "spend")), 0.94, 0.001, "TownHall.effect(spend) reflects active water policy")
@@ -510,8 +499,8 @@ func _run() -> void:
 	_game.set_lang("de")
 	_game.set_lang("en")
 	_assert_eq_int(_sig_lang_changed, 2, "lang_changed fired twice on de->en toggle")
-	print("CHECK 5-6 ok: pathfinding (%d wps), simulation (0 faults, %d people, %d tourists, hearts_left=%d)" % [
-		path_tp.size(), people_list.size(), int(tourism.call("in_city")), _sig_hearts_left
+	print("CHECK 5-6 ok: pathfinding (%d wps), simulation (0 faults, %d people, %d tourists)" % [
+		path_tp.size(), people_list.size(), int(tourism.call("in_city"))
 	])
 
 	# Let pending fountain coin splash timer (sec ~ 0.6-1.2s) finish before scene reload

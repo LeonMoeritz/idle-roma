@@ -57,12 +57,15 @@ func price_button(n: String, price: float, action: Callable, gems := false) -> B
 ## How many levels one tap on an upgrade button buys. The same choice counts in every panel.
 ## Grey until guides are known: then a tap says when it comes.
 func steps_choice() -> Control:
-	var c := choice([["1", Game.t("x1")], ["10", Game.t("x10")], ["star", "", "star"], ["max", Game.t("Max")]], ui.buy, func(v):
+	var c := choice([["1", Game.t("x1")], ["10", Game.t("x10")], ["star", "", "star"]], ui.buy, func(v):
 		if ui._later("guide", Game.t("Upgrade by")): return
 		ui.buy = v
 		ui.sound("tap")
 		ui.render(), 28)
-	c.custom_minimum_size.x = 168
+	c.custom_minimum_size.x = 132
+	var star: Control = c.get_child(0).get_child(2)      # up to the next star: a square
+	star.custom_minimum_size.x = star.custom_minimum_size.y
+	star.size_flags_horizontal = Control.SIZE_FILL
 	c.modulate.a = 1.0 if Discovery.knows("guide") else 0.5
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return c
@@ -130,7 +133,7 @@ func service_facts() -> Control:
 	var what: Array = CityService.info().fact
 	var brings := [fact(what[0], what[1], percent(CityService.eases(l)) if l else "", percent(CityService.eases(l + 1)) if more else "")]
 	if CityService.calls():
-		brings.append(fact("heart", "Per call", "+%d" % CityService.REWARD[l - 1] if l else "", "+%d" % CityService.REWARD[l] if more else ""))
+		brings.append(fact("gem", "Per call", "+%d" % CityService.REWARD[l - 1] if l else "", "+%d" % CityService.REWARD[l] if more else ""))
 		brings.append(fact("cash", "Or double pay", "%ds" % CityService.RUSH[l - 1] if l else "", "%ds" % CityService.RUSH[l] if more else ""))
 	return facts(brings)
 

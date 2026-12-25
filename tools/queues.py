@@ -344,13 +344,13 @@ def join(city):
     open(f'data/{city}.json', 'w', encoding='utf-8', newline='').write(json.dumps(D, ensure_ascii=False, separators=(',', ':')))
 
 def fast_sign(a, col, cols):
-    """The fast lane: a frame in the colours of the line, a board in those of the desk and a golden heart on it"""
+    """The fast lane: a frame in the colours of the line, a board in those of the desk and a golden arrow on it: straight ahead"""
     c = rgb(col); f = rgb(cols[0]) if cols else WOOD; gold = rgb('#ffc629')
     a.box(0, 0, 0.62, 0.34, G, G + 0.1, shade(f, 0.75))
     for x in (-0.3, 0.3): a.post(x, 0, 0.045, G + 0.1, G + 1.95, f)
     a.box(0, 0, 0.78, 0.1, G + 1.12, G + 1.88, c); a.box(0, 0, 0.86, 0.14, G + 1.88, G + 1.97, f); a.box(0, 0, 0.72, 0.12, G + 1.05, G + 1.12, f)
-    for z in (-0.06, 0.06):        # the heart, on both sides
-        P = [(0, 1.24), (0.21, 1.48), (0.2, 1.62), (0.11, 1.69), (0, 1.6), (-0.11, 1.69), (-0.2, 1.62), (-0.21, 1.48)]
+    for z in (-0.06, 0.06):        # the arrow, on both sides
+        P = [(0, 1.24), (0.08, 1.24), (0.08, 1.5), (0.21, 1.5), (0, 1.74), (-0.21, 1.5), (-0.08, 1.5), (-0.08, 1.24)]
         A, B = ([(*a.p(x, z * k)[:1], G + y, a.p(x, z * k)[1]) for x, y in P] for k in (0.8, 1.35)); m = [(a.p(0, z * k)[0], G + 1.48, a.p(0, z * k)[1]) for k in (0.8, 1.35)]
         for i in range(8): a.k.hull([[m[1], B[i], B[(i + 1) % 8]], [m[0], A[i], A[(i + 1) % 8]], [A[i], A[(i + 1) % 8], B[(i + 1) % 8], B[i]]], gold, 0.15)
 
