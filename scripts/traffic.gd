@@ -253,7 +253,7 @@ func setup() -> void:
 			if w.clash[i] == 0 and _past(w, ways[i]) == 0: w.beside[i] = true
 	for w in ways: for i in w.beside: w.clash.erase(i)
 	_find_right_of_way()
-	roads.build(ways, lanes, deg, func(x: float, z: float) -> bool: return people.stands(x, z), mat)
+	roads.build(ways, lanes, deg, func(x: float, z: float) -> bool: return people.stands(x, z), mat, segments(Game.data.bus.route, true) if has_trams() else [])
 	add_child(roads)
 	smart = true
 	if smart:
@@ -308,7 +308,10 @@ func setup() -> void:
 	for i in mini(int(counts.get("vespa", 0)), 6): _own("vespa", "res://models/vespa%d.res" % i, 0.65 * Glide.SCALE, 6.6 + randf())
 	_own("gold", "res://models/car_cinque.res", Game.data.cars.cinque.len / 2 * Glide.SCALE, 5.2)      # a player buys it with gems (scripts/decor.gd)
 	for i in int(Game.data.bus.count):
-		var c := _own("bus", vehicle("bus"), 2.35 * Glide.SCALE, 4.6)
+		# where a city has trams, every other one of the round is one: they share its stops and its passengers
+		var name := "bus" if i % 3 == 1 or not has_trams() else "tram" if i % 2 == 0 else "tram1"
+		if name != "bus" and i % 4 == 2: name = "tram1"
+		var c := _own("bus", vehicle(name), 2.35 * Glide.SCALE, 4.6)
 		c.loop = true
 		c.i = i
 	if Game.city == "gastein":
@@ -329,6 +332,8 @@ var mat: Material
 static func vehicle(name: String) -> String:
 	var own := "res://models/%s/%s.res" % [Game.city, name]
 	return own if ResourceLoader.exists(own) else "res://models/%s.res" % name
+
+static func has_trams() -> bool: return ResourceLoader.exists("res://models/%s/tram.res" % Game.city)
 
 func _own(kind: String, model: String, half: float, top: float) -> Car:
 	var c := Car.new()

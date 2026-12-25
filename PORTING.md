@@ -369,5 +369,8 @@ tools/ropeway.py (called by `jungle()` in tools/outskirts.py) looks for a free s
 ### Hong Kong: the houses around the middle
 Sixteen models of its own in tools/web/js/estates.js (`HK_THEME.outer`, exported as outer0-15 by `node tools/browser.js outer hongkong`). tools/towers.py decides which stands where: height in place 5, number of the model in place 6 of each house in `around.houses`. The heights are listed in three places that must agree: estates.js, towers.py and `TOWERS` in scripts/main.gd.
 
+### Trams
+Where models/<city>/tram.res exists (Hong Kong: tools/fleet.gd builds it), two of every three vehicles of the bus round are trams (`Traffic.has_trams`), and `_rails` in scripts/roads.gd lays grooved rails into the lanes of the round. Stops, seats and passengers are those of the buses.
+
 ## The globe (scripts/globe.gd, shaders/globe.gdshader, shaders/space.gdshader)
 The Earth is not exported from the page: tools/globe.py makes land, sea, clouds and the lights of the towns out of free maps (what they are and where they come from is written at its top; they are not in the repo), tools/globe.gd turns that into models/globe_*.res. The coast is cut into the triangles exactly, so there is no texture. All of it is five draws and has no shadows and no lamps: the shader works out the light from where the sun stands by the clock of the game, so that it is day or night at a city on the globe when it is in the city. Only the small picture of the clouds' shadow is a texture.

@@ -95,7 +95,7 @@ static func strip(town: Node3D, at: Array, new: Array) -> void:
 func has_priority(node: String, from: String) -> bool: return arms.has(node) and from in arms[node]
 
 ## Signs and markings. ok: (x, z) -> may people walk there, so is it pavement?
-func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: Material) -> void:
+func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: Material, tram: Array = []) -> void:
 	var st := []
 	for i in 5:
 		st.append(SurfaceTool.new())
@@ -128,6 +128,7 @@ func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: M
 		_sign(st[0], own, 2.55, first, round_, true)
 		_sign(st[1], at, 1.5 if light else 2.55, first, round_, not light)
 	_crossings(st, ways, poles, ok)
+	_rails(st[2], tram)
 	var h: Array = Game.data.get("hatch", [])      # barred areas (sign 298) from tools/hatch.py
 	for i in range(0, h.size() - 5, 6): _tri(st[2], Vector3(h[i], 0.15, h[i + 1]), Vector3(h[i + 2], 0.15, h[i + 3]), Vector3(h[i + 4], 0.15, h[i + 5]), Vector3.UP, WHITE)
 	for i in 5:
@@ -359,3 +360,21 @@ func _middle_line(st: SurfaceTool, w: Traffic.Way, o: Traffic.Way) -> void:
 		var mid := (p + m) / 2
 		if old != Vector2.INF: _stripe(st, old, mid, 0.11, 0.1505)
 		old = mid
+
+## The grooved rails of the trams, let into the lanes of their round.
+func _rails(st: SurfaceTool, round_: Array) -> void:
+	const HALF := 0.38
+	var done := {}
+	for w: Traffic.Way in round_:
+		if done.has(w.i): continue
+		done[w.i] = true
+		if not w.up.is_empty(): push_warning("no rails on pillars: ", w.a, ">", w.b)
+		for e: float in [-1.0, 1.0]:
+			for q: Array in [[0.17, 0.1455, Color("#3a404b")], [0.07, 0.1462, Color("#aab4c0")]]:      # the groove, and the steel in it
+				var last := []
+				for i in w.pts.size():
+					var along := (w.pts[mini(i + 1, w.pts.size() - 1)] - w.pts[maxi(i - 1, 0)]).normalized().orthogonal()
+					var mid := w.pts[i] + along * e * HALF
+					var now := [mid - along * q[0] / 2, mid + along * q[0] / 2]
+					if last and w.pts[i] != w.pts[i - 1]: _flat(st, last[0], now[0], now[1], last[1], q[1], q[2])
+					last = now
