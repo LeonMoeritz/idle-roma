@@ -249,7 +249,7 @@ def agy(event):
         path, old = state(); now = time.time()
         if event == 'Stop':
             left = [i for i in old.get('asked', {}) if old.get('held', {}).get(i, 0) < 2]
-            for i in left: old.setdefault('held', {})[i] = old['held'].get(i, 0) + 1
+            for i in left: old['held'] = {**old.get('held', {}), i: old.get('held', {}).get(i, 0) + 1}
             if left: store(path, old)
             return print(json.dumps({'decision': 'continue', 'reason': 'Before you end: colleagues wait for your answer.\n' + '\n'.join(old['asked'][i][0] for i in left)} if left else {'decision': 'stop'}))
         if now - old.get('looked', 0) < EVERY: return print('{}')
