@@ -24,7 +24,7 @@ def look(city):
     m = (up > 0.7) & (P[:, :, 1].max(1) < 1.2); P, c = P[m], v[m][:, 0, 3:6]; T = shapely.polygons(P[:, :, (0, 2)]); tree = shapely.STRtree(T); y = P[:, :, 1].mean(1)
     tar = np.array(rgb(STYLE[city]['tar'])); streets = json.load(open(f'data/{city}_streets.json', encoding='utf-8')); bad = []; n = 0
     for q in streets['traffic']['paths']:                  # of a road on pillars only the ends lie on the ground
-        L = shapely.LineString([p[:2] for p in q['pts']]); d = np.arange(0, L.length, 0.5); d = d if 'up' not in q else d[(d < 9) | (d > L.length - 9)]; at = shapely.line_interpolate_point(L, d); n += len(at); i, j = tree.query(at, 'intersects')
+        L = shapely.LineString([p[:2] for p in q['pts']]); d = np.arange(0, L.length, 0.5); d = d if 'up' not in q else d[(d < 7) | (d > L.length - 7)]; at = shapely.line_interpolate_point(L, d); n += len(at); i, j = tree.query(at, 'intersects')
         for a in range(len(at)):
             h = j[i == a]
             if not len(h): continue

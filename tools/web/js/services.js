@@ -10,7 +10,7 @@ const SERVICE_LOOK = {
 /* ---------- where the stations stand: at a straight piece of street, garage towards the camera, well apart ---------- */
 function placeStations(free, markBox, veils, zebras) {
   const list = [], out = [], W = STATION.w, D = STATION.d;
-  for (const e of Streets.edges) {
+  for (const e of Streets.edges) { if (e.stub) continue;
     if (e.outer || e.ring || e.bridge || (e.a + e.b).includes('gate')) continue; const n = e.pts.length;   // a street out of town is a dead end for them
     for (let i = 8; i < n - 8; i++) for (const s of [1, -1]) {
       const p = e.pts[i], o = s * (STATION.off + D / 2), x = p[0] + p[2] * o, z = p[1] + p[3] * o, ry = Math.atan2(-p[2] * s, -p[3] * s); if (!free(x, z, W + 0.2, D, ry) || veils(x, z, 7)) continue;
@@ -89,7 +89,7 @@ function truckMesh(id) {
 
 /* ---------- stations, vehicles and incidents of the city on screen ---------- */
 function buildServices(scene, world, people, traffic, fx) {
-  const r = Math.random, pick = (a) => a[Math.floor(r() * a.length)], paths = people.paths, town = Streets.edges.filter((e) => !e.outer && !e.ring && !e.bridge), posts = {}, M = { x: 0, z: 0 };
+  const r = Math.random, pick = (a) => a[Math.floor(r() * a.length)], paths = people.paths, town = Streets.edges.filter((e) => !e.outer && !e.ring && !e.bridge && !e.stub), posts = {}, M = { x: 0, z: 0 };
   /* The lane next to one side of a street: the side with the drivers' right hand. */
   const kerbside = (e, i, s) => { const a = s > 0 ? e.a : e.b, b = s > 0 ? e.b : e.a, p = e.pts[i], l = traffic.lane(a, b); return { a, b, d: traffic.nearest(l, p[0] + p[2] * ROAD.off * s, p[1] + p[3] * ROAD.off * s), len: l.len }; };
   for (const q of world.stations) {

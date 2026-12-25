@@ -30,7 +30,7 @@ function podium(k, w, d, color, sign, o = {}) {
   for (const e of [-1, 1]) { const m = Math.max(1, Math.round(d / 1.8)), c = d / m; for (let i = 0; i < m; i++) k.lit(dusk(0.02, 0.4), () => k.pane(PANE.shop, [e * (w / 2 + 0.02), 0.95, (-d / 2 + c * (i + 0.5)) * -e], [0, 0, -e * (c / 2 - 0.08)], [0, 0.82, 0], '#2a3a55')); }
   k.box(0, 1.86, z + 0.36, w * 0.96, 0.08, 0.74, '#eef2f6'); tube(k, 0, 1.8, z + 0.71, w * 0.96, 0.07, 0.05, sign, 1.4);
   if (o.garden !== false) k.wave(0.015, () => { for (const [x, y] of [[-w / 2 + 0.4, z - 0.4], [w / 2 - 0.4, z - 0.4], [w / 2 - 0.4, -z + 0.4]]) { k.ball(x, h + 0.42, y, 0.38, '#5fae55', { detail: 0 }); k.ball(x + 0.3, h + 0.32, y - 0.25, 0.26, '#7cc25f', { detail: 0 }); } });
-  return h + 0.12;
+  k.mark(-w * 0.3, 1.9, z + 1.2, sign, 1.5); k.mark(w * 0.3, 1.9, z + 1.2, sign, 1.5); return h + 0.12;      /* the street in front takes its colour, and the harbour */
 }
 
 const TOWERS = {

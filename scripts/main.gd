@@ -35,6 +35,7 @@ var night := Night.new()
 var quality := Quality.new()
 var sunlight := Sunlight.new()
 var hollows := Hollows.new()
+var light_show := LightShow.new()
 var blend := Blend.new()
 var plate := Plate.new()
 var people := People.new()
@@ -117,7 +118,7 @@ func _ready() -> void:
 	pictures.main = self
 	pictures.simulation.main = self
 	await _build_town()
-	for n in [night, people, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, plate, blend]: add_child(n)
+	for n in [night, light_show, people, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, plate, blend]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	wildlife.setup()
@@ -125,6 +126,7 @@ func _ready() -> void:
 	await _built(0.6)
 	camera.start()
 	night.setup(sun, env)
+	light_show.setup()
 	people.traffic = traffic
 	people.buses = buses
 	traffic.buses = buses
@@ -793,6 +795,7 @@ func _process(real: float) -> void:
 	sunlight.calm = plate.ready_to_turn()
 	sunlight.update(dt)
 	hollows.update(dt)
+	light_show.update(dt, not globe.on)
 	blend.update()
 	plate.paint.set_shader_parameter("power", night.power)
 	plate.update(dt, flying or growing or transit.growing or camera.high > 0, mood.season + [Weather.damp] + night.now)

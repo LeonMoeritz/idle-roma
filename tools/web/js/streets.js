@@ -46,7 +46,7 @@ function usePlan(p) {
 }
 
 /* Roads on pillars: `air: 3.8` on a street lifts it that high between its two ends. First it runs level with the ground, then the ramp. */
-const DECK = { flat: 9.5, ramp: 19, half: 3.1 };
+const DECK = { flat: 9.5, ramp: 19, half: 3.1, foot: 13.5 };      /* foot: so far the street on the ground goes on, underneath */
 const deckAt = (e, d) => { const t = Math.max(0, Math.min(1, (Math.min(d, e.len - d) - DECK.flat) / DECK.ramp)); return e.air * t * t * (3 - 2 * t); };
 /* Turns the plan into edges between nodes. Every sample is [x, z, rx, rz], where r points to
    the right-hand side of the travel direction a > b. Rings are one-way, centre on the driver's left. */
@@ -83,7 +83,7 @@ function makeStreets() {
   /* Crossings at junctions: e.cross = how far from either end of a street, or 0. Where streets meet at a sharp
      angle they move back until both ends lie on a pavement instead of in the other street. */
   /* On the ground there are only the two ends of a road on pillars, up to where its ramp begins; `roads` has all of it, for the cars. */
-  const roads = edges.slice(), decks = roads.filter((e) => e.air); for (const e of decks) { edges.splice(edges.indexOf(e), 1); for (const end of [0, 1]) { const n = end ? e.b : e.a, tip = n + '^' + (end ? e.a : e.b), pts = cut(e.pts, end ? e.len - DECK.flat : 0, end ? 0 : e.len - DECK.flat); if (end) pts.reverse(); if (end) for (const p of pts) { p[2] *= -1; p[3] *= -1; } NODES[tip] = pts.at(-1).slice(0, 2); deg[tip] = 1; edges.push({ ...e, a: n, b: tip, len: DECK.flat, air: 0, pts }); } }
+  const roads = edges.slice(), decks = roads.filter((e) => e.air); for (const e of decks) { edges.splice(edges.indexOf(e), 1); for (const end of [0, 1]) { const n = end ? e.b : e.a, tip = n + '^' + (end ? e.a : e.b), pts = cut(e.pts, end ? e.len - DECK.foot : 0, end ? 0 : e.len - DECK.foot).map((p) => [...p]); if (end) pts.reverse(); if (end) for (const p of pts) { p[2] *= -1; p[3] *= -1; } NODES[tip] = pts.at(-1).slice(0, 2); deg[tip] = 1; edges.push({ ...e, a: n, b: tip, len: DECK.foot, air: 0, stub: true, pts }); } }
   const town = edges.filter((e) => !e.outer);
   for (const e of town) e.cross = [e.a, e.b].map((n, end) => {
     if (e.ring || deg[n] < 3 || e.len < 9) return 0;

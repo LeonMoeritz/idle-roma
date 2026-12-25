@@ -121,12 +121,24 @@ vec3 mirrored(vec3 seen, vec3 wn, float much, vec3 eye) {
 #endif
 	hit.rgb = max(mix(vec3(dot(hit.rgb, vec3(0.33))), hit.rgb, RICH), vec3(0.0)) * mix(1.12, 0.8, g_night);
 	vec3 light = encode(mix(g_down, g_up, 0.55) / PI + g_sun_color * 0.05);
+	vec3 streaks = vec3(0.0);
 	if (g_night > 0.0) {
 		vec2 u = (at.xz + way.xz * 5.0 - g_box.xy) * g_box.zw;
 		light += sqrt(textureLod(g_lamps, u, 0.0).rgb) * 0.55 * g_night;
+#ifdef WATER
+		// The lights of the town stand in the water as long streaks: what shines within thirty metres behind the bank
+		vec2 far = way.xz * (1.0 + 0.3 * sway.x) * g_box.zw;      // the ripples run the lamps into each other
+		streaks = textureLod(g_lamps, u + far * 5.0, 0.0).rgb * 0.8 + textureLod(g_lamps, u + far * 12.0, 1.0).rgb * 0.7 + textureLod(g_lamps, u + far * 20.0, 1.0).rgb * 0.55;
+		streaks = sqrt(max(streaks * 1.6 - dot(streaks, vec3(0.2)), vec3(0.0))) * (0.85 + 0.15 * sway.y) * g_night;      // colours first: white light would only make the water grey
+#endif
 	}
 	vec3 sky = mix(g_air_color, vec3(0.55, 0.74, 0.92) * light, 0.5);
-	return mix(seen, mix(sky, hit.rgb * light * 0.8, hit.a), much_ * mix(0.16 + 0.7 * flat_ * flat_ * flat_, 1.0, hit.a));
+	seen = mix(seen, mix(sky, hit.rgb * light * 0.8, hit.a), much_ * mix(0.16 + 0.7 * flat_ * flat_ * flat_, 1.0, hit.a));
+#ifdef WATER
+	float bright = max(streaks.r, max(streaks.g, streaks.b));
+	seen = mix(seen, streaks / max(bright, 0.001), min(bright * much_, 0.6));
+#endif
+	return seen;
 }
 
 vec3 graded(vec3 c, vec2 uv) {

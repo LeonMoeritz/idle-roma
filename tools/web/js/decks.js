@@ -10,7 +10,7 @@ function deckPillars(e) {
 function buildDecks(k, look = {}) {
   const c = Object.assign({ tar: '#5d6270', wall: '#c9ced8', under: '#8d94a3', line: '#f4f1e8', glow: ['#27e6ff', '#ff4fd0'], pillar: '#aab1bf' }, look), T = 0.42, W = DECK.half, B = 0.24, UP = 0.5;
   Streets.decks.forEach((e, no) => {
-    const n = Math.round((e.len - 2 * DECK.flat) / 1.2), at = Array.from({ length: n + 1 }, (_, i) => { const d = DECK.flat + (e.len - 2 * DECK.flat) * i / n, p = deckPoint(e, d), h = deckAt(e, d) + 0.05; return { d, h, f: Math.max(0, h - T), P: (o, y) => [p[0] + p[2] * o, y, p[1] + p[3] * o] }; });
+    const n = Math.round((e.len - 2 * DECK.flat) / 1.2), at = Array.from({ length: n + 1 }, (_, i) => { const d = DECK.flat + (e.len - 2 * DECK.flat) * i / n, p = deckPoint(e, d), h = deckAt(e, d) + 0.05; const w = Math.min(1, (Math.min(d, e.len - d) - DECK.flat) / 8), g = (ROAD.kerb + B + (W - ROAD.kerb - B) * w * w * (3 - 2 * w)) / W;      /* at its foot no wider than the street */ return { d, h, f: Math.max(0, h - T), P: (o, y) => [p[0] + p[2] * o * g, y, p[1] + p[3] * o * g] }; });
     /* a face that looks the way N points */
     const face = (a, b, q, r, color, N = [0, 1, 0]) => { const u = b.map((v, i) => v - a[i]), w = r.map((v, i) => v - a[i]), t = (u[1] * w[2] - u[2] * w[1]) * N[0] + (u[2] * w[0] - u[0] * w[2]) * N[1] + (u[0] * w[1] - u[1] * w[0]) * N[2]; k.raw(t > 0 ? [...a, ...b, ...q, ...a, ...q, ...r] : [...a, ...q, ...b, ...a, ...r, ...q], color); };
     for (let i = 0; i < n; i++) {
