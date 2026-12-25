@@ -17,6 +17,8 @@ func read_args() -> void:
 		shot.clear()
 		return
 	Game.saving = false
+	if not shot.has("known"): Discovery.everything()      # known=festa,projects: only these are discovered (game/discovery.gd); known=none: a new game
+	else: Game.w.known = [] if shot.known == "none" else Array(shot.known.split(","))
 	seed(int(shot.get("seed", "7")))
 	Plate.on = not shot.has("noplate")                    # noplate=1: the real city also while the camera stands still, as when it moves (scripts/plate.gd)
 	Quality.phone = shot.has("phone")                     # phone=1: as fine as on a phone or a tablet (scripts/quality.gd)
@@ -243,6 +245,10 @@ func frame() -> void:
 			Game.tourism.book.shown["c:" + Game.sites[0]] = float(shot.rich) / 7 / Game.tourism.price(Game.sites[0])
 			main.ui.show_fps = true
 		if shot.has("open") and Game.sites.has(shot.open): main.ui.open(shot.open)   # open=1 only raises every sight
+		if shot.has("news"):   # news=transit: just discovered (with known= the others); early=hall: tapped too early
+			Discovery._learn(shot.news)
+			Game.w.unseen = [shot.news]
+		if shot.has("early"): main.ui._later(shot.early)
 		if shot.has("tab"): main.ui.tab = shot.tab
 		if shot.has("page"): main.ui.page = shot.page      # with panel=settings: game, graphics, help or dev, there also dev=city, progress or speed
 		if shot.has("dev"): main.ui.dev = shot.dev

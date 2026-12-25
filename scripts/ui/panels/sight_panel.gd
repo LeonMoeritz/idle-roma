@@ -14,18 +14,21 @@ func build() -> Control:
 	var fountain := Economy.is_fountain(ui.land)
 	var kids := [_head(), _upgrade()]
 	if fountain and not Game.guides.has(ui.land): kids.append(_collect())
-	kids += [_goal(), _numbers(fountain)]
-	if Economy.has_queue(ui.land):
+	kids.append(_goal())
+	var numbers := _numbers(fountain)
+	numbers.visible = Discovery.knows("guide")      # what comes later: game/discovery.gd
+	kids.append(numbers)
+	if Economy.has_queue(ui.land) and Discovery.knows("line"):
 		kids.append(_line())
-		kids.append(_desk())
-		if Economy.can_fast(ui.land): kids.append(_fast())
-	kids.append(_guide(s, fountain))
+		if Economy.has_desk(ui.land) or Game.tourism.line_level(ui.land) > 0: kids.append(_desk())
+	if Economy.can_fast(ui.land) and Economy.has_queue(ui.land) and (Economy.has_fast(ui.land) or Discovery.knows("hearts")): kids.append(_fast())
+	if Discovery.knows("guide") or Game.guides.has(ui.land): kids.append(_guide(s, fountain))
 	return column(7, kids)
 
 ## Level and how many levels to buy at once.
 func _head() -> Control:
 	w.lv = label("", 20, INK, HEAD)
-	return row(10, [sight_sign(ui.land), wide(w.lv), steps_choice()])
+	return row(10, [sight_sign(ui.land), wide(w.lv)] + ([steps_choice()] if Discovery.knows("guide") else []))
 
 func _upgrade() -> Control:
 	w.next = label("", 21, BROWN, HEAD)

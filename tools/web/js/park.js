@@ -180,9 +180,9 @@ function parisPark(k, px, pz) {
   [[0.3, 0.93, 0.9], [0.62, 0.9, 0.8], [0.95, 0.92, 0.9], [1.35, 0.92, 0.9], [1.75, 0.93, 1], [2.18, 0.94, 0.9], [2.55, 0.93, 0.9], [3.1, 0.93, 0.9], [3.55, 0.93, 0.9], [4.35, 0.94, 1], [4.88, 0.93, 1], [5.2, 0.55, 0.7], [4.42, 0.34, 0.75], [5.14, 0.34, 0.65], [2.75, 0.45, 0.65]].forEach(([a, t, s], i) => put(a, t, () => k.bush(0, 0, s, -0.05, i % 4 === 1 ? '#e79ab4' : i % 4 === 3 ? '#a98bd0' : null)));
   flowers([[0.45, 0.6], [0.9, 0.6], [1.45, 0.6], [1.95, 0.55], [2.4, 0.5], [3.15, 0.55], [3.8, 0.5], [5.35, 0.5], [6.05, 0.4]]);
 
-  /* ---- benches, and a cafe in the open under the trees ---- */
+  /* ---- benches, clear of the ways out (the same places are in tools/parks.py), and a cafe in the open under the trees ---- */
   const bench = () => { for (let i = 0; i < 3; i++) k.box(0, 0.33, -0.16 + i * 0.15, 1.4, 0.05, 0.12, '#3f7a5c'); for (let i = 0; i < 2; i++) k.box(0, 0.5 + i * 0.16, -0.27 - i * 0.03, 1.4, 0.12, 0.045, '#3f7a5c'); for (const d of [-0.56, 0.56]) { k.box(d, 0, 0, 0.07, 0.34, 0.42, iron); k.box(d, 0.3, -0.25, 0.06, 0.48, 0.06, iron); } };
-  for (const a of [0.62, 1.62, 2.2, 3.28, 3.86]) { const [x0, z0] = spot(a, 0), [x1, z1] = spot(a, 0.34); put(a, 0.34, bench, Math.atan2(x0 - x1, z0 - z1)); }
+  for (const [a, t] of [[0.62, 0.34], [1.62, 0.34], [2.2, 0.34], [1.08, 0.36], [3.86, 0.34]]) { const [x0, z0] = spot(a, 0), [x1, z1] = spot(a, t); put(a, t, bench, Math.atan2(x0 - x1, z0 - z1)); }
   const table = (c) => { k.cyl(0, 0, 0, 0.04, 0.2, 0.6, 6, iron); k.cyl(0, 0.6, 0, 0.42, 0.42, 0.05, 10, pale); k.cyl(0, 0.6, 0, 0.03, 0.03, 1.35, 5, pale); for (let i = 0; i < 8; i++) { const a = i / 8 * PI2, b = (i + 1) / 8 * PI2, q = 0.98; k.raw([0, 2.25, 0, Math.cos(b) * q, 1.82, Math.sin(b) * q, Math.cos(a) * q, 1.82, Math.sin(a) * q], i % 2 ? c : '#fffaf0'); } for (const a of [0.4, 2.5, 4.6]) k.at(Math.cos(a) * 0.72, 0, Math.sin(a) * 0.72, -a - Math.PI / 2, () => { k.box(0, 0.3, 0, 0.34, 0.05, 0.34, '#c98a4a'); k.box(0, 0.35, -0.16, 0.34, 0.36, 0.04, '#c98a4a'); for (const e of [-0.13, 0.13]) { k.box(e, 0, -0.13, 0.03, 0.3, 0.03, iron); k.box(e, 0, 0.13, 0.03, 0.3, 0.03, iron); } }); };
   put(5.58, 0.8, () => {
     k.cyl(0, -0.12, 0, 2.3, 2.45, 0.23, 14, '#dcc79c');

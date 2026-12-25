@@ -38,6 +38,7 @@ signal service_built               # the city service has opened or got better, 
 signal service_called              # something has happened, or it is over
 signal service_done(site: String, choice: String)
 signal woke                        # the device had put the game to sleep: the time in between has been paid, see wake()
+signal discovered(id: String)     # the player gets to know something new, see game/discovery.gd
 signal lang_changed
 
 const SHARED := ["gems", "festa", "muted", "seen", "day", "year", "lang"]   # the same in every city; coins stay local
@@ -132,7 +133,7 @@ func ask_city(c: String) -> void: if page and not has_city(c): page.ask(c)
 func city_part(c: String) -> float: return float(page.state(c)) if page else -1.0
 
 # ---- saving ----
-func fresh_world() -> Dictionary: return {"v": 2, "euros": true, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "de" if OS.get_locale_language() == "de" else "en", "manager": 0, "items": {}, "cities": {}}
+func fresh_world() -> Dictionary: return {"v": 2, "euros": true, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "de" if OS.get_locale_language() == "de" else "en", "manager": 0, "items": {}, "known": [], "unseen": [], "cities": {}}
 func fresh_city(c: String) -> Dictionary: return {"coins": float(prices.budget), "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "hub_stars": true, "stats": {}, "mood": Happiness.START, "hearts": 0, "hotel": 0, "service": 0, "helped": 0, "hall": 1, "lab": 0, "items": [], "policies": {}, "active": [], "desks": {}, "fast": {}, "quests": {}, "vips": 0, "decor": {}, "pots": {}, "last": now()}
 
 func _load() -> void:
@@ -144,6 +145,7 @@ func _load() -> void:
 		_to_shanghai(d)
 		if not d.has("euros"): _to_euros(d)
 		w.merge(d, true)
+		if not d.has("known"): w.erase("known")      # enter() finds out what it knows
 	if w.has("archaeologist") or w.has("dig") or w.cities.values().any(func(q): return q.has("finds")): Specialist.from_archaeologist(w)
 	for id in w.items.keys(): if not Items.all.has(id): w.items.erase(id)      # one that is no longer in data/items.json
 	for k in ["tutorial", "tips", "tips_on"]: w.erase(k)      # the game had a tutorial until December 2026
@@ -291,6 +293,7 @@ func enter(c: String, travelling := false) -> void:
 		for i in int(s.transit.get("airport", 0)): s.coins += OLD_AIRPORT[mini(i, 5)]
 		s.transit.erase("airport")
 	Gems.settle()
+	if not w.has("known"): Discovery.settle()
 	if c == "gastein" and s.projects.erase("balloon"): s.coins += OLD_BALLOONS
 	if s.levels.has(data.hotel.get("id", "")): _from_sight(data.hotel.id)
 	tours = {}
@@ -410,6 +413,7 @@ func tick(dt: float) -> void:
 	Concierge.tick(dt)
 	Specialist.tick(dt)
 	TownHall.tick(dt)
+	Discovery.tick(dt)
 	if w.festa > 0:
 		w.festa = maxf(0, w.festa - dt)
 		if w.festa == 0: festa_ended.emit()

@@ -26,7 +26,7 @@ func build() -> Control:
 		if c == Game.city or not Specialist.level(c): continue
 		others.append(_back(c) if Specialist.ready(c) else _far(c))
 	if others: kids.append(group(Game.t("In your other cities"), others))
-	kids.append(link(Game.t("Town hall"), ui.open_hall))
+	if Discovery.knows("hall"): kids.append(link(Game.t("Town hall"), ui.open_hall))
 	return column(10, kids)
 
 ## The house and who works there. Also in Build.

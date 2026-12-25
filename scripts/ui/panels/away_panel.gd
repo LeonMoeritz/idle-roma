@@ -14,7 +14,7 @@ func build() -> Control:
 	var time := row(6, [dark(icon("clock", 20)), label(Texts.fmt_time(Game.away_for), 17, INK, HEAD), label(Game.t("%d hours count at most") % Gems.hours(), 13, RED2 if full else SOFT)])
 	time.alignment = BoxContainer.ALIGNMENT_CENTER
 	var rows := column(10, [t, time, c, press(label(Game.t("Back to %s") % Texts.city_name(), 21, BROWN, HEAD), 56, GOLD, GOLD2, ui.close)])
-	if Gems.level() < Gems.COSTS.size(): rows.add_child(text_button(Game.t("Earn more while you are away"), func():
+	if Discovery.knows("manager") and Gems.level() < Gems.COSTS.size(): rows.add_child(text_button(Game.t("Earn more while you are away"), func():
 		ui.sound("tap")
 		ui.staff = "manager"
 		ui.show_panel("staff")))

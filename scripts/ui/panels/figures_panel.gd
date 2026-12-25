@@ -15,7 +15,7 @@ func title() -> String: return Game.t("Statistics")
 func head() -> Control:
 	var tabs := row(4, [])
 	for id in PAGES:
-		if id == "hotel" and not Hotel.exists(): continue
+		if id == "hotel" and not (Hotel.exists() and Discovery.knows("hotel")) or id == "interest" and not Discovery.knows("hearts"): continue
 		var pic := icon(PAGES[id][0], 26)
 		if id == "stats": dark(pic)      # white, for the dark bar
 		var on: bool = id == ui.figure
@@ -82,10 +82,12 @@ func _overview() -> Control:
 		w["sign_%d" % i] = Medal.new("sight")
 		w["top_%d" % i] = row(9, [w["sign_%d" % i], middle(column(2, [row(6, [name, w["earn_%d" % i]]), meter("earn_%d_bar" % i)]))])
 		best.add_child(w["top_%d" % i])
+	var happy := row(8, [_cell("hearts", "heart", "Hearts"), _cell("mood", "smile", "Mood of the guests")])
+	happy.visible = Discovery.knows("hearts")
 	return column(8, [
 		row(8, [_cell("coins", "cash", "Money"), _cell("per_day", "cash", "Income per day")]),
 		row(8, [_cell("town", "person", "Tourists in town"), _cell("came", "person", "Arrivals per day")]),
-		row(8, [_cell("hearts", "heart", "Hearts"), _cell("mood", "smile", "Mood of the guests")]),
+		happy,
 		row(8, [_cell("sights", "temple", "Sights open"), _cell("stars", "star", "Stars in this city")]),
 		heading("Income, last 2 days"), chart("income", Color("#35a05a"), Tourism.KEEP),
 		heading("Tourists in town, last 2 days"), chart("tourists", Color("#3d8bea"), Tourism.KEEP),

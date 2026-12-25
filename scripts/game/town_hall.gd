@@ -1,5 +1,5 @@
 class_name TownHall extends Object
-## The town hall of each city. It is there from the start; every level has room for more policies (policies.gd) and more items (items.gd).
+## The town hall of each city. It stands there from the start, but opens late in the game (discovery.gd); every level has room for more policies (policies.gd) and more items (items.gd).
 ## effect() is what everybody asks who wants to know what policies and items do together.
 ## Special people hear of a city that is praised and attractive: now and then one of them waits at its town hall for a day of the game.
 ## Hired with gems they are items like all others. There is only one of each.
@@ -83,6 +83,7 @@ static func send_away() -> void:
 	Game.items_changed.emit()
 
 static func tick(dt: float) -> void:
+	if not Discovery.knows("hall"): return
 	var gems := Items.sum("gems")
 	if gems > 0:
 		Game.s.gem_part = float(Game.s.get("gem_part", 0.0)) + gems * dt / float(Game.data.day.seconds)

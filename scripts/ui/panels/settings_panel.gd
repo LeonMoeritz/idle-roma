@@ -215,6 +215,7 @@ func _dev_progress() -> Control:
 			switch(Game.t("Every city is open"), Game.w.openAll, func():
 				Game.w.openAll = not Game.w.openAll
 				_again("vip")),
+			_do("Discover everything", Discovery.everything, "vip"),
 			_do("Come back after 8 hours", _away)])])
 
 func _raise(to: int) -> void:

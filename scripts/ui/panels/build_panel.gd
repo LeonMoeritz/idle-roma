@@ -9,16 +9,21 @@ var page: UiPanel            # the page with the sights or the town hall, while 
 var badges := {}             # page -> the red number on its button
 
 func _show_badges() -> void:
-	for p in badges: count(badges[p], ui.build_badges.get(p, 0))
+	for p in badges: count(badges[p], ui.build_badges.get(p, 0), Discovery.new_at("tab", p))
 
 func title() -> String: return Game.t("Build")
 
 func build() -> Control:
-	var tabs := choice([["sights", Game.t("dock_list") if Game.lang == "de" else Game.t("Sights")], ["projects", Game.t("Projects")], ["transit", Game.t("Transport")], ["hall", Game.t("Town hall")], ["decor", Game.t("Decor")]], ui.tab, func(v):
+	if not ui.knows_tab(ui.tab): ui.tab = "sights"
+	if not ui.knows_tab("projects") and not ui.knows_tab("transit"):      # only the sights so far: no pages yet
+		var only := column(8, [])
+		_show(Sights.new(), only)
+		return only
+	var tabs := choice([["sights", Game.t("dock_list") if Game.lang == "de" else Game.t("Sights")], ["projects", Game.t("Projects")], ["transit", Game.t("Transport")], ["hall", Game.t("Town hall")], ["decor", Game.t("Decor")]].filter(func(q): return ui.knows_tab(q[0])), ui.tab, func(v):
 		ui.tab = v
 		ui.sound("tap")
 		ui.render())
-	var pages := ["sights", "projects", "transit", "hall", "decor"]
+	var pages := ["sights", "projects", "transit", "hall", "decor"].filter(ui.knows_tab)
 	for i in pages.size():      # the number of the button in the bar, here for each page
 		var b := badge(20, 12)
 		tabs.get_child(0).get_child(i).add_child(b)
@@ -35,16 +40,19 @@ func build() -> Control:
 		return rows
 	if ui.tab == "projects":
 		for t in Economy.transit_list():
-			if t.kind == "falls": rows.add_child(_hub_card(t))
-		if Hotel.exists(): rows.add_child(hotel_card())
-		rows.add_child(_lab_card())
-		var shown := not CityService.exists() or not CityService.calls()      # the city service stands among them by its price; Rome's workshop is only on the map
+			if t.kind == "falls" and Discovery.knows("transit"): rows.add_child(_hub_card(t))
+		if Hotel.exists() and Discovery.knows("hotel"): rows.add_child(hotel_card())
+		if Discovery.knows("lab"): rows.add_child(_lab_card())
+		var next := 3 if Economy.stars() < Discovery.FEW else 99      # so many that are not built yet
+		var shown := not CityService.exists() or not CityService.calls() or not Discovery.knows("service")      # the city service stands among them by its price; Rome's workshop is only on the map
 		for p in Game.data.city.projects:
 			if p.id == "bus": continue      # stands with the transport
 			if not shown and p.cost > CityService.cost():
 				shown = true
 				rows.add_child(_service_card())
 			var done := Economy.has_project(p.id)
+			if not done: next -= 1
+			if next < 0 and not done: continue
 			var right: Control = label(Game.t("Built"), 16, Color("#35a05a"), HEAD) if done else price_button("pc_" + p.id, p.cost, func(): Economy.build(p.id))
 			rows.add_child(item(p.icon, Texts.project_name(p), _income(p, done), right))
 		return rows

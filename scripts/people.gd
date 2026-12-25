@@ -1137,7 +1137,7 @@ func _setup_hearts() -> void:
 	Game.hearts_left.connect(_on_hearts)
 
 func _on_hearts(t: Tourism.Tourist, n: int) -> void:
-	if not t.body: return
+	if not t.body or not Discovery.knows("hearts"): return
 	for i in n: hearts.append([t.body, clock + i * HEART_NEXT])
 
 func _draw_hearts(t: float) -> void:
