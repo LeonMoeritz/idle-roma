@@ -299,7 +299,16 @@ func _make_dock() -> void:
 		b.add_child(c)
 		var badge := UiKit.badge()
 		b.add_child(badge)
+		var lock := UiKit.icon("lock", 28)
+		lock.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		lock.position += Vector2(10, 8)
+		lock.visible = false
+		pic.add_child(lock)
 		b.pressed.connect(func():
+			if lock.visible:
+				world.close()
+				_later(STAFF[0])
+				return
 			sound("tap")
 			if q == WATCH:
 				toggle_watch()
@@ -312,7 +321,7 @@ func _make_dock() -> void:
 			if mode == q[0]: close()
 			else: show_panel(q[0]))
 		bar.add_child(b)
-		dock[q[0]] = {"button": b, "tag": tag, "label": tag_l, "badge": badge, "pic": pic, "name": q[2]}
+		dock[q[0]] = {"button": b, "tag": tag, "label": tag_l, "badge": badge, "pic": pic, "lock": lock, "name": q[2]}
 	bar.draw.connect(func():   # on a computer the rail has a dark background, like the top bar
 		if bar.vertical: bar.draw_style_box(UiKit.style(Color(UiKit.NIGHT, 0.9), 22), Rect2(-6, -9, bar.size.x + 12, bar.size.y + 18)))
 	w.dock = bar
@@ -1073,12 +1082,17 @@ func _known_fields() -> void:
 	w.below = w.all_below.filter(func(f): return f.visible)
 
 ## The buttons and fields of what is known. Something new makes room for itself.
+## The button of the staff is there from the start, with a lock: a tap says how many stars the first of them needs.
+const STAFF := ["manager", "marketing", "concierge"]
 var shown_for := -1
 func _show_known() -> void:
 	if shown_for == Game.w.known.size(): return
 	shown_for = Game.w.known.size()
 	_known_fields()
-	for q in [["staff", ["manager", "marketing", "concierge"]], ["world", ["world"]], ["festa", ["festa"]]]: dock[q[0]].button.visible = q[1].any(Discovery.knows)
+	for id in ["world", "festa"]: dock[id].button.visible = Discovery.knows(id)
+	var locked := not STAFF.any(Discovery.knows)
+	dock.staff.lock.visible = locked
+	dock.staff.pic.self_modulate = Color(0.5, 0.45, 0.5, 0.85) if locked else Color.WHITE
 	tidy = true
 	layout.call_deferred()
 
