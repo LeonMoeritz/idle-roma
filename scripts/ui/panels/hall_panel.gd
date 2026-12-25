@@ -41,9 +41,11 @@ func _visitor(id: String) -> Control:
 func _items() -> Array:
 	var here := Items.placed()
 	var places := row(6, [])
-	for i in TownHall.ITEMS[-1]:
-		if i < here.size(): places.add_child(tile(here[i], 52))
-		else: places.add_child(_place(i < TownHall.item_places()))
+	var many: int = TownHall.ITEMS[-1]
+	var size := mini(52, int((room() + 6) / many) - 6)      # all of them in one row, on a narrow phone too
+	for i in many:
+		if i < here.size(): places.add_child(tile(here[i], size))
+		else: places.add_child(_place(i < TownHall.item_places(), size))
 	var kids: Array = [places]
 	if ui.item in here: kids.append(_card(ui.item))
 	for s in Items.sets_in(): kids.append(panel(TILES[3], 12, 11, 7, [column(2, [label(Game.t("Set complete: %s") % s.name[1 if Game.lang == "de" else 0], 15, TONES[3], HEAD), effects(s)])]))
@@ -60,9 +62,9 @@ func _items() -> Array:
 	return kids + others
 
 ## A free place, or one that a higher level opens.
-func _place(open: bool) -> Control:
+func _place(open: bool, size: int) -> Control:
 	var p := panel(Color("#f3e2bf") if open else Color("#e9d9ba"), 13, 0, 0, [])
-	p.custom_minimum_size = Vector2(52, 52)
+	p.custom_minimum_size = Vector2(size, size)
 	if open:
 		var plus := label("+", 24, Color("#c9ad7c"), HEAD)
 		plus.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
