@@ -136,6 +136,9 @@ uniform vec3 power = vec3(1.0);      // how strong the sun is, compared with the
 varying vec3 ray;                    // from the camera through this pixel, one metre deep
 #endif
 
+#ifdef SHINE
+uniform float solid = 1.0;        // scripts/watch.gd
+#endif
 #ifdef PERSON
 uniform vec3 skin[6];
 uniform vec3 hair[10];
@@ -1020,6 +1023,13 @@ void vertex() {
 #if defined(GLIDE) || defined(FX)
 	VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
 #endif
+#ifdef OUTLINE
+	// as wide as a few centimetres, but never thinner than this part of half the height of the picture
+	VERTEX.xy += normalize((mat3(VIEW_MATRIX) * (turned * NORMAL)).xy + vec2(1e-5)) * step(0.001, size) * max(0.06, 0.0045 * (PROJECTION_MATRIX[3][3] == 1.0 ? 1.0 : -VERTEX.z) / abs(PROJECTION_MATRIX[1][1]));
+#endif
+#ifdef SHINE
+	VERTEX *= 0.9995;       // a hair nearer than the same body in the city, at the same place on the screen
+#endif
 }
 
 #endif
@@ -1141,6 +1151,12 @@ void fragment() {
 #else
 	ALBEDO = min(dim + sun, vec3(1.0));
 #endif
+}
+#elif defined(OUTLINE)
+uniform float solid = 1.0;      // scripts/watch.gd
+void fragment() {
+	ALBEDO = vec3(1.0, 0.76, 0.15);
+	ALPHA = solid;
 }
 #elif defined(DEPTH)
 void fragment() {
@@ -1443,6 +1459,10 @@ void fragment() {
 #ifdef READY
 	}
 #endif
+#endif
+#ifdef SHINE
+	ALBEDO = min(ALBEDO * 1.3 + 0.07, vec3(1.0));
+	ALPHA = solid;
 #endif
 }
 

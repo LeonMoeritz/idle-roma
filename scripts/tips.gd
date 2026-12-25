@@ -79,7 +79,7 @@ static func words(id: String) -> Array:
 		"mood": return [Game.t("What guests think of you"), Game.t("Long waits and full sights spoil their day. Happy guests spend more, and some leave a heart when they go home.")]
 		"rule": return [Game.t(CityRule.TEXTS[Game.city][1]), Game.t("Every city has its own ways. %s") % Game.t(CityRule.TEXTS[Game.city][2])]
 		"night": return [Game.t("Closed for the night"), Game.t("Some sights have opening hours. A moon on the sign means that a sight is closed and earns nothing until it opens again.")]
-		"watch": return [Game.t("Where is everybody?"), Game.t("The button with the eye lights up every tourist in town, even behind houses. A ring is somebody inside a building or a bus.")]
+		"watch": return [Game.t("Where is everybody?"), Game.t("The button with the eye gives every tourist in the streets a golden outline, even behind houses.")]
 		"festa": return [Game.t("Time for a Festa"), Game.t("For %d gems all income doubles for %d minutes. It pays best while the town is full.") % [Game.data.festa.gems, Game.data.festa.seconds / 60]]
 		"policies": return [Game.t("Hearts buy policies"), Game.t("Every policy has a good side and a price in red. You can switch them on and off at any time.")]
 		"world": return [Game.t("The world is waiting"), Game.t("Your stars have opened a new city. Each city has money of its own and begins with none. Gems and staff count everywhere.")]

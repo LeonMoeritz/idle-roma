@@ -160,6 +160,7 @@ func _ready() -> void:
 		Game.stress.people = int(shot.crowd)
 		Game.enter(Game.city)
 	people.setup()
+	watch.setup(people.clothes, people.mm.instance_count)
 	weather.setup()
 	weather.lightning.thunder.connect(func(): ui.sound("thunder"))
 	if people.life:
@@ -784,7 +785,7 @@ func _process(real: float) -> void:
 	people.facing = camera.eye.global_basis
 	people.solid = 0.0 if globe.on else 1 - smoothstep(ui.FADE_SMALL.x, ui.FADE_SMALL.y, camera.now.dist)
 	people.update(clock, dt)
-	watch.update(clock, dt, people, not globe.on)
+	watch.update(dt, people, not globe.on)
 	signals.update(dt)
 	buses.update(dt)
 	traffic.update(clock, dt, night.night)

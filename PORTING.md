@@ -121,7 +121,7 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - Goals: `data.city.goals` first, then `MORE_GOALS` in goals.gd, which are the same in every city and are saved under `EXTRA + i`.
 - The settings have the pages Game, Graphics, Help and Developer (City, Progress, Performance). The developer page is there in Godot and on the web page, not in the app of a store (`_dev()` in ui/panels/settings_panel.gd).
 
-- The button with the eye (`watch` in `dock`, ui.gd) lights up all tourists: scripts/watch.gd lays a dark sheet over the city (dusk.gdshader) and a light on each of them (watch.gdshader), over everything and never smaller than a few pixels. Dot = outside, ring = inside a sight, a bus or in bed. Picture: `watch=1`.
+- The button with the eye (`watch` in `dock`, ui.gd) lights up all tourists: scripts/watch.gd lays a dark sheet over the city (dusk.gdshader), draws each of them on top as a golden shape a little fatter than they are (watch.gdshader, seen through houses) and into that the tourist (shine.gdshader). Whoever is inside a building or a bus is not shown. Picture: `watch=1`.
 - The top bar never changes its width: it depends on the window and the language alone. Whatever stands in its fields goes through `_write()` in ui.gd, which writes smaller what is longer than `LONGEST` allows. A new field needs a line in `LONGEST` and in `_fit_facts` or `_fit_purse`.
 
 ## Speed on the web (OpenGL mode)

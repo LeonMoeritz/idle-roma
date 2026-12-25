@@ -122,6 +122,7 @@ var stage_of: Callable       # id -> look on screen
 var before_rails: Callable   # (where, dx) -> between a barrier that is down and the rails, on the way to them?
 var blocked: Callable        # (x, z) -> is this the driveway of a garage in use?
 var mm := MultiMesh.new()
+var clothes: ShaderMaterial
 var free_ids: Array[int] = []
 # walking map: 0 no, 1 tight, 2 comfortable, 3 crossing; and the number of the crossing
 var ok: PackedByteArray
@@ -171,6 +172,7 @@ func setup() -> void:
 			colors.append(Vector3(k.r, k.g, k.b))
 		m.set_shader_parameter(q[0], colors)
 	node.material_override = m
+	clothes = m
 	Sunlight.moves(node)
 	add_child(node)
 	for d in Game.data.get("transit", []):
