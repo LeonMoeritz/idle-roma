@@ -252,7 +252,7 @@ function laneSigns(k, z, w, H, R, q) {
 }
 /* People at the stalls and under the shelters: only their places are kept here, the game draws them and lets them move (Folk in scripts/people.gd).
    pose 16 = picks things from what lies in front of them, 1 = waits, 2 = sits */
-const hkStay = (k, x, y, z, ry, pose) => k.at(x, y, z, ry, () => { const e = k.m.elements; (window.folk = window.folk || []).push([e[12], e[13], e[14], Math.atan2(e[8], e[10]), pose]); });
+const hkStay = (k, x, y, z, ry, pose) => k.at(x, y, z, ry, () => { const e = k.m.elements; (window.folk = window.folk || []).push([e[12], e[13], e[14], Math.atan2(e[8], e[10]), pose, k.layer || 0]); });
 const hkShopper = (k, x, z, ry, pose = 16) => hkStay(k, x, 0.1, z, ry, pose);
 /* One stall, front to +z, 1.9 x 1 m with its roof; what = what lies on it */
 function laneStall(k, what, c, r) {
@@ -272,18 +272,18 @@ function hkLane(k, e, o) {
   for (let d = 2.4; d < e.len - 2; d += wide ? 2.5 : 3) {
     const p = at(d); if (!wide && r() < 0.45) side = -side; for (const s of wide ? [1, -1] : [side]) {
       const x = p[0] + p[2] * off * s, z = p[1] + p[3] * off * s; if (r() < (wide ? 0.12 : 0.16) || cars(x, z) < 5.6 || other(x, z) || gate(x, z) || o.atDoor(x, z) || o.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.75) || !onLand(x, z, 2.2) || inWater(x, z) || LANDMARKS.some((l) => { const c = Math.cos(l.ry), v = Math.sin(l.ry), dx = x - l.x, dz = z - l.z; return Math.abs(c * dx - v * dz) < l.w / 2 + 1.2 && Math.abs(v * dx + c * dz) < l.d / 2 + 1.2; })) continue;
-      stalls.push([x, z]); const q = r(), ry = Math.atan2(-p[2] * s, -p[3] * s); k.at(x, 0, z, ry, () => {
+      stalls.push([x, z]); const q = r(), ry = Math.atan2(-p[2] * s, -p[3] * s); o.layers[q >= 0.8 && q < 0.9 ? 1 : 0].at(x, 0, z, ry, (k) => {
         if (q < 0.8) { laneStall(k, Math.floor(r() * 4), ['#d8322a', '#2f6fc0', '#e8a02e', '#2f9e7c', '#8a4ac0'][Math.floor(r() * 5)], r); const m = 1 + Math.floor(r() * 2.99); for (let i = 0; i < m; i++) hkShopper(k, -0.6 + i * 0.52 + r() * 0.1, 0.72, Math.PI + (r() - 0.5) * 0.7); }
         else if (q < 0.9) { planter(k, 0, 0, 1.7, 0.62, 0.06); }
         else { k.cyl(0, 0.08, 0, 0.05, 0.05, 0.6, 6, HK.steelD); k.cyl(0, 0.66, 0, 0.42, 0.42, 0.05, 10, '#d8433a'); for (const a of [-0.68, 0.68]) { k.cyl(a, 0.08, 0, 0.17, 0.14, 0.34, 7, '#2f8fae'); k.at(a, 0.34, 0, a > 0 ? -Math.PI / 2 : Math.PI / 2, () => hkStay(k, 0, -0.24, 0, 0, 2)); } }
       });
     }
   }
-  hkClutter(k, e, o, r, at, e.foot, 0.86, (x, z) => cars(x, z) < 3.7 || gate(x, z) || stalls.some((q) => Math.hypot(q[0] - x, q[1] - z) < (wide ? 1.05 : 1.5)));
+  hkClutter(o.layers[3], e, o, r, at, e.foot, 0.86, (x, z) => cars(x, z) < 3.7 || gate(x, z) || stalls.some((q) => Math.hypot(q[0] - x, q[1] - z) < (wide ? 1.05 : 1.5)));
   /* where two lanes meet there is room for a column of light with a ring of green to sit on */
   for (const end of [0, 1]) { const [x, z] = e.pts[end ? n : 0], all = Streets.walks.filter((q) => [q.pts[0], q.pts.at(-1)].some((p) => Math.hypot(p[0] - x, p[1] - z) < 0.6)); if (all.length < 3 || all[0] !== e || cars(x, z) < 6.5 || o.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.4) || gate(x, z) || all.some((q) => q.foot < 2.9)) continue; const c = r() < 0.5 ? '#ff2f8e' : '#19e3ff';
-    k.at(x, 0, z, 0, () => { k.cyl(0, 0.08, 0, 1.05, 1.1, 0.42, 12, '#6c7480'); k.cyl(0, 0.5, 0, 0.94, 0.94, 0.06, 12, '#c79a63'); k.wave(0.015, () => { for (let i = 0; i < 6; i++) k.ball(Math.cos(i * 1.047) * 0.5, 0.72, Math.sin(i * 1.047) * 0.5, 0.26, i % 2 ? '#4f9a5a' : '#e884c0', { detail: 0 }); }); k.box(0, 0.5, 0, 0.5, 3.1, 0.5, HK.dark); for (let i = 0; i < 4; i++) k.at(0, 0, 0, i * Math.PI / 2, () => neon(k, 0, 2.35, 0.26, 0.42, 2.2, i % 2 ? c : HK_BOARDS[i * 2 + 1], 0, 1.7)); band(k, ngon(12, 1.08), 0.14, 0.07, c, 1.5, 0.02); for (const a of [0.4, 2.2, 4.1]) k.at(Math.sin(a) * 0.86, 0.5, Math.cos(a) * 0.86, a, () => hkStay(k, 0, -0.24, 0, 0, 2)); }); k.mark(x, 2.2, z, c, 1.3); }
-  hkAcross(k, e, o, r, at, cars, other, wide);
+    o.layers[1].at(x, 0, z, 0, (k) => { k.cyl(0, 0.08, 0, 1.05, 1.1, 0.42, 12, '#6c7480'); k.cyl(0, 0.5, 0, 0.94, 0.94, 0.06, 12, '#c79a63'); k.wave(0.015, () => { for (let i = 0; i < 6; i++) k.ball(Math.cos(i * 1.047) * 0.5, 0.72, Math.sin(i * 1.047) * 0.5, 0.26, i % 2 ? '#4f9a5a' : '#e884c0', { detail: 0 }); }); k.box(0, 0.5, 0, 0.5, 3.1, 0.5, HK.dark); for (let i = 0; i < 4; i++) k.at(0, 0, 0, i * Math.PI / 2, () => neon(k, 0, 2.35, 0.26, 0.42, 2.2, i % 2 ? c : HK_BOARDS[i * 2 + 1], 0, 1.7)); band(k, ngon(12, 1.08), 0.14, 0.07, c, 1.5, 0.02); for (const a of [0.4, 2.2, 4.1]) k.at(Math.sin(a) * 0.86, 0.5, Math.cos(a) * 0.86, a, () => hkStay(k, 0, -0.24, 0, 0, 2)); }); k.mark(x, 2.2, z, c, 1.3); }
+  hkAcross(o.layers[2], e, o, r, at, cars, other, wide);
   /* posts across both ends, where the street for cars begins, and the blue round sign with it */
   for (const end of [0, 1]) for (let d = 0; d < 9; d += 0.2) { const p = at(end ? e.len - d : d); if (cars(p[0], p[1]) < 3.75) continue; if (d < 0.5) break; const m = Math.floor((e.foot - 0.5) / 1.25); for (let i = -m; i <= m; i++) { const x = p[0] + p[2] * i * 1.25, z = p[1] + p[3] * i * 1.25; if (o.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < 0.9) || !onLand(x, z, 0.8)) continue; k.cyl(x, 0.08, z, 0.07, 0.09, 0.72, 7, HK.steelD); k.cyl(x, 0.62, z, 0.078, 0.078, 0.09, 7, '#f4c430'); }
     const x = p[0] + p[2] * (e.foot - 0.35), z = p[1] + p[3] * (e.foot - 0.35); if (!o.house(x, z)) { k.cyl(x, 0.08, z, 0.045, 0.045, 2.3, 6, HK.steel); const u = at(end ? e.len : 0), ry = Math.atan2(u[0] - p[0], u[1] - p[1]); k.at(x, 2.2, z, ry, () => { k.box(0, -0.26, 0.05, 0.52, 0.52, 0.05, '#2f6fc0'); k.box(0, -0.12, 0.08, 0.13, 0.12, 0.01, '#ffffff'); k.box(0, -0.18, 0.08, 0.2, 0.05, 0.01, '#ffffff'); }); } break; }
@@ -321,9 +321,9 @@ function hkAcross(k, e, o, r, at, cars, other, wide) {
   /* big names on a truss from wall to wall: four plates, or one long board */
   for (let d = 5 + r() * 4; !wide && d < e.len - 5; d += 0.6) { const p = at(d), W = [1, -1].map((s) => [p[0] + p[2] * (foot + 0.7) * s, p[1] + p[3] * (foot + 0.7) * s]), y = 4.15; if (!W.every((q) => o.house(...q)) || cars(p[0], p[1]) < 5.5 || other(p[0], p[1])) continue;
     if (HK_HUNG.some((q) => { for (let t = 0; t <= 1; t += 0.25) { const x = q[0] + (q[2] - q[0]) * t - p[0], z = q[1] + (q[3] - q[1]) * t - p[1]; if (Math.abs(x * p[3] - z * p[2]) < 0.55 && Math.abs(x * p[2] + z * p[3]) < foot + 0.5 && q[5] > 3 && q[4] < 5) return true; } return false; })) continue;
-    k.at(p[0], 0, p[1], Math.atan2(-p[3], p[2]), () => { const l = foot * 2 + 0.1; for (const [u, v] of [[y, 0.16], [y + 0.36, 0.16], [y, -0.16], [y + 0.36, -0.16]]) k.box(0, u, v, l, 0.05, 0.05, HK.steelD); const m = 6; for (let i = 0; i < m; i++) for (const v of [0.16, -0.16]) k.beam([-l / 2 + i * l / m, y + (i % 2 ? 0.38 : 0.02), v], [-l / 2 + (i + 1) * l / m, y + (i % 2 ? 0.02 : 0.38), v], 0.035, HK.steelD);
+    o.layers[4].at(p[0], 0, p[1], Math.atan2(-p[3], p[2]), (k) => { const l = foot * 2 + 0.1; for (const [u, v] of [[y, 0.16], [y + 0.36, 0.16], [y, -0.16], [y + 0.36, -0.16]]) k.box(0, u, v, l, 0.05, 0.05, HK.steelD); const m = 6; for (let i = 0; i < m; i++) for (const v of [0.16, -0.16]) k.beam([-l / 2 + i * l / m, y + (i % 2 ? 0.38 : 0.02), v], [-l / 2 + (i + 1) * l / m, y + (i % 2 ? 0.02 : 0.38), v], 0.035, HK.steelD);
       const c = HK_BOARDS[Math.floor(r() * 8)], four = r() < 0.5, w = l - 1; for (let i = 0; i < (four ? 4 : 1); i++) { const n = four ? 4 : 1, u = w / n, x = -w / 2 + (i + 0.5) * u, a = u - (four ? 0.12 : 0); k.box(x, y - 0.98, 0, a, 0.92, 0.12, four ? '#17348a' : '#2a1512'); for (const s of [1, -1]) neon(k, x, y - 0.52, s * 0.08, a - 0.08, 0.84, four ? '#4f7dff' : c, s > 0 ? 0 : Math.PI, 1.7); } });
-    k.mark(p[0], y - 0.5, p[1], '#ffb060', 0.9); HK_HUNG.push([W[0][0], W[0][1], W[1][0], W[1][1], y - 1, y + 0.4]); d += 7 + r() * 5; }
+    o.layers[4].mark(p[0], y - 0.5, p[1], '#ffb060', 0.9); HK_HUNG.push([W[0][0], W[0][1], W[1][0], W[1][1], y - 1, y + 0.4]); d += 7 + r() * 5; }
 }
 /* A scooter on its stand, 1.3 m long along z */
 function hkScooter(k, x, z, ry, c) { k.at(x, 0.1, z, ry, () => { for (const e of [-0.45, 0.45]) k.box(0, 0, e, 0.09, 0.34, 0.34, '#23262e'); k.box(0, 0.2, -0.28, 0.26, 0.3, 0.55, c); k.box(0, 0.5, -0.24, 0.24, 0.1, 0.52, '#2b3140'); k.box(0, 0.14, 0.08, 0.24, 0.08, 0.4, HK.steelD); k.box(0, 0.2, 0.32, 0.28, 0.5, 0.1, c, { rx: -0.2 }); k.box(0, 0.74, 0.27, 0.5, 0.05, 0.06, '#2b3140'); k.box(0, 0.62, -0.52, 0.3, 0.26, 0.26, '#f4f1ea'); }); }
@@ -357,16 +357,16 @@ function hkRailing(k, at, d0, d1, off, c = '#c8ced6') {
 function hkRoad(k, e, o) {
   const r = rng(Math.floor(e.len * 31) + 9), n = e.pts.length - 1, at = (d) => { const t = Math.max(0, Math.min(n - 1e-6, d / e.len * n)), i = Math.floor(t), p = e.pts[i], q = e.pts[i + 1]; return p.map((v, j) => v + (q[j] - v) * (t - i)); };
   const near = (list, x, z, pad) => Math.min(9e9, ...list.flatMap((q) => q.pts.map((p) => Math.hypot(p[0] - x, p[1] - z) - pad(q)))), cars = (x, z) => near(Streets.edges.filter((q) => q !== e), x, z, (q) => q.wide), other = (x, z) => near(Streets.walks, x, z, (q) => q.foot) < 1, busy = (x, z, s = 0) => cars(x, z) < 3.1 + s || near(Streets.walks, x, z, (q) => q.foot) < 0.3 + s || o.atDoor(x, z) || o.stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.6) || !onLand(x, z, 2) || inWater(x, z);
-  const put = (d, off, s, fn, room = 0) => { const p = at(d), x = p[0] + p[2] * off * s, z = p[1] + p[3] * off * s; if (busy(x, z, room)) return false; k.at(x, 0, z, Math.atan2(-p[2] * s, -p[3] * s), fn); return true; };
+  const put = (d, off, s, fn, room = 0, q = k) => { const p = at(d), x = p[0] + p[2] * off * s, z = p[1] + p[3] * off * s; if (busy(x, z, room)) return false; q.at(x, 0, z, Math.atan2(-p[2] * s, -p[3] * s), fn); return true; }, more = o.layers[3];
   if (e.alley) {
-    hkAcross(k, e, o, r, at, (x, z) => cars(x, z) + 2, other, false);
+    hkAcross(o.layers[2], e, o, r, at, (x, z) => cars(x, z) + 2, other, false);
     /* close to the walls, now on this side, now on the other: scooters, crates, machines; the pavement stays open beside them */
     let side = r() < 0.5 ? 1 : -1; for (let d = 6; d < e.len - 5.5; d += 2.6 + r() * 1.8) {
       const q = r(), p = at(d), s = side; side = -side; if (!o.house(p[0] + p[2] * s * 3.2, p[1] + p[3] * s * 3.2)) continue;
-      if (q < 0.34) put(d, 2.46, s, () => { for (let i = 0; i < 2; i++) hkScooter(k, -0.36 + i * 0.72, 0.05, Math.PI + 0.5, ['#d8433a', '#2f8fae', '#f4f1ea', '#ffb01f', '#3a4152'][Math.floor(r() * 5)]); }); else if (q < 0.8) put(d, 2.48, s, () => HK_THINGS[Math.floor(r() * HK_THINGS.length)](k, r));
-      else put(d, 2.48, s, () => { for (let i = 0; i < 3; i++) k.box(-0.35 + i * 0.36, 0.1 + (i === 1 ? 0 : 0), 0, 0.33, 0.3 + (i % 2) * 0.28, 0.36, ['#c79a63', '#3f7fae', '#d8a860'][i]); });
+      if (q < 0.34) put(d, 2.46, s, (k) => { for (let i = 0; i < 2; i++) hkScooter(k, -0.36 + i * 0.72, 0.05, Math.PI + 0.5, ['#d8433a', '#2f8fae', '#f4f1ea', '#ffb01f', '#3a4152'][Math.floor(r() * 5)]); }, 0, more); else if (q < 0.8) put(d, 2.48, s, (k) => HK_THINGS[Math.floor(r() * HK_THINGS.length)](k, r), 0, more);
+      else put(d, 2.48, s, (k) => { for (let i = 0; i < 3; i++) k.box(-0.35 + i * 0.36, 0.1, 0, 0.33, 0.3 + (i % 2) * 0.28, 0.36, ['#c79a63', '#3f7fae', '#d8a860'][i]); }, 0, more);
     }
-    hkClutter(k, e, o, r, at, 2.8, 0.7, (x, z) => busy(x, z, 0) || o.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1));
+    hkClutter(more, e, o, r, at, 2.8, 0.7, (x, z) => busy(x, z, 0) || o.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1));
     /* lamps on the walls */
     for (let d = 5; d < e.len - 4; d += 6.5) { const s = Math.round(d / 6.5) % 2 ? 1 : -1, p = at(d), x = p[0] + p[2] * s * 2.8, z = p[1] + p[3] * s * 2.8; if (!o.house(x + p[2] * s * 0.5, z + p[3] * s * 0.5)) continue; k.at(x, 2.75, z, Math.atan2(-p[2] * s, -p[3] * s), () => { k.beam([0, 0, -0.1], [0, 0.12, 0.5], 0.05, HK.steelD); k.lit(-1.9, () => k.ball(0, 0.02, 0.5, 0.13, '#ffe2a0', { detail: 0 })); k.mark(0, 0, 0.55, '#ffc070', 0.95, 2.6); }); }
     /* the signs at both ends: one way in, no entry from the other side */
@@ -377,9 +377,11 @@ function hkRoad(k, e, o) {
   const feet = (x, z, a) => o.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < a), low = underMetro(e), L = MEDIAN;
   for (const [a, b] of Streets.strips(e)) {
     let i = 0; for (let d = a + 0.35; d < b - 0.35; d += 0.92, i++) { const p = at(d), ry = Math.atan2(-p[3], p[2]) + Math.PI / 2; if (feet(p[0], p[1], 1.15)) continue; const lamp = i % 9 === 4, tree = i % 9 === 0 || i % 9 === 7;
-      k.at(p[0], 0.12, p[1], ry, () => {
+      o.layers[1].at(p[0], 0.12, p[1], ry, (k) => {
         k.wave(0.008, () => { if (i % 5 === 2) { for (const [u, v] of [[-0.25, -0.2], [0.2, 0.18], [-0.12, 0.25], [0.28, -0.24]]) k.ball(u, 0.2, v, 0.2, ['#e8476a', '#ffb01f', '#ffffff', '#e884c0'][(i + Math.round(u * 8) + 8) % 4], { detail: 0, sy: 0.8 }); } else { k.box(0, 0, 0, 0.78, 0.46 + (i % 3) * 0.05, L * 1.35, i % 2 ? '#4f9a4a' : '#5aa852', { taper: 0.9 }); k.box(0.1, 0.44, -0.12, 0.5, 0.12, 0.5, '#6cba5c', { taper: 0.7 }); } });
         if (tree && !lamp) { k.cyl(0, 0, 0, 0.07, 0.11, 1.7, 6, '#7a6048'); k.wave(0.03, () => { k.ball(0, 2.2, 0, 0.72, '#57a552', { sy: 0.85 }); k.ball(0.32, 2, 0.2, 0.44, '#6fbb5c', { detail: 0 }); k.ball(-0.3, 2.45, -0.14, 0.42, '#7cc466', { detail: 0 }); }); }
+      });
+      k.at(p[0], 0.12, p[1], ry, () => {
         if (lamp) { const h = low ? 4.35 : 6; k.cyl(0, 0, 0, 0.14, 0.2, 0.7, 8, HK.steelD); k.cyl(0, 0.6, 0, 0.06, 0.1, h - 0.6, 8, HK.steel); for (const s of [1, -1]) { k.beam([0, h - 0.35, 0], [0, h, s * 1.05], 0.07, HK.steel); k.box(0, h - 0.04, s * 1.5, 0.3, 0.1, 1, HK.steel); k.lit(-2.3, () => k.box(0, h - 0.08, s * 1.52, 0.22, 0.05, 0.86, '#fff0cf')); k.mark(0, h - 0.2, s * 1.6, '#ffd592', 1.15, 3.6); } tube(k, 0.09, 1, 0, 0.03, h - 2, 0.05, '#ffb01f', 1); }
       });
     }
@@ -393,7 +395,7 @@ function hkRoad(k, e, o) {
     let from = 0; for (const q of [...own, { a: e.len, b: e.len }]) { const a = from + 0.4, b = q.a - 0.4; from = q.b; let open = null; for (let d = a; d <= b + 0.01; d += 0.4) { const p = at(d), x = p[0] + p[2] * (K + 0.34) * s, z = p[1] + p[3] * (K + 0.34) * s, ok = !busy(x, z, 2.4) && Object.keys(NODES).every((v) => Math.hypot(NODES[v][0] - p[0], NODES[v][1] - p[1]) > (Streets.deg[v] > 2 ? 11 : Streets.meet[v] > 2 ? 3 : 0)) && d + 0.4 <= b; if (ok && open === null) open = d; if (!ok && open !== null) { if (d - open > 1.4) hkRailing(k, at, open, d - 0.2, (K + 0.34) * s); open = null; } } }
     for (let i = 1; i < own.length; i++) { const d = (own[i - 1].b + own[i].a) / 2, w = own[i].a - own[i - 1].b; put(d, K + 0.95, s, () => { k.cyl(0, 0.1, 0, 0.05, 0.09, 3.9, 7, HK.steel); k.beam([0, 3.8, 0], [0, 4.05, 0.9], 0.06, HK.steel); k.lit(-2.2, () => k.box(0, 3.96, 1, 0.24, 0.07, 0.5, '#fff0cf')); k.mark(0, 3.8, 1, '#ffd592', 1.05, 3.2); neon(k, 0.34, 2.6, 0, 0.5, 1.3, HK_BOARDS[i % 8], 0, 1.6); k.box(0.34, 1.9, -0.04, 0.56, 1.4, 0.05, HK.dark); }); if (w > 3) { put(d - 1.1, K + 0.85, s, () => HK_THINGS[(i + 1) % 7](k, r)); put(d + 1.1, K + 0.85, s, () => HK_THINGS[(i * 3 + 2) % 7](k, r)); } }
     /* along the fronts of the houses */
-    for (let d = 3; d < e.len - 2; d += 2.4 + r() * 2) { const p = at(d); if (!o.house(p[0] + p[2] * s * 6.6, p[1] + p[3] * s * 6.6)) continue; put(d, 5.7, s, () => HK_THINGS[Math.floor(r() * 5)](k, r), 0.4); }
+    for (let d = 3; d < e.len - 2; d += 2.4 + r() * 2) { const p = at(d); if (!o.house(p[0] + p[2] * s * 6.6, p[1] + p[3] * s * 6.6)) continue; put(d, 5.7, s, (k) => HK_THINGS[Math.floor(r() * 5)](k, r), 0.4, more); }
   }
 }
 /* The town park behind its wall: a wood with a pond, a meadow and walks. It has no shape of its own: its wall runs along the pavements, the airport and the
@@ -660,7 +662,7 @@ const HK_THEME = {
     shRing(k);
   },
   pavilion(k) { for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; k.cyl(Math.sin(a) * 1.35, 0.45, Math.cos(a) * 1.35, 0.1, 0.12, 1.9, 7, HK.red); } k.cyl(0, 2.35, 0, 1.6, 2.1, 0.35, 6, HK.jade); k.cyl(0, 2.7, 0, 0.3, 1.7, 0.7, 6, '#38b08c'); k.cyl(0, 3.4, 0, 0.75, 1, 0.3, 6, HK.jade); k.cyl(0, 3.7, 0, 0.05, 0.8, 0.7, 6, '#38b08c'); k.ball(0, 4.5, 0, 0.16, C.gold, { detail: 0 }); k.lantern(0, 1.9, 0, 0.26); },
-  park: hkPark, parkCells: (x, z) => hkParkPlan(x, z).cells,
+  layers: ['market', 'greens', 'lanterns', 'bustle', 'neon'], park: hkPark, parkCells: (x, z) => hkParkPlan(x, z).cells,
   parkTree: (k, x, z, i, s) => i % 5 === 4 ? bauhinia(k, x, z, s * 1.05) : k.plane(x, z, s * 1.1, 0.1, HK_WOOD[i % 4]),
   tree(k, x, z, q, s) { if (q < 0.3) bauhinia(k, x, z, s); else if (q < 0.55) k.tree(x, z, s * 1.05); else if (q < 0.72) k.plane(x, z, s); else if (q < 0.84) k.bamboo(x, z, s * 0.9); else k.bush(x, z, s * 1.2, 0.02, q > 0.94 ? '#e884c0' : null); },
   /* a slim mast that bends over the pavement, light along it */
@@ -692,7 +694,7 @@ CITIES.push((() => {
     { id: 'dream', name: 'Castle of Dreams', the: 'the Castle of Dreams', build: buildDream, x: -94.6, z: -11.4, w: 22, d: 19, ry: 0, gate: [0, 9.5], q: [0, 1], exit: 5, road: 'dream', glow: '#ff9fe0', guideName: 'Fei', fact: 'Once a night the sky explodes. On purpose.', spot: (s, r) => [(r() - 0.5) * 12, 0.14, 5.8 + r() * 1.8], look: [0, -3], tall: 6, cost: 2.4e8, growth: 1.125, guide: 5e10, unlock: 2.6e9, income: 9.6e6, time: 30 },
     { id: 'tower', name: 'Shanghai Tower', the: 'the Shanghai Tower', build: buildTower, x: -48, z: -46, w: 24, d: 20, ry: 0, gate: [0, 10], q: [0, 1], exit: 5.2, road: 'tower', glow: '#9fe6ff', guideName: 'Hao', fact: 'It twists by 120 degrees so that the wind loses its way.', spot: (s, r) => [(r() - 0.5) * 14, 0.14, 6.6 + r() * 1.8], look: [0, -3], tall: 7, cost: 3e9, growth: 1.125, guide: 7e11, unlock: 4e10, income: 1.2e8, time: 40 }
   ];
-  const projects = makeProjects({ gelato: ['Soup dumpling stands', 'Careful, the soup is inside.'], lights: ['Neon signs', 'Every street gets its own glow.'], vespa: ['Scooter hire', 'Electric ones. You only hear the bell.'], metro: ['Maglev Loop', 'It floats above its rail and above every jam.'], boats: ['Huangpu cruise', 'Past the Bund and the towers, best after dark.'], balloon: ['Balloon rides', 'Float between the towers.'] });
+  const projects = makeProjects({ market: ['Street market', 'Stalls in every lane. Somebody is always haggling.'], greens: ['Green streets', 'Hedges, flowers and young trees between the lanes.'], lanterns: ['Lantern lanes', 'Red lanterns from wall to wall.'], bustle: ['Street life', 'Scooters, machines, crates and flower pots at every corner.'], neon: ['Neon sky', 'Big names over the lanes, and beams of light from the towers.'], gelato: ['Soup dumpling stands', 'Careful, the soup is inside.'], lights: ['Neon signs', 'Every street gets its own glow.'], vespa: ['Scooter hire', 'Electric ones. You only hear the bell.'], metro: ['Maglev Loop', 'It floats above its rail and above every jam.'], boats: ['Huangpu cruise', 'Past the Bund and the towers, best after dark.'], balloon: ['Balloon rides', 'Float between the towers.'] });
   const goals = makeGoals(SITES, projects, 'the dragon king', 'Electric');
   return {
     id: 'shanghai', light: HK_LIGHT, name: 'Shanghai', country: 'China', lat: 31.23, lon: 121.47, stars: 36, hero: 'tower', tagline: 'Lights on along the Huangpu', text: 'Old lanes, new towers and a river of light between them.', stages: ['Dusty', 'Repaired', 'Polished', 'Grand', 'Electric'], landmarks: SITES, projects, quests: goals, plan: shanghaiPlan, theme: HK_THEME,

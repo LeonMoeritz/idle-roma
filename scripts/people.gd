@@ -191,7 +191,7 @@ func setup() -> void:
 		rounds.append(h)
 	_setup_tickets()
 	_setup_hearts()
-	for q: Array in Game.data.get("folk", []): folk.append(Folk.new(q))
+	for q: Array in Game.data.get("folk", []): all_folk.append(Folk.new(q))
 
 func _mark(runs: Array, kind: int, crossing: int) -> void:
 	for i in range(0, runs.size(), 2):
@@ -616,15 +616,26 @@ class Folk:
 	var own := randf() * 0.99
 	var msg: Transform3D
 	var looks: Color
+	var layer := 0       # 1 and more: comes with a project of the streets, counted as in Game.data.layers
 	func _init(q: Array) -> void:
+		layer = int(q[5]) if q.size() > 5 else 0
 		at = Vector3(q[0], q[1], q[2])
 		ry = q[3]
 		looks = Color(q[4], randi() % 6 + 6 * (randi() % 3) + 60 * (randi() % 9), randi() % 6 + 12 * (randi() % 4), (1 if randf() < 0.45 else 0) + (256 if q[4] == 2 and randf() < 0.5 else 4 if randf() < 0.2 else 0))
 		msg = Glide.say(at, at, ry, ry, 0, Glide.BODY, Glide.BODY, 1, own)
 
 var folk: Array[Folk] = []
+var all_folk: Array[Folk] = []
 var folk_at := 0
 var folk_seen := -1
+## Those at the stalls are only there once the stalls are.
+func show_folk(has: Callable) -> void:
+	var ids: Array = Game.data.get("layers", {}).keys()
+	var there := all_folk.filter(func(f): return f.layer < 1 or f.layer > ids.size() or has.call(ids[f.layer - 1]))
+	for f in folk: if f not in there: shapes.take(f)
+	folk.assign(there)
+	folk_seen = -1
+
 func _mind_folk(t: float) -> void:
 	if folk.is_empty(): return
 	if folk_seen != Glide.looks_new:

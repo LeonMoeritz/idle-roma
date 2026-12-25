@@ -306,7 +306,7 @@ func arrived(p: People.Person) -> void:
 		PHOTO: r.acts = [[0.5, 0, 0, ""], [0.5, LIFT, 1, ""], [r.time, SHOOTS, 0, ""], [0.5, LOWER, 1, ""]]
 		POSE: r.acts = [[0.5, 0, 0, ""], [r.time + 0.8, POSES, 0, ""]]
 		SHELTER: r.acts = [[0.5, 0, 0, ""], [2.0 + randf(), 1, 0, "rain"]]
-		LISTEN: r.acts = [[0.5, 0, 0, ""], [r.time, Scenes.LISTENS, 0, ""], [0.1, 0, 0, "tip"]]
+		LISTEN: r.acts = [[0.3, 0, 0, ""]] if people.scenes.stages[r.seat.group].ends or not people.scenes.stages[r.seat.group].who else [[0.5, 0, 0, ""], [r.time, Scenes.LISTENS, 0, ""], [0.1, 0, 0, "tip"]]
 		BENCH: r.acts = [[0.5, 0, 0, ""], [0.9, DOWN, 1, "down"], [r.time, SITS, 0, ""], [0.8, UP, 1, "up"]]
 		CAFE: r.acts = [[0.5, 0, 0, ""], [0.9, DOWN, 1, "down"], [2 + randf() * 2, SITS, 0, ""], [0.6, TAKE, 1, ""], [r.time, SITS, 0, "cup"],
 			[0.5, PUT_BACK, 1, "no cup"], [0.6, SITS, 0, ""], [0.8, UP, 1, "up"]]

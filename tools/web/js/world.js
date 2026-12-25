@@ -21,6 +21,7 @@ function buildWorld(scene) {
   for (const t of TRANSIT[CITY.id] || []) if (t.line) { const q = t.line; markBox(q.x - 0.5, 0, 8.5, MAP.b * 2 + 8, 0); q.cross = []; for (const e of Streets.edges) for (let i = 1; i < e.pts.length; i++) { const [a, b] = [e.pts[i - 1], e.pts[i]]; if ((a[0] - q.x) * (b[0] - q.x) < 0) q.cross.push(a[1] + (b[1] - a[1]) * (q.x - a[0]) / (b[0] - a[0])); } q.cross.sort((a, b) => a - b); }
   for (const t of TRANSIT[CITY.id] || []) if (t.back) markBox(...toWorld(t, 0, t.back.foot - 20), 27, 42, t.ry);
   for (const t of TRANSIT[CITY.id] || []) markBox(...toWorld(t, t.box[0], t.box[1]), t.box[2] + 1, t.box[3] + 1, t.ry);
+  for (const t of TRANSIT[CITY.id] || []) if (t.field) markBox(...toWorld(t, t.field[0], t.field[1]), t.field[2], t.field[3], t.ry);   // an airfield inside the town
   for (const e of Streets.edges) for (const p of e.pts) markDisc(p[0], p[1], e.front - 0.55);
   for (const e of Streets.decks) for (const p of e.pts) markDisc(p[0], p[1], DECK.half + 1.7);
   for (const e of Streets.walks) for (const p of e.pts) markDisc(p[0], p[1], e.foot - 0.55);
@@ -247,11 +248,13 @@ function buildWorld(scene) {
   for (let i = 0; i < 1500 * area; i++) { const x = MAP.x + (R() - 0.5) * 2 * MAP.a, z = (R() - 0.5) * 2 * MAP.b, q = R(), s = 0.75 + R() * 0.45; if (!free(x, z, 1.8, 1.8) || T.grove && (veils(x, z, 6) || !T.grove(x, z))) continue; if (veils(x, z, 6)) { if (q < 0.5) { bed(x, z, 0.85); k.bush(x, z, s * 1.1, 0.02, q < 0.12 ? C.pink : null); markDisc(x, z, 1.7); } continue; } bed(x, z, 1.05); T.tree(k, x, z, q, s); markDisc(x, z, 1.4); }
   const lamp0 = new Kit(62); for (const [x, z] of lamps) T.lamp ? T.lamp(lamp0, x, z) : lamp0.lamp(x, z); const lampMesh = lamp0.mesh(); scene.add(lampMesh);
   if (Streets.decks.length) { const q = new Kit(92); buildDecks(q, T.deck); extraKits.push(q); }
-  if (T.blocks && T.blocks.lane && Streets.walks.length) { const q = new Kit(94); for (const e of Streets.walks) T.blocks.lane(q, e, { house: (x, z) => used[cell(x, z)] === 2, feet: legs, atDoor }); extraKits.push(q); }
-  if (T.blocks && T.blocks.road) { const q = new Kit(96); for (const e of town) if (e.main || e.alley) T.blocks.road(q, e, { house: (x, z) => used[cell(x, z)] === 2, feet: legs, atDoor, zebras, stops }); extraKits.push(q); }      // what stands in the streets for people
+  const layers = (T.layers || []).map((id, i) => { const q = new Kit(110 + i); q.layer = i + 1; q.spots = []; const at = q.at; q.at = function (x, y, z, ...more) { if (!this.stack.length) this.spots.push([x, z]); return at.call(this, x, y, z, ...more); }; return q; });      // what fills the streets bit by bit, each part a project of its own
+  if (T.blocks && T.blocks.lane && Streets.walks.length) { const q = new Kit(94); for (const e of Streets.walks) T.blocks.lane(q, e, { house: (x, z) => used[cell(x, z)] === 2, feet: legs, atDoor, layers }); extraKits.push(q); }
+  if (T.blocks && T.blocks.road) { const q = new Kit(96); for (const e of town) if (e.main || e.alley) T.blocks.road(q, e, { house: (x, z) => used[cell(x, z)] === 2, feet: legs, atDoor, zebras, stops, layers }); extraKits.push(q); }      // what stands in the streets for people
   if (line) { const q = new Kit(97); buildViaduct(q, line, plan.viaduct.look); extraKits.push(q); }
   if (metro) { const q = new Kit(93); buildMetro(q, metro, T.metro.look); extraKits.push(q); }
   const build = k.mesh(), solid = [build, lampMesh], glows = [...k.glows, ...lamp0.glows]; scene.add(build);
+  layers.forEach((q, i) => { const m = q.mesh(); m.userData.project = T.layers[i]; solid.push(m); scene.add(m); });
   for (const q of extraKits) { const m = q.mesh(); solid.push(m); scene.add(m); glows.push(...q.glows); }
 
   /* The queues are laid out by tools/queues.py once the walking map is known; here is only a grain below the ground in their place. */
@@ -285,7 +288,7 @@ function buildWorld(scene) {
   for (const id in group) { group[id].visible = false; scene.add(group[id]); }
 
   return {
-    carpets, transit, parking, stops, lights, houses, homes, stations, lamps, carts, alley: rows, alleyTree: T.alley ? ak.mesh().geometry : null, ground, land, free, glows, parkGlows: k.parkGlows || [], cafeGlows: lk.glows,
+    carpets, transit, parking, stops, lights, houses, homes, stations, lamps, carts, alley: rows, alleyTree: T.alley ? ak.mesh().geometry : null, ground, land, free, glows, parkGlows: k.parkGlows || [], cafeGlows: lk.glows, layers: layers.map((q, i) => ({ id: T.layers[i], glows: q.glows, spots: q.spots })),
     /* for the walking map: crossings as [x, z, nx, nz] and everything that stands in the streets */
     zebras, solid, group,
     show(id, on) { if (group[id]) group[id].visible = on; },

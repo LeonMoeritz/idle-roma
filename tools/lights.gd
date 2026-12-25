@@ -61,6 +61,7 @@ func _init() -> void:
 				var a: Array = t.at.slice(i * 16, i * 16 + 16)
 				add(town, t.name, Transform3D(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10]), Vector3(a[12], a[13], a[14])))
 		look("town", d.halos, town); look("cafes", d.cafes.halos, town)
+		for id: String in d.get("layers", {}): look(id, d.layers[id].halos, town)
 		if d.has("park"): look("park", d.park.halos, town)
 		for id in d.sites: for s in range(1, 6):
 			var own := {}; var q: Dictionary = d.sites[id]; var at := Transform3D(Basis(Vector3.UP, q.ry), Vector3(q.x, 0, q.z))
