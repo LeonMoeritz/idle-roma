@@ -20,7 +20,7 @@ const WALK := 2.5            # metres per second on foot
 const DETOUR := 1.3          # streets are longer than the straight line
 const YARD := 7.0            # seconds from the ticket desk to a good view, and again back out
 const BUS_FROM := 45.0       # shorter ways are walked
-const TICKET := 2.0          # the pace of the whole game: what a ticket costs compared with the income of a sight
+const EFF := 0.2             # how much of what is possible a new city earns, until it has been measured
 const TICKET_TIME := 8.0     # seconds to sell one, without any upgrade
 const LINE_FASTER := 0.79    # every level of the line takes this much of the time before
 const LINE_MAX := 5
@@ -139,7 +139,7 @@ var _turn := 0
 
 static func fresh_stats() -> Dictionary:
 	return {"visits": {}, "income": {}, "skipped": {}, "gave_up": {}, "arrived": {"car": 0, "train": 0, "plane": 0}, "turned": {"car": 0, "train": 0, "plane": 0},
-		"left": 0, "stay": 0.0, "sights": 0, "wanted": 0, "spent": 0.0, "peak": 0, "longest": 0.0, "eff": 0.75, "hours": [], "hist_inc": [], "hist_tou": [], "book": {}, "minutes": 0.0, "total_visits": 0, "nights": 0}
+		"left": 0, "stay": 0.0, "sights": 0, "wanted": 0, "spent": 0.0, "peak": 0, "longest": 0.0, "eff": EFF, "hours": [], "hist_inc": [], "hist_tou": [], "book": {}, "minutes": 0.0, "total_visits": 0, "nights": 0}
 
 func stats() -> Dictionary: return Game.s.stats
 
@@ -253,7 +253,8 @@ func line_level(id: String) -> int: return int(Game.s.get("lines", {}).get(id, 0
 func max_queue(id: String, level := -1) -> int:
 	return 0 if not Economy.has_queue(id) else mini(Game.site(id).slots.size(), 6 + 2 * (line_level(id) if level < 0 else level))
 ## Seconds to sell one ticket.
-func ticket_time(id: String, level := -1) -> float: return TICKET_TIME * pow(LINE_FASTER, line_level(id) if level < 0 else level) / Policies.effect("desk")
+func ticket_time(id: String, level := -1) -> float: return desk_time(line_level(id) if level < 0 else level) / Policies.effect("desk")
+static func desk_time(level: int) -> float: return TICKET_TIME * pow(LINE_FASTER, level)
 func desks(id: String) -> int: return 2 if Economy.has_desk(id) else 1
 ## How far the ticket of this one in line is, or -1 when they are not served. Runs on between two steps, so the circle turns smoothly.
 func selling(id: String, n := 0) -> float: return minf(1.0, spots[id].queue[n].sold + acc / ticket_time(id)) if spots.has(id) and n < mini(spots[id].selling, spots[id].queue.size()) else -1.0
@@ -322,15 +323,10 @@ func wait_of(id: String) -> float:
 	if not spots.has(id) or not Economy.has_queue(id): return 0.0
 	return spots[id].queue.size() / maxf(0.01, most_visits(id))
 
-## What one tourist spends at this sight: depends on level, attraction (stage & stars) and capacity.
+## What one tourist pays at this sight: the ticket, and what the projects and the fame of the city add to it.
 func price(id: String, level := -1) -> float:
 	var l := Economy.lv(id) if level < 0 else level
-	if l <= 0: return 0.0
-	var d: Dictionary = Game.site(id)
-	var base: float = float(d.income) / float(d.time) * l * Economy.level_mult(l) * Economy.city_mult()
-	var dur := pow(float(d.time) / 4.0, 0.65)
-	var qual := 1.0 + 0.14 * Economy.stage_of(l) + 0.10 * Economy.stars_of(l) + 0.025 * cap_of(id, l)
-	return base * dur * qual * TICKET
+	return Economy.ticket(Game.city, id, l) * Economy.city_mult() if l > 0 else 0.0
 
 func attraction(id: String) -> float:
 	var l := Economy.lv(id)
@@ -405,7 +401,7 @@ func _measure(dt: float, st: Dictionary) -> void:
 				st.hours = []
 				for i in 24: st.hours.append(float(st.eff))
 			st.hours[_hour] = lerpf(float(st.hours[_hour]), clampf(_made / _could, 0.0, 5.0), minf(1.0, _spent / float(Game.data.day.hour)))
-			st.eff = clampf(st.hours.reduce(func(a, b): return a + float(b), 0.0) / 24, 0.1, 2.5)
+			st.eff = clampf(st.hours.reduce(func(a, b): return a + float(b), 0.0) / 24, 0.02, 2.5)
 		_hour = h
 		_made = 0.0
 		_could = 0.0

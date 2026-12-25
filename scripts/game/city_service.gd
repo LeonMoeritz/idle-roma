@@ -9,8 +9,7 @@ class_name CityService extends Object
 ## Saved per city: Game.s.service = level, Game.s.helped = how often the crew was out. What is going on right now is not saved.
 
 const MAX := 3
-const COST := 1500000.0                # bank notes for the station ...
-const HEARTS := [0, 300, 1500]         # ... and hearts for its next levels
+const HEARTS := [0, 300, 1500]         # hearts for its next levels; the station itself costs money, see data/prices.json
 const REWARD := [4, 8, 14]             # hearts, by level
 const RUSH := [60.0, 90.0, 120.0]      # or so many seconds in which guests at that sight pay double
 const EVERY := [150.0, 260.0]          # seconds between two calls
@@ -52,6 +51,8 @@ static func exists() -> bool: return Game.data.has("service")
 static func calls() -> bool: return info().has("call")      # does its crew go out?
 static func level() -> int: return int(Game.s.get("service", 0)) if exists() else 0
 
+static func cost() -> float: return Game.prices.service
+
 static func begin() -> void:
 	job = {}
 	rush = {}
@@ -60,11 +61,11 @@ static func begin() -> void:
 # ---- the station ----
 static func can_buy() -> bool:
 	if level() >= MAX: return false
-	return Happiness.hearts() >= HEARTS[level()] if level() else Game.coins >= COST
+	return Happiness.hearts() >= HEARTS[level()] if level() else Game.coins >= cost()
 
 static func improve() -> bool:
 	if not exists() or level() >= MAX: return false
-	if not (Happiness.pay(HEARTS[level()]) if level() else Economy.spend(COST)): return false
+	if not (Happiness.pay(HEARTS[level()]) if level() else Economy.spend(cost())): return false
 	Game.s.service = level() + 1
 	if level() == 1: next = minf(next, 25.0)      # the first call soon, to see what it is about
 	Game.service_built.emit()

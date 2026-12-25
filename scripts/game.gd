@@ -34,8 +34,8 @@ signal service_done(site: String, choice: String)
 signal lang_changed
 
 const SHARED := ["gems", "festa", "muted", "seen", "day", "year", "lang"]   # the same in every city; coins stay local
-const OLD_AIRPORT := [250000.0, 5000000.0, 200000000.0, 8000000000.0, 300000000000.0, 10000000000000.0]   # Bad Gastein once sold an airport nobody could see: its price is paid back
-const OLD_BALLOONS := 4e10        # and balloon rides, which are gone from there: paid back as well
+const OLD_AIRPORT := [12000.0, 45000.0, 140000.0, 400000.0, 1000000.0, 1000000.0]   # Bad Gastein once sold an airport nobody could see: its price is paid back
+const OLD_BALLOONS := 250000.0        # and balloon rides, which are gone from there: paid back as well
 ## For checking (full=1 on the command line, see tools/check_cities.sh): everything built, always the busiest hour, RUSH times the cars and
 ## RUSH_PEOPLE people. Nothing of it is saved.
 var full := false
@@ -48,6 +48,7 @@ var stress := {"people": 0, "cars": 1, "rush": false, "rain": false}     # rush:
 var world: Dictionary              # rules shared by every city
 var cities: Dictionary             # a short summary of every city
 var data: Dictionary               # the city on screen, with the shared rules mixed in
+var prices: Dictionary             # data/prices.json: all about money, laid over the other files
 var de: Dictionary = {}            # German translations from data/de.json
 var city := "rome"
 var sites: Array[String] = []      # attractions of the city on screen, cheapest first
@@ -82,8 +83,17 @@ var guides: Dictionary:
 func _ready() -> void:
 	world = read_json("res://data/world.json")
 	cities = read_json("res://data/cities.json")
+	prices = read_json("res://data/prices.json")
+	for c in cities: _price(c, cities[c].sites, cities[c].projects)
 	if FileAccess.file_exists("res://data/de.json"): de = read_json("res://data/de.json")
 	_load()
+
+## The files of the cities still hold the prices of the first web version (tools/web/js). Those of prices.json take their place.
+func _price(c: String, places: Dictionary, projects: Array) -> void:
+	for id in places:
+		places[id].merge(prices.sites[c][id], true)
+		places[id].growth = prices.growth
+	for p in projects: p.merge(prices.projects[p.id], true)
 
 func read_json(path: String) -> Dictionary: return JSON.parse_string(FileAccess.get_file_as_string(path))
 func now() -> float: return Time.get_unix_time_from_system()
@@ -115,8 +125,8 @@ func ask_city(c: String) -> void: if page and not has_city(c): page.ask(c)
 func city_part(c: String) -> float: return float(page.state(c)) if page else -1.0
 
 # ---- saving ----
-func fresh_world() -> Dictionary: return {"v": 2, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "de" if OS.get_locale_language() == "de" else "en", "tutorial": 0, "manager": 0, "cities": {}}
-func fresh_city(c: String) -> Dictionary: return {"coins": 20.0, "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "hub_stars": true, "stats": {}, "mood": Happiness.START, "hearts": 0, "hotel": 0, "service": 0, "helped": 0, "policies": {}, "active": [], "desks": {}, "fast": {}, "quests": {}, "vips": 0, "decor": {}, "pots": {}, "last": now()}
+func fresh_world() -> Dictionary: return {"v": 2, "euros": true, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "de" if OS.get_locale_language() == "de" else "en", "tutorial": 0, "manager": 0, "cities": {}}
+func fresh_city(c: String) -> Dictionary: return {"coins": float(prices.budget), "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "hub_stars": true, "stats": {}, "mood": Happiness.START, "hearts": 0, "hotel": 0, "service": 0, "helped": 0, "policies": {}, "active": [], "desks": {}, "fast": {}, "quests": {}, "vips": 0, "decor": {}, "pots": {}, "last": now()}
 
 func _load() -> void:
 	w = fresh_world()
@@ -125,6 +135,7 @@ func _load() -> void:
 		d = {"v": 2, "city": "rome", "gems": d.get("gems", 15), "day": d.get("day", w.day), "seen": true, "cities": {"rome": {"coins": d.get("coins", 20.0), "levels": d.get("levels", {}), "guides": d.get("guides", {}), "last": d.get("last", now())}}}
 	if d is Dictionary and d.get("v") == 2:
 		_to_shanghai(d)
+		if not d.has("euros"): _to_euros(d)
 		w.merge(d, true)
 	if d is Dictionary and not d.has("tutorial") and w.seen: w.tutorial = -1   # who has played before knows the basics
 	w.tutorial = int(w.tutorial)
@@ -155,6 +166,30 @@ func _to_shanghai(d: Dictionary) -> void:
 			old[k].erase(id)
 	all.shanghai = old
 
+## Until December 2026 a coin in the Trevi Fountain could be worth millions. Everything built stays; the money is brought down to
+## the new prices: small sums hardly change, 1 million becomes about 1,500 and 1 trillion about 380,000.
+const SHRINK := 0.4
+func _to_euros(d: Dictionary) -> void:
+	d.euros = true
+	for c: String in d.get("cities", {}):
+		if not cities.has(c): continue
+		var q: Dictionary = d.cities[c]
+		for k in ["coins", "total"]:
+			var x := float(q.get(k, 0.0))
+			if x > 20: q[k] = roundf(20.0 * pow(x / 20.0, SHRINK))
+		q.erase("pots")
+		var st = q.get("stats")
+		if not st is Dictionary: continue
+		var sum := 0.0
+		var income := {}
+		for id in st.get("visits", {}):      # as if everybody so far had paid today's price
+			if not cities[c].sites.has(id): continue
+			income[id] = float(st.visits[id]) * Economy.ticket(c, id, int(q.get("levels", {}).get(id, 1)))
+			sum += income[id]
+		st.income = income
+		st.spent = sum
+		for k in ["hist_inc", "hist_tou", "hours", "eff"]: st.erase(k)
+
 ## The waterfall is open from the start, without a star. It used to be a sight with tickets: its levels go to the
 ## first sight now, its stars stay.
 func _free_falls() -> void:
@@ -180,7 +215,7 @@ func _from_sight(id: String) -> void:
 	s.hotel = maxi(int(s.hotel), mini(Economy.stage_of(l), Hotel.MAX))
 	if l > 0: s.coins += data.hotel.unlock + data.hotel.cost * (pow(g, l - 1) - 1) / (g - 1)
 	if s.guides.has(id): s.coins += data.hotel.guide
-	for i in int(s.lines.get(id, 0)): s.coins += data.hotel.cost * Economy.LINE_COSTS[mini(i, Economy.LINE_COSTS.size() - 1)]
+	for i in int(s.lines.get(id, 0)): s.coins += Economy.line_price(id, i)
 	if s.desks.has(id): s.coins += Economy.desk_cost(id)
 	if s.fast.has(id): s.hearts = int(s.hearts) + Economy.FAST_COST * s.fast.size()      # each one costs more than the one before: this was the last
 	for k in ["levels", "guides", "lines", "desks", "fast", "pots"]: s[k].erase(id)
@@ -188,7 +223,7 @@ func _from_sight(id: String) -> void:
 func reset() -> void:
 	started = false
 	var keep := {}
-	for k in ["lang", "muted", "quality", "uncapped"]: if w.has(k): keep[k] = w[k]   # how the device is set up is not progress
+	for k in ["lang", "muted", "quality", "uncapped", "ui_size", "lens", "fps"]: if w.has(k): keep[k] = w[k]   # how the device is set up is not progress
 	w = fresh_world().merged(keep, true)
 	enter("rome")
 	save()
@@ -199,6 +234,7 @@ func enter(c: String, travelling := false) -> void:
 	city = c
 	data = world.duplicate()
 	data.merge(read_json("res://data/%s.json" % c), true)
+	_price(c, data.sites, data.city.projects)
 	var built: Array = data.get("transit", [])
 	if FileAccess.file_exists("res://data/%s_streets.json" % c): data.merge(read_json("res://data/%s_streets.json" % c), true)      # crossings, ways and places to stop (tools/crossings.py)
 	var parks := "res://data/%s_parks.json" % c                      # the park and the door of the hotel (tools/parks.py)

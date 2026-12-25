@@ -41,7 +41,7 @@ func _collect() -> Control:
 	return w.collect
 
 ## The way to the next star, without words: the stars it has, the bar, the next star with its level in it, those after it,
-## and what it brings: the sign in its new colour and how many times the income.
+## and what it brings: the sign in its new colour and how much more a visit costs then.
 func _goal() -> Control:
 	w.road = middle(row(4, []))
 	w.prize = middle(row(5, []), false)
@@ -71,7 +71,7 @@ func _show_goal(lv: int, next: int) -> void:
 	var later: Array = []
 	for i in 5 - stars - int(star): later.append(_faint(icon("star", 16)))
 	if later: w.road.add_child(row(0, later))
-	var times := middle(panel(Color("#ffe39a"), 9, 6, 0, [row(3, [icon("cash", 18), label("x%d" % (2 if lv >= 100 else int(Game.data.stageMult[Economy.stage_of(lv)])), 16, BROWN, HEAD)])]), false)
+	var times := middle(panel(Color("#ffe39a"), 9, 6, 0, [row(3, [icon("cash", 18), label(percent(Economy.look_gain(next)), 16, BROWN, HEAD)])]), false)
 	if star:
 		var won_sign := Medal.new(ui.land)
 		won_sign.display(Economy.stars_of(next))
@@ -175,7 +175,7 @@ func refresh() -> void:
 	var dp := (T.price(ui.land, lv + n) - T.price(ui.land)) * T.spend(ui.land)
 	var dc := T.cap_of(ui.land, lv + n) - T.cap_of(ui.land)
 	w.next.text = Game.t("Upgrade +%d") % n
-	w.gain.text = Game.t("+%s per tourist") % Texts.fmt(dp) + (Game.t(", +%d capacity") % dc if dc > 0 else "")
+	w.gain.text = Game.t("+%s per tourist") % Texts.money(dp) + (Game.t(", +%d capacity") % dc if dc > 0 else "")
 	w.cost.text = Texts.fmt(c)
 	w.buy.disabled = Game.coins < c
 	if w.has("collect"):
@@ -184,7 +184,7 @@ func refresh() -> void:
 		w.potn.text = Game.t("The water is full") if full else Game.t("Holds up to %s") % Texts.fmt(Economy.pot_cap(ui.land))
 		w.collect.disabled = Economy.pot(ui.land) < 1
 	# how it is doing
-	w.per.text = Texts.fmt(T.price(ui.land) * T.spend(ui.land))
+	w.per.text = Texts.money(T.price(ui.land) * T.spend(ui.land))
 	w.tour.text = Texts.fmt(T.visits_per_day(ui.land)) if Economy.is_fountain(ui.land) else "%ss" % str(Economy.tour_time(ui.land)).trim_suffix(".0")
 	w.ps.text = Texts.fmt(T.site_per_day(ui.land))
 	w.visit.text = "%ds" % roundi(T.avg_visit(ui.land))

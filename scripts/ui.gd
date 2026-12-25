@@ -40,7 +40,8 @@ var mode := ""                     # which one is open, a key of PANELS
 var land := ""                     # the sight it is about
 var tab := "sights"                # which page of Build is open: sights, projects, transit, policies or decor
 var staff := "manager"             # and which page of Staff
-var page := "game"                 # which page of the settings is open: game or dev
+var page := "game"                 # which page of the settings is open: game, graphics, help or dev
+var dev := "city"                  # and which one of the developer page: city, progress or speed
 var figure := "overview"          # and which page of the statistics, a key of PAGES in figures_panel.gd
 var key := ""
 var buy := "1"
@@ -120,6 +121,7 @@ func _ready() -> void:
 	_make_top()
 	add_child(sounds)
 	sounds.muted = Game.w.muted
+	show_fps = Game.w.get("fps", true)
 	world.ui = self
 	world.main = main
 	Game.lang_changed.connect(_apply_lang)
@@ -134,7 +136,6 @@ func sound(note: String) -> void:
 func open_title() -> void:
 	bars = 0.0
 	low_bar = 0.0
-	side_on = 0.0
 	seen = 0.0
 	main.camera.title_view(true)
 	title = Title.new()
@@ -313,22 +314,7 @@ func _make_dock() -> void:
 		if bar.vertical: bar.draw_style_box(UiKit.style(Color(UiKit.NIGHT, 0.9), 22), Rect2(-6, -9, bar.size.x + 12, bar.size.y + 18)))
 	w.dock = bar
 	board.add_child(bar)
-	_make_side()
 	_make_board()
-
-## The button of the statistics, at the right edge.
-func _make_side() -> void:
-	var b := Button.new()
-	for s in ["normal", "hover", "pressed", "focus", "disabled"]: b.add_theme_stylebox_override(s, UiKit.style(Color(UiKit.NIGHT, 0.9), 18))
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(56, 56)
-	var pic := UiKit.picture("res://icons/chart_s.svg", Vector2(42, 42))
-	b.add_child(pic)
-	pic.position = Vector2(7, 7)
-	pic.size = Vector2(42, 42)
-	b.pressed.connect(_toggle.bind("overview"))
-	w.side = b
-	board.add_child(b)
 
 ## The bars look the same in nearly every picture, but the graphics card had to be told all about them each time.
 ## So they are drawn into a picture of their own, only when something on them may have changed, and the screen shows that picture.
@@ -350,7 +336,7 @@ func _make_board() -> void:
 	board_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	board_pic.draw.connect(func():
 		var to := get_window().get_final_transform()
-		for part in [["top", "party", "fps"], ["alarm"], ["dock"], ["side"]]:
+		for part in [["top", "party", "fps"], ["alarm"], ["dock"]]:
 			var r := Rect2()
 			for n in part:
 				if w[n].visible: r = r.merge(w[n].get_rect()) if r.has_area() else w[n].get_rect()
@@ -427,7 +413,7 @@ func _fit_purse(step: int) -> void:
 
 ## The longest that usually stands in each field of the top bar, 0 for any digit. Every number has that much room from the
 ## start, so nothing on the bar moves when the numbers change.
-const LONGEST := {"coins": ["0.00M", "00.0M", "000M"], "rate": ["+0.00M", "+00.0M", "+000M"], "hearts": ["0.00K", "00.0K", "000K"], "gems": ["0000"],
+const LONGEST := {"coins": ["00,000", "000K", "0.00M"], "rate": ["+00,000", "+000K", "+0.00M"], "hearts": ["00,000"], "gems": ["0000"],
 	"time": ["00:00"], "tourists_l": ["000/000"], "beds_l": ["00/00"]}
 func _reserve() -> void:
 	for n: String in LONGEST:
@@ -494,8 +480,6 @@ func layout() -> void:
 	if desk: bar.position = Vector2(a.position.x + 10, maxf(under + 50, (s.y - bar.size.y) / 2))
 	else: bar.position = Vector2((s.x - bar.size.x) / 2, s.y - low - bar.size.y)
 	for m in dock: dock[m].badge.position = Vector2(minf(dock[m].button.custom_minimum_size.x / 2 + 14, dock[m].button.custom_minimum_size.x - 23), -4)
-	w.side.reset_size()
-	w.side.position = Vector2(a.end.x - w.side.size.x - 10, (s.y - w.side.size.y) / 2 if desk else bar.position.y - w.side.size.y - 14)
 	board_new = 2
 	if not sheet: return
 	var wdt := minf(460, s.x - 20) if narrow else 410.0
@@ -510,7 +494,7 @@ func layout() -> void:
 	var body: ScrollContainer = w.scroll
 	if w.sheet_head: tall -= w.sheet_head.get_combined_minimum_size().y
 	sheet.custom_minimum_size = Vector2(wdt, 0)
-	var inside: float = tall - 76 if desk and not alone else minf(w.body.get_combined_minimum_size().y, tall - 76)   # the sidebar always reaches the bottom
+	var inside: float = tall - 76 if desk or alone else minf(w.body.get_combined_minimum_size().y, tall - 76)   # the sidebar always reaches the bottom, and statistics and settings are as large on every page
 	body.custom_minimum_size = Vector2(wdt - 15, inside)
 	sheet.reset_size()
 	sheet.size.x = wdt
@@ -719,7 +703,7 @@ func _place_labels() -> void:
 		marks[i].visible = p != null and not p.hidden and main.camera.now.dist < FADE_SMALL.x
 		if marks[i].visible and _put(marks[i], main.people.seen_at(p, main.clock) + Vector3.UP * 1.5 * p.size, Vector2(0.5, 1.1), true): _below_bar(marks[i])
 	if service.is_empty(): return
-	service.node.visible = CityService.level() > 0 or Game.coins >= CityService.COST * 0.25      # not before it is within reach
+	service.node.visible = CityService.level() > 0 or Game.coins >= CityService.cost() * 0.25      # not before it is within reach
 	if service.node.visible and _put(service.node, Vector3(main.services.tr.origin.x, 0, main.services.tr.origin.z) + Vector3.UP * (main.services.height() + 0.4), Vector2(0.5, 1.1)): _below_bar(service.node)
 	service.mark.visible = not CityService.job.is_empty()
 	if service.mark.visible:
@@ -828,7 +812,7 @@ func render() -> void:
 	sb.add_theme_stylebox_override("scroll", rail)
 	for q in [["grabber", "#d9bd8c"], ["grabber_highlight", "#cfae78"], ["grabber_pressed", "#c29d62"]]: sb.add_theme_stylebox_override(q[0], UiKit.style(Color(q[1]), 3))
 	sb.scrolling.connect(func(): sheet_pos = sb.value; sheet_vel = 0.0; sheet_goal = -1.0)
-	var now := mode + land + tab + page + figure
+	var now := mode + land + tab + page + dev + figure
 	if now != sheet_of:   # another panel starts at the top, the same one stays where it was
 		sheet_of = now
 		sheet_pos = 0.0
@@ -1009,27 +993,22 @@ func _sheet_glide(dt: float) -> void:
 	w.scroll.scroll_vertical = roundi(sheet_pos)
 
 ## While the settings are open there is nothing else on the screen: the bars fade out and come back afterwards.
-## Any other panel only sends away the bottom bar and the button of the statistics. The rail of a computer stays: it is beside the panels.
+## Any other panel only sends away the bottom bar. The rail of a computer stays: it is beside the panels.
 var bars := 1.0
 var low_bar := 1.0
-var side_on := 1.0
 func _fade_bars(dt: float) -> void:
 	var to := 0.0 if mode == "settings" or title else 1.0
-	var to_side := 0.0 if mode != "" else to
-	var to_low := to if desktop() else to_side
+	var to_low := to if desktop() or mode == "" else 0.0
 	var there: bool = not main.globe.on
-	if bars == to and low_bar == to_low and side_on == to_side and w.dock.visible == (low_bar > 0.01 and there) and w.side.visible == (side_on > 0.01 and there): return
+	if bars == to and low_bar == to_low and w.dock.visible == (low_bar > 0.01 and there): return
 	var step := dt * (6 if Game.started else 2)
 	bars = move_toward(bars, to, step)
 	low_bar = move_toward(low_bar, to_low, step)
-	side_on = move_toward(side_on, to_side, step)
 	board_new = 2
 	for n in ["top", "party"]: w[n].modulate.a = bars
 	w.dock.modulate.a = low_bar
-	w.side.modulate.a = side_on
 	w.top.visible = bars > 0.01
 	w.dock.visible = low_bar > 0.01 and there
-	w.side.visible = side_on > 0.01 and there
 
 func _input(e: InputEvent) -> void:
 	if sheet and not world.box: _sheet_input(e)

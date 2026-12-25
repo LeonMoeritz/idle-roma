@@ -91,7 +91,7 @@ func hotel_card() -> Control:
 	var full := l >= Hotel.MAX
 	var body := column(4, [stars_row(l, Hotel.MAX)] if l else [paragraph(Game.t("Guests stay the night and see more the next day."))])
 	var brings := [fact("bed", "Beds", str(Hotel.beds()) if l else "", "" if full else str(Hotel.beds(l + 1)))]
-	if Hotel.price(1) > 0: brings.append(fact("cash", "Per night", Texts.fmt(Hotel.price()) if l else "", "" if full else Texts.fmt(Hotel.price(l + 1))))
+	if Hotel.price(1) > 0: brings.append(fact("cash", "Per night", Texts.money(Hotel.price()) if l else "", "" if full else Texts.money(Hotel.price(l + 1))))
 	body.add_child(facts(brings))
 	var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), HEAD) if full else price_button("hotel_c", Hotel.cost(), Hotel.improve)
 	return item("hotel", Texts.site_name(Hotel.id()), body, right)

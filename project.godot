@@ -31,6 +31,7 @@ window/handheld/orientation=6
 renderer/rendering_method="mobile"
 driver/depth_prepass/enable.web_android=false
 driver/depth_prepass/enable.web_ios=false
+driver/depth_prepass/enable.web_macos=false
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=2
 lights_and_shadows/directional_shadow/size=4096

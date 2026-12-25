@@ -25,7 +25,7 @@ func build() -> Control:
 		var shown := not CityService.exists() or not CityService.calls()      # the city service stands among them by its price; Rome's workshop is only on the map
 		for p in Game.data.city.projects:
 			if p.id == "bus": continue      # stands with the transport
-			if not shown and p.cost > CityService.COST:
+			if not shown and p.cost > CityService.cost():
 				shown = true
 				rows.add_child(_service_card())
 			var done := Economy.has_project(p.id)
@@ -49,13 +49,13 @@ func build() -> Control:
 func _service_card() -> Control:
 	var q := CityService.info()
 	var l := CityService.level()
-	var b: Control = price_button("service_c", CityService.COST, CityService.improve) if l == 0 else press(label(Game.t("Station"), 16, BROWN, HEAD), 42, GOLD, GOLD2, ui.open_service, 13, 10)
+	var b: Control = price_button("service_c", CityService.cost(), CityService.improve) if l == 0 else press(label(Game.t("Station"), 16, BROWN, HEAD), 42, GOLD, GOLD2, ui.open_service, 13, 10)
 	b.custom_minimum_size.x = 104
 	return item(q.icon, Game.t(q.name), column(4, [paragraph(Game.t(q.text)), service_facts()] if l == 0 else [service_facts()]), b)
 
 ## What a project does to all income, and what that would be right now.
 func _income(p: Dictionary, done: bool) -> Control:
-	var times := "x%s" % str(p.mult)
+	var times := percent(p.mult - 1.0)
 	if done: return facts([fact("cash", "All income", times)])
 	var now := fact("cash", "Per day", " ", " ", INK, "ps_" + p.id)
 	w["ps_box_" + p.id] = now
