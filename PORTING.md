@@ -366,5 +366,8 @@ tools/apart.py (step 5 of make_city.sh, right after outskirts.py) lets houses wh
 ### Hong Kong: the cable car
 tools/ropeway.py (called by `jungle()` in tools/outskirts.py) looks for a free spot near the Big Buddha and for the highest spot behind it, and puts up both stations, the masts and the ropes. `extras.ropeway` in data/hongkong.json is the loop of the cabins, which scripts/ropeway.gd moves in one draw; the cabin is `ropeCabin()` in tools/web/js/metro.js. Houses, trees and crowns leave room for it (`rope_room`).
 
+### Hong Kong: the houses around the middle
+Sixteen models of its own in tools/web/js/estates.js (`HK_THEME.outer`, exported as outer0-15 by `node tools/browser.js outer hongkong`). tools/towers.py decides which stands where: height in place 5, number of the model in place 6 of each house in `around.houses`. The heights are listed in three places that must agree: estates.js, towers.py and `TOWERS` in scripts/main.gd.
+
 ## The globe (scripts/globe.gd, shaders/globe.gdshader, shaders/space.gdshader)
 The Earth is not exported from the page: tools/globe.py makes land, sea, clouds and the lights of the towns out of free maps (what they are and where they come from is written at its top; they are not in the repo), tools/globe.gd turns that into models/globe_*.res. The coast is cut into the triangles exactly, so there is no texture. All of it is five draws and has no shadows and no lamps: the shader works out the light from where the sun stands by the clock of the game, so that it is day or night at a city on the globe when it is in the city. Only the small picture of the clouds' shadow is a texture.

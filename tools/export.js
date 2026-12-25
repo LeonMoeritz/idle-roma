@@ -66,7 +66,8 @@ async function exportPlots(to, plots, service) { await openCity(to); const g = p
 const OUTER = 8, FLOORS = { rome: [2, 3], paris: [2, 3], cairo: [2, 3], kyoto: [2, 2], gastein: [2, 3], hongkong: [3, 4] };
 async function exportOuter(to) {
   await openCity(to); const n = [];
-  for (let i = 0; i < OUTER; i++) { const k = new Kit(300 + i), x = 400 + i * 37, z = 400 + i * 53; k.at(x, 0, z, 0, () => anyHouse(k, 6.5, 5.85, FLOORS[CITY.id][i % 2])); const g = k.geometry(); n.push(g.attributes.position.count / 3); await X.mesh(`${CITY.id}/outer${i}`, [[g, new THREE.Matrix4().makeTranslation(-x, 0, -z)]]); }
+  const own = CITY.theme.outer || [];      // a town can have a set of its own (estates.js)
+  for (let i = 0; i < (own.length || OUTER); i++) { const k = new Kit(300 + i), x = 400 + i * 37, z = 400 + i * 53; k.at(x, 0, z, 0, () => own.length ? own[i].build(k, own[i].h) : anyHouse(k, 6.5, 5.85, FLOORS[CITY.id][i % 2])); const g = k.geometry(); n.push(g.attributes.position.count / 3); await X.mesh(`${CITY.id}/outer${i}`, [[g, new THREE.Matrix4().makeTranslation(-x, 0, -z)]]); }
   return n;
 }
 async function exportTown(to, plots, service) {
