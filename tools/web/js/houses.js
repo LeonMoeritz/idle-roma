@@ -167,7 +167,14 @@ function romeHouse(k, at, w, d, h, s) {
     k.raw(upright([P(0, 0, h), P(1, 0, h), P(1, 1, h)]).flat().concat(upright([P(0, 0, h), P(1, 1, h), P(0, 1, h)]).flat()), '#d9a878'); const S = Math.atan2(F.front.nx, F.front.nz);
     for (const n in F) { const W = F[n], [x, , z] = W.at(W.len / 2, 0, -0.09); k.box(x, h - 0.05, z, W.len, 0.5, 0.18, wall, { ry: W.ry }); k.box(x, h + 0.45, z, W.len + 0.06, 0.07, 0.28, trim, { ry: W.ry }); }
     const g = [[0.16, 0.2], [0.62, 0.2], [0.62, 0.8], [0.16, 0.8]].map(([u, v]) => at(u, v)); for (const [x, z] of g) k.box(x, h, z, 0.1, 1.45, 0.1, C.wood, { ry: S }); for (const [i, j] of [[0, 1], [3, 2], [0, 3], [1, 2]]) k.beam([g[i][0], h + 1.45, g[i][1]], [g[j][0], h + 1.45, g[j][1]], 0.1, C.wood);
-    k.wave(0.006, () => { roofOf(k, PANE.flowers, [P(0.12, 0.14, h + 1.53), P(0.5, 0.14, h + 1.6), P(0.52, 0.86, h + 1.56), P(0.14, 0.86, h + 1.54)], R() < 0.5 ? '#8a5fc0' : '#c2478f'); });
+    /* over it battens, and on them a vine with a few blossoms, a sail of cloth in the colours of the city, or mats of reed. Never a plain bright plate */
+    const over = R(), Y = h + 1.52, bat = (u) => { const a = at(u, 0.14), b = at(u, 0.86); k.beam([a[0], Y, a[1]], [b[0], Y, b[1]], 0.07, C.wood); };
+    for (let i = 0; i < 5; i++) bat(0.16 + i * 0.115);
+    const strip = (u0, u1, v0, v1, y0, y1, col) => k.raw(upright([P(u0, v0, y0), P(u1, v0, y0), P(u1, v1, y1)]).flat().concat(upright([P(u0, v0, y0), P(u1, v1, y1), P(u0, v1, y1)]).flat()), col);
+    if (over < 0.5) k.wave(0.012, () => { for (let i = 0; i < 3; i++) for (let j = 0; j < 5; j++) { const t = Math.sin(i * 12.9 + j * 78.2 + w * 3) * 0.5 + 0.5, [x, z] = at(0.2 + i * 0.185, 0.17 + j * 0.165); if (t < 0.12) continue; const s_ = Math.min(w * 0.13, d * 0.12) * (0.85 + t * 0.45);
+      k.ball(x, Y + 0.08 + t * 0.07, z, s_, [C.leaf, C.grassDark, '#7dae45'][(i + 2 * j) % 3], { detail: 0, sy: 0.42, ry: t * 6 }); if (t > 0.55) k.ball(x + s_ * 0.3, Y + 0.2 + t * 0.07, z - s_ * 0.2, s_ * 0.42, over < 0.3 ? '#c9628f' : '#f0e3ea', { detail: 0, sy: 0.6, ry: t * 9 }); } });
+    else if (over < 0.8) { const [c1, c2] = over < 0.62 ? ['#f3e6cc', '#d08a5c'] : over < 0.72 ? ['#f3e6cc', '#c9a25a'] : ['#efe2c6', '#8fa06a'], ys = [0.1, 0.0, 0.0, 0.1]; k.wave(0.006, () => { for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) strip(0.13 + i * 0.0867, 0.13 + (i + 1) * 0.0867, 0.13 + j * 0.247, 0.13 + (j + 1) * 0.247, Y + 0.05 + ys[j], Y + 0.05 + ys[j + 1], i % 2 ? c2 : c1); }); }
+    else for (let j = 0; j < 4; j++) strip(0.14, 0.64, 0.15 + j * 0.18, 0.31 + j * 0.18, Y + 0.05, Y + 0.06, ['#cfae72', '#c4a068', '#d6b87e', '#c9a86c'][j]);
     const [tx, tz] = at(0.38, 0.5); k.cyl(tx, h, tz, 0.4, 0.1, 0.5, 7, C.travLight); for (const a of [-1, 1]) { const [x, z] = at(0.38 + a * 0.6 / w, 0.5); k.box(x, h, z, 0.3, 0.3, 0.3, C.wood, { ry: S }); }
     for (const [u, v] of [[0.88, 0.16], [0.9, 0.5], [0.86, 0.84]]) { const [x, z] = at(u, v); potted(k, x, h, z, 1.3, R() < 0.3 ? C.gold : R() < 0.5 ? C.grassDark : C.leaf); } return;
   }

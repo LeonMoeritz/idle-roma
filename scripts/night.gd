@@ -7,6 +7,7 @@ var sun: DirectionalLight3D
 var env: Environment
 var night := 0.0
 var now := []                # the light in numbers, for plate.gd: the last one says whether windows are lit
+var aim := Vector3.UP         # where sun or moon stand now; scripts/sunlight.gd follows in small steps
 var power := Vector3.ONE     # how strong the sun is, compared with the light in the shadow
 var base: Image
 var img: Image
@@ -76,12 +77,39 @@ func _swap(id: String, at: Array, name: String, rects: Array[Rect2i]) -> void:
 func _mix(a: Array, b: Array, t: float) -> Color: return Color(a[0], a[1], a[2]).lerp(Color(b[0], b[1], b[2]), t)
 func _vec(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b)
 
-func update(h := Game.hour()) -> void:
+# ---- the way of the sun ----
+const RISE := 5.3            # hours at which sun and moon change places. Hardly anything throws a shadow then
+const SET := 20.3
+const WIDE := 82.0           # degrees from due south, at sunrise and at sunset
+const LOW := 23.0            # how high it stands then
+const MOON := 48.0           # the moon goes a shorter way, as far to either side of south, and stays high
+
+## Where the light comes from at hour h. South is +z, the sun rises over +x. `usual` = the light of this city's data: at noon it stands a little higher than that.
+static func way(h: float, usual: Vector3) -> Vector3:
+	var up := LOW
+	var side := 0.0
+	var high := rad_to_deg(asin(usual.normalized().y)) + 6
+	if h > RISE and h < SET:
+		var t := (h - RISE) / (SET - RISE)
+		side = lerpf(WIDE, -WIDE, t)
+		up = lerpf(LOW, high, pow(sin(t * PI), 0.85))
+	else:
+		var t := fposmod(h - SET, 24) / (24 - SET + RISE)
+		side = lerpf(MOON, -MOON, t)
+		up = lerpf(high - 14, high, sin(t * PI))
+	return Vector3(sin(deg_to_rad(side)) * cos(deg_to_rad(up)), sin(deg_to_rad(up)), cos(deg_to_rad(side)) * cos(deg_to_rad(up)))
+
+func update(h := Game.hour(), fixed := false) -> void:
+	var u_: Array = Game.data.get("sun", [-0.62, 0.82, 0.6])
+	var usual := Vector3(u_[0], u_[1], u_[2]).normalized()
+	aim = usual if fixed else way(h, usual)
 	var sky: Array = Game.data.sky; var i := 0
 	while sky[i + 1].h <= h and i < sky.size() - 2: i += 1
 	var a: Dictionary = sky[i]; var b: Dictionary = sky[i + 1]; var u: float = (h - a.h) / (b.h - a.h); var t := u * u * (3 - 2 * u)
 	sun.light_color = _mix(a.sun, b.sun, t).linear_to_srgb(); sun.light_energy = lerpf(a.p, b.p, t) / PI
-	var q := lerpf(a.q, b.q, t); night = lerpf(a.n, b.n, t)
+	var gone := 0.0 if fixed else 1 - minf(smoothstep(0.0, 0.7, absf(h - RISE)), smoothstep(0.0, 0.7, absf(h - SET)))      # between sun and moon there is only the sky
+	sun.light_energy *= sqrt(usual.y / maxf(aim.y, 0.2)) * (1 - gone)       # a low sun lights the streets less: they stay about as bright as the walls get brighter
+	var q := lerpf(a.q, b.q, t) * (1 + 0.12 * gone); night = lerpf(a.n, b.n, t)
 	var d: Array = Game.data.haze; var haze := Color(d[0], d[1], d[2]).lerp(_mix(a.haze, b.haze, t), lerpf(a.m, b.m, t))
 	var up := _vec(_mix(a.up, b.up, t)) * q
 	var down := _vec(_mix(a.down, b.down, t)) * q

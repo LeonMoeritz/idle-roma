@@ -240,6 +240,10 @@ func frame() -> void:
 		main.get_viewport().get_texture().get_image().save_png(shot.shot.replace(".png", "_%d.png" % k))
 		shot.taken = k + 1
 		shot.n = 70
+		if shot.has("sun"):      # sun=1 with film=8 gap=0: the way of the sun while the camera rests, 20 frames from picture to picture
+			Quality.lame = false
+			Game.day += 1.0
+			print("picture %d: hour %.2f, sun %.2f degrees behind, %d steps, resting %s, faded %.2f" % [k, Game.hour(), main.sunlight._behind(), main.sunlight.turned, main.plate.shown, main.plate.fade])
 		if shot.taken < int(shot.film):
 			simulation.run(roundi(float(shot.get("gap", "0.15")) / float(shot.get("step", "0.05"))))
 			return

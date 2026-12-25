@@ -143,7 +143,7 @@ function buildWorld(scene) {
   /* a round garden with a fountain in the middle of the roundabout */
   if (PIAZZA) k.at(PIAZZA.x, 0, PIAZZA.z, 0, () => {
     k.cyl(0, 0, 0, 3.75, 3.85, 0.3, 20, T.wall); k.cyl(0, 0.05, 0, 3.5, 3.5, 0.32, 20, C.grass); k.cyl(0, 0.3, 0, 2, 2.1, 0.5, 14, T.bank); pool(k, 0, 0, 1.8, 1.8, 0, PI2, 0.83, 14, 2); rim(k, arcPts(0, 0, 1.95, 1.95, 0, PI2, 14), 0.5, 0.45, 0.26, C.marble);
-    T.centre(k); k.wave(0.02, () => ringDo(22, 2.8, 2.8, (x, z, r, i) => k.ball(x, 0.55, z, 0.3, (T.flowers || [C.pink, C.white, C.gold, '#ff4f88'])[i % 4], { detail: 0 })));
+    T.centre(k); k.wave(0.02, () => ringDo(22, 2.8, 2.8, (x, z, r, i) => bloom(k, x, 0.58, z, 0.28, (T.flowers || [C.pink, C.white, C.gold, '#ff4f88'])[i % 4])));
   });
   if (plan.built) for (let i = 0; i < 11; i++) R();      // houses stand there instead (dress() of the theme); the rest of the town keeps its place
   /* a park with a pond and a pavilion; a city can have one of its own (`park` of the theme, js/park.js). It throws the dice as often as the common one, so everything after it keeps its place. */

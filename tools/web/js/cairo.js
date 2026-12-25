@@ -213,9 +213,9 @@ const CAIRO_SPOTS = [
   /* carpets hung out over poles */
   { n: 12, w: 4.4, d: 2.4, gap: 18, make(k, r) { for (const x of [-1.9, 1.9]) k.cyl(x, 0.05, 0, 0.06, 0.07, 1.9, 5, EG.wood); k.beam([-1.9, 1.85, 0], [1.9, 1.85, 0], 0.09, EG.wood); for (let i = 0; i < 3; i++) { const x = -1.2 + i * 1.2, c = CLOTH[Math.floor(r() * 5)]; k.wave(0.012, () => { k.box(x, 0.6, 0, 0.95, 1.25, 0.07, c); k.box(x, 0.85, 0, 0.6, 0.72, 0.11, '#fbe6bc'); k.box(x, 1.02, 0, 0.3, 0.36, 0.15, c); }); } } },
   /* a potter's yard */
-  { n: 10, w: 3.6, d: 2.6, gap: 20, make(k, r) { k.box(0, 0.02, 0, 3.4, 0.07, 2.4, '#dcb47c'); [[-1.1, -0.4, 0.42], [-0.2, -0.6, 0.5], [0.8, -0.4, 0.44], [-0.6, 0.5, 0.34], [0.4, 0.5, 0.3], [1.2, 0.5, 0.36]].forEach(([x, z, s], i) => { const c = ['#c8764a', '#d98d5a', '#b8623c'][i % 3]; k.cyl(x, 0.08, z, s, s * 0.55, s * 1.1, 8, c); k.cyl(x, 0.08 + s * 1.1, z, s * 0.45, s, s * 0.5, 8, c); k.cyl(x, 0.08 + s * 1.6, z, s * 0.58, s * 0.45, s * 0.22, 8, '#e8b27a'); }); } },
+  { n: 10, w: 3.6, d: 2.6, gap: 20, make(k, r) { FLOOR(k, 3.6, 2.6, 0.09, '#dcb47c'); [[-1.1, -0.4, 0.42], [-0.2, -0.6, 0.5], [0.8, -0.4, 0.44], [-0.6, 0.5, 0.34], [0.4, 0.5, 0.3], [1.2, 0.5, 0.36]].forEach(([x, z, s], i) => { const c = ['#c8764a', '#d98d5a', '#b8623c'][i % 3]; k.cyl(x, 0.08, z, s, s * 0.55, s * 1.1, 8, c); k.cyl(x, 0.08 + s * 1.1, z, s * 0.45, s, s * 0.5, 8, c); k.cyl(x, 0.08 + s * 1.6, z, s * 0.58, s * 0.45, s * 0.22, 8, '#e8b27a'); }); } },
   /* leftovers of a temple */
-  { n: 8, w: 5.4, d: 3.6, gap: 32, make(k) { k.box(0, 0.02, 0, 5.2, 0.1, 3.4, '#e3bd84'); lotus(k, -1.7, 0.12, -0.7, 0.32, 2.3, EG.pale, EG.turq); lotus(k, 0, 0.12, -0.7, 0.32, 2.3, EG.pale, EG.red); k.box(-0.85, 2.42, -0.7, 2.7, 0.34, 0.8, EG.stoneL); k.cyl(1.7, 0.12, -0.6, 0.34, 0.36, 0.7, 8, EG.pale); k.cyl(1.1, 0.42, 0.9, 0.3, 0.3, 1.5, 8, EG.pale, { rz: Math.PI / 2, ry: 0.4 }); k.box(-1.4, 0.12, 0.9, 0.8, 0.5, 0.6, EG.stoneL, { ry: 0.5 }); } },
+  { n: 8, w: 5.4, d: 3.6, gap: 32, make(k) { FLOOR(k, 5.4, 3.6, 0.12, '#e3bd84'); lotus(k, -1.7, 0.12, -0.7, 0.32, 2.3, EG.pale, EG.turq); lotus(k, 0, 0.12, -0.7, 0.32, 2.3, EG.pale, EG.red); k.box(-0.85, 2.42, -0.7, 2.7, 0.34, 0.8, EG.stoneL); k.cyl(1.7, 0.12, -0.6, 0.34, 0.36, 0.7, 8, EG.pale); k.cyl(1.1, 0.42, 0.9, 0.3, 0.3, 1.5, 8, EG.pale, { rz: Math.PI / 2, ry: 0.4 }); k.box(-1.4, 0.12, 0.9, 0.8, 0.5, 0.6, EG.stoneL, { ry: 0.5 }); } },
   SPOT.tree(38, 7.5, '#f3d9a6', (k, r) => r() < 0.75 ? k.palm(0, 0, 0.8, 0.3) : k.tree(0, 0, 0.8, 0.3, C.gold), ['#e87f9c', '#fff3e0', '#f0a92e']),
   SPOT.bed(30, 8, '#f3d9a6', ['#e87f9c', '#fff3e0', '#f0a92e'], (k, r) => { if (r() < 0.5) { for (const [x, z] of [[-0.8, 0], [0, 0.2], [0.8, -0.1]]) { k.cyl(x, 0.05, z, 0.36, 0.3, 0.5, 8, '#c8a06a'); k.ball(x, 0.6, z, 0.32, ['#e0962e', '#c8402e', '#8a5a30'][Math.floor(r() * 3)], { detail: 0, sy: 0.6 }); } } else { k.pot(-0.7, 0.05, 0, 1.1, '#e87f9c'); k.pot(0.2, 0.05, 0.2, 0.9); k.pot(0.9, 0.05, -0.1, 1, '#f0a92e'); } })
 ];
@@ -224,13 +224,13 @@ const CAIRO_ROOFS = ['#f6e6c2', '#ead2a4', '#e2bf98', '#f1dcb6', '#d8bd98', '#e8
 const CAIRO_BLOCKS = {
   walls: CAIRO_WALLS, base: [EG.stoneD], roofs: [[CAIRO_ROOFS[0], CAIRO_ROOFS[1]]], shutters: [EG.wood], cloth: CLOTH, mansard: true, floors: [1, 2, 2, 3, 3], flat: 0, court: '#e6c691', build: (...a) => inRow(cairoHouse)(...a),
   shrine: [7.6, 8.6, 40, (k, n) => {
-    k.box(0, 0.02, 0, 7.4, 0.12, 8.4, '#e6c691'); k.box(0, 0.14, -1.2, 6, 3.1, 5.4, '#f7ead2'); for (let i = 0; i < 6; i++) k.box(0, 0.55 + i * 0.5, -1.2, 6.04, 0.2, 5.44, i % 2 ? '#dd9f78' : '#f7ead2'); k.box(0, 3.24, -1.2, 6.3, 0.22, 5.7, EG.stoneL);
+    FLOOR(k, 7.6, 8.6, 0.14, '#e6c691'); k.box(0, 0.14, -1.2, 6, 3.1, 5.4, '#f7ead2'); for (let i = 0; i < 6; i++) k.box(0, 0.55 + i * 0.5, -1.2, 6.04, 0.2, 5.44, i % 2 ? '#dd9f78' : '#f7ead2'); k.box(0, 3.24, -1.2, 6.3, 0.22, 5.7, EG.stoneL);
     for (let i = 0; i < 7; i++) for (const z of [-3.95, 1.55]) k.box(-2.7 + i * 0.9, 3.46, z, 0.4, 0.4, 0.16, EG.stoneL); k.cyl(0, 3.4, -1.2, 1.75, 1.8, 0.8, 12, '#f7ead2'); k.dome(0, 4.2, -1.2, 1.85, 2, 12, n % 2 ? EG.turq : '#e8c9ac'); k.cyl(0, 6.15, -1.2, 0.04, 0.06, 0.7, 5, C.gold);
     k.box(0, 0.14, 1.6, 2, 2.9, 0.5, EG.stoneL); k.lit(0.15, () => k.box(0, 0.14, 1.84, 1, 1.9, 0.08, '#2f8f9e')); for (const x of [-2, 2]) k.lit(0.2, () => k.box(x, 0.95, 1.52, 0.6, 1.2, 0.08, '#7a4526'));
     minaret(k, n % 2 ? 2.9 : -2.9, 2.6, 8.4, 4, 0.1); k.palm(n % 2 ? -2.8 : 2.8, 3, 0.8);
   }],
   square: (k, n) => {
-    k.box(0, 0.02, 0, 8, 0.1, 7.5, '#e6c691'); k.box(0, 0.1, 0, 6.6, 0.04, 6.1, '#f3dcae'); k.cyl(0, 0.12, 0, 1.5, 1.6, 0.5, 8, EG.pale); k.lit(0.1, () => k.cyl(0, 0.57, 0, 1.3, 1.3, 0.07, 8, EG.turq)); k.cyl(0, 0.6, 0, 0.18, 0.28, 1, 8, EG.stoneL); k.cyl(0, 1.6, 0, 0.65, 0.2, 0.2, 8, EG.turq);
+    FLOOR(k, 8.2, 7.7, 0.12, '#e6c691'); k.box(0, 0.1, 0, 6.6, 0.04, 6.1, '#f3dcae'); k.cyl(0, 0.12, 0, 1.5, 1.6, 0.5, 8, EG.pale); k.lit(0.1, () => k.cyl(0, 0.57, 0, 1.3, 1.3, 0.07, 8, EG.turq)); k.cyl(0, 0.6, 0, 0.18, 0.28, 1, 8, EG.stoneL); k.cyl(0, 1.6, 0, 0.65, 0.2, 0.2, 8, EG.turq);
     for (const [x, z] of [[-3, -2.7], [3, -2.7], [-3, 2.7], [3, 2.7]]) k.palm(x, z, 0.75 + 0.1 * (n % 3)); for (const e of [-1, 1]) { k.bench(e * 2.9, 0, -e * Math.PI / 2, 0.12); k.pot(e * 2.9, 0.12, e * 1.4, 0.9, '#e87f9c'); }
   },
   yard(k, t, R) {

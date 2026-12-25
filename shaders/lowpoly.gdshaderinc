@@ -98,6 +98,8 @@ varying float stirs;                 // sways or ripples: that is not still
 #endif
 #ifdef BACKDROP
 uniform sampler2D dim_pic : filter_nearest, repeat_disable;    // how the city looks in the shadow
+uniform sampler2D sun_was : filter_nearest, repeat_disable;    // and what it added before its last step
+uniform float fade = 1.0;
 uniform sampler2D sun_pic : filter_nearest, repeat_disable;    // what the sun adds to that
 uniform sampler2D deep_pic : filter_nearest, repeat_disable;   // how far away: red and green; blue = a television flickers here
 uniform float reach = 500.0;
@@ -349,6 +351,8 @@ float facet(vec2 p, float near) {
 	return mix(0.5, mix(0.25, 0.75, dice(k + 0.37 * step(1.0, f.x + f.y))), near);
 }
 // c = how it looks so far, s0 = the colour of the model, light = how much light the picture of tools/floor.py leaves
+const float CRISP = 0.07;      // how soft the line between two materials is (0.18 looked blurred all over the city), and how far it wanders in and out
+const float JAGGED = 0.5;
 vec3 mingled(vec3 c, inout vec3 s0, float light, float up) {
 	vec2 u = (at.xz - g_blend_box.xy) * g_blend_box.zw;
 	if (abs(u.x - 0.5) > 0.498 || abs(u.y - 0.5) > 0.498) return c;      // beyond the picture its last row would go on for ever: purple and black streaks in the meadows
@@ -359,19 +363,20 @@ vec3 mingled(vec3 c, inout vec3 s0, float light, float up) {
 	int laid = int(made + 0.5) % 64 / 16;
 	vec2 p = laid == 0 ? at.xz : laid == 1 ? vec2(at.x, -at.y) : vec2(at.z, -at.y);
 	float px = max(length(vec2(length(dFdx(p)), length(dFdy(p)))), 0.0001), near = clamp(0.3 / px - 0.7, 0.0, 1.0);
-	if (near <= 0.0) {                    // too far away for facets: what follows comes to the same
-		float t = smoothstep(-0.18, 0.18, m.a - 0.5);
-		if (t > 0.5) s0 = o;
-		return mix(c, to_light(o) * light, t);
-	}
-	float n = facet(p, near);
 	bool dark = dot(s0 - o, vec3(1.0)) < 0.0;
-	float t = smoothstep(-0.18, 0.18, m.a - (dark ? n : 1.0 - n));
+	float apart = min(1.0, 2.5 * length(s0 - o)), edge = smoothstep(0.22, 0.5, m.a) * apart;      // along the line the lighter one is a little darker, the darker one a little lighter: it has an edge
+	if (near <= 0.0) {                    // too far away for facets: what follows comes to the same
+		float t = smoothstep(-CRISP, CRISP, m.a - 0.5);
+		if (t > 0.5) s0 = o;
+		return mix(c, to_light(o) * light, t) * mix(1.0, dark != (t > 0.5) ? 1.04 : 0.9, edge);
+	}
+	float n = mix(0.5, facet(p, near), JAGGED);
+	float t = smoothstep(-CRISP, CRISP, m.a - (dark ? n : 1.0 - n));
 	// The lighter of the two lies on top: a bright rim towards the sun, a little shade behind it
-	float n2 = facet(p + FROM_SUN * 0.07, near), t2 = smoothstep(-0.18, 0.18, m.a - (dark ? n2 : 1.0 - n2)), step_ = dark ? t2 - t : t - t2;
-	step_ *= near * min(1.0, 2.5 * length(s0 - o));
+	float n2 = mix(0.5, facet(p + FROM_SUN * 0.07, near), JAGGED), t2 = smoothstep(-CRISP, CRISP, m.a - (dark ? n2 : 1.0 - n2)), step_ = dark ? t2 - t : t - t2;
+	step_ *= near * apart;
 	if (t > 0.5) s0 = o;
-	return mix(c, to_light(o) * light * (0.88 + 0.24 * n), t) * (1.0 - 0.34 * max(step_, 0.0) + 0.16 * max(-step_, 0.0));
+	return mix(c, to_light(o) * light * (0.94 + 0.12 * n), t) * mix(1.0, dark != (t > 0.5) ? 1.04 : 0.9, edge) * (1.0 - 0.4 * max(step_, 0.0) + 0.2 * max(-step_, 0.0));
 }
 #endif
 
@@ -1037,6 +1042,7 @@ vec3 plate(uint layers, float far, vec3 dim, vec3 sun) {
 #ifdef BACKDROP
 void fragment() {
 	vec3 dim = textureLod(dim_pic, SCREEN_UV, 0.0).rgb, sun = textureLod(sun_pic, SCREEN_UV, 0.0).rgb, deep = textureLod(deep_pic, SCREEN_UV, 0.0).rgb;
+	if (fade < 1.0) sun = mix(textureLod(sun_was, SCREEN_UV, 0.0).rgb, sun, fade);      // the sun has moved on a little
 	float far = (floor(deep.r * 255.0 + 0.5) + deep.g) / 255.0 * reach;   // the picture has 10 bits per colour, which do not hit every 255th
 	at = CAMERA_POSITION_WORLD + ray * far;
 	vec4 clip = PROJECTION_MATRIX * vec4(0.0, 0.0, -far, 1.0);

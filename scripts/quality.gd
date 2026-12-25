@@ -35,7 +35,7 @@ const SPECKS := 1 << 19  # the layer in which they are drawn once, see warm_up()
 static var defined := "" # what these are built with now
 static var full := []    # their code as it is in the files
 var night := false
-var lame := false        # no graphics card at work
+static var lame := false        # no graphics card at work
 var sun: DirectionalLight3D
 var sunlight: Sunlight
 var auto := true         # off for test pictures

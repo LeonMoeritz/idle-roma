@@ -116,6 +116,8 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - While the camera stands still, houses and streets are one picture with depth (scripts/plate.gd). Whatever stands still in a city needs `Plate.still(node)`, and `sunlight.stale = true` when it changes. Swaying or rippling triangles (UV.x not 0) are cut out for it by tools/live_parts.gd; the deployment runs that, and without it the game does it by itself, only slower.
 
 ## Ground, outer houses
+
+The small places of a town (`*_SPOTS` in tools/web/js) stand on `FLOOR(k, w, d, y, colour, soft)`: round corners, a sloped edge, an uneven one where it is grass or soil. Never a box as a floor, it looks like a plate dropped on the street. Beds: `KERB`, soil, `FLOWERS`; single ones: `bloom`. Large flat pieces follow the hills only at their corners: what lies on top needs 10 cm to spare, or the lower one shows through.
 - The street plans of Rome, Paris, Cairo and Kyoto follow the real map (data/roads.json, © OpenStreetMap contributors, ODbL), much simplified: a model, at most about 15 % wider than before. `plan()` gives junctions, streets with a rank, `curve` for bends and `blocks` for closed rows of houses (blocks.js, `inRow` in houses.js). Keep the credit in the settings.
 - Ground and houses are one: tools/town_ground.py makes ONE closed area, so nothing lies on top of anything else, no corner is hard and no gap is left between streets. It is cut into four-sided facets, water into triangles. Material 21 (`FACETS`) takes the picture of tools/floor.py: soft shade at the foot of walls, worn paths, dirt at the kerb.
 - Heights, so that nothing flickers: carriageway .124 (one asphalt for all streets, no gutter), kerb .13, pavement and squares .10, roads outside .004 lower, so that the town's lie over their ends, courtyards and lawns .055, paths .052, plinth of a house .16, belt around the town 0, open country -.12. Two surfaces that overlap are at least .015 apart. `flicker.*` finds what is not.
@@ -293,6 +295,10 @@ They follow the German road traffic regulations (StVO); please add no rules of o
 - Mirrored light follows a ray over the picture of heights of scripts/hollows.gd and takes the colour from a second one, `g_tops` (layer `Hollows.TOPS`). It sees roofs and crowns, no walls.
 - `foam()` in lowpoly.gdshaderinc: water piles up in front of the piers, runs off in a V and swings in their lee. It goes by `extras.river.spans` and by the measures of `bridge()` in tools/waterside.py: 3 arches, piers of 0.85, `DECK` 3.4. Change one, change the other. `River.sprays()` adds the drops.
 - Compare: `nolook=1` without all of it, `mist=0.04` as thick as you like, `noplate=1` as while the camera moves, `views=... rest=40` until the resting picture is there.
+
+## The way of the sun (scripts/night.gd, sunlight.gd, plate.gd)
+
+`Night.way()` tells where sun or moon stand: up over +x at 5.3 h, highest over +z (south), down over -x at 20.3 h, then the moon. A city's "sun" in its data only says how high: at noon it stands 6 degrees above that. Between the two `sun.light_energy` goes to nothing, so nobody sees them change places. On the web `Sunlight` follows in steps of 0.7 degrees (1.4 on weak devices, 6 where the processor draws), one every two seconds: each is one still shadow picture, taken in quarters, and one picture of the sheet (`Plate._turn`), and the sheet fades from the old shadows to the new ones. While the camera travels nothing can be faded, so the sun waits until it is 2.5 degrees behind. `sun=1 film=20 gap=0` in the pictures shows it: "resting" must stay true.
 
 ## Drawing less (performance)
 - The still city is drawn from `models/<city>/town.scn`: one mesh per 32 m tile and shadow setting, so Godot leaves out what the camera and the sun cannot see. Trees and the houses around the centre are MultiMeshes per 64 m square for the same reason (main.gd `_tiled`).

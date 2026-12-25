@@ -70,8 +70,7 @@ function brazier(k, x, z, out, y = 0.1, metal = C.goldDark) {
   out.flames.push([x, y + 1.25, z]);
 }
 function gardenBed(k, x, z, w, d, n, colors, y = 0.1) {
-  k.box(x, y, z, w, 0.22, d, C.travDark); k.box(x, y + 0.02, z, w - 0.2, 0.28, d - 0.2, C.grassDark);
-  k.wave(0.02, () => { for (let i = 0; i < n; i++) k.ball(x + (k.rand() - 0.5) * (w - 0.5), y + 0.36, z + (k.rand() - 0.5) * (d - 0.4), 0.2, colors[i % colors.length], { detail: 0 }); });
+  KERB(k, x, z, w, d, y + 0.24, C.travDark, 0.12); k.box(x, y - 0.04, z, w - 0.2, 0.22, d - 0.2, '#6b4a34'); FLOWERS(k, x, y + 0.18, z, w - 0.35, d - 0.35, colors, 0.17);
 }
 /* Plot outlines: rounded at the front (rf) and back (rb), so no two pieces of ground share a square edge. */
 const PLOTS = {

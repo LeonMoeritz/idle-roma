@@ -740,7 +740,7 @@ func _process(real: float) -> void:
 		Ground.lift(not globe.on)
 		_lights_out()
 		for id in Game.sites: if sites[id].closed: sites[id].closed.visible = sites[id].look > 0 and not Game.is_open(id)
-		if globe.on: night.update(12)
+		if globe.on: night.update(12, true)
 		else: night.update()
 		quality.set_night(night.night > 0)
 		if not globe.on: Look.update(Game.hour(), night.night, sun)
@@ -783,6 +783,8 @@ func _process(real: float) -> void:
 		globe.update(real)
 		env.background_color = Globe.SKY
 		RenderingServer.global_shader_parameter_set("g_fog", Vector2(900, 1000))
+	sunlight.aim = night.aim
+	sunlight.calm = plate.ready_to_turn()
 	sunlight.update(dt)
 	hollows.update(dt)
 	blend.update()
