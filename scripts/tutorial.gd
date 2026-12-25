@@ -1,6 +1,7 @@
-class_name Tutorial extends Control
+class_name Tutorial extends Coach
 ## Walks a new player through the basics, one card at a time. Whatever a card is about is lit up; only that can be touched meanwhile.
 ## Game.w.tutorial holds the step (so it goes on after a break) and is -1 once it was finished or skipped.
+## Only the first steps are here. The rest of the game is explained by tips.gd, when it comes up.
 
 ## kind: "info" waits for the button on the card, "look" for a move of the map, "sight" for a tap on the first sight
 ## (at a fountain also for the coins to be collected),
@@ -20,13 +21,10 @@ const STEPS := [
 	{"kind": "info", "part": 7, "at": "sheet", "panel": "goals"},
 	{"kind": "info", "part": 8, "go": "Start playing"}]
 const PARTS := 9
-const FIRST_COINS := 10.0      # at least so much lies in the fountain for the first tap
+const FIRST_COINS := 10.0      # nobody begins with money: so much lies in the fountain for the first tap of a new game
 
-var ui: GameUI
-var main: Main
 var id := ""                   # the sight it is about: the first one of the city
 var n := 0
-var card: PanelContainer
 var next: Button
 var dots: Container
 var veil := ColorRect.new()
@@ -95,7 +93,7 @@ func go(to: int) -> void:
 			moved = 0.0
 		"sight":
 			main.camera.focus(id)
-			if _coins_wait(): Game.s.pots[id] = maxf(Economy.pot(id), FIRST_COINS)
+			if _coins_wait(): Game.s.pots[id] = maxf(Economy.pot(id), 1.0 if Game.s.total > 0 else FIRST_COINS)      # (at least 1, or there is nothing to tap)
 		"upgrade": if ui.buy != "1":
 			ui.buy = "1"
 			if ui.sheet: ui.render()
@@ -117,55 +115,39 @@ func end() -> void:
 func words() -> Array:
 	var name := Texts.site_name(id)
 	match n:
-		0: return [Game.t("Welcome to %s!") % Texts.city_name(), Game.t("Restore the ruined sights and tourists will come.")]
+		0: return [Game.t("Welcome to %s!") % Texts.city_name(), Game.t("Every city begins without any money. Visitors bring it, and you restore the ruined sights with it.")]
 		1: return [Game.t("Look around"), Game.t("Drag to move the map, pinch to zoom." if DisplayServer.is_touchscreen_available() else "Drag to move the map, scroll to zoom.")]
 		2:
 			if _coins_wait(): return [Game.t("Collect your first coins"), Game.t("%s: visitors toss coins into the water. Tap it, then collect them with the button.") % name]
 			return [Game.t("Visit a sight"), Game.t("Tap this sight: %s.") % name]
-		3: return [Game.t("Upgrade it"), Game.t("With every level, each visitor pays more.")]
+		3: return [Game.t("Upgrade it"), Game.t("Spend what you have earned. With every level, each visitor pays more.")]
 		4: return [Game.t("Reach for the stars"), Game.t("The first star comes at level %d. Stars bring more tourists, and each gives the sign a new colour, from bronze to diamond.") % Economy.STAR_LEVELS[0]]
-		5: return [Game.t("Your city at a glance"), Game.t("Tap any of these to learn more.")]
+		5: return [Game.t("Your city at a glance"), Game.t("Money, hearts from happy guests, and gems. Then the time and your tourists. Tap any of them to learn more.")]
 		6: return [Game.t("More sights"), Game.t("Tap here to see all sights.")]
 		7:
-			for k in Game.sites: if not Economy.lv(k): return [Game.t("More sights"), Game.t("Next: %s, for %s bank notes. New sights earn far more.") % [Texts.site_name(k), Texts.fmt(Game.site(k).unlock)]]
+			for k in Game.sites: if not Economy.lv(k): return [Game.t("More sights"), Game.t("Next: %s, for %s bank notes. Save up for it: new sights earn far more.") % [Texts.site_name(k), Texts.fmt(Game.site(k).unlock)]]
 			return [Game.t("More sights"), Game.t("Every sight here is open. Tap one to go there.")]
 		8: return [Game.t("Build up the city"), Game.t("Projects raise all income. Transport brings more tourists.")]
 		9: return [Game.t("Goals and gems"), Game.t("Tap here to see what to do next.")]
 		10: return [Game.t("Goals and gems"), Game.t("Goals earn gems. Spend them on a Festa for double income.")]
-	return [Game.t("The city is yours"), Game.t("Sights earn while you are away. Stars open new cities. Have fun!")]
+	return [Game.t("The city is yours"), Game.t("Sights earn while you are away. Stars open new cities. I will be back with a tip when something new comes up.")]
 
 func _make_card() -> void:
-	if card: card.queue_free()
 	var s := _step()
 	var t := words()
-	var x := UiKit.press(UiKit.label(Game.t("Skip tutorial"), 14, UiKit.SOFT), 40, Color.TRANSPARENT, Color.TRANSPARENT, end, 10, 4)
-	x.custom_minimum_size.x = _text_width(x) + 10
+	var x := plain_button(Game.t("Skip tutorial"), end)
 	dots = UiKit.row(3, [])
 	for i in PARTS:
 		var d := UiKit.panel(UiKit.GOLD2 if i <= s.part else Color("#dcc193"), 4, 4, 4, [])
 		d.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		dots.add_child(d)
-	next = UiKit.press(UiKit.label(Game.t(s.get("go", "Next")), 18, UiKit.BROWN, UiKit.HEAD), 44, UiKit.GOLD, UiKit.GOLD2, func():
+	next = gold_button(Game.t(s.get("go", "Next")), func():
 		ui.sound("tap")
-		go(n + 1), 14, 16)
-	next.custom_minimum_size.x = _text_width(next) + 36
-	var top := UiKit.row(12, [UiKit.icon("guide", 52), UiKit.wide(UiKit.column(1, [UiKit.paragraph(t[0], 21, UiKit.INK, UiKit.HEAD), UiKit.paragraph(t[1], 15, UiKit.INK)]))])
+		go(n + 1))
 	var foot := UiKit.row(4, [x, UiKit.wide(Control.new()), dots, UiKit.wide(Control.new()), next])
 	foot.custom_minimum_size.y = 44
 	if s.part == PARTS - 1: x.visible = false
-	card = UiKit.panel(UiKit.PAPER, 20, 14, 10, [UiKit.column(6, [top, foot])])
-	var box: StyleBoxFlat = card.get_theme_stylebox("panel")
-	box.border_color = Color.WHITE
-	box.set_border_width_all(4)
-	box.shadow_color = Color("#43202f3d")
-	box.shadow_size = 6
-	box.shadow_offset = Vector2(0, 5)
-	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	card.modulate.a = 0
-	add_child(card)
-	card.create_tween().tween_property(card, "modulate:a", 1.0, 0.25).set_delay(0.05)
-
-func _text_width(b: Button) -> float: return b.get_child(0).get_child(0).get_minimum_size().x
+	show_card([advice("guide", t[0], t[1]), foot])
 
 # ---- every frame ----
 func update(dt: float) -> void:
@@ -190,7 +172,8 @@ func update(dt: float) -> void:
 	m.set_shader_parameter("hole", Vector4(hole.get_center().x, hole.get_center().y, hole.size.x / 2, hole.size.y / 2))
 	m.set_shader_parameter("dim", dim)
 	m.set_shader_parameter("beat", fmod(clock * 0.7, 1.0) if s.kind != "info" else 1.0)
-	_place()
+	dots.visible = size.x > 340
+	place_card(hole if s.get("at", "") != "sheet" else Rect2())
 
 ## Where the light falls.
 func _spot(at: String) -> Rect2:
@@ -221,36 +204,3 @@ func _bring(c: Control) -> Rect2:
 		ui.sheet_pos = clampf(ui.sheet_pos + off, 0, ui.sheet_max())
 		ui.w.scroll.scroll_vertical = roundi(ui.sheet_pos)
 	return r.intersection(box)
-
-## The card goes where it covers neither the light nor, if possible, the open panel and the top bar.
-## On a phone held sideways there is no such place: then only the light counts.
-func _place() -> void:
-	var a := ui.safe_area()
-	var left := maxf(10, a.position.x + 8)
-	if ui.desktop(): left = ui.w.dock.get_rect().end.x + 12   # beside the rail of the menus
-	var right := minf(size.x - 10, a.end.x - 8)
-	var beside: bool = ui.sheet and size.x >= 900      # the panel stands on the right
-	if beside: right = minf(right, ui.sheet.position.x - 12)
-	var w := minf(right - left, 440)
-	card.custom_minimum_size.x = w
-	dots.visible = w > 320
-	card.reset_size()
-	var x := (left + right - w) / 2
-	var h := card.size.y
-	var top: float = ui.w.top.position.y + ui.w.top.size.y + 14
-	var low: float = (size.y if ui.desktop() else minf(ui.w.dock.position.y, size.y)) - h - 14
-	var light := hole if _step().get("at", "") != "sheet" else Rect2()
-	var taken := [ui.sheet.get_rect() if ui.sheet else Rect2(), ui.w.top.get_rect()]
-	var best := INF
-	var y := top
-	var spots := [low, top, (size.y - h) / 2, a.position.y + 6, size.y - h - 6]
-	if hole.has_area(): spots += [hole.position.y - h - 16, hole.end.y + 16]
-	for q: float in spots:
-		if q < 6 or q + h > size.y - 6: continue
-		var r := Rect2(x, q, w, h)
-		var bad := r.intersection(light).get_area() * 50
-		for o: Rect2 in taken: bad += r.intersection(o).get_area()
-		if bad < best - 1:
-			best = bad
-			y = q
-	card.position = Vector2(x, y)
