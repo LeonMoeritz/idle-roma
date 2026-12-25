@@ -114,7 +114,7 @@ def infill(city, data, all_, tris):
     q = next(q for q in data['sites'].values() if q.get('mount')); s, c = math.sin(q['ry']), math.cos(q['ry']); block(q['x'] - 48 * s - 5 * c, q['z'] - 48 * c + 5 * s, q['ry'], 68, 88)   # as in tools/outskirts.py
     for id, back, w, d in (('steg', 34, 74, 56), ('stollen', 13, 24, 16), ('therme', 20, 30, 26)): q = data['sites'][id]; block(q['x'] - back * math.sin(q['ry']), q['z'] - back * math.cos(q['ry']), q['ry'], w, d)
     for q in data['transit']: block(q['cx'], q['cz'], q['ry'], q['w'] + 5, q['d'] + 6)
-    x = data['transit'][0]['line']['x']; block(x, 0, 0, 6.0, 190); falls = next(q for q in data['transit'] if q['id'] == 'falls'); dot(falls['x'], falls['z'], 22)
+    x = data['transit'][0]['line']['x']; block(x, 0, 0, 6.0, 190); falls = next(q for q in data['transit'] if q['id'] == 'falls'); dot(falls['x'], falls['z'], 22); block(27, -68, 0, 46, 56)      # and the mountain behind them: hillock() in tools/outskirts.py
     r = data['extras']['river']; z0, z1, reach = r['mouth']; z = (z0 + z1) / 2; dot(r['x'] + r['amp'] * math.sin((z + r['phase']) * r['freq']) + r['half'] + reach / 2, z, (z1 - z0) / 2 + reach / 2)      # the stream and its mouth stay in sight
     for p in roads: dot(*p, 4.3)
     for w in data['ways'].values():

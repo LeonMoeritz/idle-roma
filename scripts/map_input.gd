@@ -130,9 +130,6 @@ func _globe_input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE: main.ui.world.close()
 
 func _tap(p: Vector2) -> void:
-	if main.ui.tutor:
-		main.ui.tutor.tap(p)
-		return
 	var from := camera.eye.project_ray_origin(p)
 	var dir := camera.eye.project_ray_normal(p)
 	var guest := main.people.vip
@@ -164,6 +161,11 @@ func _tap(p: Vector2) -> void:
 			best = id
 	if Hotel.exists() and main.hotel_at(from, dir) < near:
 		main.ui.open_hotel()
+		return
+	var house := main.halls.place_at(from, dir)
+	if house[1] < near:
+		if house[0] == "hall": main.ui.open_hall()
+		else: main.ui.open_lab()
 		return
 	if best == "": main.ui.close()
 	else: main.ui.tap_site(best)

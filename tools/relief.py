@@ -26,8 +26,8 @@ SITES = {'gastein': dict.fromkeys(('termini', 'ski', 'stollen', 'hirt', 'therme'
 VIA = {'gastein': {}}            # {(a, b): (0.4, 9)}: on the way from a to b: how far, and how high it is there
 
 # Houses of its own that stand higher or lower than the ground would be there: x, z, half width, half depth, how high
-SPOTS = {'gastein': [(18.8, -9.6, 3, 3, 3), (22.3, -14.2, 2.6, 2.2, 3), (8.5, -19.5, 2, 1.8, 3), (14, -12, 2.4, 1.4, 2.4), (17.6, -14.4, 1.2, 0.8, 2.6), (36.8, -13.8, 4.6, 3.3, 3), (38.2, -4, 5.3, 2.2, 3), (41, -43.4, 5.2, 2.8, 4.2), (31, -41.6, 2.4, 2.3, 4.2), (31.8, -50, 2.7, 2.4, 6.6), (39.4, -50.2, 2.7, 2.4, 7),
-                      (44.6, 29.8, 6, 4, 3), (12.4, -37.2, 2.6, 2.4, 3.8), (12.3, -45.4, 2.4, 2.3, 5.4), (12.8, -53.4, 2.5, 2.5, 7)]}
+SPOTS = {'gastein': [(18.8, -9.6, 3, 3, 3), (22.3, -14.2, 2.6, 2.2, 3), (8.5, -19.5, 2, 1.8, 3), (14, -12, 2.4, 1.4, 2.4), (17.6, -14.4, 1.2, 0.8, 2.6), (36.8, -13.8, 4.6, 3.3, 3), (38.2, -4, 5.3, 2.2, 3), (41, -43.4, 5.2, 2.8, 4.2),
+                      (44.6, 29.8, 6, 4, 3), (12.4, -37.2, 2.6, 2.4, 3.8)]}
 # The river comes down the valley with the town, so that it never lies deep below its meadows: from z to z it falls by so many metres, and it is level under the bridges.
 # Written into the data (extras.river.fall) for scripts/river.gd; the lowest stretch lies as high as in the flat city
 FALL = {'gastein': [(-90, -53, 1.2), (-43, -19, 0.6)]}      # below the falls it is level, so that they stay as high as they can be
@@ -345,6 +345,8 @@ def raise_(city, folder):
     lo, hi = np.full((n, 3), 1e9), np.full((n, 3), -1e9); np.minimum.at(lo, part, T[:, :, :3].min(1)); np.maximum.at(hi, part, T[:, :, :3].max(1)); size = hi - lo; long_ = np.maximum(size[:, 0], size[:, 2])
     lies = (lo[:, 1] < 0.3) & ((size[:, 1] < 0.36) | (long_ > 24) | (size[:, 1] < 1.45) & (long_ > 7))
     wet = np.zeros(n, bool); wet[part[(T[:, :, 10] < 0).all(1)]] = True; lies |= wet & (long_ > 4)      # water lies in its bed, however long and high the stream is
+    # the ravine of the falls, its water and its boulders lie on their mountain as one: each lifted for itself, the water was under its bed or in the air above it
+    KN = r.get('knoll', (1e6, 0, 0)); own_ = np.zeros(n, bool); own_[part[whose == names.index('around_ground')]] = True; mid_ = (lo + hi) / 2; lies |= own_ & (np.hypot(mid_[:, 0] - KN[0], mid_[:, 2] - KN[1]) < KN[2])
     # the rest stands: small things go with the big one they are part of
     stand = np.flatnonzero(~lies); stand = stand[np.argsort(-(size[stand, 0] * size[stand, 2] * (0.5 + np.minimum(size[stand, 1], 6))))]; lift = np.zeros(n); boss = []; of = np.full(n, -1)
     B0, B1 = np.zeros((len(stand), 3)), np.zeros((len(stand), 3))
@@ -369,7 +371,7 @@ def raise_(city, folder):
     y = A[:, :, 1].copy(); full = rise(h, A[:, :, 0], A[:, :, 2]); deep = np.clip((y + 0.62) / 0.3, 0, 1); bank = off(A) < r['wide'] + 9          # what lies in the river stays there: its banks become the walls of a gorge
     bridge = (off(A) < r['half'] - 0.1).all(1) & (y > -0.32).all(1); sink = np.where(bank & ~bridge[:, None], deep, 1); A[:, :, 1] = y + full * sink + fall(city, A[:, :, 2]) * (1 - sink)
     new = np.cross(A[:, 1, :3] - A[:, 0, :3], A[:, 2, :3] - A[:, 0, :3]); l = np.linalg.norm(new, axis=1, keepdims=True); new = new / np.maximum(l, 1e-9); s = np.sign((new * A[:, 0, 3:6]).sum(1)); s[s == 0] = 1; A[:, :, 3:6] = (new * s[:, None])[:, None]
-    KN = r.get('knoll', (1e6, 0, 0))      # the small hill behind the falls stays smooth: broken into blocks it looked like crumpled paper
+    # the small hill behind the falls stays smooth: broken into blocks it looked like crumpled paper
     # grass does not grow on a wall: where a slope became steep the rock shows. Where the hillside as a whole is steep, that is: single steep faces were grey splinters in the meadow
     flat_ = np.abs(old[:, 1]) / np.maximum(1e-9, np.linalg.norm(old, axis=1)); c = A[:, 0, 6:9]; at_ = A[:, :, [0, 2]].mean(1); lean = np.maximum(wide_slope(h, at_), np.abs(new[:, 1])); q = np.flatnonzero((flat_ > 0.97) & (lean < 0.8) & (c[:, 1] > c[:, 0] * 1.05) & (c[:, 1] > c[:, 2] * 1.2) & (np.abs(at_[:, 0]) < 100) & (np.hypot(at_[:, 0] - KN[0], at_[:, 1] - KN[1]) > KN[2])); s_ = np.clip((0.8 - lean[q]) / 0.16, 0, 1)[:, None]; w_ = 0.5 + 0.5 * np.sin(A[q, :, 1].mean(1) * 1.3 + np.sin(at_[q, 0] * 0.21) + np.sin(at_[q, 1] * 0.17))[:, None]; A[q, :, 6:9] = (c[q] * (1 - s_) + (np.array(ROCK[0]) * (1 - w_) + np.array(ROCK[1]) * w_) * s_)[:, None]
     # what is steep becomes rough: the hillsides, and the walls of the stream above the river

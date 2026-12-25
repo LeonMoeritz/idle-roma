@@ -1,7 +1,7 @@
 """Free places for the statue and the street clocks that gems buy (scripts/decor.gd): nothing stands there, nobody walks there and no car comes close.
 
-    godot --headless --path . -- shot=none check=/tmp/rome.tri city=rome look=5 transit=6 service=3 desks=1 lines=5 run=1
-    python3 tools/decor.py rome /tmp/rome.tri          (after a city was built anew; needs numpy, scipy and pillow)
+    godot --headless --path . -- shot=none check=/tmp/paris.tri city=paris look=5 transit=6 service=3 desks=1 lines=5 run=1
+    python3 tools/decor.py paris /tmp/paris.tri          (after a city was built anew, but not Rome, see scripts/decor_rome.gd; needs numpy, scipy and pillow)
 
 It writes that city's part of data/decor.json: "statue": [x, z], "clocks": [[x, z], ...]"""
 import json, os, sys

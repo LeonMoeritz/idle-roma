@@ -1,6 +1,7 @@
 class_name Decor extends Node3D
 ## The decorations a player buys with gems (scripts/game/gems.gd). Nothing of them is in the models: some hang on the street lamps every
 ## city has, others stand where tools/decor.py found room (data/decor.json). Each is only made when it is first put up.
+## Those of Rome are its own: scripts/decor_rome.gd.
 ## Pictures: decor=all or decor=flowers,statue; rocket=1: fireworks at any hour; follow=1: look at the golden car.
 
 const HOURS := [21.0, 23.0]            # when the fireworks are
@@ -10,7 +11,6 @@ const SPARKS := 72
 const LEAF := [Color("#4f8f3a"), Color("#3f7d34")]
 ## Two colours of the banners, then those of the flowers
 const LOOKS := {
-	"rome": ["#9c1f33", "#f2b632", "#e8476a", "#fff3e2", "#f2a03c"],
 	"paris": ["#2b4a9b", "#f4efe4", "#d94f7d", "#fff3e2", "#8f63b8"],
 	"cairo": ["#12806f", "#f0c04a", "#e23f6d", "#f58a3c", "#fff3e2"],
 	"kyoto": ["#c4342d", "#f7efe0", "#f3a5c0", "#ffffff", "#e26a93"],
@@ -24,6 +24,7 @@ const SEEN := PI / 4                   # from here the camera looks at the city 
 const BURSTS := ["#ff5a4a", "#ffc94a", "#7ad0ff", "#8dff9a", "#ff8ad0", "#fff0c8"]
 
 var main: Main
+var rome: DecorRome                    # Rome has decorations of its own
 var parts := {}                        # decoration -> its nodes
 var shells: Array[ShaderMaterial] = []
 var turn := 0
@@ -31,20 +32,26 @@ var rocket_in := 0.0
 var salute := 0                        # rockets still to come whatever the hour is, just after they were bought
 
 func setup() -> void:
-	if main.shot.has("decor"): for q in Gems.DECOR: if main.shot.decor == "all" or q.id in main.shot.decor.split(","): Game.s.decor[q.id] = 1
+	if main.shot.has("decor"): for q in Gems.list(): if main.shot.decor == "all" or q.id in main.shot.decor.split(","): Game.s.decor[q.id] = 1
+	if Game.city == "rome": rome = DecorRome.new(self)
 	refresh()
 	Game.decorated.connect(func(_id): refresh())
 
 func refresh() -> void:
-	for q in Gems.DECOR:
+	for q in Gems.list():
 		var up := Gems.is_up(q.id)
-		if up and not parts.has(q.id): parts[q.id] = call("_make_" + q.id)
+		if up and not parts.has(q.id): parts[q.id] = rome.make(q.id) if rome else call("_make_" + q.id)
 		for n: Node3D in parts.get(q.id, []): n.visible = up
 	main.traffic.show_kind("gold", Gems.is_up("gold"))
+	if rome: main.night.more = rome.lights()
 	main.sunlight.stale = true
+
+## What reaches up to a camera that is close, see _dissolve in scripts/camera_rig.gd
+func high() -> Array: return rome.high.filter(func(n): return n.is_visible_in_tree()) if rome else []
 
 ## Where to look when something new is there, for the camera.
 func spots(id: String) -> Array:
+	if rome: return rome.spots(id)
 	match id:
 		"flowers": return _posts(0).map(func(p): return Vector3(p.x, 0, p.z))
 		"banners": return _posts(1).map(func(p): return Vector3(p.x, 0, p.z))
@@ -70,7 +77,7 @@ func _posts(which: int) -> Array:
 		out.append(p)
 	return out
 
-func _look() -> Array: return LOOKS.get(Game.city, LOOKS.rome)
+func _look() -> Array: return LOOKS[Game.city]
 
 func _made(m: Mesh, at: Array) -> Array:
 	return main._tiled(m, at, [], main.mat, true)
@@ -211,6 +218,7 @@ func _rocket(t: float) -> void:
 	m.set_shader_parameter("tint", Vector3(c.r, c.g, c.b))
 
 func update(t: float, dt: float) -> void:
+	if rome: rome.update(t, dt)
 	_tell_time()
 	_glitter(dt)
 	if shells.is_empty() or not Gems.is_up("fireworks") or main.globe.on: return
@@ -326,11 +334,11 @@ func _make_statue() -> Array:
 	var n := _stand(_places().statue, SEEN)
 	_place(st.commit(), n, main.mat)
 	st = _begin()
-	call("_" + {"rome": "wolf", "paris": "rooster", "cairo": "cat", "kyoto": "fox", "gastein": "ibex", "berlin": "bear", "shanghai": "dragon"}.get(Game.city, "wolf"), st)
+	call("_" + {"paris": "rooster", "cairo": "cat", "kyoto": "fox", "gastein": "ibex", "berlin": "bear", "shanghai": "dragon"}[Game.city], st)
 	var gold := _place(st.commit(), n, _golden(0.45))
 	gold.position.y = 1.23
 	gold.scale = Vector3.ONE * 1.25
-	gold.rotation.y = 0.9 if Game.city in ["rome", "gastein"] else 0.55      # rather from the side
+	gold.rotation.y = 0.9 if Game.city == "gastein" else 0.55      # rather from the side
 	glitters = n
 	return [n]
 
@@ -366,17 +374,6 @@ func _four_legs(st: SurfaceTool, high: float, wide: float, long: float, r: float
 			_bar(st, Vector3(x, 0.03, z), Vector3(x, high * 0.5, z - 0.03), r * 0.7, r * 0.75, GOLD, 6)
 			_bar(st, Vector3(x, high * 0.5, z - 0.03), Vector3(x * 0.9, high, z), r * 0.8, r * 1.5, GOLD, 6)
 			_ball(st, Vector3(x, 0.035, z + 0.03), Vector3(r, 0.035, r * 1.5), GOLD)
-
-func _wolf(st: SurfaceTool) -> void:
-	_four_legs(st, 0.42, 0.12, 0.33, 0.045)
-	_ball(st, Vector3(0, 0.52, -0.08), Vector3(0.16, 0.16, 0.42), GOLD)
-	_ball(st, Vector3(0, 0.55, 0.24), Vector3(0.19, 0.22, 0.23), GOLD)
-	_bar(st, Vector3(0, 0.6, 0.3), Vector3(0, 0.86, 0.52), 0.17, 0.11, GOLD)
-	_ball(st, Vector3(0, 0.9, 0.56), Vector3(0.12, 0.11, 0.14), GOLD)
-	_bar(st, Vector3(0, 0.88, 0.62), Vector3(0, 0.83, 0.83), 0.075, 0.04, GOLD)
-	for x: float in [-0.075, 0.075]: _bar(st, Vector3(x, 0.96, 0.5), Vector3(x * 1.2, 1.13, 0.48), 0.05, 0.0, GOLD, 4)
-	_bar(st, Vector3(0, 0.56, -0.46), Vector3(0, 0.36, -0.66), 0.04, 0.065, GOLD)
-	_bar(st, Vector3(0, 0.36, -0.66), Vector3(0, 0.16, -0.7), 0.065, 0.0, GOLD)
 
 ## Upright, its arms in the air, as on the arms of the city
 func _bear(st: SurfaceTool) -> void:

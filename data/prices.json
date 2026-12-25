@@ -11,10 +11,15 @@
   "service": 8000,
   "projects": {
     "gelato": {"cost": 200, "mult": 1.05},
+    "market": {"cost": 300, "mult": 1.03},
     "bus": {"cost": 350, "mult": 1},
+    "greens": {"cost": 900, "mult": 1.03},
     "lights": {"cost": 2500, "mult": 1.08},
+    "lanterns": {"cost": 3000, "mult": 1.04},
     "signals": {"cost": 6000, "mult": 1.04},
+    "bustle": {"cost": 7000, "mult": 1.04},
     "vespa": {"cost": 15000, "mult": 1.08},
+    "neon": {"cost": 20000, "mult": 1.06},
     "metro": {"cost": 30000, "mult": 1.08},
     "boats": {"cost": 60000, "mult": 1.1},
     "balloon": {"cost": 150000, "mult": 1.12}
@@ -27,6 +32,8 @@
     "falls": [100, 900, 5000, 22000, 90000]
   },
   "hotel": [700, 4000, 18000, 70000, 250000],
+  "hall": [2500, 12000, 50000, 180000],
+  "lab": [1500, 6000, 25000, 80000, 250000],
   "night": [40, 60, 80, 105, 130],
   "sites": {
     "rome": {

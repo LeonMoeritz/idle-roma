@@ -49,6 +49,12 @@ func _init() -> void:
 				if f.begins_with("service_") and f.ends_with(".bin"): _model(raw + city + "/" + f, "res://models/%s/%s.res" % [city, f.get_basename()])
 		quit()
 		return
+	if only.has("halls"):   # just what tools/halls.py makes: the town halls and the houses of the specialists
+		for city: String in world.cities:
+			for f in DirAccess.get_files_at(raw + city + "/"):
+				if (f.begins_with("hall_") or f.begins_with("lab_")) and f.ends_with(".bin"): _model(raw + city + "/" + f, "res://models/%s/%s.res" % [city, f.get_basename()])
+		quit()
+		return
 	if only.has("hotel"):   # just what tools/hotels.py makes, with its light
 		for city: String in world.cities:
 			var made := "res://data/%s_hotel.json" % city
@@ -127,6 +133,7 @@ func _init() -> void:
 			if f.ends_with(".bin"): _model(from + f, to + f.get_basename() + ".res", f.begins_with("static"))
 		_lamps(from + "lamps.f32", to + "lamps.res", int(data.lamps.w), int(data.lamps.h))
 		_lamps(from + "lamps_cafes.f32", to + "lamps_cafes.res", int(data.cafes.patch[2]), int(data.cafes.patch[3]))
+		for id: String in data.get("layers", {}): _lamps(from + "lamps_%s.f32" % id, to + "lamps_%s.res" % id, int(data.layers[id].patch[2]), int(data.layers[id].patch[3]))
 		if data.has("park"): _lamps(from + "lamps_park.f32", to + "lamps_park.res", int(data.park.patch[2]), int(data.park.patch[3]))
 		for id in data.sites:
 			for s in range(1, data.sites[id].stages.size()):

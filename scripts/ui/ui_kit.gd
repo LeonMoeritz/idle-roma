@@ -137,7 +137,7 @@ static func middle(c: Control, stretch := true) -> Control:
 
 static func group(t: String, kids: Array) -> Control:
 	var c := column(6, [])
-	if t: c.add_child(label(t, 17, RED2, HEAD))
+	if t: c.add_child(paragraph(t, 17, RED2, HEAD))      # on two lines if it has to
 	for k in kids: c.add_child(k)
 	return c
 
@@ -164,16 +164,37 @@ static func press(content: Control, height: int, color: Color, edge: Color, acti
 	b.pressed.connect(func(): if Time.get_ticks_msec() > blocked_until: action.call())   # not at the end of a swipe
 	return b
 
+## What stands behind each tab that is not chosen: a little lighter than the strip they are on.
+const TAB := Color("#f5e4c3")
+## Tabs, or a few values of which one counts. How wide each is comes from the words alone, never from which one is chosen.
 static func choice(list: Array, on: String, pick: Callable, height := 36) -> Control:
 	var r := row(4, [])
 	for q in list:
 		var l := label(q[1], 14 if list.size() < 4 else 13, RED2 if q[0] == on else INK)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var c := Color.WHITE if q[0] == on else Color("#ecd5aa")
+		var c := Color.WHITE if q[0] == on else TAB
 		var b := press(wide(l), height, c, c, pick.bind(q[0]), 10, 2)
 		b.size_flags_stretch_ratio = 1.0 if list.size() < 4 else 3.0 + q[1].length()      # four have no room to spare on a phone
 		r.add_child(wide(b))
 	return panel(Color("#ecd5aa"), 14, 4, 4, [r])
+
+## The red number on a button: so much there is to do. Shown by count().
+static func badge(high := 24, letters := 15) -> PanelContainer:
+	var n := label("", letters, Color.WHITE, HEAD)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var b := panel(RED, high / 2, high / 4, 0, [n])
+	var s: StyleBoxFlat = b.get_theme_stylebox("panel")
+	s.border_color = Color.WHITE
+	s.set_border_width_all(2)
+	b.custom_minimum_size = Vector2(high, high)
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.visible = false
+	return b
+
+## news: something new is there, whatever else there is to do.
+static func count(b: PanelContainer, n: int, news := false) -> void:
+	b.visible = n > 0 or news
+	b.get_child(0).text = "!" if news else str(n)
 
 ## Text on one line that ends in "…" where there is no more room.
 static func line(l: Label) -> Label:

@@ -806,19 +806,20 @@ void vertex() {
 	}
 	// Who waits does something else every few seconds: 0 looks around, 1 checks the phone, 2 taps a foot, 3 shifts their weight, 4 rocks on their toes, 5 waves
 	float sways = 0.0, rises = 0.0;
-	if (does_ > 0 && pace < 0.3 && (does_ < 3 || does_ == 4)) {
+	if (does_ > 0 && pace < 0.3 && (does_ < 3 || does_ == 4 || does_ == 16)) {
 		float slot = g_time * 0.2 + own * 17.0, f = fract(slot);
 		int act = int(fract(sin(floor(slot) * 12.9 + own * 78.2) * 437.585) * 6.0);
 		if (sits) act = act < 3 ? 0 : 6;         // looks round now and then
+		if (does_ == 16 && act != 0 && act != 3) act = 7;      // a hand goes to what lies in front of them, the head follows it
 		if (act == 1 && (wear & 512) > 0) act = 0;
 		float much = smoothstep(0.0, 0.12, f) * (1.0 - smoothstep(0.85, 1.0, f));
 		if (does_ == 4) { act = own < 0.6 ? 5 : 6; much = 1.0; }
 		if (part > 2 && part < 7) {
-			float yaw = act == 0 ? sin(f * 6.283) * 1.0 * much : act == 1 ? -0.25 * much : 0.0, nod = act == 1 ? 0.35 * much : 0.0;
+			float yaw = act == 0 ? sin(f * 6.283) * 1.0 * much : act == 1 ? -0.25 * much : act == 7 ? 0.3 * sin(f * 12.566) * much : 0.0, nod = act == 1 || act == 7 ? 0.35 * much : 0.0;
 			VERTEX.yz = vec2(VERTEX.y * cos(nod) - VERTEX.z * sin(nod), VERTEX.y * sin(nod) + VERTEX.z * cos(nod));
 			VERTEX.xz = vec2(VERTEX.x * cos(yaw) + VERTEX.z * sin(yaw), VERTEX.z * cos(yaw) - VERTEX.x * sin(yaw));
 		} else if (part == 2 && abs(VERTEX.z) < 0.1) {      // an arm, from the shoulder
-			float r = act == 1 && VERTEX.x < 0.0 ? -1.35 * much : act == 5 && VERTEX.x > 0.0 ? (-2.75 + 0.3 * sin(g_time * 7.0)) * much : act == 4 ? 0.45 * much : 0.0;
+			float r = act == 1 && VERTEX.x < 0.0 ? -1.35 * much : act == 5 && VERTEX.x > 0.0 ? (-2.75 + 0.3 * sin(g_time * 7.0)) * much : act == 4 ? 0.45 * much : act == 7 ? (VERTEX.x > 0.0 ? -1.05 - 0.4 * sin(f * 25.13) : -0.7 + 0.3 * sin(f * 12.566)) * much : 0.0;
 			float y = VERTEX.y - 0.4;
 			if (act == 5 && VERTEX.x > 0.0) VERTEX.x -= y * 1.5 * much;      // past the hair
 			VERTEX.yz = vec2(0.4 + y * cos(r) - VERTEX.z * sin(r), y * sin(r) + VERTEX.z * cos(r));
@@ -826,6 +827,7 @@ void vertex() {
 			float r = -0.3 * abs(sin(g_time * 6.0)) * much;
 			VERTEX.yz = vec2(VERTEX.y * cos(r) - VERTEX.z * sin(r), VERTEX.y * sin(r) + VERTEX.z * cos(r));
 		}
+		if (act == 7) sways = 0.05 * sin(f * 12.566) * much;
 		if (act == 3) sways = sin(f * 6.283) * 0.09 * much;
 		else if (act == 4) rises = (0.5 - 0.5 * cos(f * 25.13)) * 0.05 * much;
 	}
@@ -1122,6 +1124,7 @@ vec3 plate(uint layers, float far, vec3 dim, vec3 sun, float strip) {      // st
 #ifdef BACKDROP
 void fragment() {
 	vec3 dim = textureLod(dim_pic, SCREEN_UV, 0.0).rgb, sun = textureLod(sun_pic, SCREEN_UV, 0.0).rgb, deep = textureLod(deep_pic, SCREEN_UV, 0.0).rgb;
+	if (deep.r + deep.g > 1.995) discard;      // nothing there but the sky (scripts/firmament.gd)
 	if (fade < 1.0) sun = mix(textureLod(sun_was, SCREEN_UV, 0.0).rgb, sun, fade);      // the sun has moved on a little
 	float far = (floor(deep.r * 255.0 + 0.5) + deep.g) / 255.0 * reach;   // the picture has 10 bits per colour, which do not hit every 255th
 	at = CAMERA_POSITION_WORLD + ray * far;
@@ -1191,7 +1194,7 @@ void fragment() {
 #if defined(NEARBY) || defined(PLATE) || defined(VEIL)
 	// A tower between the camera and the street dissolves softly instead of being cut open, and nobody looks into it from within.
 	// Up to g_near.y it is left out of the city and drawn over it as a veil (shaders/veil.gdshader)
-	if (g_near.y > 0.0 && land < 0.5 && over_ground > 1.0 && PROJECTION_MATRIX[3][3] == 0.0 && -VERTEX.z < g_near.z && (-VERTEX.z < g_near.y || !FRONT_FACING)) {
+	if (g_near.y > 0.0 && land < 0.5 && over_ground > 0.15 && PROJECTION_MATRIX[3][3] == 0.0 && -VERTEX.z < g_near.z && (-VERTEX.z < g_near.y || !FRONT_FACING)) {
 #ifdef VEIL
 		if (!FRONT_FACING || -VERTEX.z < g_near.x) discard;
 	} else discard;
@@ -1335,6 +1338,7 @@ void fragment() {
 #ifdef FOOT
 	if (over_ground < 0.35 && wn.y > 0.95) wn = normalize(vec3(1.8 * wn.x, wn.y, 1.8 * wn.z));      // hills a little steeper than they are, as above
 #endif
+	float level_ = wn.y;      // water that runs down a slope is no mirror
 	vec3 c = paint;
 	float gleam = 0.0;   // this face of the water throws the light right back
 #ifndef PERSON
@@ -1460,7 +1464,7 @@ void fragment() {
 	seen = mix(seen, min(seen / max(encode(paint), vec3(0.04)), vec3(1.3)) * vec3(0.90, 0.97, 0.98), froth);
 	seen = mirrored(seen, normalize(wn * vec3(0.3, 1.0, 0.3)), g_grade.w * (1.0 - mist) * (1.0 - froth), CAMERA_POSITION_WORLD, 0.0);
 #elif !defined(CASCADE)
-	if (wet > 0.2 && g_border > 0.0) seen = mirrored(seen, wn, g_grade.w, CAMERA_POSITION_WORLD, 0.0);
+	if (wet > 0.2 && g_border > 0.0) seen = mirrored(seen, wn, g_grade.w * smoothstep(0.80, 0.97, level_), CAMERA_POSITION_WORLD, 0.0);
 #endif
 	ALBEDO = finish(seen, wn, SCREEN_UV, CAMERA_POSITION_WORLD, CAMERA_DIRECTION_WORLD);
 #else

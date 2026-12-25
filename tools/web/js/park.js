@@ -78,8 +78,8 @@ function romePark(k, px, pz) {
   /* ---- shrubs along the edge, oleander, and flowers in the grass ---- */
   [[0.15, 0.93, 1.1], [0.95, 0.92, 0.9], [1.4, 0.93, 1], [2.05, 0.92, 0.9], [2.62, 0.93, 1.1], [3.3, 0.94, 0.9], [3.95, 0.92, 1.1], [4.65, 0.93, 1], [5.45, 0.93, 1.1], [5.95, 0.6, 0.7], [3.62, 0.33, 0.75], [4.62, 0.33, 0.7]].forEach(([a, t, s], i) => put(a, t, () => k.bush(0, 0, s, -0.05, i % 4 === 1 ? '#e58aa8' : i % 4 === 3 ? '#5b9443' : null)));
   flowers([[0.75, 0.55], [1.15, 0.5], [2.0, 0.55], [3.25, 0.5], [5.45, 0.6], [6.15, 0.45], [1.5, 0.62]]);
-  /* ---- benches beside the walk, looking at the water ---- */
-  for (const a of [0.78, 1.85, 5.2]) { const [x0, z0] = spot(a, 0), [x1, z1] = spot(a, 0.33); put(a, 0.33, () => k.bench(0, 0, 0, 0.02), Math.atan2(x0 - x1, z0 - z1)); }
+  /* ---- benches beside the walk, looking at the water, and clear of the ways out (`ways` above); the same places are in tools/parks.py ---- */
+  for (const [a, t] of [[1.04, 0.36], [1.85, 0.33], [5.2, 0.33]]) { const [x0, z0] = spot(a, 0), [x1, z1] = spot(a, t); put(a, t, () => k.bench(0, 0, 0, 0.02), Math.atan2(x0 - x1, z0 - z1)); }
   parkLights(k, put, afloat);
 }
 
@@ -116,15 +116,16 @@ function parkLights(k, put, afloat) {
 
 /* The park of Paris, after the Buttes-Chaumont: a rock in the pond with the little temple of the Sibyl on top, a footbridge on ropes over to
    it, a cascade out of the rocks behind, chestnuts, poplars and willows in groups, rowing boats, and a small open-air cafe. */
-/* How far the lawn reaches, one number for every ten degrees: the houses round it stand close and at all angles. */
+/* How far the lawn reaches, one number for every ten degrees: the houses round it stand close and at all
+   angles, and in the west it ends at the pavement. Do the streets of Paris change, look at this again: the lawn covers whatever lies below it. */
 const CASCADE = 4.78;      // the direction of the cascade
-const PARIS_LAWN = [10.4, 9.4, 9.1, 9, 8.7, 8.7, 8.8, 9.3, 9.1, 9.3, 10.6, 10.8, 10.2, 9.3, 9.2, 8.9, 8.9, 9.2, 10.2, 10.6, 10.4, 9.4, 9.2, 9.2, 9.3, 9.5, 9.9, 9.7, 9.9, 11, 11.6, 11.7, 12, 11.7, 11.5, 11];
+const PARIS_LAWN = [7.7, 7.0, 6.7, 6.6, 6.8, 6.8, 7.0, 7.4, 8.0, 8.8, 9.2, 10.5, 11.2, 10.1, 10.7, 9.5, 8.3, 7.6, 7.2, 7.1, 7.2, 7.5, 8.1, 9.1, 10.3, 10.3, 9.9, 10.0, 10.4, 10.4, 10.1, 10.1, 9.5, 9.1, 8.6, 8.1];
 function parisPark(k, px, pz) {
   const PI2 = Math.PI * 2, r = k.rand, n = PARIS_LAWN.length, rock = ['#b9ae9a', '#a89d8a', '#c8bda8', '#9a9080'], iron = '#2f5a4a', oakWood = '#8a6a4a', pale = '#f3ecdc';
   const G = parkGround(k, px, pz, {
-    shore: (a) => { const q = 1 + 0.12 * Math.sin(2 * a + 2.3) + 0.09 * Math.sin(3 * a + 0.4) + 0.035 * Math.sin(5 * a + 2); return [-0.2 + Math.cos(a) * 5.3 * q, 0.1 + Math.sin(a) * 4 * q]; },
+    shore: (a) => { const q = 1 + 0.12 * Math.sin(2 * a + 2.3) + 0.09 * Math.sin(3 * a + 0.4) + 0.035 * Math.sin(5 * a + 2); return [0.1 + Math.cos(a) * 4.5 * q, 0.1 + Math.sin(a) * 3.9 * q]; },
     edge: (a) => { const u = ((a / PI2 % 1 + 1) % 1) * n, i = Math.floor(u), t = u - i, q = PARIS_LAWN[i % n] * (1 - t) + PARIS_LAWN[(i + 1) % n] * t; return [Math.cos(a) * q, Math.sin(a) * q]; },
-    mid: [-0.2, 0.1], ways: [2, 38, 62], y: 0.07,
+    mid: [0.1, 0.1], ways: [2, 38, 62], y: 0.07,
     /* hilly behind the pond, gentle in front of it */
     hills: (a, t) => Math.sin(Math.min(1, t * 1.05) * Math.PI) * (0.85 * Math.max(0, Math.cos(a - 4.5)) ** 3 + 0.22 * Math.max(0, Math.sin(a * 3 + 1.1)))
   }), { spot, put, afloat } = G, { lilies, reeds, stones, ducks, oak, willow, greens, flowers } = parkLife(k, G);
@@ -144,7 +145,7 @@ function parisPark(k, px, pz) {
     }, 0.86);
   });
   /* ---- the footbridge: planks on two ropes between posts, a little lower in the middle ---- */
-  { const a0 = -0.42, [ex, ez] = spot(a0, 0.24), A = [ex, 0.42, ez], B = [-0.2 + ROCK[0] + 0.98, TOP + 0.18, 0.1 + ROCK[1] - 0.28], m = 16, dx = B[0] - A[0], dz = B[2] - A[2], L = Math.hypot(dx, dz), ry = Math.atan2(dx, dz), sx = dz / L * 0.36, sz = -dx / L * 0.36;
+  { const a0 = -0.42, [ex, ez] = spot(a0, 0.24), A = [ex, 0.42, ez], B = [0.1 + ROCK[0] + 0.98, TOP + 0.18, 0.1 + ROCK[1] - 0.28], m = 16, dx = B[0] - A[0], dz = B[2] - A[2], L = Math.hypot(dx, dz), ry = Math.atan2(dx, dz), sx = dz / L * 0.36, sz = -dx / L * 0.36;
     const P = (t, side = 0, up = 0) => [px + A[0] + dx * t + sx * side, A[1] + (B[1] - A[1]) * t - 0.3 * Math.sin(t * Math.PI) + up, pz + A[2] + dz * t + sz * side], tilt = Math.atan2(B[1] - A[1], L);
     for (let i = 0; i < m; i++) { const [x, y, z] = P((i + 0.5) / m); k.box(x, y, z, 0.8, 0.06, L / m * 0.86, i % 2 ? oakWood : '#9a7955', { ry, rx: -tilt + 0.3 * Math.PI * Math.cos((i + 0.5) / m * Math.PI) / L }); }
     for (const e of [-1, 1]) { for (let i = 0; i < 8; i++) { k.beam(P(i / 8, e, 0.62 - 0.12 * Math.sin(i / 8 * Math.PI)), P((i + 1) / 8, e, 0.62 - 0.12 * Math.sin((i + 1) / 8 * Math.PI)), 0.045, '#d9c7a0'); if (i) k.beam(P(i / 8, e, 0), P(i / 8, e, 0.58), 0.03, '#d9c7a0'); } for (const t of [0, 1]) { const q = P(t, e, -0.35); k.cyl(q[0], q[1], q[2], 0.06, 0.08, 1.15, 6, '#6f5239'); } }
@@ -173,22 +174,22 @@ function parisPark(k, px, pz) {
   const chestnut = () => { k.cyl(0, -0.05, 0, 0.14, 0.24, 1.4, 6, C.wood); k.wave(0.03, () => { k.ball(0, 2.1, 0, 1.15, '#5a9a42'); k.ball(0.7, 1.75, 0.35, 0.75, '#4c893c'); k.ball(-0.7, 1.85, -0.2, 0.8, '#4c893c'); k.ball(0.05, 2.85, 0, 0.8, '#6cad4e'); for (let i = 0; i < 12; i++) { const a = i * 2.4, y = 1.7 + (i % 5) * 0.32, q = 1.2 - Math.max(0, y - 2.2) * 0.45; k.cyl(Math.cos(a) * q, y, Math.sin(a) * q, 0.01, 0.075, 0.3, 4, i % 3 ? '#fff4e4' : '#f6c9cf'); } }); };
   [[4.35, 0.62, 1.1], [3.62, 0.64, 1.05], [2.32, 0.82, 0.85]].forEach(([a, t, s]) => put(a, t, chestnut, r() * 6, s));
   for (const [a, t, s] of [[4.62, 0.83, 1.1], [4.78, 0.88, 1.25], [4.95, 0.83, 1.05], [2.02, 0.86, 0.85]]) put(a, t, () => k.poplar(0, 0, s, -0.03));
-  [[3.35, 0.82, 0.85], [4.0, 0.76, 0.95], [5.18, 0.66, 0.85], [2.85, 0.78, 0.85], [0.12, 0.78, 0.85], [5.95, 0.72, 0.9]].forEach(([a, t, s], i) => put(a, t, () => oak(greens[i % 3]), r() * 6, s));
-  put(2.98, 0.3, willow, 0.5, 0.95); put(5.3, 0.24, willow, 2, 0.8);
-  for (const [a, t, s, c, l] of [[4.08, 0.42, 0.8], [2.62, 0.62, 0.78], [6.2, 0.55, 0.72]]) put(a, t, () => k.blossom(0, 0, s, -0.03));
-  for (const [a, t, s] of [[3.42, 0.5, 0.75], [4.2, 0.86, 0.85]]) put(a, t, () => k.fir(0, 0, s, -0.03));
-  [[0.3, 0.93, 0.9], [0.62, 0.9, 0.8], [0.95, 0.92, 0.9], [1.35, 0.92, 0.9], [1.75, 0.93, 1], [2.18, 0.94, 0.9], [2.55, 0.93, 0.9], [3.1, 0.93, 0.9], [3.55, 0.93, 0.9], [4.35, 0.94, 1], [4.88, 0.93, 1], [5.2, 0.55, 0.7], [4.42, 0.34, 0.75], [5.14, 0.34, 0.65], [2.75, 0.45, 0.65]].forEach(([a, t, s], i) => put(a, t, () => k.bush(0, 0, s, -0.05, i % 4 === 1 ? '#e79ab4' : i % 4 === 3 ? '#a98bd0' : null)));
+  [[2.12, 0.6, 0.8], [4.0, 0.76, 0.95], [5.18, 0.66, 0.85], [5.72, 0.62, 0.85], [0.88, 0.88, 0.7], [5.95, 0.72, 0.9]].forEach(([a, t, s], i) => put(a, t, () => oak(greens[i % 3]), r() * 6, s));
+  put(2.95, 0.68, willow, 0.5, 0.72); put(5.24, 0.5, willow, 2, 0.8);
+  for (const [a, t, s, c, l] of [[4.08, 0.42, 0.8], [2.62, 0.62, 0.78], [6.2, 0.68, 0.7]]) put(a, t, () => k.blossom(0, 0, s, -0.03));
+  for (const [a, t, s] of [[4.2, 0.86, 0.85]]) put(a, t, () => k.fir(0, 0, s, -0.03));
+  [[0.42, 0.93, 0.8], [0.56, 0.9, 0.7], [0.95, 0.92, 0.9], [5.86, 0.92, 0.8], [1.75, 0.93, 1], [2.18, 0.94, 0.9], [2.55, 0.93, 0.9], [3.1, 0.93, 0.9], [3.55, 0.93, 0.9], [4.35, 0.94, 1], [4.88, 0.93, 1], [5.02, 0.56, 0.7], [4.42, 0.34, 0.75], [5.14, 0.34, 0.65], [2.3, 0.94, 0.65]].forEach(([a, t, s], i) => put(a, t, () => k.bush(0, 0, s, -0.05, i % 4 === 1 ? '#e79ab4' : i % 4 === 3 ? '#a98bd0' : null)));
   flowers([[0.45, 0.6], [0.9, 0.6], [1.45, 0.6], [1.95, 0.55], [2.4, 0.5], [3.15, 0.55], [3.8, 0.5], [5.35, 0.5], [6.05, 0.4]]);
 
-  /* ---- benches, and a cafe in the open under the trees ---- */
+  /* ---- benches, clear of the ways out (the same places are in tools/parks.py), and a cafe in the open under the trees ---- */
   const bench = () => { for (let i = 0; i < 3; i++) k.box(0, 0.33, -0.16 + i * 0.15, 1.4, 0.05, 0.12, '#3f7a5c'); for (let i = 0; i < 2; i++) k.box(0, 0.5 + i * 0.16, -0.27 - i * 0.03, 1.4, 0.12, 0.045, '#3f7a5c'); for (const d of [-0.56, 0.56]) { k.box(d, 0, 0, 0.07, 0.34, 0.42, iron); k.box(d, 0.3, -0.25, 0.06, 0.48, 0.06, iron); } };
-  for (const a of [0.62, 1.62, 2.2, 3.28, 3.86]) { const [x0, z0] = spot(a, 0), [x1, z1] = spot(a, 0.34); put(a, 0.34, bench, Math.atan2(x0 - x1, z0 - z1)); }
+  for (const [a, t] of [[0.72, 0.48], [1.75, 0.38], [2.1, 0.36], [1.08, 0.48], [3.86, 0.36]]) { const [x0, z0] = spot(a, 0), [x1, z1] = spot(a, t); put(a, t, bench, Math.atan2(x0 - x1, z0 - z1)); }
   const table = (c) => { k.cyl(0, 0, 0, 0.04, 0.2, 0.6, 6, iron); k.cyl(0, 0.6, 0, 0.42, 0.42, 0.05, 10, pale); k.cyl(0, 0.6, 0, 0.03, 0.03, 1.35, 5, pale); for (let i = 0; i < 8; i++) { const a = i / 8 * PI2, b = (i + 1) / 8 * PI2, q = 0.98; k.raw([0, 2.25, 0, Math.cos(b) * q, 1.82, Math.sin(b) * q, Math.cos(a) * q, 1.82, Math.sin(a) * q], i % 2 ? c : '#fffaf0'); } for (const a of [0.4, 2.5, 4.6]) k.at(Math.cos(a) * 0.72, 0, Math.sin(a) * 0.72, -a - Math.PI / 2, () => { k.box(0, 0.3, 0, 0.34, 0.05, 0.34, '#c98a4a'); k.box(0, 0.35, -0.16, 0.34, 0.36, 0.04, '#c98a4a'); for (const e of [-0.13, 0.13]) { k.box(e, 0, -0.13, 0.03, 0.3, 0.03, iron); k.box(e, 0, 0.13, 0.03, 0.3, 0.03, iron); } }); };
-  put(5.58, 0.8, () => {
+  put(1.46, 0.76, () => {
     k.cyl(0, -0.12, 0, 2.3, 2.45, 0.23, 14, '#dcc79c');
     k.at(0.9, 0.08, -1.15, -0.65, () => { k.box(0, 0, 0, 1.9, 1, 1.05, '#356b55'); k.box(0, 1, 0.1, 2.1, 0.07, 1.35, '#d9b98a'); for (const x of [-0.92, 0.92]) for (const z of [-0.48, 0.5]) k.box(x, 1.07, z, 0.08, 0.85, 0.08, '#356b55'); k.box(0, 1.07, -0.5, 1.9, 0.85, 0.06, '#c9a878'); k.gable(0, 1.92, 0, 2.4, 0.6, 1.7, '#7c8fa0'); for (let i = 0; i < 6; i++) k.box(-1 + i * 0.4, 1.7, 0.92, 0.4, 0.26, 0.05, i % 2 ? '#fffaf0' : '#c8323a', { rx: 0.35 }); [['#c8323a', -0.5], ['#e0a63a', -0.1], ['#5b8f3f', 0.25], ['#f3ecdc', 0.6]].forEach(([c, x]) => k.cyl(x, 1.07, 0.1, 0.08, 0.06, 0.22, 6, c)); });
     k.at(-0.75, 0.08, -0.35, 0.3, () => table('#2f6b52')); k.at(0.5, 0.08, 1.15, 1.2, () => table('#c8323a'));
-  }, 0, 0.92);
+  }, Math.PI, 0.92);
   parisParkLights(k, put, afloat, ROCK, TOP);
 }
 
@@ -204,7 +205,7 @@ function parisParkLights(k, put, afloat, ROCK, TOP) {
   put(CASCADE, 0, () => { for (const x of [-0.8, 0.8]) { k.lit(-1.8, () => k.ball(x, 0.12, 0.45, 0.09, '#bfeeff', { detail: 0 })); } k.mark(0, 0.6, 0.2, '#8fd8e8', 0.7, 3); }, Math.atan2(-Math.cos(CASCADE), -Math.sin(CASCADE)));
   put(1.12, 0, () => { for (const x of [-0.95, 0.95]) { k.lit(-1.9, () => k.cyl(x, 0.2, -0.45, 0.09, 0.08, 0.17, 6, '#ffd9a0')); k.mark(x, 0.35, -0.45, '#ff9f4a', 0.32, 1.7); } }, Math.atan2(Math.cos(1.12), Math.sin(1.12)));
   /* a string of lamps round the tables */
-  put(5.58, 0.8, () => { const at = [[-2, 0.4], [-1.1, -1.75], [1.95, 0.2], [0.6, 2.1]]; at.forEach(([x, z], i) => { const [u, v] = at[[2, 0, 3, 1][i] === i ? 0 : (i + 1) % 4]; k.cyl(x, 0, z, 0.035, 0.05, 2.5, 5, iron); if (i === 3) return; for (let e = 0; e < 7; e++) { const t = (e + 0.5) / 7; k.lit(0.9, () => k.ball(x + (u - x) * t, 2.45 - 0.35 * Math.sin(t * Math.PI), z + (v - z) * t, 0.055, '#ffdf9a', { detail: 0 })); } }); k.mark(-0.3, 1.7, 0.4, '#ffc06a', 0.8, 4); }, 0, 0.92);
+  put(1.46, 0.76, () => { const at = [[-2, 0.4], [-1.1, -1.75], [1.95, 0.2], [0.6, 2.1]]; at.forEach(([x, z], i) => { const [u, v] = at[[2, 0, 3, 1][i] === i ? 0 : (i + 1) % 4]; k.cyl(x, 0, z, 0.035, 0.05, 2.5, 5, iron); if (i === 3) return; for (let e = 0; e < 7; e++) { const t = (e + 0.5) / 7; k.lit(0.9, () => k.ball(x + (u - x) * t, 2.45 - 0.35 * Math.sin(t * Math.PI), z + (v - z) * t, 0.055, '#ffdf9a', { detail: 0 })); } }); k.mark(-0.3, 1.7, 0.4, '#ffc06a', 0.8, 4); }, Math.PI, 0.92);
   for (const [a, t, c] of [[4.3, 0.5, '#ffd08a'], [3.72, 0.54, '#ffd08a'], [4.78, 0.7, '#8fd0b8'], [4.12, 0.32, '#ffb0c8'], [2.42, 0.7, '#ffd08a']]) put(a, t, () => { k.cyl(0, -0.05, 0, 0.13, 0.15, 0.2, 6, iron); k.lit(0.7, () => k.cyl(0, 0.15, 0, 0.1, 0.1, 0.03, 6, c)); k.mark(0, 0.3, 0, c, 0.4, 2.6); });
   for (const [a, t, y] of [[0.2, 0.1, 0.9], [0.75, 0.5, 1.1], [1.2, 0.5, 0.8], [1.8, 0.4, 1.2], [2.1, 0.3, 0.9], [2.6, 0.12, 1], [3.1, 0.6, 1.3], [3.4, 0.2, 0.8], [4.7, 0.4, 1.1], [5.1, 0.3, 1], [5.3, 0.1, 0.9], [5.9, 0.5, 1.1]]) put(a, t, () => k.mark(0, y, 0, '#c8f06a', 0.14, 0));
 }

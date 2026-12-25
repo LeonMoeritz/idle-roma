@@ -59,8 +59,8 @@ var todo: Array[MeshInstance3D] = []
 var checked := -1
 const SPOTS := 1200          # so many pixels are compared ...
 const WRONG := 0.12          # ... which differ if a colour is this far off ...
-const MANY := 0.3            # ... and if so many do, it is not only what moves
-var trust := 2               # so many times is still compared: the first one, and once more later
+const MANY := 0.12           # ... and if so many do, it is not only what moves
+var sure := {}               # what has been compared already: dry and wet, by day and by night, in each step of the quality
 
 ## Marks a piece of the city that stands still.
 static func still(n: Node) -> void: n.set_meta("town", true)
@@ -209,7 +209,7 @@ func update(dt: float, busy: bool, glow: Array) -> void:
 		and n_sun_moved == _p_sun_moved
 		and n_q_defined == _p_q_defined
 	)
-	if busy or not on or not same:
+	if busy or not on or Quality.step == 0 or Weather.damp > 0.02 and Quality.step != Quality.LOW or not same:      # the finest step always shows the real city, and so does a wet one: on some graphics cards puddles and mirrored light were missing in the pictures
 		_has_place = true
 		_place_gen += 1
 		_p_xform = xform
@@ -240,7 +240,7 @@ func update(dt: float, busy: bool, glow: Array) -> void:
 	if not due.is_empty():
 		due.pop_front().render_target_update_mode = SubViewport.UPDATE_ONCE
 		if due.is_empty():
-			if trust > 0 and OS.has_feature("web"): _compare()
+			if not sure.has(_like()) and OS.has_feature("web"): _compare()
 			else: _show(true)
 		return
 	if fade < 1:
@@ -267,7 +267,7 @@ func update(dt: float, busy: bool, glow: Array) -> void:
 ## Graphics cards differ, and one that mixes up the pictures shows a dark or a striped city as soon as the camera rests. So the first times the screen is
 ## read before and after the change. It takes a moment, but nobody moves the camera right then.
 func _compare() -> void:
-	trust -= 1
+	sure[_like()] = true
 	var tex := eye.get_viewport().get_texture()
 	var where := _place_gen
 	await RenderingServer.frame_post_draw
@@ -281,6 +281,8 @@ func _compare() -> void:
 	if part < MANY: return
 	on = false
 	push_warning("the resting picture of the city is wrong on this graphics card, it stays off: ", RenderingServer.get_video_adapter_name())
+
+func _like() -> Array: return [Quality.step, Weather.damp > 0.2, Night.dark > 0.5]
 
 ## How much of two pictures differs: 0 to 1
 static func differ(a: Image, b: Image) -> float:

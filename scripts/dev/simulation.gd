@@ -25,6 +25,7 @@ func run(steps: int, until := Callable()) -> void:
 	var busy := 0
 	var touch := [0, 0, 0]      # pairs of people who stand or walk inside each other, added up over all looks
 	var part := [0, 0, 0]
+	var trodden := {}           # room=1: how much of the wide pavements and squares do people really use?
 	var flow: FlowMeter = FlowMeter.new(main) if main.shot.has("flow") else null
 	for i in steps:
 		if until.is_valid() and until.call(): break
@@ -46,7 +47,8 @@ func run(steps: int, until := Callable()) -> void:
 			Game.tourism.tick(step)
 			CityService.tick(step)
 			Concierge.tick(step)
-			Archaeology.tick(step)
+			Specialist.tick(step)
+			TownHall.tick(step)
 		if main.shot.has("grant"): for q in Concierge.wishes.duplicate(): if Concierge.grant(q): print("wish: ", q.guest, " ", q.kind, " ", q.what, " ", Concierge.thanks_text(q))
 		var t0 := Time.get_ticks_usec()
 		main.people.update(main.clock, step)
@@ -77,6 +79,7 @@ func run(steps: int, until := Callable()) -> void:
 		part[0] += t1 - t0; part[1] += t2 - t3; part[2] += Time.get_ticks_usec() - t2
 		busy += Time.get_ticks_usec() - t0 - (t3 - t1)
 		if i % 4: continue
+		if main.shot.has("room"): for q in main.people.list: if not q.hidden and q.moving and q.state in People.OUTSIDE: trodden[Vector2i(floori(q.pos.x), floori(q.pos.z))] = true
 		var on := main.traffic.cars.filter(func(c): return c.pos != Vector2.INF and c.gone == 0)
 		jam.n += 1
 		for c in main.traffic.cars:
@@ -160,7 +163,9 @@ func run(steps: int, until := Callable()) -> void:
 	print("people inside each other: %.2f pairs at a time where both stand, %.2f where one walks, %.2f of them at bus stops" % [touch[0] / float(jam.n), touch[1] / float(jam.n), touch[2] / float(jam.n)])
 	if Lifts.all: print("lifts: %d guests went up, %d came down again, the longest took %.0f s" % Lifts.took)
 	if main.people.life: print("breaks: %d at a cafe, %d on a bench, %d photos, %d ice creams, %d listened to music, %d at the market, %d out of the rain" % [main.people.life.took[0], main.people.life.took[1], main.people.life.took[2], main.people.life.took[3], main.people.life.took[5], main.people.life.took[6], main.people.life.took[7]], "; %d dogs, pigeons flew %d times; now " % [main.people.scenes.dogs.size(), main.people.scenes.flights], main.people.list.filter(func(q): return q.rest != null).size())
+	if RooftopBar.on(): print("rooftop bar: %d guests have paid, %.0f earned, %d there or on the way" % [Game.tourism.bar.took, Game.tourism.bar.earned, Game.tourism.bar.guests.size()])
 	if main.people.crowd: print("crowds: ", main.people.crowd.rounds, " went round one, ", main.people.crowd.no_way, " times there was no room; ", r.held_up, " looks at somebody held up in the street")
+	if main.shot.has("room"): _tell_room(trodden)
 	print("simulated ", roundi(steps * step), " s: ", r, " script per frame ", busy / maxi(1, steps), " us (people, traffic, rest: ", part.map(func(v): return v / maxi(1, steps)), "), total ", (Time.get_ticks_usec() - start) / 1000, " ms")
 	for kind in ["train hits", "through a line", "in the air"]:
 		if r[kind]: faults.append("%s: %d" % [kind, r[kind]])
@@ -238,3 +243,16 @@ func _off_by(p: Vector3) -> float:
 			var c := main.people.cell(p.x + v.x, p.z + v.y)
 			if c >= 0 and main.people.ok[c] > 0: return r * 0.1
 	return 9.0
+
+## Squares a metre wide with three metres and more to walk on all around them: how many of them did somebody step on?
+func _tell_room(trodden: Dictionary) -> void:
+	var o := main.people
+	var wide := 0
+	var used := 0
+	for z in range(floori(o.gz), floori(o.gz + o.gh * o.gs)):
+		for x in range(floori(o.gx), floori(o.gx + o.gw * o.gs)):
+			var at := Vector2(x + 0.5, z + 0.5)
+			if range(8).any(func(k): return not o.dry_spot(at + Vector2.from_angle(k * PI / 4) * 1.5)): continue
+			wide += 1
+			if trodden.has(Vector2i(x, z)): used += 1
+	print("room: %d of %d square metres in the middle of wide walks and squares were used, %.1f %%" % [used, wide, 100.0 * used / maxi(1, wide)])

@@ -1,5 +1,5 @@
 class_name WorldMenu extends UiKit
-## The menu over the globe (globe.gd): names of the cities, the card of the chosen one, the list of all of them.
+## The menu over the globe (globe.gd): names of the cities, the card of the chosen one. The button World of the bottom bar closes it again.
 
 var ui: GameUI
 var main: Main
@@ -8,9 +8,7 @@ var box: Control           # holds all of it, null while the globe is closed
 var pin_tags := {}         # city -> its round sign on the globe, and its name, which only the chosen one shows
 var dots: Control          # holds the signs; drawn below them: where the cities really are, and the ring around the one you are in
 var dot_at := {}           # city -> [where on screen, how solid, where its sign is]
-var cards := {}            # city -> its line in the list
 var card := {}             # the city that was tapped on the globe
-var city_list := false     # the list of cities is open
 
 const SIGNS := {"kyoto": "inari", "gastein": "therme"}      # the symbol of a city, where it is not that of its main sight
 const SMALL := 0.8         # the signs of the cities that are not chosen
@@ -33,10 +31,10 @@ func _style_pin_tag(c: String) -> void:
 
 func open() -> void:
 	if main.globe.on: return
+	Discovery.saw("world")
 	ui.close()
 	main.open_world()
 	ui.labels.visible = false
-	city_list = false
 	box = Control.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -51,12 +49,7 @@ func open() -> void:
 	dots.draw.connect(_draw_dots)
 	box.add_child(dots)
 	pin_tags = {}
-	cards = {}
-	var order: Array = Game.cities.keys()
-	order.sort_custom(func(a, b): return Game.meta(a).stars < Game.meta(b).stars)
-	var lines := GridContainer.new()
-	for s in ["h", "v"]: lines.add_theme_constant_override(s + "_separation", 6)
-	for c in order:
+	for c: String in Game.cities:
 		var small := label("", 11, Color("#ffe9c0"))
 		var name := label(Texts.city_name(c), 14, Color.WHITE, HEAD)
 		for l in [name, small]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -71,43 +64,12 @@ func open() -> void:
 		face.pivot_offset = Vector2.ONE * Medal.SIZE / 2
 		dots.add_child(face)
 		pin_tags[c] = {"node": tag, "name": name, "small": small, "side": 0, "medal": face}
-		# its line in the list: a tap turns the globe there, the button flies there at once
-		var title_l := label(Texts.city_name(c), 18, INK, HEAD)
-		var info := label("", 12, SOFT)
-		var go_l := label("", 15, BROWN, HEAD)
-		go_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var go := press(wide(go_l), 40, GOLD, GOLD2, func(): main.travel(c), 13, 10)
-		go.custom_minimum_size.x = 112
-		go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var back := Button.new()
-		back.flat = true
-		back.focus_mode = Control.FOCUS_NONE
-		back.pressed.connect(pick.bind(c))
-		var line := panel(SAND, 14, 8, 5, [])
-		line.add_child(back)
-		var pic := _sign(c)
-		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(row(8, [pic, wide(column(-1, [row(6, [title_l, picture(icon_file("cash", c), Vector2(26, 22))]), info])), go]))
-		lines.add_child(line)
-		cards[c] = {"node": line, "title": title_l, "info": info, "go": go, "go_l": go_l, "medal": pic}
-	w.lines_grid = lines
-	w.list = panel(PAPER, 20, 9, 9, [lines])
-	w.list.mouse_filter = Control.MOUSE_FILTER_STOP
-	box.add_child(w.list)
 	# the one city that was tapped
 	card = {"pic": picture("res://icons/rome_colosseum_5.png", Vector2(76, 62)), "title": label("", 21, INK, HEAD), "desc": paragraph("", 13), "info": label("", 13, SOFT), "go_l": label("", 18, BROWN, HEAD), "go_c": cash(w, "wc", 16, BROWN)}
 	card.go = press(row(6, [wide(card.go_l), card.go_c]), 46, GOLD, GOLD2, func(): main.travel(main.globe.sel), 14, 14)
 	card.node = panel(PAPER, 20, 12, 11, [column(7, [row(10, [card.pic, wide(column(1, [card.title, card.desc, card.info]))]), card.go])])
 	card.node.mouse_filter = Control.MOUSE_FILTER_STOP
 	box.add_child(card.node)
-	w.back_l = label("", 17, Color.WHITE, HEAD)
-	w.cities_l = label("", 17, BROWN, HEAD)
-	w.back = press(row(7, [icon("temple", 26), w.back_l]), 48, RED, RED2, close, 18, 16)
-	w.cities = press(row(7, [icon("globe", 26), w.cities_l]), 48, GOLD, GOLD2, func():
-		ui.sound("tap")
-		city_list = not city_list
-		refresh(), 18, 16)
-	for n in ["back", "cities"]: box.add_child(w[n])
 	pick(Game.city, false)
 	ui.layout()
 
@@ -126,7 +88,6 @@ func leave() -> void: if box: box.create_tween().tween_property(box, "modulate:a
 func pick(c: String, tap := true) -> void:
 	if main.flying: return
 	if tap: ui.sound("tap")
-	city_list = false
 	main.globe.look(c)
 	refresh()
 
@@ -141,7 +102,6 @@ func tap(p: Vector2) -> void:
 			c = k
 	if c != "": pick(c)
 	else:
-		city_list = false
 		main.globe.sel = Game.city
 		refresh()
 
@@ -150,7 +110,7 @@ func _city_state(c: String) -> String:
 	var t: String = Game.t("%d of %d stars") % [Economy.stars_in(c), Game.meta(c).order.size() * 5]
 	if Game.w.cities.has(c): t += Game.t(",  %s per day") % Texts.fmt(Economy.per_day(c) * (1.0 if c == Game.city else Gems.rate() * (1.0 + Marketing.away(c))))
 	if Marketing.city() == c: t += "\n" + Game.t("The marketing manager is here.")
-	if Archaeology.dig().get("city", "") == c: t += "\n" + Game.t("The archaeologist is back with a find." if Archaeology.ready() else "The archaeologist digs here.")
+	if Specialist.away(c): t += "\n" + Game.t(Specialist.info(c).name) + ": " + Game.t("back from the journey!" if Specialist.ready(c) else "on a journey")
 	return t
 
 func _city_button(c: String) -> String:
@@ -161,22 +121,13 @@ func refresh() -> void:
 	if not box: return
 	var all := Economy.stars()
 	w.stars.text = "%d %s" % [all, Game.t("star" if all == 1 else "stars")]
-	w.back_l.text = Game.t("Back")
-	w.cities_l.text = Game.t("Cities")
-	for c in cards:
-		var q: Dictionary = cards[c]
-		q.title.text = Texts.city_name(c)
-		_show_sign(q.medal, c)
-		q.info.text = _city_state(c) if Economy.is_open_city(c) else Game.t("Opens at %d stars") % Game.meta(c).stars
-		q.go_l.text = _city_button(c)
-		q.go.disabled = c == Game.city or not Economy.is_open_city(c)
+	for c in pin_tags:
 		var been: bool = Game.w.cities.has(c)
 		pin_tags[c].name.text = Texts.city_name(c)
 		pin_tags[c].small.text = Game.t("You are here") if c == Game.city else (Game.t("+%s bank notes") % Texts.fmt(Economy.waiting_in(c)) if been else Game.t("New city")) if Economy.is_open_city(c) else Game.t("Locked")
 		_style_pin_tag(c)
 	var on: String = main.globe.sel
-	w.list.visible = city_list
-	card.node.visible = not city_list and on != Game.city
+	card.node.visible = on != Game.city
 	card.pic.texture = load("res://icons/%s_%s_5.png" % [on, Game.meta(on).hero])
 	card.title.text = Texts.city_name(on)
 	card.desc.text = Texts.city_text(on)
@@ -187,7 +138,7 @@ func refresh() -> void:
 	w.wc.get_parent().get_child(0).texture = load(icon_file("cash", on))      # the money waiting there is that city's
 	w.wc.text = "+" + Texts.fmt(Economy.waiting_in(on))
 
-## Every frame while the globe is open: buttons, card and list in place, and the names over the cities kept apart.
+## Every frame while the globe is open: the card in place, and the names over the cities kept apart.
 func update() -> void:
 	if not box: return
 	var s: Vector2 = main.camera.size()
@@ -196,38 +147,32 @@ func update() -> void:
 	how.reset_size()
 	var wide_screen := s.x > s.y * 1.2
 	how.position = Vector2(a.position.x + 10, ui.w.fps.position.y + (ui.w.fps.size.y + 6 if ui.w.fps.visible else 0.0)) if wide_screen else Vector2((s.x - how.size.x) / 2, ui.w.top.position.y + ui.w.top.size.y + 7)
-	var foot := minf(s.y - 12, a.end.y - 6)
-	for n in ["back", "cities"]:
-		w[n].custom_minimum_size.x = clampf(s.x * 0.36, 128, 180)
-		w[n].reset_size()
-	var y: float = foot - w.back.size.y
 	var x0 := maxf(12.0, a.position.x + 8)
 	var x1 := minf(s.x - 12, a.end.x - 8)
-	w.back.position = Vector2(x0, y)
-	w.cities.position = Vector2(x1 - w.cities.size.x, y)
+	var dock: Rect2 = ui.w.dock.get_rect()      # the bar of the menus stays: beside its rail, or above the bar
+	var foot := dock.position.y - 6
+	if ui.desktop():
+		x0 = dock.end.x + 14
+		foot = minf(s.y - 12, a.end.y - 6)
 	main.globe.side = 0.0
-	for sheet: Control in [card.node, w.list]:
-		if not sheet.visible: continue
-		var two: bool = sheet == w.list and s.y < 520 and s.x > 640
-		if sheet == w.list: w.lines_grid.columns = 2 if two else 1
-		var bw := minf(x1 - x0, 720.0 if two else minf(400.0, s.x * 0.4) if wide_screen else 400.0)
-		if wide_screen and not two and not main.flying: main.globe.side = minf(bw / 2, s.x * 0.18)
+	var sheet: Control = card.node
+	if sheet.visible:
+		var bw := minf(x1 - x0, minf(400.0, s.x * 0.4) if wide_screen else 400.0)
+		if wide_screen and not main.flying: main.globe.side = minf(bw / 2, s.x * 0.18)
 		sheet.custom_minimum_size.x = bw
-		if two: for c in cards: cards[c].node.custom_minimum_size.x = (bw - 24) / 2
-		else: for c in cards: cards[c].node.custom_minimum_size.x = 0
 		sheet.size = Vector2(bw, 0)
 		# on a wide screen it stands beside the globe
-		sheet.position = Vector2(x1 - bw if wide_screen else (s.x - bw) / 2, y - 10 - sheet.size.y)
+		sheet.position = Vector2(x1 - bw if wide_screen else (s.x - bw) / 2, foot - sheet.size.y)
 	var hb: float = ui.w.top.position.y + ui.w.top.size.y
-	main.globe.lift = s.y / 2 - (hb + (foot if wide_screen else y)) / 2
-	main.globe.band = (foot if wide_screen else y) - hb - 12
+	main.globe.lift = s.y / 2 - (hb + foot) / 2
+	main.globe.band = foot - hb - 12
 	# every city has its sign over it; the chosen one also its name beside it, on the first side where nothing is in the way
 	dot_at = {}
 	var top: float = (hb if wide_screen else how.position.y + how.size.y) + 4
 	for c in pin_tags:
 		var p: Array = main.globe.spot(c)
-		var solid := smoothstep(Globe.FRONT, Globe.FRONT + 0.15, p[1]) if not city_list and not main.flying else 0.0
-		pin_tags[c].medal.visible = solid > 0 and p[0].y > top + 22 and p[0].y < y - 22
+		var solid := smoothstep(Globe.FRONT, Globe.FRONT + 0.15, p[1]) if not main.flying else 0.0
+		pin_tags[c].medal.visible = solid > 0 and p[0].y > top + 22 and p[0].y < foot - 22
 		pin_tags[c].node.visible = false
 		if pin_tags[c].medal.visible: dot_at[c] = [p[0], solid, p[0]]
 	_spread()
@@ -237,7 +182,7 @@ func update() -> void:
 	dots.queue_redraw()
 	var on: String = main.globe.sel
 	if not dot_at.has(on): return
-	var room := Rect2(maxf(6.0, a.position.x), top, minf(s.x - 6.0, a.end.x) - maxf(6.0, a.position.x), y - 6 - top)
+	var room := Rect2(maxf(6.0, a.position.x), top, minf(s.x - 6.0, a.end.x) - maxf(6.0, a.position.x), foot - 6 - top)
 	var tag: Dictionary = pin_tags[on]
 	var t: Control = tag.node
 	var at: Vector2 = dot_at[on][2]

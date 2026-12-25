@@ -31,13 +31,15 @@ class Person:
 	var next: Buses.Stop     # and the one they get off at
 	var moving := false
 	var wob := 0.1
+	var lane := 0.5          # where across a square or a pedestrian street they walk, and what those who walk together keep between them, see _spread
+	var aside := 0.0
 	var path := PackedVector4Array()   # w = 1: step inside here
 	var sway := STRAIGHT     # the next point of it that has to be moved a little to the right, see _sway
 	var leg := 0
 	var porch := 0           # so many points at the start of the way lead out of a building or a bus
 	var from := Vector3.INF
 	var skip := 0.0
-	var state := ""          # walk, queue, enter, look, out, leave, go_home, to_stop, wait, board, ride, guide, errand, to_break, break, gone
+	var state := ""          # to_bar, bar, off_bar, walk, queue, enter, look, out, leave, go_home, to_stop, wait, board, ride, guide, errand, to_break, break, gone
 	var t := 0.0
 	var trip                 # the Tourism.Tourist this person is, or null
 	var place: Place
@@ -166,6 +168,7 @@ func setup() -> void:
 	zeb = raw.slice(gw * gh)
 	_mark(Game.data.cells, 0, 0)      # the crossings are those of tools/crossings.py
 	_mark(Game.data.paved, 1, 0)
+	_mark(Game.data.roam.get("cells", []), 2, 0)
 	for i in Game.data.stripes.size(): _mark(Game.data.stripes[i], 3, i + 1)
 	crowd = Crowd.new(self)
 	life = Life.new(self)
@@ -178,7 +181,7 @@ func setup() -> void:
 	mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
 	mm.mesh = load("res://models/person.res")
 	Far.add(mm, "res://models/person.res")
-	var most := maxi(Game.RUSH_PEOPLE if Game.full else MAX, Game.stress.people + LOCALS + 40) + int(MORE.get(Game.city, 0))
+	var most: int = maxi(Game.RUSH_PEOPLE if Game.full else MAX, Game.stress.people + LOCALS + 40) + int(MORE.get(Game.city, 0)) + Game.data.get("folk", []).size()
 	mm.instance_count = most
 	for i in most: mm.set_instance_color(i, Color.WHITE)
 	var node := MultiMeshInstance3D.new()
@@ -229,6 +232,8 @@ func setup() -> void:
 		rounds.append(h)
 	_setup_tickets()
 	_setup_hearts()
+	_setup_notes()
+	for q: Array in Game.data.get("folk", []): all_folk.append(Folk.new(q))
 
 func _mark(runs: Array, kind: int, crossing: int) -> void:
 	for i in range(0, runs.size(), 2):
@@ -289,6 +294,11 @@ func off_kerb(x: float, z: float) -> bool:
 	var j := floori((z - gz) * _inv_gs)
 	return i >= 0 and j >= 0 and i < gw and j < gh and ok[j * gw + i] < 1
 
+## A place to walk on that is no crossing
+func dry_spot(p: Vector2) -> bool:
+	var c := cell(p.x, p.y)
+	return c >= 0 and (ok[c] == 1 or ok[c] == 2)
+
 func clear(a: Vector2, b: Vector2) -> bool:
 	var ax := (a.x - gx) * _inv_gs
 	var az := (a.y - gz) * _inv_gs
@@ -334,6 +344,7 @@ func _sway(p: Person) -> void:
 	if i >= p.path.size() - 1:
 		p.sway = STRAIGHT
 		return
+	if crowd and _spread(p, i): return
 	var at := p.path[i]
 	var a := Vector2(p.path[i - 1].x, p.path[i - 1].z)
 	var n := Vector2(p.path[i + 1].x, p.path[i + 1].z)
@@ -344,6 +355,43 @@ func _sway(p: Person) -> void:
 		if clear(a, v) and clear(v, n):
 			p.path[i] = Vector4(v.x, at.y, v.y, 0)
 			return
+
+const PIECE := 4.0           # metres: so long is a stretch of the way before the next look to both sides
+const BROAD := 3.4           # from this width on a walk is a place to stroll across, and no longer two streams
+const REACH := 7.0           # nobody looks further to one side
+const RIM := 0.45            # so much stays free at walls and kerbs
+
+## Squares and pedestrian streets are used from one side to the other: everybody has a share of the width (`lane`, 0 = left, 1 = right) that changes a little
+## on the way. Long straight parts are cut into pieces for it. False = this is a common pavement, or a crossing is near.
+func _spread(p: Person, i: int) -> bool:
+	var a := Vector2(p.path[i - 1].x, p.path[i - 1].z)
+	var at := Vector2(p.path[i].x, p.path[i].z)
+	var far := a.distance_to(at)
+	if far < 1.2 or p.path[i].w != 0.0 or p.path[i - 1].w != 0.0: return false
+	var cut := far > PIECE * 1.5
+	var c := a.lerp(at, PIECE / far) if cut else at
+	var side := Vector2(a.y - at.y, at.x - a.x) / far        # to the right
+	var left := _free(c, -side)
+	var width := left + _free(c, side)
+	if width < BROAD: return false
+	var share := clampf(p.lane + 0.16 * sin(c.x * 0.21 + p.lane * 40.0) + 0.12 * sin(c.y * 0.27 - p.lane * 25.0), 0.0, 1.0)
+	var most := a.distance_to(c) * 0.55                      # nobody turns off sharply
+	var off := clampf(clampf(RIM - left + share * (width - 2.0 * RIM) + p.aside, RIM - left, width - left - RIM), -most, most)
+	var n := at if cut else Vector2(p.path[i + 1].x, p.path[i + 1].z)
+	for k: float in [1.0, 0.6, 0.3]:
+		var v := c + side * off * k
+		if not (clear(a, v) and clear(v, n) and dry(a, v)): continue
+		var y := lerpf(p.path[i - 1].y, p.path[i].y, PIECE / far) if cut else p.path[i].y
+		if cut: p.path.insert(i, Vector4(v.x, y, v.y, 0))
+		else: p.path[i] = Vector4(v.x, y, v.y, 0)
+		return true
+	return false
+
+## So many metres can be walked from here in this direction before a wall, a kerb or a crossing
+func _free(at: Vector2, to: Vector2) -> float:
+	var d := 0.0
+	while d < REACH and dry_spot(at + to * (d + 0.3)): d += 0.3
+	return d
 
 const STRAIGHT := 1 << 30
 var transit_level := Callable()
@@ -385,6 +433,7 @@ func make(state: String, kind := "") -> Person:
 	p.size = (0.94 + randf() * 0.2) * (0.72 if randf() < 0.14 else 1.0)
 	if crowd: p.size = 0.94 + randf() * 0.2     # children do not walk through town alone, see bands.gd
 	p.fresh = 5 + randf() * (120 if kind == "local" else 70)
+	p.lane = randf()
 	p.wob = 0.42 + randf() * 0.3 if crowd else 0.03 + randf() * 0.36      # two streams on every pavement
 	var hair := 1 if randf() < 0.45 else 0
 	if kind == "local":
@@ -657,6 +706,42 @@ func to_bed(t: Tourism.Tourist) -> void:
 	pts.append_array(points3(Game.data.hotel.way))
 	go(p, pts)
 
+## Up to the rooftop bar: in through the door of the house, out of the little stair house on its roof and to their place.
+func _up_there(n: int) -> Array[Vector4]:
+	var q: Array = RooftopBar.SPOTS[n]
+	var out: Array[Vector4] = []
+	for a: Array in [DecorRome.STAIRS, [DecorRome.STAIRS[0] - 0.9, DecorRome.STAIRS[1]]] + q[3] + [[q[0], q[1]]]:
+		var v := DecorRome.on_roof(a[0], a[1])
+		out.append(Vector4(v.x, v.y, v.z, 0))
+	return out
+
+func _bar_door(inside: float) -> Vector4:
+	var at_: Array = Game.data.bar.at
+	var door: Array = Game.data.bar.door
+	return Vector4(lerpf(at_[0], door[0], inside), 0.15, lerpf(at_[1], door[1], inside), 1.0 if inside else 0.0)
+
+func to_bar(t: Tourism.Tourist) -> void:
+	var p: Person = t.body
+	if not p: return
+	p.state = "to_bar"
+	go(p, PackedVector4Array([_bar_door(0), _bar_door(1)] + _up_there(Game.tourism.bar.spot(t))))
+
+func out_of_bar(t: Tourism.Tourist) -> void:
+	var p: Person = t.body
+	p.state = "off_bar"
+	var pts := _up_there(Game.tourism.bar.spot(t))
+	pts.reverse()
+	pts[-1].w = 1
+	var door := _bar_door(1)
+	door.w = 0
+	go(p, PackedVector4Array(pts + [door, _bar_door(0)]))
+
+## The bar is gone from under their feet.
+func off_roof(t: Tourism.Tourist) -> void:
+	t.body.state = "off_bar"
+	go(t.body, PackedVector4Array())
+	put_at(t.body, xyz(_bar_door(0)))
+
 func home(t: Tourism.Tourist) -> void:
 	if t.body: t.body.state = "gone"
 	t.body = null
@@ -670,6 +755,13 @@ func _embody(t: Tourism.Tourist) -> void:
 	_join(p, t)
 	if t.state == "out": t.state = "visit"
 	match t.state:
+		"bar":
+			var n: int = Game.tourism.bar.spot(t)
+			put_at(p, xyz(_up_there(n)[-1]))
+			p.want = RooftopBar.SPOTS[n][2] + DecorRome.BAR_TURN
+			p.ry = p.want
+			p.state = "bar"
+			t.ready = true
 		"visit":
 			_seat(p, places[t.goal])
 			t.ready = true
@@ -695,6 +787,52 @@ func _seat(p: Person, h: Place) -> void:
 	put_at(p, spot_at(h, p.spot))
 	face(p, h)
 	p.ry = p.want
+
+## People who stay at one place of the city: at the stalls, on the stools, under the shelters. They turn to each other and back now and then,
+## the rest is up to the graphics card; one of them is looked at per picture.
+class Folk:
+	var at: Vector3
+	var ry: float
+	var turned := 0.0
+	var until := 0.0
+	var own := randf() * 0.99
+	var msg: Transform3D
+	var looks: Color
+	var layer := 0       # 1 and more: comes with a project of the streets, counted as in Game.data.layers
+	func _init(q: Array) -> void:
+		layer = int(q[5]) if q.size() > 5 else 0
+		at = Vector3(q[0], q[1], q[2])
+		ry = q[3]
+		looks = Color(q[4], randi() % 6 + 6 * (randi() % 3) + 60 * (randi() % 9), randi() % 6 + 12 * (randi() % 4), (1 if randf() < 0.45 else 0) + (256 if q[4] == 2 and randf() < 0.5 else 4 if randf() < 0.2 else 0))
+		msg = Glide.say(at, at, ry, ry, 0, Glide.BODY, Glide.BODY, 1, own)
+
+var folk: Array[Folk] = []
+var all_folk: Array[Folk] = []
+var folk_at := 0
+var folk_seen := -1
+## Those at the stalls are only there once the stalls are.
+func show_folk(has: Callable) -> void:
+	var ids: Array = Game.data.get("layers", {}).keys()
+	var there := all_folk.filter(func(f): return f.layer < 1 or f.layer > ids.size() or has.call(ids[f.layer - 1]))
+	for f in folk: if f not in there: shapes.take(f)
+	folk.assign(there)
+	folk_seen = -1
+
+func _mind_folk(t: float) -> void:
+	if folk.is_empty(): return
+	if folk_seen != Glide.looks_new:
+		folk_seen = Glide.looks_new
+		for f in folk:
+			if Glide.sees(f.at): shapes.put(f, f.msg, f.looks)
+			else: shapes.take(f)
+	folk_at = (folk_at + 1) % folk.size()
+	var f := folk[folk_at]
+	if t < f.until or not shapes.place.has(f): return
+	f.until = t + randf_range(5, 16)
+	var to := 0.0 if f.turned != 0 or f.looks.r == 2 else randf_range(0.5, 1.1) * (1 if randf() < 0.5 else -1)
+	f.msg = Glide.say(f.at, f.at, f.ry + f.turned, f.ry + to, t, Glide.BODY, Glide.BODY, 0.7, f.own)
+	f.turned = to
+	shapes.put(f, f.msg, f.looks)
 
 ## Somewhere along the way already.
 func _skip_ahead(p: Person, part: float) -> void:
@@ -1019,6 +1157,7 @@ var time := 0.0              # the one everything is drawn by
 var kerb: Dictionary[Person, bool] = {} # those on a crossing or about to use one, for traffic.gd
 var local_in := 0.0
 func update(t: float, dt: float) -> void:
+	_mind_folk(t)
 	clock += dt
 	time = t
 	_tired_rate = Daily.share(Daily.TIRED)
@@ -1077,6 +1216,7 @@ func update(t: float, dt: float) -> void:
 	for p in dressed: if is_instance_valid(p.robe): p.robe.transform = Relief.lift(pose(p, t))
 	_draw_tickets(t)
 	_draw_hearts(t)
+	_draw_notes(t)
 
 var at := 0
 var views := 0                    # which view it was last time, see Glide.look
@@ -1184,7 +1324,7 @@ func _setup_hearts() -> void:
 	Game.hearts_left.connect(_on_hearts)
 
 func _on_hearts(t: Tourism.Tourist, n: int) -> void:
-	if not t.body: return
+	if not t.body or not Discovery.knows("hearts"): return
 	for i in n: hearts.append([t.body, clock + i * HEART_NEXT])
 
 func _draw_hearts(t: float) -> void:
@@ -1207,6 +1347,53 @@ func _draw_hearts(t: float) -> void:
 		love.set_instance_custom_data(n, Color(solid * (1.0 - smoothstep(0.7, 1.0, u)), 0, 0, 0))
 		n += 1
 	love.visible_instance_count = n
+
+## Bank notes over whoever pays at the rooftop bar: they pop up, flutter down on them and are gone.
+const NOTES := 36
+const NOTE_TIME := 1.9       # seconds
+const NOTE_NEXT := 0.28      # until the next one
+const NOTE_EACH := 3
+var cash := MultiMesh.new()
+var notes: Array = []        # [person, when it began, a number of its own]
+func _setup_notes() -> void:
+	cash.transform_format = MultiMesh.TRANSFORM_3D
+	cash.use_custom_data = true
+	cash.use_colors = true
+	var q := QuadMesh.new()
+	q.size = Vector2(1.0, 0.56)
+	cash.mesh = q
+	cash.instance_count = NOTES
+	for i in NOTES: cash.set_instance_color(i, Color.WHITE)
+	cash.visible_instance_count = 0
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = cash
+	node.custom_aabb = AABB(Vector3(-200, -10, -200), Vector3(400, 60, 400))
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/banknote.gdshader")
+	m.render_priority = 6
+	node.material_override = m
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	Game.tipped.connect(func(t: Tourism.Tourist, _c): if t.body: for i in NOTE_EACH: notes.append([t.body, clock + i * NOTE_NEXT, i]))
+
+func _draw_notes(t: float) -> void:
+	var n := 0
+	for i in range(notes.size() - 1, -1, -1):
+		var p: Person = notes[i][0]
+		var u: float = (t - notes[i][1]) / NOTE_TIME
+		if u >= 1 or p.state == "gone":
+			notes.remove_at(i)
+			continue
+		if u < 0 or n >= NOTES or solid <= 0.01 or p.hidden or not shapes.place.has(p): continue
+		var side: float = notes[i][2] - 1.0
+		var swing := u * TAU * 1.5 + side * 2.0
+		var size := minf(1.0, u * 6)
+		var over := (2.15 * p.size + 0.3 + 1.7 * (1 - u * u * 0.5 - u * 0.5)) * Glide.SCALE
+		var turned := facing * Basis(Vector3.BACK, 0.45 * cos(swing)) * Basis(Vector3.RIGHT, 0.7 * sin(swing * 1.3)) * size
+		cash.set_instance_transform(n, Transform3D(turned, Ground.on(Glide.pose(p.msg, t).origin) + Vector3(0, over, 0) + facing.x * (side * 0.5 + 0.22 * sin(swing))))
+		cash.set_instance_custom_data(n, Color(solid * (1 - smoothstep(0.75, 1.0, u)), 0, 0, 0))
+		n += 1
+	cash.visible_instance_count = n
 
 func _run_place(h: Place, dt: float) -> void:
 	var open := Game.is_open(h.id)
@@ -1322,7 +1509,7 @@ func _think(p: Person, t: float, dt: float) -> void:
 			p.moving = false
 			p.cheer -= dt
 			p.hop = maxf(0.0, sin(t * 7.0 + p.i) * (0.22 if p.cheer > 0.0 else 0.0))
-		"guide", "gone", "plays", "sells": pass
+		"guide", "gone", "plays", "sells", "bar": pass
 		"wait":
 			p.moving = false
 			p.t -= dt
@@ -1360,6 +1547,12 @@ func _there(p: Person) -> void:
 			p.show = 0                        # indoors: nothing is left to fade away
 			p.hidden = true
 			Game.tourism.arrived(p.trip)
+		"to_bar":
+			p.state = "bar"
+			p.moving = false
+			p.want = RooftopBar.SPOTS[Game.tourism.bar.spot(p.trip)][2] + DecorRome.BAR_TURN
+			p.trip.ready = true
+		"off_bar": p.trip.ready = true
 		"queue":
 			if p.slot >= 0 and not p.trip.ready:
 				_turn_in_line(p)
@@ -1416,7 +1609,7 @@ func _show(p: Person, t: float, dt: float) -> void:
 	if has_crowd:        # those who wait look around, shift their weight, check the time ... (PERSON in lowpoly.gdshaderinc)
 		var st := p.state
 		var idle_ := 0.0
-		if not p_mov and (p.end != null or p.asks != 0 or p.hold or p.ride != null or st == "wait" or st == "queue" or st == "meet"):
+		if not p_mov and (p.end != null or p.asks != 0 or p.hold or p.ride != null or st == "wait" or st == "queue" or st == "meet" or st == "bar"):
 			idle_ = 1.0
 		if p.ride != null and p.ride.seat >= 0: idle_ = 14.0       # they stand, however fast the cabin goes
 		var pr := p.rest

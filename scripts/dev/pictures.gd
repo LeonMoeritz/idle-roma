@@ -17,6 +17,8 @@ func read_args() -> void:
 		shot.clear()
 		return
 	Game.saving = false
+	if not shot.has("known"): Discovery.everything()      # known=festa,projects: only these are discovered (game/discovery.gd); known=none: a new game
+	else: Game.w.known = [] if shot.known == "none" else Array(shot.known.split(","))
 	seed(int(shot.get("seed", "7")))
 	Plate.on = not shot.has("noplate")                    # noplate=1: the real city also while the camera stands still, as when it moves (scripts/plate.gd)
 	Quality.phone = shot.has("phone")                     # phone=1: as fine as on a phone or a tablet (scripts/quality.gd)
@@ -42,11 +44,7 @@ func read_args() -> void:
 		main.weather.force = 1
 		main.weather.begin(true)         # storm=1: a thunderstorm, with a bolt in the picture; nobolt=1: without
 	main.extras.refresh()
-	Game.coins = 1234567
-	if shot.has("tutorial"):   # tutorial=6: this step of the tutorial (scripts/tutorial.gd)
-		Game.coins = 0 if int(shot.tutorial) < 3 else 10      # what the fountain has given
-		Game.w.tutorial = int(shot.tutorial)
-	if shot.has("tip"): Game.w.tutorial = -1      # tip=policies: this tip (scripts/tips.gd), with panel= also beside a panel
+	Game.coins = float(shot.get("coins", "1234567"))      # coins=5000: so much money
 	if shot.has("transit"):
 		for t in Game.data.get("transit", []): Game.s.transit[t.id] = mini(int(shot.transit), Economy.transit_max(t.id))      # transit=6: every star everywhere
 	if shot.has("buses"): Game.s.projects["bus"] = int(shot.buses)      # buses=5: the bus service with all its stars
@@ -85,14 +83,24 @@ func read_args() -> void:
 		Game.w.marketing = {"level": int(shot.get("campaign", "3")), "city": Game.city, "since": Game.now()}
 		Marketing.show(shot.poster)
 	if shot.has("concierge"): Game.w.concierge = int(shot.concierge)      # concierge=2: hired, at this level; with guests=0.3 there are wishes soon; grant=1: and sees to them, one after the other
-	if shot.has("digs"):      # digs=2: the archaeologist at this level; finds=4: the city has so many, and the last one is new; dig=4: digs for so many hours, dig=0: is back
-		Game.w.archaeologist = int(shot.digs)
-		for q in Archaeology.finds().slice(0, int(shot.get("finds", "0"))):
-			Game.w.dig = {"city": Game.city, "find": q.id, "from": 0, "until": 1}
-			Archaeology.collect()
-		if shot.has("dig"): Game.w.dig = {"city": Game.city, "find": Archaeology.finds()[-1].id, "from": Game.now() - 1800, "until": Game.now() + int(shot.dig) * 3600 - 1800}
-	if shot.has("staff"): main.ui.staff = shot.staff      # with panel=staff: manager, marketing, concierge or digs
-	if shot.has("tab"): main.ui.tab = shot.tab      # which page of Build: projects, transit or policies
+	if shot.has("hall"): Game.s.hall = int(shot.hall)      # hall=4: the town hall at this level, lab=2: the house of the specialist (0 = not built)
+	if shot.has("lab"): Game.s.lab = int(shot.lab)
+	if shot.has("have"):      # have=all or have=rome_eagle,p_chef: the player has these items; items=rome_eagle: these stand in the town hall; item=rome_eagle: its card is open
+		for id in Items.all.keys() if shot.have == "all" else shot.have.split(","): Items.give(id)
+	if shot.has("items"):
+		Items.forget()
+		for id in shot.items.split(","):
+			if not Items.has(id): Items.give(id)
+			if not Items.place(id): print("no place for ", id)
+	main.ui.item = shot.get("item", "")
+	main.ui.hall_page = shot.get("page", "items")      # page=policies or album, with panel=hall
+	if shot.has("visitor"): TownHall.invite("" if shot.visitor == "1" else shot.visitor)      # visitor=p_chef: waits at the town hall; visitor=1: somebody
+	if shot.has("trip"):      # trip=1: out on the second journey; back=1: and back already; back=2: with what they found shown
+		Specialist.start(int(shot.trip))
+		if shot.has("back"): Game.s.trip.until = Game.now() - 1
+		if shot.get("back", "") == "2": Specialist.collect()
+	if shot.has("staff"): main.ui.staff = shot.staff      # with panel=staff: scrolls to manager, marketing or concierge
+	if shot.has("tab"): main.ui.tab = shot.tab      # which page of Build: projects, transit, hall or decor
 	Game.tourism.begin()      # as many tourists as belong to this hour and these sights
 	for k in main.camera.now:
 		if shot.has(k): main.camera.aim[k] = float(shot[k])
@@ -127,6 +135,13 @@ func frame() -> void:
 			main.people.spawn_vip()
 			main.vip_in = 999
 		if shot.has("hire"): Game.s.guides[shot.hire] = 1
+		if shot.has("drinks"):   # drinks=9 (with decor=rooftop, in the evening): so many tourists are up at the bar and about to pay
+			for t: Tourism.Tourist in Game.tourism.all.filter(func(o): return o.body and o.state == "walk").slice(0, int(shot.drinks)):
+				t.spent += 40.0
+				Game.tourism.bar.book([t])
+				t.goal = RooftopBar.PLACE
+				Game.tourism.arrived(t)
+				if t.body: main.people.put_at(t.body, main.people.xyz(t.body.path[0]))
 		simulation.run(int(float(shot.get("run", "10")) / float(shot.get("step", "0.05"))))   # let the city run for a while first
 		if shot.has("rose"):   # until Matteo sells one
 			for i in 4000:
@@ -230,6 +245,10 @@ func frame() -> void:
 			Game.tourism.book.shown["c:" + Game.sites[0]] = float(shot.rich) / 7 / Game.tourism.price(Game.sites[0])
 			main.ui.show_fps = true
 		if shot.has("open") and Game.sites.has(shot.open): main.ui.open(shot.open)   # open=1 only raises every sight
+		if shot.has("news"):   # news=transit: just discovered (with known= the others); early=hall: tapped too early
+			Discovery._learn(shot.news)
+			Game.w.unseen = [shot.news]
+		if shot.has("early"): main.ui._later(shot.early)
 		if shot.has("tab"): main.ui.tab = shot.tab
 		if shot.has("page"): main.ui.page = shot.page      # with panel=settings: game, graphics, help or dev, there also dev=city, progress or speed
 		if shot.has("dev"): main.ui.dev = shot.dev
@@ -240,9 +259,6 @@ func frame() -> void:
 			main.ui.world.open()
 			if shot.has("pick"): main.ui.world.pick(shot.pick)
 			if shot.has("lon"): main.globe.t_yaw = -deg_to_rad(float(shot.lon)); main.globe.t_pitch = deg_to_rad(float(shot.get("lat", "10"))); main.globe.yaw = main.globe.t_yaw; main.globe.pitch = main.globe.t_pitch      # lon=-90 lat=20: this side of the Earth
-			if shot.has("cities"):
-				main.ui.world.city_list = true
-				main.ui.world.refresh()
 		if shot.has("go") and Game.city != shot.go:
 			Game.w.openAll = true
 			main.ui.world.open()

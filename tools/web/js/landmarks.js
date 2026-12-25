@@ -77,8 +77,11 @@ const PLOTS = {
   trevi: { w: 16, d: 13, rf: 5.5, rb: 2.5, tone: 'trevi' }, steps: { w: 18, d: 17, rf: 5, rb: 1.6, tone: 'steps' }, pantheon: { w: 15, d: 18, rf: 2.8, rb: 6.8, tone: 'pantheon' }, forum: { w: 21, d: 15, rf: 3.4, rb: 4.5, tone: 'forum' },
   colosseum: { w: 27, d: 24.8, rf: 9.6, rb: 12, tone: 'colosseum' }, castel: { w: 17, d: 18.4, rf: 3.2, rb: 2.6, tone: 'castel' }, circus: { w: 35.4, d: 17, rf: 5, rb: 5.5, tone: 'circus' }, peter: { w: 21, d: 27, rf: 6, rb: 4, tone: 'peter' }
 };
-/* Same number of points for every inset, so two outlines can be joined into a band. */
-function plotOutline({ w, d, rf, rb }, inset = 0) {
+/* Same number of points for every inset, so two outlines can be joined into a band. A plot with `free` has no
+   straight edge: 24 numbers, one every 15 degrees, say how far its outline swings inwards there. Nothing of the sight may stand outside. */
+function plotOutline(p, inset = 0) { const out = squareOutline(p, inset); return p.free ? out.map(([x, z]) => { const q = 1 - freeEdge(p, x, z) / (Math.hypot(x, z) || 1); return [x * q, z * q]; }) : out; }
+function freeEdge(p, x, z) { const n = p.free.length, a = (Math.atan2(z / p.d, x / p.w) / 6.283185 + 1) * n, i = Math.floor(a), t = a - i, f = p.free; return f[i % n] + (f[(i + 1) % n] - f[i % n]) * t * t * (3 - 2 * t); }
+function squareOutline({ w, d, rf, rb }, inset = 0) {
   const out = [], hw = w / 2, hd = d / 2, side = (x0, z0, x1, z1) => { const n = Math.max(2, Math.round(Math.hypot(x1 - x0, z1 - z0) / 1.6)); return [x0, z0, x1, z1, n]; };
   const corner = (cx, cz, r, a0) => { for (let i = 0; i <= 6; i++) { const a = a0 + i / 6 * Math.PI / 2, q = Math.max(0.2, r - inset); out.push([cx + Math.sign(cx) * Math.max(0, inset - r + 0.2) * -1 + Math.cos(a) * q, cz + Math.sign(cz) * Math.max(0, inset - r + 0.2) * -1 + Math.sin(a) * q]); } };
   const line = (s) => { const a = out.at(-1), [x0, z0, x1, z1, n] = s; s.from = out.length; for (let i = 1; i < n; i++) out.push([x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n]); return a; };
@@ -88,7 +91,10 @@ function plotOutline({ w, d, rf, rb }, inset = 0) {
   corner(hw - rb, -hd + rb, rb, Math.PI * 1.5); line(side(hw - inset, -hd + rb, hw - inset, hd - rf));
   return out;
 }
-function inPlot({ w, d, rf, rb }, x, z, inset = 0) {
+const freePlots = {};
+function inPlot(p, x, z, inset = 0) {
+  const { w, d, rf, rb } = p;
+  if (p.free) { const key = [w, d, p.free, inset], O = freePlots[key] || (freePlots[key] = plotOutline(p, inset)); let on = false; for (let i = 0, j = O.length - 1; i < O.length; j = i++) if (O[i][1] > z !== O[j][1] > z && x < (O[j][0] - O[i][0]) * (z - O[i][1]) / (O[j][1] - O[i][1]) + O[i][0]) on = !on; return on; }
   const hw = w / 2, hd = d / 2, r = z > 0 ? rf : rb, ax = Math.abs(x), az = Math.abs(z); if (ax > hw - inset || az > hd - inset) return false;
   return !(ax > hw - r && az > hd - r) || Math.hypot(ax - hw + r, az - hd + r) < r - inset;
 }
@@ -140,6 +146,9 @@ function shield(k, x, y, z, r, color = RO.bronze) { k.cyl(x, y, z, r, r, 0.08, 9
 function plaza(k, id, s) {
   const p = PLOTS[id], T = TONES[p.tone || 'warm'], R = k.rand, at = (i) => plotOutline(p, i), field = T.field[s - 1], line = T.line[Math.max(0, s - 3)];
   k.ao = false; const j = k.jitter; k.jitter = 0;
+  if (T.soft) {      // the paving of the town goes on, and from stage 3 a fine line of light follows the beds round it
+    k.slab(at(0), 0.12, 0.12, T.soft, T.side); if (s >= 3) k.lit(0.2, () => bandOn(k, at(1.3), at(1.38), 0.128, line)); k.jitter = j; k.ao = true; return;
+  }
   k.slab(at(0), 0.12, 0.12, T.top[s >= 4 ? 1 : 0], T.side); k.slab(at(0.32), 0.126, 0, field);
   const stones = s >= 3 ? T.fine : T.old;
   for (let i = 0; i < p.w * p.d * (T.star && s >= 3 ? 0 : s >= 3 ? 0.2 : 0.28); i++) {

@@ -24,6 +24,10 @@ check() {   # name, then the arguments for the game
 }
 
 python3 tools/check_textures.py && python3 tools/check_data.py || exit 1
+for rules in items discovery; do
+	timeout 120 "$godot" --headless --path . "res://tools/check_$rules.tscn" 2>&1 | grep -E "^(ok|WRONG|FAILED)|SCRIPT ERROR|  at:" | tee "$logs/$rules"
+	grep -q "^ok" "$logs/$rules" && ! grep -qE "WRONG|FAILED|ERROR" "$logs/$rules" || exit 1
+done
 
 jobs=()
 for city in rome paris cairo kyoto gastein berlin shanghai; do

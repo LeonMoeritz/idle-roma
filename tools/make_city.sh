@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # From the plan of a city (tools/web/js/<city>.js) to the city in the game: every step in its order, about five minutes.
 #   THREE=<three.min.js 0.160> bash tools/make_city.sh <city> [first step]
-#   1 export  2 ground  3 queues  4 plots  5 outskirts  6 models  7 streets  8 life  9 gaps, mountain, floor, tiles  10 park, hotel, checks
+#   1 export  2 ground  3 queues  4 plots  5 outskirts  6 models  7 streets  8 life  9 gaps, mountain, floor, tiles  10 park, hotel, town hall, checks
 # Needs godot, node with playwright, python3 with numpy, scipy, shapely and pillow. Check afterwards: tools/flicker.*, tools/clash.*, tools/check_cities.sh.
 set -euo pipefail
 cd "$(dirname "$0")/.."; c=$1; n=${2:-1}; raw=tools/raw/$c; T="$(mktemp -d)"; made=()
@@ -37,8 +37,12 @@ if step 9 finish; then
 fi
 if [ "$n" -le 10 ]; then      # the park and the door of the hotel, after everything around them stands
   at=$(python3 tools/parks.py where "$c"); if [ -n "$at" ]; then OUT="$T/near.bin" G park_near _n -- "$c" $at; NEAR="$T/near.bin" python3 tools/parks.py "$c"; fi      # not every city has a park
-  if [ "$c" != gastein ]; then python3 tools/hotels.py "$c"; cp tools/clean_models.gd models/_c.gd; made+=(_c); G build_models _b -- hotel; G hotels _p -- "$c"; fi      # the hotel on its plot; Haus Hirt is made with the sights
+  cp tools/clean_models.gd models/_c.gd; made+=(_c); python3 tools/halls.py "$c"; G build_models _b -- halls      # the town hall and the house of the specialist
+  if [ "$c" != gastein ]; then python3 tools/hotels.py "$c"; G build_models _b -- hotel; fi      # the hotel on its plot; Haus Hirt is made with the sights
+  G hotels _p -- "$c"      # and the old houses off these plots
+  if [ "$c" = rome ]; then python3 tools/rooftop.py; fi      # the ways to its rooftop bar
 fi
 if [ "$n" -le 10 ]; then OUT="$T/lights" G lights _l -- "$c"; python3 tools/lights.py "$c" "$T/lights"; fi      # every light has a source
 if [ "$n" -le 10 ]; then G wide_lamps _w -- "$c"; python3 tools/bars.py "$c"; python3 tools/stripes.py "$c" || echo "^ a crossing is in the wrong place"; python3 tools/deck_clear.py "$c" || echo "^ something sticks through a road on pillars"; python3 tools/lanes_on_road.py "$c" || echo "^ cars drive where there is no road"; python3 tools/one_line.py "$c" || echo "^ streets that lie in each other, or road without a street"; fi      # the stripes of the crossings, no further than the kerb
+OUT="$T/roam.bin" G roam_ground _o -- "$c"; python3 tools/roam.py "$c" "$T/roam.bin"      # squares, courts and lanes people may walk over, on the finished city
 echo "== $c is built"

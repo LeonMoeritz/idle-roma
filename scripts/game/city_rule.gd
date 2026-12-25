@@ -32,11 +32,11 @@ static func mood(t: Tourism.Tourist) -> float:
 		"rome": return STREET if t.done.any(func(q): return q in SQUARES) else 0.0
 		"kyoto":
 			var full := float(Game.tourism.all.size()) / maxi(1, Game.tourism.city_cap())
-			return QUIET if full <= CALM else lerpf(QUIET, -NOISE * CityService.guard("kyoto"), minf(1.0, (full - CALM) / (1.0 - CALM)))
+			return QUIET if full <= CALM else lerpf(QUIET, -NOISE * CityService.guard("kyoto") * TownHall.effect("crowd"), minf(1.0, (full - CALM) / (1.0 - CALM)))
 		"berlin":
 			var h := Game.hour()
 			if h >= NIGHT[0] or h < NIGHT[1]: return PARTY
-			if h >= MORNING[0] and h < MORNING[1]: return -GRUMPY * CityService.guard("berlin")
+			if h >= MORNING[0] and h < MORNING[1]: return -GRUMPY * CityService.guard("berlin") * TownHall.effect("grumpy")
 	return 0.0
 
 static func hot() -> bool: return id() == "cairo" and Game.hour() >= HEAT[0] and Game.hour() < HEAT[1]

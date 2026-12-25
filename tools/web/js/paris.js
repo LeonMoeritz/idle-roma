@@ -432,7 +432,7 @@ function parisPlan() {
   const X = (z) => river.x + river.amp * Math.sin(river.freq * (z + river.phase)), L = (z) => river.amp * river.freq * Math.cos(river.freq * (z + river.phase)), quay = (z, side) => [X(z) + side * (river.half + 3.8) * Math.hypot(1, L(z)), z], N = (z) => quay(z, 1), S = (z) => quay(z, -1);
   const head = end(1, 1), P = { x: head[0] + 9, z: head[1], r: 9 }, ring = (d) => ringAt(P, d);
   return {
-    map: { x: 0, z: -5, a: 92, b: 85, p: 2.8 }, river, bridges, piazza: P, rings: [E], boats: [[9, 11.5, 0.1], [-36, 11, 0.08]], park: [-64, 14], hills: PARIS_HILLS, balloons: [[62, 24, -24], [-50, 26, -46], [24, 23, 44]],
+    map: { x: 0, z: -5, a: 92, b: 85, p: 2.8 }, river, bridges, piazza: P, rings: [E], boats: [[9, 11.5, 0.1], [-36, 11, 0.08]], park: [-61.3, 14], hills: PARIS_HILLS, balloons: [[62, 24, -24], [-50, 26, -46], [24, 23, 44]],
     nodes: {
       gateW: G(-70), gateNW: G(-45), gateNE: G(46), gateSE: [N(79)[0], 79], gateIv: [S(77)[0], 77], gateSO: G(161), gateSW: G(-137), gateQs: [S(-86)[0], -86], gateQn: [N(-88)[0], -88],
       /* Place de la Concorde and the Etoile, both in driving order */

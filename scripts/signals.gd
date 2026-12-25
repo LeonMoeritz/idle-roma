@@ -11,6 +11,8 @@ const PHASE_STRIDE := 64
 
 var _lit_col: Array[Color] = []
 var _dark_col: Array[Color] = []
+var _lit_col_lin: Array[Color] = []
+var _dark_col_lin: Array[Color] = []
 var _lit_lin: Array[Color] = []
 var _node_ids: Dictionary[String, int] = {}
 var _spot_box: Dictionary[String, Box] = {}
@@ -40,9 +42,12 @@ var men := [MultiMesh.new(), MultiMesh.new()]   # the red man who stands, the gr
 func setup() -> void:
 	for k in 3:
 		var lc := Color(LIT[k])
+		var dc := Color(DARK[k])
 		_lit_col.append(lc)
-		_dark_col.append(Color(DARK[k]))
+		_dark_col.append(dc)
 		var lin := lc.srgb_to_linear()
+		_lit_col_lin.append(lin)
+		_dark_col_lin.append(dc.srgb_to_linear())
 		_lit_lin.append(Color(lin.r, lin.g, lin.b, 1.9))
 	var y: Array = Game.data.lightY
 	for j in Game.data.signals:
@@ -59,10 +64,8 @@ func setup() -> void:
 	ball.height = 0.32
 	ball.radial_segments = 8
 	ball.rings = 4
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/signal.gdshader")
 	_layer(lens, _front(ball), posts.size() * 3, m)
 	var g := ShaderMaterial.new()
 	g.shader = preload("res://shaders/halo.gdshader")
@@ -620,7 +623,7 @@ func update(dt: float) -> void:
 		var s := _state_key(_post_box[i], _post_key[i])
 		if s == p[2]: continue
 		p[2] = s
-		for k in 3: lens.set_instance_color(i * 3 + k, _lit_col[k] if k == s or s == 3 and k < 2 else _dark_col[k])
+		for k in 3: lens.set_instance_color(i * 3 + k, _lit_col_lin[k] if k == s or s == 3 and k < 2 else _dark_col_lin[k])
 		s %= 3
 		glow.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * Roads.SIZE), p[3][s]))
 		glow.set_instance_custom_data(i, _lit_lin[s])

@@ -1,34 +1,64 @@
 extends UiPanel
-## The sights, city projects, transport, policies and decorations.
+## The sights, city projects, transport, the town hall and decorations.
 
 const Sights := preload("res://scripts/ui/panels/sights_panel.gd")
-var sights: Sights           # the page with the sights, while it is open
+const Hall := preload("res://scripts/ui/panels/hall_panel.gd")
+const Lab := preload("res://scripts/ui/panels/lab_panel.gd")
+var page: UiPanel            # the page with the sights or the town hall, while it is open: a panel of its own
+
+var badges := {}             # page -> the red number on its button
+
+func _show_badges() -> void:
+	for p in badges: count(badges[p], ui.build_badges.get(p, 0), Discovery.new_at("tab", p))
 
 func title() -> String: return Game.t("Build")
 
-func build() -> Control:
-	var tabs := choice([["sights", Game.t("dock_list") if Game.lang == "de" else Game.t("Sights")], ["projects", Game.t("Projects")], ["transit", Game.t("Transport")], ["policies", Game.t("Policies")], ["decor", Game.t("Decor")]], ui.tab, func(v):
+## Only the sights so far: no pages yet.
+func _paged() -> bool: return ui.knows_tab("projects") or ui.knows_tab("transit")
+
+## The tabs stay where they are while the page below them scrolls.
+func head() -> Control:
+	if not _paged(): return null
+	var tabs := choice([["sights", Game.t("dock_list") if Game.lang == "de" else Game.t("Sights")], ["projects", Game.t("Projects")], ["transit", Game.t("Transport")], ["hall", Game.t("Town hall")], ["decor", Game.t("Decor")]].filter(func(q): return ui.knows_tab(q[0])), ui.tab, func(v):
 		ui.tab = v
 		ui.sound("tap")
 		ui.render())
-	var rows := column(8, [tabs])
+	var pages := ["sights", "projects", "transit", "hall", "decor"].filter(ui.knows_tab)
+	for i in pages.size():      # the number of the button in the bar, here for each page
+		var b := badge(20, 12)
+		tabs.get_child(0).get_child(i).add_child(b)
+		b.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		b.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		b.offset_right = 4
+		b.offset_top = -13      # above the word
+		b.offset_bottom = 7
+		badges[pages[i]] = b
+	_show_badges()
+	var gap := Control.new()      # so that the numbers stay clear of the title
+	gap.custom_minimum_size.y = 5
+	return column(0, [gap, tabs])
+
+func build() -> Control:
+	if not ui.knows_tab(ui.tab) or not _paged(): ui.tab = "sights"
+	var rows := column(8, [])
 	if ui.tab == "sights":
-		sights = Sights.new()
-		sights.ui = ui
-		sights.main = main
-		rows.add_child(sights.build())
+		_show(Sights.new(), rows)
 		return rows
 	if ui.tab == "projects":
 		for t in Economy.transit_list():
-			if t.kind == "falls": rows.add_child(_hub_card(t))
-		if Hotel.exists(): rows.add_child(hotel_card())
-		var shown := not CityService.exists() or not CityService.calls()      # the city service stands among them by its price; Rome's workshop is only on the map
+			if t.kind == "falls" and Discovery.knows("transit"): rows.add_child(_hub_card(t))
+		if Hotel.exists() and Discovery.knows("hotel"): rows.add_child(hotel_card())
+		if Discovery.knows("lab"): rows.add_child(_lab_card())
+		var next := 3 if Economy.stars() < Discovery.FEW else 99      # so many that are not built yet
+		var shown := not CityService.exists() or not CityService.calls() or not Discovery.knows("service")      # the city service stands among them by its price; Rome's workshop is only on the map
 		for p in Game.data.city.projects:
 			if p.id == "bus": continue      # stands with the transport
 			if not shown and p.cost > CityService.cost():
 				shown = true
 				rows.add_child(_service_card())
 			var done := Economy.has_project(p.id)
+			if not done: next -= 1
+			if next < 0 and not done: continue
 			var right: Control = label(Game.t("Built"), 16, Color("#35a05a"), HEAD) if done else price_button("pc_" + p.id, p.cost, func(): Economy.build(p.id))
 			rows.add_child(item(p.icon, Texts.project_name(p), _income(p, done), right))
 		return rows
@@ -37,14 +67,26 @@ func build() -> Control:
 			if t.kind != "falls": rows.add_child(_hub_card(t))
 			if t.kind == "parking": rows.add_child(_bus_card())
 		return rows
-	if ui.tab == "decor":
-		for q in Gems.DECOR: rows.add_child(_decor_card(q))
+	if ui.tab == "hall":
+		_show(Hall.new(), rows)
 		return rows
-	w.hearts = label("", 24, INK, HEAD)
-	w.places = paragraph("", 14, INK)
-	rows.add_child(row(8, [icon("heart", 32), w.hearts, w.places]))
-	for id in Policies.ALL: rows.add_child(_policy_card(id))
+	for q in Gems.list(): rows.add_child(_decor_card(q))
 	return rows
+
+func _show(p: UiPanel, rows: Container) -> void:
+	page = p
+	page.ui = ui
+	page.main = main
+	rows.add_child(page.build())
+
+## The house of the specialist, as in its own panel. Its price button belongs to this one.
+func _lab_card() -> Control:
+	var lab := Lab.new()
+	lab.ui = ui
+	lab.main = main
+	var card: Control = lab.house_card(false)
+	prices += lab.prices
+	return card
 
 func _service_card() -> Control:
 	var q := CityService.info()
@@ -53,58 +95,10 @@ func _service_card() -> Control:
 	b.custom_minimum_size.x = 104
 	return item(q.icon, Game.t(q.name), column(4, [paragraph(Game.t(q.text)), service_facts()] if l == 0 else [service_facts()]), b)
 
-## What a project does to all income, and what that would be right now.
+## What a project does to all income, green as long as it is not built.
 func _income(p: Dictionary, done: bool) -> Control:
 	var times := percent(p.mult - 1.0)
-	if done: return facts([fact("cash", "All income", times)])
-	var now := fact("cash", "Per day", " ", " ", INK, "ps_" + p.id)
-	w["ps_box_" + p.id] = now
-	return facts([fact("cash", "All income", "", times), now])
-
-## What a policy changes: picture and name of everything in Policies.ALL.
-const EFFECTS := {
-	"spend": ["cash", "Guests spend"], "room": ["person", "Room in town"], "desk": ["ticket", "Ticket speed"], "mood": ["smile", "Mood"],
-	"evening": ["moon", "Income from 18:00"], "morning": ["sun", "Income before noon"], "seen": ["cash", "Per sight seen"],
-	"visit": ["clock", "Length of visits"], "wait": ["clock", "Waiting stress"], "hearts": ["heart", "Hearts"],
-}
-
-## What gets better, now and with the next level, and in red the price of it.
-func _effects(id: String, l: int) -> Control:
-	var p: Dictionary = Policies.ALL[id]
-	var brings: Array = []
-	for k in p.good:
-		var v: Array = p.good[k].map(func(x): return percent(_part(k, x)))
-		brings.append(fact(EFFECTS[k][0], EFFECTS[k][1], v[l - 1] if l else "", v[l] if l < Policies.MAX else ""))
-	if id == "water" and Game.city == "cairo": brings.append(fact("sun", "Heat stress", percent(-1) if l else "", "" if l else percent(-1)))
-	for k in p.bad: brings.append(fact(EFFECTS[k][0], EFFECTS[k][1], percent(_part(k, p.bad[k])), "", RED2))
-	return facts(brings)
-
-## The change in it: some are factors, some are added.
-func _part(k: String, x: float) -> float: return x if k in ["mood", "seen"] else x - 1.0
-
-## A policy: what it does, its levels, the button for the next one and the switch.
-func _policy_card(id: String) -> Control:
-	var p: Dictionary = Policies.ALL[id]
-	var l := Policies.level(id)
-	var on := Policies.is_on(id)
-	var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), HEAD)
-	if l < Policies.MAX:
-		var b := press(row(5, [icon("heart", 24), label(str(Policies.cost(id)), 16, BROWN, HEAD)]), 42, GOLD, GOLD2, func():
-			if Policies.improve(id): ui.sound("up"), 13, 10)
-		b.custom_minimum_size.x = 92
-		w["pol_" + id] = b
-		right = b
-	var pips: Array = []
-	for i in Policies.MAX: pips.append(panel(GOLD2 if i < l else Color("#dcc193"), 3, 9, 3, []))
-	var body := column(5, [row(3, pips), _effects(id, l)])
-	if l:
-		var s := switch(Game.t("In force"), on, func():
-			if Policies.switch(id): ui.sound("tap"))
-		w["sw_" + id] = s
-		body.add_child(s)
-	var card := item(p.icon, Game.t(p.name), body, right)
-	if on: card.add_theme_stylebox_override("panel", style(Color("#ffe08a"), 14, 11, 8))
-	return card
+	return facts([fact("cash", "All income", times if done else "", "" if done else times)])
 
 func _decor_card(q: Dictionary) -> Control:
 	var n := SpecialGuests.attractiveness()
@@ -121,22 +115,11 @@ func _decor_card(q: Dictionary) -> Control:
 			ui.render())]), label(Game.t("Bought"), 16, Color("#35a05a"), HEAD))
 
 func refresh() -> void:
-	if sights:
-		sights.refresh_prices()
-		sights.refresh()
+	_show_badges()
+	if page:
+		page.refresh_prices()
+		page.refresh()
 		return
-	for p in Game.data.city.projects:      # what they earn changes all the time
-		if not w.has("ps_" + p.id): continue
-		var now := Economy.per_day()
-		w["ps_box_" + p.id].visible = now > 0
-		w["ps_" + p.id].text = Texts.fmt(now)
-		w["ps_" + p.id + "_next"].text = Texts.fmt(now * p.mult)
-	if not w.has("hearts"): return
-	w.hearts.text = Texts.fmt(Happiness.hearts())
-	w.places.text = Game.t("%d of %d policies in force") % [Policies.active().size(), Policies.slots()]
-	for id in Policies.ALL:
-		if w.has("pol_" + id): w["pol_" + id].disabled = Happiness.hearts() < Policies.cost(id)
-		if w.has("sw_" + id): w["sw_" + id].modulate.a = 1.0 if Policies.is_on(id) or Policies.active().size() < Policies.slots() else 0.45
 
 ## The bus service: every star puts more seats into each bus.
 func _bus_card() -> Control:

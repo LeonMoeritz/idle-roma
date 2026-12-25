@@ -23,6 +23,7 @@ LANE, KERB, WALK = 1.92, 0.18, 3.0               # half widths as in world.js: t
 ROUND, SOFT = 2.8, 1.2                           # corners where streets meet; corners of the pavement
 TAR_Y, KERB_Y, WALK_Y, SQUARE_Y, BASE_Y = 0.124, 0.13, 0.1, 0.1, 0.055
 PLAIN, FACETS = 0, 21
+BAY = '#8f8a83'             # the ground shader lays small dark setts where it sees this colour (made_of() in shaders/lowpoly.gdshaderinc)
 STYLE = {
     # tar: the streets; pave: the pavement; foot: the band round the houses; base: courtyards; square: around the sights
     'paris': dict(tar='#7c7e80', under='#958d82', kerb='#e3dccc', pave='#c8bda9', base='#ccb998', square='#d2c2a2', trim='#e9dfca', lawn='#7fb548', path='#e2cda0',
@@ -34,7 +35,7 @@ STYLE = {
     'rome': dict(tar='#827d78', under='#9c8a74', kerb='#ecdcbc', pave='#d2b88f', base='#dcb883', square='#dcbf91', trim='#f2e2c2', lawn='#86b548', path='#e6cc98',
                  river=dict(stone='#d8bd92', cap='#f0ddb6', moss='#7b7a55'), foot='#bd9c74'),
     'shanghai': dict(tar='#74777f', under='#7f838c', kerb='#ced2d8', pave='#a9adb5', base='#a1a5ad', square='#a9adb4', trim='#c9cdd3', lawn='#76b653', path='#c2c5cb',
-                  river=dict(stone='#9aa0a9', cap='#cfd4da', moss='#5f7468'), foot='#8b9099', lane='#b3a39d'),
+                  river=dict(stone='#9aa0a9', cap='#cfd4da', moss='#5f7468'), foot='#8b9099', lawns=(3.0, 60)),
 }
 # the shader lays cobbles where a face has exactly the colour of `tar` or `pave` (cobbles() in shaders/lowpoly.gdshaderinc): there every face keeps its shade
 STYLE['berlin'] = dict(tar='#6f7174', under='#79746a', kerb='#b9b4a8', pave='#bab2a4', base='#9f9786', square='#b3aa99', trim='#c4bdae', lawn='#879d50', path='#b9ab87',
@@ -323,7 +324,7 @@ def main(city):
     first = cap(LANE); tar = closed(first, ROUND)
     tar = unary_union([Polygon(q.exterior, [h for h in q.interiors if Polygon(h).area > 14]) for q in areas(tar)]); tar = opened(tar, 1.0).union(first).simplify(0.01)
     if channel and water.fit: tar = opened(tar.difference(water.solid().buffer(0.85)), 0.5).union(first).simplify(0.01)      # the rounding of a corner leaves a way past the last pillar of a parapet
-    parks, lines_, stand = (Polygon(), [], Polygon()) if even else bays.plan(raw, T, json.load(open(f'{ROOT}/data/{city}.json')), tar, land, river, triangles)      # the kerb steps back where cars park
+    parks, lines_, stand, rim = (Polygon(), [], Polygon(), Polygon()) if even else bays.plan(raw, T, json.load(open(f'{ROOT}/data/{city}.json')), tar, land, river, triangles)      # the kerb steps back where cars park
     if not parks.is_empty: tar = opened(closed(tar.union(parks), 0.35), 0.3).union(first).union(parks.buffer(-0.12)).simplify(0.01)
     green = unary_union([substring(l, a, b).buffer(e['strip'], quad_segs=6) for e, l in lines for a, b in e.get('strips', [])]); tar = tar.difference(green)      # the strip between the two directions of a main street
     walk = tar.buffer(WALK - LANE, quad_segs=8).union(unary_union([l.buffer(e['front'] - 0.1, cap_style='flat') for e, l in lines if e.get('wide')])).difference(green); behind = [Point(x - t[0] * 4, z - t[1] * 4).buffer(4, cap_style='square') for x, z, t in ends]
@@ -337,7 +338,7 @@ def main(city):
     if even: g.fill(core, TAR_Y, C['tar'], FACETS)
     else:
         stand = stand.intersection(core); g.facets(core.difference(stand), TAR_Y, C['tar'], 2.2, 0.03)
-        if not stand.is_empty: g.facets(stand, TAR_Y, 0.8 * np.array(C['tar']) + 0.2 * np.array(C['pave']), 1.3, 0.03)      # where cars park the ground is a little lighter; the painted line lies on the seam
+        if not stand.is_empty: rim = rim.intersection(stand); g.fill(stand.difference(rim), TAR_Y, rgb(BAY), FACETS); g.fill(rim, TAR_Y, 0.35 * np.array(C['tar']) + 0.65 * np.array(C['kerb']))      # paved with setts, a row of kerb stones laid flat along the street
     shaft = unary_union([Polygon([(t['x'] + a * math.cos(t['ry']) + b * math.sin(t['ry']), t['z'] - a * math.sin(t['ry']) + b * math.cos(t['ry'])) for a, b in ((p['ramp'] - p['half'], p['foot'] - 1.2), (p['ramp'] + p['half'], p['foot'] - 1.2), (p['ramp'] + p['half'], p['top']), (p['ramp'] - p['half'], p['top']))])
         for t in json.load(open(f'{ROOT}/data/{city}.json')).get('transit', []) if t['kind'] == 'parking' for p in [t['ramp']] if p['deep'] > 0])      # the ramp of the car park goes down through it
     g.fill(land.buffer(0.3).difference(unary_union([shaft, *([river.buffer(0.02).difference(decks)] if channel else [])])), -0.04, C['under'])      # where facets meet there can be a pinhole: nobody shall see the sky through it
@@ -427,7 +428,8 @@ def main(city):
     np.concatenate([ok.ravel(), zebra.ravel()]).tofile(raw + 'walk.map'); print(joined, 'places where people squeeze past a post;', int(more.sum()), 'more cells of pavement to walk on')
     feet = unary_union([box(x - 0.26, z - 0.26, x + 0.26, z + 0.26) for x, z in zip(X[ok > 0], Z[ok > 0])]); used = unary_union([walk.buffer(1.6), closed(feet, 0.8).buffer(0.5), square.union(trim).buffer(0.8), built.buffer(0.55), river.buffer(1.4), hole.buffer(1.5)])
     if even: walk = tar.buffer(PAVE, quad_segs=8).intersection(walk.union(land)).union(yards); used = unary_union([walk, trodden.buffer(0.12), square.union(trim).buffer(0.25), closed(built, 0.9).buffer(0.3), hole.buffer(0.5), river.buffer(0.42), brook.buffer(0.3)])
-    lawn = MultiPolygon([q for q in areas(opened((land.difference(tar).difference(hole) if even else free).difference(used), 0.5 if even else 0.8).simplify(0.03)) if q.area > 7])
+    wide, least = C.get('lawns', (0.5 if even else 0.8, 7))      # lawns: a town of stone has none in the strips left over between its walks
+    lawn = MultiPolygon([q for q in areas(opened((land.difference(tar).difference(hole) if even else free).difference(used), wide).simplify(0.03)) if q.area > least])
     if even: lawn = unary_union([lawn, *(q for q in areas(opened(unary_union([river, brook]).buffer(2.2).intersection(land).difference(unary_union([tar, used, lawn])), 0.12)) if q.area > 0.8)]); lawn = MultiPolygon(areas(lawn))      # grass, not gravel, on the narrow strip between a path and the water
     border = lawn.buffer(-0.16, quad_segs=4)
     if even: border = unary_union([border, lawn.intersection(town.exterior.buffer(0.45))]).buffer(0)      # the meadow goes on outside: no edging across it

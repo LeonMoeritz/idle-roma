@@ -26,16 +26,16 @@ PI2 = math.pi * 2
 # the shore of the ponds, the walk around them and the benches, as in tools/web/js/park.js and world.js (`plan.park`)
 def rome_shore(a): q = 1 + .15 * math.sin(2 * a + .5) + .1 * math.sin(3 * a + 2.4) + .035 * math.sin(5 * a + 1); return .7 + math.cos(a) * 5 * q, .7 + math.sin(a) * 3.35 * q
 def rome_edge(a): q = .97 + .04 * math.sin(a * 3 + .5) + .025 * math.sin(a * 5 + 1); return math.cos(a) * 11.4 * q, math.sin(a) * 9.1 * q
-PARIS_LAWN = [10.4, 9.4, 9.1, 9, 8.7, 8.7, 8.8, 9.3, 9.1, 9.3, 10.6, 10.8, 10.2, 9.3, 9.2, 8.9, 8.9, 9.2, 10.2, 10.6, 10.4, 9.4, 9.2, 9.2, 9.3, 9.5, 9.9, 9.7, 9.9, 11, 11.6, 11.7, 12, 11.7, 11.5, 11]
-def paris_shore(a): q = 1 + .12 * math.sin(2 * a + 2.3) + .09 * math.sin(3 * a + .4) + .035 * math.sin(5 * a + 2); return -.2 + math.cos(a) * 5.3 * q, .1 + math.sin(a) * 4 * q
+PARIS_LAWN = [7.7, 7.0, 6.7, 6.6, 6.8, 6.8, 7.0, 7.4, 8.0, 8.8, 9.2, 10.5, 11.2, 10.1, 10.7, 9.5, 8.3, 7.6, 7.2, 7.1, 7.2, 7.5, 8.1, 9.1, 10.3, 10.3, 9.9, 10.0, 10.4, 10.4, 10.1, 10.1, 9.5, 9.1, 8.6, 8.1]
+def paris_shore(a): q = 1 + .12 * math.sin(2 * a + 2.3) + .09 * math.sin(3 * a + .4) + .035 * math.sin(5 * a + 2); return .1 + math.cos(a) * 4.5 * q, .1 + math.sin(a) * 3.9 * q
 def paris_edge(a): u = (a / PI2 % 1) * 36; i = int(u); q = PARIS_LAWN[i % 36] * (1 - u + i) + PARIS_LAWN[(i + 1) % 36] * (u - i); return math.cos(a) * q, math.sin(a) * q
 def spot(shore, edge):
     def at(a, t): (p, q), (r, s) = shore(a), edge(a + .3 * t * t * math.sin(a * 2 + 1.2)); return p + (r - p) * t, q + (s - q) * t
     return at
-def own(shore, edge, benches, t): f = spot(shore, edge); return {'shore': shore, 'walk': lambda a: f(a, .24), 'benches': [(*f(a, t), math.atan2(shore(a)[0] - f(a, t)[0], shore(a)[1] - f(a, t)[1])) for a in benches]}
+def own(shore, edge, benches): f = spot(shore, edge); return {'shore': shore, 'walk': lambda a: f(a, .24), 'benches': [(*f(a, t), math.atan2(shore(a)[0] - f(a, t)[0], shore(a)[1] - f(a, t)[1])) for a, t in benches]}
 COMMON = {'shore': lambda a: (6.5 * math.cos(a), 4.5 * math.sin(a)), 'walk': lambda a: (8.3 * math.cos(a), 6.3 * math.sin(a)),
           'benches': [(math.cos(a) * 7.4, math.sin(a) * 5.4, math.atan2(-math.cos(a), -math.sin(a))) for a in (.9, 2.2, 3.9)]}
-PARKS = {'rome': ((84, -55), own(rome_shore, rome_edge, (.78, 1.85, 5.2), .33)), 'paris': ((-64, 14), own(paris_shore, paris_edge, (.62, 1.62, 2.2, 3.28, 3.86), .34)),
+PARKS = {'rome': ((84, -55), own(rome_shore, rome_edge, ((1.04, .36), (1.85, .33), (5.2, .33)))), 'paris': ((-61.3, 14), own(paris_shore, paris_edge, ((.72, .48), (1.75, .38), (2.1, .36), (1.08, .48), (3.86, .36)))),
          'kyoto': ((6.5, -12.5), COMMON), 'cairo': ((62, 5), COMMON), 'berlin': ((-60, -4), COMMON)}
 HOTELS = {'gastein': ('hirt', (-4.85, 1.62))}        # the sight, and the middle one of the glass doors in its own frame (buildHirt in tools/web/js/gastein.js)
 
