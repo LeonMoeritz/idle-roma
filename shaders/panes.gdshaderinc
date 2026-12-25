@@ -141,41 +141,98 @@ vec3 painted(vec3 c, vec3 wn, vec3 eye, float px, float id, out float glass, out
 	// lit gets darker by night instead. The digits behind the comma of the glow are the number of the house.
 	if (kind > 15 && kind < 20) id = mod(floor(id * 4.0 + 0.5), 977.0);      // the same for every pixel, or the dice fall anew in each
 	if (kind == 16 || kind == 17) {
-		bool flats = kind == 17;
-		vec2 n = max(vec2(1.0), floor(2.0 * h / (flats ? vec2(0.74, 0.78) : vec2(0.52, 0.78)) + 0.5)), s = 2.0 * h / n, k = floor((p + h) / s), f = p + h - (k + 0.5) * s;
-		float a = hash1(k + id), b = hash1(k * 1.7 + id + 3.0), see = seen_by(s.x, px), up = clamp((p.y + h.y) / (2.0 * h.y), 0.0, 1.0);
-		vec2 o = flats ? vec2(0.21, 0.2) : vec2(s.x * 0.5 - 0.03, s.y * 0.5 - 0.1);
-		float hole = cover(o.x - abs(f.x), px) * cover(o.y - abs(f.y - (flats ? 0.05 : 0.0)), px), on = step(a, flats ? 0.5 : 0.36 + 0.2 * step(0.8, hash1(vec2(k.y, id))));      // some floors work late
-		vec3 room_ = b < (flats ? 0.7 : 0.42) ? vec3(1.0, 0.62, 0.26) : b < 0.9 ? vec3(0.72, 0.86, 1.0) : vec3(0.35, 0.95, 1.0), wall = c, pane_;
+		bool flats = kind == 17, old_ = id > 796.5 && id < 871.5;      // an old house of few floors
+		vec2 want = old_ ? vec2(0.86, 1.4) : flats ? vec2(0.78, 1.4) : vec2(0.45, 1.4);      // a storey is as high as in tools/web/js/skyline.js: a little more than a person
+		float style = flats ? 0.0 : floor(4.0 * hash1(vec2(id, 7.0)));      // 0 = all glass, 1 = ribbons of windows, 2 = fins from top to bottom, 3 = a frame every third pane
+		vec2 n = max(vec2(1.0), floor(2.0 * h / want + 0.5)), s = 2.0 * h / n, k = floor((p + h) / s), f = p + h - (k + 0.5) * s;
+		vec2 room_ = vec2(flats ? k.x : floor((k.x + floor(3.0 * hash1(vec2(k.y, id + 5.0)))) / (2.0 + floor(2.0 * hash1(vec2(id, 41.0))))), k.y);      // two or three panes are one room
+		float a = hash1(room_ + id), b = hash1(k * 1.7 + id + 3.0), see = seen_by(s.x, px), up = clamp((at.y - 1.5) / 26.0, 0.0, 1.0), floor_ = hash1(vec2(k.y, id));
+		vec2 o = flats ? s * vec2(0.3, 0.27) : vec2(s.x * 0.5 - (style == 1.0 ? 0.006 : style == 2.0 ? 0.05 : 0.016), s.y * (style == 1.0 ? 0.31 : 0.36));
+		// What gives a tall front its scale from afar: floors full of machines behind louvres, and piers from top to bottom. Both stand out: a lit side, and a shadow beside them
+		float every_ = 8.0 + floor(4.0 * hash1(vec2(id, 21.0))), plant = flats || old_ ? 0.0 : step(mod(floor(at.y / s.y) + floor(9.0 * hash1(vec2(id, 23.0))), every_), 0.5), bay = (style == 2.0 ? 4.0 : style == 1.0 ? 7.0 : 5.0) * s.x;
+		float to_pier = every(p.x + h.x, bay), side_ = dot(g_sun, vec3(wn.z, 0.0, -wn.x)) > 0.0 ? 1.0 : -1.0, pier = flats || old_ || n.x < 5.0 ? 0.0 : rule(to_pier, 0.05, px), beside = flats || old_ || n.x < 5.0 ? 0.0 : clamp(1.0 - (-to_pier * side_ - 0.05) / 0.13, 0.0, 1.0) * step(0.05, -to_pier * side_);
+		float rise_ = flats ? s.y * 0.06 : s.y * 0.48 - o.y, hole = cover(o.x - abs(f.x), px) * cover(o.y - abs(f.y - rise_), px);
+		hole *= 1.0 - max(pier, plant);
+		vec3 d = normalize(at - eye), wall = c, pane_;
+		float gone_ = 1.0 - abs(dot(d, wn)), mirror = 0.16 + 0.84 * gone_ * gone_ * gone_;
+		// The room behind the pane: light from the ceiling, and dark shapes in front of its far wall. They move against the frame
+		vec2 slip = vec2(dot(d.xz, vec2(wn.z, -wn.x)), d.y) / max(dot(d, -wn), 0.35), in_ = f + slip * 0.16;
+		float room = 0.82 + 0.4 * smoothstep(-o.y, o.y, in_.y) - 0.22 * step(in_.y + o.y, s.y * (0.1 + 0.4 * hash1(floor(vec2(in_.x / (s.x * 0.31), k.y)) + id))) * seen_by(s.x * 0.3, px);
+		// by night: many small lights, most of them dim, a floor here and there that works late, and quarters of the front that are asleep
+		float busy = flats ? 0.5 : 0.2 + 0.4 * smoothstep(0.35, 0.75, hash1(floor(k / vec2(7.0, 3.0)) + id)) + 0.6 * step(0.9, floor_), on = step(a, busy), much = 0.16 + 0.84 * b * b * b;
+		if (floor_ > 0.9 && !flats) much = 0.55 + 0.2 * b;
+		float hue = hash1(k * 2.3 + id + 11.0);
+		vec3 lamp = flats ? (hue < 0.62 ? vec3(1.0, 0.6, 0.27) : hue < 0.95 ? vec3(0.7, 0.83, 1.0) : vec3(1.0, 0.3, 0.6)) : hue < 0.24 ? vec3(1.0, 0.64, 0.32) : hue < 0.8 ? vec3(0.55, 0.76, 1.0) : vec3(0.16, 0.8, 1.0);
+		vec3 dusk_ = vec3(0.0);
 		if (flats) {
-			pane_ = vec3(0.03, 0.045, 0.06) * (0.8 + 0.8 * b);
-			wall *= 1.0 - 0.22 * rule(f.y + s.y * 0.5, 0.03, px) - 0.1 * step(0.5, fract(k.x * 0.25 + 0.1)) * see;
-			float box = cover(0.13 - abs(f.x + 0.06), px) * cover(0.055 - abs(f.y + 0.235), px) * step(0.45, b);      // the cooler under the window
+			pane_ = vec3(0.03, 0.045, 0.06) * (0.8 + 0.8 * b) + vec3(0.14, 0.19, 0.24) * mirror;
+			wall *= 1.0 - 0.24 * rule(f.y + s.y * 0.5, 0.018, px) - 0.1 * step(0.5, fract(k.x * 0.25 + 0.1)) * see;
+			float box = cover(s.x * 0.17 - abs(f.x + s.x * 0.08), px) * cover(s.y * 0.07 - abs(f.y + s.y * 0.32), px) * step(0.45, b);      // the cooler under the window
 			wall = mix(wall, vec3(0.62, 0.64, 0.64), box);
-			float cloth = cover(0.2 - abs(f.x), px) * cover(0.06 - abs(f.y + 0.24), px) * step(b, 0.2);              // washing on a pole
-			wall = mix(wall, a < 0.3 ? vec3(0.72, 0.1, 0.09) : a < 0.6 ? vec3(0.85) : vec3(0.1, 0.32, 0.62), cloth);
+			float cloth = cover(s.x * 0.27 - abs(f.x), px) * cover(s.y * 0.08 - abs(f.y + s.y * 0.33), px) * step(b, 0.16);              // washing on a pole
+			wall = mix(wall, a < 0.3 ? vec3(0.55, 0.12, 0.13) : a < 0.6 ? vec3(0.75) : vec3(0.12, 0.3, 0.52), cloth);
 		} else {
-			vec3 r = reflect(normalize(at - eye), wn);
-			pane_ = mix(c * 0.55, vec3(0.5, 0.68, 0.86), clamp(0.18 + 0.4 * up + 0.35 * r.y + 0.1 * (a - 0.5), 0.0, 0.8));      // the sky in the glass, a little different in each
-			wall = mix(c, vec3(0.75, 0.8, 0.86), 0.35);
+			// Glass. No two panes hang quite straight: each mirrors a slightly different spot, and that is what makes a front of glass look like one
+			vec2 crook = (vec2(a, b) - 0.5) * vec2(0.11, 0.07) * see;
+			vec3 r = reflect(d, normalize(wn + vec3(wn.z, 0.0, -wn.x) * crook.x + vec3(0.0, crook.y, 0.0)));
+			// higher up the sky, with clouds that are drawn out along the front ...
+			vec2 sky_at = r.xz * 2.6 + at.xz * 0.045 + vec2(at.y * 0.11, -at.y * 0.07);
+			float cloud = smoothstep(-0.1, 0.55, dot(waves(vec3(sky_at.x * 1.7 + sky_at.y, sky_at.y * 2.3 - sky_at.x * 0.7, sky_at.x * 3.9 + sky_at.y * 3.1)), vec3(0.42, 0.38, 0.2)));
+			vec3 sky = mix(mix(vec3(0.62, 0.76, 0.88), vec3(0.16, 0.36, 0.66), clamp(0.35 + 0.9 * up + 0.8 * crook.y / 0.07 * 0.25, 0.0, 1.0)), vec3(0.93, 0.95, 0.98), cloud * 0.62);
+			// ... further down what stands across the street, or the street itself
+			float far = min((at.y - 0.2) / max(-r.y, 0.12), 34.0), town = 0.0;
+			vec2 there = at.xz + r.xz * far;
+			if (g_hollow_box.z > 0.0) for (int i = 0; i < (SIMPLE ? 1 : 3); i++) {
+				float t = far * (SIMPLE ? 0.55 : 0.2 + 0.28 * float(i)); vec2 q_ = at.xz + r.xz * t;
+				float high = textureLod(g_hollow, (q_ - g_hollow_box.xy) * g_hollow_box.zw, 0.0).g * 64.0;
+				town = max(town, smoothstep(-0.8, 0.8, high - at.y - r.y * t));
+			}
+			vec3 across = mix(vec3(0.17, 0.2, 0.25), c * 0.3 + vec3(0.05, 0.07, 0.1), 0.5) * (0.75 + 0.5 * step(0.5, fract((at.y + r.y * far * 0.5) * 1.28)) * town);
+			float open = smoothstep(0.05, 0.75, up + 0.22 * cloud - 0.3 * town + 0.25 * gone_);
+			vec3 seen_ = mix(mix(vec3(0.3, 0.34, 0.39), across, town), sky, open);
+			float sun_ = pow(max(0.0, dot(vec3(r.x, abs(r.y), r.z), g_sun)), 60.0);
+			pane_ = mix(c * (0.34 + 0.12 * b), seen_, clamp(mirror + 0.24 * open, 0.0, 0.85)) + vec3(1.0, 0.9, 0.72) * sun_ * 0.8;
+			// by night it mirrors the lights of the street, colour and all
+			dusk_ = vec3(0.012, 0.022, 0.05) * (1.0 + 1.5 * up) + c * 0.05 + textureLod(g_lamps, (there - g_box.xy) * g_box.zw, 0.0).rgb * (0.1 + 0.5 * mirror) * (1.0 - 0.6 * town) * smoothstep(26.0, 3.0, far);
+			wall = style == 1.0 ? mix(c, vec3(0.72, 0.77, 0.83), 0.6) : style == 2.0 ? mix(c, vec3(0.6, 0.66, 0.74), 0.45) : mix(c * 0.7, vec3(0.5, 0.57, 0.66), 0.35);
+			// the glass goes on in front of the floor slab, only darker and never lit; a thin bar parts each pane
+			if (style == 0.0 || style == 3.0) wall = mix(wall, pane_ * 0.62, cover(s.x * 0.5 - 0.016 - abs(f.x), px) * step(f.y, rise_ - o.y - 0.03) * step(0.03 - s.y * 0.5, f.y));
+			pane_ *= 1.0 - 0.35 * rule(f.y - rise_ + o.y * 0.45, 0.016, px);
 		}
-		vec3 night = mix(pane_ * 0.25, room_ * (0.45 + 0.55 * b), on), day = mix(wall, pane_, hole);
-		vec3 dark = mix(wall * 0.22, night, hole);
+		if (plant > 0.0) wall = c * 0.2 + vec3(0.05, 0.055, 0.065) + 0.07 * rule(every(f.y, 0.16), 0.035, px);
+		wall = mix(wall, mix(c, vec3(0.80, 0.84, 0.88), 0.72), pier);
+		// each pane sits a little behind the frame, which throws a shadow on it from above and from the side of the sun
+		float inset = flats ? 0.09 : 0.06, sunk = max(clamp(1.0 - (o.y - (f.y - rise_)) / inset, 0.0, 1.0), clamp(1.0 - (o.x - f.x * side_) / inset, 0.0, 1.0)) * see;
+		pane_ *= 1.0 - 0.45 * sunk;
+		vec3 day = mix(wall, pane_, hole);
+		vec3 night = (flats ? pane_ * 0.18 : dusk_ * 0.55) + lamp * (on * much * clamp(room, 0.3, 1.3));
 		float share = o.x * o.y / (s.x * s.y) * 4.0;                       // from far away: the mean of it all
+		bool show_ = !flats && !old_ && hash1(vec2(id, 31.0)) < 0.5;      // a tower with strips of lamps: dark but for them
+		vec3 wall_ = (wall * vec3(0.075, 0.085, 0.13) + dusk_ * 0.3) * (show_ ? 0.22 : 0.5), dark = mix(wall_, night, hole);
 		day = mix(mix(wall, pane_, share), day, see);
-		dark = mix(mix(wall * 0.22, vec3(0.8, 0.66, 0.5) * 0.36, share), dark, see);
+		dark = mix(mix(wall_, (flats ? vec3(0.3, 0.22, 0.15) : dusk_ * 0.5 + vec3(0.07, 0.1, 0.15)), share), dark, see);
+		// Two sides of a tower never have the same light: the one towards the sun or the moon, and the other. Down between the houses it gets darker
+		float turned_ = 0.5 + 0.5 * dot(normalize(wn.xz + vec2(1e-4)), normalize(g_sun.xz + vec2(1e-4))), street = smoothstep(0.0, 14.0, at.y - ground_at(at.xz).r), shade_ = (1.0 - 0.3 * beside) * mix(0.72, 1.0, street);
+		day *= shade_ * mix(0.78, 1.12, turned_);
+		dark *= (1.0 - 0.3 * beside) * mix(0.62, 1.22, turned_);
+		// strips of lamps along the floors, or up the piers: what they show is in leds.gdshaderinc
+		if (g_night > 0.0 && show_) lit = 2.0 + min(1.0, mix(0.8, max(rule(every(p.y + h.y, s.y), 0.07, px), style == 2.0 ? pier : 0.0), seen_by(s.y * 0.5, px))) * smoothstep(4.0, 7.0, at.y);      // from afar they run into one picture
 		return mix(day, dark, g_night);
 	}
 	if (kind == 18) {       // a sign: a tube of light round it, and characters that look like writing
 		bool tall = h.y > h.x; float w = tall ? h.x : h.y, l = tall ? h.y : h.x, n = max(1.0, floor(l / w + 0.3)), s = 2.0 * l / n, t = (tall ? -p.y : p.x) + l, k = floor(t / s);
 		vec2 u = (tall ? vec2(p.x, -(t - (k + 0.5) * s)) : vec2(t - (k + 0.5) * s, p.y)) / w;       // -1 .. 1 in the square of this character
-		float q1 = hash1(vec2(k, id)), q2 = hash1(vec2(k, id + 5.0)), q3 = hash1(vec2(k, id + 9.0)), e = px / w, th = 0.075, ink = 0.0;
-		ink = max(ink, rule(u.y - 0.52, th, e) * cover(0.6 - 0.3 * q2 - abs(u.x), e));
-		ink = max(ink, rule(u.y - 0.12 + 0.2 * q1, th, e) * cover(0.45 + 0.15 * q3 - abs(u.x), e));
-		ink = max(ink, rule(u.y + 0.5, th, e) * cover(0.62 - 0.35 * q1 - abs(u.x), e));
-		ink = max(ink, rule(u.x - (q1 < 0.5 ? 0.0 : 0.3), th, e) * cover(0.62 - abs(u.y), e));
-		ink = max(ink, step(0.4, q2) * rule(u.x + 0.4, th, e) * cover(0.35 - abs(u.y + 0.15), e));
-		ink = max(ink, step(q3, 0.6) * rule(abs(u.x * 0.8) + u.y * 0.7 - 0.05, th * 0.9, e) * cover(0.0 - u.y, e) * cover(u.y + 0.6, e));
+		// a real word of that many characters, out of the last tile of g_detail (tools/signs.py)
+		const int START[6] = int[](0, 12, 64, 106, 154, 174);
+		const float COUNT[6] = float[](12.0, 26.0, 14.0, 12.0, 4.0, 3.0);
+		int m = min(int(n), 6) - 1, no = START[m] + int(hash1(vec2(id, 3.7)) * COUNT[m]) * (m + 1) + clamp(int(k), 0, m);
+		float e = px / w, ink = 0.0;
+		vec2 cell = vec2(u.x, -u.y) * 0.56 + 0.5;
+		if (min(cell.x, cell.y) > 0.0 && max(cell.x, cell.y) < 1.0) {
+			vec3 ch = textureLod(g_detail, vec3((vec2(float(no % 8), float(no % 64 / 8)) + clamp(cell, 0.03, 0.97)) / 8.0, 9.0), clamp(log2(e * 0.56 * 64.0) - 0.5, 0.0, 2.5)).rgb;
+			float edge = (no < 64 ? ch.r : no < 128 ? ch.g : ch.b) - 0.5;      // 0.5 = 9 texels
+			ink = smoothstep(-1.0, 1.0, edge * 18.0 / 64.0 / 0.56 / max(e, 0.02));
+		}
 		float tube = max(rule(q.x - h.x + 0.07 * w + 0.02, 0.03 * w + 0.008, px), rule(q.y - h.y + 0.07 * w + 0.02, 0.03 * w + 0.008, px)), see = seen_by(w * 0.5, px);
 		vec3 hot = mix(c, vec3(1.0), 0.45);
 		vec3 day = mix(c * 0.55 + 0.02, mix(c, vec3(1.0), 0.75), max(ink, tube)), dark = mix(c * 0.12, hot, max(ink, tube * 0.9));

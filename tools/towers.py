@@ -4,7 +4,7 @@ tools/web/js/estates.js). Districts of old blocks, offices and estates; high tow
 import json, math, random, sys
 import numpy as np
 
-HIGH = [5.6, 6.4, 7.2, 8.6, 9.6, 11, 12.4, 13.2, 13.8, 14.6, 17, 18, 19.5, 20.5, 21.5, 23, 8.8, 12, 15.5, 19]      # as in estates.js
+HIGH = [5.6, 6.4, 7.2, 8.6, 15.4, 17.6, 19.8, 21.1, 22.1, 23.4, 27.2, 28.8, 31.2, 32.8, 34.4, 36.8, 8.8, 19.2, 24.8, 30.4]      # as in estates.js
 FLATS = {0, 1, 2, 3, 8, 10, 12, 15}                                                                   # where people live; the others are offices and hotels
 R = random.Random(12); W = np.random.default_rng(12).random((2, 16, 16))
 def noise(k, x, z, size):
@@ -24,11 +24,12 @@ for city in sys.argv[1:]:
         for i in range(0, len(q), 7):
             x, z, w, d = q[i], q[i + 1], q[i + 3], q[i + 4]; bank = abs(x - r['x'] - r['amp'] * math.sin((z + r['phase']) * r['freq'])); back = -(x + z) / 1.4142
             want = 9 + 13 * (noise(0, x, z, 42) - 0.45) + 5 * min(1, max(-1, back / 90)) + 5 * max(0, 1 - bank / 45) + R.uniform(-4, 5); live = noise(1, x, z, 55) + 0.12 * (back > 60) > 0.5
+            if want > 9: want = 9 + (want - 9) * 1.75
             if back < -40: want = min(want, 13)
-            if min(w, d) < 5: want = min(want, 12)
+            if min(w, d) < 5: want = min(want, 16)
             if planes(D, x, z): want = min(want, 7)
             near = [m for a, b, m in done if abs(a - x) < 17 and abs(b - z) < 17]; m = min(range(16), key=lambda m: abs(HIGH[m] - want) + 3 * ((m in FLATS) != live) + 5 * near.count(m) + (4 if m == 3 else 0) + R.random())
             if planes(D, x, z) and m > 3: m = min((0, 1, 2), key=near.count)
-            if min(w, d) < 3.85: m = min(range(16, 20), key=lambda m: abs(HIGH[m] - min(want + 2, 30)) + 5 * near.count(m) + R.random()) if not planes(D, x, z) else 16      # a pencil in a gap
+            if min(w, d) < 3.85: m = min(range(16, 20), key=lambda m: abs(HIGH[m] - min(want + 3, 34)) + 5 * near.count(m) + R.random()) if not planes(D, x, z) else 16      # a pencil in a gap
             q[i + 5] = round(HIGH[m] * R.uniform(0.93, 1.1), 2); q[i + 6] = m; done.append((x, z, m)); count[m] += 1
     json.dump(D, open(file, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); print(city, 'towers around the middle', count)

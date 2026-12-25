@@ -4,6 +4,7 @@
 global uniform vec4 g_air;             // mist: how thick, how high it reaches above .z (metres), and .w: how much of the sun is seen in it
 global uniform vec3 g_air_color;       // its colour in the shade, ready for the screen ...
 global uniform vec3 g_air_sun;         // ... and what the sun adds
+global uniform vec4 g_rays;            // sunbeams between the houses: their colour, and how high above the ground they can be seen (0 = none)
 global uniform vec3 g_low;             // colours: what the dark ones are multiplied with ...
 global uniform vec3 g_high;            // ... and the bright ones
 global uniform vec4 g_grade;           // contrast, saturation, darker towards the corners, how much water and wet streets mirror
@@ -91,9 +92,10 @@ vec4 quay(vec3 from, vec3 way, out float t) {
 }
 #endif
 // Light mirrored by water or a wet street that faces wn: what stands behind it, or else the sky
-vec3 mirrored(vec3 seen, vec3 wn, float much, vec3 eye) {
+// clear = a puddle: a film of water lies still and shows the sky as well
+vec3 mirrored(vec3 seen, vec3 wn, float much, vec3 eye, float clear) {
 	vec3 look = normalize(at - eye), from = at;
-	float flat_ = 1.0 - max(0.0, dot(-look, wn)), much_ = much * (0.5 + 0.5 * flat_ * flat_);
+	float flat_ = 1.0 - max(0.0, dot(-look, wn)), much_ = much * mix(0.5 + 0.5 * flat_ * flat_, 0.95, clear);
 	// The picture is that of a still surface. Each face only shifts it a little, and all of it wavers: the faces' own slopes would tear it to shreds
 	vec3 way = normalize(vec3(look.x + wn.x * LEAN, max(-look.y, 0.12), look.z + wn.z * LEAN));
 	vec2 sway = waves(vec3(at.x * 1.9 + at.z * 1.3 - g_time * 1.1, at.z * 2.7 - at.x * 0.8 + g_time * 0.9, 0.0)).xy;
@@ -116,7 +118,7 @@ vec3 mirrored(vec3 seen, vec3 wn, float much, vec3 eye) {
 	}
 	much_ *= mix(1.0, 1.0 + 0.3 * flat_, hit.a);
 #else
-	if (g_hollow_box.z > 0.0) hit = traced(from, way, max(0.35, 0.3 - from.y) / way.y, 0.0, SIMPLE ? 4 : 6, SIMPLE ? vec2(1.1, 1.6) : vec2(0.9, 1.3), vec2(6.0, 18.0));
+	if (g_hollow_box.z > 0.0) hit = traced(from, way, max(0.35, 0.3 - from.y) / way.y, 0.0, SIMPLE ? 4 : 8, SIMPLE ? vec2(1.1, 1.6) : vec2(0.8, 1.3), SIMPLE ? vec2(6.0, 18.0) : vec2(10.0, 30.0));
 	much_ *= 1.0 + 0.35 * hit.a;
 #endif
 	hit.rgb = max(mix(vec3(dot(hit.rgb, vec3(0.33))), hit.rgb, RICH), vec3(0.0)) * mix(1.12, 0.8, g_night);
@@ -134,11 +136,23 @@ vec3 mirrored(vec3 seen, vec3 wn, float much, vec3 eye) {
 #endif
 	}
 	vec3 sky = mix(g_air_color, vec3(0.55, 0.74, 0.92) * light, 0.5);
-	seen = mix(seen, mix(sky, hit.rgb * light * 0.8, hit.a), much_ * mix(0.16 + 0.7 * flat_ * flat_ * flat_, 1.0, hit.a));
+	seen = mix(seen, mix(sky, hit.rgb * light * 0.8, hit.a), much_ * mix(0.16 + 0.7 * flat_ * flat_ * flat_ + 0.5 * clear, 1.0, hit.a));
 #ifdef WATER
 	float bright = max(streaks.r, max(streaks.g, streaks.b));
 	much_ *= mix(0.2, 1.0, smoothstep(0.1, 0.4, 1.0 - min(streaks.r, min(streaks.g, streaks.b)) / max(bright, 0.001)));      // white light has no colour to give
 	seen = mix(seen, streaks / max(bright, 0.001), much_ * mix(0.1, 0.9, smoothstep(0.3, 0.75, streaks.b / max(bright, 0.001))) * smoothstep(0.1, 1.1, bright + 0.2 * wave));      // broken by the ripples; neon, hardly the plain lamps: gold on blue is mud
+#else
+	if (g_night > 0.0) {
+		// A wet street after dark: the ground itself goes nearly black, and every light behind it pulls a long streak towards the viewer, broken by the grain of the asphalt
+		vec2 u = (at.xz - g_box.xy) * g_box.zw, far = way.xz / max(length(way.xz), 0.1) * g_box.zw;
+		vec2 grain = waves(vec3(at.x * 5.3 + at.z * 2.1, at.z * 6.1 - at.x * 2.7, 0.0)).xy;
+		far *= 1.0 + 0.16 * grain.x * (1.0 - clear);
+		vec3 s = textureLod(g_lamps, u + far * 2.2, 0.0).rgb + textureLod(g_lamps, u + far * 5.0, 0.0).rgb * 0.85 + textureLod(g_lamps, u + far * 9.0, 1.0).rgb * 0.7;
+		if (!SIMPLE) s += textureLod(g_lamps, u + far * 14.0, 1.0).rgb * 0.55;
+		s = max(s - 0.4 * min(s.r, min(s.g, s.b)), vec3(0.0));      // the colour of the sign rather than its white
+		float most = max(s.r, max(s.g, s.b)), on = smoothstep(0.12, 1.5, most + 0.16 * grain.y);
+		seen = seen * (1.0 - 0.42 * much_ * g_night) + s / max(most, 0.001) * on * much_ * g_night * (0.2 + 0.5 * flat_ + 0.22 * clear) * (1.0 - 0.6 * hit.a);
+	}
 #endif
 	return seen;
 }
@@ -156,16 +170,32 @@ vec3 graded(vec3 c, vec2 uv) {
 	return c * (1.0 - g_grade.z * smoothstep(0.12, 0.5, dot(uv, uv)));
 }
 
-// c = the picture so far, wn = which way the face looks (0 = not known), uv = where on the screen, eye = the camera
-vec3 finish(vec3 c, vec3 wn, vec2 uv, vec3 eye) {
+// c = the picture so far, wn = which way the face looks (0 = not known), uv = where on the screen, eye = the camera, ahead = where it looks
+vec3 finish(vec3 c, vec3 wn, vec2 uv, vec3 eye, vec3 ahead) {
 	if (g_border == 0.0) return min(c, vec3(1.0));            // the globe
 	vec3 look = at - eye;
 #ifndef WATER
 	if (g_wet * g_grade.w > 0.02) {                 // streets in the rain
 		float over = at.y - ground_at(at.xz).r - rise(at.xz);
 		if (over < 0.3 && over > -0.3 && (wn.y > 0.9 || wn == vec3(0.0))) {
-			float pool = 0.5 + 0.5 * dot(waves(vec3(at.x * 0.7 + at.z * 0.31, at.z * 0.83 - at.x * 0.4, (at.x - at.z) * 0.23)), vec3(0.34));
-			c = mirrored(c, vec3(0.0, 1.0, 0.0), g_wet * g_grade.w * (0.45 + 0.75 * smoothstep(0.35, 0.8, pool)), eye);
+			// puddles: water gathers in the hollows of the pavement. They grow from the middle, dry at the edge, and drops draw rings that bend what they mirror
+			vec2 p = at.xz;
+			float pool = dot(waves(vec3(p.x * 0.7 + p.y * 0.31, p.y * 0.83 - p.x * 0.4, (p.x - p.y) * 0.23)), vec3(0.34)), fine = dot(waves(vec3(p.x * 2.3 - p.y * 1.1, p.y * 2.9 + p.x * 1.3, p.x * 4.3 + p.y * 3.7)), vec3(0.3, 0.3, 0.12));
+			float deep = pool + 0.24 * fine - mix(0.95, 0.42, g_wet), film = smoothstep(0.0, 0.05, deep);
+			vec3 up = vec3(0.0, 1.0, 0.0);
+			if (film > 0.0) {
+				float ring = 0.0;
+				if (g_rain > 0.0) {
+					for (int i = 0; i < 2; i++) {
+						vec2 q = p * (i == 0 ? 1.9 : 2.7) + float(i) * 0.37, k = floor(q), d = q - k - 0.5;
+						float h = fract(sin(dot(k, vec2(12.9898, 78.233))) * 43758.5453), u = fract(g_time * (0.8 + 0.5 * h) + h * 9.0), l = length(d);
+						float w = sin((l - u * 0.46) * 38.0) * smoothstep(0.13, 0.0, abs(l - u * 0.46)) * (1.0 - u) * step(h, g_rain);
+						up.xz += d / max(l, 0.05) * w * 3.2 * film; ring += w * film;
+					}
+				}
+				c = c * mix(1.0, 0.5, film) + 0.07 * max(0.0, ring) + 0.1 * smoothstep(0.03, 0.0, abs(deep - 0.035)) * (g_up * 0.3 + 0.2);      // dark ground under it, a bright edge where the water ends
+			} else c *= 1.0 - 0.16 * smoothstep(-0.2, 0.0, deep);      // soaked around it
+			c = mirrored(c, up, g_wet * g_grade.w * (0.45 + 0.35 * smoothstep(-0.5, 0.0, deep) + 0.4 * film), eye, film);
 		}
 	}
 #endif
@@ -197,5 +227,25 @@ vec3 finish(vec3 c, vec3 wn, vec2 uv, vec3 eye) {
 #endif
 		c = mix(c, color, clamp(much, 0.0, 0.85));
 	}
+#ifndef LITE
+	// Sunbeams: how much of the way from the eye down to here lies in the sun? Only where houses or trees leave some of it in the shade are there beams; high quality only
+	float up_ = g_air.z + g_rays.w - at.y;
+	if (g_rays.w > 0.0 && up_ > 0.0 && g_shadow.x > 0.0 && !SIMPLE) {
+		vec3 way = normalize(look);
+		float len = min(up_ / max(-way.y, 0.2), 42.0), off = fract(52.9829 * fract(dot(uv * vec2(1913.0, 1079.0), vec2(0.06711, 0.00584)))), open = 0.0;
+		vec4 a = g_sun_map * vec4(at, 1.0), b = g_sun_map * vec4(-way * len, 0.0);
+		for (int i = 0; i < 9; i++) {
+			float t = (float(i) + off) / 9.0;
+			vec3 q = a.xyz + b.xyz * t;
+			open += (1.0 - 0.75 * t) * step(q.z - g_shadow.z, depth_in(texelFetch(g_still, ivec2(clamp(q.xy, vec2(0.0), vec2(0.9999)) * g_shadow.x), 0)));
+		}
+		open /= 5.95;
+		// they are not all alike: leaves, wires and clouds cut them up. Measured across both the sun and the view, so that each stays one straight beam
+		float x = dot(at, normalize(cross(g_sun, ahead)));
+		vec3 w = waves(vec3(x * 0.9 + g_time * 0.03, x * 2.3 - g_time * 0.05, x * 0.31));
+		float part = 0.3 + 0.7 * smoothstep(-0.5, 0.8, w.x * 0.5 + w.y * 0.35 + w.z * 0.4), beam = open * (1.35 - 0.95 * open) * part * (0.7 + 0.6 * max(0.0, dot(way, g_sun)));
+		c += g_rays.rgb * beam * (1.0 - 0.75 * c);
+	}
+#endif
 	return min(graded(c, uv), vec3(1.0));
 }

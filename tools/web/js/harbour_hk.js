@@ -24,7 +24,7 @@ function hbPier(k) {
   k.lit(-0.2, () => { for (let i = 0; i < 6; i++) { const z = -2.6 + i * 1.28; for (const x of [-1.96, 1.76]) k.box(x, y + 0.35, z, 0.04, 1, 0.8, '#ffe6b0'); for (const x of [-1.76, 1.36]) k.box(x, y + 2.2, z, 0.04, 0.66, 0.7, '#ffe6b0'); } }); for (let i = 0; i < 7; i++) for (const x of [-2.05, 1.85]) k.box(x, y, -3.24 + i * 1.28, 0.16, 1.75, 0.16, G);
   k.box(-0.1, y, -4.7, 1.9, 5.4, 1.9, W); k.box(-0.1, y + 5.4, -4.7, 2.2, 0.16, 2.2, G); k.hip(-0.1, y + 5.56, -4.7, 1.9, 1.2, 1.9, G, {}); mast(k, -0.1, y + 6.7, -4.7, 0.9);
   for (const [x, z, r] of [[0.97, 0, 1], [-0.97, 0, 1], [0, 0.97, 0], [0, -0.97, 0]]) { k.lit(-2.1, () => k.box(x - 0.1, y + 3.95, z - 4.7, r ? 0.05 : 1.2, 1.2, r ? 1.2 : 0.05, '#fff6d8')); const s = 1.06; k.box(x * s - 0.1, y + 4.5, z * s - 4.7, r ? 0.05 : 0.08, 0.5, r ? 0.08 : 0.05, '#2a2f38'); k.box(x * s - 0.1 + (r ? 0 : 0.16), y + 4.5, z * s - 4.7 + (r ? 0.16 : 0), r ? 0.05 : 0.38, 0.08, r ? 0.38 : 0.05, '#2a2f38'); }
-  k.at(2.12, 0, 0.6, Math.PI / 2, () => { k.box(0, y + 1.92, 0, 5.2, 0.95, 0.12, '#17402f'); neon(k, 0, y + 2.4, 0.1, 4.8, 0.78, '#2dff9a'); }); k.at(-0.1, 0, 5.05, 0, () => { k.box(0, y + 1.92, 0.05, 2.9, 0.8, 0.1, '#17402f'); neon(k, 0, y + 2.32, 0.14, 2.6, 0.64, '#ffb01f'); });
+  k.at(2.12, 0, 0.6, Math.PI / 2, () => { k.box(0, y + 1.92, 0, 5.2, 0.95, 0.12, '#17402f'); neon(k, 0, y + 2.4, 0.1, 4.8, 0.78, '#19e3ff'); }); k.at(-0.1, 0, 5.05, 0, () => { k.box(0, y + 1.92, 0.05, 2.9, 0.8, 0.1, '#17402f'); neon(k, 0, y + 2.32, 0.14, 2.6, 0.64, '#ffb01f'); });
   for (const z of [-3.2, 0.6, 4.4]) { hbLamp(k, 2.35, y + 1.45, z, 0.14); } for (const e of [-1, 1]) k.box(e * 1.3, y, 5.6, 0.9, 0.42, 0.4, '#8a6a48'); k.mark(1.6, y + 1.2, 5.4, '#ffd98a', 1.1); k.mark(2.6, 1, 0.6, '#7dffc4', 1.4);
 }
 /* the floating palace: a restaurant of three floors under golden roofs, thousands of bulbs along its edges */
@@ -42,7 +42,7 @@ function hbPalace(k) {
 }
 /* The promenade of the stars: a deck out over the water in front of the quay wall, 3 m a piece so that it follows the bend. The quay is at -x. Its edge glows, plates with golden stars lie in it, statues of the film stand on it */
 const hbStarPts = (r, x = 0, z = 0) => Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5, q = i % 2 ? r * 0.42 : r; return [x + Math.sin(a) * q, z + Math.cos(a) * q]; });
-const HB_GLOW = ['#19e3ff', '#3a9bff', '#7a6bff', '#c04dff', '#ff2f8e', '#ff5a6a', '#ffb01f', '#2dff9a'];
+const HB_GLOW = ['#19e3ff', '#3a9bff', '#7a6bff', '#c04dff', '#ff2f8e', '#ff5a6a', '#ffb01f', '#19e3ff'];
 /* a figure of bronze on a plinth: arms and legs as pairs of ends */
 function hbStatue(k, x, y, z, ry, arms, legs) {
   k.at(x, y, z, ry, () => { const B = '#b98a3a'; k.box(0, 0, 0, 0.8, 0.34, 0.8, '#5b616b'); k.box(0, 0.34, 0, 0.66, 0.06, 0.66, '#e0b04a'); for (const l of legs) k.beam([l[0], 0.4, l[1]], [l[0] * 0.35, 0.98, 0], 0.15, B); k.box(0, 0.94, 0, 0.3, 0.56, 0.2, B, { taper: 1.25 }); k.ball(0, 1.68, 0, 0.17, B, { detail: 1 }); for (const q of arms) k.beam([q[0] > 0 ? 0.16 : -0.16, 1.44, 0], q, 0.1, B); }); k.mark(x + 0.3, y + 0.5, z, '#ffd98a', 0.7);
@@ -77,7 +77,7 @@ function hbConvention(k) {
 }
 /* One of the ferry piers of Central: a hall on piles under a vault with ribs of light */
 function hbFinger(k, i) {
-  const c = ['#7fe9ff', '#2dff9a', '#ffd27a'][i % 3]; k.box(0, 1.36, 0, 5.6, 0.24, 2.9, '#b7a78c'); for (let j = 0; j < 4; j++) for (const e of [-1, 1]) k.cyl(-2.3 + j * 1.55, -0.6, e * 1.2, 0.13, 0.13, 2, 6, '#6d6358'); k.box(0.1, 1.6, 0, 4.9, 1.2, 1.9, '#eef0ec');
+  const c = ['#7fe9ff', '#19e3ff', '#ffd27a'][i % 3]; k.box(0, 1.36, 0, 5.6, 0.24, 2.9, '#b7a78c'); for (let j = 0; j < 4; j++) for (const e of [-1, 1]) k.cyl(-2.3 + j * 1.55, -0.6, e * 1.2, 0.13, 0.13, 2, 6, '#6d6358'); k.box(0.1, 1.6, 0, 4.9, 1.2, 1.9, '#eef0ec');
   k.lit(-0.15, () => { for (let j = 0; j < 5; j++) for (const e of [-1, 1]) k.box(-1.85 + j * 0.96, 1.95, e * 0.96, 0.7, 0.62, 0.04, '#ffe3a6'); }); k.at(0.1, 0, 0, Math.PI / 2, () => { hbTilt(k, -2.7, 2.7, 2.4, 2.8, 0.62, '#4f7f94'); for (let j = 0; j < 5; j++) SHINE(k, 1.3, () => { let q = null; for (let t = 0; t <= 5; t++) { const a = t / 5 * Math.PI, v = [-Math.cos(a) * 1.23, 2.84 + Math.sin(a) * 0.63, -2.4 + j * 1.2]; if (q) k.beam(q, v, 0.07, c); q = v; } }); });
   for (const e of [-1, 1]) tube(k, 0.1, 2.72, e * 1.24, 5.4, 0.08, 0.06, c); k.at(2.62, 0, 0, Math.PI / 2, () => { k.box(0, 2.0, 0.02, 1.7, 0.62, 0.08, '#17303f'); neon(k, 0, 2.31, 0.08, 1.5, 0.5, c); }); for (const e of [-1, 1]) k.torus(1.6, 1.9, e * 1.02, 0.17, 0.06, 8, '#ff7a3a'); k.mark(2.4, 1.4, 0, c, 1.2); k.mark(-0.6, 1.5, 1.5, '#ffd98a', 0.9);
 }
@@ -93,6 +93,6 @@ function hkHarbour(k) {
   for (let j = 0; j < 9; j++) on(-17 + j * 3, -(HALF - 1.3), 0, () => hbStars(k, j, 9), 0);
   /* a ribbon of light under the edge of the quays, its colour runs along the river */
   for (let z = -100; z < 130; z += 3) for (const e of [-1, 1]) { if ([-104, -52, 50, 103].some((q) => Math.abs(z - q) < 6.5) || (e < 0 && z > -20 && z < 10)) continue; on(z, e * (HALF - 0.2), 0, () => tube(k, 0, 1.2, 0, 0.06, 0.07, 3.04, HB_GLOW[Math.floor((z + 100) / 12 + (e > 0 ? 3 : 0)) % 8], 1.35), 0); }
-  for (const [z, e] of [[27, -1], [45, 1], [-28, -1], [-46, 1], [57, 1], [92, -1], [-57, -1], [-96, 1]]) on(z, e * 5, 0, (q) => hbBuoy(q, e > 0 ? '#ff4a3a' : '#2dff9a'));
+  for (const [z, e] of [[27, -1], [45, 1], [-28, -1], [-46, 1], [57, 1], [92, -1], [-57, -1], [-96, 1]]) on(z, e * 5, 0, (q) => hbBuoy(q, e > 0 ? '#ff4a3a' : '#19e3ff'));
 }
 HK_THEME.harbour = hkHarbour;

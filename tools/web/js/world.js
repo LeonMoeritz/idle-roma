@@ -21,7 +21,7 @@ function buildWorld(scene) {
   for (const t of TRANSIT[CITY.id] || []) if (t.back) markBox(...toWorld(t, 0, t.back.foot - 20), 27, 42, t.ry);
   for (const t of TRANSIT[CITY.id] || []) markBox(...toWorld(t, t.box[0], t.box[1]), t.box[2] + 1, t.box[3] + 1, t.ry);
   for (const e of Streets.edges) for (const p of e.pts) markDisc(p[0], p[1], e.front - 0.55);
-  for (const e of Streets.decks) for (const p of e.pts) markDisc(p[0], p[1], DECK.half + 1.3);
+  for (const e of Streets.decks) for (const p of e.pts) markDisc(p[0], p[1], DECK.half + 1.7);
   for (const e of Streets.walks) for (const p of e.pts) markDisc(p[0], p[1], e.foot - 0.55);
   if (PIAZZA) markDisc(PIAZZA.x, PIAZZA.z, PIAZZA.r); for (const r of RINGS) markDisc(r.x, r.z, r.r);
   /* Things on the camera side of an attraction would hide it. */

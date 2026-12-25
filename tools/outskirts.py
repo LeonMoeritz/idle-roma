@@ -1937,8 +1937,7 @@ def build(city):
             l = math.dist(a, b)
             if net and posts_.contains(Point(b[0] - (b[1] - a[1]) / l * o, b[1] + (b[0] - a[0]) / l * o)): continue      # not where streets meet
             gone = 0; k = 1 - e / 110; D['halos'].append([round(v, 3) for v in (b[0] - (b[1] - a[1]) / l * o, 2.8, b[1] + (b[0] - a[0]) / l * o, k, 0.462 * k, 0.112 * k, 3.0)])
-            if wild or e < 45:                      # the post that carries it
-                x, _, z = D['halos'][-1][:3]; post(x, z)
+            x, _, z = D['halos'][-1][:3]; post(x, z)      # no light without the post that carries it
     if wild: D['halos'] += tunnel.lights()
     hills = Hills(city) if os.path.exists(raw + 'town.json') else None
     if hills: g.v = hills.split(np.array(g.v, np.float32))

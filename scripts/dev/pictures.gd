@@ -24,6 +24,7 @@ func read_args() -> void:
 	Look.force = float(shot.get("mist", -1))              # mist=0.04: so thick, whatever the hour
 	Game.away = 0
 	Game.day = float(shot.get("hour", "12")) * 30
+	if shot.has("clock"): main.clock = float(shot.clock)      # clock=47: what moves with the time, such as the lamps on the towers (15 s a picture)
 	main.preview = int(shot.get("look", "0"))
 	main.mood.force = float(shot.get("snow", "0"))
 	Game.year = float(shot.get("season", "1")) + 0.5

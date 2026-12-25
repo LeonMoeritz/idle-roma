@@ -92,7 +92,8 @@ for name, _ in TILES:
     c, gap = globals()[name](); c = c.reshape(N, FINE, N, FINE, 3).mean((1, 3)); gap = gap.reshape(N, FINE, N, FINE).mean((1, 3))
     c = c / np.stack([gaussian_filter(c[..., i], 60, mode='wrap') for i in range(3)], -1); c = c / c.mean((0, 1))      # no corner of the tile is darker than the others, or one would see it repeat
     out.append(np.dstack([np.clip(c * 0.5, 0, 1), 1 - 0.9 * np.clip(gap, 0, 1)])); print('%-8s spread %.3f, darkest %.2f, brightest %.2f' % (name, c.std(), c.min(), c.max()))
-Image.fromarray((np.concatenate(out) * 255 + 0.5).astype(np.uint8)).save('textures/detail.png')
+was = np.asarray(Image.open('textures/detail.png').convert('RGBA'))[len(TILES) * N:]      # the words of the signs, tools/signs.py
+Image.fromarray(np.concatenate([(np.concatenate(out) * 255 + 0.5).astype(np.uint8), was])).save('textures/detail.png')
 if len(sys.argv) > 1:
     base = dict(cobbles='#918b82', setts='#d6cfbd', slabs='#c8bda9', rock='#9b9c99', plaster='#e6d3a8', wood='#8a5a38', sand='#e2bf84', asphalt='#7b7d84', snow='#eef5fc'); pic = Image.new('RGB', (5 * 400 + 40, 2 * 400 + 10))
     for i, (name, size) in enumerate(TILES):

@@ -12,7 +12,6 @@ const FIRST := 100.0                 # until the first one
 const WET := 0.15                    # from here on people mind it
 const DROPS := 2400                  # (about half of them are in the picture, see cell_of in rain.gdshader)
 const RINGS := 640
-const PUDDLES := 170
 static var rain := 0.0               # how hard it rains, 0 to 1
 static var gloom := 0.0              # how thick the clouds are
 static var damp := 0.0               # how wet the ground is
@@ -29,11 +28,10 @@ var told := -1.0
 var seen := Vector3.ZERO             # what the camera looks at, and from how far
 var span := 60.0
 var drops: MultiMeshInstance3D
-var puddles: MultiMeshInstance3D
 
 static func wet() -> bool: return rain > WET
 
-func setup(people: People) -> void:
+func setup() -> void:
 	rain = 0
 	gloom = 0
 	damp = 0
@@ -48,7 +46,6 @@ func setup(people: People) -> void:
 	for i in DROPS + RINGS:
 		drops.multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3(rng.randf(), rng.randf(), rng.randf())))
 		drops.multimesh.set_instance_custom_data(i, Color(1.0 if i >= DROPS else 0.0, rng.randf(), rng.randf(), 0))
-	_lay_puddles(people, rng)
 
 func _field(shader: String, n: int, mesh: Mesh) -> MultiMeshInstance3D:
 	var m := MultiMeshInstance3D.new()
@@ -68,42 +65,6 @@ func _field(shader: String, n: int, mesh: Mesh) -> MultiMeshInstance3D:
 	return m
 
 ## Along the kerbs, where the water gathers, and a few on the squares
-func _lay_puddles(people: People, rng: RandomNumberGenerator) -> void:
-	var mesh := QuadMesh.new()
-	mesh.orientation = PlaneMesh.FACE_Y
-	puddles = _field("res://shaders/puddle.gdshader", PUDDLES, mesh)
-	puddles.material_override.render_priority = -1
-	var paths: Array = Game.data.traffic.paths
-	var n := 0
-	var at: Array[Vector2] = []
-	for k in PUDDLES * 40:
-		if n >= PUDDLES: break
-		var p := Vector2.ZERO
-		var turn := rng.randf() * TAU
-		var size := Vector2(0.7 + rng.randf() * 0.9, 0.35 + rng.randf() * 0.3)
-		var high := 0.128
-		if k % 3:
-			var way: Array = paths[rng.randi() % paths.size()].pts
-			var i := rng.randi() % maxi(1, way.size() - 1)
-			var a := Vector2(way[i][0], way[i][1])
-			var b := Vector2(way[mini(i + 1, way.size() - 1)][0], way[mini(i + 1, way.size() - 1)][1])
-			if a.distance_to(b) < 0.1: continue
-			var f := (b - a).normalized()
-			p = a.lerp(b, rng.randf()) + f.orthogonal() * (-1.0 if rng.randf() < 0.75 else 1.0) * (0.85 + rng.randf() * 0.3)
-			turn = -f.angle()
-			high = 0.156
-			if people.stands(p.x, p.y) or people.zebra(p.x, p.y): continue
-		else:
-			p = Vector2(rng.randf() * people.gw * people.gs + people.gx, rng.randf() * people.gh * people.gs + people.gz)
-			size.y += 0.35
-			if not [Vector2.ZERO, Vector2(0.8, 0), Vector2(-0.8, 0), Vector2(0, 0.8), Vector2(0, -0.8)].all(func(v): return people.stands(p.x + v.x, p.y + v.y)): continue
-		if at.any(func(v): return v.distance_to(p) < 3.0): continue
-		at.append(p)
-		puddles.multimesh.set_instance_transform(n, Transform3D(Basis(Vector3.UP, turn).scaled_local(Vector3(size.x, 1, size.y)), Vector3(p.x, high, p.y)))
-		puddles.multimesh.set_instance_custom_data(n, Color(rng.randf(), size.x, size.y, 0.0))
-		n += 1
-	puddles.multimesh.visible_instance_count = n
-
 ## In Cairo it hardly ever rains.
 func _dry() -> float: return 4.0 if Game.city == "cairo" else 1.0
 
@@ -180,9 +141,7 @@ func update(focus: Vector3, dist: float, on: bool) -> void:
 	span = dist
 	lightning.update(on)
 	drops.visible = rain > 0.01
-	puddles.visible = damp > 0.05
-	if puddles.visible:
-		puddles.material_override.set_shader_parameter("rain", rain)
+	RenderingServer.global_shader_parameter_set("g_rain", snappedf(rain, 0.05))
 	if drops.visible:
 		drops.material_override.set_shader_parameter("strength", rain)
 		drops.material_override.set_shader_parameter("focus", focus)

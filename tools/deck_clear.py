@@ -6,7 +6,7 @@ import numpy as np
 import shapely
 from scipy.spatial import cKDTree
 
-HALF = 2.75         # half the carriageway between the parapets, narrower at the foot of the ramp
+HALF = 2.05         # half the carriageway between the parapets, narrower at the foot of the ramp
 ROOM = 2.6          # so high a bus is
 
 def look(city):

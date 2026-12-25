@@ -3,6 +3,12 @@ class_name CameraRig extends Node
 ## To move it, change `aim` and call limit(); `now` follows a little with every frame.
 
 const TILT := 0.74
+const FAR_OFF := preload("res://shaders/lowpoly.gdshader")
+const CLOSE := preload("res://shaders/near.gdshader")
+const VEIL := preload("res://shaders/veil.gdshader")
+var steep := []          # [node, middle, half size] of all that reaches high
+var veils := {}          # node -> its double that fades, drawn over the city
+var looked := 0           # when that was last put together
 const NEAREST := 23.0    # closer than this the camera would cut into roofs
 const RIM := 50.0        # so far past the border of the town the picture may reach: beyond it the haze and the ends of the models begin
 const BESIDE := 20.0     # so far past the middle of a station or an airport one can look, from any distance
@@ -112,7 +118,7 @@ func _behind_house(p: Vector3, solid: Dictionary) -> bool:
 	return false
 
 ## As far away as the camera gets. A phone held upright sees less to the sides, so it may go a little further.
-func farthest() -> float: return 225.0 if tall() else 205.0
+func farthest() -> float: return 270.0 if Game.city == "hongkong" else 225.0 if tall() else 205.0      # its towers are high
 
 ## Never past the edge of the map, never too close or too far, and never so that the ends of the models come into the picture:
 ## the further away the camera is, the closer to the middle of the town it has to stay. Only what there is to see can always be
@@ -212,6 +218,55 @@ func _blocked(t: float) -> bool:
 		if i == 6 and y < r.tops[z * n + x] + now.dist * 0.15 + 1.5: return true
 	return false
 
+## What stands so close to the camera that it would be cut open dissolves softly instead (g_near in lowpoly.gdshaderinc). Only the
+## materials of what reaches up there wear the shader that can leave it out: it is a little slower. What fades is drawn as a veil.
+func _dissolve() -> void:
+	var gone := eye.near * 1.2
+	var starts := eye.near * 2.4
+	var off: bool = main.globe.on or not Sunlight.used
+	RenderingServer.global_shader_parameter_set("g_near", Vector3.ZERO if off else Vector3(gone, starts, now.dist * 0.8))
+	if Time.get_ticks_msec() > looked:
+		looked = Time.get_ticks_msec() + 5000
+		steep.clear()
+		for n: GeometryInstance3D in main.plate.town:
+			if not is_instance_valid(n) or not n.material_override is ShaderMaterial or not n.material_override.shader in [FAR_OFF, CLOSE]: continue
+			var b := n.global_transform * n.get_aabb()
+			if b.end.y > 7: steep.append([n, b.get_center(), b.size / 2])
+	var ahead := -eye.global_basis.z
+	var flat := ahead.abs()
+	var from := eye.global_position
+	var open := tan(fov() / 2) * maxf(1, size().x / size().y) * starts * 1.5 + starts
+	var want := {}
+	for b: Array in steep:
+		var to: Vector3 = b[1] - from
+		var near: bool = not off and to.dot(ahead) - b[2].dot(flat) < starts and absf(to.x) < b[2].x + open and absf(to.z) < b[2].z + open and to.y + b[2].y > -starts * 1.3
+		var n: GeometryInstance3D = b[0]
+		if not is_instance_valid(n): continue
+		want[n.material_override] = near or want.get(n.material_override, false)
+		if near and not veils.has(n): veils[n] = _veil(n)
+		if veils.has(n):
+			veils[n].visible = near
+			if near and n is MeshInstance3D: veils[n].mesh = n.mesh
+	for m: ShaderMaterial in want:
+		var s: Shader = CLOSE if want[m] else FAR_OFF
+		if m.shader != s: m.shader = s
+
+func _veil(n: GeometryInstance3D) -> GeometryInstance3D:
+	var v: GeometryInstance3D = MultiMeshInstance3D.new() if n is MultiMeshInstance3D else MeshInstance3D.new()
+	if n is MultiMeshInstance3D: v.multimesh = n.multimesh
+	var m: Array[ShaderMaterial] = [ShaderMaterial.new(), ShaderMaterial.new()]
+	for i in 2:
+		m[i].shader = VEIL
+		m[i].render_priority = i - 2
+		m[i].set_shader_parameter("veil", float(i))
+		m[i].set_shader_parameter("flood", n.material_override.get_shader_parameter("flood"))
+	m[0].next_pass = m[1]
+	v.material_override = m[0]
+	v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	v.set_meta("twin", true)
+	n.add_child(v)
+	return v
+
 ## Every frame: `now` glides towards `aim`, and the camera is put there.
 func place(dt: float) -> void:
 	for k in now: now[k] = aim[k] if absf(aim[k] - now[k]) < 0.0005 else now[k] + (aim[k] - now[k]) * (1 - exp(-dt * 7))
@@ -235,6 +290,7 @@ func place(dt: float) -> void:
 	# Depth has limited precision: start it as far out as the zoom allows, or distant surfaces flicker into each other.
 	eye.near = now.dist * lerpf(0.14, 0.2, smoothstep(40, 90, now.dist))
 	eye.size = 2 * eye.near * tan(fov() / 2)
+	_dissolve()
 	# Slide the picture sideways so an open side panel never covers the attraction.
 	eye.frustum_offset = Vector2(now.side / size().y * eye.size, 0)
 	main.sun.directional_shadow_max_distance = now.dist * 1.7

@@ -6,7 +6,7 @@ const PARK = { w: 16, d: 8.8, ramp: -4.3, half: 2.6, top: 3.9, foot: -2.7, deep:
 
 /* Close to the middle of town, at a calm piece of street, open towards the camera. */
 function placeParking(free, markBox, veils, zebras) {
-  const own = CITY.theme.garage, style = own || CITY.theme.carPark; Object.assign(PARK, PARK_BELOW, own ? own.size : null);
+  const own = CITY.theme.garage, style = own || CITY.theme.carPark; for (const n in PARK) delete PARK[n]; Object.assign(PARK, PARK_BELOW, own ? own.size : style ? style.size : null);
   const mid = own ? own.at : PIAZZA ? [PIAZZA.x, PIAZZA.z] : [MAP.x, MAP.z], list = [];
   for (const e of Streets.edges) { if (e.stub || e.alley || e.main || underMetro(e)) continue;
     if (e.outer || e.ring || e.bridge || (e.a + e.b).includes('gate')) continue; const n = e.pts.length - 1;
@@ -155,6 +155,7 @@ function buildCarPark(k, s, q, A) {
   }
   /* the sign by the road, no larger than the others in town */
   const px = 0.3, py = 2.35; k.cyl(px, 0.1, D / 2 - 0.6, 0.05, 0.07, py, 6, A.iron); signP(k, px, py + 0.1, D / 2 - 0.6, 0.42); k.mark(px, py, D / 2 - 0.3, '#9cc2ff', 0.5);
+  if (A.above) return A.above(k, s, X, foot);      // a building over the ramp that grows with its stars takes the place of the little square
   /* the little square around it */
   if (s < 3) for (const [x, c] of s ? [[0.2, '#e8483f'], [2.1, A.car || '#7fd6c2']] : [[0.2, '#e8483f']]) parkedCar(k, x, -2.9, 0, c);
   if (s >= 1) A.first(k, -W / 2 + 0.36, -0.4);

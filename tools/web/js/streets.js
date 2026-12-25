@@ -55,7 +55,7 @@ function usePlan(p) {
 }
 
 /* Roads on pillars: `air: 3.8` on a street lifts it that high between its two ends. First it runs level with the ground, then the ramp. */
-const DECK = { flat: 9.5, ramp: 19, half: 3.1, foot: 13.5 };      /* foot: so far the street on the ground goes on, underneath */
+const DECK = { flat: 9.5, ramp: 19, half: 2.62, foot: 13.5 };      /* foot: so far the street on the ground goes on, underneath */
 const deckAt = (e, d) => { const t = Math.max(0, Math.min(1, (Math.min(d, e.len - d) - DECK.flat) / DECK.ramp)); return e.air * t * t * (3 - 2 * t); };
 /* Turns the plan into edges between nodes. Every sample is [x, z, rx, rz], where r points to
    the right-hand side of the travel direction a > b. Rings are one-way, centre on the driver's left. */

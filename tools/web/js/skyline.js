@@ -1,8 +1,9 @@
 /* The towers of Hong Kong that everybody knows by their outline. Each is built of rings of points, one above the other, and the sides between two rings are
    panes with a whole front of windows on two triangles (PANE.tower, see shaders/panes.gdshaderinc): some 300 to 900 triangles for a tower of thirty floors.
    Rings run so that their sides look outwards: angle a -> [sin a, cos a], a growing. Origin = middle of the plot, the street lies at +z. */
-const STOREY = 0.78, TAU = Math.PI * 2;
+const STOREY = 1.4, TAU = Math.PI * 2;
 const ngon = (n, r, turn = 0, rz = r) => Array.from({ length: n }, (_, i) => { const a = turn + i / n * TAU; return [Math.sin(a) * r, Math.cos(a) * rz]; });
+/* The scale is that of all towns: a storey is 1.4 high, a person 1.25, a car 2.1 long. */
 /* a square with its corners cut off by c */
 const cutSquare = (w, d, c) => { const x = w / 2, z = d / 2; return [[-x + c, z], [x - c, z], [x, z - c], [x, -z + c], [x - c, -z], [-x + c, -z], [-x, -z + c], [-x, z - c]]; };
 const square = (w, d = w) => [[-w / 2, d / 2], [w / 2, d / 2], [w / 2, -d / 2], [-w / 2, -d / 2]];
@@ -35,8 +36,8 @@ function podium(k, w, d, color, sign, o = {}) {
 
 const TOWERS = {
   /* Two International Finance Centre: slim, drawn in towards the top, a crown of fingers */
-  ifc: { w: 6.8, d: 6.8, h: 30, at: [-22, -12], build(k, H) {
-    const y0 = podium(k, 6.8, 6.8, '#c3cad3', '#dff4ff'), h = floors(H - y0), glass = '#7fa3bd', S = (s) => cutSquare(5.4 * s, 5.4 * s, 1.1 * s), Y = (t) => y0 + floors(h * t);
+  ifc: { w: 6.8, d: 6.8, h: 68, at: [-22, -12], build(k, H) {
+    const y0 = podium(k, 6.8, 6.8, '#c3cad3', '#dff4ff'), h = floors(H - y0), glass = '#2f5a7e', S = (s) => cutSquare(5.4 * s, 5.4 * s, 1.1 * s), Y = (t) => y0 + floors(h * t);
     walls(k, PANE.tower, [[y0, S(1)], [Y(0.62), S(1)]], glass); walls(k, PANE.tower, [[Y(0.62), S(0.93)], [Y(0.82), S(0.93)]], glass); walls(k, PANE.tower, [[Y(0.82), S(0.85)], [Y(0.94), S(0.85)]], glass); walls(k, PANE.tower, [[Y(0.94), S(0.76)], [Y(1), S(0.72)]], glass);
     cap(k, S(1), Y(0.62), '#dfe6ec'); cap(k, S(0.93), Y(0.82), '#dfe6ec'); cap(k, S(0.85), Y(0.94), '#dfe6ec'); const T = Y(1); cap(k, S(0.72), T, '#8fa0b0');
     for (const [t, s] of [[0.62, 1], [0.82, 0.93], [0.94, 0.85]]) band(k, S(s), Y(t) - 0.2, 0.16, '#e6f6ff', 1.2);
@@ -45,8 +46,8 @@ const TOWERS = {
     SHINE(k, 1.6, () => k.cyl(0, T + 0.02, 0, 1.1, 1.5, 0.7, 10, '#bfe9ff')); for (const e of S(1).filter((_, i) => i % 2)) ray(k, [e[0] * 1.005, y0, e[1] * 1.005], [e[0] * 1.005, Y(0.62), e[1] * 1.005], 0.06, '#cdeeff', 1); k.mark(0, T + 1, 0, '#cfeaff', 1.4);
   } },
   /* The International Commerce Centre: a foot that spreads like a skirt, corners cut in, writing of light all the way up */
-  icc: { w: 7.2, d: 7.2, h: 31, at: [66, -34], build(k, H) {
-    const y0 = podium(k, 7.2, 7.2, '#aeb7c2', '#19e3ff', { garden: false }), h = floors(H - y0), glass = '#5d86a8', N = (w) => { const x = w / 2, c = 0.42; return [[-x + c, x], [x - c, x], [x - c, x - c], [x, x - c], [x, -x + c], [x - c, -x + c], [x - c, -x], [-x + c, -x], [-x + c, -x + c], [-x, -x + c], [-x, x - c], [-x + c, x - c]]; };
+  icc: { w: 7.2, d: 7.2, h: 76, at: [66, -34], build(k, H) {
+    const y0 = podium(k, 7.2, 7.2, '#aeb7c2', '#19e3ff', { garden: false }), h = floors(H - y0), glass = '#264c72', N = (w) => { const x = w / 2, c = 0.42; return [[-x + c, x], [x - c, x], [x - c, x - c], [x, x - c], [x, -x + c], [x - c, -x + c], [x - c, -x], [-x + c, -x], [-x + c, -x + c], [-x, -x + c], [-x, x - c], [-x + c, x - c]]; };
     const r = [[y0, N(6.9)], [y0 + STOREY, N(6.2)], [y0 + STOREY * 2, N(5.75)], [y0 + STOREY * 4, N(5.4)]], T = y0 + h; walls(k, PANE.tower, r, glass); walls(k, PANE.tower, [[y0 + STOREY * 4, N(5.4)], [T, N(5.1)]], glass); cap(k, N(5.1), T, '#8a96a5');
     for (let i = 0; i < 4; i++) k.at(0, 0, 0, i * Math.PI / 2, () => { k.box(0, T, 2.46, 4.3, 1.5, 0.12, '#a8c3d8'); SHINE(k, 1.3, () => k.box(0, T + 1.5, 2.46, 4.34, 0.09, 0.16, '#e6f6ff')); });
     /* the show of light on the two sides one sees */
@@ -54,61 +55,61 @@ const TOWERS = {
     for (const [x, z] of [[2.28, 2.28], [-2.28, 2.28], [2.28, -2.28]]) ray(k, [x * 1.02, y0 + 3.2, z * 1.02], [x * 0.99, T + 1.4, z * 0.99], 0.07, '#19e3ff', 1.1); SHINE(k, 1.2, () => k.cyl(0, T + 0.02, 0, 1.6, 1.9, 0.8, 4, '#9fe6ff', { ry: Math.PI / 4 })); k.mark(0, T + 1, 0, '#9fe6ff', 1.4);
   } },
   /* Bank of China: a square cut along its diagonals into four prisms, each ends at a height of its own; white lines of light where the steel runs */
-  boc: { w: 6.6, d: 6.6, h: 27, at: [-22, 14], build(k, H) {
-    const y0 = podium(k, 6.6, 6.6, '#9fb0bf', '#e6f6ff'), M = 5.2, a = M / 2, glass = ['#4d7f9d', '#5c90ad', '#3f7391', '#699bb6'], C4 = [[-a, a], [a, a], [a, -a], [-a, -a]], mod = (H - y0) / 5, tops = [2, 3, 5, 4], w = '#eafaff', g = 1.35;      // front, right, back, left
+  boc: { w: 6.6, d: 6.6, h: 58, at: [-22, 14], build(k, H) {
+    const y0 = podium(k, 6.6, 6.6, '#9fb0bf', '#e6f6ff'), M = 5.2, a = M / 2, glass = ['#24506e', '#2c5c7c', '#1d4460', '#34678a'], C4 = [[-a, a], [a, a], [a, -a], [-a, -a]], mod = (H - y0) / 5, tops = [2, 3, 5, 4], w = '#eafaff', g = 1.35;      // front, right, back, left
     for (let i = 0; i < 4; i++) { const A = C4[i], B = C4[(i + 1) % 4], top = y0 + mod * (tops[i] - 0.55), hi = y0 + mod * tops[i]; walls(k, PANE.tower, [[y0, [A, B]], [top, [A, B]]], glass[i], { open: (e) => e === 1 });
       /* the slanted roof, and the two inner sides as far as they look over their neighbours */
-      SHINE(k, 0.5, () => k.raw([A[0], top, A[1], B[0], top, B[1], 0, hi, 0], '#a9d3e6'));
+      SHINE(k, 0.8 + (i * 37 + 9) / 16384, () => k.skin(PANE.tower, [[A[0], top, A[1]], [B[0], top, B[1]], [0.02 * (B[0] - A[0]), hi, 0.02 * (B[1] - A[1])], [0.02 * (A[0] - B[0]), hi, 0.02 * (A[1] - B[1])]], shadeHex(glass[i], 1.25)));
       for (const [P, Q, o, s] of [[B, [0, 0], (i + 1) % 4, 1], [[0, 0], A, (i + 3) % 4, 0]]) { const low = y0 + mod * (tops[o] - 0.55), lowM = y0 + mod * tops[o]; if (top <= low) continue; const e = s ? [[P[0], low, P[1]], [0, lowM, 0], [0, hi, 0], [P[0], top, P[1]]] : [[0, lowM, 0], [Q[0], low, Q[1]], [Q[0], top, Q[1]], [0, hi, 0]]; SHINE(k, 0.8 + (i * 31 + 5) / 16384, () => k.skin(PANE.tower, e, shadeHex(glass[i], 1.08))); }
       const n = tops[i]; for (let m = 0; m < n; m++) { const y = y0 + mod * m, y1 = Math.min(y + mod, top); if (m < n - 1) { ray(k, [A[0] * 1.012, y, A[1] * 1.012], [B[0] * 1.012, y1, B[1] * 1.012], 0.1, w, g); ray(k, [B[0] * 1.012, y, B[1] * 1.012], [A[0] * 1.012, y1, A[1] * 1.012], 0.1, w, g); } } band(k, [A, B], top - 0.1, 0.1, w, g); ray(k, [A[0], top, A[1]], [0, hi, 0], 0.1, w, g); ray(k, [B[0], top, B[1]], [0, hi, 0], 0.1, w, g); }
     for (let i = 0; i < 4; i++) { const t = Math.max(tops[i], tops[(i + 3) % 4]); ray(k, [C4[i][0] * 1.01, y0, C4[i][1] * 1.01], [C4[i][0] * 1.01, y0 + mod * (t - 0.55), C4[i][1] * 1.01], 0.11, w, g); }
     for (const e of [-0.35, 0.35]) mast(k, e, y0 + mod * 5 - 0.4, -0.5, 5.2, 0.12); k.mark(0, y0 + mod * 4, 0, '#dff4ff', 1.2);
   } },
   /* The Center: a star, ribbons of colour from violet to pink, a stepped point */
-  star: { w: 6.6, d: 6.6, h: 26, at: [-24, -32], build(k, H) {
-    const y0 = podium(k, 6.6, 6.6, '#8f93b8', '#b06bff'), h = floors(H - y0 - 3), T = y0 + h, P = Array.from({ length: 16 }, (_, i) => { const a = i / 16 * TAU, r = i % 2 ? 2.28 : 2.95; return [Math.sin(a) * r, Math.cos(a) * r]; }); walls(k, PANE.tower, [[y0, P], [T, P]], '#5a62a6'); cap(k, P, T, '#7a80b4');
+  star: { w: 6.6, d: 6.6, h: 50, at: [-24, -32], build(k, H) {
+    const y0 = podium(k, 6.6, 6.6, '#8f93b8', '#ff2f8e'), h = floors(H - y0 - 3), T = y0 + h, P = Array.from({ length: 16 }, (_, i) => { const a = i / 16 * TAU, r = i % 2 ? 2.28 : 2.95; return [Math.sin(a) * r, Math.cos(a) * r]; }); walls(k, PANE.tower, [[y0, P], [T, P]], '#33407e'); cap(k, P, T, '#7a80b4');
     const n = Math.round(h / STOREY / 2); for (let i = 1; i <= n; i++) { const t = i / n; band(k, P, y0 + i * STOREY * 2 - 0.1, 0.13 + 0.1 * t, t < 0.5 ? blend('#3b6bff', '#a03bff', t * 2) : blend('#a03bff', '#ff4fc3', t * 2 - 1), 0.75 + 0.7 * t, 0.04); }
     let y = T; for (const [s, l] of [[0.78, 0.9], [0.56, 0.8], [0.34, 0.8]]) { const q = scaled(P, s); walls(k, PANE.tower, [[y, q], [y + l, scaled(P, s * 0.92)]], '#7a5ac8'); cap(k, scaled(P, s * 0.92), y + l, '#a08ae0'); band(k, scaled(P, s * 0.92), y + l - 0.14, 0.16, '#ff6fd0', 1.6); y += l; } mast(k, 0, y, 0, 4.4, 0.16); SHINE(k, 1.7, () => k.cyl(0, y, 0, 0.16, 0.42, 1.3, 8, '#ff8fdc')); k.mark(0, y, 0, '#d07bff', 1.6);
   } },
   /* Central Plaza: three sides with cut corners, bands of gold and silver, a golden pyramid, and the clock of lights on its mast */
-  plaza: { w: 7, d: 6.4, h: 27, at: [-52, 24], build(k, H) {
-    const y0 = podium(k, 7, 6.4, '#c9b48c', '#ffd36a'), h = floors(H - y0 - 4), T = y0 + h, P = [[-2.2, 2.4], [2.2, 2.4], [2.95, 1.2], [0.8, -2.6], [-0.8, -2.6], [-2.95, 1.2]], gold = '#ffcf6a'; walls(k, PANE.tower, [[y0, P], [T, P]], (e) => e % 2 ? '#c2a66a' : '#8f9fae');
-    for (let y = y0 + STOREY * 4; y < T; y += STOREY * 4) band(k, P, y - 0.08, 0.1, gold, 0.9); band(k, P, T - 0.2, 0.2, gold, 1.5); cap(k, P, T, '#d9c28c'); const Q = scaled(P, 0.72), y1 = T + 1.17; walls(k, PANE.tower, [[T, scaled(P, 0.8)], [y1, scaled(P, 0.8)]], '#d0b476'); band(k, scaled(P, 0.8), y1 - 0.12, 0.14, gold, 1.5);
-    SHINE(k, 0.9, () => { for (let i = 0; i < 6; i++) { const a = Q[i], b = Q[(i + 1) % 6]; k.raw([a[0] * 1.1, y1, a[1] * 1.1, b[0] * 1.1, y1, b[1] * 1.1, 0, y1 + 2.8, -0.1], i % 2 ? '#ffe09a' : '#f2b84a'); } }); [['#ff4a3a', 0], ['#ffb01f', 0.55], ['#2dff9a', 1.1], ['#19e3ff', 1.65]].forEach(([c, u]) => SHINE(k, 1.7, () => k.cyl(0, y1 + 2.7 + u, -0.1, 0.17, 0.17, 0.46, 8, c))); mast(k, 0, y1 + 4.9, -0.1, 2.6); k.mark(0, y1 + 2, 0, '#ffd36a', 1.5);
+  plaza: { w: 7, d: 6.4, h: 62, at: [-52, 24], build(k, H) {
+    const y0 = podium(k, 7, 6.4, '#c9b48c', '#ffd36a'), h = floors(H - y0 - 4), T = y0 + h, P = [[-2.2, 2.4], [2.2, 2.4], [2.95, 1.2], [0.8, -2.6], [-0.8, -2.6], [-2.95, 1.2]], gold = '#ffcf6a'; walls(k, PANE.tower, [[y0, P], [T, P]], (e) => e % 2 ? '#7a6238' : '#3c4a5e');
+    for (const [i, [x, z]] of P.entries()) { ray(k, [x * 1.012, y0, z * 1.012], [x * 1.012, T, z * 1.012], 0.12, gold, 1.5); const [u, v] = P[(i + 1) % 6]; if (i % 2 === 0) for (const t of [1 / 3, 2 / 3]) ray(k, [(x + (u - x) * t) * 1.012, y0 + h * 0.12, (z + (v - z) * t) * 1.012], [(x + (u - x) * t) * 1.012, T, (z + (v - z) * t) * 1.012], 0.06, '#ffb84a', 1.1); } band(k, P, T - 0.2, 0.2, gold, 1.5); cap(k, P, T, '#d9c28c'); const Q = scaled(P, 0.72), y1 = T + 1.17; walls(k, PANE.tower, [[T, scaled(P, 0.8)], [y1, scaled(P, 0.8)]], '#d0b476'); band(k, scaled(P, 0.8), y1 - 0.12, 0.14, gold, 1.5);
+    SHINE(k, 0.9, () => { for (let i = 0; i < 6; i++) { const a = Q[i], b = Q[(i + 1) % 6]; k.raw([a[0] * 1.1, y1, a[1] * 1.1, b[0] * 1.1, y1, b[1] * 1.1, 0, y1 + 2.8, -0.1], i % 2 ? '#ffe09a' : '#f2b84a'); } }); [['#ff4a3a', 0], ['#ffb01f', 0.55], ['#ff2f8e', 1.1], ['#19e3ff', 1.65]].forEach(([c, u]) => SHINE(k, 1.7, () => k.cyl(0, y1 + 2.7 + u, -0.1, 0.17, 0.17, 0.46, 8, c))); mast(k, 0, y1 + 4.9, -0.1, 2.6); k.mark(0, y1 + 2, 0, '#ffd36a', 1.5);
   } },
   /* A tower that turns by a quarter on its way up, a rail of light on two of its edges, gardens in the sky */
-  twist: { w: 6.4, d: 6.4, h: 25, at: [74, -8], build(k, H) {
-    const y0 = podium(k, 6.4, 6.4, '#aab4c0', '#2dffd0'), n = 11, h = floors((H - y0) / n), R = (i) => turned(cutSquare(4.7 - 0.09 * i, 4.7 - 0.09 * i, 0.7), i / n * Math.PI * 0.5), rings = Array.from({ length: n + 1 }, (_, i) => [y0 + h * i, R(i)]), T = y0 + h * n;
-    walls(k, PANE.tower, rings, (e) => e % 2 ? '#9fc6d2' : '#3f8c9c'); cap(k, R(n), T, '#7f97a0'); for (let i = 0; i < n; i++) for (const e of [0, 4]) for (const c of [e, e + 1]) ray(k, [R(i)[c][0] * 1.01, y0 + h * i, R(i)[c][1] * 1.01], [R(i + 1)[c][0] * 1.01, y0 + h * (i + 1), R(i + 1)[c][1] * 1.01], 0.1, e ? '#2dffd0' : '#19b4ff', 1.3);
+  twist: { w: 6.4, d: 6.4, h: 48, at: [74, -8], build(k, H) {
+    const y0 = podium(k, 6.4, 6.4, '#aab4c0', '#19e3ff'), n = 11, h = floors((H - y0) / n), R = (i) => turned(cutSquare(4.7 - 0.09 * i, 4.7 - 0.09 * i, 0.7), i / n * Math.PI * 0.5), rings = Array.from({ length: n + 1 }, (_, i) => [y0 + h * i, R(i)]), T = y0 + h * n;
+    walls(k, PANE.tower, rings, (e) => e % 2 ? '#4f8494' : '#215c6c'); cap(k, R(n), T, '#7f97a0'); for (let i = 0; i < n; i++) for (const e of [0, 4]) for (const c of [e, e + 1]) ray(k, [R(i)[c][0] * 1.01, y0 + h * i, R(i)[c][1] * 1.01], [R(i + 1)[c][0] * 1.01, y0 + h * (i + 1), R(i + 1)[c][1] * 1.01], 0.1, e ? '#19e3ff' : '#19b4ff', 1.3);
     band(k, R(n), T - 0.02, 0.5, '#c9fff2', 1.2, 0); k.wave(0.015, () => { for (const [x, z] of ngon(6, 1.2)) k.ball(x, T + 0.4, z, 0.42, '#5fae55', { detail: 0 }); }); k.box(0, T, 0, 1.1, 1.3, 1.1, '#dfe8ec'); mast(k, 0, T + 1.3, 0, 2.6); k.mark(0, T, 0, '#7fffe0', 1.2);
   } },
   /* The Henderson: a bud of curved glass, ribs of light that open like petals */
-  bud: { w: 6.8, d: 6.8, h: 21, at: [-46, -30], build(k, H) {
+  bud: { w: 6.8, d: 6.8, h: 42, at: [-46, -30], build(k, H) {
     const y0 = podium(k, 6.8, 6.8, '#d7dde3', '#ff7fd0'), m = 9, n = 12, r = (t) => 2.35 + 0.75 * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.12)) - 1.5 * Math.max(0, t - 0.72) ** 1.3 * 2.2, L = H - y0, R = (i) => ngon(n, r(i / m), 0.12 * i, r(i / m) * 0.94), rings = Array.from({ length: m + 1 }, (_, i) => [y0 + L * i / m, R(i)]);
-    walls(k, PANE.tower, rings, (e, i) => blend('#6aa0c0', '#c8a0d0', (Math.sin(e / n * TAU) + 1) * 0.3 + i / m * 0.3)); cap(k, R(m), H, '#b9c6d2'); for (let e = 0; e < n; e += 2) for (let i = 0; i < m; i++) { const A = R(i)[e], B = R(i + 1)[e], y = y0 + L * i / m; ray(k, [A[0] * 1.012, y, A[1] * 1.012], [B[0] * 1.012, y + L / m, B[1] * 1.012], 0.08, blend('#ff5fc0', '#8fe6ff', i / m), 1.2); }
+    walls(k, PANE.tower, rings, (e, i) => blend('#2c5f86', '#c8a0d0', (Math.sin(e / n * TAU) + 1) * 0.3 + i / m * 0.3)); cap(k, R(m), H, '#b9c6d2'); for (let e = 0; e < n; e += 2) for (let i = 0; i < m; i++) { const A = R(i)[e], B = R(i + 1)[e], y = y0 + L * i / m; ray(k, [A[0] * 1.012, y, A[1] * 1.012], [B[0] * 1.012, y + L / m, B[1] * 1.012], 0.08, blend('#ff5fc0', '#8fe6ff', i / m), 1.2); }
     band(k, R(m), H - 0.1, 0.3, '#ffe3f6', 1.6); for (const i of [3, 6]) band(k, R(i), rings[i][0] - 0.1, 0.22, '#ffd9ef', 1); k.mark(0, H, 0, '#ff9fe0', 1.2);
   } },
   /* Hopewell Centre: the round tower with the restaurant that turns */
-  round: { w: 6.2, d: 6.2, h: 20, at: [-42, 26], build(k, H) {
+  round: { w: 6.2, d: 6.2, h: 36, at: [-42, 26], build(k, H) {
     const y0 = podium(k, 6.2, 6.2, '#d8d2c4', '#ffb01f'), h = floors(H - y0 - 2.4), T = y0 + h, n = 14, P = ngon(n, 2.55), Q = ngon(n, 2.85); walls(k, PANE.tower, [[y0, P], [T, P]], '#d6cdbd'); for (const [x, z] of ngon(n, 2.58)) k.beam([x, y0, z], [x, T, z], 0.13, '#efe8da');
     walls(k, PANE.tower, [[T, P], [T + 0.35, Q], [T + 0.35 + STOREY, Q]], '#8fa6b8'); cap(k, Q, T + 0.35 + STOREY, '#e4ddcf'); band(k, Q, T + 0.12, 0.2, '#ffb01f', 1.5, 0.06); band(k, Q, T + STOREY + 0.3, 0.14, '#ff5f3a', 1.5, 0.05); const t = T + 0.35 + STOREY; k.cyl(0, t, 0, 1.7, 1.9, 0.8, n, '#cfc6b4'); SHINE(k, 1.3, () => k.cyl(0, t + 0.8, 0, 1.72, 1.72, 0.12, n, '#ffcf6a')); mast(k, 0, t + 0.9, 0, 2.2); k.mark(0, t, 0, '#ffb54a', 1.2);
   } },
   /* HSBC: slabs of different height hung from steel trusses */
-  hanger: { w: 7.6, d: 5.8, h: 17, at: [-46, -8], build(k, H) {
+  hanger: { w: 7.6, d: 5.8, h: 26, at: [-46, -8], build(k, H) {
     const st = '#c9d2db', y0 = 2.6; k.box(0, 0, 0, 7.4, 0.2, 5.6, '#a9afb8'); for (const x of [-2.7, 2.7]) for (const z of [-2, 0, 2]) { k.cyl(x, 0.2, z, 0.2, 0.22, 2.4, 7, st); } k.lit(0.14, () => k.box(0, 0.22, 0, 4.4, 0.03, 4.4, '#ffe3b0')); k.lit(-0.2, () => k.box(0, 2.5, 0, 6.4, 0.1, 5, '#dff0f8')); for (const x of [-1.9, 1.9]) { k.box(x, 0.2, 2.3, 0.9, 0.4, 0.5, '#8a7a52'); k.ball(x, 0.95, 2.4, 0.36, '#9a8a5a', { detail: 0, sy: 0.9 }); k.ball(x, 1.25, 2.6, 0.24, '#9a8a5a', { detail: 0 }); }      // open below, between two lions
     [[-1.75, 0.78, 1.6], [0, 1, 0], [1.75, 0.66, -1.6]].forEach(([z, t, _], i) => { const h = floors((H - y0) * t); k.at(0, 0, -z, 0, () => { walls(k, PANE.tower, [[y0, square(5.6, 1.7)], [y0 + h, square(5.6, 1.7)]], '#8b9dab'); cap(k, square(5.6, 1.7), y0 + h, st); k.box(0, y0 + h, 0, 2, 0.7, 1, '#9aa5b0'); if (i === 1) for (const x of [-1.8, 1.8]) { k.box(x, y0 + h, 0, 0.3, 1.1, 0.3, st); k.beam([x - 0.9, y0 + h + 0.8, 0], [x + 0.9, y0 + h + 1.4, 0], 0.12, st); } }); });
     const z = 1.75 + 0.92, top = y0 + floors((H - y0) * 0.66); for (const f of [z]) { for (const x of [-2.85, 2.85, 0]) k.box(x, 0.2, f, 0.24, top - 0.2, 0.2, st); for (let y = y0 + 2.4; y < top + 0.1; y += 3.12) { for (const e of [-1, 1]) { ray(k, [e * 2.85, y, f + 0.08], [e * 1.42, y - 1.05, f + 0.08], 0.13, '#ff3b30', 1.2); ray(k, [e * 1.42, y - 1.05, f + 0.08], [0, y, f + 0.08], 0.13, '#ff3b30', 1.2); } k.box(0, y - 0.02, f, 5.9, 0.12, 0.16, st); } } band(k, square(5.6, 5.4), top + 0.02, 0.14, '#ffffff', 1.2, 0.05); neon(k, 0, 2.0, z + 0.14, 4.6, 0.6, '#ff3b30'); k.mark(0, 1.6, 2, '#ffe3b0', 1.2);
   } },
   /* Lippo Centre: twins with bays that climb round them */
-  twins: { w: 9.4, d: 5.6, h: 19, at: [-44, 0], build(k, H) {
-    const y0 = podium(k, 9.4, 5.6, '#8fa0ae', '#19e3ff'); [[-2.35, 1], [2.35, 0.84]].forEach(([x, t], j) => k.at(x, 0, 0, 0, () => { const h = floors((H - y0) * t), P = cutSquare(3.1, 3.1, 0.95), T = y0 + h, m = floors(2.8), glass = j ? '#3f7f93' : '#47719c'; walls(k, PANE.tower, [[y0, P], [T, P]], glass); cap(k, P, T, '#7f909c');
-      for (let i = 0; y0 + 1.4 + i * m * 0.92 + m < T - 0.4; i++) k.at(0, y0 + 1.4 + i * m * 0.92, 0, (i % 4) * Math.PI / 2 + Math.PI / 4 * 0, () => { for (const e of [0, 1]) k.at(0, 0, 0, e * Math.PI, () => { walls(k, PANE.tower, [[0, square(1.5, 0.8).map(([a, b]) => [a, b + 1.62])], [m, square(1.5, 0.8).map(([a, b]) => [a, b + 1.62])]], shadeHex(glass, 1.15)); cap(k, square(1.56, 0.86).map(([a, b]) => [a, b + 1.62]), m, '#d2dde4'); SHINE(k, 1.2, () => k.box(0, 0, 1.64, 1.54, 0.08, 0.84, j ? '#2dff9a' : '#19e3ff')); }); });
-      band(k, P, T - 0.12, 0.16, j ? '#2dff9a' : '#19e3ff', 1.5); k.cyl(0, T, 0, 0.9, 1.1, 0.6, 8, '#c4d0d8'); mast(k, 0, T + 0.6, 0, 1.9); }));
+  twins: { w: 9.4, d: 5.6, h: 38, at: [-44, 0], build(k, H) {
+    const y0 = podium(k, 9.4, 5.6, '#8fa0ae', '#19e3ff'); [[-2.35, 1], [2.35, 0.84]].forEach(([x, t], j) => k.at(x, 0, 0, 0, () => { const h = floors((H - y0) * t), P = cutSquare(3.1, 3.1, 0.95), T = y0 + h, m = floors(2.8), glass = j ? '#1f5566' : '#2a4a78'; walls(k, PANE.tower, [[y0, P], [T, P]], glass); cap(k, P, T, '#7f909c');
+      for (let i = 0; y0 + 1.4 + i * m * 0.92 + m < T - 0.4; i++) k.at(0, y0 + 1.4 + i * m * 0.92, 0, (i % 4) * Math.PI / 2 + Math.PI / 4 * 0, () => { for (const e of [0, 1]) k.at(0, 0, 0, e * Math.PI, () => { walls(k, PANE.tower, [[0, square(1.5, 0.8).map(([a, b]) => [a, b + 1.62])], [m, square(1.5, 0.8).map(([a, b]) => [a, b + 1.62])]], shadeHex(glass, 1.15)); cap(k, square(1.56, 0.86).map(([a, b]) => [a, b + 1.62]), m, '#d2dde4'); SHINE(k, 1.2, () => k.box(0, 0, 1.64, 1.54, 0.08, 0.84, j ? '#19e3ff' : '#19e3ff')); }); });
+      band(k, P, T - 0.12, 0.16, j ? '#19e3ff' : '#19e3ff', 1.5); k.cyl(0, T, 0, 0.9, 1.1, 0.6, 8, '#c4d0d8'); mast(k, 0, T + 0.6, 0, 1.9); }));
     SHINE(k, 0.2, () => k.box(0, y0 + 5.6, 0, 2.2, 0.7, 1, '#a8d8e8')); k.box(0, y0 + 6.3, 0, 2.4, 0.1, 1.2, '#dfe6ec'); k.box(0, y0 + 5.5, 0, 2.4, 0.1, 1.2, '#dfe6ec'); k.mark(0, y0 + 6, 0.6, '#9fe6ff', 1);
   } },
   /* A gate for the wind: one house with a hole in it, as they are built between the hill and the sea so that the dragons can pass; terraces with trees */
-  gate: { w: 9, d: 5.4, h: 20, at: [60, 14], build(k, H) {
-    const y0 = podium(k, 9, 5.4, '#cfc8bd', '#ff8a3a'), h = floors(H - y0), T = y0 + h, a = y0 + floors(h * 0.42), b = y0 + floors(h * 0.72), P = (w, x) => square(w, 3.4).map(([u, v]) => [u + x, v]), c = '#d8d0c2'; walls(k, PANE.flats, [[y0, P(8, 0)], [a, P(8, 0)]], c); walls(k, PANE.flats, [[a, P(2.7, -2.65)], [b, P(2.7, -2.65)]], c); walls(k, PANE.flats, [[a, P(2.7, 2.65)], [b, P(2.7, 2.65)]], c); walls(k, PANE.flats, [[b, P(8, 0)], [T, P(8, 0)]], c);
+  gate: { w: 9, d: 5.4, h: 34, at: [60, 14], build(k, H) {
+    const y0 = podium(k, 9, 5.4, '#cfc8bd', '#ff8a3a'), h = floors(H - y0), T = y0 + h, a = y0 + floors(h * 0.42), b = y0 + floors(h * 0.72), P = (w, x) => square(w, 3.4).map(([u, v]) => [u + x, v]), c = '#b9b3a8'; walls(k, PANE.flats, [[y0, P(8, 0)], [a, P(8, 0)]], c); walls(k, PANE.flats, [[a, P(2.7, -2.65)], [b, P(2.7, -2.65)]], c); walls(k, PANE.flats, [[a, P(2.7, 2.65)], [b, P(2.7, 2.65)]], c); walls(k, PANE.flats, [[b, P(8, 0)], [T, P(8, 0)]], c);
     cap(k, P(8, 0), T, '#b9b2a5'); k.slab([[-1.3, -1.7], [1.3, -1.7], [1.3, 1.7], [-1.3, 1.7]], a, 0.06, '#79c25f'); k.wave(0.02, () => { for (const [x, z] of [[-0.8, 0.9], [0.7, 1], [0, -0.6]]) { k.cyl(x, a, z, 0.05, 0.07, 0.6, 5, '#6d5647'); k.ball(x, a + 0.95, z, 0.52, '#5fae55', { detail: 0 }); } }); k.box(0, b - 0.08, 0, 2.62, 0.08, 3.42, '#efe8da'); SHINE(k, 1.5, () => { for (const z of [-1.72, 1.72]) { k.box(0, b - 0.16, z, 2.6, 0.1, 0.06, '#ff8a3a'); for (const e of [-1.28, 1.28]) k.box(e, a, z, 0.08, b - a, 0.06, '#ff8a3a'); } });
     for (const x of [-2.6, 0, 2.6]) { k.box(x, T, -0.2, 1.7, 0.9, 1.6, '#e6dfd2'); k.hip(x, T + 0.9, -0.2, 1.9, 0.6, 1.8, '#2f9e8c'); SHINE(k, 1.2, () => k.box(x, T + 0.8, -0.2, 1.96, 0.08, 1.86, '#7fffe0')); } k.mark(0, (a + b) / 2, 1.8, '#ff9a4a', 1.2);
   } }

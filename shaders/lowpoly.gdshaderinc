@@ -47,6 +47,8 @@ varying vec3 paint;           // the colour of the model in linear light
 // pictures taken from the sun (scripts/sunlight.gd).
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 #define OPENGL
+global uniform vec3 g_near;            // what stands closer to the camera than .x is gone, up to .y it fades, up to .z one does not see it from within (scripts/camera_rig.gd)
+global uniform float g_rain;           // how hard it rains
 global uniform vec3 g_sun;           // where the sun is
 global uniform vec3 g_sun_color;
 global uniform mat4 g_sun_map;       // from the city to the picture: x, y, and z = how deep
@@ -92,6 +94,10 @@ varying flat uint side;              // which way the face looks. The two highes
 #define SIMPLE (g_lite > 0.5)
 #endif
 
+vec3 waves(vec3 x) { vec3 s = abs(fract(x * 0.15915494 - 0.25) * 2.0 - 1.0); return s * s * (3.0 - 2.0 * s) * 2.0 - 1.0; }
+#if !defined(DEPTH) && !defined(PLATE) && !defined(LITE)
+#include "res://shaders/leds.gdshaderinc"
+#endif
 #if !defined(DEPTH) && !defined(BACKDROP) && !defined(TINTED) && !defined(TREE) && !defined(GLIDE) && !defined(FX) && !defined(WATER) && !defined(CASCADE)
 #define PANES
 #include "res://shaders/panes.gdshaderinc"
@@ -432,7 +438,6 @@ float haze_at(float far) {
 
 // Soft cloud shadows drift over the town: three slow waves in different directions, a little bent, overlap into soft blobs,
 // the sun is dimmed under the thick parts. It runs for every pixel, so waves() stands in for sin() (at most 0.02 off).
-vec3 waves(vec3 x) { vec3 s = abs(fract(x * 0.15915494 - 0.25) * 2.0 - 1.0); return s * s * (3.0 - 2.0 * s) * 2.0 - 1.0; }
 
 float cloud_shade() {
 	vec2 p = at.xz / 40.0 + g_time * vec2(0.013, 0.007);
@@ -1069,11 +1074,11 @@ float hollow(vec3 wn) {
 
 #ifdef PLATE
 // One shader for three pictures: which one is taken, the layer of the camera says.
-vec3 plate(uint layers, float far, vec3 dim, vec3 sun) {
+vec3 plate(uint layers, float far, vec3 dim, vec3 sun, float strip) {      // strip = how much of a strip of lamps is here, see leds.gdshaderinc
 	if (layers == 8u) return exactly(min(dim, vec3(1.0)));
 	if (layers == 16u) return exactly(min(sun, vec3(1.0)));
 	float deep = clamp(far / reach, 0.0, 0.9999) * 255.0;
-	return exactly(vec3(floor(deep) / 255.0, fract(deep), lamp_on > 0.5 && glow > -1.0 && glow < 0.0 && lamp_hue > 0.92 ? (1.0 + floor(fract(lamp_hue * 90.0 / TAU) * 254.0)) / 255.0 : 0.0));
+	return exactly(vec3(floor(deep) / 255.0, fract(deep), lamp_on > 0.5 && glow > -1.0 && glow < 0.0 && lamp_hue > 0.92 ? (1.0 + floor(fract(lamp_hue * 90.0 / TAU) * 126.0)) / 255.0 : strip > 0.01 && g_night > 0.0 ? (128.0 + floor(strip * 127.0)) / 255.0 : 0.0));
 }
 #endif
 
@@ -1085,7 +1090,11 @@ void fragment() {
 	at = CAMERA_POSITION_WORLD + ray * far;
 	vec4 clip = PROJECTION_MATRIX * vec4(0.0, 0.0, -far, 1.0);
 	DEPTH = clip.z / clip.w * 0.5 + 0.5;
-	if (deep.b > 0.0) dim *= pow(0.75 + 0.25 * sin(g_time * 7.0 + (deep.b * 255.0 - 1.0) / 254.0 * TAU) * sin(g_time * 2.3), 0.4545);
+	if (deep.b > 0.5) {
+#ifndef LITE
+		dim += leds(at) * (deep.b * 255.0 - 128.0) / 127.0;
+#endif
+	} else if (deep.b > 0.0) dim *= pow(0.75 + 0.25 * sin(g_time * 7.0 + (deep.b * 255.0 - 1.0) / 126.0 * TAU) * sin(g_time * 2.3), 0.4545);
 	if (sun.r + sun.g + sun.b > 0.0) {
 		float open = cloud_shade();
 		if (g_shadow.x > 0.0 && far < g_shadow.w) {
@@ -1112,7 +1121,7 @@ void fragment() {
 #endif
 	}
 #ifdef FINISH
-	ALBEDO = finish(dim + sun, vec3(0.0), SCREEN_UV, CAMERA_POSITION_WORLD);
+	ALBEDO = finish(dim + sun, vec3(0.0), SCREEN_UV, CAMERA_POSITION_WORLD, CAMERA_DIRECTION_WORLD);
 #else
 	ALBEDO = min(dim + sun, vec3(1.0));
 #endif
@@ -1127,7 +1136,23 @@ void fragment() {
 	ALBEDO = exactly(vec3(floor(deep) / 255.0, fract(deep), tree));
 }
 #else
+#ifdef VEIL
+uniform float veil = 1.0;       // 0 = only how far away things are, so that afterwards the nearest alone is seen
+#endif
 void fragment() {
+#if defined(NEARBY) || defined(PLATE) || defined(VEIL)
+	// A tower between the camera and the street dissolves softly instead of being cut open, and nobody looks into it from within.
+	// Up to g_near.y it is left out of the city and drawn over it as a veil (shaders/veil.gdshader)
+	if (g_near.y > 0.0 && over_ground > 1.0 && PROJECTION_MATRIX[3][3] == 0.0 && -VERTEX.z < g_near.z && (-VERTEX.z < g_near.y || !FRONT_FACING)) {
+#ifdef VEIL
+		if (!FRONT_FACING || -VERTEX.z < g_near.x) discard;
+	} else discard;
+	ALPHA = smoothstep(g_near.x, g_near.y, -VERTEX.z) * veil;
+#else
+		discard;
+	}
+#endif
+#endif
 #ifdef ONLY_READY
 	// where the processor draws: nothing but simple sums, and no "if"
 #ifdef CASCADE
@@ -1215,13 +1240,16 @@ void fragment() {
 				seen += more;
 			}
 		}
+#if defined(PANES) && !defined(PLATE) && !defined(LITE)
+		if (lit > 2.01) seen += leds(at) * (lit - 2.0);
+#endif
 #ifdef FINISH
 #ifdef WATER
 		float froth = foam();
 		seen = mix(seen, min(seen / max(encode(paint), vec3(0.04)), vec3(1.3)) * vec3(0.90, 0.97, 0.98), froth);
-		seen = mirrored(seen, normalize(wn * vec3(0.3, 1.0, 0.3)), g_grade.w * (1.0 - mist) * (1.0 - froth), CAMERA_POSITION_WORLD);
+		seen = mirrored(seen, normalize(wn * vec3(0.3, 1.0, 0.3)), g_grade.w * (1.0 - mist) * (1.0 - froth), CAMERA_POSITION_WORLD, 0.0);
 #endif
-		ALBEDO = finish(seen, wn, SCREEN_UV, CAMERA_POSITION_WORLD);
+		ALBEDO = finish(seen, wn, SCREEN_UV, CAMERA_POSITION_WORLD, CAMERA_DIRECTION_WORLD);
 #else
 		ALBEDO = min(seen, vec3(1.0));
 #endif
@@ -1343,7 +1371,13 @@ void fragment() {
 	{
 #endif
 	float share = facing > 0.0 && mist < 1.0 ? sun_shadow(wn, -VERTEX.z) : 0.0;
-	ALBEDO = plate(CAMERA_VISIBLE_LAYERS, -VERTEX.z, seen, share > 0.0 ? to_screen(c * (encode(f + facing * share * g_sun_color * 0.25) - bare) * (1.0 - mist)) : vec3(0.0));
+	ALBEDO = plate(CAMERA_VISIBLE_LAYERS, -VERTEX.z, seen, share > 0.0 ? to_screen(c * (encode(f + facing * share * g_sun_color * 0.25) - bare) * (1.0 - mist)) : vec3(0.0),
+#ifdef PANES
+		lit - 2.0
+#else
+		0.0
+#endif
+	);
 	}
 	}
 #else
@@ -1357,15 +1391,18 @@ void fragment() {
 			else seen = min(seen, vec3(1.0)) + to_screen(more * (1.0 - mist));
 		}
 	}
+#if defined(PANES) && !defined(PLATE) && !defined(LITE)
+	if (lit > 2.01) seen += leds(at) * (lit - 2.0);
+#endif
 #ifdef FINISH
 #ifdef WATER
 	float froth = foam();
 	seen = mix(seen, min(seen / max(encode(paint), vec3(0.04)), vec3(1.3)) * vec3(0.90, 0.97, 0.98), froth);
-	seen = mirrored(seen, normalize(wn * vec3(0.3, 1.0, 0.3)), g_grade.w * (1.0 - mist) * (1.0 - froth), CAMERA_POSITION_WORLD);
+	seen = mirrored(seen, normalize(wn * vec3(0.3, 1.0, 0.3)), g_grade.w * (1.0 - mist) * (1.0 - froth), CAMERA_POSITION_WORLD, 0.0);
 #elif !defined(CASCADE)
-	if (wet > 0.2 && g_border > 0.0) seen = mirrored(seen, wn, g_grade.w, CAMERA_POSITION_WORLD);
+	if (wet > 0.2 && g_border > 0.0) seen = mirrored(seen, wn, g_grade.w, CAMERA_POSITION_WORLD, 0.0);
 #endif
-	ALBEDO = finish(seen, wn, SCREEN_UV, CAMERA_POSITION_WORLD);
+	ALBEDO = finish(seen, wn, SCREEN_UV, CAMERA_POSITION_WORLD, CAMERA_DIRECTION_WORLD);
 #else
 	ALBEDO = min(seen, vec3(1.0));
 #endif
