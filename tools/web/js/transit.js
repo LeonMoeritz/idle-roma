@@ -262,9 +262,80 @@ function runwayNumber(k, text, x, to) {
   const on = { 0: 'abcdef', 2: 'abged', 7: 'abc', 9: 'abcdfg' }, bars = { a: [1.15, 0, 1], d: [-1.15, 0, 1], g: [0, 0, 1], b: [0.575, 0.5, 0], c: [-0.575, 0.5, 0], e: [-0.575, -0.5, 0], f: [0.575, -0.5, 0] };
   [...text].forEach((n, i) => { for (const q of on[n]) { const [up, side, flat] = bars[q]; k.box(x + to * up, 0.12, 27 + to * ((i - 0.5) * 1.9 + side), flat ? 0.3 : 1.45, 0.04, flat ? 1.3 : 0.3, C.white); } });
 }
+/* An old biplane, nose towards +z, wheels at y = 0 */
+function biplane(k, col, wing) {
+  k.loft([[0, 0.62, -2.3, 0.06, 0.12], [0, 0.72, -1.2, 0.22, 0.27], [0, 0.85, 0.1, 0.36, 0.4], [0, 0.88, 1.1, 0.36, 0.38], [0, 0.88, 1.45, 0.2, 0.22]], col, 8);
+  for (const [y, w, z] of [[0.62, 5.2, 0.5], [1.78, 5.9, 0.7]]) { k.box(0, y, z, w, 0.09, 1.05, wing); for (const e of [-1, 1]) k.box(e * (w / 2 - 0.45), y - 0.005, z, 0.5, 0.1, 1.06, col); }
+  for (const e of [-1, 1]) { for (const z of [0.25, 0.95]) { k.beam([e * 1.9, 0.7, z - 0.05], [e * 2, 1.8, z + 0.1], 0.06, C.wood); k.beam([e * 0.3, 1.15, z], [e * 0.5, 1.8, z + 0.1], 0.05, C.wood); } k.beam([e * 0.2, 0.6, 0.7], [e * 0.55, 0.24, 0.85], 0.07, C.wood); trWheel(k, e * 0.6, 0.85, 0.24, 0.12); }
+  k.box(0, 0.72, -2.05, 1.9, 0.06, 0.6, wing); k.box(0, 0.7, -2.2, 0.06, 0.8, 0.6, wing, { taper: 0.7 }); k.box(0, 1.16, -0.25, 0.44, 0.06, 0.6, TR.dark); k.quad([-0.2, 1.18, 0.1], [0.2, 1.18, 0.1], [0.16, 1.42, -0.02], [-0.16, 1.42, -0.02], TR.glass);
+  k.cyl(0, 0.88, 1.42, 0.02, 0.13, 0.24, 7, C.gold, { rx: Math.PI / 2 }); k.box(0, 0.12, 1.5, 0.14, 1.52, 0.05, C.wood);
+}
+/* The plot before there is an airport: a flying field in the grass (in Cairo in the sand) with a wooden hangar, two old planes, a pond, rows of flowers and trees of the city.
+   The gardens of the town around it stand at x < -19, z < 5 and x < -35, z < 20: everything here keeps clear of them. */
+function airfield(k, L) {
+  const sand = CITY.id === 'cairo', r = rng(57), T = CITY.theme, M = L.meadow, path = sand ? '#f3deae' : '#dcc596', Y = 0.07;
+  const grow = (x, z, q, s) => T.tree ? T.tree(k, x, z, q, s) : q < 0.3 ? k.cypress(x, z, s) : q < 0.6 ? k.umbrellaPine(x, z, s) : q < 0.86 ? k.tree(x, z, s * 1.1) : k.bush(x, z, s * 1.2);
+  const wild = (pts, step, by) => pts.flatMap((p, i) => { const q = pts[(i + 1) % pts.length], n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / step)); return Array.from({ length: n }, (_, j) => [p[0] + (q[0] - p[0]) * j / n + (r() - 0.5) * by, p[1] + (q[1] - p[1]) * j / n + (r() - 0.5) * by]); });
+  /* a plane seen from above, on a board that faces along z */
+  const sign = (x, y, z, col) => { k.box(x, y - 0.06, z, 1.5, 0.12, 0.05, col); for (const e of [-1, 1]) { k.beam([x + 0.16, y, z], [x - 0.26, y + e * 0.31, z], 0.05, col, 0.17); k.beam([x - 0.6, y, z], [x - 0.78, y + e * 0.17, z], 0.05, col, 0.1); } };
+  k.ao = false;
+  /* one meadow over the whole plot, a little lighter and darker here and there */
+  k.slab(trBlob(-34, 6, 10, 6.5, 10, 84, 0.24), 0.016, 0, M[3]);
+  trPaved(k, wild([[-17.4, -6.2], [18.6, -6.2], [20.6, -2], [19.6, 6], [20.6, 12], [24, 19], [24, 34], [18, 38], [-22, 38], [-27.5, 32], [-52, 31.4], [-55, 27], [-52, 22], [-36, 21.6], [-33.6, 17], [-34, 9], [-31, 6], [-19, 6], [-17.8, 2]], 3, 0.8), Y, 0.5, -0.02, M[0]);
+  for (const [x, z, a, b, sd, i] of [[-20, 13, 9, 4.4, 81, 1], [2, 16.5, 11, 3.4, 82, 7], [-6, 35, 12, 1.9, 83, 5], [12, 3, 6, 2.6, 85, 2]]) k.slab(trBlob(x, z, a, b, 14, sd, 0.14), Y + 0.012, 0, M[i]);
+  /* the strip: mown in lanes, marked with white boards */
+  for (let i = 0; i < 4; i++) k.slab(trChamfer(-15, 23.6 + i * 2.2, 74 - (i % 3 ? 0 : 1.6), 2.2, 0.5), Y + 0.026, 0, sand ? (i % 2 ? '#f6e0ae' : '#ead09a') : (i % 2 ? '#a9d668' : '#7fb846'));
+  k.ao = true;
+  for (let x = -50; x <= 20; x += 7) for (const z of [21.9, 31]) k.gable(x, Y, z, 0.5, 0.34, 1.1, C.white, { ry: Math.PI / 2 });
+  for (const [x, e] of [[-51.4, 1], [21.4, -1]]) for (const z of [23.6, 25.8, 28, 30.2]) k.box(x + e * 1.4, Y, z, 1.6, 0.07, 0.36, C.white);
+  /* trodden paths: from the gate to the hangar, the tables and the strip */
+  k.ao = false;
+const walk = (pts, w, y) => { const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z))), n = Math.round(c.getLength() / 0.9), A = [], B = []; for (let i = 0; i <= n; i++) { const p = c.getPointAt(i / n), t = c.getTangentAt(i / n), h = w / 2 * (0.92 + r() * 0.16); A.push([p.x - t.z * h, p.z + t.x * h]); B.unshift([p.x + t.z * h, p.z - t.x * h]); } k.slab([...A, ...B], Y + y, 0, path); };
+  walk([[0, -6.4], [0.1, -3], [1.6, 1], [2.6, 6], [1.8, 12], [2.6, 17], [2.4, 21.6]], 1.9, 0.034); walk([[2.3, 4.6], [4.6, 6.4], [7.4, 6.1], [9, 3.4]], 2.2, 0.044); walk([[1.2, 0], [-2, 3.2], [-6.4, 5.4], [-11, 5], [-15, 7], [-18.6, 9.6]], 1.4, 0.05);
+  k.ao = true;
+  /* the hangar: boards under a round roof, open towards the strip */
+  k.at(9, Y, 0, 0, () => {
+    const W = 8.4, D = 7.4, H = 1.9, n = 10, P = (i) => { const a = Math.PI * i / n; return [-Math.cos(a) * (W / 2 + 0.25), H + Math.sin(a) * 2.3]; };
+    k.box(0, 0, 0, W + 0.5, 0.06, D + 0.6, L.court[0]);
+    for (const e of [-1, 1]) { k.box(e * W / 2, 0, 0, 0.18, H + 0.1, D, L.timber || C.wood); for (let z = -D / 2 + 0.2; z < D / 2; z += 1.75) k.box(e * (W / 2 + 0.1), 0, z, 0.12, H, 0.16, C.white); }
+    k.box(0, 0, -D / 2, W, H + 0.1, 0.18, L.timber || C.wood);
+    for (let i = 0; i < n; i++) { const [a, y] = P(i), [b, q] = P(i + 1); k.quad([a, y, -D / 2 - 0.35], [b, q, -D / 2 - 0.35], [b, q, D / 2 + 0.35], [a, y, D / 2 + 0.35], i % 2 ? L.main : C.white); for (const z of [-D / 2 - 0.35, D / 2 + 0.35]) k.beam([a, y, z], [b, q, z], 0.17, C.white);
+      const x0 = Math.max(-W / 2, a), x1 = Math.min(W / 2, b); k.quad([x0, H, -D / 2], [x1, H, -D / 2], [x1, q, -D / 2], [x0, y, -D / 2], L.timber || C.wood); }
+    k.box(0, H + 0.9, D / 2 + 0.3, 3.4, 0.72, 0.1, C.white); sign(0, H + 1.26, D / 2 + 0.36, L.main);
+    k.at(0, 0.06, 2.7, 0, () => biplane(k, L.accent, C.cream));
+    for (const [x, c] of [[-3.4, L.accent], [-2.8, L.main]]) k.cyl(x, 0.06, -3, 0.27, 0.27, 0.75, 9, c);
+  });
+  k.at(-1.6, Y, 12.6, 0.5, () => biplane(k, L.main === C.gold ? C.red : L.main, C.white));
+  /* tables under parasols beside a little kiosk */
+  k.at(-9.5, Y, -1.4, 0, () => { k.box(0, 0, 0, 3.4, 2.1, 2.2, C.cream); k.box(0, 0, 0, 3.5, 0.3, 2.3, L.base); k.box(0, 0.95, 1.12, 2.3, 0.85, 0.06, TR.dark); k.box(0, 0.85, 1.25, 2.6, 0.1, 0.4, C.wood); k.hip(0, 2.1, 0, 4.2, 1, 3, L.roof);
+    for (let i = 0; i < 6; i++) { const x = -1.35 + i * 0.45; k.quad([x, 1.95, 1.12], [x + 0.45, 1.95, 1.12], [x + 0.45, 1.6, 2], [x, 1.6, 2], i % 2 ? C.white : L.accent); } });
+  for (const [x, z, c] of [[-12.6, 3, L.accent], [-8.4, 3.6, L.main], [-5, 1.6, C.gold]]) k.at(x, Y, z, x, () => { k.box(0, 0.62, 0, 1.5, 0.08, 0.8, C.ochre); for (const e of [-1, 1]) { k.box(0, 0.34, e * 0.72, 1.5, 0.07, 0.28, C.ochre); k.box(e * 0.5, 0, 0, 0.09, 0.62, 0.5, C.wood); k.box(e * 0.5, 0.26, 0, 0.09, 0.08, 1.6, C.wood); } k.cyl(0, 0, 0, 0.04, 0.05, 2.2, 5, C.white); k.wave(0.01, () => { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, b = a + Math.PI / 4; k.quad([0, 2.35, 0], [Math.cos(a) * 1.2, 1.85, Math.sin(a) * 1.2], [Math.cos(b) * 1.2, 1.85, Math.sin(b) * 1.2], [0, 2.35, 0], i % 2 ? C.white : c); } }); });
+  /* the pond, with stones and reeds */
+  k.ao = false;
+  if (sand) k.slab(trBlob(-23, 13, 7.4, 4.6, 16, 95, 0.14), Y + 0.03, 0, '#9cc45a');
+  k.slab(trBlob(-23, 13, 5.5, 3.2, 16, 96, 0.08), Y + 0.042, 0, '#d9c18c'); k.slab(trBlob(-23, 13, 4.9, 2.7, 16, 96, 0.08), Y + 0.054, 0, C.water); k.slab(trBlob(-23.6, 13.2, 2.8, 1.3, 12, 97, 0.1), Y + 0.066, 0, '#5ccbee');
+  k.ao = true;
+  for (let i = 0; i < 26; i++) { const a = i * 0.2417 + r() * 0.1, x = -23 + Math.cos(a) * 5.3, z = 13 + Math.sin(a) * 3.05; if (i % 3) k.ball(x, Y + 0.05, z, 0.2 + r() * 0.2, i % 2 ? '#b9b3a6' : '#a39c90', { detail: 0, sy: 0.7 }); else k.wave(0.05, () => { for (let j = 0; j < 4; j++) { const u = x + (r() - 0.5) * 0.6, v = z + (r() - 0.5) * 0.5, h = 0.7 + r() * 0.5; k.cyl(u, Y, v, 0.012, 0.045, h, 4, C.leaf); if (j < 2) k.cyl(u, Y + h * 0.8, v, 0.05, 0.05, 0.22, 5, C.woodDark); } }); }
+  for (const [x, z, a] of [[-24.6, 12.4, 0.4], [-23.4, 13.4, 1.4], [-21.4, 12.8, -0.8]]) k.at(x, Y + 0.05, z, a, () => { k.ball(0, 0.1, 0, 0.2, C.white, { detail: 0, sz: 1.5, sy: 0.8 }); k.ball(0, 0.36, 0.24, 0.11, C.white, { detail: 0 }); k.box(0, 0.32, 0.38, 0.08, 0.05, 0.12, '#ff9a2e'); });
+  k.bench(-23, 8.6, 0, Y);
+  /* a field in rows: lavender, tulips, or green beans on the Nile */
+  const rows = { rome: ['#e8483f', '#ffd23f'], paris: ['#9a6fd8', '#b48be0'], berlin: ['#ffd23f', '#f08a3c'], kyoto: ['#f06a9c', '#ffb3cc'], shanghai: ['#e84a5f', '#ffb347'] }[CITY.id] || ['#7fb548', '#5f9f3f'];
+  k.ao = false; k.slab(wild([[8, 9.6], [18.6, 9.6], [18.6, 18], [8, 18]], 2, 0.35), Y + 0.03, 0, C.soil); k.ao = true;
+  for (let j = 0; j < 6; j++) k.wave(0.015, () => { const z = 10.5 + j * 1.32; k.box(13.3, Y, z, 9.6, 0.22, 0.5, '#5f9f3f', { taper: 0.94 }); for (let i = 0; i < 16; i++) k.ball(8.8 + i * 0.6, Y + 0.32, z + (r() - 0.5) * 0.12, 0.24 + r() * 0.06, rows[(j >> 1) % 2], { detail: 0 }); });
+  /* trees in groups, bushes between them */
+  for (const [x, z, q, s] of [[-31.6, 9, 0.1, 1], [-29.6, 7.6, 0.45, 0.9], [-31.8, 12.6, 0.62, 1.05], [-31.4, 17.4, 0.2, 0.95], [-28.8, 18.6, 0.9, 1], [-16.2, 17.8, 0.5, 1.05], [-14, 18.8, 0.95, 1], [-14.6, 8.6, 0.12, 1], [-12.2, 9.8, 0.58, 0.95], [-16, -4.2, 0.4, 0.95], [-15.6, 1, 0.15, 0.95], [-13.8, -4.6, 0.92, 1], [16.6, -4, 0.1, 1], [17.4, -0.8, 0.48, 0.95], [16.6, 3, 0.96, 1.1], [18, 5.6, 0.3, 0.95], [-4.4, -4.6, 0.9, 0.9], [4, -4.8, 0.97, 0.9], [-20, 35.6, 0.2, 1], [-17.4, 36.2, 0.5, 1], [-6, 36, 0.9, 1.1], [-3.4, 35.8, 0.12, 0.95], [10, 36, 0.6, 1.05], [12.6, 35.4, 0.93, 1], [19, 34.6, 0.3, 1]]) k.at(0, Y - 0.02, 0, 0, () => grow(x, z, q, s));
+  /* a white fence along the street with a gate, the board that says what is to come, and the wind sock */
+  for (const e of [-1, 1]) { k.rail(e * 1.5, -6.05, e * 14.6, -6.05, Y, 0.72, C.white, { gap: 1.2, post: 0.13, cap: 0.1, capW: 0.08 }); k.box(e * 8.05, Y + 0.34, -6.05, 13.1, 0.1, 0.07, C.white); k.box(e * 1.5, 0, -6.05, 0.26, 2.5, 0.26, L.main); }
+  k.box(0, 2.5, -6.05, 4, 0.7, 0.16, L.main); for (const e of [-1, 1]) sign(0, 2.85, -6.05 + e * 0.1, C.white);
+  k.cyl(19, 0, 20, 0.07, 0.1, 3.4, 5, C.white); k.wave(0.05, () => { for (let i = 0; i < 4; i++) k.cyl(19.1 + i * 0.42, 3.2, 20, 0.28 - i * 0.05, 0.33 - i * 0.05, 0.42, 7, i % 2 ? C.white : '#ff8a3c', { rz: -Math.PI / 2 }); });
+  /* who lives here meanwhile */
+  if (sand) { camel(k, -9, Y, 14.6, 0.9, 1.1, L.accent); camel(k, -6.4, Y, 17.4, 0.9, -0.6, L.main); }
+  else for (const [x, z, a] of [[-9.6, 13.4, 0.6], [-7.8, 15.6, 2.4], [-11, 15.8, -1], [-6.2, 17.8, 1.4]]) k.at(x, Y, z, a, () => { k.ball(0, 0.62, 0, 0.36, '#fbf6ea', { detail: 1, sz: 1.45 }); k.ball(0, 0.8, 0.6, 0.18, '#4a4048', { detail: 0, sz: 1.3 }); k.ball(0, 0.94, 0.5, 0.15, '#fbf6ea', { detail: 0 }); for (const u of [-0.17, 0.17]) for (const v of [-0.28, 0.28]) k.box(u, 0, v, 0.09, 0.4, 0.09, '#4a4048'); });
+}
 /* the frame sits in the middle of the terminal; the apron lies behind it, then the taxiway and the runway at z = 27 */
 function buildAirport(k, s) {
   const L = trLook();
+  if (s < 0) return airfield(k, L);
   k.ao = false;
   /* Soft organic mowed-meadow variation integrated directly over the flat Tuscan terrain (no rectangular grass slab). */
   const meadows = [
@@ -273,24 +344,6 @@ function buildAirport(k, s) {
     [-40, 29, 11, 6, 87, '#8cc049'], [16, 33, 10, 5.5, 88, '#9bc956']
   ];
   for (const [mx, mz, rx, rz, sd] of meadows) k.slab(trBlob(mx, mz, rx, rz, 10, sd, 0.24), 0.012 + (sd % 3) * 0.004, 0, L.meadow[sd - 81]);
-  if (s < 0) {
-    /* Unopened site: organic construction clearing + softly graded dirt airstrip instead of harsh rectangles. */
-    k.slab(trBlob(0, 0.2, 16.5, 7.2, 16, 91, 0.18, { minZ: -6.6 }), 0.049, 0, '#bc9059');
-    k.slab(trBlob(-2.5, 0.4, 11.8, 4.8, 12, 92, 0.22, { minZ: -6.0 }), 0.053, 0, '#ae824d');
-    k.slab(trBlob(-7.5, 0.8, 4.6, 2.5, 9, 93, 0.22), 0.056, 0, '#d4ba8b');
-    k.slab(trBlob(6.2, -0.6, 4.2, 2.2, 8, 94, 0.24), 0.056, 0, '#ceb180');
-    /* Unpaved dirt airstrip with tapered gravel verge and subtle longitudinal wheel ruts. */
-    k.slab(trChamfer(-15, 27, 77, 10.6, 2.6), 0.024, 0, '#b5a27a');
-    k.slab(trChamfer(-15, 27, 73, 8.2, 1.8), 0.04, 0, '#c8b07b');
-    for (const dz of [-1.8, 1.8]) k.slab(trChamfer(-15, 27 + dz, 66, 1.55, 0.7), 0.048, 0, '#b89e6d');
-    k.slab(trBlob(-26, 27.4, 9.5, 2.0, 10, 102, 0.18), 0.046, 0, '#bfa674');
-    k.slab(trBlob(4, 26.6, 8.2, 1.9, 10, 103, 0.18), 0.046, 0, '#bfa674');
-    k.ao = true;
-    k.rubble(-8, 0, 3.4, 9, C.trav); buildScaffold(k, 5);
-    for (const y of [0.35, 0.75]) k.box(0, y, -6.6, 29, 0.14, 0.1, y > 0.5 ? C.red : C.white);
-    k.cyl(24, 0, 20, 0.07, 0.1, 3.2, 5, C.white); k.wave(0.05, () => k.cyl(24.8, 3, 20, 0.12, 0.32, 1.5, 7, '#ff8a3c', { rz: Math.PI / 2 }));
-    return;
-  }
   /* Runway with tapered compacted-gravel verge so dark tarmac blends naturally into the meadow. */
   k.slab(trChamfer(-15, 27, 81.5, 11.4, 2.8), 0.036, 0, '#b2a68f');
   k.slab(trChamfer(-15, 27, 79.4, 9.6, 1.6), 0.055, 0, '#9a938d');
