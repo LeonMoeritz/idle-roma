@@ -6,7 +6,7 @@ function metroLine(m, avoid = []) {
   const n = m.way.length, runs = m.way.map((a, i) => {
     const b = m.way[(i + 1) % n]; const e = Streets.link(a, b);      // none over the water
    
-    if (e) return { pts: Streets.cut(e.pts, ...[a, b].map((q) => Streets.deg[q] > 2 ? 7.5 : 0.01)).map((p) => [p[0], p[1]]), a, b };
+    if (e) return { pts: Streets.cut(e.pts, ...[a, b].map((q) => Streets.meet[q] > 2 ? 7.5 : 0.01)).map((p) => [p[0], p[1]]), a, b };
     const [x0, z0] = NODES[a], [x1, z1] = NODES[b], l = Math.hypot(x1 - x0, z1 - z0), u = (x1 - x0) / l, v = (z1 - z0) / l, r = 6.5, c = Math.round((l - 2 * r) / 2); return { wet: true, a, b, pts: Array.from({ length: c + 1 }, (_, i) => { const d = r + (l - 2 * r) * i / c; return [x0 + u * d, z0 + v * d]; }) };
   }), raw = [];
   runs.forEach((q, i) => {
@@ -21,7 +21,7 @@ function metroLine(m, avoid = []) {
   /* stations in the middle of a street; the platform is on the side given */
   const stops = m.stops.map((s) => { const e = Streets.link(s.at[0], s.at[1]), p = Streets.cut(e.pts, e.e.len * (s.t || 0.5), 0)[0]; return { i: near(p[0], p[1]), side: s.side || 1, name: s.name }; }).sort((a, b) => a.i - b.i);
   /* portals: over streets only, clear of every junction, and one at each end of a platform */
-  const deg = Streets.deg, knots = Object.keys(NODES).filter((q) => deg[q] > 2).map((q) => NODES[q]), dry = pts.map(([x, z, u, v]) => { if (knots.some((q) => Math.hypot(q[0] - x, q[1] - z) < 8.6)) return false; const s = Streets.nearest(x, z); if (s.d > 0.8) return false; return [1, -1].every((o) => { const X = x - v * METRO.foot * o, Z = z + u * METRO.foot * o; return !inWater(X, Z) && !avoid.some((q) => Math.hypot(q[0] - X, q[1] - Z) < q[2]); }); });
+  const deg = Streets.meet, knots = Object.keys(NODES).filter((q) => deg[q] > 2).map((q) => NODES[q]), dry = pts.map(([x, z, u, v]) => { if (knots.some((q) => Math.hypot(q[0] - x, q[1] - z) < 8.6)) return false; const s = Streets.around(x, z); if (s.d > 0.8) return false; return [1, -1].every((o) => { const X = x - v * METRO.foot * o, Z = z + u * METRO.foot * o; return !inWater(X, Z) && !avoid.some((q) => Math.hypot(q[0] - X, q[1] - Z) < q[2]); }); });
   const portals = new Set(); for (const s of stops) for (const o of [-1, 1]) portals.add((s.i + Math.round(o * (METRO.platform / 2 - 0.6)) + N) % N);
   for (let i = 0, last = -99; i < N; i++) { if (portals.has(i)) { last = i; continue; } if (!dry[i]) continue; const next = !dry[(i + 1) % N] || i - last >= METRO.step; if (next && [...portals].every((q) => Math.min(Math.abs(q - i), N - Math.abs(q - i)) >= 5)) { portals.add(i); last = i; } }
   /* the arches stand in the water in front of the walls */

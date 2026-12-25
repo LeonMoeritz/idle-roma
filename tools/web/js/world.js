@@ -22,6 +22,7 @@ function buildWorld(scene) {
   for (const t of TRANSIT[CITY.id] || []) markBox(...toWorld(t, t.box[0], t.box[1]), t.box[2] + 1, t.box[3] + 1, t.ry);
   for (const e of Streets.edges) for (const p of e.pts) markDisc(p[0], p[1], ROAD.walk + 0.45);
   for (const e of Streets.decks) for (const p of e.pts) markDisc(p[0], p[1], DECK.half + 1.3);
+  for (const e of Streets.walks) for (const p of e.pts) markDisc(p[0], p[1], e.foot - 0.55);
   if (PIAZZA) markDisc(PIAZZA.x, PIAZZA.z, PIAZZA.r); for (const r of RINGS) markDisc(r.x, r.z, r.r);
   /* Things on the camera side of an attraction would hide it. */
   const veils = (x, z, reach) => LANDMARKS.some((l) => { const c = Math.cos(l.ry), s = Math.sin(l.ry); for (let t = 0; t <= reach; t += 1) { const dx = x - 0.707 * t - l.x, dz = z - 0.707 * t - l.z; if (Math.abs(c * dx - s * dz) < l.w / 2 && Math.abs(s * dx + c * dz) < l.d / 2) return true; } return false; });
@@ -162,13 +163,13 @@ function buildWorld(scene) {
   const carts = [], cafes = [], homes = [], extraKits = [], transit = []; let houses = 0;
   for (const l of LANDMARKS) for (const o of [4.2, -4.2, 5.6, -5.6, 7, -7]) { if (Math.abs(o + l.exit) < 2.3) continue; /* not in front of the exit */ const [x, z] = toWorld(l, l.gate[0] + l.q[0] * 2.4 + l.q[1] * o, l.gate[1] + l.q[1] * 2.4 + l.q[0] * o); if (Streets.nearest(x, z).d < 4.1 || !onLand(x, z, 3) || inRiver(x, z, 1.5) || LANDMARKS.some((m) => Math.hypot(m.x - x, m.z - z) < m.d / 2 - 1)) continue; carts.push([x, z, l.ry]); markDisc(x, z, 1.5); break; }
   /* fire brigade, police, hospital and street cleaning get their places before the houses do (models in services.js) */
-  const stations = placeStations(free, markBox, veils, zebras), atDoor = (x, z) => atRamp(parking, x, z) || stations.some((q) => { const dx = x - q.x, dz = z - q.z, c = Math.cos(q.ry), s = Math.sin(q.ry); return Math.abs(c * dx - s * dz - STATION.door) < 1.9 && s * dx + c * dz > 0; });
+  const stations = placeStations(free, markBox, veils, zebras), atDoor = (x, z) => atRamp(parking, x, z) || stations.some((q) => { const dx = x - q.x, dz = z - q.z, c = Math.cos(q.ry), s = Math.sin(q.ry); return Math.abs(c * dx - s * dz - STATION.door) < 1.9 && s * dx + c * dz > 0 && s * dx + c * dz < (Streets.walks.length ? 9 : 99); });
   const stops = placeStops(free, markBox, atDoor, zebras), lights = placeLights(), nearLight = (x, z) => lights.some((j) => j.arms.some((a) => a.post && Math.hypot(a.post.x - x, a.post.z - z) < 3));
   for (const e of town) if (e.pave >= 8 && !e.ring) for (let i = 9; i < e.pts.length - 6; i += 15) for (const s of [1, -1]) { const p = e.pts[i], x = p[0] + p[2] * 4.6 * s, z = p[1] + p[3] * 4.6 * s; if (cafes.length < 14 && free(x, z, 2.4, 2.4)) { cafes.push([x, z]); markDisc(x, z, 1.4); break; } }
 
   /* houses: rows along both sides of every street, turned to face it, then a second row behind */
   const housesFrom = k.pos.length, houseKits = [];
-  if (T.blocks) { const b = buildBlocks({ look: T.blocks, R, town, used, cell, mark, markDisc, markBox, inRiver, free, veils, atDoor, spots: T.spots }); houses = b.houses; homes.push(...b.homes); extraKits.push(...b.kits); houseKits.push(...b.kits); }
+  if (T.blocks) { const b = buildBlocks({ look: T.blocks, R, town: [...town, ...Streets.walks], used, cell, mark, markDisc, markBox, inRiver, free, veils, atDoor, spots: T.spots }); houses = b.houses; homes.push(...b.homes); extraKits.push(...b.kits); houseKits.push(...b.kits); }
   /* height of the finished roof above a spot: the house is the last thing added to the model */
   const roofAt = (from, x, z) => { const P = k.pos; let best = 0; for (let i = from; i < P.length; i += 9) { const ax = P[i], az = P[i + 2], bx = P[i + 3] - ax, bz = P[i + 5] - az, cx = P[i + 6] - ax, cz = P[i + 8] - az, D = bx * cz - cx * bz; if (Math.abs(D) < 1e-6) continue; const u = ((x - ax) * cz - cx * (z - az)) / D, v = (bx * (z - az) - (x - ax) * bz) / D; if (u < 0 || v < 0 || u + v > 1) continue; best = Math.max(best, P[i + 1] + u * (P[i + 4] - P[i + 1]) + v * (P[i + 7] - P[i + 1])); } return best; };
   const home = homesOf(R);
@@ -241,6 +242,7 @@ function buildWorld(scene) {
   for (let i = 0; i < 1500 * area; i++) { const x = MAP.x + (R() - 0.5) * 2 * MAP.a, z = (R() - 0.5) * 2 * MAP.b, q = R(), s = 0.75 + R() * 0.45; if (!free(x, z, 1.8, 1.8) || T.grove && (veils(x, z, 6) || !T.grove(x, z))) continue; if (veils(x, z, 6)) { if (q < 0.5) { bed(x, z, 0.85); k.bush(x, z, s * 1.1, 0.02, q < 0.12 ? C.pink : null); markDisc(x, z, 1.7); } continue; } bed(x, z, 1.05); T.tree(k, x, z, q, s); markDisc(x, z, 1.4); }
   const lamp0 = new Kit(62); for (const [x, z] of lamps) T.lamp ? T.lamp(lamp0, x, z) : lamp0.lamp(x, z); const lampMesh = lamp0.mesh(); scene.add(lampMesh);
   if (Streets.decks.length) { const q = new Kit(92); buildDecks(q, T.deck); extraKits.push(q); }
+  if (T.blocks && T.blocks.lane && Streets.walks.length) { const q = new Kit(94); for (const e of Streets.walks) T.blocks.lane(q, e, { house: (x, z) => used[cell(x, z)] === 2, feet: metro ? metro.feet : [], atDoor }); extraKits.push(q); }      // what stands in the streets for people
   if (metro) { const q = new Kit(93); buildMetro(q, metro, T.metro.look); extraKits.push(q); }
   const build = k.mesh(), solid = [build, lampMesh], glows = [...k.glows, ...lamp0.glows]; scene.add(build);
   for (const q of extraKits) { const m = q.mesh(); solid.push(m); scene.add(m); glows.push(...q.glows); }

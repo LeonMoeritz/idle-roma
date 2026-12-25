@@ -19,26 +19,33 @@ function hongkongPlan() {
     },
     streets: [
       { name: 'Connaught Road', rank: 1, pave: 9, pts: ['gateN', W(-66), 'bW1', W(-38), 'cw', W(-6), 'cc', 'wheel', 'cs', 'bW2', W(64), 'gateS'] },
-      { name: "Queen's Road", rank: 1, pave: 9, pts: ['qn', [-34.6, -38], 'qw', [-33.6, -6], 'qc', 'gN'] },
       { name: 'Des Voeux Road', rank: 1, pave: 9, pts: ['gS', 'qs'] },
       { name: 'Hollywood Road', pave: 9, pts: ['gateNW', 'hn', 'buddha', 'hw', [-61.4, -6], 'hc', [-62.6, 23], 'hs', [-60, 47], 'airport'] },
       { name: 'Eastern Street', pave: 9, pts: ['hn', 'qn', 'bW1'] },
-      { name: 'Pottinger Street', pave: 9, pts: ['hw', 'qw', 'cw'] },
-      { name: 'Ice House Street', pave: 9, pts: ['hc', 'monster', 'qc', 'cc'] },
       { name: 'Hennessy Road', rank: 1, pave: 10, pts: ['hs', 'gW'] }, { name: 'Harcourt Road', rank: 1, pave: 10, pts: ['gE', 'cs'] },
       { name: 'Causeway Road', pave: 9, pts: ['airport', 'qs', 'bW2'] },
       { name: 'Peak Road', pave: 9, pts: ['gateW', 'peak', [-79.4, 23], [-73, 33.5], 'hs'] }, { name: 'Magazine Gap Road', pave: 9, pts: ['hc', 'peak'] }, { name: 'Repulse Bay Road', pave: 9, pts: ['hs', 'gateSW'] },
       { name: 'Salisbury Road', rank: 1, pave: 9, pts: ['gateQn', E(-66), 'bE1', E(-38), 'tn', E(-10), 'tst', E(16), 'hung', E(40), 'bE2', E(64), 'gateQs'] },
-      { name: 'Nathan Road', rank: 1, pave: 10, pts: ['nn', [45.4, -38], 'jordan', [46.8, -10], 'yau', [45.4, 16], 'nr', [46, 40], 'ns'] },
       { name: 'Boundary Street', pave: 9, pts: ['bE1', 'nn', 'fn', 'kn', 'gateNE'] },
-      { name: 'Jordan Road', pave: 9, pts: ['tn', 'jordan', 'kw'] },
-      { name: 'Mody Road', pave: 9, pts: ['tst', 'yau', 'ke', 'gateE'] },
-      { name: 'Austin Road', pave: 9, pts: ['hung', 'temple', 'nr', 'ks'] },
+      { name: 'Mody Road', pave: 9, pts: ['ke', 'gateE'] },
       { name: 'Cheong Wan Road', pave: 9, pts: ['bE2', 'ns', 'fs', 'termini'] },
       { name: 'Chatham Road', pave: 9, pts: ['kn', [75.4, -38], 'kw', [73, -10], 'ke', [75, 16], 'ks', [73.4, 41], 'termini', 'gateSE'] },
       { name: 'West Kowloon Corridor', rank: 1, pave: 0, air: 3.7, pts: ['fn', [60.5, -38], [59.6, -10], [61.2, 16], [60.5, 40], 'fs'] },
       { name: 'Western Harbour Bridge', pave: 0, bridge: true, pts: ['bW1', 'bE1'] }, { name: 'Eastern Harbour Bridge', pave: 0, bridge: true, pts: ['bW2', 'bE2'] },
-      { name: 'Causeway Circle', pave: 10, ring: 'piazza', c: P, pts: ['gE', 'gN', 'gW', 'gS'] }
+      { name: 'Causeway Circle', pave: 10, ring: 'piazza', c: P, pts: ['gE', 'gW', 'gS'] },
+      /* The heart of the town belongs to those who walk, as in Central, Mong Kok and Tsim Sha Tsui: cars go round it on the quays, Hollywood Road and Chatham Road, and are left there.
+         foot = from the middle to the houses: 4 where the ring line runs over it, about 2.7 in a lane. Lanes cut each block in two, so that houses stand back to back. */
+      { name: "Queen's Road", foot: 4, pts: ['qn', [-34.6, -38], 'qw', [-33.6, -6], 'qc'] }, { name: 'Theatre Lane', foot: 2.8, pts: ['qc', [-34, 25.6]] },
+      { name: 'Pottinger Street', foot: 2.6, pts: ['hw', 'qw'] }, { name: 'Chater Road', foot: 4, pts: ['qw', 'cw'] },
+      { name: 'King\'s Road', foot: 3, pts: ['hc', 'monster', 'qc'] }, { name: 'Ice House Street', foot: 4, pts: ['qc', 'cc'] },
+      { name: 'Wellington Street', foot: 2.3, pts: ['buddha', [-48, -38.4], [-34.6, -38], [-22, -37.6], W(-38)] },
+      { name: 'Li Yuen Street', foot: 2.3, pts: [[-33.6, -6], [-22, -6.6], W(-6)] }, { name: 'Tai Yuen Street', foot: 2.3, pts: [[-62.6, 23], [-48, 22.4], [-34, 21.6]] },
+      { name: 'Jardine\'s Crescent', foot: 2.3, pts: [[-60, 46.4], [-47, 46.8], [-34, 46.4]] }, { name: 'Russell Street', foot: 2.3, pts: [[-34, 46.4], [-24, 46.2], W(47)] },
+      { name: 'Sai Yeung Choi Street', foot: 3, pts: ['nn', [45.4, -38], 'jordan'] }, { name: 'Nathan Road', foot: 4, pts: ['jordan', [46.8, -10], 'yau', [45.4, 16], 'nr'] }, { name: 'Haiphong Road', foot: 2.8, pts: ['nr', [46, 40], 'ns'] },
+      { name: 'Jordan Road', foot: 4, pts: ['tn', 'jordan'] }, { name: 'Temple Street', foot: 2.8, pts: ['jordan', 'kw'] }, { name: 'Peking Road', foot: 2.8, pts: ['tst', 'yau'] }, { name: 'Lock Road', foot: 2.6, pts: ['yau', 'ke'] },
+      { name: 'Austin Road', foot: 4, pts: ['hung', 'temple', 'nr'] }, { name: 'Granville Road', foot: 2.6, pts: ['nr', 'ks'] },
+      { name: 'Ladies\' Market', foot: 2.3, pts: [E(-38), [32, -38.4], [45.4, -38]] }, { name: 'Woosung Street', foot: 2.3, pts: [E(-10), [32, -10.4], [46.8, -10], [60, -10.4], [73, -10]] },
+      { name: 'Knutsford Terrace', foot: 2.3, pts: [[45.4, 16], [60, 16.4], [75, 16]] }, { name: 'Ashley Road', foot: 2.3, pts: [E(40), [31.6, 40.4], [46, 40], [60, 40.4], [73.4, 41]] }
     ],
     entrances: ['gateNW', 'gateN', 'gateQn', 'gateNE', 'gateE', 'gateSE', 'gateQs', 'gateS', 'gateSW', 'gateW', 'termini', 'airport'],
     bus: ['gE', 'cs', 'cc', 'cw', 'bW1', 'bE1', 'tn', 'tst', 'hung', 'bE2', 'bW2', 'qs', 'gS']
@@ -71,7 +78,7 @@ const HK_OLD = ['#e9c8a0', '#bcd8c6', '#eab6a4', '#b4cbe0', '#ece0b0', '#d9b4c8'
 /* How high a house may be here: Central rises to the hill behind it, Kowloon is lower with a few giants; nothing may stand between the camera and a sight. */
 function hkHeight(x, z, r) {
   const west = x < riverX(z), core = west ? Math.exp(-(((x + 24) / 22) ** 2) - ((z + 14) / 40) ** 2) : 0.45 * Math.exp(-(((x - 60) / 20) ** 2) - ((z + 36) / 30) ** 2) + 0.2;
-  return hkClear(x, z, (west ? 6 : 5.2) + core * (11 + 15 * r) + (r > 0.35 ? (r - 0.35) * (west ? 8 : 11) : 0), 2.2);
+  return hkClear(x, z, (west ? 7.6 : 6.8) + core * (13 + 17 * r) + (r > 0.3 ? (r - 0.3) * (west ? 11 : 14) : 0), 2.2);
 }
 /* What there is on a flat roof: a floor in the colour of its coating within a low wall, the hut over the stairs with light in its door, and in the free corners what people make of a roof:
    washing on lines, a garden under strings of bulbs, a table with a parasol, solar panels, coolers with their duct, tanks on a frame, a pitch, a basin (tall ones) */
@@ -101,7 +108,7 @@ function hkShops(k, w, z, R, row) {
 }
 function hkHouse(k, R0, w, d, fl, row) {
   const e = k.m.elements, X = e[12], Z = e[14], R = diceFor(k, 0, 0), ry = Math.atan2(e[8], e[10]), shy = Math.sin(ry) + Math.cos(ry) < -0.3, west = X < riverX(Z), r = R(), neonOf = () => HK.neon[Math.floor(R() * HK.neon.length)], z = d / 2;
-  let H = X > 300 ? (Math.round((X - 400) / 37) % 2 ? 11.6 : 6.2) : hkHeight(X, Z, R()); if (shy) H = Math.min(H, 3.6 + r * 1.6); H = Math.max(2.5, Math.round((H - 1.9) / 0.78) * 0.78 + 1.9);
+  let H = X > 300 ? (Math.round((X - 400) / 37) % 2 ? 11.6 : 6.2) : hkHeight(X, Z, R()); if (shy) H = Math.min(H, 4.4 + r * 2.8); H = Math.max(2.5, Math.round((H - 1.9) / 0.78) * 0.78 + 1.9);
   const kind = H > 11 && r < 0.72 ? 'glass' : H > 6.5 ? (r < 0.45 ? 'flats' : 'glass') : 'old', old = k.rand; k.rand = R; const wall = kind === 'old' ? HK_OLD[Math.floor(R() * HK_OLD.length)] : HK.wall[Math.floor(R() * HK.wall.length)];
   k.box(0, 0, 0, w, 1.9, d, kind === 'glass' ? '#8b93a2' : kind === 'old' ? shadeHex(wall, 0.86) : wall); hkShops(k, w - 0.1, z, R, row); if (shy) k.at(0, 0, 0, Math.PI, () => hkShops(k, w - 0.1, z, R, row));      // the block is thin: its back looks onto the next street
   if (kind === 'old') {
@@ -132,6 +139,7 @@ function hkHouse(k, R0, w, d, fl, row) {
     const mode = R(); if (mode < 0.62) for (const [x, y] of mode < 0.3 ? [[-1, 1], [1, 1], [1, -1]] : [[1, 1]]) tube(k, x * a / 2, 1.9, y * b / 2, 0.1, Y - 1.9, 0.1, c); else if (mode < 0.8) for (let y = 4; y < Y - 1; y += 3.12) ring4(k, a, b, y, 0.07, c, 1);
     if (!shy && w > 3 && R() < 0.45 && H > 7) SHINE(k, 0.95 + Math.floor(R() * 60) / 4096, () => k.pane(PANE.screen, [0, 3.7, b / 2 + 0.06], [a * 0.38, 0, 0], [0, 1.4, 0], c)); else neon(k, 0, 1.98, z + 0.68, w * 0.6, 0.46, neonOf());
   }
+  const walk = w > 1.8 && walkBefore(k, z); if (walk) laneSigns(k, z, w, H, R, walk); else if (!shy && w > 2.2 && H > 6.6 && R() < 0.42) overSign(k, z, 5 + R() * Math.min(2.2, H - 6.6), R, H);
   k.rand = old;
 }
 
@@ -267,11 +275,133 @@ function hkEstate(k, r) {
   for (const [w, d] of [[a, b], [b, a]]) k.box(0, H - 0.02, 0, w + 0.1, 0.16, d + 0.1, HK.steel); k.box(0, H + 0.88, 0, b * 1.35 + 0.14, 0.14, b * 1.35 + 0.14, HK.steel);
   ring4(k, b * 1.35, b * 1.35, H + 0.55, 0.42, cap, 1.05); for (const [x, z] of [[0, a / 2], [a / 2, 0]]) SHINE(k, 1.3, () => k.box(x, H - 0.34, z, x ? 0.05 : b * 0.94, 0.12, x ? b * 0.94 : 0.05, cap));
   k.box(0.4, H + 1.02, -0.3, 1, 0.5, 0.8, '#c6ced8'); k.cyl(-0.7, H + 1.02, 0.5, 0.4, 0.4, 0.6, 8, '#4f86a8'); if (H > 13) { k.cyl(0.9, H + 1, 0.8, 0.02, 0.07, 2.2, 5, HK.steel); SHINE(k, 2.4, () => k.ball(0.9, H + 3.25, 0.8, 0.11, '#ff4a3a', { detail: 0 })); }
-  for (const [x, z] of [[2.3, 2.3], [-2.3, 2.3], [2.3, -2.3]]) k.ball(x, y + 0.4, z, 0.5, r() < 0.3 ? '#e884c0' : '#5fae55', { detail: 0, sy: 0.85 }); neon(k, 0, 1.55, 3.76, 3.4, 0.46, HK.neon[Math.floor(r() * 6)]); k.rand = old;
+  for (const [x, z] of [[2.3, 2.3], [-2.3, 2.3], [2.3, -2.3]]) k.ball(x, y + 0.4, z, 0.5, r() < 0.3 ? '#e884c0' : '#5fae55', { detail: 0, sy: 0.85 }); neon(k, 0, 1.55, 3.76, 3.4, 0.46, HK.neon[Math.floor(r() * 6)]); const lane = walkBefore(k, 3.1); if (lane) laneSigns(k, a / 2, 2.4, H, r, lane); k.rand = old;
+}
+/* A pencil tower: one flat a floor on a plot no wider than a shop; they stand in every gap that is left, and make the town a wall of windows */
+function hkPencil(k, r) {
+  const e = k.m.elements, X = e[12], Z = e[14], west = X < riverX(Z), q = r(), H = floors(hkClear(X, Z, (west ? 8 : 7) + r() * (west ? 14 : 9), 2)), c = HK.neon[Math.floor(r() * 6)], y = 1.5, a = 2.7, b = 2.9;
+  if (H < 4) { FLOOR(k, 3.3, 3.3, 0.1, '#a7abb3'); k.bamboo(0.6, -0.8, 0.6, 0.1); planter(k, -0.3, 0.7, 2, 0.6, 0.1); return; }
+  const old = k.rand; k.rand = r; k.box(0, 0, 0, 3.4, y, 3.4, '#959ca6'); hkShops(k, 3.2, 1.7, r); k.box(0, y, 0, 3.5, 0.08, 3.5, '#b9bec6');
+  if (q < 0.62) {      /* flats: bay windows on two sides, a stair in the notch behind */
+    const w = HK.wall[Math.floor(r() * 7)]; facade(k, PANE.flats, a, b, y, H, w); k.box(0, H - 0.02, 0, a + 0.14, 0.2, b + 0.14, shadeHex(w, 1.12)); for (const x of [-1, 1]) k.box(x * a * 0.28, y, b / 2 + 0.1, 0.62, H - y - 0.3, 0.2, shadeHex(w, 0.9)); for (let f = y + 0.42; f < H - 0.4; f += 0.78) k.box(0, f - 0.3, b / 2 + 0.16, 0.7, 0.2, 0.3, f % 2 < 1 ? '#dfe2e6' : shadeHex(w, 1.1)); roofTop(k, a, b, H + 0.1, r, H > 12);
+  } else {             /* glass, with a line of light up one corner */
+    const g = HK.glass[Math.floor(r() * HK.glass.length)]; facade(k, PANE.tower, a, b, y, H, g); k.box(0, H, 0, a + 0.1, 0.14, b + 0.1, HK.steel); tube(k, a / 2, y, b / 2, 0.1, H - y, 0.1, c, 1.3); k.box(0, H + 0.14, 0, a * 0.62, 0.8, b * 0.62, HK.steelD); ring4(k, a * 0.64, b * 0.64, H + 0.8, 0.1, c, 1.2);
+  }
+  neon(k, 0, 1.62, 2.36, 2.2, 0.42, c); const lane = walkBefore(k, 1.75); if (lane) laneSigns(k, 1.7, 3, H, r, lane); else if (r() < 0.5) hangingSign(k, 1.2, 3.4, 1.72, 0.6, 2, HK.neon[Math.floor(r() * 6)]); k.rand = old;
+}
+/* A sign that hangs far out over the street on its arm, held by two ropes; high enough for a double-decker */
+function overSign(k, z, y, R, H) {
+  const c = HK.neon[Math.floor(R() * 6)], w = 1.7 + R() * 0.8, h = 0.7 + R() * 0.5, x = (R() - 0.5) * 0.8, a = z + 0.55, m = a + w / 2; k.beam([x, y + h / 2 + 0.12, z], [x, y + h / 2 + 0.12, a + w + 0.1], 0.08, HK.steelD); k.beam([x, Math.min(H - 0.2, y + h / 2 + 1.3), z], [x, y + h / 2 + 0.12, a + w * 0.8], 0.03, HK.steelD);
+  k.box(x, y - h / 2 - 0.05, m, 0.12, h + 0.1, w + 0.1, HK.dark); for (const e of [-1, 1]) neon(k, x + e * 0.075, y, m, w, h, c, e * Math.PI / 2, 1.7); tube(k, x, y - h / 2 - 0.1, m, 0.13, 0.05, w + 0.1, c, 1.6); k.mark(x, y - h, m, c, 0.7);
+}
+/* The street for people this house looks at: { foot, side, low } or null; low = the ring line runs over it */
+function walkBefore(k, z) {
+  const e = k.m.elements, x = e[12] + e[8] * (z + 2), y = e[14] + e[10] * (z + 2); let best = null, d = 2.8; for (const q of Streets.walks) for (const p of q.pts) { const l = Math.hypot(p[0] - x, p[1] - y); if (l < d) { d = l; best = { foot: q.foot, side: p[2] * e[8] + p[3] * e[10] > 0 ? 1 : 0, low: underMetro(q) }; } } return best;
+}
+/* A board that hangs across the lane on its arm, with writing on both sides; reach = how far it stands out */
+function laneBoard(k, x, y, z, reach, h, c, H) {
+  const M = k.m.elements, at = (u) => [M[0] * x + M[8] * u + M[12], M[2] * x + M[10] * u + M[14]]; HK_HUNG.push([...at(z + 0.3), ...at(z + reach), y - h / 2, y + h / 2]); const a = z + 0.32, w = reach - 0.32, m = a + w / 2; k.box(x, y - h / 2 - 0.05, m, 0.12, h + 0.1, w + 0.08, HK.dark); for (const e of [-1, 1]) neon(k, x + e * 0.075, y, m, w, h, c, e * Math.PI / 2, 1.6);
+  for (const u of [y + h / 2 + 0.1, y - h / 2 - 0.1]) k.box(x, u - 0.03, z + reach / 2, 0.06, 0.06, reach, HK.steelD); if (H > y + h / 2 + 0.7) k.beam([x, Math.min(H - 0.1, y + h / 2 + 1.2), z], [x, y + h / 2 + 0.1, z + reach * 0.85], 0.03, HK.steelD);
+}
+const HK_HUNG = [];      // where a board hangs, so that nothing else is hung through it
+const HK_BOARDS = ['#d8263a', '#1f8f5a', '#2f5fc0', '#ffb01f', '#ff2f8e', '#19b4d8', '#8a5bff', '#e8562a'];
+/* Boards in layers over the lane, as in Mong Kok. The two sides hang theirs at different heights, so they may reach past the middle and never meet;
+   the tall narrow ones stay close to the wall, where the long ones of the other side do not come. */
+function laneSigns(k, z, w, H, R, q) {
+  const room = q.foot * 2 - 1.75, top = q.low ? 4.75 : Math.min(H - 0.1, 13), step = 2.5, pick = () => HK_BOARDS[Math.floor(R() * HK_BOARDS.length)], tall = !q.low && H > 6.4 && w > 2.4 && R() < 0.6, e = R() < 0.5 ? 1 : -1; let n = 0;
+  if (tall) { const h = Math.min(2 + R() * 1.6, H - 3.6); laneBoard(k, e * (w / 2 - 0.35), 3.1 + h / 2, z, 1.3, h, pick(), H); }
+  for (let y = 2.95 + q.side * step / 2; y < top - 0.35; y += step) { if (R() < 0.14) continue; const h = Math.min(0.85 + R() * 0.32, (top - y) * 1.6), reach = q.low ? Math.min(2.35, q.foot - 1.6) : Math.min(room, 1.9 + R() * 3.2), x = tall ? -e * (0.1 + R() * Math.max(0, w / 2 - 0.7)) : (R() - 0.5) * (w - 0.8); laneBoard(k, x, y + h / 2, z, reach, h, pick(), H); if (!n++) k.mark(x, y, z + 1.2, pick(), 0.8); }
+}
+/* People who buy something: they stand still, inside the place of their stall. */
+const hkShopper = (k, x, z, ry, i) => k.at(x, 0.1, z, ry, () => { const top = ['#e0527a', '#f4f1ea', '#2f8fae', '#ffb01f', '#3a4152', '#5fae88', '#c8402e'][i % 7]; for (const e of [-1, 1]) k.box(e * 0.075, 0, 0, 0.12, 0.44, 0.16, ['#3a4a66', '#2b3140', '#8a7a66'][i % 3]); k.box(0, 0.42, 0, 0.34, 0.44, 0.22, top); for (const e of [-1, 1]) k.beam([e * 0.2, 0.8, 0], [e * 0.17, 0.62, 0.24], 0.09, top); k.ball(0, 1.03, 0, 0.14, '#e8b48c', { detail: 0 }); k.ball(0, 1.09, -0.03, 0.15, ['#2a2320', '#4a3426', '#1f1c1c'][i % 3], { detail: 0, sy: 0.8 }); });
+/* somebody on a stool, at the table in front of them */
+const hkDiner = (k, i) => { const top = ['#2f8fae', '#e0527a', '#ffb01f', '#f4f1ea', '#5fae88'][i % 5]; for (const e of [-1, 1]) { k.box(e * 0.08, 0.06, 0.14, 0.12, 0.12, 0.34, '#3a4a66'); k.box(e * 0.08, -0.24, 0.28, 0.1, 0.32, 0.1, '#3a4a66'); k.beam([e * 0.2, 0.46, 0], [e * 0.13, 0.34, 0.32], 0.09, top); } k.box(0, 0.06, 0, 0.34, 0.46, 0.22, top); k.ball(0, 0.68, 0, 0.14, '#e8b48c', { detail: 0 }); k.ball(0, 0.74, -0.03, 0.15, ['#2a2320', '#4a3426'][i % 2], { detail: 0, sy: 0.8 }); };
+/* One stall, front to +z, 1.9 x 1 m with its roof; what = what lies on it */
+function laneStall(k, what, c, r) {
+  const G = ['#ff9a4a', '#7db84c', '#e8476a', '#ffd36a', '#19a3c0', '#f4f1ea'], o = Math.floor(r() * 6); k.box(0, 0.08, 0, 1.7, 0.6, 0.8, ['#6b4a34', '#3a4152', '#8a8f98'][what % 3]); k.box(0, 0.68, 0, 1.8, 0.05, 0.9, '#c79a63'); for (const e of [-0.84, 0.84]) k.box(e, 0.08, -0.4, 0.05, 1.95, 0.05, HK.steelD);
+  for (let j = 0; j < 4; j++) k.box(-0.72 + j * 0.48, 1.98, 0, 0.48, 0.05, 1.3, j % 2 ? '#f4f1ea' : c, { rx: 0.16 });
+  if (what === 0) for (let j = 0; j < 8; j++) k.ball(-0.6 + (j % 4) * 0.4, 0.84, -0.18 + (j >> 2) * 0.38, 0.15, G[(j + o) % 4], { detail: 0 });
+  else if (what === 1) for (let j = 0; j < 4; j++) { k.cyl(-0.6 + j * 0.4, 0.73, 0, 0.16, 0.16, 0.2, 7, '#c9a06a'); k.cyl(-0.6 + j * 0.4, 0.93, 0, 0.17, 0.15, 0.05, 7, '#e8d0a0'); }
+  else if (what === 2) { k.beam([-0.8, 1.6, -0.3], [0.8, 1.6, -0.3], 0.03, HK.steelD); for (let j = 0; j < 5; j++) k.box(-0.62 + j * 0.31, 1.06, -0.3, 0.25, 0.52, 0.05, G[(j + o) % 6]); for (let j = 0; j < 3; j++) k.box(-0.5 + j * 0.5, 0.73, 0.1, 0.38, 0.1, 0.42, G[(j + 3) % 6]); }
+  else for (let j = 0; j < 6; j++) k.box(-0.55 + (j % 3) * 0.55, 0.73, -0.2 + Math.floor(j / 3) * 0.4, 0.34, 0.12 + (j % 3) * 0.09, 0.26, G[(j * 2 + o) % 6]);
+  k.lit(-1.9, () => k.ball(0, 1.72, 0.2, 0.1, '#ffe6a8', { detail: 0 })); k.mark(0, 1.5, 0.3, '#ff9a4a', 0.95);
+}
+/* What stands and hangs in a street for people: stalls with their buyers, strings of lanterns from wall to wall, planters, posts at the ends that keep cars out */
+function hkLane(k, e, o) {
+  const r = rng(Math.floor(Math.abs(e.pts[0][0] * 13 + e.pts[0][1] * 7 + e.len)) + 5), n = e.pts.length - 1, at = (d) => { const t = Math.max(0, Math.min(n - 1e-6, d / e.len * n)), i = Math.floor(t), p = e.pts[i], q = e.pts[i + 1]; return p.map((v, j) => v + (q[j] - v) * (t - i)); };
+  const cars = (x, z) => Streets.nearest(x, z).d, other = (x, z) => Streets.walks.some((q) => q !== e && q.pts.some((p) => Math.hypot(p[0] - x, p[1] - z) < q.foot + 1)), gate = (x, z) => LANDMARKS.some((l) => { const [a, b] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); return Math.hypot(a - x, b - z) < 6.5; });
+  const wide = e.foot > 3.6, off = wide ? 2.45 : e.foot - 0.62; let side = r() < 0.5 ? 1 : -1;
+  for (let d = 2.4; d < e.len - 2; d += wide ? 2.5 : 3) {
+    const p = at(d); if (!wide && r() < 0.45) side = -side; for (const s of wide ? [1, -1] : [side]) {
+      const x = p[0] + p[2] * off * s, z = p[1] + p[3] * off * s; if (r() < (wide ? 0.12 : 0.16) || cars(x, z) < 5.6 || other(x, z) || gate(x, z) || o.atDoor(x, z) || o.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.75) || !onLand(x, z, 2.2) || inWater(x, z) || LANDMARKS.some((l) => { const c = Math.cos(l.ry), v = Math.sin(l.ry), dx = x - l.x, dz = z - l.z; return Math.abs(c * dx - v * dz) < l.w / 2 + 1.2 && Math.abs(v * dx + c * dz) < l.d / 2 + 1.2; })) continue;
+      const q = r(), ry = Math.atan2(-p[2] * s, -p[3] * s); k.at(x, 0, z, ry, () => {
+        if (q < 0.8) { laneStall(k, Math.floor(r() * 4), ['#d8322a', '#2f6fc0', '#e8a02e', '#2f9e7c', '#8a4ac0'][Math.floor(r() * 5)], r); const m = 1 + Math.floor(r() * 2.99); for (let i = 0; i < m; i++) hkShopper(k, -0.6 + i * 0.52 + r() * 0.1, 0.72, Math.PI + (r() - 0.5) * 0.7, Math.floor(r() * 21)); }
+        else if (q < 0.9) { planter(k, 0, 0, 1.7, 0.62, 0.06); }
+        else { k.cyl(0, 0.08, 0, 0.05, 0.05, 0.6, 6, HK.steelD); k.cyl(0, 0.66, 0, 0.42, 0.42, 0.05, 10, '#d8433a'); for (const a of [-0.68, 0.68]) { k.cyl(a, 0.08, 0, 0.17, 0.14, 0.34, 7, '#2f8fae'); k.at(a, 0.34, 0, a > 0 ? -Math.PI / 2 : Math.PI / 2, () => hkDiner(k, Math.floor(r() * 21))); } }
+      });
+    }
+  }
+  /* lanterns from wall to wall, where there is one on both sides */
+  for (let d = 3; d < e.len - 3; d += 5.4) { const p = at(d), A = [1, -1].map((s) => [p[0] + p[2] * (e.foot + 0.05) * s, p[1] + p[3] * (e.foot + 0.05) * s]), W = [1, -1].map((s) => [p[0] + p[2] * (e.foot + 0.6) * s, p[1] + p[3] * (e.foot + 0.6) * s]); if (!W.every((q) => o.house(...q)) || cars(p[0], p[1]) < 5) continue;
+    let q = null; const m = wide ? 8 : 6; for (let i = 0; i <= m; i++) { const t = i / m, v = [A[0][0] + (A[1][0] - A[0][0]) * t, 2.72 - 1.1 * t * (1 - t), A[0][1] + (A[1][1] - A[0][1]) * t]; if (q) k.beam(q, v, 0.02, '#3a3f48'); q = v; if (i && i < m) k.lit(-1.75, () => k.ball(v[0], v[1] - 0.13, v[2], i % 2 ? 0.14 : 0.075, i % 2 ? '#ff4a35' : '#ffe2a0', { detail: 0, sy: i % 2 ? 0.85 : 1 })); } }
+  /* big names on a truss from wall to wall: four plates, or one long board */
+  for (let d = 5 + r() * 4; !wide && d < e.len - 5; d += 0.6) { const p = at(d), W = [1, -1].map((s) => [p[0] + p[2] * (e.foot + 0.7) * s, p[1] + p[3] * (e.foot + 0.7) * s]), y = 4.15; if (!W.every((q) => o.house(...q)) || cars(p[0], p[1]) < 5.5 || other(p[0], p[1])) continue;
+    if (HK_HUNG.some((q) => { for (let t = 0; t <= 1; t += 0.25) { const x = q[0] + (q[2] - q[0]) * t - p[0], z = q[1] + (q[3] - q[1]) * t - p[1]; if (Math.abs(x * p[3] - z * p[2]) < 0.55 && Math.abs(x * p[2] + z * p[3]) < e.foot + 0.5 && q[5] > 3 && q[4] < 5) return true; } return false; })) continue;
+    k.at(p[0], 0, p[1], Math.atan2(-p[3], p[2]), () => { const l = e.foot * 2 + 0.1; for (const [u, v] of [[y, 0.16], [y + 0.36, 0.16], [y, -0.16], [y + 0.36, -0.16]]) k.box(0, u, v, l, 0.05, 0.05, HK.steelD); const m = 6; for (let i = 0; i < m; i++) for (const v of [0.16, -0.16]) k.beam([-l / 2 + i * l / m, y + (i % 2 ? 0.38 : 0.02), v], [-l / 2 + (i + 1) * l / m, y + (i % 2 ? 0.02 : 0.38), v], 0.035, HK.steelD);
+      const c = HK_BOARDS[Math.floor(r() * 8)], four = r() < 0.5, w = l - 1; for (let i = 0; i < (four ? 4 : 1); i++) { const n = four ? 4 : 1, u = w / n, x = -w / 2 + (i + 0.5) * u, a = u - (four ? 0.12 : 0); k.box(x, y - 0.98, 0, a, 0.92, 0.12, four ? '#17348a' : '#2a1512'); for (const s of [1, -1]) neon(k, x, y - 0.52, s * 0.08, a - 0.08, 0.84, four ? '#4f7dff' : c, s > 0 ? 0 : Math.PI, 1.7); } });
+    k.mark(p[0], y - 0.5, p[1], '#ffb060', 0.9); HK_HUNG.push([W[0][0], W[0][1], W[1][0], W[1][1], y - 1, y + 0.4]); d += 7 + r() * 5; }
+  /* posts across both ends, where the street for cars begins, and the blue round sign with it */
+  for (const end of [0, 1]) for (let d = 0; d < 9; d += 0.2) { const p = at(end ? e.len - d : d); if (cars(p[0], p[1]) < 3.75) continue; if (d < 0.5) break; const m = Math.floor((e.foot - 0.5) / 1.25); for (let i = -m; i <= m; i++) { const x = p[0] + p[2] * i * 1.25, z = p[1] + p[3] * i * 1.25; if (o.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < 0.9) || !onLand(x, z, 0.8)) continue; k.cyl(x, 0.08, z, 0.07, 0.09, 0.72, 7, HK.steelD); k.cyl(x, 0.62, z, 0.078, 0.078, 0.09, 7, '#f4c430'); }
+    const x = p[0] + p[2] * (e.foot - 0.35), z = p[1] + p[3] * (e.foot - 0.35); if (!o.house(x, z)) { k.cyl(x, 0.08, z, 0.045, 0.045, 2.3, 6, HK.steel); const u = at(end ? e.len : 0), ry = Math.atan2(u[0] - p[0], u[1] - p[1]); k.at(x, 2.2, z, ry, () => { k.box(0, -0.26, 0.05, 0.52, 0.52, 0.05, '#2f6fc0'); k.box(0, -0.12, 0.08, 0.13, 0.12, 0.01, '#ffffff'); k.box(0, -0.18, 0.08, 0.2, 0.05, 0.01, '#ffffff'); }); } break; }
+}
+/* Cars stay outside: a rack of open floors beside the streets that go round the town */
+function hkCarRack(k, r) {
+  const F = 3 + Math.floor(r() * 2), h = 1.75, cols = ['#d8433a', '#f4f6f8', '#2f8fae', '#f0b43a', '#3a4152', '#9aa3b0']; k.box(0, 0, 0, 7.8, 0.12, 6.2, '#a39f98');
+  for (let f = 0; f <= F; f++) { if (f) k.box(0, f * h - 0.08, 0, 7.8, 0.2, 6.2, '#c9ced6'); if (f < F) for (const z of [3.02, -3.02]) { if (f || z < 0) k.box(0, f * h + 0.12, z, 7.8, 0.42, 0.08, f % 2 ? '#aeb6c2' : '#dfe4e9'); } if (f < F) for (const x of [3.82, -3.82]) k.box(x, f * h + 0.12, 0, 0.08, 0.42, 6.1, '#c6ced8');
+    for (let i = 0; i < 4; i++) for (const z of [1.55, -1.55]) if (r() < 0.78 && !(f === 0 && z > 0 && i === 3)) { const x = -2.7 + i * 1.8, c = cols[Math.floor(r() * 6)]; k.box(x, f * h + 0.24, z, 0.92, 0.34, 1.9, c); k.box(x, f * h + 0.56, z - 0.08, 0.8, 0.3, 1.05, '#2b3a4a'); k.box(x, f * h + 0.84, z - 0.08, 0.76, 0.05, 0.95, c); } }
+  for (const x of [-3.75, -0.9, 0.9, 3.75]) for (const z of [-2.9, 2.9]) k.box(x, 0.12, z, 0.24, F * h, 0.24, '#8b93a2'); k.box(3, 0, -2.4, 1.6, F * h + 1.9, 1.3, '#dfe4e9'); tube(k, 2.18, 0.4, -1.72, 0.07, F * h + 1.2, 0.07, '#19e3ff'); k.box(3, F * h + 0.55, -1.7, 1.3, 1.3, 0.08, '#2f6fc0'); k.lit(-1.5, () => { k.box(2.8, F * h + 0.75, -1.65, 0.16, 0.9, 0.02, '#ffffff'); k.box(3.05, F * h + 1.51, -1.65, 0.4, 0.14, 0.02, '#ffffff'); k.box(3.05, F * h + 1.13, -1.65, 0.4, 0.14, 0.02, '#ffffff'); k.box(3.24, F * h + 1.2, -1.65, 0.14, 0.4, 0.02, '#ffffff'); }); for (let f = 0; f < F; f++) k.mark(0, f * h + 1.2, 2.6, '#cfe6ff', 0.6);
 }
 /* What fills the open ground, see places.js: tea stalls, night markets, tai chi, containers turned into bars, small gardens */
+/* one dolphin of polished steel in the middle of its leap: it comes out of the water behind and bends over it */
+function hkDolphin(k, S) {
+  const N = 9, T = 6, Q = (t) => { const a = -0.45 + t * 2.75; return [-Math.cos(a) * 1.5, 0.15 + Math.sin(a) * 1.5, a]; }, rad = (t) => 0.44 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.05 + 0.9 * t)), 0.75) * (t < 0.62 ? 0.42 + 0.94 * t : 1), at = (i, j) => { const t = i / N, [z, y, a] = Q(t), r = rad(t), f = j / T * Math.PI * 2, n = Math.cos(f) * r; return [Math.sin(f) * r * 0.86 * S, (y + Math.sin(a) * n) * S, (z - Math.cos(a) * n) * S]; };
+  const face = (A, B, C, m, c) => { const u = B.map((v, i) => v - A[i]), w = C.map((v, i) => v - A[i]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], o = n[0] * (A[0] - m[0]) + n[1] * (A[1] - m[1]) + n[2] * (A[2] - m[2]); k.raw(o > 0 ? [...A, ...B, ...C] : [...A, ...C, ...B], c); };
+  for (let i = 0; i < N; i++) { const [z, y] = Q((i + 0.5) / N), m = [0, y * S, z * S]; for (let j = 0; j < T; j++) { const c = ['#eef4fa', '#c3d2e0', '#8fa6bc', '#6f88a2', '#8fa6bc', '#c3d2e0'][j], A = at(i, j), B = at(i + 1, j), C = at(i + 1, j + 1), D = at(i, j + 1); face(A, B, C, m, c); face(A, C, D, m, shadeHex(c, 1.05)); } }
+  const fin = (A, B, C, c) => { k.raw([...A, ...B, ...C], c); const e = 0.03 * S; k.raw([A[0] + e, A[1], A[2], C[0] + e, C[1], C[2], B[0] + e, B[1], B[2]], c); }, P = (t, up, x = 0) => { const [z, y, a] = Q(t); return [x * S, (y + Math.sin(a) * up) * S, (z - Math.cos(a) * up) * S]; };
+  fin(P(0.42, 0.34), P(0.66, 0.38), P(0.4, 0.86), '#a9bccf'); for (const e of [-1, 1]) fin(P(0.7, -0.12, e * 0.34), P(0.82, -0.1, e * 0.28), P(0.58, -0.4, e * 0.95), '#a9bccf'); { const [z, y, a] = Q(1); k.beam([0, y * S, z * S], [0, (y - 0.3 * Math.cos(a - 1.7)) * S, (z + 0.26) * S], 0.13 * S, '#d5e0ea'); }
+}
+/* The dolphins over their mirror of water, benches and palms around it */
+function hkDolphins(k) {
+  k.box(0, 0.02, 0, 8, 0.1, 7.5, '#b9bec6'); k.box(0, 0.12, 0, 6.4, 0.3, 5.6, '#dfe3e8'); k.box(0, 0.42, 0, 6, 0.05, 5.2, '#2f7f9c'); k.lit(0.06, () => { for (const [x, z, w, d, c] of [[-1.5, 0.9, 2.6, 3, '#4fa9c4'], [1.4, -1.1, 2.9, 2.6, '#6cc3d8'], [1.7, 1.5, 2.2, 1.6, '#3f97b4'], [-1.7, -1.6, 2, 1.5, '#8ad6e4']]) k.box(x, 0.47, z, w, 0.04, d, c); }); for (const e of [-1, 1]) { k.box(e * 3.1, 0.42, 0, 0.2, 0.16, 5.6, '#eef1f4'); k.box(0, 0.42, e * 2.7, 6, 0.16, 0.2, '#eef1f4'); }
+  k.at(0.1, 0.42, -0.2, 0.5, () => hkDolphin(k, 1.35)); k.at(-1.75, 0.42, 0.5, 0.25, () => hkDolphin(k, 0.72)); k.at(1.7, 0.42, 0.9, 0.85, () => hkDolphin(k, 0.82)); for (const [x, z] of [[0.6, -1.6], [-2.1, -0.4], [1.1, 0.2]]) k.wave(0.012, () => k.ball(x, 0.46, z, 0.34, '#eaf8fc', { detail: 0, sy: 0.35 }));
+  SHINE(k, 1, () => { for (const [x, z] of [[-2.6, 2.2], [2.6, 2.2], [2.6, -2.2], [-2.6, -2.2]]) k.box(x, 0.47, z, 0.3, 0.12, 0.3, '#7fe9ff'); }); for (const e of [-1, 1]) k.bench(e * 3.6, 1.2, -e * Math.PI / 2, 0.12); k.palm(-3.55, -2.9, 0.75, 0.12); k.palm(3.55, -2.9, 0.68, 0.12); k.mark(0, 1.4, 2.2, '#7fe9ff', 1.3); k.mark(-2, 0.9, -1.5, '#c18bff', 0.9);
+}
 const HK_SPOTS = [
-  { n: 34, w: 6.4, d: 6.4, gap: 11.5, tall: true, make: (k, r) => hkEstate(k, r) },
+  { n: 60, w: 6.4, d: 6.4, gap: 7.4, tries: 30000, tall: true, make: (k, r) => hkEstate(k, r) },
+  { n: 170, w: 3.5, d: 3.5, gap: 4.1, tries: 60000, tall: true, make: (k, r) => hkPencil(k, r) },
+  { n: 2, w: 7.4, d: 6.4, gap: 60, make(k, r) {      /* the old Man Mo Temple between the towers: grey walls, green tiles, red doors, coils of incense under the porch, a bronze urn in the yard */
+    FLOOR(k, 7.4, 6.4, 0.1, '#b4b0a6'); const W = '#9aa3a0', J = HK.jade, D = '#6fae8a';
+    for (const [x, w, h] of [[0, 3.1, 2.5], [-2.55, 1.9, 1.95], [2.55, 1.9, 1.95]]) {
+      k.box(x, 0.08, -1.5, w + 0.2, 0.34, 3, '#c9c6bd'); k.box(x, 0.42, -1.65, w, h, 2.5, W); for (let j = 1; j < 5; j++) k.box(x, 0.42 + h * j / 5, -0.395, w, 0.025, 0.01, '#7f8886');
+      k.box(x, 0.42 + h, -1.5, w + 0.15, 0.16, 2.9, '#e9e2d0'); k.jroof(x, 0.56 + h, -1.5, w + 0.9, 3.7, x ? 0.85 : 1.15, '#4f8f72', { trim: J, ridge: w * 0.85, under: '#a8382c', up: 0.35, tip: C.gold });
+    }
+    const y = 4.45; for (const e of [-1, 1]) { k.beam([e * 0.25, y, -1.5], [e * 0.95, y + 0.32, -1.5], 0.14, D); k.beam([e * 0.95, y + 0.32, -1.5], [e * 1.2, y + 0.7, -1.5], 0.1, D); } k.ball(0, y + 0.18, -1.5, 0.17, '#ff5a3a', { detail: 0 });      // two dragons and the pearl on the ridge
+    for (const e of [-1, 1]) { k.cyl(e * 1.15, 0.42, 0.1, 0.11, 0.13, 2.4, 7, HK.red); k.box(e * 0.36, 0.42, -0.37, 0.66, 1.65, 0.06, '#c8322a'); k.box(e * 0.36, 1.2, -0.33, 0.12, 0.12, 0.03, C.gold); } k.box(0, 2.35, -0.3, 1.9, 0.42, 0.08, '#2a2a30'); neon(k, 0, 2.56, -0.24, 1.6, 0.32, '#ffb01f', 0, 1.1);
+    for (const e of [-1, 1]) k.lit(-0.2, () => { k.cyl(e * 2.55, 1.35, -0.4, 0.42, 0.42, 0.03, 10, '#ffcf8a', { rx: Math.PI / 2 }); }); for (let i = 0; i < 3; i++) k.box(0, 0.08 + i * 0.12, 0.95 - i * 0.26, 2.2, 0.12, 0.3, '#dcd9d0');
+    for (const x of [-0.62, 0, 0.62]) for (let j = 0; j < 4; j++) k.torus(x, 2.5 - j * 0.13, 0.35, 0.07 + j * 0.075, 0.022, 9, j % 2 ? '#e8b85a' : '#d9a03a');      // the coils burn for days
+    k.cyl(0, 0.08, 1.9, 0.42, 0.5, 0.16, 8, '#c9c6bd'); k.cyl(0, 0.24, 1.9, 0.42, 0.28, 0.46, 9, HK.bronze); k.torus(0, 0.7, 1.9, 0.42, 0.05, 10, HK.bronzeL); for (let i = 0; i < 6; i++) { const a = i * 1.05, x = Math.cos(a) * 0.2, z = 1.9 + Math.sin(a) * 0.2; k.beam([x, 0.66, z], [x * 1.3, 1.15, z], 0.025, HK.red); k.lit(0.8, () => k.box(x * 1.3, 1.15, z, 0.05, 0.05, 0.05, '#ff8a3a')); }
+    for (const e of [-1, 1]) { k.lantern(e * 1.75, 2.15, 0.2, 0.2); k.at(e * 1.7, 0.08, 1.35, 0, () => { k.box(0, 0, 0, 0.42, 0.36, 0.5, '#c9c6bd'); k.ball(0, 0.6, 0, 0.22, '#b9b5aa', { detail: 0 }); k.ball(0, 0.88, 0.12, 0.17, '#b9b5aa', { detail: 0 }); }); k.box(e * 3.3, 0.08, 2.2, 0.3, 0.5, 1.7, '#8f9996'); k.box(e * 3.3, 0.58, 2.2, 0.42, 0.12, 1.8, '#4f8f72'); }
+    k.bamboo(-3, 0.75, 0.55, 0.1); bauhinia(k, 3, 0.8, 0.5, 0.1); k.mark(0, 2.1, 0.8, '#ff9a4a', 1.1); k.mark(0, 1.1, 2.1, '#ff7a3a', 0.6);
+  } },
+  { n: 3, w: 9.4, d: 3, gap: 44, make(k, r) {      /* the escalators of Mid-Levels: up through a tube of glass onto a landing, a bar under it */
+    const c = HK.neon[Math.floor(r() * 5)], P = (t) => [-4.3 + 6 * t, 0.12 + 2.9 * t]; FLOOR(k, 9.4, 3, 0.1, '#a2a7b0'); k.box(3.1, 0.08, 0, 2.8, 0.12, 2.3, '#8a5a3a'); k.box(3.1, 2.9, 0, 3.1, 0.24, 2.5, '#d9dde2'); for (const [x, z] of [[1.75, 1], [1.75, -1], [4.45, 1], [4.45, -1]]) k.box(x, 0.08, z, 0.16, 5, 0.16, HK.steel);
+    const n = 12; for (let i = 0; i < n; i++) { const [x, y] = P((i + 0.5) / n); k.box(x, y - 0.16, 0, 6 / n + 0.02, 0.24, 0.74, i % 2 ? '#4a4f5a' : '#5a606c'); k.box(x, y - 0.12, 0.72, 6 / n + 0.02, 0.2, 0.62, i % 2 ? '#b9bec6' : '#a9afb8'); }
+    for (const z of [-0.42, 0.38, 1.08]) { const [x0, y0] = P(0), [x1, y1] = P(1); k.beam([x0, y0 + 0.72, z], [x1, y1 + 0.72, z], 0.07, '#2a2e38'); k.beam([x0, y0 + 0.4, z], [x1, y1 + 0.4, z], 0.04, '#8fd0e4'); }
+    for (let i = 0; i <= 5; i++) { const [x, y] = P(i / 5); for (const z of [-0.62, 1.22]) k.box(x, Math.max(0.08, y - 0.4), z, 0.09, Math.min(y + 2.02, 2.42), 0.09, HK.steel); } { const [x0, y0] = P(0), [x1, y1] = P(1); for (let i = 0; i <= 8; i++) { const x = x0 - 0.2 + (x1 - x0 + 0.2) * i / 8, y = y0 + 1.95 + (y1 - y0) * i / 8, q = i % 2 ? '#f4f6f8' : c; k.beam([x, y - 0.25, -0.7], [x, y + 0.2, -0.3], 0.1, q); k.beam([x, y + 0.2, -0.3], [x, y + 0.2, 0.9], 0.1, q); k.beam([x, y + 0.2, 0.9], [x, y - 0.25, 1.3], 0.1, q); } SHINE(k, 1.5, () => { for (const z of [-0.68, 1.28]) k.beam([x0 - 0.3, y0 + 1.72, z], [x1, y1 + 1.82, z], 0.07, c); }); }
+    for (let i = 0; i < 7; i++) k.box(3.1, 5.05, -1.2 + i * 0.4, 3.4, 0.12, 0.16, i % 2 ? '#eef2f5' : c); tube(k, 3.1, 5, 1.42, 3.4, 0.08, 0.05, c, 1.5); for (const z of [-1.15, 1.15]) { k.box(3.1, 3.9, z, 3, 0.05, 0.05, HK.steel); for (let i = 0; i < 6; i++) k.box(1.8 + i * 0.52, 3.14, z, 0.04, 0.78, 0.04, HK.steel); }
+    hbMan(k, -1.6, P(0.45)[1] + 0.05, 0, 0); hbMan(k, 0.1, P(0.73)[1] + 0.05, 0, 1); hbMan(k, -0.5, P(0.63)[1] + 0.05, 0, 2); hbMan(k, -2.9, P(0.23)[1] + 0.05, 0, 3); hbMan(k, 0.9, P(0.866)[1] + 0.05, 0.72, 0); hbMan(k, 2.7, 3.12, 0.5, 2); hbMan(k, 3.9, 3.12, -0.4, 3); k.box(3.1, 0.2, -0.85, 2.6, 2.5, 0.12, '#3a4152'); k.lit(-0.2, () => k.box(3.1, 1.2, -0.76, 2.1, 0.8, 0.05, '#ffdca0')); k.box(3.1, 0.2, -0.1, 2, 0.8, 0.35, '#b98a5c'); neon(k, 3.1, 2.45, 1.02, 2.3, 0.45, c); k.box(3.1, 2.2, 0.96, 2.4, 0.5, 0.05, HK.dark); for (let i = 0; i < 3; i++) k.cyl(2.4 + i * 0.7, 0.2, 0.45, 0.15, 0.05, 0.5, 7, HK.steel);
+    k.mark(3.1, 1.8, 0.7, '#ffbe6a', 1); k.mark(-1, 2.4, 0.4, c, 0.8);
+  } },
   { n: 8, w: 7.8, d: 5, gap: 26, make(k, r) {      /* a piece of the night market: two rows of stalls under cloth, a lane between them, bulbs and red lanterns over it */
     FLOOR(k, 7.8, 5, 0.1, '#a9adb6'); const T = ['#d8322a', '#2f6fc0', '#e8a02e', '#2f9e7c', '#8a4ac0'], o = Math.floor(r() * 5), G = ['#ff9a4a', '#7db84c', '#e8476a', '#ffd36a', '#19a3c0', '#f4f1ea'];
     for (const e of [-1, 1]) for (let i = 0; i < 4; i++) {
@@ -291,16 +421,17 @@ const HK_SPOTS = [
     FLOOR(k, 6, 4.4, 0.1, '#a9adb6'); const c = HK.neon[Math.floor(r() * 5)]; k.box(-1.2, 0.08, -1.1, 3, 0.95, 1.4, '#2f7a66'); k.box(-1.2, 1.03, -1.1, 3.1, 0.08, 1.5, '#e4e8ec'); for (const x of [-2.7, 0.3]) for (const z of [-1.8, -0.4]) k.box(x, 0.08, z, 0.08, 2.2, 0.08, HK.steelD); k.box(-1.2, 2.28, -0.9, 3.5, 0.08, 2.4, '#c8402e', { rx: 0.08 });
     k.lit(-0.2, () => k.box(-1.2, 1.12, -1.6, 2.6, 0.9, 0.06, '#ffe0a0')); neon(k, -1.2, 2.72, -0.1, 2.6, 0.6, c); k.box(-1.2, 2.4, -0.16, 2.7, 0.7, 0.06, HK.dark); k.mark(-1.2, 1.9, -0.4, '#ffb45a', 0.9); for (let i = 0; i < 4; i++) k.cyl(-2.2 + i * 0.6, 1.11, -0.9, 0.16, 0.13, 0.2, 8, i % 2 ? HK.steel : '#b98a5c');
     for (const [x, z] of [[1.7, -1], [1.9, 1.1], [-0.9, 1.2]]) { k.cyl(x, 0.08, z, 0.06, 0.06, 0.6, 6, HK.steelD); k.cyl(x, 0.66, z, 0.52, 0.52, 0.06, 10, '#d8433a'); for (let i = 0; i < 4; i++) k.cyl(x + Math.cos(i * 1.57 + 0.5) * 0.78, 0.08, z + Math.sin(i * 1.57 + 0.5) * 0.78, 0.18, 0.15, 0.38, 7, i % 2 ? '#2f8fae' : '#f0b43a'); } } },
+  { n: 120, w: 2.8, d: 2.8, gap: 3.1, tries: 60000, tall: true, make: (k, r) => k.at(0, 0, 0, 0, () => hkPencil(k, r), 0.8) },      // the last gaps
   SPOT.market(9, 22, ['#d8322a', '#2f6fc0', '#e8a02e', '#2f9e7c'], ['#ff9a4a', '#7db84c', '#e8476a', '#ffd36a']),
   { n: 8, w: 5.4, d: 5, gap: 30, tall: true, make(k, r) {      /* a pocket garden: water, stones, a tree in bloom, a ribbon of light round it */
     FLOOR(k, 5.4, 5, 0.12, '#a9afb8'); k.slab(arcPts(0, 0, 2.2, 1.9, 0, 6.283, 18).slice(0, -1), 0.16, 0.06, '#6fae55'); k.lit(0.12, () => k.slab(arcPts(0.5, 0.4, 1.1, 0.75, 0, 6.283, 14).slice(0, -1), 0.175, 0, '#3f9fb4')); band(k, ngon(18, 2.26, 0, 1.96), 0.06, 0.09, '#19e3ff', 1.4, 0); bauhinia(k, -1.1, -0.5, 0.85, 0.15); for (const [x, z, q] of [[1.5, -0.5, 0.34], [1.1, -0.9, 0.24], [-0.4, 1.3, 0.26]]) k.ball(x, 0.24, z, q, '#a9aeb6', { detail: 0, sy: 0.8 }); k.bench(0, 2.2, Math.PI, 0.1); } },
   { n: 5, w: 6, d: 3.4, gap: 40, make(k, r) {      /* two containers, one on the other: a bar */
     const a = ['#d8433a', '#2f8fae', '#e8a02e'][Math.floor(r() * 3)]; for (const [x, y, z, w, c] of [[0, 0.06, -0.5, 5.2, a], [0.7, 1.52, -0.5, 3.8, '#3a4152']]) { k.box(x, y, z, w, 1.4, 1.9, c); for (let i = 0; i < w / 0.42; i++) k.box(x - w / 2 + 0.2 + i * 0.42, y + 0.1, z + 0.96, 0.12, 1.2, 0.05, shadeHex(c, 0.85)); } k.lit(-0.2, () => { k.box(-0.8, 0.5, 0.49, 2.2, 0.8, 0.05, '#ffdca0'); k.box(0.8, 1.86, 0.49, 2.2, 0.75, 0.05, '#bfe9ff'); }); k.box(-0.8, 0.4, 0.68, 2.4, 0.08, 0.4, '#b98a5c'); neon(k, 0.7, 3.22, 0.44, 2.6, 0.55, '#ff2f8e'); k.box(0.7, 2.92, 0.38, 2.7, 0.62, 0.06, HK.dark); for (let i = 0; i < 3; i++) k.cyl(-1.6 + i * 0.8, 0.06, 1.1, 0.17, 0.05, 0.6, 7, HK.steel); k.mark(-0.8, 1.2, 0.8, '#ffb45a', 0.8); } },
   SPOT.tables(8, 24, '#a2a7b0', ['#e8476a', '#19a3c0', '#ffd36a', '#8a5bff'], { top: '#f4f6f8', seat: '#3a4152', pot: '#e884c0' }),
-  SPOT.tree(34, 7.5, '#8d929c', (k, r) => { const q = r(); q < 0.4 ? bauhinia(k, 0, 0, 0.85, 0.3) : q < 0.75 ? k.palm(0, 0, 0.8, 0.3) : k.bamboo(0, 0, 0.75, 0.3); }, ['#e884c0', '#ffffff', '#ffb01f']),
-  SPOT.bed(28, 8, '#8d929c', ['#e884c0', '#ffffff', '#ff7a4a'], (k, r) => { k.bench(0, 0, 0, 0.05); planter(k, 0, -0.6, 2.4, 0.5, 0.05); })
+  SPOT.tree(20, 9, '#8d929c', (k, r) => { const q = r(); q < 0.4 ? bauhinia(k, 0, 0, 0.85, 0.3) : q < 0.75 ? k.palm(0, 0, 0.8, 0.3) : k.bamboo(0, 0, 0.75, 0.3); }, ['#e884c0', '#ffffff', '#ffb01f']),
+  SPOT.bed(10, 12, '#8d929c', ['#e884c0', '#ffffff', '#ff7a4a'], (k, r) => { k.bench(0, 0, 0, 0.05); planter(k, 0, -0.6, 2.4, 0.5, 0.05); })
 ];
-const HK_BLOCKS = {
+const HK_BLOCKS = { dense: true, lane: hkLane, squares: 2, first: [[6, 7.8, 6.2, 30, hkCarRack, (x, z) => x < -64 || x > 76 || Math.abs(z) > 56], [1, 8, 7.5, 6, (k) => hkDolphins(k), (x, z) => Math.abs(z) < 57 && x < 78 && x > -66 && !Streets.walks.some((e) => e.foot < 4 && e.pts.some((p) => Math.hypot(p[0] - x, p[1] - z) < e.foot + 3.9))]],
   eaves: 0.12, walls: HK.wall, base: ['#8b93a2'], roofs: [['#8f949c', '#7f8690']], shutters: ['#4a5a6a'], cloth: ['#d8322a', '#2f6fc0'], mansard: true, floors: [3, 4, 4], flat: 0, court: '#a4a8b0', build: (...a) => inRow(hkHouse)(...a),
   towers: Object.entries(TOWERS).map(([id, T]) => [T.w, T.d, T.at, (k, x, z) => T.build(k, Math.min(T.h, hkClear(x, z, T.h, Math.max(T.w, T.d) / 2))), (x, z) => hkClear(x, z, T.h, Math.max(T.w, T.d) / 2) / T.h, id]),
   square: (k, n) => {      /* a square with a glass canopy, screens and steps to sit on */
@@ -335,7 +466,7 @@ const HK_THEME = {
   carPark: HK_CAR_PARK, blocks: HK_BLOCKS,
   metro: { way: ['qw', 'cw', 'tn', 'jordan', 'yau', 'nr', 'temple', 'hung', 'cc', 'qc'], stops: [{ at: ['qw', 'cw'], name: 'Central' }, { at: ['tn', 'jordan'], name: 'Jordan' }, { at: ['nr', 'temple'], t: 0.95, name: 'Hung Hom' }, { at: ['cc', 'qc'], name: 'Wan Chai' }] }, deck: { tar: '#6f737c', side: '#b4b9c1' },
   alley(k) { k.cyl(0, 0.05, 0, 0.08, 0.14, 1.6, 6, '#6d5647'); k.wave(0.03, () => { k.ball(0, 2.2, 0, 0.95, '#5fae55', { sy: 0.85 }); k.ball(0.5, 2, 0.25, 0.55, '#e884c0', { detail: 0 }); k.ball(-0.4, 2.65, -0.15, 0.55, '#79c25f', { detail: 0 }); k.ball(-0.45, 1.95, 0.35, 0.42, '#d85fa8', { detail: 0 }); }); },
-  calm: { trim: '#c6cad1', square: '#a0a4ac' }, spots: HK_SPOTS, water: ['#2a7f9c', '#3593ac', '#48a8bd', '#9fdcea', '#e6f8fc'],
+  roadGlow: ['#ffa42a', 1.05, 5.4], calm: { trim: '#c6cad1', square: '#a0a4ac' }, spots: HK_SPOTS, water: ['#2a7f9c', '#3593ac', '#48a8bd', '#9fdcea', '#e6f8fc'],
   grass: '#7dbb58', blobs: ['#8fca66', '#6cab4c'], pave: '#a9adb5', stones: ['#c3c7ce', '#969aa3', '#b4b8bf'], walk: '#b9bdc4', slabs: ['#a7abb3', '#d2d5da'], kerb: '#8d929b', tar: '#74777f', setts: ['#6f727c', '#878a94'], bank: '#8f959f', wall: '#a9afb9', flowers: ['#e884c0', '#ffb01f', '#ffffff', '#ff5f6a'],
   floors: (R, town) => R() < (town ? 0.6 : 0.3) ? 4 : 3, houseMax: 110,
   house: (...a) => hkHouse(...a),
@@ -378,9 +509,9 @@ CITIES.push((() => {
   const goals = makeGoals(SITES, projects, 'the dragon king', 'Electric');
   return {
     id: 'hongkong', light: HK_LIGHT, name: 'Hong Kong', country: 'China', lat: 22.3, lon: 114.2, stars: 36, hero: 'peak', tagline: 'Switching on the neon', text: 'Towers, neon and a harbour that never sleeps.', stages: ['Dusty', 'Repaired', 'Polished', 'Grand', 'Electric'], landmarks: SITES, projects, quests: goals, plan: hongkongPlan, theme: HK_THEME,
-    traffic: { cinque: 7, berlina: 13, taxi: 14, van: 9, ape: 1, vespa: 4, bus: 3 },
+    traffic: { cinque: 4, berlina: 8, taxi: 14, van: 6, ape: 1, vespa: 4, bus: 3 },
     guideLines: ['This way, please!', 'Mind the gap!', 'Follow the flag!', 'Dim sum after this.', 'Any questions?', 'Look up!', 'Stay together, please!'], touristLines: ['Wow!', 'So tall!', 'Selfie time!', 'My neck...', 'So many lights!', 'Dumplings next?', 'Nei hou!', 'Photo, please?'],
-    vip: { name: 'the dragon king', cap: 'The dragon king', from: ['gateN', 'gateNE', 'gateNW'], to: ['gateS', 'gateSE', 'airport'], mid: ['gN', 'temple', 'bE1'],
+    vip: { name: 'the dragon king', cap: 'The dragon king', from: ['gateN', 'gateNE', 'gateNW'], to: ['gateS', 'gateSE', 'airport'], mid: ['gS', 'temple', 'bE1'],
       model(k) { k.box(0, -0.42, 0, 0.62, 0.5, 0.46, '#c8282a', { taper: 0.82 }); k.box(0, 0.02, 0, 0.5, 0.44, 0.34, C.gold); k.box(0, 0.08, 0.18, 0.3, 0.32, 0.03, '#c8282a'); for (const d of [-1, 1]) { k.box(d * 0.36, 0.2, 0, 0.28, 0.24, 0.42, '#e84a3a', { rz: d * -0.25 }); k.beam([d * 0.12, 0.98, 0], [d * 0.34, 1.3, -0.12], 0.07, C.goldDark); } k.cyl(0, 0.76, 0, 0.3, 0.32, 0.16, 8, C.gold); k.box(0, 0.92, 0, 0.62, 0.06, 0.42, '#2b2f3d'); for (const d of [-0.24, -0.08, 0.08, 0.24]) k.box(d, 0.74, 0.22, 0.025, 0.2, 0.025, '#ff4a3a'); } }
   };
 })());

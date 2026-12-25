@@ -478,6 +478,7 @@ func _make_gold() -> Array:
 	var c: Traffic.Car = main.traffic.cars[main.traffic.cars.find_custom(func(q): return q.kind == "gold")]
 	c.mesh.mesh = st.commit()
 	c.mesh.material_override = _golden(0.16)
+	c.mesh.material_override.set_shader_parameter("drives", 1.0)
 	return []
 
 var glitters: Node3D                   # the statue

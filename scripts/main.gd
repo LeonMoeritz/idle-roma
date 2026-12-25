@@ -39,6 +39,7 @@ var light_show := LightShow.new()
 var metro := Metro.new()
 var ropeway := Ropeway.new()
 var peak_tram := PeakTram.new()
+var gliders := Gliders.new()
 var blend := Blend.new()
 var plate := Plate.new()
 var people := People.new()
@@ -121,7 +122,7 @@ func _ready() -> void:
 	pictures.main = self
 	pictures.simulation.main = self
 	await _build_town()
-	for n in [night, light_show, metro, ropeway, peak_tram, people, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, plate, blend]: add_child(n)
+	for n in [night, light_show, metro, ropeway, peak_tram, gliders, people, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, globe, quality, sunlight, hollows, plate, blend]: add_child(n)
 	globe.setup(mat)
 	extras.setup(mat)
 	wildlife.setup()
@@ -133,13 +134,16 @@ func _ready() -> void:
 	metro.setup(self)
 	ropeway.setup(mat)
 	peak_tram.setup(self)
+	gliders.setup(self)
 	people.traffic = traffic
 	people.buses = buses
 	traffic.buses = buses
 	traffic.signals = signals
 	people.stage_of = stage
 	traffic.people = people
-	traffic.mat = mat
+	traffic.mat = ShaderMaterial.new()
+	traffic.mat.shader = mat.shader
+	traffic.mat.set_shader_parameter("drives", 1.0)
 	var gold := ShaderMaterial.new()   # the famous guest has no label: a shimmer gives him away
 	gold.shader = mat.shader
 	gold.set_shader_parameter("shine", 1.0)
@@ -813,6 +817,7 @@ func _process(real: float) -> void:
 	metro.update(dt, not globe.on)
 	ropeway.update(dt, not globe.on)
 	peak_tram.update(dt, not globe.on)
+	gliders.update(dt, not globe.on and night.night < 0.4)
 	blend.update()
 	plate.paint.set_shader_parameter("power", night.power)
 	plate.update(dt, flying or growing or transit.growing or camera.high > 0, mood.season + [Weather.damp] + night.now)

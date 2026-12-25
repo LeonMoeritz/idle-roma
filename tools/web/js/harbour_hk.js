@@ -58,12 +58,35 @@ function hbStars(k, j, n) {
   if (what === 'v') { hbMan(k, 0.7, y, 0.3, j * 3); k.at(-0.7, y, 0, 0.7, () => { const B = '#b98a3a'; k.box(0, 0, 0, 0.8, 0.3, 0.8, '#5b616b'); for (const [a, b] of [[0.3, 0.25], [-0.3, 0.25], [0, -0.34]]) k.beam([a, 0.3, b], [0, 1.05, 0], 0.07, B); k.box(0, 1.05, 0, 0.3, 0.34, 0.62, B); k.cyl(0, 1.12, 0.31, 0.1, 0.1, 0.2, 8, '#8a6426', { rx: Math.PI / 2 }); for (const z of [-0.14, 0.16]) k.torus(0, 1.56, z, 0.17, 0.06, 10, B, { ry: Math.PI / 2 }); }); }       /* a film camera */
   if (what === 'g') { k.at(-0.35, y, 0, Math.PI / 4, () => { k.cyl(0, 0, 0, 0.7, 0.85, 0.3, 10, '#5b616b'); k.box(0, 0.3, 0, 0.14, 0.9, 0.14, HK.steelD); const P = hbStarPts(1.15); SHINE(k, 1.7, () => { for (let i = 0; i < 10; i++) { const a = P[i], b = P[(i + 1) % 10]; k.beam([a[0], 2.25 + a[1], 0], [b[0], 2.25 + b[1], 0], 0.09, '#ffcf4a'); } }); const Q = hbStarPts(0.8); SHINE(k, 1.5, () => { for (let i = 0; i < 10; i++) { const a = Q[i], b = Q[(i + 1) % 10]; k.beam([a[0], 2.25 + a[1], 0], [b[0], 2.25 + b[1], 0], 0.05, '#ff2f8e'); } }); }); k.mark(0.3, y + 1.6, 0.4, '#ffcf4a', 1.6); }
 }
+/* a curved shell, long along z and w wide, that rises by h to its middle and turns its edges up like a wing */
+function hbShell(k, zc, l, w, y, h, c) {
+  const N = 8, M = 4, P = (i, j, o = 0) => { const u = i / N * 2 - 1, v = j / M * 2 - 1; return [v * w / 2 * (1 - 0.42 * u * u * u * u), y + h * Math.pow(1 - u * u, 0.85) + 0.42 * v * v * (1 - 0.6 * u * u) + o, zc + u * l / 2]; };
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const [A, B, C, D] = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)], q = [A, B, C, D].map(([a, b, d]) => [a, b - 0.16, d]); k.raw([...A, ...B, ...C, ...A, ...C, ...D], (i + j) % 2 ? c : shadeHex(c, 1.06)); k.raw([...q[0], ...q[2], ...q[1], ...q[0], ...q[3], ...q[2]], shadeHex(c, 0.62)); }
+  for (const j of [0, M]) for (let i = 0; i < N; i++) { const a = P(i, j, -0.08), b = P(i + 1, j, -0.08); k.beam(a, b, 0.17, '#f4f7fa'); SHINE(k, 1.5, () => k.beam([a[0] * 1.012, a[1] + 0.02, a[2]], [b[0] * 1.012, b[1] + 0.02, b[2]], 0.09, j ? '#7fe9ff' : '#c9f4ff')); }
+}
+/* The convention centre on its island: walls of glass under wings of metal, the golden bauhinia on the terrace before it */
+function hbConvention(k) {
+  k.box(0, -0.5, 0, 6.6, 1.95, 20.4, '#b9bec6'); k.box(0, 1.45, 0, 6.7, 0.14, 20.5, '#dfe3e8'); const y = 1.59; for (let i = 0; i < 7; i++) k.cyl(3.36, -0.3, -9 + i * 3, 0.15, 0.15, 1.7, 6, '#5a6068');
+  k.box(0, y, 0, 5.2, 0.35, 14.2, '#c9ced6'); facade(k, PANE.tower, 5, 14, y + 0.35, y + 3, '#4f8ea6', {}); facade(k, PANE.tower, 4, 7.6, y + 2.9, y + 4.5, '#65a3b8', {});
+  for (let i = 0; i < 9; i++) k.box(2.54, y + 0.3, -6.6 + i * 1.65, 0.12, 2.75, 0.14, '#eef2f6'); k.box(2.62, y + 1.7, 0, 0.14, 0.12, 13.6, '#eef2f6');
+  for (const e of [-1, 1]) hbShell(k, e * 5.5, 7.4, 6.2, y + 3.05, 1.15, '#cfd8e0'); hbShell(k, 0, 12.4, 6.6, y + 3.25, 2.7, '#e3e9ee');
+  k.at(2.75, 0, 0, Math.PI / 2, () => { SHINE(k, 1.1, () => { for (let i = 0; i < 8; i++) k.box(-5.75 + i * 1.65, y + 0.45, -0.17, 1.3, 1.1, 0.03, i % 3 ? '#ffe0a0' : '#bff2ff'); }); });
+  k.at(1.9, y, 8.7, 0, () => { k.cyl(0, 0, 0, 0.8, 0.9, 0.22, 8, '#c8402e'); k.cyl(0, 0.22, 0, 0.16, 0.24, 0.8, 7, '#d9a03a'); k.lit(0.25, () => { for (let i = 0; i < 5; i++) { const a = i * 1.257; k.ball(Math.cos(a) * 0.36, 1.35, Math.sin(a) * 0.36, 0.34, i % 2 ? '#ffd45a' : '#f2b830', { detail: 0, sy: 0.75 }); } k.ball(0, 1.6, 0, 0.2, '#fff0b0', { detail: 0 }); }); k.mark(0, 1.4, 0.4, '#ffc860', 1); });
+  for (const [x, c] of [[0.2, '#d8262e'], [-0.9, '#d8262e']]) { k.cyl(x, y, 9.2, 0.03, 0.05, 3.4, 6, '#e6ebf0'); k.wave(0.03, () => k.box(x + 0.42, y + 2.75, 9.2, 0.8, 0.5, 0.03, c)); }
+  for (const z of [-9, -7.9, 7.6]) k.palm(-1.4, z, 0.55, y); for (const z of [-6, -2, 2, 6]) k.mark(3.4, y + 0.6, z, z % 4 ? '#7fe9ff' : '#ffd08a', 1.25);
+}
+/* One of the ferry piers of Central: a hall on piles under a vault with ribs of light */
+function hbFinger(k, i) {
+  const c = ['#7fe9ff', '#2dff9a', '#ffd27a'][i % 3]; k.box(0, 1.36, 0, 5.6, 0.24, 2.9, '#b7a78c'); for (let j = 0; j < 4; j++) for (const e of [-1, 1]) k.cyl(-2.3 + j * 1.55, -0.6, e * 1.2, 0.13, 0.13, 2, 6, '#6d6358'); k.box(0.1, 1.6, 0, 4.9, 1.2, 1.9, '#eef0ec');
+  k.lit(-0.15, () => { for (let j = 0; j < 5; j++) for (const e of [-1, 1]) k.box(-1.85 + j * 0.96, 1.95, e * 0.96, 0.7, 0.62, 0.04, '#ffe3a6'); }); k.at(0.1, 0, 0, Math.PI / 2, () => { hbTilt(k, -2.7, 2.7, 2.4, 2.8, 0.62, '#4f7f94'); for (let j = 0; j < 5; j++) SHINE(k, 1.3, () => { let q = null; for (let t = 0; t <= 5; t++) { const a = t / 5 * Math.PI, v = [-Math.cos(a) * 1.23, 2.84 + Math.sin(a) * 0.63, -2.4 + j * 1.2]; if (q) k.beam(q, v, 0.07, c); q = v; } }); });
+  for (const e of [-1, 1]) tube(k, 0.1, 2.72, e * 1.24, 5.4, 0.08, 0.06, c); k.at(2.62, 0, 0, Math.PI / 2, () => { k.box(0, 2.0, 0.02, 1.7, 0.62, 0.08, '#17303f'); neon(k, 0, 2.31, 0.08, 1.5, 0.5, c); }); for (const e of [-1, 1]) k.torus(1.6, 1.9, e * 1.02, 0.17, 0.06, 8, '#ff7a3a'); k.mark(2.4, 1.4, 0, c, 1.2); k.mark(-0.6, 1.5, 1.5, '#ffd98a', 0.9);
+}
 function hkHarbour(k) {
   const HALF = RIVER_HALF, on = hbOn(k);
-  on(36.5, -HALF + 2.75, 0, hbPier, 0.02); on(78, -HALF + 3.9, 0, hbPalace, 0);
+  on(36.5, -HALF + 2.75, 0, hbPier, 0.02); on(78, -HALF + 3.9, 0, hbPalace, 0); on(-76, -HALF + 3.35, 0, hbConvention, 0); for (const i of [0, 1, 2]) on(-45.5 + i * 5, -HALF + 2.8, 0, () => hbFinger(k, i), 0.02);
   /* a jetty of planks with boats on both its sides: [z, side, kinds] */
   const KIND = { s: hbSampan, h: hbHome, j: hbJunk }; let n = 0;
-  for (const [z, e, list] of [[39, 1, 'sss'], [5, 1, 'ss'], [-33, 1, 'shs'], [-40, -1, 'ssh'], [64, 1, 'hsj'], [84, 1, 'shhs'], [94, 1, 'ss'], [-62, 1, 'jhs'], [-66, -1, 'hsh'], [-84, 1, 'hssj'], [-88, -1, 'shj'], [122, -1, 'jsh'], [126, 1, 'hhs']]) {
+  for (const [z, e, list] of [[39, 1, 'sss'], [5, 1, 'ss'], [-33, 1, 'shs'], [64, 1, 'hsj'], [84, 1, 'shhs'], [94, 1, 'ss'], [-62, 1, 'jhs'], [-84, 1, 'hssj'], [-95, -1, 'ss'], [122, -1, 'jsh'], [126, 1, 'hhs']]) {
     const L = { s: 4.6, h: 6.7, j: 7.7 }, all = [...list].reduce((a, c) => a + L[c], 0); let at = z - all / 2; on(z, e * (HALF - 0.95), 0, () => hbRaft(k, 0, Math.round(all * 0.8)), 0);
     for (const c of list) { const m = at + L[c] / 2; at += L[c]; n++; on(m, e * (HALF - (c === 's' ? 2.6 : 3)), n % 3 ? 0 : Math.PI, (q) => KIND[c](q, n)); }
   }
