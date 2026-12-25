@@ -43,8 +43,19 @@ static func bubble_lines(kind: String) -> Array:
 		return _words().get(kind, Game.data.city[kind])
 	return Game.data.queue if kind == "queue" else Game.data.city[kind]
 
+## Up to 99,999 every digit is written, after that it gets shorter: 125K, 1.25M. In German 99.999 and 1,25M.
 static func fmt(n: float) -> String:
+	var out := _english(n)
+	return out.replace(",", "_").replace(".", ",").replace("_", ".") if Game.lang == "de" else out
+
+## A price somebody pays: with cents as long as they matter.
+static func money(n: float) -> String:
+	if n >= 99.995 or absf(n - roundf(n)) < 0.005: return fmt(roundf(n))
+	return ("%.2f" % n).replace(".", "," if Game.lang == "de" else ".")
+
+static func _english(n: float) -> String:
 	if n < 1000: return "%.1f" % n if n < 10 and fmod(n, 1) > 0.05 else str(floori(n))
+	if n < 100000: return "%d,%03d" % [floori(n / 1000), floori(n) % 1000]
 	var u := mini(UNITS.size() - 1, floori(log(n) / log(1000) + 1e-9)); var v := n / pow(1000, u)
 	return (str(floori(v)) if v >= 100 else str(floorf(v * 10) / 10) if v >= 10 else str(floorf(v * 100) / 100)).trim_suffix(".0") + UNITS[u]
 

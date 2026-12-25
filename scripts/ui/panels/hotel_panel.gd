@@ -21,6 +21,6 @@ func refresh() -> void:
 	w.full.value = float(taken) / maxi(1, Hotel.beds())
 	w.earns.text = Texts.fmt(T.hotel_per_day())
 	w.nights.text = Texts.fmt(roundi(T.nights_per_day()))
-	w.price.text = Texts.fmt(Hotel.price())
+	w.price.text = Texts.money(Hotel.price())
 	var asleep := int(T.count(Tourism.doing).get("bed", 0))
 	w.text.text = Game.t("%d asleep now, %d have a room and are still out.") % [asleep, maxi(0, taken - asleep)] + "\n" + Game.t("Guests take their rooms in the evening. Nights so far: %d") % int(Game.s.stats.nights)

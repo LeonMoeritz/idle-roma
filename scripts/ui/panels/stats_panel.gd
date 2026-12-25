@@ -76,7 +76,7 @@ func refresh() -> void:
 	var left := int(st.left) > 0
 	w.stay.text = Texts.fmt_hours(T.avg_stay()) if left else "-"
 	w.sights.text = "%.1f" % T.avg_sights() if left else "-"
-	w.spend.text = Texts.fmt(T.avg_spend()) if left else "-"
+	w.spend.text = Texts.money(T.avg_spend()) if left else "-"
 	w.total.text = Texts.fmt(float(int(st.left) + n))
 	var came := 0
 	var turned := 0
