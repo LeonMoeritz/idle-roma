@@ -34,7 +34,12 @@ var t := 0.0
 var free := false            # on its way over the pavement
 var puff := 0.0
 var there := {}              # sight -> {a, b, d}, the place in the street where the vehicle stops
+const HEIGHTS: Array[float] = [1.8, 4.6, 5.4, 7.0]
 var trips := 0
+var _drv_x0 := INF
+var _drv_x1 := -INF
+var _drv_z0 := INF
+var _drv_z1 := -INF
 
 func on() -> bool: return not d.is_empty()
 func level() -> int: return clampi(main.preview - 1, 1, 3) if main.preview else CityService.level()
@@ -129,12 +134,32 @@ func _lay(along: float, side: float) -> void:
 		var u := i / 20.0
 		var p := Vector2(a.x, a.z).bezier_interpolate(Vector2(b.x, b.z), E - e * 2.2, E, u)
 		out.add(Vector3(p.x, lerpf(0.16, 0.125, u), p.y))
+	_drv_x0 = INF
+	_drv_x1 = -INF
+	_drv_z0 = INF
+	_drv_z1 = -INF
+	for sx: float in [DOOR - 1.3, DOOR + 1.3]:
+		for sz: float in [FRONT - 0.55, FRONT + 2.4]:
+			var wp := tr * Vector3(sx, 0.0, sz)
+			_drv_x0 = minf(_drv_x0, wp.x)
+			_drv_x1 = maxf(_drv_x1, wp.x)
+			_drv_z0 = minf(_drv_z0, wp.z)
+			_drv_z1 = maxf(_drv_z1, wp.z)
+	for q: Vector3 in out.pts:
+		_drv_x0 = minf(_drv_x0, q.x - 1.31)
+		_drv_x1 = maxf(_drv_x1, q.x + 1.31)
+		_drv_z0 = minf(_drv_z0, q.z - 1.31)
+		_drv_z1 = maxf(_drv_z1, q.z + 1.31)
 
 func _on_drive(x: float, z: float, pad := 0.0) -> bool:
 	var p := inv * Vector3(x, 0, z)
 	if absf(p.x - DOOR) < 1.15 + pad and p.z > FRONT - 0.4 - pad and p.z < FRONT + 2.4: return true
 	if out and p.z > FRONT:               # ... and the rest of its way into the lane: a crossing may begin right there
-		for q in out.pts: if Vector2(q.x - x, q.z - z).length_squared() < (1.15 + pad) * (1.15 + pad): return true
+		var r2 := (1.15 + pad) * (1.15 + pad)
+		for q: Vector3 in out.pts:
+			var dx := q.x - x
+			var dz := q.z - z
+			if dx * dx + dz * dz < r2: return true
 	return false
 
 ## Walkers wait beside the drive while the vehicle crosses the pavement, or has waited in the street for a gap between them.
@@ -142,8 +167,33 @@ func blocked(x: float, z: float) -> bool: return (free or waits > Parking.ASKS) 
 var waits := 0.0
 
 func _clear() -> bool:
+	var x0 := _drv_x0
+	var x1 := _drv_x1
+	var z0 := _drv_z0
+	var z1 := _drv_z1
+	var cr := main.people.crowd
+	if cr != null and cr.always:
+		var wide := Crowd.WIDE
+		var cx0 := clampi(floori((x0 + 160.0) * 0.25), 0, wide - 1)
+		var cx1 := clampi(floori((x1 + 160.0) * 0.25), 0, wide - 1)
+		var cz0 := clampi(floori((z0 + 160.0) * 0.25), 0, wide - 1)
+		var cz1 := clampi(floori((z1 + 160.0) * 0.25), 0, wide - 1)
+		for gx in range(cx0, cx1 + 1):
+			var base := gx * wide
+			for gz in range(cz0, cz1 + 1):
+				var id := cr.head[base + gz]
+				while id >= 0:
+					var px := cr.px_a[id]
+					var pz := cr.pz_a[id]
+					if px >= x0 and px <= x1 and pz >= z0 and pz <= z1:
+						var o := cr.by_id[id]
+						if o.state != "gone" and not o.hidden and _on_drive(px, pz, 0.15): return false
+					id = cr.next_p[id]
+		return true
 	for o in main.people.list:
-		if o.state != "gone" and not o.hidden and _on_drive(o.pos.x, o.pos.z, 0.15): return false
+		var p3 := o.pos
+		if p3.x < x0 or p3.x > x1 or p3.z < z0 or p3.z > z1: continue
+		if o.state != "gone" and not o.hidden and _on_drive(p3.x, p3.z, 0.15): return false
 	return true
 
 func update(dt: float) -> void:
@@ -159,8 +209,9 @@ func update(dt: float) -> void:
 	t -= dt
 	match state:
 		"home":
-			if CityService.job.get("state", "") != "sent": waits = 0.0
-			if CityService.job.get("state", "") != "sent" or t > 0: return
+			var is_sent: bool = CityService.job.get("state", "") == "sent"
+			if not is_sent: waits = 0.0
+			if not is_sent or t > 0: return
 			t = 0.3
 			if _go({"a": lane.a, "b": lane.b, "d": lane.out}, _stop(CityService.job.site)).is_empty(): return
 			_lay(lane.out, 1)
@@ -270,4 +321,4 @@ func show_legs(clock: float) -> void:
 func place_at(from: Vector3, dir: Vector3) -> bool:
 	return on() and AABB(Vector3(-4.2, 0, -3), Vector3(8.4, 5, 6)).intersects_ray(inv * (from - Vector3.UP * Ground.at(tr.origin.x, tr.origin.z)), inv.basis * dir) != null
 
-func height() -> float: return [1.8, 4.6, 5.4, 7.0][maxi(0, look)]
+func height() -> float: return HEIGHTS[maxi(0, look)]
