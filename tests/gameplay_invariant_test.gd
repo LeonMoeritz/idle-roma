@@ -16,6 +16,11 @@ var _hotel: GDScript = null
 var _happiness: GDScript = null
 var _city_service: GDScript = null
 var _policies: GDScript = null
+var _town_hall: GDScript = null
+var _specialist: GDScript = null
+var _items: GDScript = null
+var _rooftop_bar: GDScript = null
+var _discovery: GDScript = null
 var _simulation: GDScript = null
 
 var _sig_unlocked: Array[String] = []
@@ -179,6 +184,11 @@ func _load_scripts() -> bool:
 	_happiness = load("res://scripts/game/happiness.gd") as GDScript
 	_city_service = load("res://scripts/game/city_service.gd") as GDScript
 	_policies = load("res://scripts/game/policies.gd") as GDScript
+	_town_hall = load("res://scripts/game/town_hall.gd") as GDScript
+	_specialist = load("res://scripts/game/specialist.gd") as GDScript
+	_items = load("res://scripts/game/items.gd") as GDScript
+	_rooftop_bar = load("res://scripts/game/rooftop_bar.gd") as GDScript
+	_discovery = load("res://scripts/game/discovery.gd") as GDScript
 	_simulation = load("res://scripts/dev/simulation.gd") as GDScript
 	return (
 		_economy != null
@@ -186,6 +196,11 @@ func _load_scripts() -> bool:
 		and _happiness != null
 		and _city_service != null
 		and _policies != null
+		and _town_hall != null
+		and _specialist != null
+		and _items != null
+		and _rooftop_bar != null
+		and _discovery != null
 		and _simulation != null
 	)
 
@@ -232,7 +247,6 @@ func _run() -> void:
 	seed(7)
 	var fresh: Dictionary = _game.fresh_world()
 	fresh["seen"] = true
-	fresh["tutorial"] = -1
 	fresh["lang"] = "en"
 	fresh["openAll"] = true
 	_game.w = fresh
@@ -407,7 +421,44 @@ func _run() -> void:
 	_assert_true(not bool(_happiness.call("pay", 9999999)), "Happiness.pay fails on excessive cost")
 	print("CHECK 2-4 ok: economy, upgrades, queue/desk/fast, project, transit, hotel, service, policy, festa")
 
-	# 5. Pathfinding & Tourism checks
+	# 4b. Upstream systems smoke checks (Discovery, TownHall, Items, Specialist, RooftopBar)
+	_discovery.call("everything")
+	_assert_true(bool(_discovery.call("knows", "hall")), "Discovery.knows(hall) after Discovery.everything()")
+	_assert_true(bool(_discovery.call("knows", "hearts")), "Discovery.knows(hearts) after Discovery.everything()")
+	_assert_eq_int(int(_town_hall.call("level")), 1, "TownHall starts at level 1")
+	_assert_eq_int(int(_town_hall.call("policy_places")), 1, "TownHall level 1 has 1 policy place")
+	_assert_approx(float(_town_hall.call("effect", "spend")), 0.94, 0.001, "TownHall.effect(spend) reflects active water policy")
+	_assert_true(bool(_town_hall.call("improve")), "TownHall.improve() succeeds")
+	_assert_eq_int(int(_town_hall.call("level")), 2, "TownHall reached level 2")
+	_assert_eq_int(int(_town_hall.call("policy_places")), 2, "TownHall level 2 has 2 policy places")
+
+	var rome_things: Array = _items.call("things_of", "rome") as Array
+	_assert_true(not rome_things.is_empty(), "Items.things_of(rome) is non-empty")
+	var sample_item_id: String = str((rome_things[0] as Dictionary)["id"])
+	_items.call("give", sample_item_id)
+	_assert_true(bool(_items.call("has", sample_item_id)), "Items.has(sample_item) after give")
+	_assert_true(bool(_items.call("place", sample_item_id)), "Items.place(sample_item) succeeds")
+	_assert_true(sample_item_id in (_items.call("placed", "rome") as Array), "placed item listed in Rome town hall")
+	_assert_true(bool(_items.call("take_out", sample_item_id)), "Items.take_out(sample_item) succeeds")
+
+	var spec_info: Dictionary = _specialist.call("info", "rome") as Dictionary
+	_assert_true(not spec_info.is_empty(), "Specialist.info(rome) is non-empty")
+	_assert_eq_int(int(_specialist.call("level", "rome")), 0, "Specialist starts at level 0")
+	_assert_true(bool(_specialist.call("improve")), "Specialist.improve() succeeds")
+	_assert_eq_int(int(_specialist.call("level", "rome")), 1, "Specialist reached level 1")
+	_assert_true(bool(_specialist.call("idle", "rome")), "Specialist is idle before start")
+	_assert_true(bool(_specialist.call("start", 0)), "Specialist.start(0) succeeds")
+	_assert_true(bool(_specialist.call("away", "rome")), "Specialist is away after start")
+	_specialist.call("call_off")
+	_assert_true(not bool(_specialist.call("away", "rome")), "Specialist no longer away after call_off")
+
+	var bar_data: Dictionary = _game.data.get("bar", {}) as Dictionary
+	_assert_true(not bar_data.is_empty(), "Rome data.bar is present")
+	_assert_true(bool(_rooftop_bar.call("is_open", 21.0)), "RooftopBar is open at 21:00")
+	_assert_true(not bool(_rooftop_bar.call("is_open", 12.0)), "RooftopBar is closed at 12:00")
+	_assert_true((_rooftop_bar.get("SPOTS") as Array).size() > 0, "RooftopBar.SPOTS non-empty")
+
+	# 5. Pathfinding, roam, folk & Tourism checks
 	_assert_true(bool(people.call("has_way", "x:trevi", "t:pantheon")), "has_way x:trevi -> t:pantheon")
 	var path_tp: PackedVector4Array = people.call("way", "x:trevi", "t:pantheon") as PackedVector4Array
 	_assert_true(path_tp.size() >= 2, "people.way(x:trevi, t:pantheon) returns >= 2 waypoints")
@@ -415,6 +466,19 @@ func _run() -> void:
 		_assert_true(is_finite(wp.x) and is_finite(wp.y) and is_finite(wp.z), "waypoint coordinates are finite")
 	var path_empty: PackedVector4Array = people.call("way", "x:no_such", "t:nowhere") as PackedVector4Array
 	_assert_eq_int(path_empty.size(), 0, "people.way returns empty for unknown endpoints")
+	var roam_data: Dictionary = _game.data.get("roam", {}) as Dictionary
+	var roam_cells: Array = roam_data.get("cells", []) as Array
+	_assert_true(not roam_cells.is_empty(), "Rome data.roam cells loaded")
+	var r_idx: int = int(roam_cells[0])
+	var r_gw: int = int(people.get("gw"))
+	var r_gs: float = float(people.get("gs"))
+	var r_gx: float = float(people.get("gx"))
+	var r_gz: float = float(people.get("gz"))
+	var r_pt: Vector2 = Vector2(r_gx + (float(r_idx % r_gw) + 0.5) * r_gs, r_gz + (float(r_idx / r_gw) + 0.5) * r_gs)
+	_assert_true(bool(people.call("dry_spot", r_pt)), "roam cell is walkable dry_spot")
+	people.call("show_folk", func(_id: String) -> bool: return true)
+	_assert_eq_int((people.get("folk") as Array).size(), (people.get("all_folk") as Array).size(), "people.show_folk shows all folk when all layers active")
+	people.call("show_folk", Callable(main, "_has"))
 	var tourism: RefCounted = _game.tourism as RefCounted
 	_assert_true(int(tourism.call("city_cap")) > 0, "tourism city_cap > 0")
 	_assert_true(int(tourism.call("cap_of", "pantheon", int(_economy.call("lv", "pantheon")))) > 0, "tourism cap_of > 0")

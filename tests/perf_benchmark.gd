@@ -133,7 +133,6 @@ func _run() -> void:
 
 	var fresh: Dictionary = _game.fresh_world()
 	fresh["seen"] = true
-	fresh["tutorial"] = -1
 	fresh["lang"] = "en"
 	if not _quality.is_empty():
 		fresh["quality"] = _quality
@@ -175,11 +174,15 @@ func _run() -> void:
 	var transit: Node = main.get("transit") as Node
 	var parking: Node = main.get("parking") as Node
 	var services: Node = main.get("services") as Node
+	var halls: Node = main.get("halls") as Node
+	var rising: RefCounted = main.get("rising") as RefCounted
 	var fx: Node = main.get("fx") as Node
 	var wildlife: Node = main.get("wildlife") as Node
 	var extras: Node = main.get("extras") as Node
 	var decor: Node = main.get("decor") as Node
 	var mood: Node = main.get("mood") as Node
+	var firmament: Node = main.get("firmament") as Node
+	var afar: Node = main.get("afar") as Node
 	var camera: Node = main.get("camera") as Node
 	var sunlight: Node = main.get("sunlight") as Node
 	var hollows: Node = main.get("hollows") as Node
@@ -340,6 +343,7 @@ func _run() -> void:
 			transit.call("update", dt)
 			parking.call("update", dt)
 			services.call("update", dt)
+			halls.call("update", dt)
 			services.call("show_legs", clock)
 			var t4: int = Time.get_ticks_usec()
 
@@ -349,8 +353,14 @@ func _run() -> void:
 			decor.call("update", clock, dt)
 			mood.call("update", clock, cam_pos, cam_dist, eye.position, night_val, not globe_on)
 			weather.call("update", cam_pos, cam_dist, not globe_on)
+			firmament.call("update", eye, night, clock, globe_on)
+			afar.call("update", eye, cam_dist, int(quality_cls.get("step")) <= 2 and not globe_on)
 			var t5: int = Time.get_ticks_usec()
 
+			rising.call("update", dt)
+			var rising_busy: bool = bool(rising.call("busy"))
+			if rising_busy:
+				sunlight.set("stale", true)
 			camera.call("place", dt)
 			sunlight.call("update", dt)
 			hollows.call("update", dt)
@@ -363,7 +373,7 @@ func _run() -> void:
 			var mood_season: Array = mood.get("season") as Array
 			var damp_arr: Array = [float(weather_cls.get("damp"))]
 			var night_now: Array = night.get("now") as Array
-			var is_busy: bool = bool(main.get("flying")) or bool(transit.get("growing")) or float(camera.get("high")) > 0.0
+			var is_busy: bool = bool(main.get("flying")) or rising_busy or bool(transit.get("growing")) or float(camera.get("high")) > 0.0
 			plate.call("update", dt, is_busy, mood_season + damp_arr + night_now)
 			var t6: int = Time.get_ticks_usec()
 
