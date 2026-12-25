@@ -56,7 +56,7 @@ void fragment() {
 		c = mix(c, vec3(0.30, 0.62, 0.95) * mix(0.10, 1.0, day), 0.38 * pow(rim, 3.0));
 	} else {
 		c *= 0.95 + 0.1 * grain;
-		c = c * mix(night * 4.0, warm * (0.34 + 0.86 * max(face, 0.0) + 0.06 * max(s, 0.0)), day) * (1.0 - 0.36 * shade);
+		c = mix(min(c, vec3(0.5)) * vec3(0.23, 0.32, 0.6), c, day) * mix(vec3(1.0), warm * (0.34 + 0.86 * max(face, 0.0) + 0.06 * max(s, 0.0)), day) * (1.0 - 0.36 * shade);
 	}
 	if (part != 3) c = mix(c, mix(vec3(0.03, 0.08, 0.26), mix(vec3(0.9, 0.42, 0.28), vec3(0.36, 0.68, 1.0), smoothstep(0.0, 0.35, s)), day), 0.75 * pow(rim, 3.6));      // the air, thicker towards the edge
 	ALBEDO = c;

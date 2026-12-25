@@ -360,6 +360,9 @@ Every city goes through the year, only Bad Gastein with snow (`"valley"` in its 
 `metro` in the theme of a town (tools/web/js/hongkong.js) is a line on one beam: `way` = the junctions it passes, in the order the trains go; where no street joins two of them it crosses the water under an arch. tools/web/js/metro.js lays the middle of the beam (`metroLine`: rounded over the junctions, a point about every metre) and the portals over the street (posts at 2.56 m, in the row of the lamps; none within 8.6 m of a junction, none at a bus stop) and builds beam, arches and stations (`buildMetro`). `feet` in tools/raw/<city>/town.json keeps parking bays and trees away from the posts, streets below it have no car park (`underMetro`). The trains are scripts/metro.gd: one way round, they stop for five seconds and keep their distance; `extras.metro` in data/<city>.json holds line and stations.
 A town can have taxis and buses of its own: models/<city>/car_taxi.res and bus.res (`Traffic.vehicle`), made by tools/fleet.gd (how to run it is in its first lines).
 
+### Houses out of the centre
+tools/apart.py (step 5 of make_city.sh, right after outskirts.py) lets houses whose footprints overlap step back from each other. It only changes "around" in data/<city>.json and may be run on its own.
+
 ### Hong Kong: the cable car
 tools/ropeway.py (called by `jungle()` in tools/outskirts.py) looks for a free spot near the Big Buddha and for the highest spot behind it, and puts up both stations, the masts and the ropes. `extras.ropeway` in data/hongkong.json is the loop of the cabins, which scripts/ropeway.gd moves in one draw; the cabin is `ropeCabin()` in tools/web/js/metro.js. Houses, trees and crowns leave room for it (`rope_room`).
 
