@@ -43,6 +43,11 @@ STYLE = {
     'kinkaku': ('snake', 'bamboo', ('#b9a85a', '#cfc27a'), 'counter', '#c9a23a'),
     'pagoda': ('along', None, (), 'counter', '#a8332a'),
     'castle': ('snake', 'wood', ('#3f3a44', '#6a5a50'), 'counter', '#3a5a8a'),
+    'gallery': ('along', None, (), 'stall', '#e8b230'),
+    'tor': ('out', 'rope', ('#c9a24a', '#8a2f3a'), 'desk', '#8a2f3a'),
+    'reichstag': ('snake', 'crowd', ('#a8b0ba', '#a8b0ba'), 'sentry', '#3f4a5c'),
+    'berlinerdom': ('wrap', 'chain', ('#4a6a60', '#8fa89c'), 'desk', '#4f8f7c'),
+    'fernsehturm': ('snake', 'belt', ('#c4cad2', '#c9372f'), 'kiosk', '#c9372f'),
     'wheel': ('snake', 'belt', ('#c4cad2', '#19b4d8'), 'kiosk', '#19b4d8'),
     'temple': ('out', 'rope', ('#c9a24a', '#c8282a'), 'counter', '#c8282a'),
     'monster': ('along', None, (), 'stall', '#ff7a3c'),
@@ -420,4 +425,4 @@ def extra(city):
 
 if __name__ == '__main__':
     todo = extra if 'extra' in sys.argv else join if 'join' in sys.argv else build
-    for c in [a for a in sys.argv[1:] if a not in ('join', 'extra')] or ['rome', 'paris', 'cairo', 'kyoto', 'gastein', 'hongkong']: todo(c)
+    for c in [a for a in sys.argv[1:] if a not in ('join', 'extra')] or ['rome', 'paris', 'cairo', 'kyoto', 'gastein', 'berlin', 'hongkong']: todo(c)

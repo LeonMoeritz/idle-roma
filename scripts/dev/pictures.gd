@@ -311,7 +311,7 @@ func _dump_triangles() -> void:
 			if n in main.sites.values().map(func(v): return v.body): continue
 			things.append([str(n.get_parent().name) + "/" + n.mesh.resource_path.get_file(), n.mesh, n.global_transform])
 	for c in main.get_children():
-		if c is MultiMeshInstance3D and c.multimesh.mesh and c.multimesh.mesh.resource_path != "":
+		if c is MultiMeshInstance3D and c.multimesh and c.multimesh.mesh and c.multimesh.mesh.resource_path != "":
 			for i in c.multimesh.instance_count: things.append(["%s #%d" % [c.multimesh.mesh.resource_path.get_file(), i], c.multimesh.mesh, c.multimesh.get_instance_transform(i)])
 	var f := FileAccess.open(shot.check, FileAccess.WRITE)
 	var names := []

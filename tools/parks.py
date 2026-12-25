@@ -36,7 +36,7 @@ def own(shore, edge, benches, t): f = spot(shore, edge); return {'shore': shore,
 COMMON = {'shore': lambda a: (6.5 * math.cos(a), 4.5 * math.sin(a)), 'walk': lambda a: (8.3 * math.cos(a), 6.3 * math.sin(a)),
           'benches': [(math.cos(a) * 7.4, math.sin(a) * 5.4, math.atan2(-math.cos(a), -math.sin(a))) for a in (.9, 2.2, 3.9)]}
 PARKS = {'rome': ((84, -55), own(rome_shore, rome_edge, (.78, 1.85, 5.2), .33)), 'paris': ((-64, 14), own(paris_shore, paris_edge, (.62, 1.62, 2.2, 3.28, 3.86), .34)),
-         'kyoto': ((6.5, -12.5), COMMON), 'cairo': ((62, 5), COMMON)}
+         'kyoto': ((6.5, -12.5), COMMON), 'cairo': ((62, 5), COMMON), 'berlin': ((-60, -4), COMMON)}
 HOTELS = {'gastein': ('hirt', (-4.85, 1.62))}        # the sight, and the middle one of the glass doors in its own frame (buildHirt in tools/web/js/gastein.js)
 
 city = sys.argv[-1] if sys.argv[1] == 'where' else sys.argv[1]
