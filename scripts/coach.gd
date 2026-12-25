@@ -41,9 +41,9 @@ func _text_width(b: Button) -> float: return b.get_child(0).get_child(0).get_min
 func place_card(light := Rect2()) -> void:
 	var a := ui.safe_area()
 	var left := maxf(10, a.position.x + 8)
-	if ui.desktop(): left = ui.w.dock.get_rect().end.x + 12   # beside the rail of the menus
+	if ui.desktop() and not (ui.sheet and ui.in_middle()): left = ui.w.dock.get_rect().end.x + 12   # beside the rail of the menus
 	var right := minf(size.x - 10, a.end.x - 8)
-	var beside: bool = ui.sheet and size.x >= 900 and ui.mode != "figures"      # the panel stands on the right
+	var beside: bool = ui.sheet and size.x >= 900 and not ui.in_middle()      # the panel stands on the right
 	if beside: right = minf(right, ui.sheet.position.x - 12)
 	var w := minf(right - left, 440)
 	card.custom_minimum_size.x = w
