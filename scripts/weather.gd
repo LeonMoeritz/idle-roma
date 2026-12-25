@@ -40,6 +40,7 @@ func setup(people: People) -> void:
 	storm = 0
 	add_child(lightning)
 	_tell()
+	if force > 0 and starts <= 0: begin()      # for pictures
 	left = FIRST * _dry()
 	drops = _field("res://shaders/rain.gdshader", DROPS + RINGS, QuadMesh.new())
 	var rng := RandomNumberGenerator.new()

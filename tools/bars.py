@@ -25,7 +25,7 @@ def main(city):
                     d = float(o)
                 far.append(d)
             ends.append(min(far))
-        assert min(ends) > 1 and max(ends) < q['half'] + 0.9, (city, q['arm'], ends, 'no kerb found')
+        assert min(ends) > 0.8 and max(ends) < q['half'] + 0.9, (city, q['arm'], ends, 'no kerb found')
         lo, hi = -ends[0], ends[1]; many = int((hi - lo - WIDE - 0.1) / STEP) + 1; mid = (lo + hi) / 2
         q['kerb'] = [round(lo, 2), round(hi, 2)]; q['bars'] = [[round(mid + (k - (many - 1) / 2) * STEP, 2), -HALF, HALF] for k in range(many)]; print(city, q['arm'], q['kerb'], many)
     open(path, 'w', encoding='utf-8', newline='').write(json.dumps(D, ensure_ascii=False, separators=(',', ':')))

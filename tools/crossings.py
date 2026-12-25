@@ -156,6 +156,7 @@ def place(q, o, s):
     k = kerbs(c, t)
     if not k: return None
     n = np.array([-t[1], t[0]])
+    if any(0 <= (i := cell(*(c + t * o)))[0] < W and 0 <= i[1] < H and stone[i[1], i[0]] for o in (-1.4, -.7, 0, .7, 1.4)): return None      # not through the green strip
     if min(queues.query(c + n * side * (d + e) + t * o)[0] for side, d in ((1, k[0]), (-1, k[1])) for e in (0, .5, 1) for o in (-1.2, -.6, 0, .6, 1.2)) < .8: return None
     if any(abs(c[0] + n[0] * side * (d + .5) - r['line']['x']) < 3.6 and min(abs(c[1] - z) for z in r['line']['cross']) < 9 for r in D['transit'] if 'line' in r for side, d in ((1, k[0]), (-1, k[1]))): return None      # people would wait on the rails
     return {'at': c + n * (k[0] - k[1]) / 2, 'dir': n, 'along': t, 'half': (k[0] + k[1]) / 2 + .12}
@@ -171,7 +172,8 @@ for w in [w for k in D['ways'] for w in D['ways'][k]] + D['errands']:
     for z in seen: used[z] = used.get(z, 0) + 1
 
 cands = []
-for (a, b), q in lanes.items():
+# (where a street with one lane begins, its crossing is found by looking back along it)
+for (a, b), q in [*lanes.items(), *(((b, a), {**q, 'a': b, 'b': a, 'pts': q['pts'][::-1], 'away': True}) for (a, b), q in lanes.items() if (b, a) not in lanes and not q['ring'])]:
     if q['ring'] or q['outer'] or deg.get(b, 0) < 3: continue
     o = lanes.get((b, a)); l = length(q)
     ring = b in rings
@@ -275,8 +277,8 @@ cut = {}         # (a, b), 'start' or 'end' -> metres taken off that lane; they 
 for i, c in enumerate(chosen):
     c['id'] = i
     if c['node'] and not c['back']:
-        k = (c['arm'], c['node']); q = lanes[k]
-        cut[k, 'end'] = length(q) - nearest(P(q), c['at']) + STOP
+        k = (c['arm'], c['node'])
+        if k in lanes: q = lanes[k]; cut[k, 'end'] = length(q) - nearest(P(q), c['at']) + STOP
         if k[::-1] in lanes: cut[k[::-1], 'start'] = nearest(P(lanes[k[::-1]]), c['at']) + STOP
 def part(p, a, b):
     c = cum(p); mid = [p[i] for i in range(len(p)) if a + .02 < c[i] < b - .02]

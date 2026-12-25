@@ -160,7 +160,7 @@ def homes(city):
 def apart(city):
     """Houses that stand on their own, not in rows: where the eaves of two run into each other both become a little smaller, until they are clear; so does one that stands on the pavement of a street. Before the ground is made."""
     from shapely import LineString, MultiPoint, affinity, unary_union
-    street = unary_union([LineString([p[:2] for p in e['pts']]).buffer(1.92 + 1.1) for e in json.load(open(f'tools/raw/{city}/town.json'))['edges'] if len(e['pts']) > 1])
+    street = unary_union([LineString([p[:2] for p in e['pts']]).buffer(1.92 + 1.1 + e.get('wide', 0)) for e in json.load(open(f'tools/raw/{city}/town.json'))['edges'] if len(e['pts']) > 1])
     of = {}; H = []
     for f in sorted(glob.glob(f'tools/raw/{city}/static*.homes')):
         of[f[:-6]] = q = np.fromfile(f[:-6] + '.bin', np.float32); v = q[1:].reshape(-1, 3, 9)

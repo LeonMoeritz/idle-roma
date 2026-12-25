@@ -116,7 +116,7 @@ vec3 mirrored(vec3 seen, vec3 wn, float much, vec3 eye) {
 	}
 	much_ *= mix(1.0, 1.0 + 0.3 * flat_, hit.a);
 #else
-	if (g_hollow_box.z > 0.0) hit = traced(from, way, max(0.35, 0.3 - from.y) / way.y, 0.0, 6, vec2(0.9, 1.3), vec2(6.0, 18.0));
+	if (g_hollow_box.z > 0.0) hit = traced(from, way, max(0.35, 0.3 - from.y) / way.y, 0.0, SIMPLE ? 4 : 6, SIMPLE ? vec2(1.1, 1.6) : vec2(0.9, 1.3), vec2(6.0, 18.0));
 	much_ *= 1.0 + 0.35 * hit.a;
 #endif
 	hit.rgb = max(mix(vec3(dot(hit.rgb, vec3(0.33))), hit.rgb, RICH), vec3(0.0)) * mix(1.12, 0.8, g_night);
@@ -161,7 +161,7 @@ vec3 finish(vec3 c, vec3 wn, vec2 uv, vec3 eye) {
 	if (g_border == 0.0) return min(c, vec3(1.0));            // the globe
 	vec3 look = at - eye;
 #ifndef WATER
-	if (g_wet * g_grade.w > 0.02 && !SIMPLE) {                 // streets in the rain
+	if (g_wet * g_grade.w > 0.02) {                 // streets in the rain
 		float over = at.y - ground_at(at.xz).r - rise(at.xz);
 		if (over < 0.3 && over > -0.3 && (wn.y > 0.9 || wn == vec3(0.0))) {
 			float pool = 0.5 + 0.5 * dot(waves(vec3(at.x * 0.7 + at.z * 0.31, at.z * 0.83 - at.x * 0.4, (at.x - at.z) * 0.23)), vec3(0.34));

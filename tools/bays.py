@@ -8,7 +8,7 @@ import shapely
 from shapely import unary_union
 from shapely.geometry import LineString, Point, Polygon
 
-DEEP, LONG, SLANT = 1.36, 2.5, 0.8          # how deep a bay is, how long a place for one car, how the kerb comes back at its ends
+DEEP, LONG, SLANT = 1.36, 2.5, 0.8; USUAL, BUS = LONG, 4.1          # how deep a bay is, how long a place for one car, how the kerb comes back at its ends
 LINE = 0.11                                 # how wide a painted line is
 BACK = 1.2                                  # so much stays for people behind it
 CORNER, MOST = 10.4, 84                     # metres to the middle of a junction: its crossings lie about 7 m from it, and nobody may park in the 5 m beside them (StVO § 12); places in a town
@@ -20,7 +20,7 @@ def runs(line, d0, d1, a, b, side, step=0.4):
 
 def plan(raw, T, city, tar, land, river, tri):
     """Returns the bays as one shape, what is painted in them, and the floor of the places; tri(path) reads the triangles of a model"""
-    LANE = 1.92; own = f"static{T['ground']}.bin"; stand = [np.zeros((0, 3, 2))]
+    LANE, LONG = 1.92, USUAL; own = f"static{T['ground']}.bin"; stand = [np.zeros((0, 3, 2))]
     for f in sorted(os.listdir(raw)):
         if not (f.startswith('static') and f.endswith('.bin') and f != own): continue
         t = tri(raw + f); y = t[:, :, 1]; stand.append(t[(y.min(1) < 2.2) & (y.max(1) > 0.2)][:, :, (0, 2)])
@@ -34,9 +34,10 @@ def plan(raw, T, city, tar, land, river, tri):
     no = unary_union([q.buffer(0) for q in no if not q.is_empty]); shapely.prepare(no); inner = land.buffer(-0.4); shapely.prepare(inner); deg = {}
     for e in T['edges']:
         for k in (e['a'], e['b']): deg[k] = deg.get(k, 0) + 1
-    nodes = np.array([n for k, n in T['nodes'].items() if deg.get(k, 0) > 2] + [[1e6, 1e6]]); R = np.random.default_rng(17); found = []; own_ = {}
+    nodes = np.array([n for k, n in T['nodes'].items() if deg.get(k, 0) > 2] + [[1e6, 1e6]]); R = np.random.default_rng(17); found = []; own_ = {}; laid = []
     for i, e in enumerate(T['edges']):
-        if e['ring'] or e['bridge'] or len(e['pts']) < 2: continue
+        if e['ring'] or e['bridge'] or len(e['pts']) < 2 or e.get('alley'): continue
+        if 'bays' in e: laid += [(i, *q) for q in e['bays']]; continue      # a main street has a plan of its own (tools/web/js/streets.js)
         line = LineString([q[:2] for q in e['pts']]); others = tar.difference(line.buffer(LANE + 0.35, cap_style='flat')).buffer(-0.05); shapely.prepare(others)
         if line.length < 45 and 'gate' in e['a'] + e['b']: continue      # the only place to cross for all who come in through that gate
         for side in (1, -1):
@@ -52,9 +53,10 @@ def plan(raw, T, city, tar, land, river, tri):
                 if not fits: d += 0.5; continue
                 found.append((i, side, d, n)); d += n * LONG + 2 * SLANT + float(R.uniform(2.2, 9))
     R.shuffle(found); out = []; paint = []; floor = []; slots = []; total = 0
-    for i, side, d, n in found:
-        if total + n > MOST: continue
-        total += n; line = LineString([q[:2] for q in T['edges'][int(i)]['pts']]); i, side, d, n = int(i), int(side), float(d), int(n); a, b = d + SLANT, d + SLANT + n * LONG
+    for i, side, d, n, *kind in [*laid, *found]:
+        if not kind and total + n > MOST: continue
+        if not kind: total += n
+        line = LineString([q[:2] for q in T['edges'][int(i)]['pts']]); i, side, d, n = int(i), int(side), float(d), int(n); LONG = BUS if kind == ['bus'] else USUAL; LANE = 1.92 + T['edges'][i].get('wide', 0); a, b = d + SLANT, d + SLANT + n * LONG
         wide = runs(line, a, b, LANE - 0.3, LANE + DEEP, side); P = [np.array(q) for q in wide.exterior.coords[:-1]]; m = len(P) // 2; ends = runs(line, d, b + SLANT, LANE - 0.3, LANE, side); E = [np.array(q) for q in ends.exterior.coords[:-1]]; h = len(E) // 2
         out.append(Polygon([*E[:h], E[h], *P[m:], E[-1]]).buffer(0)); out[-1] = out[-1] if out[-1].geom_type == 'Polygon' else unary_union([wide, ends])
 # one line along the carriageway from end to end, and one from there to the kerb between two cars: tools/town_ground.py cuts them off where the kerb begins
@@ -62,6 +64,6 @@ def plan(raw, T, city, tar, land, river, tri):
         floor.append(runs(line, a, b, LANE, LANE + DEEP + 0.3, side))
         for k in range(n):
             o = a + (k + 0.5) * LONG; p, q = (np.array(line.interpolate(o + v).coords[0]) for v in (-0.6, 0.6)); u = (q - p) / np.hypot(*(q - p)) * side; at = np.array(line.interpolate(o).coords[0]) + np.array([-u[1], u[0]]) * (LANE + DEEP / 2 + 0.05)
-            slots.append([*(round(float(v), 3) for v in (*at, *u))])
+            slots.append([*(round(float(v), 3) for v in (*at, *u)), *kind])
     json.dump(slots, open(raw + 'bays.json', 'w')); print(len(slots), 'places to park in', len(out), 'bays')
     return unary_union(out) if out else Polygon(), paint, unary_union(floor) if floor else Polygon()
