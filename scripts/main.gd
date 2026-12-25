@@ -78,25 +78,49 @@ var slope := {"wild": [], "open": [], "first": [], "full": []}   # the mountains
 var shot := {}            # the words of the command line if a picture or a simulation was asked for, else empty
 var loading: Loading      # the loading screen while the city is built
 
+static var load_stats: Dictionary = {}
+static var _warmed_for := ""
+var _globe_ready := false
+var _load_bench := false
+var _load_prev := 0
+var _load_t0 := 0
+
+func _mark_load(key: String) -> void:
+	if not _load_bench: return
+	var now_us := Time.get_ticks_usec()
+	load_stats[key] = float(now_us - _load_prev) / 1000.0
+	_load_prev = now_us
+
 ## So much of the city is built. Lets the loading screen draw; pictures for checking are made without one.
 func _built(done: float) -> void:
 	if loading: await loading.step(done)
+	if _load_bench: _load_prev = Time.get_ticks_usec()
 
 func _ready() -> void:
 	set_process(false)               # nothing moves before everything is there
 	quality.set_process(false)
 	LivePart.forget()
 	var checking := false
-	for a in OS.get_cmdline_user_args(): if a.begins_with("shot="): checking = true
-	if "full=1" in OS.get_cmdline_user_args():      # every city can be checked at full load
+	var args := OS.get_cmdline_user_args()
+	var crowd_arg := -1
+	for a in args:
+		if a.begins_with("shot="): checking = true
+		elif a == "loadbench=1": _load_bench = true
+		elif a.begins_with("crowd="): crowd_arg = int(a.substr(6))
+	if _load_bench:
+		_load_t0 = Time.get_ticks_usec()
+		_load_prev = _load_t0
+	if checking and crowd_arg >= 0: Game.stress.people = crowd_arg
+	if "full=1" in args:      # every city can be checked at full load
 		Game.full = true
 		Game.saving = false
 		Game.enter(Game.city)
-	for a in OS.get_cmdline_user_args():   # pictures for checking can be taken in any city
+	for a in args:   # pictures for checking can be taken in any city
 		if a.begins_with("city=") and a.substr(5) != Game.city:
 			Game.saving = false
 			Game.enter(a.substr(5))
 	GameUI.fit(get_window())
+	_mark_load("init_args_ms")
 	if not checking:
 		loading = Loading.current()
 		if not loading: loading = Loading.open()
@@ -130,13 +154,16 @@ func _ready() -> void:
 	await _build_town()
 	rising.fx = fx
 	for n in [firmament, afar, night, light_show, metro, people, watch, traffic, signals, fx, extras, decor, wildlife, mood, weather, transit, parking, services, halls, globe, quality, sunlight, hollows, beams, plate, blend]: add_child(n)
-	globe.setup(mat)
+	if _load_bench: load_stats["globe_setup_ms"] = 0.0
 	extras.setup(mat)
 	wildlife.setup()
 	mood.setup(mat)
+	_mark_load("sites_side_rest_ms")
 	await _built(0.6)
 	camera.start()
+	var _t_sub := Time.get_ticks_usec() if _load_bench else 0
 	night.setup(sun, env)
+	if _load_bench: load_stats["night_setup_ms"] = float(Time.get_ticks_usec() - _t_sub) / 1000.0
 	light_show.setup()
 	metro.setup(self)
 	people.traffic = traffic
@@ -167,17 +194,26 @@ func _ready() -> void:
 		Game.stress.people = int(shot.crowd)
 		Game.enter(Game.city)
 		_built_up_cache.clear()
+	_t_sub = Time.get_ticks_usec() if _load_bench else 0
 	people.setup()
+	if _load_bench: load_stats["people_setup_ms"] = float(Time.get_ticks_usec() - _t_sub) / 1000.0
 	watch.setup(people.clothes, people.mm.instance_count)
 	weather.setup()
 	weather.lightning.thunder.connect(func(): ui.sound("thunder"))
 	if people.life:
 		people.life.build(mat)
 		people.scenes.build(mat)
+	_mark_load("night_people_ms")
 	await _built(0.68)
+	_t_sub = Time.get_ticks_usec() if _load_bench else 0
 	signals.setup()
+	if _load_bench:
+		load_stats["signals_setup_ms"] = float(Time.get_ticks_usec() - _t_sub) / 1000.0
+		_t_sub = Time.get_ticks_usec()
 	if shot.has("load"): for k in Game.data.traffic.counts: if k != "vespa": Game.data.traffic.counts[k] *= float(shot.load)   # load=5: five times the cars
 	traffic.setup()
+	if _load_bench: load_stats["traffic_setup_ms"] = float(Time.get_ticks_usec() - _t_sub) / 1000.0
+	_mark_load("signals_traffic_ms")
 	await _built(0.78)
 	buses.setup(people, traffic)
 	metro.open(people)
@@ -193,21 +229,28 @@ func _ready() -> void:
 	services.setup(mat)
 	halls.main = self
 	halls.setup(mat)
+	_mark_load("transit_park_svc_halls_ms")
 	await _built(0.85)
 	fx.setup()
 	decor.main = self
 	decor.setup()
 	_projects()
 	ui.main = self
+	_t_sub = Time.get_ticks_usec() if _load_bench else 0
 	add_child(ui)
+	if _load_bench: load_stats["ui_setup_ms"] = float(Time.get_ticks_usec() - _t_sub) / 1000.0
 	for id in _built_up(): refresh(id)
+	_t_sub = Time.get_ticks_usec() if _load_bench else 0
 	_relight()
+	if _load_bench: load_stats["relight_ms"] = float(Time.get_ticks_usec() - _t_sub) / 1000.0
+	_mark_load("fx_decor_ui_relight_ms")
 	await _built(0.92)
 	people.populate()
 	sunlight.setup(sun, camera.eye)
-	hollows.setup(sunlight)
+	var geoms: Array = find_children("*", "GeometryInstance3D", true, false) if Sunlight.used else []
+	hollows.setup(sunlight, geoms)
 	beams.setup(camera.eye)
-	plate.setup(camera.eye, sunlight)
+	plate.setup(camera.eye, sunlight, geoms)
 	blend.setup(plate, hollows.box, not quality.lame or not shot.is_empty())
 	Game.upgraded.connect(_on_upgrade)
 	Game.stage_reached.connect(_on_grow)
@@ -236,35 +279,61 @@ func _ready() -> void:
 	Game.splurged.connect(func(t, c): if t.body and not globe.on and not ui.title: ui.float_text(t.body.pos + Vector3(0, 2, 0), "+" + Texts.money(c)))
 	Game.collected.connect(_on_collected)
 	Game.woke.connect(ui.welcome)
+	_mark_load("bake_setup_ms")
+	if _load_bench:
+		var cpu_sum := 0.0
+		for k: String in ["init_args_ms", "town_load_ms", "outer_trees_parked_ms", "sites_build_ms", "sites_side_rest_ms", "night_people_ms", "signals_traffic_ms", "transit_park_svc_halls_ms", "fx_decor_ui_relight_ms", "bake_setup_ms"]:
+			cpu_sum += float(load_stats.get(k, 0.0))
+		load_stats["build_cpu_total_ms"] = cpu_sum
+		load_stats["sites_side_ms"] = float(load_stats.get("sites_build_ms", 0.0)) + float(load_stats.get("sites_side_rest_ms", 0.0))
 	_open()
 
 ## Everything is built: raise the curtain. The first pictures take longest, so they are drawn behind it.
 func _open() -> void:
 	if loading:
-		await _built(0.96)
+		await _built(0.94)
+		var _t_prog := Time.get_ticks_usec() if _load_bench else 0
 		await Quality.programs(get_tree())
-	get_viewport().disable_3d = false
+		if _load_bench: load_stats["programs_ms"] = float(Time.get_ticks_usec() - _t_prog) / 1000.0
+		await _built(0.96)
+	get_viewport().disable_3d = false   # SPECKS layer needs 3D enabled for warm_up(), while _process stays paused
+	if loading:
+		var rests := plate.on
+		plate.on = false         # it changes what the camera sees, and so does the next line
+		var _t_warm := Time.get_ticks_usec() if _load_bench else 0
+		var _f_warm := Engine.get_frames_drawn() if _load_bench else 0
+		var warm_key := "%s|%d" % [Quality.defined, int(Sunlight.used)]
+		if _warmed_for != warm_key:
+			await Quality.warm_up(self, camera.eye)
+			_warmed_for = warm_key
+		if _load_bench:
+			load_stats["warm_ms"] = float(Time.get_ticks_usec() - _t_warm) / 1000.0
+			load_stats["warm_frames"] = Engine.get_frames_drawn() - _f_warm
+		plate.on = rests
+		await _built(0.98)
 	Game.s.last = Game.now()      # building the city took its time: that is no time away
 	set_process(true)
 	if not Game.started and (shot.is_empty() or shot.has("title")): ui.open_title()
 	elif Game.away > 0: ui.show_panel("away")
 	if loading:
-		var rests := plate.on
-		plate.on = false         # it changes what the camera sees, and so does the next line
-		await Quality.warm_up(self, camera.eye)
-		plate.on = rests
 		for i in 2: await get_tree().process_frame      # and now the city itself
 		if Game.started: ui.sound("stage")   # a browser allows no sound before the first tap
 		if loading.skies:       # out of the clouds and down to the streets
 			camera.high = 1.0
 			loading.parted.connect(func(): camera.sinking = true)
 			hollows.hurry = true    # shade and shadows are taken behind the clouds: in the open they would hold up the flight
+			var _t_hurry := Time.get_ticks_usec() if _load_bench else 0
+			var _f_hurry := Engine.get_frames_drawn() if _load_bench else 0
 			var quiet := 0.0
 			for i in 60:
 				await get_tree().process_frame
 				quiet = quiet + get_process_delta_time() if hollows.done() and blend.done() else 0.0
 				if quiet > 2 * SLOWLY: break
 			hollows.hurry = false
+			if _load_bench:
+				load_stats["hurry_ms"] = float(Time.get_ticks_usec() - _t_hurry) / 1000.0
+				load_stats["hurry_frames"] = Engine.get_frames_drawn() - _f_hurry
+		if _load_bench: load_stats["finish_called_us"] = Time.get_ticks_usec()
 		loading.finish()
 	input.set_process_unhandled_input(true)
 	quality.set_process(true)
@@ -353,10 +422,13 @@ func _outer(t: Transform3D, homes: Dictionary) -> void:
 
 func _build_town() -> void:
 	Far.kinds.clear()
+	var _t_g := Time.get_ticks_usec() if _load_bench else 0
 	Ground.open(Game.city)
+	if _load_bench: load_stats["ground_open_ms"] = float(Time.get_ticks_usec() - _t_g) / 1000.0
 	# The still city in squares (tools/tile_models.gd): only what the camera or the sun can see is drawn.
 	var town_at := "res://models/%s/town.scn" % Game.city
-	if ResourceLoader.exists(town_at):
+	var has_town := ResourceLoader.exists(town_at)
+	if has_town:
 		var town: Node3D = load(town_at).instantiate()
 		for t: MeshInstance3D in town.get_children():   # each tile keeps its own shadow setting
 			t.material_override = land if t.name.begins_with("tg") else mat      # tg...: the ground around the city (tools/tile_models.gd)
@@ -374,13 +446,14 @@ func _build_town() -> void:
 	River.build(self)
 	if Game.has_res("islands"): Plate.still(mesh("islands", self))      # between the lanes (tools/islands.py)
 	if Game.has_res("outer_harbour"): Plate.still(mesh("outer_harbour", self))      # moored along the quays
+	_mark_load("town_load_ms")
 	await _built(0.2)
 	# Around the centre lies the rest of the city: simple houses that dissolve into the haze (see tools/outskirts.py).
 	RenderingServer.global_shader_parameter_set("g_detail", load("res://textures/detail.png"))
 	RenderingServer.global_shader_parameter_set("g_ways", WAYS.get(Game.city, WAYS.rome))
 	RenderingServer.global_shader_parameter_set("g_old", OLD.get(Game.city, Vector3.ZERO))
 	RenderingServer.global_shader_parameter_set("g_edge", load("res://textures/%s_edge.png" % Game.city))
-	if not ResourceLoader.exists(town_at): Plate.still(mesh("around_ground", self, false))   # else it is among the squares
+	if not has_town: Plate.still(mesh("around_ground", self, false))   # else it is among the squares
 	if Game.data.has("slope"):
 		slope.wild.append(mesh("slope_wild", self, false))
 		slope.first.append(mesh("slope_first", self, false))
@@ -409,6 +482,7 @@ func _build_town() -> void:
 			if Game.city != "shanghai": _outer(t, homes)
 			else: homes.get_or_add(own, []).append(Transform3D(t.basis.orthonormalized() * Basis.from_scale(Vector3(q[i * 7 + 3] / (6.5 if own < 16 else 5.2), clampf(q[i * 7 + 5] / TOWERS[own], 0.92, 1.1), q[i * 7 + 4] / (5.85 if own < 16 else 3.4))), t.origin))      # tools/towers.py
 	for i in homes: for n in _tiled(Game.res("outer%d" % i), homes[i], [], mat, true): Plate.still(n)
+	_mark_load("outer_houses_ms")
 	await _built(0.35)
 	# a sheet under it all, so that the haze never ends
 	var sheet := MeshInstance3D.new()
@@ -423,21 +497,25 @@ func _build_town() -> void:
 	var leafy := ShaderMaterial.new()   # the same shader, but every tree gets its own green
 	leafy.shader = preload("res://shaders/tree.gdshader")
 	for q in Game.data.trees:
+		var a: Array = q.at
 		var xforms := []
-		for i in q.at.size() / 16:
-			var a: Array = q.at.slice(i * 16, i * 16 + 16)
-			xforms.append(Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10])), Vector3(a[12], a[13], a[14])))
+		for i in a.size() / 16:
+			var o := i * 16
+			xforms.append(Transform3D(Basis(Vector3(a[o], a[o + 1], a[o + 2]), Vector3(a[o + 4], a[o + 5], a[o + 6]), Vector3(a[o + 8], a[o + 9], a[o + 10])), Vector3(a[o + 12], a[o + 13], a[o + 14])))
 		var made := _tiled(Game.res(q.name), xforms, [], mat if q.name.begins_with("around_low") else leafy, not q.name.begins_with("around_low"))   # grass and flowers throw no shadow
 		if not q.name.begins_with("around_low"): for n in made: Far.add(n.multimesh, "res://models/%s/%s.res" % [Game.city, q.name], true)
 		if q.has("when"): slope[q.when].append_array(made)
 	for q in Game.data.get("parked", []):      # cars that nobody drives (tools/parked.py)
+		var a: Array = q.at
 		var xforms := []
-		for i in q.at.size() / 16:
-			var a: Array = q.at.slice(i * 16, i * 16 + 16)
-			xforms.append(Transform3D(Basis(Vector3(a[0], a[1], a[2]), Vector3(a[4], a[5], a[6]), Vector3(a[8], a[9], a[10])), Vector3(a[12], a[13], a[14])))
+		for i in a.size() / 16:
+			var o := i * 16
+			xforms.append(Transform3D(Basis(Vector3(a[o], a[o + 1], a[o + 2]), Vector3(a[o + 4], a[o + 5], a[o + 6]), Vector3(a[o + 8], a[o + 9], a[o + 10])), Vector3(a[o + 12], a[o + 13], a[o + 14])))
 		for n in _tiled(load(Traffic.vehicle(q.car if q.car == "bus" else "car_" + q.car)), xforms, q.paint.map(func(c): return Color(Color(c).srgb_to_linear(), 0)), tinted, true):
 			Plate.still(n)
 			if q.car != "bus": Far.add(n.multimesh, Traffic.vehicle("car_" + q.car))
+	_mark_load("trees_parked_ms")
+	if _load_bench: load_stats["outer_trees_parked_ms"] = float(load_stats.get("outer_houses_ms", 0.0)) + float(load_stats.get("trees_parked_ms", 0.0))
 	await _built(0.48)
 	for i in Game.data.clouds.size(): clouds.append(mesh("res://models/cloud%d.res" % (i % 3), self, false))
 	birds.transform_format = MultiMesh.TRANSFORM_3D
@@ -478,6 +556,7 @@ func _build_town() -> void:
 	frame.material_override = mat
 	frame.visible = false
 	add_child(frame)
+	_mark_load("sites_build_ms")
 
 # ---- attractions ----
 func stage(id: String) -> int: return preview if preview else Hotel.level() if id == Hotel.id() else Economy.stage(id)
@@ -678,8 +757,19 @@ func _on_festa() -> void:
 		if stage(id): fx.burst(Vector3(s.x, 4, s.z), 40, CONFETTI, {"w": s.w, "d": s.d, "speed": 9.0, "life": 2.6, "drag": 1.0, "size": 0.3})
 
 # ---- the world ----
+func ensure_globe() -> void:
+	if _globe_ready: return
+	_globe_ready = true
+	globe.setup(mat)
+
+func _exit_tree() -> void:
+	if not _globe_ready and is_instance_valid(globe):
+		globe.ball.free()
+		globe.eye.free()
+
 func open_world() -> void:
 	if globe.on: return
+	ensure_globe()
 	input.touches.clear()
 	quality.cover(true)   # no shadows on the globe
 	globe.show_globe(Game.city)

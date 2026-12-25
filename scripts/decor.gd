@@ -231,7 +231,10 @@ func update(t: float, dt: float) -> void:
 	_rocket(t)
 
 # ---- on the ground ----
-func _places() -> Dictionary: return Game.read_json("res://data/decor.json").get(Game.city, {"statue": [0, 0], "clocks": []})
+static var _all_decor: Dictionary = {}
+func _places() -> Dictionary:
+	if _all_decor.is_empty(): _all_decor = Game.read_json("res://data/decor.json")
+	return _all_decor.get(Game.city, {"statue": [0, 0], "clocks": []})
 
 ## A shape of Godot's own, painted in one colour
 static func _shape(st: SurfaceTool, m: PrimitiveMesh, at: Transform3D, color: Color, glow := 0.0) -> void:
