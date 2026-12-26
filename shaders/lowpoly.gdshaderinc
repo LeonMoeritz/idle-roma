@@ -186,7 +186,13 @@ float foot(vec3 wn) { return wn.y < 0.5 ? mix(0.72, 1.0, smoothstep(0.0, 0.8, ab
 #endif
 
 // Is this grass? Flat ground of any green, and the slopes too, but not the firs: those are a deeper green. s = the colour of the model, up = how level it is
-bool turf(vec3 s, float up) { return up > 0.6 && s.g > s.r * 1.15 && s.g < s.r * 1.64 && s.g > s.b * 1.5; }
+// The mountains of Bad Gastein have steeper meadows, and deeper greens the higher they lie; their firs are models of their own (TREE)
+bool turf(vec3 s, float up) {
+#ifndef TREE
+	if (g_rise.w > 0.0) return up > 0.42 && s.g > s.r * 1.15 && s.g < s.r * 1.9 && s.g > s.b * 1.5;
+#endif
+	return up > 0.6 && s.g > s.r * 1.15 && s.g < s.r * 1.64 && s.g > s.b * 1.5;
+}
 
 // The streets of Bad Gastein: 1 = the carriageway, 2 = the pavement, known by their colours (GASTEIN_THEME in tools/web/js/gastein.js).
 // These are the values the finished models hold: each step of the export rounds down a little.
@@ -197,15 +203,15 @@ float cobbled(vec3 s0) {
 float dice(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 #ifdef STUFF
 // The tiles of tools/detail.py, and how many metres each of them covers
-const int COBBLES = 1, SETTS = 2, SLABS = 3, ROCK = 4, PLASTER = 5, WOOD = 6, SAND = 7, ASPHALT = 8, SNOW = 9;
-const float WIDE[10] = {1.0, 4.8, 4.8, 4.8, 11.0, 6.0, 2.4, 5.0, 4.8, 7.0};
+const int COBBLES = 1, SETTS = 2, SLABS = 3, ROCK = 4, PLASTER = 5, WOOD = 6, SAND = 7, ASPHALT = 8, SNOW = 9, CRAG = 10;
+const float WIDE[11] = {1.0, 4.8, 4.8, 4.8, 11.0, 6.0, 2.4, 5.0, 4.8, 7.0, 17.0};
 
 // What is a face made of? The models only have a colour, a kind (panes.gdshaderinc) and a place, and that is enough to tell. Worked out once per face, at the
 // corner that belongs to it alone. s = colour of the model, wn = which way it looks. The result: number of the tile + 16 * from where it is laid on (0 above, 1 and 2 from the side)
 float made_of(vec3 s, int kind, float sways, vec3 wn) {
 	if (g_border == 0.0 || wet > 0.0 || glow != 0.0) return 0.0;
 	float up = abs(wn.y), light = dot(s, vec3(0.3, 0.6, 0.1)), high = max(s.r, max(s.g, s.b)), grey = high - min(s.r, min(s.g, s.b));
-	bool green = s.g > s.r * 1.05 && s.g > s.b * 1.1;
+	bool green = s.g > s.r * 1.05 && s.g > s.b * 1.1, alps = g_rise.w > 0.0;
 	int k = PLASTER;
 #ifdef TREE
 	if (green || s.r < s.b * 1.45) return 0.0;             // crowns and blossoms keep their plain faces
@@ -217,20 +223,22 @@ float made_of(vec3 s, int kind, float sways, vec3 wn) {
 		if (distance(s, vec3(0.5608, 0.5412, 0.5137)) < 0.008) k = SETTS;      // Berlin: the small dark stones along kerbs and walls (foot in tools/town_ground.py)
 		else if (stones > 0.5) k = int(stones < 1.5 ? g_ways.x : g_ways.y);
 		else if (green) return 0.0;
-		else if (over_ground < -0.05 || kind == 22 && g_rise.w > 0.0 && s.r > s.b * 1.3) k = SAND;      // also the trodden paths to the huts of Bad Gastein
+		else if (alps && kind == 21 && up < 0.97 && over_ground < -0.05) k = CRAG;      // the banks of the river: they are no street
+		else if (over_ground < -0.05 || alps && s.r > s.b * 1.27) k = SAND;      // also the gravel round the houses of Bad Gastein and the trodden paths to its huts
 		else k = int(over_ground > 0.105 && light < 0.58 ? g_ways.x : over_ground < 0.075 ? g_ways.z : g_ways.y);
 	}
 	else if (kind == 12) k = WOOD;
 	else if (kind > 0 && kind < 6 || kind > 8 && kind < 14 || kind > 15 && kind < 20) return 0.0;        // glass, railings, flowers: they are drawn already
 	else if (kind == 0) {
-		if (green) return 0.0;                                  // meadows, firs, hedges
+		if (alps && up > 0.1 && green && s.g < s.r * 1.15 && s.g > s.b * 1.2 && over_ground > 0.5) k = CRAG;      // where meadow goes over into rock (tools/alps.py)
+		else if (green) return 0.0;                             // meadows, firs, hedges
 		if (s.b > s.r && light > 0.87 && up > 0.2) k = SNOW;
 		else if (up > 0.97 && over_ground < -0.03) k = SAND;
-		else if (grey < 0.16 && light > 0.36 && light < 0.76 && up > 0.03 && up < 0.97 && (g_rise.w > 0.0 || over_ground < 1.5)) k = ROCK;
-		else if (s.r > s.b * 1.45 && light < 0.52 && s.g > s.r * 0.585 && s.g < s.r * g_ways.w && (s.b < s.g * 0.69 || light < 0.34)) k = WOOD;      // what is painted red or is cloth shows no grain, nor do red plaster and burnt clay
+		else if (grey < 0.16 && light > 0.36 && light < 0.76 && up > 0.03 && up < 0.97 && (alps || over_ground < 1.5)) k = alps ? CRAG : ROCK;
+		else if (s.r > s.b * 1.45 && light < (alps && up > 0.97 ? 0.62 : 0.52) && s.g > s.r * 0.585 && s.g < s.r * g_ways.w && (s.b < s.g * 0.69 || light < 0.34)) k = WOOD;      // what is painted red or is cloth shows no grain, nor do red plaster and burnt clay
 	}
 #endif
-	if (g_season.x > 0.5 && up > 0.35 && (over_ground > 0.35 || k == SAND || k == ROCK)) k = SNOW;
+	if (g_season.x > 0.5 && up > 0.35 && (over_ground > 0.35 || k == SAND || k == ROCK || k == CRAG)) k = SNOW;
 	return float(k + 16 * (up > 0.6 ? 0 : abs(wn.z) > abs(wn.x) * 1.02 ? 1 : 2));
 }
 bool natural(vec3 s, float up) { return turf(s, up) || s.b >= s.r && dot(s, vec3(0.3, 0.6, 0.1)) > 0.36 || max(s.r, max(s.g, s.b)) - min(s.r, min(s.g, s.b)) < 0.1 && up < 0.97 && s.g < 0.76; }      // meadow, snow, rock
@@ -243,7 +251,9 @@ vec4 detail() {
 	vec2 p = k < 16 ? at.xz : k < 32 ? vec2(at.x, -at.y) : vec2(at.z, -at.y);
 	k = k % 16;
 	if (k == ASPHALT && g_old.z > 0.0 && length(p - g_old.xy) + 2.4 * dice(floor(vec2(p.x + p.y, p.x - p.y) * 1.3)) < g_old.z) k = COBBLES;      // stone by stone the one ends in the other
-	vec4 t = texture(g_detail, vec3(p / WIDE[k], float(k - 1)));
+	if (k == CRAG) p *= vec2(0.7, 1.5);      // gneiss lies in long, flat beds
+	vec4 t = texture(g_detail, vec3(p / WIDE[k], float(k == CRAG ? ROCK - 1 : k - 1)));
+	if (k == CRAG) return vec4(mix(vec3(1.0), t.rgb * 2.0, 0.6), 0.0);      // soft: with strong edges the mountain looked built of stones
 	return vec4(t.rgb * 2.0, (1.0 - t.a) * 1.11);
 }
 #endif
@@ -382,6 +392,37 @@ vec3 in_season(vec3 c, vec3 s0, vec3 wn) {
 }
 #endif
 
+#ifdef STUFF
+// The crags of a mountain and the banks of its river (CRAG). Rock in beds of slightly different tones, and grass on whatever is level enough to hold soil:
+// it ends in small facets, not along the edges of the big triangles. s0 becomes green where grass is, so that the seasons treat it as such.
+float crumb(vec2 p) { vec2 s = vec2(p.x - 0.5 * p.y, p.y), k = floor(s), f = s - k; return dice(k + 0.37 * step(1.0, f.x + f.y)); }
+vec3 crag(vec3 c, inout vec3 s0, vec3 wn, float light) {
+	int laid = int(made + 0.5) % 64 / 16;
+	vec2 p = laid == 0 ? at.xz : laid == 1 ? vec2(at.x, -at.y) : vec2(at.z, -at.y);
+	float px = max(length(vec2(length(dFdx(p)), length(dFdy(p)))), 0.0001), m = patch_(at.xz), bank = 1.0 - smoothstep(-0.4, 0.0, over_ground);
+#ifdef PANES
+	bank *= step(20.5, pane.z);                                                      // the ground, not the boulders on it
+#endif
+	vec2 q = p + 0.3 * sin(p.yx * vec2(1.3, 0.9));
+	float bed = sin(at.y * 2.3 + 1.2 * sin(at.x * 0.17) + 1.1 * sin(at.z * 0.13)), damp = smoothstep(-2.9, -3.6, over_ground);
+	float soil = smoothstep(0.0, 0.1, s0.g - max(s0.r, s0.b));                       // 0 = a face of rock, towards 1 = between rock and meadow
+	c = mix(c, dot(c, vec3(0.3, 0.6, 0.1)) * vec3(1.03, 1.0, 0.93), min(1.0, 2.0 * soil));
+	c *= (1.0 + 0.055 * bed) * mix(vec3(0.95, 0.99, 1.04), vec3(1.05, 1.01, 0.94), 0.5 + 0.5 * m);
+	c *= mix(1.0, mix(1.3, 0.92, damp), bank);                                       // dry stones by the river are light, wet ones dark
+	// Never on plain grey: dormers, rails and chimneys have the colours of rock as well
+	float share = max(soil * 1.15 * smoothstep(0.1, 0.45, wn.y), bank * smoothstep(-2.7, -0.7, over_ground) * smoothstep(0.3, 0.62, wn.y));
+	if (share < 0.02) return c;
+	share += 0.14 * m;
+	float n = 0.12 + 0.76 * (0.6 * crumb(q / 1.5) + 0.4 * mix(0.5, crumb(q / 0.42 + 3.0), clamp(0.3 / px - 0.7, 0.0, 1.0))), soft_ = 0.03 + 0.35 * clamp(px / 1.5 - 0.15, 0.0, 1.0);
+	float t = smoothstep(-soft_, soft_, share - n);
+	c *= 1.0 - 0.18 * smoothstep(-0.16, -0.02, share - n);                           // soil and shade at its foot
+	if (t <= 0.0) return c;
+	vec3 lawn = mix(vec3(0.494, 0.729, 0.31), vec3(0.36, 0.58, 0.29), smoothstep(5.0, 26.0, over_ground));      // the greens of LAWN in tools/relief.py, and those higher up
+	if (t > 0.5) s0 = lawn;
+	return mix(c, grass(mown(to_light(lawn) * light, m), at.xz, m), t);
+}
+#endif
+
 #if defined(STUFF) && defined(PANES) && defined(OPENGL)
 // Near a line between two materials small facets of the one lie among those of the other, more of them the nearer it gets, half and half on the line itself.
 // Both sides come to the same facets there: the darker one takes a facet where its number is below the share, the lighter one where it is above.
@@ -432,8 +473,10 @@ vec3 dressed(vec3 c, vec3 s0, vec3 wn) {
 	float light = c.g / max(paint.g, 0.001);
 	if (!snow) c *= d.rgb;
 	c = meadow(c, s0, wn, d.a);
+	bool grown = false;
+	if (int(made + 0.5) % 16 == CRAG) { vec3 s1 = s0; c = crag(c, s0, wn, light); grown = s1 != s0; }
 #if defined(PANES) && defined(OPENGL)
-	if (made > 63.5) c = mingled(c, s0, light, wn.y);
+	if (made > 63.5 && !grown) c = mingled(c, s0, light, wn.y);
 #endif
 	c = in_season(c, s0, wn);
 	return snow ? c * d.rgb : c;
@@ -1037,7 +1080,7 @@ void vertex() {
 		plain = plain && !green;   // lighter towards the top
 #endif
 #ifdef PANES
-		plain = plain && pane.z < 0.5 && !(over_ground < (g_rise.w > 0.0 ? 1.2 : 0.04) && wn.y > 0.3);   // what is painted differs from pixel to pixel: the ground, too (tools/floor.py)
+		plain = plain && int(made + 0.5) % 16 != 10 && pane.z < 0.5 && !(over_ground < (g_rise.w > 0.0 ? 1.2 : 0.04) && wn.y > 0.3);   // what is painted differs from pixel to pixel: the ground, too (tools/floor.py)
 #endif
 #ifdef NIGHT
 		plain = false;

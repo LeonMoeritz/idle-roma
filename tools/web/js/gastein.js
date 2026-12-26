@@ -538,9 +538,9 @@ function buildSki(k, s, out) {
 /* ---------- 5 Healing tunnel, 16 x 13: the train takes its guests into the warm mountain and brings them back ----------
    tools/outskirts.py heaps the hillside behind the plot (hill: true). */
 const BORE = { ax: -5.4, bx: 1.2, z: -3.4, front: 0.9 };
-/* The foot of the mountain behind the healing tunnel. back: so many metres further back, behind the fence of the building site: there the hillside is whole, nobody has dug into it yet. more: so much wider to both sides, and steeper: the coarse ground of the mountain begins to rise right behind the fence and must stay under it */
+/* The foot of the mountain behind the healing tunnel. back: so many metres further back, behind the fence of the building site: there the hillside is whole, nobody has dug into it yet. Its sides run out over six metres: with three they stood beside the plot like a slab of cardboard. more: so much wider to both sides, and steeper: the coarse ground of the mountain begins to rise right behind the fence and must stay under it */
 function hillFoot(k, back, more = 0) {
-  const H = (x, z) => (8.6 + bump(x * 0.7, z * 0.7) * 0.8) * smooth(-3.2 - back, (more ? -5.4 : -6.4) - back, z + (Math.abs(x) > 6.3 && !more ? 0.8 : 0)) * (1 - smooth(7.2 + more, 10.5 + more, Math.abs(x) + bump(z, x) * 0.4)) - 1.6 * smooth(-9 - back, -11 - back, z) - 0.05;      // its back edge goes down into the mountain, or it lies on it as a step
+  const H = (x, z) => (8.6 + bump(x * 0.7, z * 0.7) * 0.8) * smooth(-3.2 - back, (more ? -5.4 : -6.4) - back, z + (Math.abs(x) > 6.3 && !more ? 0.8 : 0)) * (1 - smooth(more ? 7.2 + more : 4.4, 10.5 + more, Math.abs(x) + bump(z, x) * 0.4)) - 1.6 * smooth(-9 - back, -11 - back, z) - 0.05;      // its back edge goes down into the mountain, or it lies on it as a step
   field(k, -10.5 - more, 10.5 + more, more ? 16 : 14, -11 - back, (more ? -3.3 : -3) - back, more ? 8 : 7, H, (x, y, z, up) => up > 0.62 ? (k.rand() < 0.5 ? GA.moss : GA.mossD) : k.rand() < 0.5 ? GA.rock : k.rand() < 0.6 ? GA.rockD : GA.rockL);
   for (const [x, z, q] of [[-7.6, -6.6, 0.95], [-5.6, -8, 1.1], [-2.2, -8.4, 1], [1.4, -7.9, 0.9], [4.4, -8.3, 1.1], [7.2, -6.8, 0.9], [-8.6, -4.6, 0.7]]) k.fir(x, z - back, q, Math.max(0, H(x, z - back)) - 0.3);
 }
@@ -651,7 +651,7 @@ function buildBahnhof(k, s) {
   k.box(0, 2.24, 10.36, 5.2, 0.8, 0.14, gold ? '#4a3220' : GA.woodD); k.ao = false; k.lit(0.3, () => lettering(k, 'BAD GASTEIN', 0, 2.38, 10.46, 0.105, gold ? C.gold : '#fff3d6')); k.ao = true;
   const cy = top + 0.95; k.cyl(0, cy, 10.24, 0.62, 0.62, 0.14, 14, '#fffaf0', { rx: Math.PI / 2 }); k.box(0, cy, 10.42, 0.08, 0.42, 0.05, C.dark); k.box(0.14, cy, 10.42, 0.34, 0.08, 0.05, C.dark);
   if (s >= 3) for (const e of [-1, 1]) k.flag(e * (L / 2 + 0.3), 0.1, 10.4, 3.8, C.red, { stripe: '#ffffff', w: 1.1 }); for (const e of [-1, 1]) k.lamp(e * (L / 2 - 0.8), 10.6, 2.4, 0.1);
-  if (s >= 4) { k.at(L / 2 - 1.2, 0, 7.6, 0, () => { k.box(0, 0.1, 0, 2.2, top + 1.6, 2.2, GA.plaster); k.box(0, top - 0.4, 0, 2.4, 0.18, 2.4, trim); for (const a of [0, 1, 2, 3]) k.at(0, top + 0.7, 0, a * Math.PI / 2, () => k.lit(0.4, () => k.cyl(0, 0, 1.1, 0.66, 0.66, 0.1, 12, '#fff6dc', { rx: Math.PI / 2 }))); k.cyl(0, top + 1.7, 0, 0, 2, 2.2, 4, roof, { ry: Math.PI / 4 }); k.ball(0, top + 4, 0, 0.2, C.gold, { detail: 0 }); }); }
+  if (s >= 4) { k.at(L / 2 - 1.2, 0, 7.6, 0, () => { k.box(0, 0.1, 0, 2.2, top + 1.6, 2.2, GA.plaster); k.box(0, top - 0.4, 0, 2.4, 0.18, 2.4, trim); for (const a of [0, 1, 2, 3]) k.at(0, top + 0.7, 0, a * Math.PI / 2, () => { k.lit(0.4, () => k.cyl(0, 0, 1.1, 0.66, 0.66, 0.1, 12, '#fff6dc', { rx: Math.PI / 2 })); k.box(0, 0, 1.24, 0.08, 0.46, 0.05, C.dark); k.box(0.15, 0, 1.24, 0.36, 0.08, 0.05, C.dark); }); k.cyl(0, top + 1.7, 0, 0, 2, 2.2, 4, roof, { ry: Math.PI / 4 }); k.ball(0, top + 4, 0, 0.2, C.gold, { detail: 0 }); }); }
   k.mark(0, 2.4, 10.4, '#ffd9a0', 1.1); if (s >= 2) k.mark(0, 2.6, 3, '#ffe2ae', 1.2);
 }
 
@@ -713,7 +713,7 @@ function powerHouse(k) {
   for (const x of [-1.75, 0, 1.75]) { k.box(x, 0.75, d / 2 + 0.03, 1, 1.35, 0.1, '#dcd8cb'); k.cyl(x, 2.1, d / 2 - 0.02, 0.5, 0.5, 0.1, 12, '#dcd8cb', { rx: Math.PI / 2 }); k.lit(dusk(0.1, 0.5), () => { k.box(x, 0.85, d / 2 + 0.09, 0.76, 1.25, 0.06, '#4a6b86'); }); k.box(x, 0.85, d / 2 + 0.13, 0.07, 1.25, 0.04, '#dcd8cb'); k.box(x, 1.45, d / 2 + 0.13, 0.76, 0.07, 0.04, '#dcd8cb'); }
   for (const e of [-1, 1]) for (const z of [-1, 1]) k.box(e * (w / 2 + 0.03), 0.9, z * 1, 0.1, 1.3, 0.7, '#4a6b86');
   for (const e of [-1, 1]) k.box(e * w / 2, 0.4, d / 2, 0.36, h - 0.4, 0.36, '#dcd8cb');
-  k.beam([-1.6, 1.2, -d / 2], [-1.8, 2.6, -d / 2 - 1.8], 0.5, '#7d4a3c'); k.ao = false; k.lit(-1.6, () => lettering(k, 'KRAFTWERK', 0, 2.72, d / 2 + 0.1, 0.075, '#f3e3bd')); k.ao = true;
+  k.box(-1.7, 1.05, -d / 2 - 0.05, 0.86, 0.86, 0.12, D); k.cyl(-1.7, 1.48, -d / 2 - 0.55, 0.27, 0.27, 1.1, 8, '#7d4a3c', { rx: Math.PI / 2 }); k.ball(-1.7, 1.48, -d / 2 - 0.62, 0.3, '#7d4a3c', { detail: 0 }); k.cyl(-1.7, 0, -d / 2 - 0.62, 0.27, 0.27, 1.5, 8, '#7d4a3c'); k.cyl(-1.7, 0.05, -d / 2 - 0.62, 0.4, 0.44, 0.24, 8, D); k.cyl(-1.7, 0.9, -d / 2 - 0.62, 0.33, 0.33, 0.1, 8, '#5f382e'); k.ao = false; k.lit(-1.6, () => lettering(k, 'KRAFTWERK', 0, 2.72, d / 2 + 0.1, 0.075, '#f3e3bd')); k.ao = true;
 }
 /* the Straubinger at the bridge: olive green, white shutters, rusticated corners, an arcade, and since a few years a pool on the roof */
 function straubinger(k, w, d) {
@@ -724,7 +724,7 @@ function straubinger(k, w, d) {
     for (const e of [-1, 1]) k.box(x + e * 0.38, y, D / 2 + 0.02, 0.24, 0.9, 0.09, t); k.lit(dusk(), () => k.box(x, y, D / 2 + 0.03, 0.46, 0.86, 0.08, '#51647c')); k.box(x, y + 0.88, D / 2 + 0.04, 0.6, 0.1, 0.12, t); } });
   k.ao = false; k.lit(-1.6, () => lettering(k, 'STRAUBINGER', 0, 0.42 + fh + 0.18, d / 2 + 0.1, 0.075, '#fff3d6')); k.ao = true;
   k.box(0, H + 0.17, 0, w + 0.1, 0.1, d + 0.1, '#cfcabd'); for (const [x0, z0, x1, z1] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]) k.rail(x0 * w / 2, z0 * d / 2, x1 * w / 2, z1 * d / 2, H + 0.26, 0.5, '#bcd5dc', { gap: 0.9, post: 0.06, cap: 0.06, capW: 0.08 });
-  k.box(-w * 0.12, H + 0.26, d * 0.16, w * 0.62, 0.2, d * 0.44, t); k.lit(0.2, () => k.box(-w * 0.12, H + 0.44, d * 0.16, w * 0.54, 0.05, d * 0.36, '#57cfdd')); k.box(w * 0.3, H + 0.26, -d * 0.24, 1.6, 1.3, 1.5, GA.woodL); k.box(w * 0.3, H + 1.56, -d * 0.24, 1.8, 0.12, 1.7, GA.woodD); lounger(k, w * 0.33, d * 0.2, 0.3, H + 0.26);
+  k.box(-w * 0.12, H + 0.26, d * 0.16, w * 0.62, 0.2, d * 0.44, t); k.lit(0.19, () => k.wave(-0.05, () => k.box(-w * 0.12, H + 0.44, d * 0.16, w * 0.54, 0.05, d * 0.36, '#57cfdd'))); k.box(w * 0.3, H + 0.26, -d * 0.24, 1.6, 1.3, 1.5, GA.woodL); k.box(w * 0.3, H + 1.56, -d * 0.24, 1.8, 0.12, 1.7, GA.woodD); lounger(k, w * 0.33, d * 0.2, 0.3, H + 0.26);
 }
 /* the concrete tower that was built beside it: many corners, windows wherever they like */
 function tower(k, w, fl) {

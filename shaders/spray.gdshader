@@ -16,6 +16,6 @@ void vertex() {
 }
 void fragment() {
 	float r = length(q) * (1.0 + 0.12 * sin(atan(q.y, q.x) * 3.0 + own)), a = max(0.0, 1.0 - r);
-	ALBEDO = mix(vec3(0.92, 0.97, 1.0), g_haze * 0.7, 0.35 + 0.6 * g_night);
-	ALPHA = a * a * 0.34;
+	ALBEDO = mix(mix(vec3(0.92, 0.97, 1.0), g_haze * 0.7, 0.35), vec3(0.30, 0.55, 0.72), g_night);      // by night the lamps of the falls shine in it: in the grey of the haze it lay there like smoke
+	ALPHA = a * a * mix(0.34, 0.2, g_night);
 }
