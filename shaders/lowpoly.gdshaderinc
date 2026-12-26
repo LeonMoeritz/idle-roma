@@ -152,11 +152,12 @@ uniform vec3 hats[8];
 uniform vec3 packs[6];
 #endif
 
+// From screen colours to light, needed by crag() on every renderer
+vec3 to_light(vec3 v) { return v * (v * (v * 0.305306011 + 0.682171111) + 0.012522878); }
 #ifdef OPENGL
 vec3 encode(vec3 v) { return pow(max(v, vec3(0.0)), vec3(1.0 / 2.2)); }
-// Godot's own two ways between screen colours and light (drivers/gles3/shaders/tonemap_inc.glsl)
+// Godot's own two ways between screen colours and light, to_light() above and this one (drivers/gles3/shaders/tonemap_inc.glsl)
 vec3 to_screen(vec3 v) { return max(vec3(1.055) * pow(max(v, vec3(0.0)), vec3(0.416666667)) - vec3(0.055), vec3(0.0)); }
-vec3 to_light(vec3 v) { return v * (v * (v * 0.305306011 + 0.682171111) + 0.012522878); }
 
 // Godot sends every colour through both. This finds the one that comes out as exactly v: for numbers kept in a picture.
 vec3 exactly(vec3 v) {
