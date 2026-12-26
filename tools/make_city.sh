@@ -52,4 +52,5 @@ TOP=5 python3 tools/on_lanes.py "$c" "$T/solid.bin"      # nothing stands where 
 if [ "$c" != rome ]; then      # where the statue and the clocks may stand
   godot --headless --path . -- shot=none check="$T/town.tri" city="$c" look=5 transit=6 service=3 desks=1 lines=5 run=1 > /dev/null 2>&1; python3 tools/decor.py "$c" "$T/town.tri"
 fi
+G small_parts _q -- "$c"      # last of all: small parts of the tiles can be left out from afar
 echo "== $c is built"

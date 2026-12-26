@@ -79,6 +79,7 @@ func _ready() -> void:
 	all.add_child(box)
 	steps.append(WHOLE)
 	for p: String in PARTS:
+		if main.shot.get("perf") == "quick" and p != "Everything 3D": continue
 		if p == "Smooth edges" and main.get_viewport().msaa_3d == Viewport.MSAA_DISABLED or p == "Fine surfaces, reflections, glass" and Quality.STEPS[Quality.step][2]: continue      # off already
 		steps.append(p)
 	steps.append_array([WHOLE + " ", CLOSE, REST])      # (everything once more: the device may have got warm meanwhile)
@@ -244,6 +245,7 @@ func _report() -> void:
 	_cell(grid, "%.2f" % maxf(0, own - sum), Color.WHITE)
 	copy += "%s | %.2f\n" % [t.call("the engine itself"), maxf(0, own - sum)]
 	print(copy)
+	if main.shot.has("perf"): get_tree().quit()
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 10)
 	var give := Button.new()

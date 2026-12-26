@@ -105,9 +105,13 @@ func choose(q: String, restart := true) -> void:
 	if auto and OS.has_feature("web"): JavaScriptBridge.eval("try{localStorage.setItem('touristTycoonLow','%d')}catch(e){}" % int(step == LOW), true)      # web/boot/shaders.js has to know before the game starts
 	apply()
 
+## Parts of the town are left out as soon as they are smaller than so many pixels (tools/small_parts.gd): on "high" nothing one could see
+const SMALL := [0.5, 1.5, 3.0, 3.0, 3.0, 4.0]
+
 func apply() -> void:
 	var vp := get_viewport()
 	_sharpen()
+	vp.mesh_lod_threshold = SMALL[step]
 	sunlight.pause = 0 if step == LOW else 2 if Glide.calm > 1 else STEPS[step][3]
 	sun.shadow_enabled = not covered
 	RenderingServer.global_shader_parameter_set("g_lite", 1.0 if STEPS[step][2] else 0.0)
