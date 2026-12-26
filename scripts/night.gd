@@ -20,7 +20,11 @@ var img: Image
 var tex: ImageTexture
 var patches := {}
 var moved := Vector2i.ZERO      # where the middle of the town lies in the picture of the light
-var halos: MultiMeshInstance3D
+const HALO_TILE := 64.0
+var halos := Node3D.new()
+var _halo_mesh := QuadMesh.new()
+var _halo_mat := ShaderMaterial.new()
+var _halo_tiles: Dictionary[Vector2i, MultiMeshInstance3D] = {}
 var more: Array = []                 # glows of what a player has put up (scripts/decor_rome.gd), as in Game.data.halos
 
 func setup(s: DirectionalLight3D, e: Environment) -> void:
@@ -31,9 +35,9 @@ func setup(s: DirectionalLight3D, e: Environment) -> void:
 	base = Game.res("lamps_wide" if L.has("wide") else "lamps"); img = base.duplicate(); tex = ImageTexture.create_from_image(img)
 	RenderingServer.global_shader_parameter_set("g_lamps", tex)
 	RenderingServer.global_shader_parameter_set("g_box", Vector4(wide[0], wide[1], 1.0 / (base.get_width() * L.S), 1.0 / (base.get_height() * L.S)))
-	halos = MultiMeshInstance3D.new(); halos.multimesh = MultiMesh.new(); halos.multimesh.transform_format = MultiMesh.TRANSFORM_3D; halos.multimesh.use_custom_data = true; halos.multimesh.use_colors = true
-	halos.multimesh.mesh = QuadMesh.new(); halos.custom_aabb = AABB(Vector3(-500, -50, -500), Vector3(1000, 200, 1000)); halos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	halos.material_override = ShaderMaterial.new(); halos.material_override.shader = preload("res://shaders/halo.gdshader"); add_child(halos)
+	_halo_mat.shader = preload("res://shaders/halo.gdshader")
+	halos.visible = night > 0.02
+	add_child(halos)
 
 ## Work out the light again after attractions have changed: looks = { id: stage }
 ## Only the patches of the light map that really change are added up again: that is slow, pixel by pixel.
@@ -71,9 +75,53 @@ func refresh(looks: Dictionary, mats: Dictionary, cafes := false, transit := {},
 					if q.r.has_point(p): c += q.img.get_pixelv(p - q.r.position)
 				img.set_pixel(x, y, Color(minf(c.r, 2), minf(c.g, 2), minf(c.b, 2)))
 	tex.update(img)
-	var mm := halos.multimesh; mm.instance_count = list.size()
-	for i in list.size():
-		var h: Array = list[i]; mm.set_instance_transform(i, Transform3D(Basis(), Relief.up(Vector3(h[0], h[1], h[2])))); mm.set_instance_custom_data(i, Color(h[3], h[4], h[5], h[6])); mm.set_instance_color(i, Color.WHITE)
+	var cells: Dictionary = {}
+	for h: Array in list:
+		var pos := Relief.up(Vector3(h[0], h[1], h[2]))
+		var key := Vector2i(floori(pos.x / HALO_TILE), floori(pos.z / HALO_TILE))
+		if not cells.has(key): cells[key] = []
+		cells[key].append([pos, h])
+	var stale_keys: Array[Vector2i] = []
+	for key: Vector2i in _halo_tiles:
+		if not cells.has(key): stale_keys.append(key)
+	for key: Vector2i in stale_keys:
+		var old_node: MultiMeshInstance3D = _halo_tiles[key]
+		halos.remove_child(old_node)
+		old_node.queue_free()
+		_halo_tiles.erase(key)
+	for key: Vector2i in cells:
+		var entries: Array = cells[key]
+		var node: MultiMeshInstance3D = _halo_tiles.get(key)
+		if node == null:
+			node = MultiMeshInstance3D.new()
+			var new_mm := MultiMesh.new()
+			new_mm.transform_format = MultiMesh.TRANSFORM_3D
+			new_mm.use_custom_data = true
+			new_mm.use_colors = true
+			new_mm.mesh = _halo_mesh
+			node.multimesh = new_mm
+			node.material_override = _halo_mat
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			halos.add_child(node)
+			_halo_tiles[key] = node
+		var mm: MultiMesh = node.multimesh
+		mm.instance_count = entries.size()
+		var box := AABB()
+		for i in entries.size():
+			var pos: Vector3 = entries[i][0]
+			var h: Array = entries[i][1]
+			var w := float(h[6])
+			var firefly := w < 0.68
+			var r := w * 0.5 + (1.15 if firefly else 0.0)
+			var gy := Ground.at(pos.x, pos.z)
+			var y_dn := r + maxf(0.0, -gy) + (0.45 if firefly else 0.0)
+			var y_up := r + maxf(0.0, gy) + (0.5 if firefly else 0.1)
+			var pt_box := AABB(pos - Vector3(r, y_dn, r), Vector3(r * 2.0, y_dn + y_up, r * 2.0))
+			box = pt_box if i == 0 else box.merge(pt_box)
+			mm.set_instance_transform(i, Transform3D(Basis(), pos))
+			mm.set_instance_custom_data(i, Color(h[3], h[4], h[5], w))
+			mm.set_instance_color(i, Color.WHITE)
+		node.custom_aabb = box
 
 ## Put the light patch `name` (empty = none) at `at` for `id`; the rectangles whose light changes go into `rects`.
 func _swap(id: String, at: Array, name: String, rects: Array[Rect2i]) -> void:

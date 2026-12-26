@@ -11,6 +11,7 @@ const TOP := 64.0            # nothing higher than this counts: the picture has 
 const TOPS := 512            # the layer of Plate's doubles that the camera for the colours sees
 const COLOURS := 1024        # pixels along the longer side of that picture
 const WAIT := 0.4            # seconds without a change before it is taken again
+const COOLDOWN := 1.0        # minimum gap between finished non-initial bakes
 
 var sunlight: Sunlight
 var above := SubViewport.new()
@@ -21,6 +22,7 @@ var box := Rect2()
 var seen := -1               # Sunlight.news the last time it was looked at ...
 var had := -1                # ... and when it was taken
 var calm := 0.0
+var _cool := 0.0
 var step := 0
 var hurry := false          # nobody sees the city yet: take it again at once
 
@@ -93,12 +95,15 @@ func done() -> bool: return not Sunlight.used or step == 0 and had == sunlight.n
 
 func update(dt: float) -> void:
 	if not Sunlight.used: return
+	_cool = maxf(0.0, _cool - dt)
 	if step == 1:
 		shade.render_target_update_mode = SubViewport.UPDATE_ONCE
 		step = 2
 	elif step == 2:
 		RenderingServer.global_shader_parameter_set("g_hollow_box", Vector4(box.position.x, box.position.y, 1.0 / box.size.x, 1.0 / box.size.y))
-		if had >= 0: sunlight.news += 1      # whoever keeps pictures of the city needs new ones
+		if had >= 0:
+			sunlight.news += 1      # whoever keeps pictures of the city needs new ones
+			_cool = COOLDOWN
 		had = sunlight.news
 		seen = had
 		step = 0
@@ -106,7 +111,7 @@ func update(dt: float) -> void:
 		seen = sunlight.news
 		calm = 0.0
 	calm += dt
-	if step == 0 and had != sunlight.news and (had < 0 or calm > WAIT or hurry):
+	if step == 0 and had != sunlight.news and (had < 0 or hurry or (calm > WAIT and _cool <= 0.0 and sunlight.next.is_empty())):
 		above.render_target_update_mode = SubViewport.UPDATE_ONCE
 		tops.render_target_update_mode = SubViewport.UPDATE_ONCE
 		step = 1

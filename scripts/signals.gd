@@ -8,6 +8,19 @@ const DARK := ["#4a1f22", "#4a3d1c", "#1d4028"]
 const STEP_DUR: Array[float] = [CLEAR, AMBER, 0.0, READY]
 const STEP_NEXT: Array[int] = [3, 0, 2, 2]
 const PHASE_STRIDE := 64
+const TILE := 64.0
+
+class TiledMM extends RefCounted:
+	var nodes: Array[MultiMeshInstance3D] = []
+	var mms: Array[MultiMesh] = []
+	var inst_tile := PackedInt32Array()
+	var inst_local := PackedInt32Array()
+	func set_xf(i: int, xf: Transform3D) -> void:
+		mms[inst_tile[i]].set_instance_transform(inst_local[i], xf)
+	func set_col(i: int, c: Color) -> void:
+		mms[inst_tile[i]].set_instance_color(inst_local[i], c)
+	func set_cust(i: int, c: Color) -> void:
+		mms[inst_tile[i]].set_instance_custom_data(inst_local[i], c)
 
 var _lit_col: Array[Color] = []
 var _dark_col: Array[Color] = []
@@ -31,13 +44,13 @@ var spots := {}             # junction -> {phases, from: {street end: phase}, bo
 var boxes: Array[Box] = []  # one for each junction, or for two that are too close together for a car to wait in between
 var arm_of := {}            # crossing -> [junction, phase]
 var posts := []             # [junction, phase, state on show, lens positions, where it stands, the street it is for]
-var lens := MultiMesh.new()
-var glow := MultiMesh.new()
+var lens := TiledMM.new()
+var glow := TiledMM.new()
 var check := 0.0
 var walkers := []           # [crossing, are people shown green?], two heads each: one on either side of the street
 var look := 0.0
 var traffic: Traffic
-var men := [MultiMesh.new(), MultiMesh.new()]   # the red man who stands, the green man who walks
+var men: Array[TiledMM] = [TiledMM.new(), TiledMM.new()]   # the red man who stands, the green man who walks
 
 func setup() -> void:
 	for k in 3:
@@ -64,14 +77,29 @@ func setup() -> void:
 	ball.height = 0.32
 	ball.radial_segments = 8
 	ball.rings = 4
+	var lens_origins: Array[Vector3] = []
+	var lens_pads: Array[Vector3] = []
+	var lens_pad := Vector3.ONE * (0.25 * Roads.SIZE)
+	var glow_origins: Array[Vector3] = []
+	var glow_pads: Array[Vector3] = []
+	for i in posts.size():
+		var pts: Array = posts[i][3]
+		var p0: Vector3 = pts[0]
+		var p2: Vector3 = pts[pts.size() - 1]
+		var gy := Ground.at(p0.x, p0.z)
+		glow_origins.append((p0 + p2) * 0.5 + Vector3(0.0, gy * 0.5, 0.0))
+		glow_pads.append(Vector3(1.0, absf(p2.y - p0.y) * 0.5 + absf(gy) * 0.5 + 1.0, 1.0))
+		for k in 3:
+			lens_origins.append(pts[k])
+			lens_pads.append(lens_pad)
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/signal.gdshader")
-	_layer(lens, _front(ball), posts.size() * 3, m)
+	_layer_tiled(lens, _front(ball), lens_origins, lens_pads, m)
 	var g := ShaderMaterial.new()
 	g.shader = preload("res://shaders/halo.gdshader")
-	_layer(glow, QuadMesh.new(), posts.size(), g)
+	_layer_tiled(glow, QuadMesh.new(), glow_origins, glow_pads, g)
 	for i in posts.size():
-		for k in 3: lens.set_instance_transform(i * 3 + k, Transform3D(posts[i][4], posts[i][3][k]))
+		for k in 3: lens.set_xf(i * 3 + k, Transform3D(posts[i][4], posts[i][3][k]))
 	visible = false
 
 ## The poles of the lights for cars, as in the model "lights" (tools/web), but where Game.data.signals has them now.
@@ -118,9 +146,18 @@ func add_walkers(ok: Callable, mat: Material) -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.vertex_color_use_as_albedo = true
 	m.vertex_color_is_srgb = true
+	var men_pad := Vector3(0.3, 0.3, 0.3)
 	for k in 2:
-		_layer(men[k], _man(k == 1), places.size(), m)
-		for i in places.size(): men[k].set_instance_transform(i, Relief.lift(places[i]) * Transform3D(Basis(), Vector3(0, 1.72 if k else 2.04, 0.26)))
+		var origins: Array[Vector3] = []
+		var pads: Array[Vector3] = []
+		var xfs: Array[Transform3D] = []
+		for i in places.size():
+			var xf: Transform3D = Relief.lift(places[i]) * Transform3D(Basis(), Vector3(0, 1.72 if k else 2.04, 0.26))
+			xfs.append(xf)
+			origins.append(xf.origin)
+			pads.append(men_pad)
+		_layer_tiled(men[k], _man(k == 1), origins, pads, m)
+		for i in places.size(): men[k].set_xf(i, xfs[i])
 
 ## The half of a ball that looks out of its housing: there are hundreds of lights, and the back of each is hidden.
 func _front(ball: SphereMesh) -> Mesh:
@@ -146,19 +183,44 @@ func _man(walks: bool) -> Mesh:
 	for p in parts: Roads.box(st, Transform3D(Basis(Vector3.BACK, p[4]), Vector3(p[0], p[1], 0)), Vector3(p[2], p[3], 0.02), Color.WHITE)
 	return st.commit()
 
-func _layer(mm: MultiMesh, mesh: Mesh, n: int, m: Material) -> void:
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.use_custom_data = true
-	mm.mesh = mesh
-	mm.instance_count = n
-	for i in n: mm.set_instance_color(i, Color.WHITE)
-	var node := MultiMeshInstance3D.new()
-	node.multimesh = mm
-	node.material_override = m
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.custom_aabb = AABB(Vector3(-400, -10, -400), Vector3(800, 60, 800))
-	add_child(node)
+func _layer_tiled(target: TiledMM, mesh: Mesh, origins: Array[Vector3], pads: Array[Vector3], m: Material) -> void:
+	var n := origins.size()
+	target.nodes.clear()
+	target.mms.clear()
+	target.inst_tile.resize(n)
+	target.inst_local.resize(n)
+	if n == 0: return
+	var cells: Dictionary = {}
+	for i in n:
+		var p := origins[i]
+		var key := Vector2i(floori(p.x / TILE), floori(p.z / TILE))
+		if not cells.has(key): cells[key] = []
+		cells[key].append(i)
+	for key: Vector2i in cells:
+		var ids: Array = cells[key]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = mesh
+		mm.instance_count = ids.size()
+		var tile_i := target.mms.size()
+		var box := AABB()
+		for local_i in ids.size():
+			var idx: int = ids[local_i]
+			target.inst_tile[idx] = tile_i
+			target.inst_local[idx] = local_i
+			mm.set_instance_color(local_i, Color.WHITE)
+			var pt_box := AABB(origins[idx] - pads[idx], pads[idx] * 2.0)
+			box = pt_box if local_i == 0 else box.merge(pt_box)
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.material_override = m
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.custom_aabb = box
+		add_child(node)
+		target.mms.append(mm)
+		target.nodes.append(node)
 
 func show_all(yes: bool) -> void:
 	on = yes
@@ -616,17 +678,17 @@ func update(dt: float) -> void:
 		var go := 0 if cars_first(w[0]) else 1
 		if go == w[1]: continue
 		w[1] = go
-		men[0].set_instance_color(i, _dark_col[0] if go else _lit_col[0])
-		men[1].set_instance_color(i, _lit_col[2] if go else _dark_col[2])
+		men[0].set_col(i, _dark_col[0] if go else _lit_col[0])
+		men[1].set_col(i, _lit_col[2] if go else _dark_col[2])
 	for i in posts.size():
 		var p: Array = posts[i]
 		var s := _state_key(_post_box[i], _post_key[i])
 		if s == p[2]: continue
 		p[2] = s
-		for k in 3: lens.set_instance_color(i * 3 + k, _lit_col_lin[k] if k == s or s == 3 and k < 2 else _dark_col_lin[k])
+		for k in 3: lens.set_col(i * 3 + k, _lit_col_lin[k] if k == s or s == 3 and k < 2 else _dark_col_lin[k])
 		s %= 3
-		glow.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * Roads.SIZE), p[3][s]))
-		glow.set_instance_custom_data(i, _lit_lin[s])
+		glow.set_xf(i, Transform3D(Basis.from_scale(Vector3.ONE * Roads.SIZE), p[3][s]))
+		glow.set_cust(i, _lit_lin[s])
 
 ## How good the waves are: share of the green of one light that arrives in green at the next (for scripts/dev/simulation.gd).
 func waves() -> String:

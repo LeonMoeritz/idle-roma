@@ -47,12 +47,12 @@ func refresh() -> void:
 		h.look = l
 		h.body.mesh = Game.res("%s_%d" % [h.name, l])
 		h.tall = h.body.mesh.get_aabb().end.y
-		main.sunlight.stale = true
+		if h.body.is_visible_in_tree(): main.sunlight.stale = true
 
 func update(dt: float) -> void:
 	for h: House in houses.values():
 		if h.pop >= 1: continue
-		main.sunlight.stale = true
+		if h.body.is_visible_in_tree() and not main.sunlight.stale: main.sunlight.stale = true
 		h.pop = minf(1, h.pop + dt * 2.2)
 		var p := maxf(0, h.pop)
 		var w := sin(p * PI * 3) * (1 - p) * 0.12

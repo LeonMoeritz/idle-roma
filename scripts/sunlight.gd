@@ -13,6 +13,7 @@ const MOVES := 4
 const EVERY := 20.0          # seconds after which the still picture is taken again in any case
 const AHEAD := 8.0           # start on the next still picture when the view will have left the old one in so many frames
 const REACH := 200.0         # nothing higher than this throws a shadow
+const SHRINK := 1.35         # shrink oversized held shadow rect (> 1.15 * 1.1 = 1.265 to prevent oscillation)
 
 static var COPY := CanvasItemMaterial.new()
 static var used := false     # is this the mode that needs it?
@@ -31,9 +32,10 @@ var low := -3.0
 var held := Rect2()          # what the still picture shows, in metres as the sun sees it
 var stale := true:
 	set(v):
+		if v and not stale: news += 1
 		stale = v
-		if v: news += 1
 var news := 0                # counts how often something in the city has changed
+var _vis_state := {}         # caster -> last observed is_visible_in_tree()
 var pause := 1               # the shadows of what moves are taken in every n-th frame
 var turn := 0
 var alone := false          # nothing that moves throws a shadow (pause = 0)
@@ -105,6 +107,7 @@ func setup(light: DirectionalLight3D, camera: Camera3D) -> void:
 		still.add_child(t)
 	RenderingServer.global_shader_parameter_set("g_still", still.get_texture())
 	RenderingServer.global_shader_parameter_set("g_moving", moving.get_texture())
+	if sun != null: Glide.set_sun(sun.global_basis.z.y)
 	for n in get_parent().find_children("*", "GeometryInstance3D", true, false): _sort(n)
 	get_tree().node_added.connect(_sort)
 
@@ -131,10 +134,18 @@ func _sort(n: Node) -> void:
 	t.material_override = flat_person if shader == People.SHADER else flat_car if shader == Traffic.SHADER else flat_pet if shader == Scenes.SHADER else flat_house if shader == preload("res://shaders/tinted.gdshader") else _tree(n.multimesh.mesh) if n is MultiMeshInstance3D and shader == preload("res://shaders/tree.gdshader") else flat
 	t.layers = MOVES if n.has_meta("moves") else STILL
 	twins[n] = t
-	n.tree_exiting.connect(func(): twins.erase(n))
+	n.tree_exiting.connect(func():
+		twins.erase(n)
+		_vis_state.erase(n))
 	n.add_child.call_deferred(t)
 	if n.has_meta("moves"): return
-	n.visibility_changed.connect(func(): stale = true)
+	_vis_state[n] = n.is_visible_in_tree()
+	n.visibility_changed.connect(func():
+		if not n.is_inside_tree(): return
+		var vis_now := (n as Node3D).is_visible_in_tree()
+		if _vis_state.get(n, not vis_now) == vis_now: return
+		_vis_state[n] = vis_now
+		if on and _has_place: stale = true)
 	stale = true
 	var box: AABB = n.global_transform * n.get_aabb()
 	top = clampf(box.end.y, top, REACH)
@@ -225,7 +236,7 @@ func update(dt: float) -> void:
 		if step < 4: _quarter()
 		else: _finish()                                             # the last quarter was taken in the frame before
 	elif late: _begin(_seen(far, _aimed()), 0, _aimed())
-	elif stale or age > EVERY or held.size.x > side * 1.7 or not held.encloses(_soon(want)): _begin(want, side)
+	elif stale or age > EVERY or held.size.x > side * SHRINK or not held.encloses(_soon(want)): _begin(want, side)
 	RenderingServer.global_shader_parameter_set("g_shadow", Vector4(SIZE, held.size.x / SIZE * 1.5, 0.05 / (2 * _depth()), far))
 
 func _tell() -> void:
@@ -233,6 +244,7 @@ func _tell() -> void:
 	var lc := sun.light_color
 	var le := sun.light_energy
 	if bz != _told_z or lc != _told_color or le != _told_energy:
+		if bz != _told_z: Glide.set_sun(bz.y)
 		_told_z = bz
 		_told_color = lc
 		_told_energy = le
@@ -268,7 +280,7 @@ func _begin(want: Rect2, side: float, b := sun.global_basis) -> void:
 	var r := held
 	var turns := b != sun.global_basis
 	if turns: side = maxf(want.size.x, want.size.y)
-	if turns or held.size.x > side * 1.7 or not held.encloses(_soon(want)):
+	if turns or held.size.x > side * SHRINK or not held.encloses(_soon(want)):
 		side = pow(1.1, ceilf(log(side * 1.15) / log(1.1)))
 		var pixel := side / SIZE     # whole pixels: the edges of the shadows stay where they are
 		var room := (Vector2.ONE * side - want.size) * 0.45

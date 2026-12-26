@@ -11,7 +11,7 @@ class_name Glide extends RefCounted
 # What the camera sees, set by camera_rig.gd whenever it moves.
 const SCALE := 0.72                  # one scale for all that moves: the models of cars, people and animals are larger than the houses they were made for
 const BODY := 1.12 * SCALE             # and people of size 1
-const EDGE := 9.0                     # so close to the edge of the picture, a car or a person still throws a shadow into it
+static var EDGE := 9.0                # off-screen shadow margin (m), scaled with sun elevation by Sunlight
 static var eye := Transform3D()       # from the city to the camera
 static var open := Vector2.ONE        # half the width and the height of the picture, one metre in front of the camera
 static var aside := 0.0               # how far it is moved to the side there
@@ -21,15 +21,31 @@ static var calm := 1.0                # above 1 on a slow processor: everybody t
 static var dist := 0.0               # of the camera from what it looks at
 const OFF := 150.0                    # from so far away nobody sees whether somebody takes a turn every tenth of a second or every fifth: the way in between stays as smooth
 static var looks_new := 0             # counts how often the camera has moved
+static var _last_cam_far := 700.0
+static var _last_ground_top := 0.0
+static var _last_sun_y := -1.0
+
+static func _update_bounds() -> void:
+	var edge := EDGE + _last_ground_top
+	far = _last_cam_far + edge
+	spare = Vector2(sqrt(1.0 + open.x * open.x), sqrt(1.0 + open.y * open.y)) * edge
+	looks_new += 1
+
+static func set_sun(sun_y: float) -> void:
+	var want := clampf(2.0 / maxf(sun_y, 0.25), 3.0, 9.0)
+	if absf(want - EDGE) < 0.05 and _last_ground_top == Ground.top and _last_sun_y >= 0.0: return
+	_last_sun_y = sun_y
+	EDGE = want
+	_last_ground_top = Ground.top
+	_update_bounds()
 
 static func look(c: Camera3D, s: Vector2, high := 0.0) -> void:    # high = the ground there: a message knows only the flat city
 	eye = c.global_transform.translated(Vector3.DOWN * high).affine_inverse()
 	open = Vector2(s.x / s.y, 1) * c.size / 2 / c.near
 	aside = c.frustum_offset.x / c.near
-	var edge := EDGE + Ground.top      # up a hill
-	far = c.far + edge
-	spare = Vector2(sqrt(1 + open.x * open.x), sqrt(1 + open.y * open.y)) * edge
-	looks_new += 1
+	_last_cam_far = c.far
+	_last_ground_top = Ground.top
+	_update_bounds()
 
 ## Is this spot in the picture, or so close to its edge that a car there still throws a shadow into it?
 static func sees(p: Vector3) -> bool:

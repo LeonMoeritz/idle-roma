@@ -110,7 +110,7 @@ func refresh() -> void:
 	look = level()
 	body.mesh = Game.res("service_%d" % look)
 	node.visible = look > 0
-	main.sunlight.stale = true
+	if body.is_visible_in_tree(): main.sunlight.stale = true
 
 func _park() -> void:
 	main.traffic.let_out(c)
@@ -199,7 +199,7 @@ func _clear() -> bool:
 func update(dt: float) -> void:
 	if not on(): return
 	if pop < 1:
-		main.sunlight.stale = true
+		if body.is_visible_in_tree() and not main.sunlight.stale: main.sunlight.stale = true
 		pop = minf(1, pop + dt * 2.2)
 		var p := maxf(0, pop)
 		var w := sin(p * PI * 3) * (1 - p) * 0.12
