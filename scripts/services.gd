@@ -265,7 +265,7 @@ func _arrive_on_foot() -> void:
 func _go(from: Dictionary, to: Dictionary) -> Array[Traffic.Way]: return main.traffic.plan(from, to) if not to.is_empty() else [] as Array[Traffic.Way]
 
 func _return() -> void:
-	var at := {"a": c.segs[c.si].a, "b": c.segs[c.si].b, "d": c.d}
+	var at := {"a": c.segs[c.si].a, "b": c.segs[c.si].b, "d": c.d, "way": c.segs[c.si]}
 	if c.segs[c.si].node != "":           # on a crossing: decide in the next street
 		return
 	var way := _go(at, _home_spot())

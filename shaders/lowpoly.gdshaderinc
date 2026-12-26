@@ -580,6 +580,15 @@ vec3 into(vec3 wn, vec3 eye, out float clear) {
 	float bright = 0.4 + 0.6 * dot(paint, vec3(0.3, 0.5, 0.2)) / dot(mix(g_river_deep, g_river_light, 0.45), vec3(0.3, 0.5, 0.2));      // the shade and the facets of the surface stay
 	return mix(paint, c * clamp(bright, 0.25, 1.7), left);
 }
+
+#ifdef OPENGL
+/* What is seen of the bed takes the colour of the bed and only the brightness of the light on the water: channel by channel the sun made sand pink. */
+vec3 through(vec3 seen, vec3 wn, vec3 eye, out float clear) {
+	const vec3 weigh = vec3(0.3, 0.55, 0.15);
+	vec3 own = max(encode(paint), vec3(0.04)), under = encode(into(wn, eye, clear));
+	return mix(seen * under / own, under * dot(seen, weigh) / dot(own, weigh), smoothstep(0.03, 0.25, clear));
+}
+#endif
 uniform vec4 mouth;     // of a stream in the east: from z to z, how far it reaches past the bank, how many more columns of faces fill it (0 = none)
 float bay(float z) { return mouth.z * smoothstep(mouth.x - 2.0, mouth.x + 0.5, z) * (1.0 - smoothstep(mouth.y - 0.5, mouth.y + 2.0, z)); }   // the banks lie over what is too much of it
 
@@ -1351,7 +1360,7 @@ void fragment() {
 #ifdef FINISH
 #ifdef WATER
 		float clear_ = 0.0;
-		if (!SIMPLE) seen *= encode(into(wn, CAMERA_POSITION_WORLD, clear_)) / max(encode(paint), vec3(0.04));
+		if (!SIMPLE) seen = through(seen, wn, CAMERA_POSITION_WORLD, clear_);
 		float froth = foam();
 		seen = mix(seen, min(seen / max(encode(paint), vec3(0.04)), vec3(1.3)) * vec3(0.90, 0.97, 0.98), froth);
 		seen = mirrored(seen, normalize(wn * vec3(0.3, 1.0, 0.3)), g_grade.w * (1.0 - mist) * (1.0 - froth) * (1.0 - 0.45 * clear_), CAMERA_POSITION_WORLD, 0.0);
@@ -1505,7 +1514,7 @@ void fragment() {
 #ifdef FINISH
 #ifdef WATER
 	float clear_ = 0.0;
-	if (!SIMPLE) seen *= encode(into(wn, CAMERA_POSITION_WORLD, clear_)) / max(encode(paint), vec3(0.04));
+	if (!SIMPLE) seen = through(seen, wn, CAMERA_POSITION_WORLD, clear_);
 	float froth = foam();
 	seen = mix(seen, min(seen / max(encode(paint), vec3(0.04)), vec3(1.3)) * vec3(0.90, 0.97, 0.98), froth);
 	seen = mirrored(seen, normalize(wn * vec3(0.3, 1.0, 0.3)), g_grade.w * (1.0 - mist) * (1.0 - froth) * (1.0 - 0.45 * clear_), CAMERA_POSITION_WORLD, 0.0);

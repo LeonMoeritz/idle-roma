@@ -182,7 +182,7 @@ func setup() -> void:
 	mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
 	mm.mesh = load("res://models/person.res")
 	Far.add(mm, "res://models/person.res")
-	var most: int = maxi(Game.RUSH_PEOPLE if Game.full else MAX, Game.stress.people + LOCALS + 40) + int(MORE.get(Game.city, 0)) + Game.data.get("folk", []).size()
+	var most: int = _most()
 	mm.instance_count = most
 	for i in most: mm.set_instance_color(i, Color.WHITE)
 	var node := MultiMeshInstance3D.new()
@@ -240,6 +240,17 @@ func _mark(runs: Array, kind: int, crossing: int) -> void:
 		for k in int(runs[i + 1]):
 			ok[int(runs[i]) + k] = kind
 			zeb[int(runs[i]) + k] = crossing
+
+func _most() -> int: return maxi(Game.RUSH_PEOPLE if Game.full else MAX, Game.stress.people + LOCALS + 40) + int(MORE.get(Game.city, 0)) + Game.data.get("folk", []).size()
+
+## Game.stress.people has changed: is there room for all of them?
+func make_room() -> void:
+	var had := mm.instance_count
+	var more: Array[int] = []
+	for i in range(_most() - 1, had - 1, -1): more.append(i)
+	if more.is_empty(): return
+	shapes.grow(had + more.size())
+	free_ids = more + free_ids      # the lowest numbers are the next to go, they stand at the end
 
 ## Everybody tourism.gd knows of gets a body, wherever they are by now.
 func populate() -> void:

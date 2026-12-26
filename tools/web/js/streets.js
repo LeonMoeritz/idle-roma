@@ -114,6 +114,8 @@ function makeStreets() {
     return out;
   };
   for (const e of edges) if (e.main) e.bays = e.twin ? [] : bays(e);
+  /* stand of a street in the plan: [node, metres from it along the street (minus: before it), how many, what] = where taxis wait, on its right */
+  for (const s of STREETS) for (const [n, d, m, what] of s.stand || []) { const e = edges.find((q) => q.street === s.name && (d < 0 ? q.b : q.a) === n); (e.bays = e.bays || []).push([1, d < 0 ? e.len + d : d, m, what]); }
   /* Nearest point on any street: how far, as if they were all as wide as usual, and where. */
   const nearest = (x, z, by = 'wide') => { let best = 1e9, hit = null; for (const e of edges) { const w = by === 'wide' ? e.wide : e.front - 4; for (const p of e.pts) { const d = Math.hypot(p[0] - x, p[1] - z) - w; if (d < best) { best = d; hit = p; } } } return { d: best, x: hit[0], z: hit[1] }; };
   /* the same with the streets for people, as far off as if their houses stood 4 m from the middle too; e = which one it is, or null for a street */

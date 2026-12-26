@@ -42,7 +42,7 @@ if [ "$n" -le 10 ]; then      # the park and the door of the hotel, after everyt
   G hotels _p -- "$c"      # and the old houses off these plots
   if [ "$c" = rome ]; then python3 tools/rooftop.py; fi      # the ways to its rooftop bar
 fi
-if [ "$n" -le 10 ]; then G beams _j -- "$c" | tee /dev/stderr | python3 tools/beams.py "$c"; fi      # no beam of light without its lamp
+if [ "$n" -le 10 ]; then G beams _j -- "$c" | tee -a /dev/stderr | python3 tools/beams.py "$c"; fi      # no beam of light without its lamp
 if [ "$n" -le 10 ]; then OUT="$T/lights" G lights _l -- "$c"; python3 tools/lights.py "$c" "$T/lights"; fi      # every light has a source
 G torn _y -- "$c"      # is only half of something left standing?
 if [ "$n" -le 10 ]; then G wide_lamps _w -- "$c"; python3 tools/bars.py "$c"; python3 tools/stripes.py "$c" || echo "^ a crossing is in the wrong place"; python3 tools/deck_clear.py "$c" || echo "^ something sticks through a road on pillars"; python3 tools/lanes_on_road.py "$c" || echo "^ cars drive where there is no road"; python3 tools/one_line.py "$c" || echo "^ streets that lie in each other, or road without a street"; fi      # the stripes of the crossings, no further than the kerb

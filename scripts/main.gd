@@ -339,7 +339,15 @@ func _open() -> void:
 	quality.set_process(true)
 	quality.wait(3.0)
 
-## Build the city anew, for a stress test (Game.stress).
+## So many tourists or cars for a stress test, 0 = the usual (Game.stress). The city goes on meanwhile: they come and go as they always do.
+func stress(what: String, many: int) -> void:
+	Game.stress[what] = many
+	if what == "cars": traffic.fill(many)
+	else:
+		people.make_room()
+		watch.shapes.grow(people.mm.instance_count)
+
+## Build the city anew.
 func rebuild() -> void:
 	if flying: return
 	flying = true
@@ -908,11 +916,13 @@ const SLOWLY := 0.1      # seconds between two looks at what changes slowly: the
 var slow_in := 0.0
 var was_globe := false
 func _process(real: float) -> void:
+	PerfTest.lap()
 	var dt := minf(real, 0.05)
 	clock += dt
 	RenderingServer.global_shader_parameter_set("g_time", clock)
 	Game.wake()
 	if shot.is_empty() and (Game.w.seen or not ui.title): Game.tick(minf(real, 60))   # a new game does not begin before its title screen is left
+	PerfTest.lap("economy and guests")
 	if ui.title: camera.aim.az += dt * 0.05
 	slow_in -= real
 	if slow_in <= 0 or was_globe != globe.on:
@@ -937,13 +947,16 @@ func _process(real: float) -> void:
 		var w := wobble(v.pop)
 		v.node.scale = Vector3(w.x, w.y, w.x)
 		v.mat.set_shader_parameter("squash", Vector4(w.x, w.y, 0, 0))
+	PerfTest.lap("light of the day")
 	people.facing = camera.eye.global_basis
 	people.solid = 0.0 if globe.on else 1 - smoothstep(ui.FADE_SMALL.x, ui.FADE_SMALL.y, camera.now.dist)
 	people.update(clock, dt)
 	watch.update(dt, people, not globe.on)
+	PerfTest.lap("people on their way")
 	signals.update(dt)
 	buses.update(dt)
 	traffic.update(clock, dt, night.night)
+	PerfTest.lap("traffic, lights, buses")
 	weather.tick(dt)
 	transit.update(dt)
 	parking.update(dt)
@@ -956,12 +969,14 @@ func _process(real: float) -> void:
 			people.spawn_vip()
 			vip_in = 90
 			if people.vip and not globe.on and not ui.title: ui.sound("vip")
+	PerfTest.lap("stations, airport, car park, service")
 	fx.update(clock, jets, flames)
 	wildlife.update(clock)
 	extras.update(clock, dt, camera.now.dist, camera.eye.position, stage)
 	decor.update(clock, dt)
 	mood.update(clock, Vector3(camera.now.x, 0, camera.now.z), camera.now.dist, camera.eye.position, night.night, not globe.on)
 	weather.update(Vector3(camera.now.x, 0, camera.now.z), camera.now.dist, not globe.on)
+	PerfTest.lap("animals, smoke, weather")
 	firmament.update(camera.eye, night, clock, globe.on)
 	afar.update(camera.eye, camera.now.dist, quality.step <= 2 and not globe.on)
 	_gleam(dt)
@@ -973,21 +988,26 @@ func _process(real: float) -> void:
 		env.background_color = Globe.SKY
 		RenderingServer.global_shader_parameter_set("g_fog", Vector2(900, 1000))
 	if mood.turned: sunlight.news += 1
+	PerfTest.lap("sky and camera")
 	sunlight.aim = night.aim
 	sunlight.calm = plate.ready_to_turn()
 	sunlight.update(dt)
 	hollows.update(dt)
 	if not globe.on: beams.update()
 	Far.update(camera.now.dist)
+	PerfTest.lap("shadows and light")
 	light_show.update(dt, not globe.on)
 	metro.update(dt, not globe.on)
 	blend.update()
+	PerfTest.lap("light show and metro")
 	if night.power != _plate_power:
 		_plate_power = night.power
 		plate.paint.set_shader_parameter("power", _plate_power)
 	plate.update(dt, flying or growing or transit.growing or camera.high > 0, _fill_plate_glow())
 	quality.rests = plate.shown
+	PerfTest.lap("picture of the resting city")
 	ui.update(dt)
+	PerfTest.lap("numbers and buttons")
 	camera.moved = false
 	save_in -= dt
 	if save_in < 0:

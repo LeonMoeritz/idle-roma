@@ -25,9 +25,10 @@ function metroLine(m, avoid = []) {
     dry = pts.map(([x, z, u, v], i) => { if (main[i]) return Streets.edges.some((e) => e.main && Streets.strips(e).some(([a, b]) => { const p = Streets.cut(e.pts, a + 0.6, e.len - b + 0.6); return p.some((q) => Math.hypot(q[0] - x, q[1] - z) < 0.75); })); if (knots.some((q) => Math.hypot(q[0] - x, q[1] - z) < 8.6)) return false; const s = Streets.around(x, z); if (s.d > 0.8) return false; return [1, -1].every((o) => { const X = x - v * METRO.foot * o, Z = z + u * METRO.foot * o; return !inWater(X, Z) && !avoid.some((q) => Math.hypot(q[0] - X, q[1] - Z) < q[2]); }); });
   const portals = new Set(); for (const s of stops) for (const o of [-1, 1]) portals.add((s.i + Math.round(o * (METRO.platform / 2 - 0.6)) + N) % N);
   for (let i = 0, last = -99; i < N; i++) { if (portals.has(i)) { last = i; continue; } if (!dry[i]) continue; const next = !dry[(i + 1) % N] || i - last >= METRO.step; if (next && [...portals].every((q) => Math.min(Math.abs(q - i), N - Math.abs(q - i)) >= 5)) { portals.add(i); last = i; } }
+  for (const s of stops) s.out = main[s.i] ? 5.35 : 2.75;      // the lift comes down on the pavement
   /* the arches stand in the water in front of the walls */
   const wet = pts.map(([x, z]) => inWater(x, z)), arches = []; for (let i = 0; i < N; i++) if (wet[i] && !wet[(i + N - 1) % N]) { let e = i; while (wet[(e + 1) % N]) e++; arches.push([i, e]); }
-  return { pts, len, N, stops, portals: [...portals], single: main, arches, feet: [...portals].flatMap((i) => { const [x, z, u, v] = pts[i]; if (main[i]) return [[x, z, 0.9]]; return [1, -1].map((o) => [x - v * METRO.foot * o, z + u * METRO.foot * o, 1.5]); }).concat(stops.map((s) => { const [x, z, u, v] = pts[s.i], l = -METRO.platform / 2 + 0.75, o = s.side * 2.75; return [x + v * o + u * l, z - u * o + v * l, 2]; })) };
+  return { pts, len, N, stops, portals: [...portals], single: main, arches, feet: [...portals].flatMap((i) => { const [x, z, u, v] = pts[i]; if (main[i]) return [[x, z, 0.9]]; return [1, -1].map((o) => [x - v * METRO.foot * o, z + u * METRO.foot * o, 1.5]); }).concat(stops.map((s) => { const [x, z, u, v] = pts[s.i], l = -METRO.platform / 2 + 0.75, o = s.side * s.out; return [x + v * o + u * l, z - u * o + v * l, 2]; })) };
 }
 const inWater = (x, z) => Math.abs(x - riverX(z)) < RIVER_HALF + 0.4;      // the wall counts as water: nothing stands on it
 /* does this street run under the line? */
@@ -60,16 +61,17 @@ function buildMetro(k, M, look = {}) {
   /* a station: platform on one side, glass wall behind, a wing of a roof, and the lift down to the pavement */
   for (const s of M.stops) frame(s.i, () => {
     const L = METRO.platform, Y = T + 0.22, o = s.side; k.box(o * 1.95, Y - 0.28, 0, 1.5, 0.28, L, c.floor); k.box(o * 1.95, Y - 0.62, 0, 0.7, 0.36, L - 0.4, c.under); k.box(o * 1.27, Y, 0, 0.1, 0.02, L, '#f6c21f'); k.lit(-2, () => k.box(o * 1.19, Y - 0.16, 0, 0.03, 0.1, L, c.glow));
-    k.lit(-1, () => k.box(o * 2.66, Y + 0.15, 0, 0.05, 1.5, L - 0.2, c.glass)); for (let i = 0; i <= 4; i++) { const z = (i / 4 - 0.5) * (L - 0.3); k.box(o * 2.66, Y, z, 0.12, 2.35, 0.12, c.steel); k.beam([o * 2.66, Y + 2.3, z], [o * 0.4, Y + 2.86, z], 0.1, c.steel); }
+    const far = s.out > 2.75, X = o * s.out, Z = -L / 2 + 0.75; k.lit(-1, () => far ? k.box(o * 2.66, Y + 0.15, 0.65, 0.05, 1.5, L - 1.5, c.glass) : k.box(o * 2.66, Y + 0.15, 0, 0.05, 1.5, L - 0.2, c.glass)); for (let i = 0; i <= 4; i++) { const z = (i / 4 - 0.5) * (L - 0.3); k.box(o * 2.66, Y, z, 0.12, 2.35, 0.12, c.steel); k.beam([o * 2.66, Y + 2.3, z], [o * 0.4, Y + 2.86, z], 0.1, c.steel); }
     const a = [o * 2.95, Y + 2.3, -L / 2 - 0.3], b = [o * 2.95, Y + 2.3, L / 2 + 0.3], d = [o * 0.1, Y + 2.98, L / 2 + 0.9], e = [o * 0.1, Y + 2.98, -L / 2 - 0.9], f = (q, h) => [q[0], q[1] + h, q[2]]; 
     /* the roof: panes of glass between ribs of steel */
     const mix = (q, r, t) => q.map((v, i) => v + (r[i] - v) * t), spot = (u, v, h) => f(mix(mix(a, b, u), mix(e, d, u), v), h); face(f(a, 0.06), f(b, 0.06), f(d, 0.06), f(e, 0.06), c.steel, [0, 1, 0]);
     for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) { const u = i / 6 + 0.014, U = (i + 1) / 6 - 0.014, v = j / 2 + 0.05, V = (j + 1) / 2 - 0.05; k.lit(-1, () => face(spot(u, v, 0.1), spot(U, v, 0.1), spot(U, V, 0.1), spot(u, V, 0.1), (i + j) % 3 ? '#6db4d4' : '#8accdf', [0, 1, 0])); } k.lit(-2.05, () => face(a, b, d, e, '#dff6ff', [0, -1, 0]));
     face(e, d, f(d, 0.1), f(e, 0.1), c.glow, [-o, 0, 0]); face(a, b, f(b, 0.1), f(a, 0.1), c.steel, [o, 0, 0]); face(a, e, f(e, 0.1), f(a, 0.1), c.steel, [0, 0, -1]); face(b, d, f(d, 0.1), f(b, 0.1), c.steel, [0, 0, 1]);
     for (const z of [-2.6, 0.4, 3]) { k.box(o * 2.36, Y + 0.24, z, 0.34, 0.07, 1.3, '#d9a25c'); k.box(o * 2.36, Y, z, 0.2, 0.24, 0.9, c.under); }
-    k.box(o * 2.75, 0, -L / 2 + 0.75, 1.15, 0.14, 1.15, c.under); k.lit(-1.35, () => k.box(o * 2.75, 0.14, -L / 2 + 0.75, 0.92, Y + 2, 0.92, c.glass)); for (const x of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) k.box(o * 2.75 + x, 0.14, -L / 2 + 0.75 + z, 0.09, Y + 2.05, 0.09, c.steel); k.box(o * 2.75, Y + 2.18, -L / 2 + 0.75, 1.12, 0.14, 1.12, c.steel);
+    k.box(X, 0, Z, 1.15, 0.14, 1.15, c.under); k.lit(-1.35, () => k.box(X, 0.14, Z, 0.92, Y + 2, 0.92, c.glass)); for (const x of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) k.box(X + x, 0.14, Z + z, 0.09, Y + 2.05, 0.09, c.steel); k.box(X, Y + 2.18, Z, 1.12, 0.14, 1.12, c.steel);
+    if (far) { const w = s.out - 0.5 - 2.7, m = o * (2.7 + w / 2); k.box(m, Y - 0.28, Z, w, 0.28, 1.1, c.floor); k.box(m, Y - 0.44, Z, w, 0.16, 0.5, c.under); for (const q of [-0.5, 0.5]) { k.lit(-1, () => k.box(m, Y + 0.08, Z + q, w, 0.95, 0.04, c.glass)); k.box(m, Y + 1.03, Z + q, w, 0.07, 0.08, c.steel); } k.box(m, Y + 2.18, Z, w, 0.12, 1.12, c.steel); k.lit(-2, () => k.box(m, Y - 0.2, Z - 0.56, w, 0.08, 0.03, c.glow)); }
     for (const z of [-1.5, 1.5]) k.box(o * 0.2, Y + 2.95, z, 0.1, 0.5, 0.1, c.under); k.box(o * 0.2, Y + 3.35, 0, 0.16, 0.95, 3.9, '#232a3a');
-    for (const q of [1, -1]) neon(k, o * 0.2 + q * 0.09, Y + 3.82, 0, 3.6, 0.8, q > 0 ? c.glow2 : c.glow, q * Math.PI / 2, 1.3); k.mark(o * 2.4, 1.6, -L / 2 + 0.75, c.glow, 1.1);
+    for (const q of [1, -1]) neon(k, o * 0.2 + q * 0.09, Y + 3.82, 0, 3.6, 0.8, q > 0 ? c.glow2 : c.glow, q * Math.PI / 2, 1.3); k.mark(o * (s.out - 0.35), 1.6, Z, c.glow, 1.1);
   });
 }
 /* One car of a train, its middle at 0, front to +z; both ends are alike in the middle ones, `head` has a nose and lights */

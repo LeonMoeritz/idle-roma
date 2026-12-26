@@ -432,8 +432,11 @@ func _grow(a: Array) -> Array:
 
 func _arrivals(dt: float) -> void:
 	var st := stats()
-	if Game.stress.people and all.size() < city_cap():   # whoever leaves is replaced
-		for i in mini(4, city_cap() - all.size()): _spawn("car", true)
+	if Game.stress.people:      # whoever leaves is replaced; they come the ways guests come, so the town fills bit by bit
+		for i in mini(4, city_cap() - all.size() - int(aboard.train) - int(aboard.plane)):
+			var by: String = MODES[randi() % MODES.size()]
+			if by != "car" and people and by in people.carriers and int(aboard[by]) < 150: aboard[by] += 1
+			else: _spawn("car", true)
 		return
 	var now := demand()
 	var sum := 0.0

@@ -199,13 +199,13 @@ func _reached(from: Vector2i) -> Dictionary:
 
 const STATION := 55.0      # nobody walks further than this to a station
 
-## Where the lift of a station stands (buildMetro() in tools/web/js/metro.js: 2.75 to the side, 4.05 back along the line)
+## Where the lift of a station stands (buildMetro() in tools/web/js/metro.js: so far to the side, 4.05 back along the line)
 func lift_foot(line: Dictionary, k: int) -> Vector2:
 	var n: int = line.pts.size() / 2
 	var p := func(i: int) -> Vector2: return Vector2(line.pts[(i % n) * 2], line.pts[(i % n) * 2 + 1])
 	var i := int(line.stops[k][0])
 	var u: Vector2 = (p.call(i + 1) - p.call(i)).normalized()
-	return p.call(i) + Vector2(u.y, -u.x) * 2.75 * line.stops[k][1] - u * 4.05
+	return p.call(i) + Vector2(u.y, -u.x) * line.stops[k][2] * line.stops[k][1] - u * 4.05
 
 # ---- the ways by the new crossings ----
 ## Its crossings are planned by tools/crossings.py, which writes data/<city>_streets.json. Here people learn their new ways.
@@ -269,7 +269,9 @@ func _bridge(D: Dictionary, T: Dictionary, ways: Dictionary) -> void:
 		return l
 	var r := RandomNumberGenerator.new()
 	r.seed = 5
-	var doors: Array = D.doors.filter(func(q): return v(q).distance_to(Vector2(g.x, g.z)) < 60.0)
+	var doors: Array = D.doors.duplicate()
+	doors.sort_custom(func(p, q): return v(p).distance_to(Vector2(g.x, g.z)) < v(q).distance_to(Vector2(g.x, g.z)))
+	doors = doors.slice(0, 8)
 	T.climbs = []
 	T.over = {}
 	for a in ups.size(): for b in ups.size(): if a != b:

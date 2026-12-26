@@ -176,6 +176,7 @@ var deg := {}
 var arrived := 0                    # trips that ended where they should, and cars that got stuck and had to be taken away
 var gave_up := 0
 var circles := []                   # roundabouts: {ways, cars} = its lanes and turns, and how many cars may be in it
+const PACKED := 2.0      # in a stress test the streets may be so much fuller than that, bumper to bumper
 var room_for := 0                   # cars the streets can take before nothing moves any more
 var untie_in := 0.0
 var now := 0.0
@@ -312,6 +313,11 @@ func setup() -> void:
 	signals.add_walkers(func(x: float, z: float) -> bool: return people.stands(x, z), mat)
 	for w in ways: if w.node == "" and not w.outer and not w.ring: w.pace = Roads.PACE if roads.main.has(w.a + ">" + w.b) else Roads.SLOW
 	for w in ways: if w.node == "" and w.a < w.b and w.length < 6.4: signals.couple(w.a, w.b)
+	through.clear()
+	for w in ways:
+		if w.node == "" and not w.up.is_empty() and gates.has(w.a) and gates.has(w.b):
+			w.pace = OVERHEAD
+			through.append(w)
 	_sync_way_zebras()
 	signals.watch(self)
 	var all := 0.0
@@ -343,14 +349,7 @@ func setup() -> void:
 		Sunlight.moves(node)
 		add_child(node)
 		for i in int(k.n):
-			var c := Car.new()
-			c.kind = id
-			c.i = i
-			c.half = k.len / 2 * Glide.SCALE
-			c.top = k.speed * (0.9 + randf() * 0.2)
-			c.calm = randf()
-			cars.append(c)
-			_hide(c)
+			var c := _new_car(id, i)
 			if c.loop or randf() < Daily.share(Daily.CARS) and Daily.goes(id): start(c, true)
 			else: c.wait = randf() * 20
 	var counts: Dictionary = Game.data.traffic.counts
@@ -375,6 +374,47 @@ func setup() -> void:
 		cars.append(c)
 		owns.append(c)
 	_make_beams()
+	if Game.stress.cars: fill(Game.stress.cars)
+
+func _new_car(id: String, i: int) -> Car:
+	var c := Car.new()
+	var k: Dictionary = Game.data.cars[id]
+	c.kind = id
+	c.i = i
+	c.half = k.len / 2 * Glide.SCALE
+	c.top = k.speed * (0.9 + randf() * 0.2)
+	c.calm = randf()
+	cars.append(c)
+	_hide(c)
+	return c
+
+## A stress test: so many cars, of each kind as large a part as usual (0 = as many as the city has). The new ones come in where cars come in,
+## as soon as there is a gap; of those that are too many, each one goes when its trip is over (_send_home()).
+var too_many := {}
+func fill(n: int) -> void:
+	var usual := 0
+	for id in sets: usual += int(Game.data.cars[id].n)
+	for id in sets:
+		var k: Dictionary = Game.data.cars[id]
+		var there := cars.reduce(func(sum, c): return sum + int(c.kind == id), 0) as int
+		var want := int(k.n) if n == 0 else maxi(1, roundi(float(n) * k.n / usual))
+		too_many[id] = maxi(0, there - want)
+		shapes[id].grow(want)
+		for i in range(there, want): _new_car(id, i).wait = randf() * 30
+	lamps.grow(cars.size())
+
+func _send_home() -> void:
+	for i in range(cars.size() - 1, -1, -1):
+		var c := cars[i]
+		if c.mesh or not c.segs.is_empty() or int(too_many.get(c.kind, 0)) <= 0: continue
+		too_many[c.kind] -= 1
+		_hide(c)
+		cars.remove_at(i)
+
+## So many cars may be under way at most: fewer at night, and never more than the streets can take.
+func _allowed() -> float:
+	if Game.stress.cars: return minf(Game.stress.cars, room_for * PACKED)
+	return minf(fleet * (0.4 + 0.6 * minf(1.0, Game.busy() / 1.1)), room_for) * Daily.share(Daily.CARS)
 
 var mat: ShaderMaterial
 ## A vehicle with a model of its own, parked out of sight until it is needed.
@@ -425,7 +465,7 @@ func add_guest(kind: String, node: Node3D, half: float, top: float) -> Car:
 	c.on = false; c.errand = true; c.mesh = node
 	cars.append(c)
 	owns.append(c)
-	beams.instance_count = cars.size()
+	lamps.grow(cars.size())
 	return c
 
 ## The cyclists set off now, if they are not on their way already.
@@ -757,9 +797,9 @@ func _untie() -> void:
 ## from / to = {a, b, d}
 var plans := {}
 func plan(from: Dictionary, to: Dictionary) -> Array[Way]:
-	if from.a == to.a and from.b == to.b and to.d > from.d + 0.5: return [lanes[from.a + ">" + from.b]]
-	var goal: Way = lanes[to.a + ">" + to.b]      # (who parks or loads starts and ends at the kerb)
-	var start: Way = lanes[from.a + ">" + from.b]
+	var goal: Way = lanes[to.a + ">" + to.b]      # (who parks or loads starts and ends at the kerb; `way`: who is on the road already stays in its lane)
+	var start: Way = from.get("way", lanes[from.a + ">" + from.b])
+	if start == goal and to.d > from.d + 0.5: return [goal]
 	var key := "%d>%d" % [start.i, goal.i]
 	if plans.has(key): return plans[key]
 	var dist := {}
@@ -836,9 +876,13 @@ func nearest(s: Way, p: Vector2) -> float:
 			d = s.cum[i] + (s.cum[i + 1] - s.cum[i]) * t
 	return d
 
+const OVERHEAD := 1.35      # pace on a road on pillars that runs from one end of the map to the other
+var through: Array[Way] = []
+
 ## A trip runs from gate to gate, usually through some junction on the way, never turning on the spot.
 func trip() -> Array[Way]:
 	if spots.is_empty(): _number()
+	if not through.is_empty() and randf() < 0.22: return [through.pick_random()]
 	var n_gates := gates.size()
 	for i in 60:
 		var a: String = gates.pick_random()
@@ -2275,6 +2319,7 @@ func update(t: float, dt: float, night: float) -> void:
 	if untie_in < 0:
 		untie_in = 1
 		_untie()
+		if too_many: _send_home()
 		fleet = 0
 		driving = 0
 		for c in cars:
@@ -2297,8 +2342,7 @@ func update(t: float, dt: float, night: float) -> void:
 	_g_far = Glide.far
 	_g_spare = Glide.spare
 	_g_edge_top = Glide.EDGE + Ground.top
-	var most := minf(fleet * (0.4 + 0.6 * minf(1.0, Game.busy() / 1.1)), room_for)      # fewer cars at night
-	_max_driving = most * Daily.share(Daily.CARS)
+	_max_driving = _allowed()
 	# a few at a time, one after the other
 	var n_cars := cars.size()
 	pace = 0.15 if Glide.dist > Glide.OFF else clampf(n_cars / 2200.0, TURN * Glide.calm, 0.15)      # less often when there are many
@@ -2459,7 +2503,7 @@ func _turn(c: Car, t: float) -> void:
 		if c.racers and gloom > 0.2 and not c.racers.anytime:   # they only train by daylight
 			c.wait = 10
 			return
-		if not c.mesh and not c.loop and (driving >= _max_driving or not Daily.goes(c.kind)): c.wait = 2 + randf() * 3
+		if not c.mesh and not c.loop and (driving >= _max_driving or not (Game.stress.cars or Daily.goes(c.kind))): c.wait = 2 + randf() * 3
 		else:
 			start(c)
 			if not c.mesh: driving += 1
