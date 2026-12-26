@@ -31,7 +31,6 @@ FORBIDDEN_PATTERNS = [
     'tests/*',
     'models/*/pockets.res',
     'models/gastein/edge.res',
-    'models/*/*_site.res',
     'models/shanghai/cloud*.res',
     'models/*/around_house*.res',
     'models/gastein/around_far*.res',
