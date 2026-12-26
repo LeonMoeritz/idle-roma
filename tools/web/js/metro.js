@@ -21,14 +21,19 @@ function metroLine(m, avoid = []) {
   /* stations in the middle of a street; the platform is on the side given */
   const stops = m.stops.map((s) => { const e = Streets.link(s.at[0], s.at[1]), p = Streets.cut(e.pts, e.e.len * (s.t || 0.5), 0)[0]; return { i: near(p[0], p[1]), side: s.side || 1, name: s.name }; }).sort((a, b) => a.i - b.i);
   /* portals: over streets only, clear of every junction, and one at each end of a platform */
+  /* how far out a portal has its foot on this side: beside the carriageway and beside a road on pillars, wider where it has to */
+  const decks = (Streets.decks || []).map((e) => e.pts.filter((p, n) => deckAt(e, e.len * n / (e.pts.length - 1)) > 0.05));
+  const foot = (i, o) => { const [x, z, u, v] = pts[i]; return [2.56, 2.9, 3.25, 3.7, 4.2, 4.8, 5.4].find((F) => { const X = x - v * F * o, Z = z + u * F * o; return Streets.around(X, Z).d > 2.3 && !inWater(X, Z) && !decks.some((e) => e.some((p) => Math.hypot(p[0] - X, p[1] - Z) < DECK.half + 0.35)) && !avoid.some((q) => Math.hypot(q[0] - X, q[1] - Z) < q[2]); }) || 0; };
+  const clear = (i) => foot(i, 1) > 0 && foot(i, -1) > 0;
   const deg = Streets.meet, knots = Object.keys(NODES).filter((q) => deg[q] > 2).map((q) => NODES[q]), main = pts.map(([x, z]) => Streets.edges.some((e) => e.main && e.pts.some((p) => Math.hypot(p[0] - x, p[1] - z) < 1))),      // there one pillar in the green strip carries it
-    dry = pts.map(([x, z, u, v], i) => { if (main[i]) return Streets.edges.some((e) => e.main && Streets.strips(e).some(([a, b]) => { const p = Streets.cut(e.pts, a + 0.6, e.len - b + 0.6); return p.some((q) => Math.hypot(q[0] - x, q[1] - z) < 0.75); })); if (knots.some((q) => Math.hypot(q[0] - x, q[1] - z) < 8.6)) return false; const s = Streets.around(x, z); if (s.d > 0.8) return false; return [1, -1].every((o) => { const X = x - v * METRO.foot * o, Z = z + u * METRO.foot * o; return !inWater(X, Z) && !avoid.some((q) => Math.hypot(q[0] - X, q[1] - Z) < q[2]); }); });
-  const portals = new Set(); for (const s of stops) for (const o of [-1, 1]) portals.add((s.i + Math.round(o * (METRO.platform / 2 - 0.6)) + N) % N);
+    dry = pts.map(([x, z, u, v], i) => { if (main[i]) return Streets.edges.some((e) => e.main && Streets.strips(e).some(([a, b]) => { const p = Streets.cut(e.pts, a + 0.6, e.len - b + 0.6); return p.some((q) => Math.hypot(q[0] - x, q[1] - z) < 0.75); })); if (knots.some((q) => Math.hypot(q[0] - x, q[1] - z) < 8.6)) return false; const s = Streets.around(x, z); if (s.d > 0.8 || !clear(i)) return false; return true; });
+  const portals = new Set(); for (const s of stops) for (const o of [-1, 1]) {
+    const at = (l) => (s.i + Math.round(o * l) + N) % N, end = METRO.platform / 2 - 0.6; portals.add(at([0, -1, -2, 1, 2, -3].map((l) => end + l).find((l) => main[at(l)] ? dry[at(l)] : clear(at(l))) ?? end)); }
   for (let i = 0, last = -99; i < N; i++) { if (portals.has(i)) { last = i; continue; } if (!dry[i]) continue; const next = !dry[(i + 1) % N] || i - last >= METRO.step; if (next && [...portals].every((q) => Math.min(Math.abs(q - i), N - Math.abs(q - i)) >= 5)) { portals.add(i); last = i; } }
   for (const s of stops) s.out = main[s.i] ? 5.35 : 2.75;      // the lift comes down on the pavement
   /* the arches stand in the water in front of the walls */
   const wet = pts.map(([x, z]) => inWater(x, z)), arches = []; for (let i = 0; i < N; i++) if (wet[i] && !wet[(i + N - 1) % N]) { let e = i; while (wet[(e + 1) % N]) e++; arches.push([i, e]); }
-  return { pts, len, N, stops, portals: [...portals], single: main, arches, feet: [...portals].flatMap((i) => { const [x, z, u, v] = pts[i]; if (main[i]) return [[x, z, 0.9]]; return [1, -1].map((o) => [x - v * METRO.foot * o, z + u * METRO.foot * o, 1.5]); }).concat(stops.map((s) => { const [x, z, u, v] = pts[s.i], l = -METRO.platform / 2 + 0.75, o = s.side * s.out; return [x + v * o + u * l, z - u * o + v * l, 2]; })) };
+  return { pts, len, N, stops, portals: [...portals], foot, single: main, arches, feet: [...portals].flatMap((i) => { const [x, z, u, v] = pts[i]; if (main[i]) return [[x, z, 0.9]]; return [1, -1].map((o) => { const F = foot(i, o) || METRO.foot; return [x - v * F * o, z + u * F * o, 1.5]; }); }).concat(stops.map((s) => { const [x, z, u, v] = pts[s.i], l = -METRO.platform / 2 + 0.75, o = s.side * s.out; return [x + v * o + u * l, z - u * o + v * l, 2]; })) };
 }
 const inWater = (x, z) => Math.abs(x - riverX(z)) < RIVER_HALF + 0.4;      // the wall counts as water: nothing stands on it
 /* does this street run under the line? */
@@ -49,8 +54,8 @@ function buildMetro(k, M, look = {}) {
   for (const i of M.portals) if (M.single[i]) frame(i, () => {      // in the middle of a main street: one pillar, its head opens under the beam
     k.box(0, 0.1, 0, 0.86, 0.35, 1.1, c.under); k.box(0, 0.4, 0, 0.5, B - 1.3, 0.72, c.post, { taper: 0.94 }); for (const s of [1, -1]) { k.beam([s * 0.12, B - 1.1, 0], [s * 0.62, B - 0.3, 0], 0.26, c.post); k.lit(-1.7, () => k.box(s * 0.255, 1.2, 0, 0.03, B - 2.6, 0.1, s > 0 ? c.glow : c.glow2)); } k.box(0, B - 0.32, 0, 1.5, 0.34, 0.66, c.post);
   }); else frame(i, () => {
-    const F = METRO.foot; for (const s of [1, -1]) { k.box(s * F, 0, 0, 0.62, 0.3, 0.7, c.under); k.box(s * F, 0.28, 0, 0.34, B - 0.6, 0.46, c.post, { taper: 0.92 }); k.beam([s * F, B - 1.25, 0], [s * (F - 1.05), B - 0.28, 0], 0.2, c.post); k.lit(-1.7, () => k.box(s * (F - 0.18), 1.1, 0, 0.03, B - 2.6, 0.08, s > 0 ? c.glow : c.glow2)); }
-    k.box(0, B - 0.4, 0, F * 2 + 0.5, 0.42, 0.62, c.post);
+    const E = [1, -1].map((s) => M.foot(i, s) || METRO.foot); for (const s of [1, -1]) { const F = E[s > 0 ? 0 : 1]; k.box(s * F, 0, 0, 0.62, 0.3, 0.7, c.under); k.box(s * F, 0.28, 0, 0.34, B - 0.6, 0.46, c.post, { taper: 0.92 }); k.beam([s * F, B - 1.25, 0], [s * (F - 1.05), B - 0.28, 0], 0.2, c.post); k.lit(-1.7, () => k.box(s * (F - 0.18), 1.1, 0, 0.03, B - 2.6, 0.08, s > 0 ? c.glow : c.glow2)); }
+    k.box((E[0] - E[1]) / 2, B - 0.4, 0, E[0] + E[1] + 0.5, 0.42, 0.62, c.post);
   });
   for (const [a, b] of M.arches) {
     const n = 14, at = (j) => a + (b - a) * j / n, Q = (j, o) => { const t = j / n, i = Math.floor(at(j)), f = at(j) - i, p = P(i, o, 0), q = P(i + 1, o, 0); return [p[0] + (q[0] - p[0]) * f, B - 0.3 + 4 * (b - a) * 0.2 * t * (1 - t) + (t === 0 || t === 1 ? 0 : 0.2), p[2] + (q[2] - p[2]) * f]; };

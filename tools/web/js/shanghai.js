@@ -231,7 +231,7 @@ function hkPencil(k, r) {
   }
   neon(k, 0, 1.62, 2.36, 2.2, 0.42, c); const lane = walkBefore(k, 1.75); if (lane) laneSigns(k, 1.7, 3, H, r, lane); else if (r() < 0.5) hangingSign(k, 1.2, 3.4, 1.72, 0.6, 2, HK.neon[Math.floor(r() * 6)]); k.rand = old;
 }
-/* A sign that hangs far out over the street on its arm, held by two ropes; high enough for a double-decker */
+/* A sign that hangs far out over the street on its arm, held by two ropes; high enough for a bus */
 function overSign(k, z, y, R, H) {
   const c = HK.neon[Math.floor(R() * 6)], w = 1.7 + R() * 0.8, h = 0.7 + R() * 0.5, x = (R() - 0.5) * 0.8, a = z + 0.55, m = a + w / 2; k.beam([x, y + h / 2 + 0.12, z], [x, y + h / 2 + 0.12, a + w + 0.1], 0.08, HK.steelD); k.beam([x, Math.min(H - 0.2, y + h / 2 + 1.3), z], [x, y + h / 2 + 0.12, a + w * 0.8], 0.03, HK.steelD);
   k.box(x, y - h / 2 - 0.05, m, 0.12, h + 0.1, w + 0.1, HK.dark); for (const e of [-1, 1]) neon(k, x + e * 0.075, y, m, w, h, c, e * Math.PI / 2, 1.7); tube(k, x, y - h / 2 - 0.1, m, 0.13, 0.05, w + 0.1, c, 1.6); k.mark(x, y - h, m, c, 0.7);
@@ -746,7 +746,7 @@ const HK_THEME = {
   stands: () => [...ringStands(), ...gateStands()], climbs: ringWays, through: { at: [[...GATE.at, 7]], build(k, e) { shGate(k, e); shPylons(k, e); } },
   carPark: HK_CAR_PARK, blocks: HK_BLOCKS,
   metro: { way: ['cw', 'tn', 'garden', 'jordan', 'kw', 'ke', 'ks', 'nr', 'hung', 'cl', 'cs', 'qm', 'stars', 'hs', 'hc', 'hl', 'hw', 'hn', 'qn', 'bW1'],
-    stops: [{ at: ['bW1', 'cw'], name: 'Lujiazui' }, { at: ['garden', 'jordan'], name: 'Yu Garden' }, { at: ['kw', 'ke'], name: "Jing'an Temple" }, { at: ['ke', 'ks'], name: 'Hongqiao' }, { at: ['hung', 'nr'], name: 'The Bund' }, { at: ['cs', 'qm'], side: -1, name: 'Pudong South Road' }, { at: ['stars', 'hs'], name: 'Astronomy Museum' }, { at: ['hc', 'hl'], name: 'Castle of Dreams' }, { at: ['hn', 'qn'], side: -1, name: 'Pudong Avenue' }] }, deck: { tar: '#6f737c', side: '#b4b9c1' },
+    stops: [{ at: ['bW1', 'cw'], name: 'Lujiazui' }, { at: ['garden', 'jordan'], name: 'Yu Garden' }, { at: ['kw', 'ke'], name: "Jing'an Temple" }, { at: ['ke', 'ks'], name: 'Hongqiao' }, { at: ['hung', 'nr'], name: 'The Bund' }, { at: ['cs', 'qm'], side: -1, name: 'Pudong South Road' }, { at: ['stars', 'hs'], t: 0.2, name: 'Astronomy Museum' }, { at: ['hc', 'hl'], name: 'Castle of Dreams' }, { at: ['hn', 'qn'], name: 'Pudong Avenue' }] }, deck: { tar: '#6f737c', side: '#b4b9c1' },
   alley(k) { k.cyl(0, 0.05, 0, 0.08, 0.14, 1.6, 6, '#6d5647'); k.wave(0.03, () => { k.ball(0, 2.2, 0, 0.95, '#5fae55', { sy: 0.85 }); k.ball(0.5, 2, 0.25, 0.55, '#e884c0', { detail: 0 }); k.ball(-0.4, 2.65, -0.15, 0.55, '#79c25f', { detail: 0 }); k.ball(-0.45, 1.95, 0.35, 0.42, '#d85fa8', { detail: 0 }); }); },
   roadGlow: ['#ff8f4a', 0.62, 4.6], calm: { trim: '#c6cad1', square: '#a0a4ac' }, spots: HK_SPOTS, water: ['#2a7f9c', '#3593ac', '#48a8bd', '#9fdcea', '#e6f8fc'],
   grass: '#7dbb58', blobs: ['#8fca66', '#6cab4c'], pave: '#a9adb5', stones: ['#c3c7ce', '#969aa3', '#b4b8bf'], walk: '#b9bdc4', slabs: ['#a7abb3', '#d2d5da'], kerb: '#8d929b', tar: '#74777f', setts: ['#6f727c', '#878a94'], bank: '#8f959f', wall: '#a9afb9', flowers: ['#e884c0', '#ffb01f', '#ffffff', '#ff5f6a'],

@@ -221,6 +221,11 @@ async function exportCity(to) {
     /* cut off here, but tools/town_ground.py opens more pavement: then on its two sides */
     for (const e in D.starts) if (!D.starts[e].length && NODES[e]) { const [x, z] = NODES[e], q = Streets.edges.find((l) => !l.outer && (l.a === e || l.b === e)), p = q.a === e ? q.pts[0] : q.pts.at(-1); D.starts[e] = [1, -1, 1].map((d) => [r3(x + p[2] * 2.5 * d), r3(z + p[3] * 2.5 * d)]); } }
   D.doors = W.homes.map((q) => [q.x + Math.sin(q.ry) * (q.d / 2 + 1.5), q.z + Math.cos(q.ry) * (q.d / 2 + 1.5)]).filter(([x, z]) => paths.stand(x, z)).map((p) => p.map(r3));
+  /* and the houses that stand wall to wall (tools/web/js/blocks.js): a door wherever one of their two sides has room to walk in front of it */
+  for (const b of (window.bodies || []).filter((q) => Array.isArray(q[0]))) for (const [i, o] of [[1, 4], [4, 1]]) {
+    const [x, z] = b[i], dx = x - b[o][0], dz = z - b[o][1], l = Math.hypot(dx, dz) || 1, p = [x + dx / l * 1.5, z + dz / l * 1.5].map(r3);
+    if (paths.stand(...p) && !D.doors.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 9)) { D.doors.push(p); break; }
+  }
   if (view.sites.circus) { for (let i = 0; i < 4; i++) await mesh(M('chariot' + i), [[EXTRA.chariot(i), null]]); for (let i = 0; i < 2; i++) await mesh(M('fighter' + i), [[EXTRA.fighter(i), null]]); D.extras.circus = { half: CIR.half }; }
   const g = paths.grid, Z = new Uint8Array(g.W * g.H); for (let j = 0; j < g.H; j++) for (let i = 0; i < g.W; i++) Z[j * g.W + i] = paths.zebra(g.X0 + (i + 0.5) * g.S, g.Z0 + (j + 0.5) * g.S); await send(`tools/raw/${P}/walk.map`, new Blob([g.ok, Z])); D.grid = { S: g.S, X0: g.X0, Z0: g.Z0, W: g.W, H: g.H };
   /* ---- traffic ---- */

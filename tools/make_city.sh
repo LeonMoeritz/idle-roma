@@ -48,6 +48,7 @@ G torn _y -- "$c"      # is only half of something left standing?
 if [ "$n" -le 10 ]; then G wide_lamps _w -- "$c"; python3 tools/bars.py "$c"; python3 tools/stripes.py "$c" || echo "^ a crossing is in the wrong place"; python3 tools/deck_clear.py "$c" || echo "^ something sticks through a road on pillars"; python3 tools/lanes_on_road.py "$c" || echo "^ cars drive where there is no road"; python3 tools/one_line.py "$c" || echo "^ streets that lie in each other, or road without a street"; fi      # the stripes of the crossings, no further than the kerb
 OUT="$T/roam.bin" G roam_ground _o -- "$c"; python3 tools/roam.py "$c" "$T/roam.bin"      # squares, courts and lanes people may walk over, on the finished city
 OUT="$T/solid.bin" G solid _t -- "$c"; python3 tools/bend.py "$c" "$T/solid.bin"; TOP=5 python3 tools/walk_through.py "$c" "$T/solid.bin"      # nobody walks through posts and stalls
+TOP=5 python3 tools/on_lanes.py "$c" "$T/solid.bin"      # nothing stands where cars drive
 if [ "$c" != rome ]; then      # where the statue and the clocks may stand
   godot --headless --path . -- shot=none check="$T/town.tri" city="$c" look=5 transit=6 service=3 desks=1 lines=5 run=1 > /dev/null 2>&1; python3 tools/decor.py "$c" "$T/town.tri"
 fi

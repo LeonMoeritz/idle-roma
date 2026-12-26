@@ -59,6 +59,7 @@ var touched := {}            # what they were doing -> [how often, seconds]
 func _overlap(a: Traffic.Car, b: Traffic.Car) -> bool:
 	var d := b.pos - a.pos
 	if d.length() > a.half + b.half + 1: return false
+	if absf(t.high(a.segs[a.si], a.d) - t.high(b.segs[b.si], b.d)) > 1.2: return false      # one on the road on pillars, the other below it
 	var wide := func(c: Traffic.Car) -> float: return {"bus": 0.8, "vespa": 0.25, "ape": 0.6, "van": 0.75}.get(c.kind, 0.7)      # (without the mirrors)
 	var ax := [Vector2(sin(a.ry), cos(a.ry)), Vector2(sin(b.ry), cos(b.ry))]
 	for i in 4:

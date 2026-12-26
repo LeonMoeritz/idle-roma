@@ -150,7 +150,7 @@ func _city(city: String) -> void:
 			else: ways.get_or_add(key, []).append(w)
 		# from door to door, and now and then out of town
 		var gates: Array = D.starts.keys().filter(func(g): return g.begins_with("gate"))
-		for i in clampi(D.doors.size() / 4, 26, 90):
+		for i in clampi(D.doors.size(), 26, 90):
 			var a := v(D.doors[r.randi() % D.doors.size()])
 			var b := v(D.doors[r.randi() % D.doors.size()]) if i % 3 else v(D.starts[gates[r.randi() % gates.size()]][k])
 			if a.distance_to(b) < 25: continue

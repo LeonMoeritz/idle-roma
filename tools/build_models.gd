@@ -282,6 +282,9 @@ func _pave(parts: Array) -> Array:
 					if band > 40 and _lawn(piece) > 0:   # nor its airport
 						all.append(piece)
 						continue
+					if paved.g < paved.r * 1.2 and piece[0][8] >= 21 * PANE and piece[0][8] < 22 * PANE:      # a lawn laid by tools/town_ground.py; paved, it would leave a green line round it
+						all.append(piece)
+						continue
 					if piece[0][8] >= 22 * PANE and piece[0][8] < 23 * PANE:      # a trodden path of Bad Gastein: tread() in tools/outskirts.py
 						all.append(piece)
 						continue
