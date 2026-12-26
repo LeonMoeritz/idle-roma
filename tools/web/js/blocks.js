@@ -15,16 +15,17 @@ function buildBlocks(o) {
   /* A house on any four-sided plot. at(u, v) = ground plan: u runs along the ridge, v from the front to the back.
      s.front, back, start, end = which outer walls can be seen. */
   const home = homesOf(R);
-  function house(k, at, w, d, h, s) { home(k, ...at(0.5, 0.5), () => (L.build || romeHouse)(k, at, w, d, h, s)); }
+  const bodies = window.bodies = [], box = (x, z, w, d, ry, h) => { const c = Math.cos(ry), n = Math.sin(ry); bodies.push([[-1, 1], [0, 1], [1, 1], [1, -1], [0, -1], [-1, -1]].map(([a, b]) => [x + a * w / 2 * c + b * d / 2 * n, z - a * w / 2 * n + b * d / 2 * c]).concat(h)); };      // the outline of every house and its height, see tools/house_overlap.js
+  function house(k, at, w, d, h, s) { bodies.push([at(0, 0), at(0.5, 0), at(1, 0), at(1, 1), at(0.5, 1), at(0, 1), h]); home(k, ...at(0.5, 0.5), () => (L.build || romeHouse)(k, at, w, d, h, s)); }
   const style = () => ({ wall: pick(L.walls), base: pick(L.base), roof: pick(L.roofs), shutter: pick(L.shutters), cloth: pick(L.cloth), trim: L.trim || '#fdf3df' });
 
   /* ---- a few temples and little squares first, each beside a street and well apart ---- */
   const special = [], spots = []; for (const e of town) { if (e.bridge || e.ring) continue; for (let i = 7; i < e.pts.length - 7; i += 2) for (const s of [1, -1]) spots.push([e, i, s, R()]); } spots.sort((a, b) => a[3] - b[3]);
-  const claim = (n, w, d, gap, make, stands, where) => { for (const [e, i, s] of spots) { if (!n) return; FRONT = e.foot || e.front; const p = e.pts[i], q = s * (FRONT + d / 2), x = p[0] + p[2] * q, z = p[1] + p[3] * q, ry = Math.atan2(-p[2] * s, -p[3] * s); if (Math.sin(ry) + Math.cos(ry) < -0.2 || where && !where(x, z) || special.some(([a, b]) => Math.hypot(a - x, b - z) < gap) || !free(x, z, w + 0.6, d + 0.4, ry) || veils(x, z, 7)) continue; special.push([x, z]); markBox(x, z, w + 0.5, d + 0.5, ry); kitAt(x, z).at(x, 0, z, ry, (k) => stands ? k.upright(x, z, () => make(k, n)) : make(k, n)); n--; } };
+  const claim = (n, w, d, gap, make, stands, where) => { for (const [e, i, s] of spots) { if (!n) return; FRONT = e.foot || e.front; const p = e.pts[i], q = s * (FRONT + d / 2), x = p[0] + p[2] * q, z = p[1] + p[3] * q, ry = Math.atan2(-p[2] * s, -p[3] * s); if (Math.sin(ry) + Math.cos(ry) < -0.2 || where && !where(x, z) || special.some(([a, b]) => Math.hypot(a - x, b - z) < gap) || !free(x, z, w + 0.6, d + 0.4, ry) || veils(x, z, 7)) continue; special.push([x, z]); markBox(x, z, w + 0.5, d + 0.5, ry); box(x, z, w, d, ry, 9); kitAt(x, z).at(x, 0, z, ry, (k) => stands ? k.upright(x, z, () => make(k, n)) : make(k, n)); n--; } };
   /* houses with a place of their own: [width, depth, [x, z] where it should stand, build(k, x, z), fits(x, z) 0..1 = how well, name]; each takes the best plot near there, front to the street */
   window.towers = []; for (const [w, d, at, make, fits, id] of L.towers || []) {
     let best = null, top = -1e9; for (const [e, i, s] of spots) { FRONT = e.foot || e.front; const p = e.pts[i], q = s * (FRONT + d / 2), x = p[0] + p[2] * q, z = p[1] + p[3] * q, far = Math.hypot(x - at[0], z - at[1]); if (far > 50) continue; const ry = Math.atan2(-p[2] * s, -p[3] * s), v = -far * 0.03 + 2.2 * fits(x, z) + (Math.sin(ry) + Math.cos(ry) > -0.2 ? 0.5 : 0); if (v > top && free(x, z, w + 0.4, d + 0.3, ry)) { top = v; best = [x, z, ry]; } }
-    if (!best) { window.towers.push([id]); continue; } const [x, z, ry] = best; special.push([x, z]); markBox(x, z, w + 0.4, d + 0.4, ry); kitAt(x, z).at(x, 0, z, ry, (k) => make(k, x, z)); window.towers.push([id, Math.round(x), Math.round(z), +fits(x, z).toFixed(2)]);
+    if (!best) { window.towers.push([id]); continue; } const [x, z, ry] = best; special.push([x, z]); markBox(x, z, w + 0.4, d + 0.4, ry); box(x, z, w, d, ry, 20); kitAt(x, z).at(x, 0, z, ry, (k) => make(k, x, z)); window.towers.push([id, Math.round(x), Math.round(z), +fits(x, z).toFixed(2)]);
   }
   for (const [n, w, d, gap, make, where] of L.first || []) claim(n, w, d, gap, (k) => make(k, R), false, where);      // these choose their place before the houses
   if (L.shrine) claim(4, ...L.shrine, true);
@@ -43,10 +44,10 @@ function buildBlocks(o) {
     if (e.bridge || e.ring === 'piazza') continue; FRONT = e.foot || e.front; const front = FRONT;
     const n = e.pts.length - 1, step = e.len / n, point = (d, off) => { const t = Math.max(0, Math.min(n - 1e-6, d / step)), i = Math.floor(t), p = e.pts[i], q = e.pts[i + 1], m = p.map((v, j) => v + (q[j] - v) * (t - i)); return [m[0] + m[2] * off, m[1] + m[3] * off]; };
     for (const s of [1, -1]) {
-      if (e.ring && s < 0) continue; const rows = []; let run = null, limit = 0;
+      if (e.ring && s < 0) continue; const rows = [], mine = new Set(); let run = null, limit = 0, newest = [];      // mine: cells of this row but for its newest house, which the next one may touch
       const fits = (d0, d1, deep) => {
         const m = Math.ceil((d1 - d0) / 0.42), q = Math.ceil(deep / 0.42), A = point(d0, s * (FRONT + deep)), B = point(d1, s * (FRONT + deep)); if (Math.hypot(A[0] - B[0], A[1] - B[1]) < (d1 - d0) * 0.45) return false;
-        for (let i = 0; i <= m; i++) for (let j = 0; j <= q; j++) { const [x, z] = point(d0 + (d1 - d0) * i / m, s * (FRONT + 0.1 + (deep - 0.1) * j / q)); if (!open(x, z)) return false; }
+        for (let i = 0; i <= m; i++) for (let j = 0; j <= q; j++) { const [x, z] = point(d0 + (d1 - d0) * i / m, s * (FRONT + 0.1 + (deep - 0.1) * j / q)); if (!open(x, z) || mine.has(cell(x, z))) return false; }
         /* the eaves stand out: behind the house and beside it there is room for them and for those of the next one, or roofs grow into each other */
         for (let u = d0 - EAVES; u <= d1 + EAVES + 0.01; u += 0.35) for (let t = FRONT + 0.4; t <= FRONT + deep + EAVES + 0.01; t += 0.35) { if (u > d0 && u < d1 && t < FRONT + deep) continue; const c = Math.max(0, Math.min(e.len, u)), [x, z] = point(c, s * t); if (used[cell(x, z)] === HOUSE) return false; }
         const [vx, vz] = point((d0 + d1) / 2, s * (FRONT + deep / 2)); return !veils(vx, vz, L.dense ? 3 : 6);
@@ -56,7 +57,9 @@ function buildBlocks(o) {
       for (let d = 1; d < e.len - 1;) {
         if (run && run.length >= limit) { run = null; d += 1.5; continue; }   // a narrow lane now and then
         const wish = 4.8 + R() * 1.8; let ok = L.dense ? tight(d, wish) : null; if (!L.dense) for (const w of [3 + R() * 2.3, 2.8]) { if (d + w > e.len - 0.6) continue; for (const deep of [wish, 4.6, 3.8, 3.2]) if (fits(d, d + w, deep)) { ok = [w, deep]; break; } if (ok) break; }
-        if (!ok) { run = null; d += L.dense ? 0.15 : 0.4; continue; } if (!run) { rows.push(run = []); limit = L.dense ? 60 : 6 + Math.floor(R() * 6); } run.push({ d0: d, d1: d + ok[0], deep: ok[1] }); d += ok[0];
+        if (!ok) { run = null; d += L.dense ? 0.15 : 0.4; continue; } if (!run) { rows.push(run = []); limit = L.dense ? 60 : 6 + Math.floor(R() * 6); } run.push({ d0: d, d1: d + ok[0], deep: ok[1] });
+        newest.forEach((c) => mine.add(c)); newest = []; for (let u = 0; u <= 1.001; u += 0.4 / ok[0]) for (let t = 0; t <= 1.001; t += 0.4 / ok[1]) newest.push(cell(...point(d + ok[0] * u, s * (FRONT + ok[1] * t))));
+        d += ok[0];
       }
       for (const q of rows) q.forEach((v, i) => {
         const w = v.d1 - v.d0, dm = (v.d0 + v.d1) / 2, m = point(dm, 0), m1 = point(dm, s), ry = Math.atan2(m[0] - m1[0], m[1] - m1[1]), at = (u, t) => point(v.d0 + w * u, s * (front + v.deep * t)), [x, z] = at(0.5, 0.5);
