@@ -41,10 +41,12 @@ function usePlan(p) {
     /* goes on exactly the way the street in town arrives and is then steered like a car: never more than five degrees in three metres, so there is no kink anywhere */
     const t = (v.length > 2 ? new THREE.CatmullRomCurve3(v, false, 'centripetal') : new THREE.LineCurve3(v[0], v[1])).getTangent(1), dir = Math.atan2(t.z, t.x), rad = Math.atan2(g[1] - MAP.z, g[0] - MAP.x), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), q = wrap(rad - dir);
     const room = (x, z) => (x - riverX(z)) * bank, bank = Math.sign(g[0] - riverX(g[1])), first = Math.min(room(g[0], g[1]), RIVER_HALF + 7), pts = [id], bend = (id.length * 1.7 + g[0] * 0.13 + g[1] * 0.07) % 6.28, STEP = 3, FAR = 60, END = 279; let [x, z] = g, a = dir;
+    const T = p.tracks, beside = (x, z) => ((z - T[0][1]) * (T[1][0] - T[0][0]) - (x - T[0][0]) * (T[1][1] - T[0][1])) / Math.hypot(T[1][0] - T[0][0], T[1][1] - T[0][1]), side = T && Math.sign(beside(g[0], g[1])), least = T && Math.min(45, Math.abs(beside(g[0], g[1])) - 1), along = T && Math.atan2(T[1][1] - T[0][1], T[1][0] - T[0][0]);
     for (let l = STEP; l <= END; l += STEP) {
       const k = Math.min(1, l / 40), want = room(g[0], g[1]) > 60 ? 0 : first + (RIVER_HALF + 7 + l * 0.08 - first) * Math.min(1, l / 45);
       let to = dir + q * k + Math.sin(bend + l / 26) * (l > 50 ? 0.26 : 0.08) * k; const nx = x + Math.cos(to) * 9, nz = z + Math.sin(to) * 9;
       if (room(nx, nz) < want) { const s = Math.sign(Math.sin(a)) || 1, h = Math.atan2(s, (riverX(z + s * 4) - riverX(z - s * 4)) / 8); to = h - s * bank * Math.min(0.5, 0.06 * (want - room(x, z))); }      /* stay on this side of the river: along its bank, and a little away from it */
+      const gap = T && side * beside(x + Math.cos(to) * 9, z + Math.sin(to) * 9); if (T && gap < least && Math.cos(to - along) > 0) to = along + side * Math.min(0.5, 0.05 * (least - gap));      /* never onto the railway (`tracks` of the plan: from the station into the distance) */
       if (l > 4) a += Math.max(-0.087, Math.min(0.087, wrap(to - a)));
       x += Math.cos(a) * STEP; z += Math.sin(a) * STEP; if (l === FAR) { NODES['far' + id] = [x, z]; pts.push('far' + id); } else pts.push([x, z]);
     }

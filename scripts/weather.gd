@@ -95,7 +95,7 @@ func tick(dt: float) -> void:
 	else:
 		left -= dt
 		if left < 0: turn_to(not falls and not (Game.has_seasons() and Game.year >= 3))       # in winter it is snow, and that lies there already
-	gloom = move_toward(gloom, 1.0 if falls or rain > 0.2 else 0.0, dt / 8.0)
+	gloom = move_toward(gloom, 1.0 if falls or rain > 0.2 else 0.0, dt / 16.0)
 	rain = move_toward(rain, 1.0 if falls and gloom > 0.7 else 0.0, dt / 7.0)
 	storm = move_toward(storm, 1.0 if falls and thunders and stormy_season() else 0.0, dt / 8.0)
 	_flash(dt)

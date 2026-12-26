@@ -152,7 +152,8 @@ func _sort(n: Node) -> void:
 	low = clampf(box.position.y, -30, low)
 
 ## How far the sun may be behind before the still picture is taken anew, in degrees. While the camera travels nothing can be faded over: rarely then.
-func _patience() -> float: return 6.0 if Quality.lame else 2.5 if not calm else 0.7 if Quality.step < 2 else 1.4
+## But the end of a tower's shadow jumps metres in such a step: smaller ones where there are towers.
+func _patience() -> float: return 6.0 if Quality.lame else (0.8 if top > 60 else 2.5) if not calm else 0.7 if Quality.step < 2 else 1.4
 
 func _behind() -> float: return rad_to_deg(aim.angle_to(sun.global_basis.z)) if aim != Vector3.ZERO else 0.0
 

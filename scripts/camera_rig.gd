@@ -286,6 +286,7 @@ func _dissolve() -> void:
 		if near and not veils.has(n): veils[n] = _veil(n, orig)
 		var target: ShaderMaterial = _near_for(orig) if near else orig
 		if n.material_override != target: n.material_override = target
+		main.plate.dissolves(n, near)
 		var lv: GeometryInstance3D = main.plate.live.get(n)
 		if is_instance_valid(lv) and lv.material_override != target: lv.material_override = target
 		if veils.has(n):

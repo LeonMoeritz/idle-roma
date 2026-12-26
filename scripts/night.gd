@@ -143,23 +143,26 @@ const RISE := 5.3            # hours at which sun and moon change places. Hardly
 const SET := 20.3
 const WIDE := 82.0           # degrees from due south, at sunrise and at sunset
 const LOW := 23.0            # how high it stands then
-const LOW_IN := {"shanghai": 40.0}      # among towers, or the shadow of one lies over half of the town for a while
+const LOW_IN := {"shanghai": 48.0}      # among towers, or the shadow of one lies over half of the town for a while ...
+const WIDE_IN := {"shanghai": 28.0}     # ... and sweeps over whole streets within seconds: a day lasts twelve minutes
 const MOON := 48.0           # the moon goes a shorter way, as far to either side of south, and stays high
 
 ## Where the light comes from at hour h. South is +z, the sun rises over +x. `usual` = the light of this city's data: at noon it stands a little higher than that.
 static func way(h: float, usual: Vector3) -> Vector3:
 	var low: float = LOW_IN.get(Game.city, LOW)
+	var wide: float = WIDE_IN.get(Game.city, WIDE)
 	var up := low
 	var side := 0.0
 	var high := rad_to_deg(asin(usual.normalized().y)) + 6
 	if h > RISE and h < SET:
 		var t := (h - RISE) / (SET - RISE)
-		side = lerpf(WIDE, -WIDE, t)
+		side = lerpf(wide, -wide, t)
 		up = lerpf(low, high, pow(sin(t * PI), 0.85))
 	else:
 		var t := fposmod(h - SET, 24) / (24 - SET + RISE)
-		side = lerpf(MOON, -MOON, t)
-		up = lerpf(high - 14, high, sin(t * PI))
+		var moon := minf(MOON, wide)
+		side = lerpf(moon, -moon, t)
+		up = lerpf(high if Game.city in LOW_IN else high - 14, high, sin(t * PI))
 	return Vector3(sin(deg_to_rad(side)) * cos(deg_to_rad(up)), sin(deg_to_rad(up)), cos(deg_to_rad(side)) * cos(deg_to_rad(up)))
 
 func update(h := Game.hour(), fixed := false) -> void:

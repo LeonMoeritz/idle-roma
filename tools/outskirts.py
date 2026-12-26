@@ -1612,7 +1612,14 @@ def build(city):
                 if k > 0: longer = (p, p['pts'] + more)
                 else: later = [longer, (p, more[::-1] + p['pts'])]
             tunnel = Bore(pts); pts[:] = tunnel.open; D['tunnel'] = {'x': round(tunnel.x, 2), 'z': tunnel.z, 'dx': round(tunnel.dx, 4), 'dz': round(tunnel.dz, 4)}      # tools/relief.py keeps the ground level there
-        for i in range(0 if wild else 26): a += 0.045 * math.sin(i * 0.33 + w); x += 6 * math.cos(a); z += 6 * math.sin(a); pts.append((x, z))
+        rails_ = [(t, *(lambda p, q: (p, math.atan2(q[1] - p[1], q[0] - p[0])))(away(t)(0), away(t)(100))) for t in D['transit'] if t['kind'] == 'train' and not t.get('rail')]
+        beside = lambda o, b, x, z: ((x - o[0]) * math.cos(b) + (z - o[1]) * math.sin(b), (z - o[1]) * math.cos(b) - (x - o[0]) * math.sin(b)); least = [min(45, abs(beside(o, b, x, z)[1])) if beside(o, b, x, z)[0] > 0 else 20 for _, o, b in rails_]
+        for i in range(0 if wild else 26):
+            a += 0.045 * math.sin(i * 0.33 + w)
+            for (_, o, b), l in zip(rails_, least):      # never onto the railway: along with it, and a little away from it
+                on, off = beside(o, b, x + 12 * math.cos(a), z + 12 * math.sin(a)); k = math.copysign(1, beside(o, b, x, z)[1])
+                if on > 0 and k * off < l and k * math.sin(a - b) < 0.05: a += max(-0.12, min(0.12, math.remainder(b + k * 0.06 - a, math.tau)))
+            x += 6 * math.cos(a); z += 6 * math.sin(a); pts.append((x, z))
         roads.append(pts); last = [[p[:2] for p in o['pts']][::k] for o, k in ((next(o for o in D['traffic']['paths'] if o.get('b') == q['a'] and o.get('a') != q['b']), 1), (next(o for o in D['traffic']['paths'] if o.get('a') == q['a'] and o.get('b') != q['b']), -1))]; e = [((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2) for a_, b_ in zip(last[0][-3:], last[1][-3:])]; gates.append([p for p in e if 0.3 < math.dist(p, roads[-1][0]) < 1.4])
         if made:                                # straight on from the gate itself, or a piece is missing where two streets meet there
             n = town_json['nodes'][q['a']]; p = next(p for p in pts if math.dist(n, p) > 1.0); l = math.dist(n, p); gates[-1] = [(n[0] + (n[0] - p[0]) / l * 2.5, n[1] + (n[1] - p[1]) / l * 2.5), tuple(n)]; pts[:] = [q for q in pts if math.dist(n, q) > 0.3]

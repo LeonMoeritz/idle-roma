@@ -15,5 +15,7 @@ models/_l.gd
 models/*/live_*.res
 # Builds
 *.pck
+*.apk
+*.idsig
 *.wasm
 __pycache__/

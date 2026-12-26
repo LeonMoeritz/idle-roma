@@ -1282,8 +1282,9 @@ uniform float veil = 1.0;       // 0 = only how far away things are, so that aft
 #endif
 #ifdef PLATE
 uniform float land = 0.0;       // 1 = the ground around the city: a hillside is not a tower and stays
+uniform float close_ = 0.0;     // 1 = stands right in front of the camera and dissolves (scripts/camera_rig.gd)
 #else
-const float land = 0.0;
+const float land = 0.0, close_ = 1.0;
 #endif
 void fragment() {
 #if defined(NEARBY) || defined(PLATE) || defined(VEIL)
@@ -1294,7 +1295,7 @@ void fragment() {
 #else
 	float till = g_near.y;
 #endif
-	if (g_near.y > 0.0 && land < 0.5 && over_ground > 0.15 && PROJECTION_MATRIX[3][3] == 0.0 && -VERTEX.z < g_near.z && (-VERTEX.z < till || !FRONT_FACING)) {
+	if (g_near.y > 0.0 && close_ > 0.5 && land < 0.5 && over_ground > 0.15 && PROJECTION_MATRIX[3][3] == 0.0 && -VERTEX.z < g_near.z && (-VERTEX.z < till || !FRONT_FACING)) {
 #ifdef VEIL
 		if (!FRONT_FACING || -VERTEX.z < g_near.x) discard;
 	} else discard;

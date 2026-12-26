@@ -56,6 +56,8 @@ var town: Array[GeometryInstance3D] = []
 var twins := {}              # a piece of the city -> its double, seen by the three cameras only
 var live := {}               # a piece of the city -> the part of it that sways or ripples
 var mats := {}               # material -> the one of the double
+var close := {}            # the same for what stands right in front of the camera and dissolves there
+var both := {}
 var todo: Array[MeshInstance3D] = []
 var checked := -1
 const SPOTS := 1200          # so many pixels are compared ...
@@ -136,10 +138,14 @@ func _add(n: GeometryInstance3D) -> void:
 		m.shader = preload("res://shaders/plate_tinted.gdshader") if from.shader == preload("res://shaders/tinted.gdshader") else preload("res://shaders/plate.gdshader")
 		if from == get_parent().land: m.set_shader_parameter("land", 1.0)
 		mats[from] = m
+		var c: ShaderMaterial = m.duplicate()
+		c.set_shader_parameter("close_", 1.0)
+		close[from] = c
 	var t: GeometryInstance3D = MultiMeshInstance3D.new() if n is MultiMeshInstance3D else MeshInstance3D.new()
 	if n is MultiMeshInstance3D: t.multimesh = n.multimesh
 	else: t.mesh = n.mesh
 	t.material_override = mats[from]
+	both[n] = [t, from]
 	t.custom_aabb = n.custom_aabb
 	t.extra_cull_margin = n.extra_cull_margin
 	t.layers = DIM | SUN | DEEP | Blend.BELOW | Hollows.TOPS
@@ -325,8 +331,9 @@ func _take(all: bool) -> void:
 	due.clear()
 	age = 0.0
 	for m: ShaderMaterial in mats:
-		mats[m].set_shader_parameter("flood", m.get_shader_parameter("flood"))
-		mats[m].set_shader_parameter("reach", eye.far)
+		for its: ShaderMaterial in [mats[m], close[m]]:
+			its.set_shader_parameter("flood", m.get_shader_parameter("flood"))
+			its.set_shader_parameter("reach", eye.far)
 	paint.set_shader_parameter("reach", eye.far)
 	var anew := false          # new buffers: the first picture in them can come out black, so it is taken a second time before anybody sees it
 	for v in pics:
@@ -378,3 +385,10 @@ func _ready_to_go() -> bool:
 			live[n] = t
 		if live[n]: live[n].mesh = m
 	return todo.is_empty()
+
+## What dissolves in front of the camera (scripts/camera_rig.gd) does so in the pictures too, and nothing else does
+func dissolves(n: GeometryInstance3D, yes: bool) -> void:
+	var b: Array = both.get(n, [])
+	if b.is_empty() or not is_instance_valid(b[0]): return
+	var m: ShaderMaterial = (close if yes else mats)[b[1]]
+	if b[0].material_override != m: b[0].material_override = m

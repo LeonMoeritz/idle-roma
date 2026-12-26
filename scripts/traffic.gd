@@ -49,6 +49,7 @@ class Way:
 	var signed: Array[Way] = []  # ... and where signs say who goes first
 	var pace := 1.0          # how fast it is compared with an ordinary street
 	var left := false        # turns left
+	var front := -1.0        # how far somebody turning left may drive up to wait for a gap, -1: not known yet
 	var says := 0            # what cars indicate here: 1 left, 2 right
 	var fed_by: Way          # the lane the last car came from (zip merging)
 	var fed: Dictionary[Way, float] = {}    # lane -> when a car came from there last
@@ -96,6 +97,9 @@ class Car:
 	var stop := 0.0
 	var arrived := false
 	var why := FREE           # why it may not enter the junction ahead
+	var midst: Way            # turning left, it has driven into the junction already and waits there for a gap in the oncoming traffic
+	var looks := 0.0         # when it asks for that gap again
+	var front := 0.0          # how far along that way its front may go until then
 	var by: Car               # ... and who is in the way
 	var asked := 0.0          # since when it has been waiting there
 	var again := 0.0          # when it looks again whether it may go: 20 times a second while it stands
@@ -933,6 +937,7 @@ func _release(c: Car) -> void:
 		for i in range(hs.size() - 1, -1, -1):
 			if hs[i][0] == c: hs.remove_at(i)
 	c.held.clear()
+	c.midst = null
 	if not c.segs.is_empty(): c.segs[c.si].cars.erase(c)
 
 func _hits_zebra(s: Way, d0: float, d1: float) -> bool:
@@ -1561,6 +1566,7 @@ func may_enter(c: Car, t: Way) -> bool:
 	var h: Array = holds[t_node]
 	for q: Array in h:
 		if q[0] == c: return true
+	var inside := c.midst == t
 	if c.why == FREE:
 		c.asked = now
 		c.kept_out = INF
@@ -1608,9 +1614,9 @@ func may_enter(c: Car, t: Way) -> bool:
 		if smart and over >= 0 and not _fits(c, t, h): over = -size
 		elif smart and over < 0 and _sees_room(c, t_to, h): over = 0
 		if over < 0 and not _drains(t_to, h, over): return _no(c, ROOM, coming if coming else _last(t_to))
-		var first := _zip(t)
+		var first: Car = null if inside else _zip(t)      # who waits in the junction already is in the way of all the others there: it goes first
 		if first: return _no(c, ROOM, first)
-	if smart and not t_to.ring and not t_from.ring and not c.push and _would_stop_in(c, t, h):
+	if smart and not inside and not t_to.ring and not t_from.ring and not c.push and _would_stop_in(c, t, h):
 		if c.v < 0.4: _let_go_one(c, t_to.z_items[0].z, _step)
 		return _no(c, WAIT)
 	if not t_to.tracks.is_empty() and t_to.tracks[0][0] < c.half * 2.0 + 1.4:   # the barrier right behind the junction
@@ -1618,7 +1624,7 @@ func may_enter(c: Car, t: Way) -> bool:
 		if shut.call(k[2].x, k[2].y): return _no(c, WAIT)
 		for o in t_to.cars: if o.d - o.half < k[1] + c.half * 2.0 + 0.9: return _no(c, ROOM, o)
 	# red is red (§ 37). Who had to let oncoming traffic pass while it was green clears the junction when the lights change.
-	if signals.on and not signals.open(t_node, t_from.a):
+	if signals.on and not inside and not signals.open(t_node, t_from.a):
 		var to_line := _to_line(c, t)
 		var makes := smart and _makes_it(c, t_node, t_from.a, to_line - c.half - t_from.length + minf(t_from.halt, t_from.length))
 		var clears := t.left and (c.why == YIELD or c.why == CLASH) and signals.clearing(t_node, t_from.a) and (not smart or to_line - c.half < 1.5)
@@ -1632,8 +1638,9 @@ func may_enter(c: Car, t: Way) -> bool:
 			var qw: Way = q[1]
 			var qi := qw.i
 			var qo: Car = q[0]
+			if qo.midst == qw and _is_oncoming(qw, t): continue
 			if t.beside.has(qi) and maxf(c.half, qo.half) > 2 and not _is_past(qo, qw, 0): return _no(c, CLASH, qo)
-			if t.clash.has(qi) and not _is_past(qo, qw, t.clash[qi]) and not (smart and _will_be_past(c, t, qo, qw)): return _no(c, CLASH, qo)
+			if t.clash.has(qi) and not _is_past(qo, qw, t.clash[qi]) and not (smart and _will_be_past(c, t, qo, qw)): return _no(c, CLASH, qo) or not inside and _moves_up(c, t, h)
 	if t.z_count > 0:
 		var ch2 := c.half * 2.0
 		for zr in t.z_items:
@@ -1668,15 +1675,14 @@ func may_enter(c: Car, t: Way) -> bool:
 				for o in u.from.cars:
 					if ufl - o.d < 3.6 and o.v > 0.3 and next(o) == u: return _no(c, WAIT)
 		var o := _right_of_way(c, t)
-		if o: return _no(c, YIELD, o)
-	var waits := _let_in(c, t)
+		if o: return _no(c, YIELD, o) or not inside and _moves_up(c, t, h)
+	var waits: Car = null if inside else _let_in(c, t)
 	if waits: return _no(c, YIELD, waits)
 	# a street too short to wait in: only go when the way through the junction behind it is free as well
-	var on := next(c, 4 if next(c, 2) == t else 3)
+	var on := next(c, 2 if c.segs[c.si] == t else 4 if next(c, 2) == t else 3)
 	# (the same for a bus that fits neither in front of the crossing there nor behind it: it would block this one)
 	if (short and c.half > t.stand or smart and not t_to.ring and c.half * 2.0 > _longest(t_to)) and not (smart and t_from.ring) and on and on.node != "" and on != t and not may_enter(c, on): return false
-	h.append([c, t])
-	c.held.append(t_node)
+	_hold(c, t, h)
 	t_to.fed_by = t_from
 	if smart: t_to.fed[t_from] = now
 	c.why = FREE
@@ -1687,6 +1693,53 @@ func may_enter(c: Car, t: Way) -> bool:
 		for zr in t.z_items:
 			if not smart or zr.room_before < ch2_c: _claim(zr.z)
 	return true
+
+func _hold(c: Car, t: Way, h: Array) -> void:
+	h.append([c, t])
+	if not t.node in c.held: c.held.append(t.node)
+
+## Do these two come from opposite sides while the lights are green for both?
+func _is_oncoming(w: Way, t: Way) -> bool:
+	var a := w.from.pts
+	var b := t.from.pts
+	return (a[-1] - a[-2]).normalized().dot((b[-1] - b[-2]).normalized()) < -0.7
+
+## Whoever turns left does not wait behind the line for a gap in the oncoming traffic, but drives up to where that passes (§ 9.3). Those
+## who follow come closer, and get past if there is room; when the lights change, it clears the junction (§ 11.3).
+func _moves_up(c: Car, t: Way, h: Array) -> bool:
+	if not smart or not t.left or c.half > 1.4 or not signals.on or not signals.open(t.node, t.from.a) or t.to.ring or t.from.ring: return false
+	for q: Array in h:
+		if q[1] == t and q[0].midst == t: return false
+		if t.clash.has(q[1].i) and not _is_past(q[0], q[1], t.clash[q[1].i]) and not _is_oncoming(t, q[1]): return false
+	if t.front < 0:
+		t.front = t.length
+		for w: Way in into[t.node]: for u in w.turns: if t.clash.has(u.i) and _is_oncoming(t, u): t.front = minf(t.front, _until(t, u) - 0.1)
+		for zr in t.z_items: t.front = minf(t.front, zr.d - rim - 0.1)
+	if t.front < 1.0 or t.front >= t.length: return false
+	c.midst = t
+	c.front = t.front
+	_hold(c, t, h)
+	return true
+
+const CLEARS := 6.0        # after so long in the middle it goes on up to the bumper of the one in front: it is in everybody's way (§ 11.3)
+
+## Is there a gap now? It asks as if it stood at the line still.
+func _turns_now(c: Car) -> bool:
+	if now < c.looks: return false
+	c.looks = now + 0.1
+	var t := c.midst
+	var h: Array = holds[t.node]
+	for i in h.size():
+		if h[i][0] == c and h[i][1] == t:
+			h.remove_at(i)
+			c.held.erase(t.node)
+			break
+	if c.still > CLEARS: c.push = true
+	if may_enter(c, t):
+		c.midst = null
+		return true
+	_hold(c, t, h)
+	return false
 
 ## Traffic that never ends: somebody who could go first holds back for whoever has waited in front of the junction for so long, if
 ## they can still stop (§ 11.3). Who does this car let in?
@@ -1879,6 +1932,7 @@ func _to_line(c: Car, t: Way) -> float:
 	var segs := c.segs
 	var sz := segs.size()
 	var si := c.si
+	if segs[si] == t: return far
 	var is_loop := c.loop
 	for n in 5:
 		var idx := (si + n) % sz if is_loop else si + n
@@ -2189,7 +2243,7 @@ func _watch(c: Car, s: Way, nx: Way, far: float) -> float:
 	for q in all:
 		if q[0] == c: return gap      # (those after it look out for this one)
 		var w: Way = q[1]
-		if w.to == t.to or not t.clash.has(w.i) or _is_past(q[0], w, t.clash[w.i]): continue
+		if w.to == t.to or not t.clash.has(w.i) or _is_past(q[0], w, t.clash[w.i]) or q[0].midst == w and _is_oncoming(w, t): continue
 		var room := _until(t, w) - front
 		if room > -0.4:
 			gap = minf(gap, maxf(0, room) + 0.6)
@@ -2624,6 +2678,7 @@ func _find_tracks(w: Way) -> void:
 
 func _give_back_way(c: Car, t: Way) -> void:
 	if t == null or t.node == "" or not t.node in c.held: return
+	if c.midst == t: c.midst = null
 	var h: Array = holds[t.node]
 	var still_held := false
 	for i in range(h.size() - 1, -1, -1):
@@ -2679,7 +2734,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 			and not _makes_it(c, nx.node, line.a, left - ch - line.length + minf(line.halt, line.length)) \
 			and left - ch > minf(0.25, c.v * 0.3) + c.v * c.v / (10.0 if (left - ch) * 2 / (c.v + 4.6) > signals.yellow_left(nx.node, line.a) else 6.0) \
 			and not (c.v > 1 and _would_block(c, s)) and line.length - left + ch < line.halt + 1      # (past the line it clears the junction)
-		if brakes or (c.still > 0.5 or is_loop and c.dwell > 0) and c.wakes == 0: _give_back(c)
+		if brakes or (c.still > 0.5 or is_loop and c.dwell > 0) and c.wakes == 0 and c.midst == null: _give_back(c)
 	var vmax := c.top * (1.6 if s.outer else s.pace)
 	var gap := gap_ahead(c)
 	var open_ := gap
@@ -2713,6 +2768,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 	if smart and bend and s.outer and not line.outer: vmax = minf(vmax, sqrt(pow(c.top * line.pace, 2) + (s.length - c.d) * 7))      # comes into the town
 	var stop := _watch(c, s, nx, left) if smart and not c.held.is_empty() else 99.0      # behind somebody who takes long to get out of the way
 	gap = minf(gap, stop)
+	if c.midst and not _turns_now(c): gap = minf(gap, (-c.d if s == c.midst else left) + c.front - ch + 0.7)
 	var last := c.errand and si == sz - 1
 	if last: vmax = minf(vmax, sqrt(maxf(0, c.stop - c.d) * 9) + 0.12)   # roll up to the spot
 	if is_loop: vmax = minf(vmax, _to_stop(c, dt))
@@ -2810,7 +2866,7 @@ func _drive(c: Car, t: float, dt: float) -> void:
 	if gap < 0.3 and reason: c.v = 0
 	if c.v > 1: c.blocked = 0
 	c.still = c.still + dt if c.v < 0.08 else 0.0
-	if c.why != FREE and c.still > (PATIENCE if c.why == ROOM else PATIENCE * 5) * (1 + c.detours) and not is_loop and c.detours < 8:
+	if c.why != FREE and c.midst == null and c.still > (PATIENCE if c.why == ROOM else PATIENCE * 5) * (1 + c.detours) and not is_loop and c.detours < 8:
 		c.detours += 1
 		if _detour(c): c.why = FREE
 	if c.still > LOST and c.gone == 0:

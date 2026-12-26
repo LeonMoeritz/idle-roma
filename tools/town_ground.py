@@ -46,6 +46,16 @@ rgb = lambda h: tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
 def areas(g): return [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > 1e-3]
 def closed(g, r): return g.buffer(r, quad_segs=6).buffer(-r, quad_segs=6)
 def opened(g, r): return g.buffer(-r, quad_segs=6).buffer(r, quad_segs=6)
+def tapered(l, half, ends, over=2.5):
+    """A street as a surface. `ends`: half its width at both ends; where that is less (a wide street that meets a narrow one) it gets narrower over the last metres,
+       or its corners stick out on the far side of the other street"""
+    whole = l.buffer(half, quad_segs=8, cap_style='flat', join_style='round'); L = l.length; cut = [over if e < half - 1e-6 and L > 3 * over else 0 for e in ends]
+    if not any(cut): return whole
+    parts = [substring(l, cut[0], L - cut[1]).buffer(half, quad_segs=8, cap_style='flat', join_style='round')]
+    for i, e in enumerate(ends):
+        for k in range(8 if cut[i] else 0):
+            a, b = k / 8 * over, (k + 1) / 8 * over + 0.02; q = substring(l, a, b) if i == 0 else substring(l, L - b, L - a); parts.append(q.buffer(e + (half - e) * (k + 0.5) / 8, cap_style='flat'))
+    return unary_union(parts)
 
 class Ground:
     def __init__(self, hills):
@@ -311,7 +321,7 @@ def main(city):
     lines = [(e, LineString([q[:2] for q in e['pts']])) for e in T['edges']]
     # ---- streets ----
     span = lambda k: (sorted((e.get('wide', 0) for e in T['edges'] if k in (e['a'], e['b'])), reverse=True) + [0])[:2]      # a junction is as wide as the second widest street there; `wide`: see KINDS in tools/web/js/streets.js
-    cap = lambda r: unary_union([l.buffer(r + e.get('wide', 0), quad_segs=8, cap_style='flat', join_style='round') for e, l in lines] + [Point(n).buffer(r + min(span(k)), quad_segs=8) for k, n in T['nodes'].items() if not k.startswith(('gate', 'far'))])
+    cap = lambda r: unary_union([tapered(l, r + e.get('wide', 0), [r + (e.get('wide', 0) if k.startswith(('gate', 'far')) else min(span(k))) for k in (e['a'], e['b'])]) for e, l in lines] + [Point(n).buffer(r + min(span(k)), quad_segs=8) for k, n in T['nodes'].items() if not k.startswith(('gate', 'far'))])
     ends = []
     for e, l in lines:
         for k, i in ((e['a'], 0), (e['b'], -1)):

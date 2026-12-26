@@ -31,7 +31,7 @@ func build() -> Control:
 	return _game()
 
 ## The developer page is there while the game is being made: in Godot and on the test page, but not in the app of a store.
-func _dev() -> bool: return OS.is_debug_build() or OS.has_feature("web")
+func _dev() -> bool: return OS.is_debug_build() or OS.has_feature("web") or OS.has_feature("speedtest")
 func _page() -> String: return ui.page if PAGES.has(ui.page) and (ui.page != "dev" or _dev()) else "game"
 
 func _again(sound := "tap") -> void:
@@ -283,7 +283,7 @@ func _ask(what: String) -> void:
 		var got = JavaScriptBridge.eval("prompt(%s,%d)" % [JSON.stringify(Game.t("How many?")), Game.stress[what]], true)
 		if got is String and got.strip_edges().is_valid_int(): _stress(what, int(got))
 		return
-	var box := AcceptDialog.new()
+	var box = ClassDB.instantiate("AcceptDialog")      # by name: the small engine of the browser game does not have it
 	var line := LineEdit.new()
 	line.text = str(Game.stress[what])
 	box.title = Game.t("How many?")

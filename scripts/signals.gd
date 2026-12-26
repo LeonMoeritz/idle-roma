@@ -232,9 +232,9 @@ func show_all(yes: bool) -> void:
 # they do not use goes back to the main road. Nobody waits for nothing: when no more cars come, green ends as soon as somebody
 # else asks for it, whatever time it is in the cycle. In between come yellow, red for all until the junction is clear, and red with
 # yellow. Everything in this little world moves about twice as fast as in a real one, and so the times are half as long.
-const CYCLE := 28.0
+const CYCLE := 36.0
 const COMING := 5.0         # green on the main road goes on while a car gets to the line in so many seconds, so that a platoon stays together,
-const GAP := 2.0            # and in the other streets in so many
+const GAP := 2.5            # and in the other streets in so many
 const ASK := 3.0            # a red light notices a car so many seconds before it gets there
 const AMBER := 2.0          # yellow
 const CLEAR := 0.8          # red for all: a moment later people have green; with yellow and READY long enough for whoever has just set foot on the crossing
@@ -243,7 +243,7 @@ const LATE := 5.0            # ... and so much longer at most for whoever is bet
 const BETWEEN := AMBER + CLEAR + READY
 const MORE := 3.0           # seconds of green more for a street that is jammed
 const EXTRA := 7.0          # ... and for a car that has waited too long already
-const LEAST := 5.0          # seconds of green at least
+const LEAST := 7.0          # seconds of green at least
 const WAVE := 5.0           # metres per second: the speed the green waves run at
 
 ## stages: what has green together, one after the other: [junction, phase], ... Two junctions with no room to wait in between are

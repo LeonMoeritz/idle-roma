@@ -18,7 +18,7 @@ function buildDecks(k, look = {}) {
     const face = (a, b, q, r, color, N = [0, 1, 0]) => { const u = b.map((v, i) => v - a[i]), w = r.map((v, i) => v - a[i]), t = (u[1] * w[2] - u[2] * w[1]) * N[0] + (u[2] * w[0] - u[0] * w[2]) * N[1] + (u[0] * w[1] - u[1] * w[0]) * N[2]; k.raw(t > 0 ? [...a, ...b, ...q, ...a, ...q, ...r] : [...a, ...q, ...b, ...a, ...r, ...q], color); };
     for (let i = 0; i < n; i++) {
       const a = at[i], b = at[i + 1], low = (q) => q.h < 2.1 ? 0 : q.f, A = low(a), Z = low(b), air = Math.min(a.h, b.h) > HIGH;
-      const strip = (u, v, color, up = 0.012) => face(a.P(u, a.h + up), a.P(v, a.h + up), b.P(v, b.h + up), b.P(u, b.h + up), color);
+      const strip = (u, v, color, up = 0.024) => face(a.P(u, a.h + up), a.P(v, a.h + up), b.P(v, b.h + up), b.P(u, b.h + up), color);
       strip(-W + B, W - B, c.tar, 0); if (i % 4 < 2) strip(-0.05, 0.05, c.line);
       for (const s of [1, -1]) {
         const N = a.P(s, 0).map((v, i) => v - a.P(0, 0)[i]), side = (u, y0, y1, z0, z1, color, f = 1) => face(a.P(u, y0), b.P(u, z0), b.P(u, z1), a.P(u, y1), color, N.map((v) => v * f)), slope = (u, y0, z0, v, y1, z1, color, D) => face(a.P(u, y0), b.P(u, z0), b.P(v, z1), a.P(v, y1), color, D);
