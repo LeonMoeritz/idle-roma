@@ -122,6 +122,13 @@ function hkShops(k, w, z, R, row) {
   const n = Math.max(1, Math.round(w / 1.7)), b = w / n; for (let i = 0; i < n; i++) { const x = -w / 2 + b * (i + 0.5); k.lit(dusk(0.02, 0.4), () => k.pane(PANE.shop, [x, 0.85, z + 0.02], [b / 2 - 0.08, 0, 0], [0, 0.72, 0], ['#8a2f3a', '#1f5a6a', '#3a3f6a', '#6a4a24', '#23594a'][Math.floor(R() * 5)])); }
   k.mark(0, 1.2, z + 1, ['#ffb87a', '#ff5fa8', '#ff5fa8', '#4fd8ff'][Math.floor(R() * 4)], 0.95); k.box(0, 1.62, z + 0.32, w, 0.1, 0.7, '#d7dade'); k.box(0, 1.61, z + 0.68, w, 0.14, 0.05, HK.steelD);
 }
+/* The other sides of the ground floor, that look into a lane or onto a corner: windows, on the back a door for goods with its lamp, and a band over it all */
+function hkBase(k, w, d, back, X, Z) {
+  const r = rng(Math.abs(Math.round(X * 31 + Z * 17)) + 5), bays = (W, z, door) => { const n = Math.max(1, Math.round(W / 1.9)), b = W / n, at = door ? Math.floor(r() * n) : -1; for (let i = 0; i < n; i++) { const x = -W / 2 + b * (i + 0.5), h = b / 2 - 0.14;
+    if (i === at) { k.box(x, 0, z + 0.02, 2 * h, 1.36, 0.05, '#66707e'); for (const y of [0.42, 0.86]) k.box(x, y, z + 0.05, 2 * h, 0.05, 0.03, '#4a5260'); SHINE(k, 0.9, () => k.box(x, 1.44, z + 0.07, 0.3, 0.07, 0.12, '#ffe0a8')); }
+    else k.lit(-(0.01 + 0.14 * r()), () => k.pane(PANE.shop, [x, 0.86, z + 0.02], [h, 0, 0], [0, 0.62, 0], ['#3a4a62', '#2f5560', '#4a4560', '#5a4a38'][Math.floor(r() * 4)])); } k.box(0, 1.6, z + 0.05, W + 0.04, 0.12, 0.12, HK.steelD); };
+  if (back) k.at(0, 0, 0, Math.PI, () => bays(w - 0.1, d / 2, true)); for (const e of [-1, 1]) k.at(0, 0, 0, e * Math.PI / 2, () => bays(d - 0.1, w / 2, false));
+}
 /* A roof along the street, its ridge from house to house */
 function shRidge(k, y, w, d, h, color) { k.gable(0, y, 0, d + 0.34, h, w + 0.02, color, { ry: Math.PI / 2 }); k.box(0, y + h - 0.07, 0, w + 0.03, 0.12, 0.2, shadeHex(color, 0.8)); for (const e of [-1, 1]) k.box(0, y - 0.06, e * (d / 2 + 0.12), w + 0.02, 0.09, 0.16, shadeHex(color, 0.7)); }
 /* Old town round the garden: white walls in frames of dark red wood, black tiles, eaves that turn up, red lanterns under them */
@@ -134,7 +141,8 @@ function shTea(k, w, d, H, R, shy, z, neonOf) {
 /* The lanes of the twenties (shikumen): brick with bands of plaster, a gate of stone with an arch over a black door, a dormer in the roof, washing on poles */
 function shLane(k, w, d, H, R, shy, z, wall, neonOf) {
   const y = 1.9, L = '#dcd3c0', h = Math.max(1, Math.round((H - y - 0.6) / STOREY)) * STOREY, T = R() < 0.6 ? '#5a5f68' : '#8f4a3c'; facade(k, PANE.flats, w - 0.04, d - 0.2, y, y + h, wall, { old: true });
-  for (let q = 0; q <= h; q += STOREY) k.box(0, y + q - 0.05, 0, w, 0.11, d - 0.1, L); for (const e of [-1, 1]) k.box(e * (w / 2 - 0.09), y, 0, 0.18, h, d - 0.12, shadeHex(wall, 0.88)); shRidge(k, y + h + 0.04, w, d - 0.2, 1.1, T);
+  for (let q = 0; q <= h; q += STOREY) k.box(0, y + q - 0.05, 0, w, 0.11, d - 0.1, L); for (const e of [-1, 1]) k.box(e * (w / 2 - 0.09), y, 0, 0.18, h, d - 0.12, shadeHex(wall, 0.88)); shRidge(k, y + h + 0.04, w, d - 0.2, 1.1, T); { const r = rng(Math.round(k.m.elements[12] * 13 + k.m.elements[14] * 29) + 9001);      /* and where no neighbour leans on it, a window or two to the side */
+    for (const e of [-1, 1]) k.at(0, 0, 0, e * Math.PI / 2, () => { for (let q = 0; q < h - 0.1; q += STOREY) for (const x of d > 2.6 ? [-d * 0.22, d * 0.22] : [0]) k.lit(-(0.05 + 0.5 * r()), () => k.pane(PANE.window, [x, y + q + STOREY * 0.55, w / 2 + 0.02], [0.3, 0, 0], [0, 0.42, 0], '#6a4a34')); }); }
   if (!shy) { const x = (R() - 0.5) * (w - 1.4); k.box(x, 0, z, 1.2, 1.86, 0.14, L); k.box(x, 0.02, z + 0.02, 0.74, 1.35, 0.16, '#22201f'); k.arch(x, 1.34, z + 0.02, 1.2, 0.62, 0.18, 0.8, 0.4, L); for (const e of [-1, 1]) k.box(x + e * 0.12, 0.68, z + 0.11, 0.06, 0.09, 0.03, C.gold); k.lit(-0.6, () => k.box(x, 1.42, z + 0.13, 0.42, 0.12, 0.05, '#ffdc9a')); k.mark(x, 1.35, z + 0.5, '#ffc67a', 0.6);
     k.box(0, y + h + 0.18, z - 0.62, 0.9, 0.62, 0.9, L); k.lit(dusk(0.02, 0.5), () => k.pane(PANE.window, [0, y + h + 0.5, z - 0.16], [0.32, 0, 0], [0, 0.22, 0], '#5a4636')); k.gable(0, y + h + 0.8, z - 0.6, 1.1, 0.4, 1.05, T);
     if (h > STOREY) for (let i = 0; i < 2; i++) { const a = (i ? 1 : -1) * w * 0.27, v = y + STOREY * (1 + i % Math.max(1, Math.round(h / STOREY) - 1)) - 0.25; k.box(a, v, z + 0.42, 0.04, 0.04, 0.9, '#b98a5c'); for (let j = 0; j < 3; j++) k.box(a, v - 0.27, z + 0.2 + j * 0.25, 0.03, 0.27, 0.2, ['#d8433a', '#f2ede2', '#3f7fc0', '#f0b43a', '#5fae88'][Math.floor(R() * 5)]); } if (R() < 0.55) hangingSign(k, (R() < 0.5 ? -1 : 1) * (w / 2 - 0.3), y + 0.95, z + 0.1, 0.5, 1.5, neonOf()); }
@@ -153,7 +161,7 @@ function hkHouse(k, R0, w, d, fl, row) {
   const e = k.m.elements, X = e[12], Z = e[14], R = diceFor(k, 0, 0), ry = Math.atan2(e[8], e[10]), shy = Math.sin(ry) + Math.cos(ry) < -0.3, west = X < riverX(Z), r = R(), neonOf = () => HK.neon[Math.floor(R() * HK.neon.length)], z = d / 2;
   let H = X > 300 ? (Math.round((X - 400) / 37) % 2 ? 11.6 : 6.2) : hkHeight(X, Z, R()); if (shy) H = Math.min(H, 4.4 + r * 2.8); H = Math.max(3.3, Math.round((H - 1.9) / STOREY) * STOREY + 1.9);
   const kind = H > 11 && r < 0.72 ? 'glass' : H > 6.5 ? (r < 0.45 ? 'flats' : 'glass') : 'old', old = k.rand; k.rand = R; const wall = kind === 'old' ? HK_OLD[Math.floor(R() * HK_OLD.length)] : HK.wall[Math.floor(R() * HK.wall.length)];
-  k.box(0, 0, 0, w, 1.9, d, kind === 'glass' ? '#8b93a2' : kind === 'old' ? shadeHex(wall, 0.86) : wall); hkShops(k, w - 0.1, z, R, row); if (shy) k.at(0, 0, 0, Math.PI, () => hkShops(k, w - 0.1, z, R, row));      // the block is thin: its back looks onto the next street
+  k.box(0, 0, 0, w, 1.9, d, kind === 'glass' ? '#8b93a2' : kind === 'old' ? shadeHex(wall, 0.86) : wall); hkShops(k, w - 0.1, z, R, row); if (shy) k.at(0, 0, 0, Math.PI, () => hkShops(k, w - 0.1, z, R, row)); hkBase(k, w, d, !shy, X, Z);      // the block is thin: its back looks onto the next street
   if (kind === 'old' && inOldTown(X, Z)) shTea(k, w, d, H, R, shy, z, neonOf);
   else if ((kind === 'old' || onBund(X, Z)) && onBund(X, Z)) shStone(k, w, d, H, R, shy, z, neonOf);
   else if (kind === 'old' && R() < 0.62) shLane(k, w, d, H, R, shy, z, wall, neonOf);
@@ -218,7 +226,7 @@ function boShanghai(q, i) {
 function hkEstate(k, r) {
   const e = k.m.elements, X = e[12], Z = e[14], west = X < riverX(Z), wall = HK.wall[Math.floor(r() * 7)], cap = ['#19e3ff', '#ff2f8e', '#e6f6ff', '#3f7bff'][Math.floor(r() * 4)], H = floors(hkClear(X, Z, (west ? 18 : 14) + r() * (west ? 18 : 12), 3)), a = 5, b = 2.3, y = 1.5;
   if (H < 5) { FLOOR(k, 6.2, 6.2, 0.1, '#a7abb3'); bauhinia(k, -1.2, -0.8, 1); k.bamboo(1.6, -1.4, 0.8, 0.1); planter(k, 0, 1.4, 4, 0.7, 0.1); k.bench(0, 2.3, Math.PI, 0.1); return; }
-  const old = k.rand; k.rand = r; k.box(0, 0, 0, 6.2, y, 6.2, '#9aa0a8'); hkShops(k, 6, 3.1, r); k.slab([[-3.1, -3.1], [3.1, -3.1], [3.1, 3.1], [-3.1, 3.1]].reverse(), y + 0.02, 0, '#8fbf6a');
+  const old = k.rand; k.rand = r; k.box(0, 0, 0, 6.2, y, 6.2, '#9aa0a8'); hkShops(k, 6, 3.1, r); hkBase(k, 6.2, 6.2, true, X, Z); k.slab([[-3.1, -3.1], [3.1, -3.1], [3.1, 3.1], [-3.1, 3.1]].reverse(), y + 0.02, 0, '#8fbf6a');
   facade(k, PANE.flats, a, b, y, H, wall); facade(k, PANE.flats, b, a, y, H, shadeHex(wall, 0.95)); facade(k, PANE.flats, b * 1.35, b * 1.35, y, H + 0.9, shadeHex(wall, 0.88));
   for (const [w, d] of [[a, b], [b, a]]) k.box(0, H - 0.02, 0, w + 0.1, 0.16, d + 0.1, HK.steel); k.box(0, H + 0.88, 0, b * 1.35 + 0.14, 0.14, b * 1.35 + 0.14, HK.steel);
   ring4(k, b * 1.35, b * 1.35, H + 0.55, 0.42, cap, 1.05); for (const [x, z] of [[0, a / 2], [a / 2, 0]]) SHINE(k, 1.3, () => k.box(x, H - 0.34, z, x ? 0.05 : b * 0.94, 0.12, x ? b * 0.94 : 0.05, cap));
@@ -229,7 +237,7 @@ function hkEstate(k, r) {
 function hkPencil(k, r) {
   const e = k.m.elements, X = e[12], Z = e[14], west = X < riverX(Z), q = r(), H = floors(hkClear(X, Z, (west ? 12 : 10) + r() * (west ? 24 : 16), 2)), c = HK.neon[Math.floor(r() * 6)], y = 1.5, a = 2.7, b = 2.9;
   if (H < 4) { FLOOR(k, 3.3, 3.3, 0.1, '#a7abb3'); k.bamboo(0.6, -0.8, 0.6, 0.1); planter(k, -0.3, 0.7, 2, 0.6, 0.1); return; }
-  const old = k.rand; k.rand = r; k.box(0, 0, 0, 3.4, y, 3.4, '#959ca6'); hkShops(k, 3.2, 1.7, r); k.box(0, y, 0, 3.5, 0.08, 3.5, '#b9bec6');
+  const old = k.rand; k.rand = r; k.box(0, 0, 0, 3.4, y, 3.4, '#959ca6'); hkShops(k, 3.2, 1.7, r); hkBase(k, 3.4, 3.4, true, X, Z); k.box(0, y, 0, 3.5, 0.08, 3.5, '#b9bec6');
   if (q < 0.62) {      /* flats: bay windows on two sides, a stair in the notch behind */
     const w = HK.wall[Math.floor(r() * 7)]; facade(k, PANE.flats, a, b, y, H, w); k.box(0, H - 0.02, 0, a + 0.14, 0.2, b + 0.14, shadeHex(w, 1.12)); for (const x of [-1, 1]) k.box(x * a * 0.28, y, b / 2 + 0.1, 0.62, H - y - 0.3, 0.2, shadeHex(w, 0.9)); for (let f = y + 0.6; f < H - 0.4; f += STOREY) k.box(0, f - 0.3, b / 2 + 0.16, 0.7, 0.2, 0.3, f % 2 < 1 ? '#dfe2e6' : shadeHex(w, 1.1)); roofTop(k, a, b, H + 0.1, r, H > 12);
   } else {             /* glass, with a line of light up one corner */
