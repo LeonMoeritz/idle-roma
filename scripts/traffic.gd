@@ -464,7 +464,7 @@ func _make_beams() -> void:
 	beam_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	beam_node.custom_aabb = BOX
 	beam_node.material_override = ShaderMaterial.new()
-	beam_node.material_override.shader = preload("res://shaders/beam.gdshader")
+	beam_node.material_override.shader = preload("res://shaders/headlight.gdshader")
 	add_child(beam_node)
 
 # ---- trips ----

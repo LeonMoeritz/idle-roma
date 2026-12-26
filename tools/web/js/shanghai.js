@@ -277,7 +277,7 @@ function hkLane(k, e, o) {
     const p = at(d); if (!wide && r() < 0.45) side = -side; for (const s of wide ? [1, -1] : [side]) {
       const x = p[0] + p[2] * off * s, z = p[1] + p[3] * off * s; if (r() < (wide ? 0.12 : 0.16) || cars(x, z) < 5.6 || other(x, z) || gate(x, z) || o.atDoor(x, z) || o.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.75) || !onLand(x, z, 2.2) || inWater(x, z) || LANDMARKS.some((l) => { const c = Math.cos(l.ry), v = Math.sin(l.ry), dx = x - l.x, dz = z - l.z; return Math.abs(c * dx - v * dz) < l.w / 2 + 1.2 && Math.abs(v * dx + c * dz) < l.d / 2 + 1.2; })) continue;
       stalls.push([x, z]); const q = r(), ry = Math.atan2(-p[2] * s, -p[3] * s); o.layers[q >= 0.8 && q < 0.9 ? 1 : 0].at(x, 0, z, ry, (k) => {
-        if (q < 0.8) { laneStall(k, Math.floor(r() * 4), ['#d8322a', '#2f6fc0', '#e8a02e', '#2f9e7c', '#8a4ac0'][Math.floor(r() * 5)], r); const m = 1 + Math.floor(r() * 2.99); for (let i = 0; i < m; i++) hkShopper(k, -0.6 + i * 0.52 + r() * 0.1, 0.72, Math.PI + (r() - 0.5) * 0.7); }
+        if (q < 0.8) { shStall(k, shQuarter(...at(d)), r); const m = 1 + Math.floor(r() * 2.99); for (let i = 0; i < m; i++) hkShopper(k, -0.6 + i * 0.52 + r() * 0.1, 0.72, Math.PI + (r() - 0.5) * 0.7); }
         else if (q < 0.9) { planter(k, 0, 0, 1.7, 0.62, 0.06); }
         else { k.cyl(0, 0.08, 0, 0.05, 0.05, 0.6, 6, HK.steelD); k.cyl(0, 0.66, 0, 0.42, 0.42, 0.05, 10, '#d8433a'); for (const a of [-0.68, 0.68]) { k.cyl(a, 0.08, 0, 0.17, 0.14, 0.34, 7, '#2f8fae'); k.at(a, 0.34, 0, a > 0 ? -Math.PI / 2 : Math.PI / 2, () => hkStay(k, 0, -0.24, 0, 0, 2)); } }
       });
@@ -316,7 +316,7 @@ const HK_WALL = [
 function hkClutter(k, e, o, r, at, foot, chance, near) {
   const taken = []; for (const s of [1, -1]) for (let d = 1.6 + r(); d < e.len - 1.4; d += 1.25 + r() * 0.8) {
     if (r() > chance) continue; const p = at(d), off = foot - 0.3, x = p[0] + p[2] * off * s, z = p[1] + p[3] * off * s; if (!o.house(x + p[2] * s * 0.7, z + p[3] * s * 0.7) || o.house(x - p[2] * s * 0.3, z - p[3] * s * 0.3) || near(x, z) || o.atDoor(x, z) || o.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.4) || !onLand(x, z, 1.5) || inWater(x, z) || taken.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.15)) continue;
-    taken.push([x, z]); k.at(x, 0, z, Math.atan2(-p[2] * s, -p[3] * s), () => HK_WALL[Math.floor(r() * HK_WALL.length)](k, r)); }
+    taken.push([x, z]); k.at(x, 0, z, Math.atan2(-p[2] * s, -p[3] * s), () => shAgainst(k, r, x, z)); }
 }
 /* What hangs from wall to wall over a lane: strings of lanterns, and big names on a truss */
 function hkAcross(k, e, o, r, at, cars, other, wide) {
@@ -326,6 +326,7 @@ function hkAcross(k, e, o, r, at, cars, other, wide) {
     const ends = [1, -1].map((s) => o.house(...way((foot + 0.45) * s)) ? foot + 0.5 : foot - 0.12), post = ends.map((q) => q < foot); if (post[0] && post[1] || !ends.every((q, i) => onLand(...way(q * (i ? -1 : 1)), 0.5)) || post.some((q, i) => q && (o.atDoor(...way(ends[i] * (i ? -1 : 1))) || other(...way(ends[i] * (i ? -1 : 1)))))) continue;
     post.forEach((q, i) => { if (!q) return; const [x, z] = way(ends[i] * (i ? -1 : 1)); k.cyl(x, 0.08, z, 0.045, 0.06, 2.74, 6, HK.steelD); k.ball(x, 2.86, z, 0.07, HK.steel, { detail: 0 }); });
     const kind = no++ % 3, m = wide ? 10 : 8, line = (u) => { const t = (ends[0] - u) / (ends[0] + ends[1]), [x, z] = way(u); return [x, 2.78 - 1.15 * t * (1 - t), z]; }; let q = line(ends[0]); for (let i = 1; i <= m; i++) { const u = ends[0] - (ends[0] + ends[1]) * i / m, v = line(u); k.beam(q, v, 0.022, '#3a3f48'); q = v; if (Math.abs(u) > foot - 0.35) continue;
+      if (SH_OVER[e.name] && kind) { shOver(k, SH_OVER[e.name], v, i, Math.atan2(-p[3], p[2])); continue; }
       if (kind === 0) k.lit(-1.75, () => k.ball(v[0], v[1] - 0.13, v[2], i % 2 ? 0.14 : 0.075, i % 2 ? '#ff4a35' : '#ffe2a0', { detail: 0, sy: i % 2 ? 0.85 : 1 })); else if (kind === 1) k.lit(-1.7, () => k.ball(v[0], v[1] - 0.07, v[2], 0.07, ['#ff5fb0', '#5fe0ff', '#ffe2a0'][i % 3], { detail: 0 })); else k.at(v[0], v[1], v[2], Math.atan2(-p[3], p[2]), () => k.box(0, -0.24, 0, 0.17, 0.24, 0.02, ['#d8323a', '#f4f1ea', '#2f7fc0', '#ffa53a'][i % 4], { taper: 1 })); } }
   /* big names on a truss from wall to wall: four plates, or one long board */
   for (let d = 5 + r() * 4; !wide && d < e.len - 5; d += 0.6) { const p = at(d), W = [1, -1].map((s) => [p[0] + p[2] * (foot + 0.7) * s, p[1] + p[3] * (foot + 0.7) * s]), y = 4.15; if (!W.every((q) => o.house(...q)) || cars(p[0], p[1]) < 5.5 || other(p[0], p[1])) continue;
@@ -400,7 +401,7 @@ function hkRoad(k, e, o) {
     /* close to the walls, now on this side, now on the other: scooters, crates, machines; the pavement stays open beside them */
     let side = r() < 0.5 ? 1 : -1; for (let d = 6; d < e.len - 5.5; d += 2.6 + r() * 1.8) {
       const q = r(), p = at(d), s = side; side = -side; if (!o.house(p[0] + p[2] * s * 3.2, p[1] + p[3] * s * 3.2)) continue;
-      if (q < 0.34) put(d, 2.46, s, (k) => { for (let i = 0; i < 2; i++) hkScooter(k, -0.36 + i * 0.72, 0.05, Math.PI + 0.5, ['#d8433a', '#2f8fae', '#f4f1ea', '#ffb01f', '#3a4152'][Math.floor(r() * 5)]); }, 0, more); else if (q < 0.8) put(d, 2.48, s, (k) => HK_THINGS[Math.floor(r() * HK_THINGS.length)](k, r), 0, more);
+      if (q < 0.34) put(d, 2.46, s, (k) => { for (let i = 0; i < 2; i++) hkScooter(k, -0.36 + i * 0.72, 0.05, Math.PI + 0.5, ['#d8433a', '#2f8fae', '#f4f1ea', '#ffb01f', '#3a4152'][Math.floor(r() * 5)]); }, 0, more); else if (q < 0.8) put(d, 2.48, s, (k) => shBeside(k, r, p[0], p[1]), 0, more);
       else put(d, 2.48, s, (k) => { for (let i = 0; i < 3; i++) k.box(-0.35 + i * 0.36, 0.1, 0, 0.33, 0.3 + (i % 2) * 0.28, 0.36, ['#c79a63', '#3f7fae', '#d8a860'][i]); }, 0, more);
     }
     hkClutter(more, e, o, r, at, 2.8, 0.7, (x, z) => busy(x, z, 0) || o.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1));
@@ -440,7 +441,7 @@ function hkRoad(k, e, o) {
     if (e.twin) for (let d = 9 + r() * 6; d < e.len - 14; d += 0.8) { const L = r() < 0.5 ? 7.2 : 4.8; if (![0, 0.25, 0.5, 0.75, 1].every((t) => { const p = at(d + L * t), x = (u) => p[0] + p[2] * u * s, z = (u) => p[1] + p[3] * u * s; return o.house(x(e.front + 0.6), z(e.front + 0.6)) && !busy(x(K + 0.95), z(K + 0.95), 1.2) && !over.some((q) => Math.abs(q - d - L * t) < 1.6); })) continue;
       const a = at(d), b = at(d + L), p = at(d + L / 2); if (Math.abs(a[2] * b[3] - a[3] * b[2]) > 0.05) continue; k.at(p[0] + p[2] * (K + 0.95) * s, 0, p[1] + p[3] * (K + 0.95) * s, Math.atan2(p[2] * s, p[3] * s), () => hkCover(k, L, HK_BOARDS[Math.floor(r() * 8)])); d += L + 6 + r() * 5; }
     /* along the fronts of the houses */
-    for (let d = 3; d < e.len - 2; d += 2.4 + r() * 2) { const p = at(d); if (!o.house(p[0] + p[2] * s * 6.6, p[1] + p[3] * s * 6.6)) continue; put(d, 5.7, s, (k) => HK_THINGS[Math.floor(r() * 5)](k, r), 0.4, more); }
+    for (let d = 3; d < e.len - 2; d += 1.9 + r() * 1.7) { const p = at(d); if (!o.house(p[0] + p[2] * s * 6.6, p[1] + p[3] * s * 6.6)) continue; put(d, 5.7, s, (k) => shBeside(k, r, p[0], p[1]), 0.4, more); }
   }
 }
 /* The town park behind its wall: a wood with a pond, a meadow and walks. It has no shape of its own: its wall runs along the pavements, the airport and the
@@ -577,7 +578,7 @@ const HK_SPOTS = [
   SPOT.tree(20, 9, '#8d929c', (k, r) => { const q = r(); q < 0.4 ? bauhinia(k, 0, 0, 0.85, 0.3) : q < 0.75 ? k.plane(0, 0, 0.8, 0.3) : k.bamboo(0, 0, 0.75, 0.3); }, ['#e884c0', '#ffffff', '#ffb01f']),
   SPOT.bed(10, 12, '#8d929c', ['#e884c0', '#ffffff', '#ff7a4a'], (k, r) => { k.bench(0, 0, 0, 0.05); planter(k, 0, -0.6, 2.4, 0.5, 0.05); })
 ];
-const HK_BLOCKS = { dense: true, lane: hkLane, road: hkRoad, squares: 2, first: [[6, 7.8, 6.2, 30, hkCarRack, (x, z) => x < -64 || x > 88 || Math.abs(z) > 56], [1, 8, 7.5, 6, (k) => hkDolphins(k), (x, z) => Math.abs(z) < 57 && x < 87 && x > -66 && !Streets.walks.some((e) => e.foot < 4 && e.pts.some((p) => Math.hypot(p[0] - x, p[1] - z) < e.foot + 3.9))]],
+const HK_BLOCKS = { dense: true, lane: hkLane, road: hkRoad, squares: 2, first: [...SH_YARD, [6, 7.8, 6.2, 30, hkCarRack, (x, z) => x < -64 || x > 88 || Math.abs(z) > 56], [1, 8, 7.5, 6, (k) => hkDolphins(k), (x, z) => Math.abs(z) < 57 && x < 87 && x > -66 && !Streets.walks.some((e) => e.foot < 4 && e.pts.some((p) => Math.hypot(p[0] - x, p[1] - z) < e.foot + 3.9))]],
   eaves: 0.12, walls: HK.wall, base: ['#8b93a2'], roofs: [['#8f949c', '#7f8690']], shutters: ['#4a5a6a'], cloth: ['#d8322a', '#2f6fc0'], mansard: true, floors: [3, 4, 4], flat: 0, court: '#a4a8b0', build: (...a) => inRow(hkHouse)(...a),
   towers: Object.entries(TOWERS).map(([id, T]) => [T.w, T.d, T.at, (k, x, z) => { const from = k.pos.length; T.build(k, Math.min(T.h, hkClear(x, z, T.h, Math.max(T.w, T.d) / 2))); hkSpotlights(k, from, x, z, Math.max(T.w, T.d) / 2); }, (x, z) => hkClear(x, z, T.h, Math.max(T.w, T.d) / 2) / T.h, id]),
   square: (k, n) => {      /* a square with a glass canopy, screens and steps to sit on */

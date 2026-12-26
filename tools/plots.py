@@ -78,14 +78,17 @@ def terrace(w, d, col):
         x = k * (w / 2 - .45); out += box(x - .4, d - .32, x + .4, 0.14, 0.5, d - .04, '#8a5a38') + box(x - .36, d - .3, x + .36, 0.5, 0.68, d - .06, '#e2475c')
     return np.array(out, np.float32)
 
+AROUND = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)]      # a wall is only a line from above: its middle may fall beside it, and half of it was left standing
+
 def pieces(v):
     """Which triangles of a model belong together, seen from above: lists of their numbers"""
     K = 8; sel = np.where((v[:, :, 1].max(1) > 0.055) & (abs(v[:, :, [0, 2]]).max((1, 2)) < 129))[0]; img = Image.new('L', (260 * K, 260 * K)); ink = ImageDraw.Draw(img); at = lambda p: (int((p[0] + 130) * K), int((p[2] + 130) * K))
     for i in sel: ink.polygon([at(p) for p in v[i]], fill=255, outline=255)
     left = Image.fromarray(np.where(np.asarray(img) > 0, -1, 0).astype(np.int32)); out = {}
     for i in sel:
-        a = at(v[i, :, :3].mean(0)); c = left.getpixel(a)
-        if c == 0: continue
+        x, y = at(v[i, :, :3].mean(0)); a = next((p for p in ((x + i_, y + j_) for i_, j_ in AROUND) if 0 <= p[0] < 260 * K and 0 <= p[1] < 260 * K and left.getpixel(p) != 0), None)
+        if a is None: continue
+        c = left.getpixel(a)
         if c < 0: c = len(out) + 1; ImageDraw.floodfill(left, a, c)
         out.setdefault(c, []).append(i)
     return [np.array(q) for q in out.values()]

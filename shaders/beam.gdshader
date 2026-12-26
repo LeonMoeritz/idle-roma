@@ -5,6 +5,7 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 #include "res://shaders/ground.gdshaderinc"
 global uniform float g_time;
 global uniform float g_night;
+global uniform vec3 g_near;
 uniform float level = 0.0;          // 0 = the show is out, 1 = in full swing
 varying vec3 tint;
 varying vec2 spot;
@@ -19,7 +20,8 @@ void vertex() {
 	vec3 side = normalize(cross(way, normalize(CAMERA_POSITION_WORLD - p)));
 	p += side * VERTEX.x * mix(0.22, 1.5, VERTEX.y);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p, 1.0);
-	tint = COLOR.rgb * mix(0.3, 1.0, g_night) * max(level, INSTANCE_CUSTOM.w * 0.7 * smoothstep(0.35, 0.8, g_night)) * (0.85 + 0.15 * sin(g_time * 0.5 + own * 9.0));
+	tint = COLOR.rgb * mix(0.3, 1.0, g_night) * max(level, INSTANCE_CUSTOM.w * 0.7 * smoothstep(0.35, 0.8, g_night)) * (0.85 + 0.15 * sin(g_time * 0.5 + own * 9.0))
+		* smoothstep(g_near.x, g_near.y + 0.01, -(VIEW_MATRIX * vec4(foot, 1.0)).z);      // it goes when the house with its lamp dissolves in front of the camera
 	spot = VERTEX.xy;
 }
 void fragment() {

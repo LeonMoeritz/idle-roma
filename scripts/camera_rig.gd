@@ -3,8 +3,8 @@ class_name CameraRig extends Node
 ## To move it, change `aim` and call limit(); `now` follows a little with every frame.
 
 const TILT := 0.74        # how steeply it looks down at the start ...
-const FLAT := Vector2(0.4, 0.62)       # ... how flat it can be laid from close by, and from far away, where the end of the world would come into the picture ...
-const EYE_LEVEL := 0.1     # right among the people it lies nearly level
+const FLAT := 0.4         # flatter than this it looks along the streets rather than down on the roofs
+const EYE_LEVEL := 0.1     # right among the people it can be laid nearly level
 const STEEP := 1.36      # ... and how steep: nearly straight from above
 const FAR_OFF := preload("res://shaders/lowpoly.gdshader")
 const CLOSE := preload("res://shaders/near.gdshader")
@@ -191,7 +191,7 @@ func _reach() -> Rect2:
 	if Game.data.get("valley", false): return all.expand(out * cos(aim.tilt) * aim.dist)
 	var half := fov() / 2
 	for t: float in [aim.tilt - half, aim.tilt + half]:       # upper and lower edge of the picture
-		t = maxf(t, 0.15)      # looking along the ground it would reach to the end of the world
+		t = maxf(t, 0.3)      # looking along the ground it would reach to the end of the world
 		var ray: float = sin(aim.tilt) * aim.dist / sin(t)
 		var wide := ray * sin(half) * size().x / size().y
 		var mid: Vector2 = out * (cos(aim.tilt) * aim.dist - ray * cos(t))
@@ -215,9 +215,9 @@ func ground(p: Vector2) -> Vector3:
 ## The spot under a comes to lie under b.
 func pan_from(a: Vector2, b: Vector2) -> void:
 	var w := ground(a) - ground(b)
-	if tilt < FLAT.x:      # near the horizon a finger's breadth is a hundred metres
+	if tilt < FLAT:      # near the horizon a finger's breadth is a hundred metres
 		var d: Vector2 = (a - b) * eye.size / eye.near * now.dist / size().y
-		w = eye.global_basis.x * d.x + Vector3(sin(now.az), 0, cos(now.az)) * d.y / sin(FLAT.x)
+		w = eye.global_basis.x * d.x + Vector3(sin(now.az), 0, cos(now.az)) * d.y / sin(FLAT)
 	aim.x += w.x
 	aim.z += w.z
 	limit()
@@ -228,10 +228,11 @@ func lean(by: float) -> void:
 	wish = clampf(aim.tilt + by, flattest(), STEEP)
 	limit()
 
-func flattest() -> float: return lerpf(lerpf(EYE_LEVEL, FLAT.x, smoothstep(26, 60, aim.dist)), FLAT.y, smoothstep(35, 170, aim.dist))
+## So flat that the horizon just stays out of the picture; only close to the ground it may come in.
+func flattest() -> float: return lerpf(EYE_LEVEL, fov() / 2 + clampf(aim.dist / 780.0, 0.03, 0.28), smoothstep(26, 45, aim.dist))
 
 ## 1 = it looks along the streets, 0 = down on the roofs
-func level() -> float: return smoothstep(FLAT.x, 0.2, tilt)
+func level() -> float: return smoothstep(FLAT, 0.2, tilt)
 
 ## While a finger is down the camera follows it at once instead of gliding after it.
 func snap() -> void:

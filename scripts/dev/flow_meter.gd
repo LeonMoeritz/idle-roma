@@ -163,7 +163,26 @@ func step(dt: float) -> void:
 		_look_at_crossing(c, now, old[0])
 		_look_at_junction(c, dt)
 		_look_at_line(c, dt)
+		_look_at_green(c, now)
 		_look_at_right(c)
+
+var at_green := {}           # car at the line -> [since when it stands there although it has green, why, the turn]
+var greens_wasted := {}      # why -> [how often longer than half a second, seconds]
+## Who stands at the line although the light is green, and what for?
+func _look_at_green(c: Traffic.Car, now: float) -> void:
+	var s := c.segs[c.si]
+	var nx := t.next(c)
+	var there := s.node == "" and nx != null and nx.node != "" and t.signals.on and t.signals.spots.has(nx.node) and minf(s.halt, s.length) - c.d - c.half < 0.6 and c.v < 0.1 and t.signals.state(nx.node, t.signals.spots[nx.node].from.get(s.a, 0)) == 2
+	if there:
+		if not at_green.has(c): at_green[c] = [now, "", nx]
+		at_green[c][1] = "%s%s" % [["free", "wait", "clash", "room", "right of way"][c.why], "" if c.why != Traffic.WAIT else " people" if nx.z_items.any(func(q): return q.z.busy) else " asked" if nx.z_items.any(func(q): return q.z.ask) else " other"]
+	elif at_green.has(c):
+		var q: Array = at_green[c]
+		at_green.erase(c)
+		if now - q[0] < 0.5: return
+		var g: Array = greens_wasted.get_or_add(q[1], [0, 0.0])
+		g[0] += 1; g[1] += now - q[0]
+		if main.shot.has("where"): print("stood at green %.1f s (%s) at %s %s: %s>%s, by %s" % [now - q[0], q[1], q[2].node, c.pos.snappedf(0.1), q[2].from.a, q[2].to.b, "" if c.by == null else _tell(c.by)])
 
 ## How long does the first one in line wait, whatever for?
 func _look_at_line(c: Traffic.Car, dt: float) -> void:
@@ -522,6 +541,7 @@ static func _mid(a: Array, part := 0.5) -> String:
 func report() -> void:
 	print("flow: outlines of cars overlap: ", touched)
 	print("flow: roundabouts: ", ring)
+	print("flow: stood at the line although it was green: why [how often, seconds]: ", greens_wasted)
 	waits.append_array(line.values())
 	waits.sort_custom(func(a, b): return a[0] < b[0])
 	var secs: Array = waits.map(func(a): return a[0])
