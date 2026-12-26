@@ -139,6 +139,7 @@ vec3 painted(vec3 c, vec3 wn, vec3 eye, float px, float id, out float glass, out
 	}
 	// ---- Shanghai: a whole front of a tower, a neon sign, a wall of light on two triangles each. They have a glow below -1 (light at night only); what is not
 	// lit gets darker by night instead. The digits behind the comma of the glow are the number of the house.
+	float name_ = kind == 18 && id < -11878.0 ? floor(-id - 11878.9) : -1.0;      // a sign that shines with 1.9 and a little says where the name of its place begins
 	if (kind > 15 && kind < 20) id = mod(floor(id * 4.0 + 0.5), 977.0);      // the same for every pixel, or the dice fall anew in each
 	if (kind == 16 || kind == 17) {
 		bool flats = kind == 17, old_ = id > 796.5 && id < 871.5;      // an old house of few floors
@@ -246,12 +247,12 @@ vec3 painted(vec3 c, vec3 wn, vec3 eye, float px, float id, out float glass, out
 		// a real word of that many characters, out of the last tile of g_detail (tools/signs.py)
 		const int START[6] = int[](0, 12, 64, 106, 154, 174);
 		const float COUNT[6] = float[](12.0, 26.0, 14.0, 12.0, 4.0, 3.0);
-		int m = min(int(n), 6) - 1, no = START[m] + int(hash1(vec2(id, 3.7)) * COUNT[m]) * (m + 1) + clamp(int(k), 0, m);
+		int m = min(int(n), 6) - 1, no = (name_ < 0.0 ? START[m] + int(hash1(vec2(id, 3.7)) * COUNT[m]) * (m + 1) : 192 + int(name_)) + clamp(int(k), 0, m);
 		float e = px / w, ink = 0.0;
 		vec2 cell = vec2(u.x, -u.y) * 0.56 + 0.5;
 		if (min(cell.x, cell.y) > 0.0 && max(cell.x, cell.y) < 1.0) {
-			vec3 ch = textureLod(g_detail, vec3((vec2(float(no % 8), float(no % 64 / 8)) + clamp(cell, 0.03, 0.97)) / 8.0, 9.0), clamp(log2(e * 0.56 * 64.0) - 0.5, 0.0, 2.5)).rgb;
-			float edge = (no < 64 ? ch.r : no < 128 ? ch.g : ch.b) - 0.5;      // 0.5 = 9 texels
+			vec4 ch = textureLod(g_detail, vec3((vec2(float(no % 8), float(no % 64 / 8)) + clamp(cell, 0.03, 0.97)) / 8.0, 9.0), clamp(log2(e * 0.56 * 64.0) - 0.5, 0.0, 2.5));
+			float edge = (no < 64 ? ch.r : no < 128 ? ch.g : no < 192 ? ch.b : (ch.a - 0.1) / 0.9) - 0.5;      // 0.5 = 9 texels
 			ink = smoothstep(-1.0, 1.0, edge * 18.0 / 64.0 / 0.56 / max(e, 0.02));
 		}
 		float tube = max(rule(q.x - h.x + 0.07 * w + 0.02, 0.03 * w + 0.008, px), rule(q.y - h.y + 0.07 * w + 0.02, 0.03 * w + 0.008, px)), see = seen_by(w * 0.5, px);

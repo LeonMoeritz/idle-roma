@@ -76,7 +76,7 @@ function buildMetro(k, M, look = {}) {
     k.box(X, 0, Z, 1.15, 0.14, 1.15, c.under); k.lit(-1.35, () => k.box(X, 0.14, Z, 0.92, Y + 2, 0.92, c.glass)); for (const x of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) k.box(X + x, 0.14, Z + z, 0.09, Y + 2.05, 0.09, c.steel); k.box(X, Y + 2.18, Z, 1.12, 0.14, 1.12, c.steel);
     if (far) { const w = s.out - 0.5 - 2.7, m = o * (2.7 + w / 2); k.box(m, Y - 0.28, Z, w, 0.28, 1.1, c.floor); k.box(m, Y - 0.44, Z, w, 0.16, 0.5, c.under); for (const q of [-0.5, 0.5]) { k.lit(-1, () => k.box(m, Y + 0.08, Z + q, w, 0.95, 0.04, c.glass)); k.box(m, Y + 1.03, Z + q, w, 0.07, 0.08, c.steel); } k.box(m, Y + 2.18, Z, w, 0.12, 1.12, c.steel); k.lit(-2, () => k.box(m, Y - 0.2, Z - 0.56, w, 0.08, 0.03, c.glow)); }
     for (const z of [-1.5, 1.5]) k.box(o * 0.2, Y + 2.95, z, 0.1, 0.5, 0.1, c.under); k.box(o * 0.2, Y + 3.35, 0, 0.16, 0.95, 3.9, '#232a3a');
-    for (const q of [1, -1]) neon(k, o * 0.2 + q * 0.09, Y + 3.82, 0, 3.6, 0.8, q > 0 ? c.glow2 : c.glow, q * Math.PI / 2, 1.3); k.mark(o * (s.out - 0.35), 1.6, Z, c.glow, 1.1);
+    for (const q of [1, -1]) nameSign(k, STOP_NAMES[s.name], o * 0.2 + q * 0.09, Y + 3.82, 0, 3.6, 0.8, q > 0 ? c.glow2 : c.glow, q * Math.PI / 2); k.mark(o * (s.out - 0.35), 1.6, Z, c.glow, 1.1);
   });
 }
 /* One car of a train, its middle at 0, front to +z; both ends are alike in the middle ones, `head` has a nose and lights */
@@ -88,10 +88,4 @@ function metroCar(k, head) {
   const R = [[0.81, 0.16, 1.86, z1], [0.76, 0.2, 1.62, z1 + 0.5], [0.58, 0.28, 1.06, z1 + 0.95]], q = (a, b, c, d, col) => k.quad(a, b, c, d, col);
   for (let i = 0; i < 2; i++) { const [w, a, b, z] = R[i], [v, c, d, y] = R[i + 1]; for (const s of [1, -1]) { const A = [s * w, a, z], B = [s * v, c, y], C = [s * v, d, y], E = [s * w, b, z]; s > 0 ? k.raw([...A, ...C, ...B, ...A, ...E, ...C], i ? T : W) : k.raw([...A, ...B, ...C, ...A, ...C, ...E], i ? T : W); } k.lit(-1, () => q([-w, b, z], [w, b, z], [v, d, y], [-v, d, y], '#33475f')); q([-v, c, y], [v, c, y], [w, a, z], [-w, a, z], D); }
   const [w, a, b, z] = R[2]; q([-w, a, z], [w, a, z], [w, b, z], [-w, b, z], W); k.lit(-2.3, () => { for (const s of [1, -1]) k.box(s * 0.4, 0.5, z, 0.26, 0.1, 0.05, '#fff6d8'); });
-}
-/* A cabin of the cable car (tools/ropeway.py, scripts/ropeway.gd); it hangs from the rope at 0, front to +z */
-function ropeCabin(k) {
-  const W = '#f6f8fa', D = '#39424f'; k.ao = false; k.box(0, -0.12, 0, 0.16, 0.16, 0.7, D); k.beam([0, -0.05, 0], [0, -1.05, 0], 0.09, D);
-  k.box(0, -1.12, 0, 1.3, 0.12, 1.4, W, { taper: 0.8 }); k.lit(-1.36, () => k.box(0, -2.02, 0, 1.44, 0.9, 1.56, '#5b86a3')); k.box(0, -2.5, 0, 1.36, 0.48, 1.46, '#e3343c'); k.box(0, -2.62, 0, 1.1, 0.13, 1.2, D);
-  for (const x of [-0.7, 0.7]) for (const z of [-0.76, 0.76]) k.box(x, -2.04, z, 0.1, 0.95, 0.1, W); k.lit(-2, () => { for (const s of [1, -1]) k.box(s * 0.7, -2.1, 0, 0.04, 0.07, 1.4, '#ffe2a0'); });
 }

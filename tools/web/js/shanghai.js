@@ -66,6 +66,12 @@ TONES.incense = { field: ['#b7ae9f', '#beb5a6', '#c6beb0', '#cdc6b9', '#d3cdc1']
 const SHINE = (k, g, fn) => k.lit(-1 - g, fn);          // gives light by night only
 /* A sign on two triangles, seen from the front only: x, y = its middle */
 const neon = (k, x, y, z, w, h, color, ry = 0, g = 1.5) => SHINE(k, g + (Math.floor(k.rand() * 60) + 1) / 4096, () => k.at(x, y, z, ry, () => k.pane(PANE.sign, [0, 0, 0], [w / 2, 0, 0], [0, h / 2, 0], color)));
+const STOP_NAMES = { Lujiazui: '陆家嘴', 'Yu Garden': '豫园', "Jing'an Temple": '静安寺', Hongqiao: '虹桥', 'The Bund': '外滩', 'Pudong South Road': '浦东南路', 'Astronomy Museum': '天文馆', 'Castle of Dreams': '度假区', 'Pudong Avenue': '浦东大道' };
+/* what the gate over a street for people says: the quarter it leads into, or else one of the well-known streets */
+const GATE_NAMES = [[62, -13, 106, 12, '南京路步行街'], [62, -64, 100, -42, '田子坊'], [64, 22, 102, 50, '新天地', '石库门'], [34, -60, 62, -24, '老街']], gateName = (x, z, foot) => { const q = GATE_NAMES.find((g) => x > g[0] && x < g[2] && z > g[1] && z < g[3]), all = q ? q.slice(4) : ['美食街', '多伦路', '衡山路', '武康路'], n = all[Math.abs(Math.round(x + z)) % all.length]; return n.length > 3 && foot < 3 ? n.slice(-3) : n; };
+/* a sign with the name of a place on it, no wider than w (tools/signs.py has the same text, shaders/panes.gdshaderinc reads where in it the name begins) */
+const NAMES = '陆家嘴豫园静安寺虹桥外滩浦东南路天文馆度假区浦东大道南京路步行街田子坊新天地老街美食街多伦路衡山路武康路石库门轮渡站码头';
+const nameSign = (k, name, x, y, z, w, h, color, ry = 0) => { const at = NAMES.indexOf(name), n = name.length, a = Math.min(h, w / (n + 0.1)); if (at < 0) throw new Error('no such name: ' + name); SHINE(k, 1.9 + (at + 1) / 4096, () => k.at(x, y, z, ry, () => k.pane(PANE.sign, [0, 0, 0], [a * (n + 0.1) / 2, 0, 0], [0, a / 2, 0], color))); };
 /* ... and one that hangs out over the pavement, with writing on both sides */
 function hangingSign(k, x, y, z, w, h, color) {
   k.box(x, y - h / 2 - 0.05, z + w / 2, 0.1, h + 0.1, w + 0.1, HK.dark); for (const e of [-1, 1]) neon(k, x + e * 0.062, y, z + w / 2, w, h, color, e * Math.PI / 2, 1.7); k.box(x, y + h / 2 - 0.12, z - 0.12, 0.05, 0.06, 0.3, HK.steelD); k.box(x, y - h / 2 + 0.1, z - 0.12, 0.05, 0.06, 0.3, HK.steelD);
@@ -292,7 +298,7 @@ function hkLane(k, e, o) {
   if (!underMetro(e)) for (const end of [0, 1]) for (let d = 1; d < 11; d += 0.3) { const p = at(end ? e.len - d : d), q = (u) => [p[0] + p[2] * u, p[1] + p[3] * u]; if (cars(p[0], p[1]) < 6.4) continue; if (d < 1.5 || e.len < 16) break; const S = [1, -1].map((s) => q((e.foot - 0.34) * s));
     if (S.some((v) => o.atDoor(...v) || other(...v) || o.feet.some((l) => Math.hypot(l[0] - v[0], l[1] - v[1]) < 0.8) || stalls.some((l) => Math.hypot(l[0] - v[0], l[1] - v[1]) < 1.35))
       || HK_HUNG.some((l) => { for (let t = 0; t <= 1; t += 0.2) { const x = l[0] + (l[2] - l[0]) * t - p[0], z = l[1] + (l[3] - l[1]) * t - p[1]; if (Math.abs(x * p[3] - z * p[2]) < 0.95 && Math.abs(x * p[2] + z * p[3]) < e.foot + 0.4 && l[5] > 2.3 && l[4] < 5.2) return true; } return false; })) continue;
-    k.at(p[0], 0, p[1], Math.atan2(-p[3], p[2]), () => hkGate(k, e.foot, HK_BOARDS[Math.floor(r() * 8)])); HK_HUNG.push([...S[0], ...S[1], 2.3, 5]); break; }
+    k.at(p[0], 0, p[1], Math.atan2(-p[3], p[2]), () => hkGate(k, e.foot, HK_BOARDS[Math.floor(r() * 8)], gateName(p[0], p[1], e.foot))); HK_HUNG.push([...S[0], ...S[1], 2.3, 5]); break; }
   /* posts across both ends, where the street for cars begins, and the blue round sign with it */
   for (const end of [0, 1]) for (let d = 0; d < 9; d += 0.2) { const p = at(end ? e.len - d : d); if (cars(p[0], p[1]) < 3.75) continue; if (d < 0.5) break; const m = Math.floor((e.foot - 0.5) / 1.25); for (let i = -m; i <= m; i++) { const x = p[0] + p[2] * i * 1.25, z = p[1] + p[3] * i * 1.25; if (o.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < 0.9) || !onLand(x, z, 0.8)) continue; k.cyl(x, 0.08, z, 0.07, 0.09, 0.72, 7, HK.steelD); k.cyl(x, 0.62, z, 0.078, 0.078, 0.09, 7, '#f4c430'); }
     const x = p[0] + p[2] * (e.foot - 0.35), z = p[1] + p[3] * (e.foot - 0.35); if (!o.house(x, z)) { k.cyl(x, 0.08, z, 0.045, 0.045, 2.3, 6, HK.steel); const u = at(end ? e.len : 0), ry = Math.atan2(u[0] - p[0], u[1] - p[1]); k.at(x, 2.2, z, ry, () => { k.box(0, -0.26, 0.05, 0.52, 0.52, 0.05, '#2f6fc0'); k.box(0, -0.12, 0.08, 0.13, 0.12, 0.01, '#ffffff'); k.box(0, -0.18, 0.08, 0.2, 0.05, 0.01, '#ffffff'); }); } break; }
@@ -376,11 +382,11 @@ function hkSkywalk(k, L, old, c) {
   k.mark(0, Y + 0.8, 0, old ? '#ffb870' : '#cfe8ff', 1.1);
 }
 /* The gate at the mouth of a street for people: posts of red wood on feet of stone, three roofs of dark tiles, the name on a board in the light. Along x. */
-function hkGate(k, foot, c) {
+function hkGate(k, foot, c, name) {
   const P = [foot - 0.34, ...(foot > 3.4 ? [foot * 0.42] : [])], roof = (x, y, w) => { k.box(x, y - 0.1, 0, w - 0.3, 0.12, 0.62, '#2f6f5e'); k.at(x, y, 0, 0, () => { k.at(0, 0, 0, Math.PI / 2, () => k.gable(0, 0, 0, 1.15, 0.42, w, '#46505a')); k.box(0, 0.38, 0, w + 0.06, 0.11, 0.16, '#39424b'); for (const e of [-1, 1]) k.beam([e * w / 2, 0.42, 0], [e * (w / 2 + 0.24), 0.66, 0], 0.1, '#39424b'); }); };
   for (const x of P) for (const e of [-1, 1]) { k.box(e * x, 0.06, 0, 0.42, 0.5, 0.5, '#a5abb2'); k.cyl(e * x, 0.56, 0, 0.14, 0.15, x === P[0] ? 2.9 : 3.5, 8, HK.red); }
   k.box(0, 3.0, 0, foot * 2 - 0.5, 0.22, 0.26, '#a8322a'); k.box(0, 3.24, 0, foot * 2 - 0.6, 0.1, 0.3, '#d8a83a');
-  const m = P[1] ? P[1] * 2 + 0.5 : foot * 1.1; k.box(0, 3.34, 0, m, 0.95, 0.2, '#7a2420'); for (const e of [0, 1]) neon(k, 0, 3.82, e ? -0.12 : 0.12, m - 0.3, 0.72, c, e ? Math.PI : 0, 1.5);
+  const m = P[1] ? P[1] * 2 + 0.5 : foot * 1.1; k.box(0, 3.34, 0, m, 0.95, 0.2, '#7a2420'); for (const e of [0, 1]) nameSign(k, name, 0, 3.82, e ? -0.12 : 0.12, m - 0.3, 0.72, c, e ? Math.PI : 0);
   roof(0, 4.38, m + 0.5); if (P[1]) for (const e of [-1, 1]) roof(e * (P[0] + P[1]) / 2, 3.56, P[0] - P[1] + 0.1);
   for (const e of [-1, 1]) { k.cyl(e * (m / 2 - 0.1), 2.52, 0.2, 0.16, 0.16, 0.34, 7, HK.red); k.mark(e * (m / 2 - 0.1), 2.68, 0.26, '#ffa050', 0.9); }
 }
@@ -648,6 +654,10 @@ function hkParkHouse(k, s, X, foot) {
     const fl = 7, ch = 1.18, yb = y0 + fh + 0.1, yt = yb + fl * ch, z = -1.95, b = 3.4, zf = z + b / 2, cell = [-2.2, -0.72, 0.76, 3.94, 5.42, 6.9]; k.box((x0 + x1) / 2, yb - 0.14, z, x1 - x0, 0.2, b, '#5d6675');
     k.box((x0 + x1) / 2, yb, z - b / 2, x1 - x0, yt - yb, 0.12, '#2b3446'); for (let f = 0; f < fl; f++) { const Y = yb + f * ch; k.lit(-0.62, () => { for (const x of [-0.72, 5.42]) k.box(x, Y + 0.08, z - b / 2 + 0.08, 4.3, ch - 0.2, 0.03, blend('#1f6fd8', '#c83aa0', f / (fl - 1))); }); for (const x of [-0.72, 5.42]) { k.box(x, Y, z, 4.44, 0.09, b - 0.1, '#8f97a3'); tube(k, x, Y + 0.02, zf - 0.02, 4.44, 0.05, 0.03, blend('#19e3ff', '#ff4fd0', f / (fl - 1)), 1.4); } cell.forEach((x, i) => { if ((f * 5 + i * 3) % 11 !== 4) hkCar(k, x, Y + 0.09, z + 0.2, (f + i) % 3 ? 0 : Math.PI, HK_PAINT[(f * 3 + i * 2 + (f >> 1)) % 7]); }); }
     for (const x of [x0 - 0.02, -1.46, 0.02, 1.5, 3.2, 4.68, 6.16, x1]) for (const g of [-1, 1]) k.box(x, yb, z + g * (b / 2 - 0.06), 0.1, yt - yb, 0.12, '#eef2f6');
+    /* its back: fins and floors in relief, a band of light that climbs from field to field, and the P one sees from the next street */
+    const back = z - b / 2 - 0.06; for (let f = 1; f < fl; f++) k.box((x0 + x1) / 2, yb + f * ch - 0.05, back - 0.04, x1 - x0, 0.1, 0.08, '#4a566c'); for (let i = 1; i < 8; i++) k.box(x0 + (x1 - x0) * i / 8, yb, back - 0.07, 0.09, yt - yb, 0.14, '#8d98a8');
+    for (let i = 0; i < 8; i++) { const f = Math.min(fl - 1, i), x = x0 + (x1 - x0) * (i + 0.5) / 8; if (i < 7) k.lit(-0.62, () => k.box(x, yb + f * ch + 0.12, back - 0.02, (x1 - x0) / 8 - 0.2, ch - 0.24, 0.05, blend('#1f6fd8', '#c83aa0', f / (fl - 1)))); if (i > 0 && i < 6) for (let g = f + 2; g < fl; g += 3) k.box(x, yb + g * ch + 0.16, back - 0.02, (x1 - x0) / 8 - 0.3, ch - 0.32, 0.05, '#3c4a63'); }
+    k.at(x0 + 1.32, yt - 1.5, back - 0.16, Math.PI, () => signP(k, 0, 0, 0, 0.95));
     /* the shaft */
     k.lit(-0.9, () => k.box(2.35, yb, z - b / 2 + 0.08, 1.5, yt - yb, 0.04, '#bfeaff')); for (const e of [-1, 1]) { k.box(2.35 + e * 0.8, 0.1, z - b / 2 + 0.2, 0.09, yt - 0.1, 0.09, D); tube(k, 2.35 + e * 0.84, 0.2, zf + 0.04, 0.07, yt - 0.2, 0.05, '#e6fbff', 1.8); } k.cyl(2.35, 0.1, -1.6, 1.3, 1.3, 0.08, 18, '#5d6675'); band(k, ngon(18, 1.3).map(([x, zz]) => [x + 2.35, zz - 1.6]), 0.1, 0.1, G, 1.6, 0.02);
     /* its roof: a garden, places in the sun, a hoop with the name */
