@@ -33,7 +33,7 @@ func _init() -> void:
 	if only.has("lines"):   # just what tools/queues.py and tools/pockets.py make; needs nothing from the web exporter
 		for city: String in world.cities:
 			for f in DirAccess.get_files_at(raw + city + "/"):
-				if f.ends_with(".bin") and (f.contains("_line") or f.ends_with("_desk.bin") or f.ends_with("_fast.bin") or f == "pockets.bin"): _model(raw + city + "/" + f, "res://models/%s/%s.res" % [city, f.get_basename()])
+				if f.ends_with(".bin") and (f.contains("_line") or f.ends_with("_desk.bin") or f.ends_with("_fast.bin") or f in ["pockets.bin", "islands.bin"]): _model(raw + city + "/" + f, "res://models/%s/%s.res" % [city, f.get_basename()])
 		quit()
 		return
 	if only.has("outer"):   # just the houses around the town, from exportOuter() in tools/export.js
@@ -280,6 +280,9 @@ func _pave(parts: Array) -> Array:
 			if mid / side.size() > -band and not (band > 40 and Vector2(side[0][0] - 65.6, side[0][2] + 9.6).length() < 25):   # not the park of Rome
 				for piece in ([side] if band < 40 else _meadow(side)):
 					if band > 40 and _lawn(piece) > 0:   # nor its airport
+						all.append(piece)
+						continue
+					if paved.g < paved.r * 1.2 and piece[0][8] >= 21 * PANE and piece[0][8] < 22 * PANE:      # a lawn laid by tools/town_ground.py; paved, it would leave a green line round it
 						all.append(piece)
 						continue
 					if piece[0][8] >= 22 * PANE and piece[0][8] < 23 * PANE:      # a trodden path of Bad Gastein: tread() in tools/outskirts.py

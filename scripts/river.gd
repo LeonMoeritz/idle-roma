@@ -10,6 +10,9 @@ const PART := 34        # rows in one piece, so that what is out of sight is not
 const BAY := 6          # more columns in the east where a stream runs into the river (extras.river.mouth): its mouth is filled with the
 						# river's own water, so there is no seam between the two
 
+const MURKY := {"gastein": 0.42, "kyoto": 0.5, "rome": 0.62, "paris": 0.68, "cairo": 0.64, "berlin": 0.8, "shanghai": 0.66}   # how fast the bed fades with the depth
+const GROWN := {"gastein": -0.35, "kyoto": 0.15, "berlin": 0.25, "cairo": 0.1}      # more or fewer weeds down there
+
 const MOUTH_ENDS := 2.0  # metres in which the mouth opens and closes, see bay() in lowpoly.gdshaderinc
 
 static var fall: Array = []    # from z to z, how many metres it comes down there: only where a city lies on a mountain (tools/relief.py)
@@ -46,6 +49,8 @@ static func build(parent: Node3D) -> ShaderMaterial:
 	var wide := roundi(2 * half / FACE) + 2   # with a narrow strip of foam on each side
 	m.set_shader_parameter("grid", Vector2(wide, LENGTH))
 	m.set_shader_parameter("level", r.y)
+	var wild: bool = r.has("wide")      # a stream between banks of stones, not between walls
+	m.set_shader_parameter("bed", Vector4(0.12 if wild else 0.4, minf(0.35 * half, 1.1) if wild else minf(0.9 + 0.16 * half, 2.6), MURKY.get(Game.city, 0.85), GROWN.get(Game.city, 0.0)))
 	var spans: Array[Vector4] = []
 	for b in r.get("spans", []): spans.append(Vector4(b[0], b[1], b[2], b[3]))
 	while spans.size() < 8: spans.append(Vector4.ZERO)

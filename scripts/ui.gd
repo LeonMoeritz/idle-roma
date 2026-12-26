@@ -1330,6 +1330,6 @@ func _process(_dt: float) -> void:
 	if now - fps_t < 0.5: return
 	var ms := (now - fps_t) * 1000.0 / fps_n
 	w.fps_l.text = "%d FPS · %.1f ms" % [roundi(1000.0 / ms), ms] + ("\n" + Game.t("no graphics card in use") if no_card and OS.has_feature("web") else "") \
-		+ ("\n" + Game.t("%d cars, %d reached their goal, %d got stuck\n%d people") % [main.traffic.cars.filter(func(c): return not c.segs.is_empty()).size(), main.traffic.arrived, main.traffic.gave_up, main.people.list.size()] if Game.stress.people or Game.stress.cars > 1 else "")
+		+ ("\n" + Game.t("%d cars, %d reached their goal, %d got stuck\n%d people") % [main.traffic.cars.filter(func(c): return not c.segs.is_empty()).size(), main.traffic.arrived, main.traffic.gave_up, main.people.list.size()] if Game.stress.people or Game.stress.cars else "")
 	fps_n = 0
 	fps_t = now

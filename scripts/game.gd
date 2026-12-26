@@ -48,9 +48,9 @@ const OLD_BALLOONS := 250000.0        # and balloon rides, which are gone from t
 var full := false
 const RUSH := 5
 const RUSH_PEOPLE := 900
-## A stress test from the developer page: so many tourists at once (0 = as many as the city allows), and so many times the cars.
+## A stress test from the developer page: so many tourists and so many cars at once (0 = as many as the city allows).
 ## It is not saved: should a device not cope with it, opening the game again is enough.
-var stress := {"people": 0, "cars": 1, "rush": false, "rain": false}     # rush: always the busiest hour; rain: it never stops
+var stress := {"people": 0, "cars": 0, "rush": false, "rain": false}     # rush: always the busiest hour; rain: it never stops
 
 var world: Dictionary              # rules shared by every city
 var cities: Dictionary             # a short summary of every city
@@ -272,6 +272,7 @@ func enter(c: String, travelling := false) -> void:
 		data.hotel.way = data.parks.hotel.way
 		data.sites.erase(data.hotel.id)
 	elif data.has("ways"): data.ways.merge(data.hotel.get("ways", {}))
+	if data.has("island_halos"): data.halos = data.halos + data.island_halos
 	var roam := "res://data/%s_roam.json" % c                        # squares, courts and lanes away from the streets, and ways over them (tools/roam.py)
 	data.roam = read_json(roam) if FileAccess.file_exists(roam) else {}
 	for k: String in data.roam.get("ways", {}): if data.ways.has(k): data.ways[k] = data.ways[k] + data.roam.ways[k]
@@ -291,7 +292,7 @@ func enter(c: String, travelling := false) -> void:
 	if not old.is_empty() and not old.has("hub_stars"): _first_star(fresh)
 	w.cities[c] = fresh
 	if full: _fill(fresh)
-	for k in data.traffic.counts: if k != "vespa": data.traffic.counts[k] *= RUSH if full else stress.cars
+	if full: for k in data.traffic.counts: if k != "vespa": data.traffic.counts[k] *= RUSH
 	s = fresh
 	if not old.is_empty() and not old.has("hall"): s.hall = TownHall.from_stars(Economy.stars_in(c))
 	s.items = s.items.filter(func(id): return Items.has(id)).slice(0, TownHall.item_places())

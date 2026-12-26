@@ -19,10 +19,14 @@ func _init() -> void:
 		var on_plot := func(m: Vector3, more := 0.0) -> bool: return invs.any(func(inv: Transform3D) -> bool:
 			var p := inv * m
 			return absf(p.x) <= HALF.x + more and absf(p.z) <= HALF.y + more)
+		var over_street := func(m: Vector3) -> bool: return invs.any(func(inv: Transform3D) -> bool:
+			var p := inv * m
+			return absf(p.x) <= HALF.x - 0.5 and p.z > 0 and p.z <= HALF.y + 2.4)
 		var gone := {}
 		var path := "res://models/%s/plots.res" % city
+		var old := _pieces(load(path), on_plot, over_street)
 		var plots := _without(load(path), func(a: Vector3, b: Vector3, c: Vector3) -> bool:
-			if not on_plot.call((a + b + c) / 3.0): return false
+			if not old.has(_key(a, b, c)): return false
 			gone[_key(a, b, c)] = true
 			return true)
 		if gone.is_empty():
@@ -55,8 +59,8 @@ func _clear(town: Node3D, drop: Callable) -> int:
 		if n[0] > had: t.mesh = mesh
 	return n[0]
 
-## The triangles of everything that hangs together, has its middle on a plot and is no larger than a house.
-func _pieces(m: ArrayMesh, on_plot: Callable) -> Dictionary:
+## The triangles of everything that hangs together, has its middle on a plot and is no larger than a house; before: also of what hung on that house over the street.
+func _pieces(m: ArrayMesh, on_plot: Callable, before := Callable()) -> Dictionary:
 	var up := {}      # corner -> corner of the same piece, up to the one all of them end at
 	var top := func(p: Vector3i) -> Vector3i:
 		while up[p] != p:
@@ -84,7 +88,9 @@ func _pieces(m: ArrayMesh, on_plot: Callable) -> Dictionary:
 	var out := {}
 	for t in all:
 		var b: AABB = box[top.call(t[1])]
-		if on_plot.call(b.get_center()) and maxf(b.size.x, b.size.z) < 13.0: out[_key(t[0][0], t[0][1], t[0][2])] = true
+		var at := b.get_center()
+		var wide := maxf(b.size.x, b.size.z)
+		if on_plot.call(at) and wide < 13.0 or not before.is_null() and (wide < 3.6 and b.position.y > 1.5 and before.call(at) or wide >= 13.0 and on_plot.call((t[0][0] + t[0][1] + t[0][2]) / 3.0)): out[_key(t[0][0], t[0][1], t[0][2])] = true
 	return out
 
 func _key(a: Vector3, b: Vector3, c: Vector3) -> String:

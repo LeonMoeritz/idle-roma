@@ -84,6 +84,16 @@ func put(o: Object, x: Transform3D, look := Color.WHITE) -> void:
 	at[n] = x
 	mm.set_instance_transform(n, x)
 
+## Room for so many. A MultiMesh forgets everything when its size changes, so all is said once more.
+func grow(most: int) -> void:
+	if most <= mm.instance_count: return
+	mm.instance_count = most
+	if mm.use_colors: for i in most: mm.set_instance_color(i, Color.WHITE)
+	for n in who.size():
+		mm.set_instance_transform(n, at[n])
+		if mm.use_custom_data: mm.set_instance_custom_data(n, looks[n])
+	mm.visible_instance_count = who.size()
+
 ## The last one moves up, so that there are no gaps.
 func take(o: Object) -> void:
 	var n: int = place.get(o, -1)

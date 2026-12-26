@@ -245,29 +245,56 @@ func _away() -> void:
 	if Game.away > 0: ui.show_panel("away")
 
 # ---- for developers: how fast it runs ----
+const PEOPLE: Array[int] = [500, 1000, 2000, 4000]
+const CARS: Array[int] = [250, 500, 1000, 4000]
 func _dev_speed() -> Control:
 	w.state = paragraph("", 13, SOFT)
+	w.flow = paragraph("", 13, SOFT)
 	return column(16, [
-		group(Game.t("This device"), [_chip(), w.state, _show_fps(), link(Game.t("Speed test (half a minute)"), func():
+		group(Game.t("This device"), [_chip(), w.state, _show_fps(), link(Game.t("Speed test (about a minute)"), func():
 			ui.sound("tap")
 			ui.close()
-			main.add_child(PerfTest.new(main)))]),
+			main.add_child(PerfTest.new(main))),
+			paragraph(Game.t("Leaves out one part of the city after the other and says what each one costs, where to begin, and how long every script takes."), 13)]),
 		group(Game.t("Stress test"), [
-			paragraph(Game.t("Tourists in the city at once")),
-			choice([["0", Game.t("Normal")], ["500", "500"], ["1000", "1000"], ["2000", "2000"], ["4000", "4000"]], str(Game.stress.people), func(v): _stress("people", int(v))),
-			paragraph(Game.t("Cars")),
-			choice([["1", Game.t("Normal")], ["2", "× 2"], ["5", "× 5"], ["10", "× 10"]], str(Game.stress.cars), func(v): _stress("cars", int(v))),
+			paragraph(Game.t("Tourists in the city at once")), _how_many("people", PEOPLE),
+			paragraph(Game.t("Cars at once")), _how_many("cars", CARS), w.flow,
 			switch(Game.t("Always rush hour"), Game.stress.rush, func():
 				Game.stress.rush = not Game.stress.rush
 				_again()),
-			paragraph(Game.t("Tourists and cars: the city is built anew. All of it lasts until the game is closed."))])])
+			paragraph(Game.t("They come in where they always do, so the city fills bit by bit. All of it lasts until the game is closed."))])])
 
+## Fixed numbers, and one of your own
+func _how_many(what: String, numbers: Array[int]) -> Control:
+	var now: int = Game.stress[what]
+	var list := [["0", Game.t("Normal")]]
+	for n in numbers: list.append([str(n), str(n)])
+	var own := now > 0 and now not in numbers
+	list.append([str(now) if own else "own", str(now) if own else Game.t("Own")])
+	return choice(list, str(now), func(v): _stress(what, int(v)) if v != "own" and not (own and v == str(now)) else _ask(what))
+
+func _ask(what: String) -> void:
+	if OS.has_feature("web"):      # the game cannot open the keyboard of a phone, the page can
+		var got = JavaScriptBridge.eval("prompt(%s,%d)" % [JSON.stringify(Game.t("How many?")), Game.stress[what]], true)
+		if got is String and got.strip_edges().is_valid_int(): _stress(what, int(got))
+		return
+	var box := AcceptDialog.new()
+	var line := LineEdit.new()
+	line.text = str(Game.stress[what])
+	box.title = Game.t("How many?")
+	box.add_child(line)
+	box.register_text_enter(line)
+	box.confirmed.connect(func(): if line.text.strip_edges().is_valid_int(): _stress(what, int(line.text)))
+	box.visibility_changed.connect(func(): if not box.visible: box.queue_free())
+	ui.add_child(box)
+	box.popup_centered(Vector2i(260, 90))
+	line.grab_focus()
+
+const MOST_AT_ONCE := 10000
 func _stress(what: String, n: int) -> void:
-	ui.sound("tap")
-	if Game.stress[what] == n: return
-	Game.stress[what] = n
+	main.stress(what, clampi(n, 0, MOST_AT_ONCE))
 	ui.show_fps = true
-	_rebuild()
+	_again()
 
 ## Which graphics chip draws the city, and what to do if there is none at work.
 func _chip() -> Label:
@@ -277,3 +304,7 @@ func _chip() -> Label:
 
 func refresh() -> void:
 	if w.has("state"): w.state.text = Game.t("Quality step %d (0 is the finest), sharpness %d%%") % [Quality.step, roundi(Quality.sharp * 100)]
+	if w.has("flow"):
+		var t := main.traffic
+		w.flow.text = Game.t("Right now %d people and %d cars on the road.") % [main.people.list.size(), t.driving] \
+			+ (" " + Game.t("The streets of this city take %d at most, the others wait for a gap.") % roundi(t.room_for * Traffic.PACKED) if Game.stress.cars > t.room_for * Traffic.PACKED else "")

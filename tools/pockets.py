@@ -237,7 +237,7 @@ def lantern(K, S): c = '#a9aca6'; K.drum(0, 0, 0, .12, .34, .3, c, 6); K.drum(0,
 def pond(K, S):
     P = [(math.cos(a) * r * 1.7, math.sin(a) * r * 1.15) for a, r in ((i * .5236, (1, .92, 1.02, .85, .95, 1.03, .9, 1, .88, 1.02, .94, .98)[i]) for i in range(12))]
     for i in range(12):
-        a, b = P[i], P[(i + 1) % 12]; m = .5; k = 1 + K.R.uniform(-.13, .13), 1 + K.R.uniform(-.13, .13), 1 + K.R.uniform(-.13, .13); c = lambda j: tuple(min(1, v * k[j]) for v in rgb('#4fb0cf')); A, B, C, D = (a[0], .05, a[1]), (b[0], .05, b[1]), (b[0] * m, .06, b[1] * m), (a[0] * m, .06, a[1] * m)
+        a, b = P[i], P[(i + 1) % 12]; m = .5; k = 1 + K.R.uniform(-.13, .13), 1 + K.R.uniform(-.13, .13), 1 + K.R.uniform(-.13, .13); c = lambda j: tuple(min(1, v * k[j]) for v in rgb(('#74bfae', '#4fa6a8', '#2c7f92')[j])); A, B, C, D = (a[0], .05, a[1]), (b[0], .05, b[1]), (b[0] * m, .06, b[1] * m), (a[0] * m, .06, a[1] * m)
         K.tri(A, D, B, c(0)); K.tri(B, D, C, c(1)); K.tri((0, .06, 0), C, D, c(2))
         K.ball(a[0] * 1.05, .06, a[1] * 1.05, K.R.uniform(.14, .26), pick(K.R, S['rock']), .7, n=5, rows=1, rough=.2, vary=.1)
     for x, z, t in ((-.5, .2, .4), (.45, -.3, 2.2), (.1, .45, 3.5)): u, w = math.cos(t), math.sin(t); K.tri((x + u * .2, .075, z + w * .2), (x - u * .1 + w * .07, .075, z - w * .1 - u * .07), (x - u * .1 - w * .07, .075, z - w * .1 + u * .07), pick(K.R, S.get('fish', ['#f08a3c', '#fbf3e4'])))

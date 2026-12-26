@@ -15,7 +15,7 @@ function houseSides(k, R, w0, d, fl, o) {
   });
   side(0, w0, d, true); side(Math.PI / 2, d, w0); side(Math.PI, w0, d); side(-Math.PI / 2, d, w0);
 }
-const gateArch = (k, o) => { k.arch(0, 0.05, 0, 8.4, 5, 1.2, 6, 4.1, o.wall, { seg: 8 }); k.box(0, 5, 0, 8.8, 0.3, 1.6, o.trim); for (let i = 0; i < 6; i++) k.box(-3.5 + i * 1.4, 5.3, 0, 0.65, 0.5, 1.2, o.trim); for (const d of [-1, 1]) { k.cyl(d * 5, 0, 0, 1.25, 1.45, 5.4, 8, o.tower); k.cyl(d * 5, 5.4, 0, 1.55, 1.35, 0.3, 8, o.trim); o.roof(k, d * 5); k.flag(d * 5, 6.6, 0, 1.6, o.flag, { w: 0.9, fh: 0.5, stripe: o.stripe }); } };
+const gateArch = (k, o) => { k.arch(0, 0.05, 0, 8.4, 5, 1.2, 6, 4.1, o.wall, { seg: 8 }); k.box(0, 5, 0, 8.8, 0.3, 1.6, o.trim); for (let i = 0; i < 6; i++) k.box(-3.5 + i * 1.4, 5.3, 0, 0.65, 0.5, 1.2, o.trim); for (const d of [-1, 1]) { k.cyl(d * 5, 0, 0, 1.25, 1.45, 5.4, 8, o.tower); k.cyl(d * 5, 5.4, 0, 1.55, 1.35, 0.3, 8, o.trim); o.roof(k, d * 5); k.flag(d * 5, 6.6, 0, 1.6, o.flag, { w: 0.9, fh: 0.5, land: true, stripe: o.stripe }); } };
 
 /* x,z = centre on the map, w,d = plot size, ry = which way the front faces.
    gate = where the queue meets the plot (local), q = direction the queue grows (local),

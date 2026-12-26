@@ -205,6 +205,7 @@ vec3 finish(vec3 c, vec3 wn, vec2 uv, vec3 eye, vec3 ahead) {
 			float pool = dot(waves(vec3(p.x * 0.7 + p.y * 0.31, p.y * 0.83 - p.x * 0.4, (p.x - p.y) * 0.23)), vec3(0.34)), fine = dot(waves(vec3(p.x * 2.3 - p.y * 1.1, p.y * 2.9 + p.x * 1.3, p.x * 4.3 + p.y * 3.7)), vec3(0.3, 0.3, 0.12));
 			float deep = pool + 0.24 * fine - mix(0.95, 0.56, g_wet), film = smoothstep(0.0, 0.14, deep) * smoothstep(0.0, 0.3, wet_), near_ = smoothstep(85.0, 35.0, length(look));      // from afar single drops would only be specks
 			vec3 up = vec3(0.0, 1.0, 0.0);
+			float into = 1.0;             // water is clear: whoever looks down into it sees the ground, the less the deeper it is; seen flat it mirrors
 			if (film > 0.0) {
 				float ring = 0.0;
 				if (g_rain > 0.0 && near_ > 0.0) {
@@ -215,9 +216,12 @@ vec3 finish(vec3 c, vec3 wn, vec2 uv, vec3 eye, vec3 ahead) {
 						up.xz += d / max(l, 0.05) * w * 1.1 * film; ring += w * film;
 					}
 				}
-				c = c * mix(0.84, 0.6, film) + 0.05 * max(0.0, ring);      // dark ground under it
+				float down = max(0.0, -look.y / length(look)), thick = smoothstep(0.02, 0.42, deep);
+				into = mix(1.0, mix(0.34, 0.8, thick), film * smoothstep(0.25, 0.85, down));
+				c = c * mix(vec3(0.84), mix(vec3(0.72, 0.77, 0.8), vec3(0.4, 0.49, 0.55), thick), film) + 0.05 * max(0.0, ring);
+				c += (g_down + g_up) * 0.035 * smoothstep(0.0, 0.02, deep) * smoothstep(0.075, 0.03, deep) * wet_ * near_;      // its rim catches the light
 			} else c *= 1.0 - 0.16 * smoothstep(-0.2, 0.0, deep) * smoothstep(0.0, 0.3, wet_);      // soaked around it
-			c = mirrored(c, up, wet_ * (0.45 + 0.35 * smoothstep(-0.5, 0.0, deep) + 0.25 * film), eye, film * 0.45);
+			c = mirrored(c, up, wet_ * (0.45 + 0.35 * smoothstep(-0.5, 0.0, deep) + 0.25 * film) * into, eye, film * 0.45 * into);
 		}
 	}
 #endif

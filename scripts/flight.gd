@@ -84,7 +84,7 @@ func _round() -> void:
 		v = LANDS + 3.0 * smoothstep(0, 3, t)
 		climb = -deg_to_rad(GLIDE) * smoothstep(-0.25, 1.9, t)          # the last second it hardly sinks
 		nose = deg_to_rad(lerpf(4.5, -1.5, smoothstep(0, 2.2, t)))
-		var turn := 0.75 * (smoothstep(4.0, 5.2, t) - smoothstep(7.6, 8.8, t)) * 0.36      # comes round from the open country
+		var turn := 0.5 * (smoothstep(0.7, 1.7, t) - smoothstep(3.7, 4.9, t))      # comes round from the open country, for there may be towers behind the runway
 		heading -= turn * STEP
 		bank = -_lean(turn, v) + 0.02 * sin(t * 1.7) * smoothstep(0.6, 2, t)
 		back.append([p, Vector3(heading, nose, bank)])
@@ -135,8 +135,8 @@ func _round() -> void:
 		nose = deg_to_rad(NOSE) * smoothstep(0, 0.8, up)
 		if up > 0.7: flies = maxf(flies, 0) + STEP
 		nose += deg_to_rad(8.0) * smoothstep(0.1, 1.9, flies)
-		climb = deg_to_rad(12.0) * smoothstep(0, 2.1, flies)
-		var turn := 0.2 * smoothstep(2.6, 4.2, flies)                                # away from the town
+		climb = deg_to_rad(14.0) * smoothstep(0, 2.1, flies)
+		var turn := 0.34 * smoothstep(0.7, 2.0, flies) * (1.0 - 0.6 * smoothstep(3.4, 4.6, flies))      # away from the town
 		heading -= turn * STEP
 		bank = _lean(turn, v)
 		_step()

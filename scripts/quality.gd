@@ -39,7 +39,7 @@ const CRAWL := 12.0      # ... and so few that there is no point in waiting
 static var step := 0     # outlives the change of city
 const CITY := [preload("res://shaders/lowpoly.gdshader"), preload("res://shaders/near.gdshader"), preload("res://shaders/veil.gdshader"), preload("res://shaders/tinted.gdshader"), preload("res://shaders/car.gdshader"), preload("res://shaders/tree.gdshader"), preload("res://shaders/tree_near.gdshader"), preload("res://shaders/tree_veil.gdshader"), preload("res://shaders/water.gdshader"), preload("res://shaders/cascade.gdshader")]
 const PLATE := [preload("res://shaders/plate.gdshader"), preload("res://shaders/plate_tinted.gdshader"), preload("res://shaders/backdrop.gdshader")]
-const LATER := [preload("res://shaders/fx.gdshader"), preload("res://shaders/person.gdshader"), preload("res://shaders/ticket.gdshader"), preload("res://shaders/halo.gdshader"), preload("res://shaders/signal.gdshader"), preload("res://shaders/beam.gdshader"),
+const LATER := [preload("res://shaders/fx.gdshader"), preload("res://shaders/person.gdshader"), preload("res://shaders/ticket.gdshader"), preload("res://shaders/halo.gdshader"), preload("res://shaders/signal.gdshader"), preload("res://shaders/beam.gdshader"), preload("res://shaders/headlight.gdshader"),
 	preload("res://shaders/mist.gdshader"), preload("res://shaders/spray.gdshader"), preload("res://shaders/snow.gdshader"), preload("res://shaders/depth.gdshader"), preload("res://shaders/depth_car.gdshader"), preload("res://shaders/depth_person.gdshader"), preload("res://shaders/pet.gdshader"), preload("res://shaders/depth_pet.gdshader"), preload("res://shaders/rain.gdshader"), preload("res://shaders/searchlight.gdshader"), preload("res://shaders/sparkle.gdshader"),
 	preload("res://shaders/firework.gdshader"), preload("res://shaders/dusk.gdshader"), preload("res://shaders/watch.gdshader"), preload("res://shaders/shine.gdshader"),
 	 preload("res://shaders/firmament.gdshader"), preload("res://shaders/firmament_cloud.gdshader"), preload("res://shaders/afar.gdshader")]
@@ -105,9 +105,13 @@ func choose(q: String, restart := true) -> void:
 	if auto and OS.has_feature("web"): JavaScriptBridge.eval("try{localStorage.setItem('touristTycoonLow','%d')}catch(e){}" % int(step == LOW), true)      # web/boot/shaders.js has to know before the game starts
 	apply()
 
+## Parts of the town are left out as soon as they are smaller than so many pixels (tools/small_parts.gd): on "high" nothing one could see
+const SMALL := [0.5, 1.5, 3.0, 3.0, 3.0, 4.0]
+
 func apply() -> void:
 	var vp := get_viewport()
 	_sharpen()
+	vp.mesh_lod_threshold = SMALL[step]
 	sunlight.pause = 0 if step == LOW else 2 if Glide.calm > 1 else STEPS[step][3]
 	sun.shadow_enabled = not covered
 	RenderingServer.global_shader_parameter_set("g_lite", 1.0 if STEPS[step][2] else 0.0)

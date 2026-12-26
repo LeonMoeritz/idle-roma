@@ -11,14 +11,13 @@ func _init() -> void:
 	var roof := PackedFloat32Array()
 	var names := []
 	for q in d.statics: names.append(q.name)
-	for n in ["cafes", "gelato", "lamps", "lights", "bus_stops", "plots", "signals"]: names.append(n)
+	for n in ["cafes", "gelato", "lamps", "lights", "bus_stops", "plots", "signals", "metro", "rail", "islands", "outer_harbour"]: names.append(n)
 	for s in d.sites: for k in ["_5", "_frame"]: names.append(s + k)
 	for s in ["airport_5", "parking_5", "termini_5"]: names.append(s)
 	for n: String in names:
 		var at := Transform3D()
 		var who := n.get_slice("_", 0)
 		if d.sites.has(who): at = Transform3D(Basis(Vector3.UP, d.sites[who].ry), Vector3(d.sites[who].x, 0, d.sites[who].z))
-		for q in d.transit: if q.id == who: at = Transform3D(Basis(Vector3.UP, q.ry), Vector3(q.x, 0, q.z))
 		if not ResourceLoader.exists("res://models/%s/%s.res" % [city, n]):
 			continue
 		var m = load("res://models/%s/%s.res" % [city, n])

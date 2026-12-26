@@ -4,19 +4,19 @@
 const SHANGHAI_HILLS = [];
 
 /* The streets are those of the real town, much simplified: Riverside Avenue round the headland, Century Avenue at an angle from the roundabout with the round footbridge,
-   the Bund along the water, Nanjing Road for those who walk, Tibet Road from end to end, Yan'an Road on its pillars, bridges like those of Nanpu and Yangpu. */
+   the Bund along the water, Nanjing Road for those who walk, Tibet Road from end to end, the expressway that winds across all of it on its pillars, bridges like those of Nanpu and Yangpu. */
 function shanghaiPlan() {
   const river = { x: -4, amp: 34, freq: 0.028, phase: 56.1, half: 11, level: -1.5 }, { bridges, end } = riverPoints(river, [-58, 57]), P = { x: -43, z: 0, r: 7.5 }, G = (d) => { const p = ringPoint(d, 116.5, 92); return [p[0] + 4.5, p[1]]; };
   const X = (z) => river.x + river.amp * Math.sin(river.freq * (z + river.phase)), L = (z) => river.amp * river.freq * Math.cos(river.freq * (z + river.phase)), quay = (z, side) => [X(z) + side * (river.half + 4.15 * Math.hypot(1, L(z))), z], E = (z) => quay(z, 1), W = (z) => quay(z, -1);
   return {
     map: { x: 4.5, z: 0, a: 116.5, b: 92, p: 2.8 }, river, bridges, piazza: P, rings: [], boats: [[-14, 8, 0.1], [12, 11, 0.08], [34, 9, 0.12]], park: [-52, 67], hills: SHANGHAI_HILLS, balloons: [[81, 34, 34], [-62, 38, 22], [79, 34, -52]],
     nodes: {
-      gateNW: G(-150), gateN: [W(-91)[0], -91], gateQn: [E(-91)[0], -91], gateNE: G(-38), gateE: G(3), gateSE: G(50), gateQs: [E(91)[0], 91], gateS: [W(91)[0], 91], gateW: G(176),
+      gateNW: G(-150), gateN: [W(-91)[0], -91], gateQn: [E(-91)[0], -91], gateNE: G(-38), gateE: G(3), gateSE: G(50), gateQs: [E(91)[0], 91], gateS: [W(91)[0], 91], gateW: G(176), gateHW: G(-134), gateHE: G(15),
       gE: ringAt(P, 0), gC: ringAt(P, -135), gS: ringAt(P, 90),
       bW1: end(0, -1), bE1: end(0, 1), bW2: end(1, -1), bE2: end(1, 1),
-      pearl: [-5, 0], cw: W(-37), cc: W(0), cl: W(17), cs: W(37), qn: [-38, -64], qc: [-43, 17], qm: [-43, 40], qs: [-36.5, 55.8], hn: [-60, -64.8], hw: [-80, -37], hl: [-74.5, -12], hc: [-72.5, 14], hs: [-72, 40.6], dream: [-94, 8.4], airport: [-88, 50],
+      pearl: [-5, 0], cw: W(-37), cc: W(0), cl: W(17), cs: W(31), qn: [-38, -64], qc: [-43, 17], qm: [-43, 40], qs: [-36.5, 55.8], hn: [-60, -64.8], hw: [-80, -37], hl: [-74.5, -12], hc: [-72.5, 14], hs: [-72, 40.6], dream: [-94, 8.4], airport: [-88, 50],
       ca: [-61.5, -18.5], tower: [-47, -27.5], lw: [-28.4, -33.6], mz: [-28, 0], ms: [-28, 17], stars: [-57.5, 40.4],
-      tn: E(-27), tst: E(0), hung: E(25), nn: [66, -61], jordan: [68.6, -27], yau: [69.4, 0], nr: [68.8, 25], ns: [66, 60], kn: [97, -59], kw: [97.4, -28], ke: [96, 3.4], ks: [97, 33], termini: [98, 61], fn: [83.6, -61], fs: [83.6, 60.4], jingan: [109, 4.2], garden: [50.5, -27.4], trees: [49, 58.6], bund: [57.6, 0]
+      tn: E(-27), tst: E(0), hung: E(25), nn: [66, -61], jordan: [68.6, -27], yau: [70.4, 0], nr: [68.8, 25], ns: [66, 60], kn: [97, -59], kw: [97.4, -28], ke: [96, 3.4], ks: [97, 33], termini: [98, 61], jingan: [109, 4.2], garden: [50.5, -27.4], trees: [49, 58.6], bund: [57.6, 0]
     },
     streets: [
       { name: 'Riverside Avenue', rank: 1, pave: 9, front: 3.55, pts: ['bW1', 'cw', W(-18), 'cc', 'cl', 'cs', 'bW2'] },
@@ -25,20 +25,21 @@ function shanghaiPlan() {
       /* The great axis of the new town: wide, straight, at an angle to everything else, trees and lamps between its two directions */
       { name: 'Century Avenue', rank: 1, pave: 9, main: true, lanes: 2, pts: ['gC', 'ca', 'hw'] }, { name: 'Century Avenue', rank: 1, pave: 9, front: 3.55, pts: ['hw', 'gateNW'] },
       { name: 'Lujiazui Ring Road', rank: 1, pave: 9, front: 3.55, pts: ['gE', 'mz', 'pearl', 'cc'] },
-      { name: 'Pudong South Road', rank: 1, pave: 9, main: true, pts: ['gS', 'qc', 'qm', [-42.4, 49], 'qs', 'bW2'] },
-      { name: 'Dongfang Road', pave: 9, front: 3.55, pts: ['hw', [-80.6, -27], 'hl', 'hc', 'hs'] }, { name: 'Airport Road', pave: 9, front: 3.55, pts: ['dream', [-97.6, 20], [-100, 33], [-97, 45], 'airport', [-79.5, 47.4], 'hs'] },
+      { name: 'Pudong South Road', rank: 1, pave: 9, main: true, lanes: 2, pts: ['gS', 'qc', 'qm', [-42.4, 49], 'qs', 'bW2'] },
+      { name: 'Dongfang Road', pave: 9, front: 3.55, pts: ['hw', [-80.6, -27], 'hl', 'hc', 'hs'] }, { name: 'Airport Road', pave: 9, front: 3.55, pts: ['dream', [-97.6, 20], [-101.5, 32], [-102, 42], [-97.5, 49], [-93, 50], 'airport', [-83, 50], [-78, 48.6], [-74.4, 45], 'hs'], stand: [['airport', -13, 3, 'taxi'], ['airport', 3.6, 3, 'taxi']] },
       { name: 'Pudong Avenue', pave: 9, front: 3.55, pts: ['hw', [-74.6, -50], [-69, -59.4], 'hn', [-49, -65.6], 'qn', 'bW1'] },
-      { name: 'Dongchang Road', rank: 1, pave: 9, main: true, pts: ['hs', 'stars', 'qm', 'cs'] },
+      { name: 'Dongchang Road', rank: 1, pave: 9, main: true, lanes: 2, pts: ['hs', 'stars', 'qm', 'cs'] },
       { name: 'Castle Road', pave: 9, front: 3.55, pts: ['gateW', 'dream'] }, { name: 'Meadow Road', pave: 9, front: 3.55, pts: ['hc', 'dream'] }, 
       { name: 'The Bund', rank: 1, pave: 9, front: 3.55, pts: ['gateQn', E(-75), 'bE1', E(-42), 'tn', E(-13), 'tst', E(12.4), 'hung', E(42), 'bE2', E(74), 'gateQs'] },
-      { name: 'Renmin Road', rank: 1, pave: 9, main: true, lanes: 2, pts: ['bE1', 'nn', 'fn', 'kn'] }, { name: 'Renmin Road', pave: 9, front: 3.55, pts: ['kn', 'gateNE'] },
+      { name: 'Renmin Road', rank: 1, pave: 9, main: true, lanes: 2, pts: ['bE1', 'nn', [83.6, -61], 'kn'] }, { name: 'Renmin Road', pave: 9, front: 3.55, pts: ['kn', 'gateNE'] },
       { name: 'West Nanjing Road', pave: 9, front: 3.55, pts: ['ke', 'jingan', 'gateE'] },
-      { name: 'Hengfeng Road', rank: 1, pave: 9, main: true, lanes: 2, pts: ['bE2', 'trees', 'ns', 'fs', 'termini'] },
+      { name: 'Hengfeng Road', rank: 1, pave: 9, main: true, lanes: 2, pts: ['bE2', 'trees', 'ns', [83.6, 60.4], 'termini'] },
       { name: 'Chengdu Road', pave: 9, front: 3.55, pts: ['kn', [98.6, -44], 'kw', [96, -12], 'ke', [97.6, 18], 'ks', [97, 47], 'termini', 'gateSE'] },
-      { name: 'Tibet Road', rank: 1, pave: 9, main: true, lanes: 2, pts: ['nn', [66.8, -44], 'jordan', [69.4, -13], 'yau', [69.4, 12.4], 'nr', [67.2, 43], 'ns'] },
+      { name: 'Tibet Road', rank: 1, pave: 9, main: true, lanes: 2, pts: ['nn', [66.8, -44], 'jordan', [70.4, -13], 'yau', [70.4, 12.4], 'nr', [67.2, 43], 'ns'] },
       /* Alleys for cars, one lane and one way under the boards */
-      { name: 'Fuzhou Road', pave: 5, alley: true, pts: [[69.4, 12.4], [83, 12.2], [97.2, 14]] }, { name: 'Yincheng Road', pave: 5, alley: true, pts: ['hl', [-64.5, -5.5], [-56.5, 6], 'qc'] },
-      { name: "Yan'an Elevated Road", rank: 1, pave: 0, air: 3.7, pts: ['fn', [83.6, -44], [82.6, -12], [84.2, 18], [83.6, 46], 'fs'] },
+      { name: 'Fuzhou Road', pave: 5, alley: true, pts: [[70.4, 14.4], [83, 20], [97.5, 19]] }, { name: 'Yincheng Road', pave: 5, alley: true, pts: ['hl', [-64.5, -5.5], [-56.5, 6], 'qc'] },
+/* From one end of the map to the other: in from the hills, past the towers of Lujiazui, high over the river, through a skyscraper and out into the country. It never comes down in between. */
+      { name: "Yan'an Elevated Road", rank: 1, pave: 0, air: 3.7, ramp: 16, hill: [32, 58, 3.9], pts: ['gateHW', [-75, -69.5], [-65, -62], [-51, -60.2], [-38, -58.4], [-29.6, -50.4], [-28, -36], [-27.6, -20], [-24.8, -4.6], [-16.5, 6.4], [-3, 12], [12, 12], [28, 9.6], [42, 7], [53, 6.2], [64, 6.6], [74, 8.2], [83, 9], [91, 8.4], [98, 8.8], [107, 14.5], 'gateHE'] },
       { name: 'Yangpu Bridge', pave: 0, bridge: true, pts: ['bW1', 'bE1'] }, { name: 'Nanpu Bridge', pave: 0, bridge: true, pts: ['bW2', 'bE2'] },
       { name: 'Mingzhu Circle', pave: 10, ring: 'piazza', c: P, pts: ['gE', 'gC', 'gS'] },
       /* The heart of the town belongs to those who walk: cars go round it and are left at its edge. foot = from the middle to the houses: 4 where the Maglev runs over it, about 2.5 in a lane. */
@@ -46,8 +47,9 @@ function shanghaiPlan() {
       { name: 'Garden Lane', foot: 2.4, pts: ['lw', [-28.4, -48], [-32, -64.2]] }, { name: 'Fucheng Road', foot: 4, pts: ['ms', 'cl'] }, { name: 'Fucheng Road', foot: 2.8, pts: ['qc', 'ms'] },
       { name: 'Shangcheng Lane', foot: 2.4, pts: [[-42.6, 52], [-29, 52], W(50)] }, { name: 'Huayuan Lane', foot: 2.4, pts: [[-28, 39.4], [-29, 52], [-33, 62]] }, { name: 'Weifang Lane', foot: 2.4, pts: ['hs', [-69, 47], [-58, 49], [-42.8, 48.6]] },
       { name: 'Nanjing Road', foot: 4, pts: ['tst', 'bund', 'yau'] }, { name: 'Nanjing Road', foot: 3.4, pts: ['yau', [83, -0.6], [96, -1]] },
-      { name: 'Fuyou Road', foot: 4, pts: ['tn', 'garden', 'jordan'] }, { name: 'Jiujiang Road', foot: 2.4, pts: [E(12.4), [57, 12.6], [69.4, 12.4]] }, { name: 'Hankou Road', foot: 4, pts: ['hung', 'nr'] }, { name: 'Shandong Lane', foot: 2.4, pts: ['bund', [57, 12.6], [56.4, 25]] },
-      { name: 'Huaihai Road', foot: 4, pts: ['jordan', 'kw'] }, { name: 'Xintiandi', foot: 4, pts: ['nr', 'ks'] }, { name: 'Fumin Lane', foot: 2.4, pts: [[69.4, -13], [83, -13.2], [96, -12]] },
+      { name: 'Fuyou Road', foot: 4, pts: ['tn', 'garden', 'jordan'] }, { name: 'Jiujiang Road', foot: 2.4, pts: [E(12.4), [57, 12.6], [70.4, 12.4]] }, { name: 'Hankou Road', foot: 4, pts: ['hung', 'nr'] }, { name: 'Shandong Lane', foot: 2.4, pts: ['bund', [57, 12.6], [56.4, 25]] },
+      { name: 'Huaihai Road', foot: 4, pts: ['jordan', 'kw'] }, { name: 'Xintiandi', foot: 4, pts: ['nr', 'ks'] }, { name: 'Fumin Lane', foot: 2.4, pts: [[70.4, -13], [83, -13.2], [96, -12]] },
+      { name: 'Shanxi Lane', foot: 2.6, pts: [[83.6, -61], [87, -52], [83, -44.6]] }, { name: 'Shanxi Lane', foot: 2.6, pts: [[83, -44.6], [79.6, -36], [82.4, -27.4]] }, { name: 'Shanxi Lane', foot: 2.4, pts: [[82.4, -27.4], [86, -20], [83, -13.2]] }, { name: 'Maoming Lane', foot: 2.6, pts: [[83, 45], [87, 53], [83.6, 60.4]] },
       { name: 'Yongkang Lane', foot: 2.4, pts: [[67.2, 43], [83, 45], [97, 47]] }, { name: 'Tianzifang', foot: 2.4, pts: [[66.8, -44], [83, -44.6], [98.6, -44]] }
     ],
     entrances: ['gateNW', 'gateN', 'gateQn', 'gateNE', 'gateE', 'gateSE', 'gateQs', 'gateS', 'gateW', 'termini', 'airport'],
@@ -64,6 +66,12 @@ TONES.incense = { field: ['#b7ae9f', '#beb5a6', '#c6beb0', '#cdc6b9', '#d3cdc1']
 const SHINE = (k, g, fn) => k.lit(-1 - g, fn);          // gives light by night only
 /* A sign on two triangles, seen from the front only: x, y = its middle */
 const neon = (k, x, y, z, w, h, color, ry = 0, g = 1.5) => SHINE(k, g + (Math.floor(k.rand() * 60) + 1) / 4096, () => k.at(x, y, z, ry, () => k.pane(PANE.sign, [0, 0, 0], [w / 2, 0, 0], [0, h / 2, 0], color)));
+const STOP_NAMES = { Lujiazui: '陆家嘴', 'Yu Garden': '豫园', "Jing'an Temple": '静安寺', Hongqiao: '虹桥', 'The Bund': '外滩', 'Pudong South Road': '浦东南路', 'Astronomy Museum': '天文馆', 'Castle of Dreams': '度假区', 'Pudong Avenue': '浦东大道' };
+/* what the gate over a street for people says: the quarter it leads into, or else one of the well-known streets */
+const GATE_NAMES = [[62, -13, 106, 12, '南京路步行街'], [62, -64, 100, -42, '田子坊'], [64, 22, 102, 50, '新天地', '石库门'], [34, -60, 62, -24, '老街']], gateName = (x, z, foot) => { const q = GATE_NAMES.find((g) => x > g[0] && x < g[2] && z > g[1] && z < g[3]), all = q ? q.slice(4) : ['美食街', '多伦路', '衡山路', '武康路'], n = all[Math.abs(Math.round(x + z)) % all.length]; return n.length > 3 && foot < 3 ? n.slice(-3) : n; };
+/* a sign with the name of a place on it, no wider than w (tools/signs.py has the same text, shaders/panes.gdshaderinc reads where in it the name begins) */
+const NAMES = '陆家嘴豫园静安寺虹桥外滩浦东南路天文馆度假区浦东大道南京路步行街田子坊新天地老街美食街多伦路衡山路武康路石库门轮渡站码头';
+const nameSign = (k, name, x, y, z, w, h, color, ry = 0) => { const at = NAMES.indexOf(name), n = name.length, a = Math.min(h, w / (n + 0.1)); if (at < 0) throw new Error('no such name: ' + name); SHINE(k, 1.9 + (at + 1) / 4096, () => k.at(x, y, z, ry, () => k.pane(PANE.sign, [0, 0, 0], [a * (n + 0.1) / 2, 0, 0], [0, a / 2, 0], color))); };
 /* ... and one that hangs out over the pavement, with writing on both sides */
 function hangingSign(k, x, y, z, w, h, color) {
   k.box(x, y - h / 2 - 0.05, z + w / 2, 0.1, h + 0.1, w + 0.1, HK.dark); for (const e of [-1, 1]) neon(k, x + e * 0.062, y, z + w / 2, w, h, color, e * Math.PI / 2, 1.7); k.box(x, y + h / 2 - 0.12, z - 0.12, 0.05, 0.06, 0.3, HK.steelD); k.box(x, y - h / 2 + 0.1, z - 0.12, 0.05, 0.06, 0.3, HK.steelD);
@@ -229,7 +237,7 @@ function hkPencil(k, r) {
   }
   neon(k, 0, 1.62, 2.36, 2.2, 0.42, c); const lane = walkBefore(k, 1.75); if (lane) laneSigns(k, 1.7, 3, H, r, lane); else if (r() < 0.5) hangingSign(k, 1.2, 3.4, 1.72, 0.6, 2, HK.neon[Math.floor(r() * 6)]); k.rand = old;
 }
-/* A sign that hangs far out over the street on its arm, held by two ropes; high enough for a double-decker */
+/* A sign that hangs far out over the street on its arm, held by two ropes; high enough for a bus */
 function overSign(k, z, y, R, H) {
   const c = HK.neon[Math.floor(R() * 6)], w = 1.7 + R() * 0.8, h = 0.7 + R() * 0.5, x = (R() - 0.5) * 0.8, a = z + 0.55, m = a + w / 2; k.beam([x, y + h / 2 + 0.12, z], [x, y + h / 2 + 0.12, a + w + 0.1], 0.08, HK.steelD); k.beam([x, Math.min(H - 0.2, y + h / 2 + 1.3), z], [x, y + h / 2 + 0.12, a + w * 0.8], 0.03, HK.steelD);
   k.box(x, y - h / 2 - 0.05, m, 0.12, h + 0.1, w + 0.1, HK.dark); for (const e of [-1, 1]) neon(k, x + e * 0.075, y, m, w, h, c, e * Math.PI / 2, 1.7); tube(k, x, y - h / 2 - 0.1, m, 0.13, 0.05, w + 0.1, c, 1.6); k.mark(x, y - h, m, c, 0.7);
@@ -275,7 +283,7 @@ function hkLane(k, e, o) {
     const p = at(d); if (!wide && r() < 0.45) side = -side; for (const s of wide ? [1, -1] : [side]) {
       const x = p[0] + p[2] * off * s, z = p[1] + p[3] * off * s; if (r() < (wide ? 0.12 : 0.16) || cars(x, z) < 5.6 || other(x, z) || gate(x, z) || o.atDoor(x, z) || o.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.75) || !onLand(x, z, 2.2) || inWater(x, z) || LANDMARKS.some((l) => { const c = Math.cos(l.ry), v = Math.sin(l.ry), dx = x - l.x, dz = z - l.z; return Math.abs(c * dx - v * dz) < l.w / 2 + 1.2 && Math.abs(v * dx + c * dz) < l.d / 2 + 1.2; })) continue;
       stalls.push([x, z]); const q = r(), ry = Math.atan2(-p[2] * s, -p[3] * s); o.layers[q >= 0.8 && q < 0.9 ? 1 : 0].at(x, 0, z, ry, (k) => {
-        if (q < 0.8) { laneStall(k, Math.floor(r() * 4), ['#d8322a', '#2f6fc0', '#e8a02e', '#2f9e7c', '#8a4ac0'][Math.floor(r() * 5)], r); const m = 1 + Math.floor(r() * 2.99); for (let i = 0; i < m; i++) hkShopper(k, -0.6 + i * 0.52 + r() * 0.1, 0.72, Math.PI + (r() - 0.5) * 0.7); }
+        if (q < 0.8) { shStall(k, shQuarter(...at(d)), r); const m = 1 + Math.floor(r() * 2.99); for (let i = 0; i < m; i++) hkShopper(k, -0.6 + i * 0.52 + r() * 0.1, 0.72, Math.PI + (r() - 0.5) * 0.7); }
         else if (q < 0.9) { planter(k, 0, 0, 1.7, 0.62, 0.06); }
         else { k.cyl(0, 0.08, 0, 0.05, 0.05, 0.6, 6, HK.steelD); k.cyl(0, 0.66, 0, 0.42, 0.42, 0.05, 10, '#d8433a'); for (const a of [-0.68, 0.68]) { k.cyl(a, 0.08, 0, 0.17, 0.14, 0.34, 7, '#2f8fae'); k.at(a, 0.34, 0, a > 0 ? -Math.PI / 2 : Math.PI / 2, () => hkStay(k, 0, -0.24, 0, 0, 2)); } }
       });
@@ -290,7 +298,7 @@ function hkLane(k, e, o) {
   if (!underMetro(e)) for (const end of [0, 1]) for (let d = 1; d < 11; d += 0.3) { const p = at(end ? e.len - d : d), q = (u) => [p[0] + p[2] * u, p[1] + p[3] * u]; if (cars(p[0], p[1]) < 6.4) continue; if (d < 1.5 || e.len < 16) break; const S = [1, -1].map((s) => q((e.foot - 0.34) * s));
     if (S.some((v) => o.atDoor(...v) || other(...v) || o.feet.some((l) => Math.hypot(l[0] - v[0], l[1] - v[1]) < 0.8) || stalls.some((l) => Math.hypot(l[0] - v[0], l[1] - v[1]) < 1.35))
       || HK_HUNG.some((l) => { for (let t = 0; t <= 1; t += 0.2) { const x = l[0] + (l[2] - l[0]) * t - p[0], z = l[1] + (l[3] - l[1]) * t - p[1]; if (Math.abs(x * p[3] - z * p[2]) < 0.95 && Math.abs(x * p[2] + z * p[3]) < e.foot + 0.4 && l[5] > 2.3 && l[4] < 5.2) return true; } return false; })) continue;
-    k.at(p[0], 0, p[1], Math.atan2(-p[3], p[2]), () => hkGate(k, e.foot, HK_BOARDS[Math.floor(r() * 8)])); HK_HUNG.push([...S[0], ...S[1], 2.3, 5]); break; }
+    k.at(p[0], 0, p[1], Math.atan2(-p[3], p[2]), () => hkGate(k, e.foot, HK_BOARDS[Math.floor(r() * 8)], gateName(p[0], p[1], e.foot))); HK_HUNG.push([...S[0], ...S[1], 2.3, 5]); break; }
   /* posts across both ends, where the street for cars begins, and the blue round sign with it */
   for (const end of [0, 1]) for (let d = 0; d < 9; d += 0.2) { const p = at(end ? e.len - d : d); if (cars(p[0], p[1]) < 3.75) continue; if (d < 0.5) break; const m = Math.floor((e.foot - 0.5) / 1.25); for (let i = -m; i <= m; i++) { const x = p[0] + p[2] * i * 1.25, z = p[1] + p[3] * i * 1.25; if (o.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < 0.9) || !onLand(x, z, 0.8)) continue; k.cyl(x, 0.08, z, 0.07, 0.09, 0.72, 7, HK.steelD); k.cyl(x, 0.62, z, 0.078, 0.078, 0.09, 7, '#f4c430'); }
     const x = p[0] + p[2] * (e.foot - 0.35), z = p[1] + p[3] * (e.foot - 0.35); if (!o.house(x, z)) { k.cyl(x, 0.08, z, 0.045, 0.045, 2.3, 6, HK.steel); const u = at(end ? e.len : 0), ry = Math.atan2(u[0] - p[0], u[1] - p[1]); k.at(x, 2.2, z, ry, () => { k.box(0, -0.26, 0.05, 0.52, 0.52, 0.05, '#2f6fc0'); k.box(0, -0.12, 0.08, 0.13, 0.12, 0.01, '#ffffff'); k.box(0, -0.18, 0.08, 0.2, 0.05, 0.01, '#ffffff'); }); } break; }
@@ -314,7 +322,7 @@ const HK_WALL = [
 function hkClutter(k, e, o, r, at, foot, chance, near) {
   const taken = []; for (const s of [1, -1]) for (let d = 1.6 + r(); d < e.len - 1.4; d += 1.25 + r() * 0.8) {
     if (r() > chance) continue; const p = at(d), off = foot - 0.3, x = p[0] + p[2] * off * s, z = p[1] + p[3] * off * s; if (!o.house(x + p[2] * s * 0.7, z + p[3] * s * 0.7) || o.house(x - p[2] * s * 0.3, z - p[3] * s * 0.3) || near(x, z) || o.atDoor(x, z) || o.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.4) || !onLand(x, z, 1.5) || inWater(x, z) || taken.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.15)) continue;
-    taken.push([x, z]); k.at(x, 0, z, Math.atan2(-p[2] * s, -p[3] * s), () => HK_WALL[Math.floor(r() * HK_WALL.length)](k, r)); }
+    taken.push([x, z]); k.at(x, 0, z, Math.atan2(-p[2] * s, -p[3] * s), () => shAgainst(k, r, x, z)); }
 }
 /* What hangs from wall to wall over a lane: strings of lanterns, and big names on a truss */
 function hkAcross(k, e, o, r, at, cars, other, wide) {
@@ -324,6 +332,7 @@ function hkAcross(k, e, o, r, at, cars, other, wide) {
     const ends = [1, -1].map((s) => o.house(...way((foot + 0.45) * s)) ? foot + 0.5 : foot - 0.12), post = ends.map((q) => q < foot); if (post[0] && post[1] || !ends.every((q, i) => onLand(...way(q * (i ? -1 : 1)), 0.5)) || post.some((q, i) => q && (o.atDoor(...way(ends[i] * (i ? -1 : 1))) || other(...way(ends[i] * (i ? -1 : 1)))))) continue;
     post.forEach((q, i) => { if (!q) return; const [x, z] = way(ends[i] * (i ? -1 : 1)); k.cyl(x, 0.08, z, 0.045, 0.06, 2.74, 6, HK.steelD); k.ball(x, 2.86, z, 0.07, HK.steel, { detail: 0 }); });
     const kind = no++ % 3, m = wide ? 10 : 8, line = (u) => { const t = (ends[0] - u) / (ends[0] + ends[1]), [x, z] = way(u); return [x, 2.78 - 1.15 * t * (1 - t), z]; }; let q = line(ends[0]); for (let i = 1; i <= m; i++) { const u = ends[0] - (ends[0] + ends[1]) * i / m, v = line(u); k.beam(q, v, 0.022, '#3a3f48'); q = v; if (Math.abs(u) > foot - 0.35) continue;
+      if (SH_OVER[e.name] && kind) { shOver(k, SH_OVER[e.name], v, i, Math.atan2(-p[3], p[2])); continue; }
       if (kind === 0) k.lit(-1.75, () => k.ball(v[0], v[1] - 0.13, v[2], i % 2 ? 0.14 : 0.075, i % 2 ? '#ff4a35' : '#ffe2a0', { detail: 0, sy: i % 2 ? 0.85 : 1 })); else if (kind === 1) k.lit(-1.7, () => k.ball(v[0], v[1] - 0.07, v[2], 0.07, ['#ff5fb0', '#5fe0ff', '#ffe2a0'][i % 3], { detail: 0 })); else k.at(v[0], v[1], v[2], Math.atan2(-p[3], p[2]), () => k.box(0, -0.24, 0, 0.17, 0.24, 0.02, ['#d8323a', '#f4f1ea', '#2f7fc0', '#ffa53a'][i % 4], { taper: 1 })); } }
   /* big names on a truss from wall to wall: four plates, or one long board */
   for (let d = 5 + r() * 4; !wide && d < e.len - 5; d += 0.6) { const p = at(d), W = [1, -1].map((s) => [p[0] + p[2] * (foot + 0.7) * s, p[1] + p[3] * (foot + 0.7) * s]), y = 4.15; if (!W.every((q) => o.house(...q)) || cars(p[0], p[1]) < 5.5 || other(p[0], p[1])) continue;
@@ -373,11 +382,11 @@ function hkSkywalk(k, L, old, c) {
   k.mark(0, Y + 0.8, 0, old ? '#ffb870' : '#cfe8ff', 1.1);
 }
 /* The gate at the mouth of a street for people: posts of red wood on feet of stone, three roofs of dark tiles, the name on a board in the light. Along x. */
-function hkGate(k, foot, c) {
+function hkGate(k, foot, c, name) {
   const P = [foot - 0.34, ...(foot > 3.4 ? [foot * 0.42] : [])], roof = (x, y, w) => { k.box(x, y - 0.1, 0, w - 0.3, 0.12, 0.62, '#2f6f5e'); k.at(x, y, 0, 0, () => { k.at(0, 0, 0, Math.PI / 2, () => k.gable(0, 0, 0, 1.15, 0.42, w, '#46505a')); k.box(0, 0.38, 0, w + 0.06, 0.11, 0.16, '#39424b'); for (const e of [-1, 1]) k.beam([e * w / 2, 0.42, 0], [e * (w / 2 + 0.24), 0.66, 0], 0.1, '#39424b'); }); };
   for (const x of P) for (const e of [-1, 1]) { k.box(e * x, 0.06, 0, 0.42, 0.5, 0.5, '#a5abb2'); k.cyl(e * x, 0.56, 0, 0.14, 0.15, x === P[0] ? 2.9 : 3.5, 8, HK.red); }
   k.box(0, 3.0, 0, foot * 2 - 0.5, 0.22, 0.26, '#a8322a'); k.box(0, 3.24, 0, foot * 2 - 0.6, 0.1, 0.3, '#d8a83a');
-  const m = P[1] ? P[1] * 2 + 0.5 : foot * 1.1; k.box(0, 3.34, 0, m, 0.95, 0.2, '#7a2420'); for (const e of [0, 1]) neon(k, 0, 3.82, e ? -0.12 : 0.12, m - 0.3, 0.72, c, e ? Math.PI : 0, 1.5);
+  const m = P[1] ? P[1] * 2 + 0.5 : foot * 1.1; k.box(0, 3.34, 0, m, 0.95, 0.2, '#7a2420'); for (const e of [0, 1]) nameSign(k, name, 0, 3.82, e ? -0.12 : 0.12, m - 0.3, 0.72, c, e ? Math.PI : 0);
   roof(0, 4.38, m + 0.5); if (P[1]) for (const e of [-1, 1]) roof(e * (P[0] + P[1]) / 2, 3.56, P[0] - P[1] + 0.1);
   for (const e of [-1, 1]) { k.cyl(e * (m / 2 - 0.1), 2.52, 0.2, 0.16, 0.16, 0.34, 7, HK.red); k.mark(e * (m / 2 - 0.1), 2.68, 0.26, '#ffa050', 0.9); }
 }
@@ -398,7 +407,7 @@ function hkRoad(k, e, o) {
     /* close to the walls, now on this side, now on the other: scooters, crates, machines; the pavement stays open beside them */
     let side = r() < 0.5 ? 1 : -1; for (let d = 6; d < e.len - 5.5; d += 2.6 + r() * 1.8) {
       const q = r(), p = at(d), s = side; side = -side; if (!o.house(p[0] + p[2] * s * 3.2, p[1] + p[3] * s * 3.2)) continue;
-      if (q < 0.34) put(d, 2.46, s, (k) => { for (let i = 0; i < 2; i++) hkScooter(k, -0.36 + i * 0.72, 0.05, Math.PI + 0.5, ['#d8433a', '#2f8fae', '#f4f1ea', '#ffb01f', '#3a4152'][Math.floor(r() * 5)]); }, 0, more); else if (q < 0.8) put(d, 2.48, s, (k) => HK_THINGS[Math.floor(r() * HK_THINGS.length)](k, r), 0, more);
+      if (q < 0.34) put(d, 2.46, s, (k) => { for (let i = 0; i < 2; i++) hkScooter(k, -0.36 + i * 0.72, 0.05, Math.PI + 0.5, ['#d8433a', '#2f8fae', '#f4f1ea', '#ffb01f', '#3a4152'][Math.floor(r() * 5)]); }, 0, more); else if (q < 0.8) put(d, 2.48, s, (k) => shBeside(k, r, p[0], p[1]), 0, more);
       else put(d, 2.48, s, (k) => { for (let i = 0; i < 3; i++) k.box(-0.35 + i * 0.36, 0.1, 0, 0.33, 0.3 + (i % 2) * 0.28, 0.36, ['#c79a63', '#3f7fae', '#d8a860'][i]); }, 0, more);
     }
     hkClutter(more, e, o, r, at, 2.8, 0.7, (x, z) => busy(x, z, 0) || o.feet.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1));
@@ -438,7 +447,7 @@ function hkRoad(k, e, o) {
     if (e.twin) for (let d = 9 + r() * 6; d < e.len - 14; d += 0.8) { const L = r() < 0.5 ? 7.2 : 4.8; if (![0, 0.25, 0.5, 0.75, 1].every((t) => { const p = at(d + L * t), x = (u) => p[0] + p[2] * u * s, z = (u) => p[1] + p[3] * u * s; return o.house(x(e.front + 0.6), z(e.front + 0.6)) && !busy(x(K + 0.95), z(K + 0.95), 1.2) && !over.some((q) => Math.abs(q - d - L * t) < 1.6); })) continue;
       const a = at(d), b = at(d + L), p = at(d + L / 2); if (Math.abs(a[2] * b[3] - a[3] * b[2]) > 0.05) continue; k.at(p[0] + p[2] * (K + 0.95) * s, 0, p[1] + p[3] * (K + 0.95) * s, Math.atan2(p[2] * s, p[3] * s), () => hkCover(k, L, HK_BOARDS[Math.floor(r() * 8)])); d += L + 6 + r() * 5; }
     /* along the fronts of the houses */
-    for (let d = 3; d < e.len - 2; d += 2.4 + r() * 2) { const p = at(d); if (!o.house(p[0] + p[2] * s * 6.6, p[1] + p[3] * s * 6.6)) continue; put(d, 5.7, s, (k) => HK_THINGS[Math.floor(r() * 5)](k, r), 0.4, more); }
+    for (let d = 3; d < e.len - 2; d += 1.9 + r() * 1.7) { const p = at(d); if (!o.house(p[0] + p[2] * s * 6.6, p[1] + p[3] * s * 6.6)) continue; put(d, 5.7, s, (k) => shBeside(k, r, p[0], p[1]), 0.4, more); }
   }
 }
 /* The town park behind its wall: a wood with a pond, a meadow and walks. It has no shape of its own: its wall runs along the pavements, the airport and the
@@ -575,7 +584,7 @@ const HK_SPOTS = [
   SPOT.tree(20, 9, '#8d929c', (k, r) => { const q = r(); q < 0.4 ? bauhinia(k, 0, 0, 0.85, 0.3) : q < 0.75 ? k.plane(0, 0, 0.8, 0.3) : k.bamboo(0, 0, 0.75, 0.3); }, ['#e884c0', '#ffffff', '#ffb01f']),
   SPOT.bed(10, 12, '#8d929c', ['#e884c0', '#ffffff', '#ff7a4a'], (k, r) => { k.bench(0, 0, 0, 0.05); planter(k, 0, -0.6, 2.4, 0.5, 0.05); })
 ];
-const HK_BLOCKS = { dense: true, lane: hkLane, road: hkRoad, squares: 2, first: [[6, 7.8, 6.2, 30, hkCarRack, (x, z) => x < -64 || x > 88 || Math.abs(z) > 56], [1, 8, 7.5, 6, (k) => hkDolphins(k), (x, z) => Math.abs(z) < 57 && x < 87 && x > -66 && !Streets.walks.some((e) => e.foot < 4 && e.pts.some((p) => Math.hypot(p[0] - x, p[1] - z) < e.foot + 3.9))]],
+const HK_BLOCKS = { dense: true, lane: hkLane, road: hkRoad, squares: 2, first: [...SH_YARD, [6, 7.8, 6.2, 30, hkCarRack, (x, z) => x < -64 || x > 88 || Math.abs(z) > 56], [1, 8, 7.5, 6, (k) => hkDolphins(k), (x, z) => Math.abs(z) < 57 && x < 87 && x > -66 && !Streets.walks.some((e) => e.foot < 4 && e.pts.some((p) => Math.hypot(p[0] - x, p[1] - z) < e.foot + 3.9))]],
   eaves: 0.12, walls: HK.wall, base: ['#8b93a2'], roofs: [['#8f949c', '#7f8690']], shutters: ['#4a5a6a'], cloth: ['#d8322a', '#2f6fc0'], mansard: true, floors: [3, 4, 4], flat: 0, court: '#a4a8b0', build: (...a) => inRow(hkHouse)(...a),
   towers: Object.entries(TOWERS).map(([id, T]) => [T.w, T.d, T.at, (k, x, z) => { const from = k.pos.length; T.build(k, Math.min(T.h, hkClear(x, z, T.h, Math.max(T.w, T.d) / 2))); hkSpotlights(k, from, x, z, Math.max(T.w, T.d) / 2); }, (x, z) => hkClear(x, z, T.h, Math.max(T.w, T.d) / 2) / T.h, id]),
   square: (k, n) => {      /* a square with a glass canopy, screens and steps to sit on */
@@ -645,6 +654,10 @@ function hkParkHouse(k, s, X, foot) {
     const fl = 7, ch = 1.18, yb = y0 + fh + 0.1, yt = yb + fl * ch, z = -1.95, b = 3.4, zf = z + b / 2, cell = [-2.2, -0.72, 0.76, 3.94, 5.42, 6.9]; k.box((x0 + x1) / 2, yb - 0.14, z, x1 - x0, 0.2, b, '#5d6675');
     k.box((x0 + x1) / 2, yb, z - b / 2, x1 - x0, yt - yb, 0.12, '#2b3446'); for (let f = 0; f < fl; f++) { const Y = yb + f * ch; k.lit(-0.62, () => { for (const x of [-0.72, 5.42]) k.box(x, Y + 0.08, z - b / 2 + 0.08, 4.3, ch - 0.2, 0.03, blend('#1f6fd8', '#c83aa0', f / (fl - 1))); }); for (const x of [-0.72, 5.42]) { k.box(x, Y, z, 4.44, 0.09, b - 0.1, '#8f97a3'); tube(k, x, Y + 0.02, zf - 0.02, 4.44, 0.05, 0.03, blend('#19e3ff', '#ff4fd0', f / (fl - 1)), 1.4); } cell.forEach((x, i) => { if ((f * 5 + i * 3) % 11 !== 4) hkCar(k, x, Y + 0.09, z + 0.2, (f + i) % 3 ? 0 : Math.PI, HK_PAINT[(f * 3 + i * 2 + (f >> 1)) % 7]); }); }
     for (const x of [x0 - 0.02, -1.46, 0.02, 1.5, 3.2, 4.68, 6.16, x1]) for (const g of [-1, 1]) k.box(x, yb, z + g * (b / 2 - 0.06), 0.1, yt - yb, 0.12, '#eef2f6');
+    /* its back: fins and floors in relief, a band of light that climbs from field to field, and the P one sees from the next street */
+    const back = z - b / 2 - 0.06; for (let f = 1; f < fl; f++) k.box((x0 + x1) / 2, yb + f * ch - 0.05, back - 0.04, x1 - x0, 0.1, 0.08, '#4a566c'); for (let i = 1; i < 8; i++) k.box(x0 + (x1 - x0) * i / 8, yb, back - 0.07, 0.09, yt - yb, 0.14, '#8d98a8');
+    for (let i = 0; i < 8; i++) { const f = Math.min(fl - 1, i), x = x0 + (x1 - x0) * (i + 0.5) / 8; if (i < 7) k.lit(-0.62, () => k.box(x, yb + f * ch + 0.12, back - 0.02, (x1 - x0) / 8 - 0.2, ch - 0.24, 0.05, blend('#1f6fd8', '#c83aa0', f / (fl - 1)))); if (i > 0 && i < 6) for (let g = f + 2; g < fl; g += 3) k.box(x, yb + g * ch + 0.16, back - 0.02, (x1 - x0) / 8 - 0.3, ch - 0.32, 0.05, '#3c4a63'); }
+    k.at(x0 + 1.32, yt - 1.5, back - 0.16, Math.PI, () => signP(k, 0, 0, 0, 0.95));
     /* the shaft */
     k.lit(-0.9, () => k.box(2.35, yb, z - b / 2 + 0.08, 1.5, yt - yb, 0.04, '#bfeaff')); for (const e of [-1, 1]) { k.box(2.35 + e * 0.8, 0.1, z - b / 2 + 0.2, 0.09, yt - 0.1, 0.09, D); tube(k, 2.35 + e * 0.84, 0.2, zf + 0.04, 0.07, yt - 0.2, 0.05, '#e6fbff', 1.8); } k.cyl(2.35, 0.1, -1.6, 1.3, 1.3, 0.08, 18, '#5d6675'); band(k, ngon(18, 1.3).map(([x, zz]) => [x + 2.35, zz - 1.6]), 0.1, 0.1, G, 1.6, 0.02);
     /* its roof: a garden, places in the sun, a hoop with the name */
@@ -669,20 +682,81 @@ const HK_LIGHT = (() => { const N = ['#8fb0ff', 0.4, '#4a6ccc', '#3f2c6e', 0.86,
   [17.6, '#ffc78c', 3.2, '#d2c8f2', '#e2ae96', 1.5, '#ffd8c0', 0.45, 0], [18.6, '#ffb284', 3.0, '#c6b6ec', '#d89c9c', 1.4, '#f6c4c2', 0.55, 0.12], [19.5, '#ff7088', 1.3, '#9f8cec', '#84529a', 1.16, '#b878c4', 0.88, 0.62], [20.6, ...N], [24, ...N]] }; })();
 
 /* The round footbridge of Lujiazui: deck 3.7 m over the lanes, pillars on the pavement where no street comes in, panes along both sides */
+/* Three flights of stairs lead up to the ring, along its outside: [segment they join, which way round they go down]. scripts/people.gd walks over them, see D.extras.ring */
+const RING = { r: 9.9, wide: 0.8, y: 3.7, n: 48, ups: [[7, -1], [21, 1], [35, 1]], at: 12, half: 0.55, steps: 14, run: 0.36 };
+const ringUp = ([i, dir]) => { const a = (i + 0.5) / RING.n * TAU, top = a + dir * TAU / RING.n / 2, down = RING.steps * RING.run / RING.at; return { a, dir, top, foot: top + dir * down, at: (t) => top + dir * down * t }; };
+const ringStands = () => RING.ups.flatMap((q) => { const u = ringUp(q), out = []; for (let t = -0.16; t <= 0.95; t += 0.08) { const a = u.at(t); out.push([PIAZZA.x + Math.cos(a) * RING.at, PIAZZA.z + Math.sin(a) * RING.at, 0.75]); } return out; });
+/* the way up, from the pavement to the middle of the deck: x, y, z */
+const ringWays = () => RING.ups.map((q) => { const u = ringUp(q), P = (r, a, y) => [PIAZZA.x + Math.cos(a) * r, y, PIAZZA.z + Math.sin(a) * r], out = [P(RING.at, u.at(1.16), 0.12)]; for (let t = 1; t > -0.01; t -= 0.25) out.push(P(RING.at, u.at(t), 0.12 + (RING.y - 0.12) * (1 - t))); out.push(P(RING.at, u.a, RING.y), P(RING.r, u.a, RING.y)); return out; });
 function shRing(k) {
-  const R = 9.9, W = 0.8, Y = 3.7, N = 48, P = (r, a) => [Math.cos(a) * r, Math.sin(a) * r], ways = [...Streets.edges.filter((e) => e.ring !== 'piazza' && !e.outer), ...Streets.walks], open = (a, d) => { const [x, z] = P(R, a); return ways.every((e) => e.pts.every((p) => Math.hypot(p[0] - PIAZZA.x - x, p[1] - PIAZZA.z - z) > d)); };
+  const R = RING.r, W = RING.wide, Y = RING.y, N = RING.n, P = (r, a) => [Math.cos(a) * r, Math.sin(a) * r], ways = [...Streets.edges.filter((e) => e.ring !== 'piazza' && !e.outer), ...Streets.walks], open = (a, d) => { const [x, z] = P(R, a); return ways.every((e) => e.pts.every((p) => Math.hypot(p[0] - PIAZZA.x - x, p[1] - PIAZZA.z - z) > d)); };
   const quad = (a, b, c, d, color) => k.raw([...a, ...b, ...c, ...a, ...c, ...d], color);
   for (let i = 0; i < N; i++) {
     const a = i / N * TAU, b = (i + 1) / N * TAU, at = (r, y, q) => { const [x, z] = P(r, q); return [x, y, z]; }; quad(at(R - W, Y, a), at(R - W, Y, b), at(R + W, Y, b), at(R + W, Y, a), i % 2 ? '#b9b2a6' : '#c4bdb0'); quad(at(R - W, Y - 0.34, b), at(R - W, Y - 0.34, a), at(R + W, Y - 0.34, a), at(R + W, Y - 0.34, b), '#8d94a0');
-    for (const s of [-1, 1]) { const r = R + s * W, f = (y0, y1, o, c, g) => { const q = [at(r + s * o, y0, a), at(r + s * o, y0, b), at(r + s * o, y1, b), at(r + s * o, y1, a)]; if (s > 0) q.reverse(); const go = () => quad(...q, c); g ? SHINE(k, g, go) : go(); }; f(Y - 0.34, Y + 0.1, 0, '#e9edf1'); f(Y - 0.2, Y - 0.1, 0.02, s > 0 ? '#19e3ff' : '#ff7ab8', 1.4);
+    const door = RING.ups.some(([j]) => j === i); for (const s of [-1, 1]) { const r = R + s * W, f = (y0, y1, o, c, g) => { const q = [at(r + s * o, y0, a), at(r + s * o, y0, b), at(r + s * o, y1, b), at(r + s * o, y1, a)]; if (s > 0) q.reverse(); const go = () => quad(...q, c); g ? SHINE(k, g, go) : go(); }; f(Y - 0.34, Y + 0.1, 0, '#e9edf1'); f(Y - 0.2, Y - 0.1, 0.02, s > 0 ? '#19e3ff' : '#ff7ab8', 1.4); if (door && s > 0) continue;
       const u = at(r - s * 0.05, Y + 0.72, a), v = at(r - s * 0.05, Y + 0.72, b); k.beam(u, v, 0.07, '#eef2f5'); if (i % 2 === 0) k.beam([u[0], Y, u[2]], u, 0.05, HK.steel); for (const o of [0, 1]) { const q = [at(r - s * 0.05, Y + 0.12, a), at(r - s * 0.05, Y + 0.12, b), at(r - s * 0.05, Y + 0.6, b), at(r - s * 0.05, Y + 0.6, a)]; if (o) q.reverse(); quad(...q, '#a9d3e2'); } }
+  }
+  for (const q of RING.ups) {
+    const u = ringUp(q), H = RING.half, A = RING.at, n = RING.steps, P3 = (r, a, y) => { const [x, z] = P(r, a); return [x, y, z]; }, both = (a, b, c, d, color) => { quad(a, b, c, d, color); quad(d, c, b, a, color); };
+    /* the landing in front of the ring */
+    const l0 = u.a - TAU / N / 2, l1 = u.a + TAU / N / 2, I = R + W, O = A + H; quad(P3(I, l0, Y), P3(I, l1, Y), P3(O, l1, Y), P3(O, l0, Y), '#c4bdb0'); quad(P3(I, l1, Y - 0.3), P3(I, l0, Y - 0.3), P3(O, l0, Y - 0.3), P3(O, l1, Y - 0.3), '#8d94a0');
+    for (const [a, b] of [[P(I, l0), P(O, l0)], [P(O, l0), P(O, l1)], [P(O, l1), P(I, l1)]]) both([a[0], Y - 0.3, a[1]], [b[0], Y - 0.3, b[1]], [b[0], Y + 0.06, b[1]], [a[0], Y + 0.06, a[1]], '#e9edf1');
+    /* steps, each one a closed box between two stringers with a line of light */
+    const g = (t) => Y - (Y - 0.1) * t;
+    for (let i = 0; i < n; i++) { const a = u.at(i / n), b = u.at((i + 1) / n), y = g((i + 1) / n), up = g(i / n), f = (r, q, h) => P3(r, q, h), top = [f(A - H, a, y), f(A - H, b, y), f(A + H, b, y), f(A + H, a, y)]; if (u.dir < 0) top.reverse(); quad(...top, i % 2 ? '#b9b2a6' : '#c9c2b5'); both(f(A - H, a, y), f(A + H, a, y), f(A + H, a, up), f(A - H, a, up), '#9a948a'); }
+    for (const s of [-1, 1]) { const r = A + s * (H + 0.03); for (let i = 0; i < n; i += 2) { const a = u.at(i / n), b = u.at((i + 2) / n), ya = g(i / n), yb = g((i + 2) / n), low = (y) => Math.max(0.05, y - 0.42); both(P3(r, a, low(ya)), P3(r, b, low(yb)), P3(r, b, yb + 0.1), P3(r, a, ya + 0.1), '#e9edf1'); SHINE(k, 1.4, () => k.beam(P3(r + s * 0.03, a, ya - 0.05), P3(r + s * 0.03, b, yb - 0.05), 0.05, s > 0 ? '#19e3ff' : '#ff7ab8')); both(P3(r, a, ya + 0.12), P3(r, b, yb + 0.12), P3(r, b, yb + 0.6), P3(r, a, ya + 0.6), '#a9d3e2'); k.beam(P3(r, a, ya + 0.74), P3(r, b, yb + 0.74), 0.07, '#eef2f5'); k.beam(P3(r, a, ya), P3(r, a, ya + 0.74), 0.05, HK.steel); } const e = P3(r, u.foot, 0.1); k.beam(e, [e[0], 0.86, e[2]], 0.09, HK.steelD); }
+    /* rails round the landing, open towards the ring and the steps */
+    const far = u.dir > 0 ? l0 : l1; for (const [a, b] of [[P(I, far), P(O, far)], [P(O, l0), P(O, l1)]]) { both([a[0], Y + 0.12, a[1]], [b[0], Y + 0.12, b[1]], [b[0], Y + 0.6, b[1]], [a[0], Y + 0.6, a[1]], '#a9d3e2'); k.beam([a[0], Y + 0.74, a[1]], [b[0], Y + 0.74, b[1]], 0.07, '#eef2f5'); k.beam([b[0], Y, b[1]], [b[0], Y + 0.74, b[1]], 0.05, HK.steel); }
+    for (const a of [u.a - 0.03 * u.dir]) { const [x, z] = P(A + 0.1, a); k.cyl(x, 0.1, z, 0.14, 0.18, Y - 0.4, 8, '#dfe4e9'); } const [mx, mz] = P(A, u.at(0.5)); k.cyl(mx, 0.1, mz, 0.1, 0.13, Y / 2 - 0.4, 8, '#dfe4e9');
+    const [sx, sz] = P(A + H + 0.25, u.at(0.98)); k.at(sx, 0.1, sz, Math.PI / 2 - u.foot, () => { k.cyl(0, 0, 0, 0.05, 0.05, 1.7, 6, HK.steelD); k.box(0, 1.6, 0, 0.62, 0.42, 0.06, '#1f5fd8'); SHINE(k, 1.2, () => { for (const e of [-1, 1]) for (let i = 0; i < 3; i++) k.box(-0.18 + i * 0.13, 1.67 + i * 0.09, e * 0.035, 0.13, 0.06, 0.01, '#ffffff'); }); });
   }
   let last = -9; for (let i = 0; i < 72; i++) { const a = i / 72 * TAU; if (a - last < 0.6 || a > TAU - 0.5 || !open(a, 5)) continue; last = a; const [x, z] = P(R, a); k.cyl(x, 0.1, z, 0.13, 0.17, Y - 0.44, 8, '#dfe4e9'); k.beam([x, Y - 0.9, z], [...P(R - W * 0.8, a)].flatMap((v, j) => j ? [Y - 0.34, v] : [v]), 0.1, '#dfe4e9'); k.beam([x, Y - 0.9, z], [...P(R + W * 0.8, a)].flatMap((v, j) => j ? [Y - 0.34, v] : [v]), 0.1, '#dfe4e9'); }
 }
+/* ---------- the skyscraper the expressway goes through, and the pylons that carry it over the river ---------- */
+const GATE = { at: [83, 9], half: 3.35, north: 3.1, south: 4, deep: 8.4, y: 10.4, h: 36 };
+const deckBy = (e, [x, z]) => { let best = [1e9, 0]; e.pts.forEach((p, i) => { const l = Math.hypot(p[0] - x, p[1] - z); if (l < best[0]) best = [l, i / (e.pts.length - 1) * e.len]; }); return best[1]; };
+const gateStands = () => Streets.decks.flatMap((e) => { const p = deckPoint(e, deckBy(e, GATE.at)), out = []; for (const [s, w] of [[-1, GATE.north], [1, GATE.south]]) for (const u of [-0.32, 0, 0.32]) out.push([p[0] + p[2] * s * (GATE.half + w / 2) + p[3] * u * GATE.deep, p[1] + p[3] * s * (GATE.half + w / 2) - p[2] * u * GATE.deep, 1.9]); return out; });
+function shGate(k, e) {
+  const d = deckBy(e, GATE.at), p = deckPoint(e, d), { half, north, south, deep, y: Y, h } = GATE, N = -half - north, S = half + south, mid = (N + S) / 2, wide = S - N, T = Y + floors(h - Y), C = '#1f3f5c', glow = ['#19e3ff', '#ff2f8e'];
+  /* x = across the road, to the right of who drives from west to east */
+  k.at(p[0], 0, p[1], Math.atan2(-p[3], p[2]), () => {
+    const box = (x0, x1, z0, z1) => [[x0, z1], [x1, z1], [x1, z0], [x0, z0]], D = deep / 2;
+    for (const [a, b, c] of [[N, -half, 0], [half, S, 1]]) {
+      const m = (a + b) / 2, w = b - a; k.box(m, 0.1, 0, w + 0.1, 0.5, deep + 0.1, '#3a4252'); k.at(m, 0, 0, 0, () => { for (const s of [1, -1]) k.at(0, 0, s * D, s > 0 ? 0 : Math.PI, () => { SHINE(k, 1.1, () => k.box(0, 0.6, 0.02, w - 0.6, 1.5, 0.05, '#bfe9ff')); k.box(0, 2.2, 0.35, w - 0.2, 0.12, 0.8, HK.dark); tube(k, 0, 2.14, 0.72, w - 0.3, 0.06, 0.05, glow[c]); }); });
+      walls(k, PANE.tower, [[2.3, box(a, b, -D, D)], [Y, box(a, b, -D, D)]], C);
+    }
+    /* the ceiling of the passage: dark, with ribs of light over the lanes */
+    k.box(0, Y - 0.25, 0, half * 2, 0.25, deep, '#2b3140'); for (let i = 0; i < 4; i++) tube(k, 0, Y - 0.32, -D + 1 + i * (deep - 2) / 3, half * 2 - 0.5, 0.07, 0.16, i % 2 ? '#ffffff' : glow[0]);
+    /* a frame of light round the mouth on either side, so that one sees from afar where the road goes in */
+    for (const s of [1, -1]) { for (const x of [-1, 1]) { tube(k, x * half, 0.6, s * (D + 0.05), 0.16, Y - 0.6, 0.08, glow[0], 1.6); tube(k, x * (half + 0.3), 0.6, s * (D + 0.05), 0.07, Y - 0.3, 0.06, glow[1]); } tube(k, 0, Y - 0.02, s * (D + 0.05), half * 2 + 0.16, 0.16, 0.08, glow[0], 1.6); tube(k, 0, Y + 0.32, s * (D + 0.05), half * 2 + 0.66, 0.07, 0.06, glow[1]); k.mark(0, Y - 0.8, s * (D + 0.4), glow[0], 1.1, 3.4); }
+    /* the house above: the glass draws in twice, terraces with trees on the shoulders */
+    const a = Y + floors((T - Y) * 0.42), b = Y + floors((T - Y) * 0.78), R = (q, z) => box(N + q, S - q, -D + z, D - z);
+    walls(k, PANE.tower, [[Y, R(0, 0)], [a, R(0, 0)]], C); walls(k, PANE.tower, [[a, R(1.3, 0.8)], [b, R(1.3, 0.8)]], '#24506e'); walls(k, PANE.tower, [[b, R(2.6, 1.6)], [T, R(3, 1.9)]], '#2a6079');
+    for (const [y, q, z] of [[a, 0, 0], [b, 1.3, 0.8], [T, 3, 1.9]]) { cap(k, R(q, z), y, '#6f7888'); band(k, R(q, z), y - 0.12, 0.12, y === b ? glow[1] : glow[0], 1.4); }
+    k.wave(0.02, () => { for (const [y, q, z] of [[a, 0.65, 0.4], [b, 1.95, 1.2]]) for (const x of [N + q, S - q]) for (const u of [-0.6, 0, 0.6]) k.ball(x, y + 0.42, u * (D - z), 0.46, HK_WOOD[Math.abs(Math.round(u * 2 + y)) % 4], { detail: 0 }); });
+    for (const x of [N, S]) for (const z of [-D, D]) tube(k, x, Y, z, 0.1, a - Y, 0.1, glow[x > 0 ? 1 : 0]);
+    k.box(mid, T, 0, wide - 7.6, 0.9, 2.2, '#8b95a5'); mast(k, mid + 0.8, T + 0.9, 0, 4.2); k.box(mid - 0.9, T + 0.9, 0.3, 0.9, 0.5, 0.9, HK.steelD);
+    /* the name over the road, on both sides */
+    for (const s of [1, -1]) k.at(0, 0, 0, s > 0 ? 0 : Math.PI, () => { k.box(0, Y + 0.75, D + 0.08, 4.6, 1.25, 0.14, '#10151f'); neon(k, 0, Y + 1.38, D + 0.17, 4.3, 1.05, glow[1]); });
+  });
+}
+/* Over the river the road hangs from two pylons that stand in the water at the walls, cables like the strings of a harp, light along each */
+function shPylons(k, e) {
+  let last = false; const banks = []; for (let d = 0; d < e.len; d += 0.4) { const p = deckPoint(e, d), wet = Math.abs(p[0] - riverX(p[1])) < RIVER_HALF - 1.3; if (wet !== last) banks.push(d); last = wet; }
+  if (banks.length !== 2) return; const W = DECK.half + 0.42, half = (banks[1] - banks[0]) / 2;
+  banks.forEach((d, n) => { const p = deckPoint(e, d), h = deckAt(e, d), top = h + 11.5; k.at(p[0], 0, p[1], Math.atan2(-p[3], p[2]), () => {
+    for (const s of [1, -1]) { k.box(s * (W + 0.5), WATER_Y - 0.6, 0, 1.5, 1.5, 1.9, '#9aa1ad'); k.beam([s * (W + 0.5), WATER_Y + 0.6, 0], [s * (W + 0.12), h - 0.7, 0], 0.62, '#dfe5eb'); k.beam([s * (W + 0.12), h - 0.8, 0], [s * 0.34, top, 0], 0.5, '#eef2f6'); SHINE(k, 1.5, () => k.beam([s * (W + 0.4), h, 0], [s * 0.62, top - 0.3, 0], 0.07, '#19e3ff')); }
+    k.box(0, h - 1.15, 0, W * 2 + 0.5, 0.45, 0.7, '#cfd6de'); k.box(0, h + 7.2, 0, 2.3, 0.3, 0.4, '#dfe5eb'); mast(k, 0, top - 0.1, 0, 1.5);
+  });
+    const up = (y, s) => { const f = (y - h) / 11.5; return [p[0] + p[2] * s * (W * (1 - f) + 0.34 * f), y, p[1] + p[3] * s * (W * (1 - f) + 0.34 * f)]; };
+    for (const s of [1, -1]) for (const f of [1, -1]) for (let i = 1; i <= 5; i++) { const to = d + f * i * half / 5.4, q = deckPoint(e, to), end = [q[0] + q[2] * s * (DECK.half + 0.02), deckAt(e, to) + 0.36, q[1] + q[3] * s * (DECK.half + 0.02)]; ray(k, up(h + 5.4 + i * 1.1, s), end, 0.045, n ? '#ff7ab8' : '#8fefff', 1.1); }
+  });
+}
 const HK_THEME = {
+  stands: () => [...ringStands(), ...gateStands()], climbs: ringWays, through: { at: [[...GATE.at, 7]], build(k, e) { shGate(k, e); shPylons(k, e); } },
   carPark: HK_CAR_PARK, blocks: HK_BLOCKS,
   metro: { way: ['cw', 'tn', 'garden', 'jordan', 'kw', 'ke', 'ks', 'nr', 'hung', 'cl', 'cs', 'qm', 'stars', 'hs', 'hc', 'hl', 'hw', 'hn', 'qn', 'bW1'],
-    stops: [{ at: ['bW1', 'cw'], name: 'Lujiazui' }, { at: ['garden', 'jordan'], name: 'Yu Garden' }, { at: ['kw', 'ke'], name: "Jing'an Temple" }, { at: ['ke', 'ks'], name: 'Hongqiao' }, { at: ['hung', 'nr'], name: 'The Bund' }, { at: ['cs', 'qm'], name: 'Pudong South Road' }, { at: ['stars', 'hs'], name: 'Astronomy Museum' }, { at: ['hc', 'hl'], name: 'Castle of Dreams' }, { at: ['hn', 'qn'], name: 'Pudong Avenue' }] }, deck: { tar: '#6f737c', side: '#b4b9c1' },
+    stops: [{ at: ['bW1', 'cw'], name: 'Lujiazui' }, { at: ['garden', 'jordan'], name: 'Yu Garden' }, { at: ['kw', 'ke'], name: "Jing'an Temple" }, { at: ['ke', 'ks'], name: 'Hongqiao' }, { at: ['hung', 'nr'], name: 'The Bund' }, { at: ['cs', 'qm'], side: -1, name: 'Pudong South Road' }, { at: ['stars', 'hs'], t: 0.2, name: 'Astronomy Museum' }, { at: ['hc', 'hl'], name: 'Castle of Dreams' }, { at: ['hn', 'qn'], name: 'Pudong Avenue' }] }, deck: { tar: '#6f737c', side: '#b4b9c1' },
   alley(k) { k.cyl(0, 0.05, 0, 0.08, 0.14, 1.6, 6, '#6d5647'); k.wave(0.03, () => { k.ball(0, 2.2, 0, 0.95, '#5fae55', { sy: 0.85 }); k.ball(0.5, 2, 0.25, 0.55, '#e884c0', { detail: 0 }); k.ball(-0.4, 2.65, -0.15, 0.55, '#79c25f', { detail: 0 }); k.ball(-0.45, 1.95, 0.35, 0.42, '#d85fa8', { detail: 0 }); }); },
   roadGlow: ['#ff8f4a', 0.62, 4.6], calm: { trim: '#c6cad1', square: '#a0a4ac' }, spots: HK_SPOTS, water: ['#2a7f9c', '#3593ac', '#48a8bd', '#9fdcea', '#e6f8fc'],
   grass: '#7dbb58', blobs: ['#8fca66', '#6cab4c'], pave: '#a9adb5', stones: ['#c3c7ce', '#969aa3', '#b4b8bf'], walk: '#b9bdc4', slabs: ['#a7abb3', '#d2d5da'], kerb: '#8d929b', tar: '#74777f', setts: ['#6f727c', '#878a94'], bank: '#8f959f', wall: '#a9afb9', flowers: ['#e884c0', '#ffb01f', '#ffffff', '#ff5f6a'],
@@ -694,7 +768,7 @@ const HK_THEME = {
   /* cables from two masts, as over the entrance to the harbour */
   bridge(k, n, len) {
     if (!n) {      /* the Garden Bridge of 1907: two humps of riveted steel, strings of lamps along them */
-      const G = '#8b949e', half = len / 2, m = 8, top = (j) => 0.5 + 3.5 * Math.sin(Math.PI * (0.12 + 0.76 * j / m)) ** 0.8;
+      const G = '#8b949e', half = len / 2 - 1.3, m = 8, top = (j) => 0.5 + 3.5 * Math.sin(Math.PI * (0.12 + 0.76 * j / m)) ** 0.8;
       for (const e of [-1, 1]) { for (const d of [-1, 1]) { const z = d * 3.62, X = (j) => e * half / 2 - half / 2 + 0.2 + (half - 0.4) * j / m; k.box(e * half / 2, 0.1, z, half, 0.3, 0.26, G); for (let j = 0; j < m; j++) { k.beam([X(j), top(j), z], [X(j + 1), top(j + 1), z], 0.24, G); k.beam([X(j), 0.3, z], [X(j + 1), j % 2 ? 0.3 : top(j + 1), z].map((v, i) => i === 1 && j % 2 ? 0.3 : v), 0.1, shadeHex(G, 0.86)); if (j % 2) k.beam([X(j), top(j), z], [X(j + 1), 0.3, z], 0.1, shadeHex(G, 0.86)); const c = j % 2 ? '#ffd58a' : '#ff8fae'; SHINE(k, 1.3, () => k.beam([X(j), top(j) + 0.15, z], [X(j + 1), top(j + 1) + 0.15, z], 0.07, c)); }
         for (let j = 0; j <= m; j++) k.beam([X(j), 0.2, z], [X(j), top(j), z], 0.14, G); if (d > 0) for (const j of [3, 4, 5]) k.beam([X(j), top(j), z], [X(j), top(j), -z], 0.16, G); } k.mark(e * half / 2, 2.2, 0, '#ffcf8a', 1); }
       for (const d of [-1, 1]) k.box(0, -2.4, d * 3.62, 1, 2.6, 0.9, '#a49a88'); return;
@@ -728,9 +802,9 @@ const HK_THEME = {
 
 CITIES.push((() => {
   const SITES = [
-    { id: 'pearl', name: 'Oriental Pearl Tower', the: 'the Oriental Pearl Tower', build: buildPearl, x: -5, z: -18.5, w: 20, d: 20, ry: 0, gate: [0, 10], q: [0, 1], exit: 5, road: 'pearl', glow: '#ff5ab8', hours: [9, 22], guideName: 'Mei', fact: 'Eleven pearls, large and small. Nobody has ever found the oyster.', spot: (s, r) => [(r() - 0.5) * 12, 0.14, 6.4 + r() * 1.6], look: [0, -3], tall: 6, cost: 8, growth: 1.11, guide: 2000, unlock: 0, income: 3, time: 3 },
+    { id: 'pearl', name: 'Oriental Pearl Tower', the: 'the Oriental Pearl Tower', build: buildPearl, x: -8, z: -15.5, w: 20, d: 20, ry: 0, gate: [0, 10], q: [0, 1], exit: 5, road: 'pearl', glow: '#ff5ab8', hours: [9, 22], guideName: 'Mei', fact: 'Eleven pearls, large and small. Nobody has ever found the oyster.', spot: (s, r) => [(r() - 0.5) * 12, 0.14, 6.4 + r() * 1.6], look: [0, -3], tall: 6, cost: 8, growth: 1.11, guide: 2000, unlock: 0, income: 3, time: 3 },
     { id: 'garden', name: 'Yu Garden', the: 'the Yu Garden', build: buildGarden, x: 50, z: -43, w: 21, d: 18, ry: 0, gate: [0, 9], q: [0, 1], exit: 4.8, road: 'garden', glow: '#ffb45a', hours: [8, 21], guideName: 'Wei', fact: 'The bridge has nine turns. Ghosts only walk straight on.', spot: (s, r) => [(r() - 0.5) * 9, 0.14, 4 + r() * 2.6], look: [0, -3], cost: 220, growth: 1.11, guide: 3e4, unlock: 600, income: 40, time: 5 },
-    { id: 'bund', name: 'The Bund', the: 'the Bund', build: buildBund, x: 57.4, z: -12, w: 17, d: 13, ry: 0, gate: [0, 6.5], q: [0, 1], exit: 4.8, road: 'bund', glow: '#ffcf7a', guideName: 'Jun', fact: 'The clock plays the same tune since 1927. It knows only that one.', spot: (s, r) => [(r() - 0.5) * 10, 0.14, 4.4 + r() * 1.2], look: [0, -3], tall: 6, cost: 4500, growth: 1.115, guide: 6e5, unlock: 22000, income: 480, time: 8 },
+    { id: 'bund', name: 'The Bund', the: 'the Bund', build: buildBund, x: 55.4, z: -14.5, w: 17, d: 13, ry: 0, gate: [0, 6.5], q: [0, 1], exit: 4.8, road: 'bund', glow: '#ffcf7a', guideName: 'Jun', fact: 'The clock plays the same tune since 1927. It knows only that one.', spot: (s, r) => [(r() - 0.5) * 10, 0.14, 4.4 + r() * 1.2], look: [0, -3], tall: 6, cost: 4500, growth: 1.115, guide: 6e5, unlock: 22000, income: 480, time: 8 },
     { id: 'jingan', name: "Jing'an Temple", the: "the Jing'an Temple", build: buildJingan, x: 109.6, z: -12, w: 16, d: 17, ry: 0, gate: [0, 8.5], q: [0, 1], exit: 4.8, road: 'jingan', glow: '#ffd36a', hours: [7, 20], guideName: 'Ling', fact: 'The gold on the roof is real. So is the guard.', spot: (s, r) => [(r() - 0.5) * 8, 0.14, 3 + r() * 2.4], look: [0, -3], cost: 8e4, growth: 1.115, guide: 1.2e7, unlock: 4.5e5, income: 5400, time: 12 },
     { id: 'trees', name: '1000 Trees', the: 'the 1000 Trees', build: buildTrees, x: 49, z: 42, w: 22, d: 17, ry: 0, gate: [0, 8.5], q: [0, 1], exit: 5, road: 'trees', glow: '#9fe07a', guideName: 'Lin', fact: 'We counted them. Then one more grew.', spot: (s, r) => [(r() - 0.5) * 12, 0.14, 5.6 + r() * 1.6], look: [0, -3], tall: 6, cost: 1.3e6, growth: 1.12, guide: 2.2e8, unlock: 9e6, income: 64000, time: 16 },
     { id: 'stars', name: 'Astronomy Museum', the: 'the Astronomy Museum', build: buildStars, x: -57.4, z: 25.6, w: 19, d: 16, ry: 0, gate: [0, 8], q: [0, 1], exit: 4.8, road: 'stars', glow: '#7fd0ff', hours: [9, 23], guideName: 'Xing', fact: 'The largest one on Earth. In space it hardly shows.', spot: (s, r) => [(r() - 0.5) * 11, 0.14, 4.8 + r() * 1.8], look: [0, -3], cost: 1.8e7, growth: 1.12, guide: 3.5e9, unlock: 1.6e8, income: 780000, time: 22 },

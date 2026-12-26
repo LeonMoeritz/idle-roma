@@ -3,7 +3,8 @@
    Shanghai's harbour has a file of its own, harbour_sh.js. */
 const HB_LEVEL = -1.5;
 /* on(z, off, turn, fn, y): draws something at that place of the river, off metres beside its middle, along its current; y over the water */
-const hbOn = (k) => (z, off, turn, fn, y = -0.2) => { const lean = Math.atan(riverX(z + 0.5) - riverX(z - 0.5)); k.at(riverX(z), HB_LEVEL + y, z, lean, () => k.at(off, 0, 0, turn, () => fn(k))); };
+const hbOn = (k) => (z, off, turn, fn, y = -0.2) => { const lean = Math.atan(riverX(z + 0.5) - riverX(z - 0.5)), c = Math.cos(lean), o = Math.abs(off) > RIVER_HALF / 2 ? off - Math.sign(off) * RIVER_HALF * (1 - c) : off * c;      // half of the river is measured along x: where it runs at an angle the walls are closer
+  k.at(riverX(z), HB_LEVEL + y, z, lean, () => k.at(o, 0, 0, turn, () => fn(k))); };
 /* The hull of a boat at rest: like boHull() in boats.js, with a fifth of its triangles */
 function hbHull(k, o) {
   const N = 6, [low, stripe, side, rim] = o.cols, S = []; for (let i = 0; i <= N; i++) { const u = i / N, w = Math.max(0.05, o.W / 2 * (u < 0.45 ? o.stern + (1 - o.stern) * Math.sin(u / 0.45 * Math.PI / 2) : Math.pow(Math.max(0, 1 - Math.pow((u - 0.45) / 0.55, o.sharp)), 0.8))), y = o.H + o.bow * Math.pow(Math.max(0, u * 2 - 1), 2) + o.back * Math.pow(Math.max(0, 1 - u / 0.35), 2), z = o.L * (u - 0.5), l = o.lean * Math.pow(Math.max(0, (u - 0.6) / 0.4), 2); S.push([[w * 0.62, -0.2, z - l], [w * 0.9, 0.3, z - l * 0.5], [w * 0.95, 0.42, z - l * 0.4], [w, y, z], [Math.max(0.02, w - 0.09), y, z], [Math.max(0.02, w - 0.09), o.deck, z]]); }

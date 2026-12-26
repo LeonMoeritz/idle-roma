@@ -170,7 +170,8 @@ func _arrive_island(p: Place, q: Through, i: int) -> void:
 const HATCH := Vector3(0.65, 1.0, -1.9)       # the door of the plane, seen from its stand
 func _arrive_plane(p: Place) -> void:
 	var door := Vector3(Flight.STAND.x, 0, Flight.STAND.y) + HATCH
-	var into := Vector3(-Doors.TERMINAL[clampi(p.look, 1, 6) - 1] / 2.0 + 2.0, 0.17, 3.6)
+	var length: int = Doors.TERMINAL[-1 if Game.city == "shanghai" else clampi(p.look, 1, 6) - 1]      # Shanghai's changes its look, not its size
+	var into := Vector3(-length / 2.0 + 2.0, 0.17, 3.6)
 	var ways: Array[PackedVector4Array] = [_ways(p, [door, door + Vector3(1.7, 0.17 - HATCH.y, 0), Vector3(into.x - 2.5, 0.17, 5.6), Vector3(into.x, 0.17, 5.4), into])]
 	trip = Game.tourism.arrive("plane", "plane", ways)
 	if not stairs: _make_stairs()
