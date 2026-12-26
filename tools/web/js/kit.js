@@ -82,6 +82,11 @@ const ROOFS_OF = {
 /* Where a corner lies on a painted face, as one number: kind, 50ths of a metre to the side and up, and the two signs. For the kinds 16 to 19 a float has no last
    digit left (2 ** 24), so there the height goes in 25ths and the last digit stays 0. _uv2() in tools/build_models.gd reads it. */
 const faceTag = (kind, a, b, right, up) => kind * 1048576 + a * 2048 + (kind < 16 || kind > 19 ? b * 4 + right * 2 + up : Math.min(255, Math.round(b / 2)) * 8 + right * 4 + up * 2);
+/* the flag of the country a city lies in: its bands from the pole outwards (up) or from the top down, and what is painted on it [colour, x, y, size, is it a star] */
+const FLAGS = {
+  rome: { bands: ['#2f9e57', '#ffffff', '#d8342c'], up: true }, paris: { bands: ['#2456b8', '#ffffff', '#d8342c'], up: true }, gastein: { bands: ['#d8342c', '#ffffff', '#d8342c'] },
+  berlin: { bands: ['#2a2a30', '#d8342c', '#ffc93a'] }, cairo: { bands: ['#d8342c', '#ffffff', '#2a2a30'], mark: ['#e0a92e', 0.5, 0.5, 0.14] },
+  kyoto: { bands: ['#ffffff'], mark: ['#d8342c', 0.5, 0.5, 0.3] }, shanghai: { bands: ['#d8281f'], mark: ['#ffd23a', 0.2, 0.7, 0.2, true] } };
 class Kit {
   constructor(seed = 1) {
     this.pos = []; this.col = []; this.fx = []; this.parts = []; this.tags = []; this.homes = []; this.stands = [];
@@ -241,6 +246,13 @@ class Kit {
     this.cyl(x, y, z, 0.05, 0.06, h, 5, o.pole || C.woodDark);
     this.ball(x, y + h, z, 0.11, C.gold, { detail: 0 });
     return this.at(x, y + h - fh - 0.08, z, ry, (k) => {
+      const land = o.land && typeof CITY !== 'undefined' && CITY && FLAGS[CITY.id], wave = (px) => 0.02 + px * 0.13;
+      if (land) {
+        const { bands, up, mark } = land, N = bands.length;
+        bands.forEach((c, b) => { const t = []; for (let i = 0; i < (up ? 2 : 4); i++) { const [p, q, l, m] = up ? [(b + i / 2) / N * w, (b + (i + 1) / 2) / N * w, 0, fh] : [i / 4 * w, (i + 1) / 4 * w, fh * (1 - (b + 1) / N), fh * (1 - b / N)]; t.push(p, l, 0, q, l, 0, q, m, 0, p, l, 0, q, m, 0, p, m, 0); } k.raw(t, c, null, wave); });
+        if (mark) for (const side of [1, -1]) { const [c, x0, y0, r, star] = mark, n = star ? 10 : 12, t = []; for (let i = 0; i < n; i++) { const P = (j) => { const u = Math.PI / 2 + j * 2 * Math.PI / n, d = fh * r * (star && j % 2 ? 0.4 : 1); return [w * x0 + Math.cos(u) * d, fh * y0 + Math.sin(u) * d, side * 0.02]; }; const e = P(i), f = P(i + 1); t.push(w * x0, fh * y0, side * 0.02, ...(side > 0 ? [...e, ...f] : [...f, ...e])); } k.raw(t, c, null, wave); }
+        return;
+      }
       const n = 4, a = [];
       for (let i = 0; i < n; i++) { const p = (i / n) * w, q = ((i + 1) / n) * w; a.push(p, 0, 0, q, 0, 0, q, fh, 0, p, 0, 0, q, fh, 0, p, fh, 0); }
       k.raw(a, color, null, (px) => 0.02 + px * 0.13);

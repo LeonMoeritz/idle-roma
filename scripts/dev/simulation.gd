@@ -31,6 +31,7 @@ func run(steps: int, until := Callable()) -> void:
 		if until.is_valid() and until.call(): break
 		main.clock += step
 		main.weather.tick(step)
+		if main.shot.has("stress"): _stress(main.shot.stress.split(","), steps * step)      # stress=1500,1000: from 15 s on so many tourists and cars, for the last third the usual again
 		if main.shot.has("clock"):            # clock=1: the day goes on, one line an hour
 			Game.tick(step)
 			main.night.update()
@@ -119,7 +120,7 @@ func run(steps: int, until := Callable()) -> void:
 			if q.pos.y > 0.2 or q.hidden: continue
 			for c in on:
 				var d := Vector2(q.pos.x, q.pos.z) - (c.pos as Vector2)
-				if d.length() > 2: continue
+				if d.length() > 2 or not c.segs.is_empty() and main.traffic.high(c.segs[c.si], c.d) > 1.5: continue
 				var f := Vector2(sin(c.ry), cos(c.ry))
 				if absf(d.dot(f)) < c.half and absf(d.cross(f)) < 0.6:
 					r["car hits person"] += 1
@@ -258,3 +259,15 @@ func _tell_room(trodden: Dictionary) -> void:
 			wide += 1
 			if trodden.has(Vector2i(x, z)): used += 1
 	print("room: %d of %d square metres in the middle of wide walks and squares were used, %.1f %%" % [used, wide, 100.0 * used / maxi(1, wide)])
+
+var stressed := -1
+func _stress(many: PackedStringArray, run: float) -> void:
+	var now := int(main.clock / 15.0)
+	if now == stressed: return
+	var over := main.clock > run * 0.67
+	if now == 1 or over != (stressed * 15.0 > run * 0.67):
+		main.stress("people", 0 if over else int(many[0]))
+		main.stress("cars", 0 if over else int(many[1]))
+	stressed = now
+	var t := main.traffic
+	print("%3d s: %d people (%d tourists, room for %d), %d of %d cars on the road, %d arrived, %d gave up" % [main.clock, main.people.list.size(), Game.tourism.all.size(), main.people.mm.instance_count, t.driving, t.cars.size(), t.arrived, t.gave_up])

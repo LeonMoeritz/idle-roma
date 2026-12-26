@@ -24,7 +24,7 @@ function hbPier(k) {
   k.lit(-0.2, () => { for (let i = 0; i < 6; i++) { const z = -2.6 + i * 1.28; for (const x of [-1.96, 1.76]) k.box(x, y + 0.35, z, 0.04, 1, 0.8, '#ffe6b0'); for (const x of [-1.76, 1.36]) k.box(x, y + 2.2, z, 0.04, 0.66, 0.7, '#ffe6b0'); } }); for (let i = 0; i < 7; i++) for (const x of [-2.05, 1.85]) k.box(x, y, -3.24 + i * 1.28, 0.16, 1.75, 0.16, G);
   k.box(-0.1, y, -4.7, 1.9, 5.4, 1.9, W); k.box(-0.1, y + 5.4, -4.7, 2.2, 0.16, 2.2, G); k.hip(-0.1, y + 5.56, -4.7, 1.9, 1.2, 1.9, G, {}); mast(k, -0.1, y + 6.7, -4.7, 0.9);
   for (const [x, z, r] of [[0.97, 0, 1], [-0.97, 0, 1], [0, 0.97, 0], [0, -0.97, 0]]) { k.lit(-2.1, () => k.box(x - 0.1, y + 3.95, z - 4.7, r ? 0.05 : 1.2, 1.2, r ? 1.2 : 0.05, '#fff6d8')); const s = 1.06; k.box(x * s - 0.1, y + 4.5, z * s - 4.7, r ? 0.05 : 0.08, 0.5, r ? 0.08 : 0.05, '#2a2f38'); k.box(x * s - 0.1 + (r ? 0 : 0.16), y + 4.5, z * s - 4.7 + (r ? 0.16 : 0), r ? 0.05 : 0.38, 0.08, r ? 0.38 : 0.05, '#2a2f38'); }
-  k.at(2.12, 0, 0.6, Math.PI / 2, () => { k.box(0, y + 1.92, 0, 5.2, 0.95, 0.12, '#17402f'); neon(k, 0, y + 2.4, 0.1, 4.8, 0.78, '#19e3ff'); }); k.at(-0.1, 0, 5.05, 0, () => { k.box(0, y + 1.92, 0.05, 2.9, 0.8, 0.1, '#17402f'); neon(k, 0, y + 2.32, 0.14, 2.6, 0.64, '#ffb01f'); });
+  k.at(2.12, 0, 0.6, Math.PI / 2, () => { k.box(0, y + 1.92, 0, 5.2, 0.95, 0.12, '#17402f'); nameSign(k, '轮渡站', 0, y + 2.4, 0.1, 4.8, 0.78, '#19e3ff'); }); k.at(-0.1, 0, 5.05, 0, () => { k.box(0, y + 1.92, 0.05, 2.9, 0.8, 0.1, '#17402f'); nameSign(k, '轮渡站', 0, y + 2.32, 0.14, 2.6, 0.64, '#ffb01f'); });
   for (const z of [-3.2, 0.6, 4.4]) { hbLamp(k, 2.35, y + 1.45, z, 0.14); } for (const e of [-1, 1]) k.box(e * 1.3, y, 5.6, 0.9, 0.42, 0.4, '#8a6a48'); k.mark(1.6, y + 1.2, 5.4, '#ffd98a', 1.1); k.mark(2.6, 1, 0.6, '#7dffc4', 1.4);
 }
 /* the floating palace: a restaurant of three floors under golden roofs, thousands of bulbs along its edges */
@@ -92,7 +92,7 @@ function hkHarbour(k) {
   }
   for (let j = 0; j < 9; j++) on(-14 + j * 3, HALF - 1.3, Math.PI, () => hbStars(k, j, 9), 0);
   /* a ribbon of light under the edge of the quays, its colour runs along the river */
-  for (let z = -94; z < 95; z += 3) for (const e of [-1, 1]) { if ([-58, 57].some((q) => Math.abs(z - q) < 6.5) || (e > 0 && z > -17 && z < 13)) continue; on(z, e * (HALF - 0.2), 0, () => tube(k, 0, 1.2, 0, 0.06, 0.07, 3.04, HB_GLOW[Math.floor((z + 100) / 12 + (e > 0 ? 3 : 0)) % 8], 1.35), 0); }
+  for (let z = -94; z < 95; z += 3) for (const e of [-1, 1]) { if ([-58, 57].some((q) => Math.abs(z - q) < 6.5) || (e > 0 && z > -17 && z < 13)) continue; on(z, e * (HALF - 0.2), 0, () => tube(k, 0, 1.2, 0, 0.06, 0.07, 3.04 / Math.cos(riverTilt(z)), HB_GLOW[Math.floor((z + 100) / 12 + (e > 0 ? 3 : 0)) % 8], 1.35), 0); }
   for (const [z, e] of [[27, -1], [45, 1], [-28, -1], [-46, 1], [57, 1], [92, -1], [-57, -1], [-96, 1]]) on(z, e * 5, 0, (q) => hbBuoy(q, e > 0 ? '#ff4a3a' : '#19e3ff'));
 }
 HK_THEME.harbour = hkHarbour;

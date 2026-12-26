@@ -58,6 +58,7 @@ def dense(p, step=.3):
 lines = []
 for w in list(T['ways'].values()): lines += [np.array(q, float).reshape(-1, 2) for q in w]
 lines += [np.array(q, float).reshape(-1, 2) for q in T['errands']]
+lines = [q for q in lines if len(q)]
 walked = np.array(sum((dense(p) for p in lines), []))
 walked = np.unique(np.round(walked, 1), axis=0); ways = cKDTree(walked)
 roads = cKDTree(np.array(sum((dense(np.array(q['pts'], float), .5) for q in D['traffic']['paths']), [])))

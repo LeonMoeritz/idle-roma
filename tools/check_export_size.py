@@ -36,7 +36,6 @@ FORBIDDEN_PATTERNS = [
     'models/*/around_house*.res',
     'models/gastein/around_far*.res',
     'models/*/alley_dot.res',
-    'models/shanghai/rope_cabin.res',
     'icons/sound.svg',
     'icons/sound_s.svg',
     'icons/cash_s.svg',

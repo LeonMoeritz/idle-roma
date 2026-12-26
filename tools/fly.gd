@@ -4,6 +4,7 @@ extends SceneTree
 const PARTS := [Vector3(0, 0, -0.6), Vector3(0, 0, 2.3), Vector3(5, 0.9, -2), Vector3(-5, 0.9, -2), Vector3(0, 0.5, -5), Vector3(0, 0.99, -6.9), Vector3(0, 0.5, 3.9)]      # wheels, wings, the tail from below, nose
 
 func _init() -> void:
+	for a in OS.get_cmdline_user_args(): if a.begins_with("path="): FileAccess.open(a.substr(5), FileAccess.WRITE).store_string(JSON.stringify(range(0, Flight.at.size(), 6).map(func(i): return [Flight.at[i].x, Flight.at[i].y, Flight.at[i].z])))
 	var bad := []
 	var was: Transform3D = Flight.pose(0)
 	var speed := -1.0

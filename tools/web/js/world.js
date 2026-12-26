@@ -26,6 +26,7 @@ function buildWorld(scene) {
   for (const e of Streets.decks) for (const p of e.pts) markDisc(p[0], p[1], DECK.half + 1.7);
   for (const e of Streets.walks) for (const p of e.pts) markDisc(p[0], p[1], e.foot - 0.55);
   const via = plan.viaduct ? viaductLine(plan.viaduct) : null; if (via) viaductRoom(via, markDisc);
+  for (const [x, z, r] of T.stands ? T.stands() : []) markDisc(x, z, r + 0.7);
   if (PIAZZA) markDisc(PIAZZA.x, PIAZZA.z, PIAZZA.r); for (const r of RINGS) markDisc(r.x, r.z, r.r);
   /* Things on the camera side of an attraction would hide it. */
   const veils = (x, z, reach) => LANDMARKS.some((l) => { const c = Math.cos(l.ry), s = Math.sin(l.ry); for (let t = 0; t <= reach; t += 1) { const dx = x - 0.707 * t - l.x, dz = z - 0.707 * t - l.z; if (Math.abs(c * dx - s * dz) < l.w / 2 && Math.abs(s * dx + c * dz) < l.d / 2) return true; } return false; });
@@ -223,7 +224,7 @@ function buildWorld(scene) {
     for (let q = 0; q < N * N; q++) if (out[q] && !seen[q]) { const all = [q]; seen[q] = 1; for (let i = 0; i < all.length; i++) for (const w of [all[i] - 1, all[i] + 1, all[i] - N, all[i] + N]) if (w >= 0 && w < N * N && out[w] && !seen[w]) { seen[w] = 1; all.push(w); } if (all.length * S * S < 14) for (const w of all) out[w] = 0; }
     return (x, z) => !!out[at(x, z)];
   })();
-  const metro = T.metro ? metroLine(T.metro, stops.map((q) => [q.x, q.z, 3.2])) : null; window.metro = metro; const line = window.viaduct = via && viaductLine(plan.viaduct, stops.map((q) => [q.x, q.z, 3.2])), legs = [...metro ? metro.feet : [], ...line ? line.feet : []];      // its portals stand in the row of the lamps
+  const metro = T.metro ? metroLine(T.metro, stops.map((q) => [q.x, q.z, 3.2])) : null; window.metro = metro; const line = window.viaduct = via && viaductLine(plan.viaduct, stops.map((q) => [q.x, q.z, 3.2])), legs = [...metro ? metro.feet : [], ...line ? line.feet : [], ...T.stands ? T.stands().map(([x, z, r]) => [x, z, r + 0.6]) : []];      // its portals stand in the row of the lamps
   const lamps = [], alley = [], roomAt = (x, z, r) => pavement(x, z) && !legs.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2]) && !atDoor(x, z) && !inStream(x, z, 0.7) && !inRiver(x, z, 0.15) && Streets.nearest(x, z).d > 2.42 && !nearLight(x, z) && !stops.some((q) => Math.hypot(q.x - x, q.z - z) < 2.9) && !cafes.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.2)
     && !LANDMARKS.some((l) => { const [a, b] = toWorld(l, l.gate[0] + l.q[0] * 3, l.gate[1] + l.q[1] * 3); return Math.hypot(a - x, b - z) < 4.4; }) && !cafeHit([x, z], r, 0.35, 3.4, dressFrom) && ![...lamps, ...alley].some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.3);
   if (T.alley) for (const e of town) if (!e.bridge && !e.alley && !e.main) {
@@ -246,8 +247,10 @@ function buildWorld(scene) {
   const bed = (x, z, r) => { if (!paved) return; const ao = k.ao; k.ao = false; k.slab(Array.from({ length: 7 }, (_, i) => [x + Math.cos(i * 0.8976 + x) * r, z + Math.sin(i * 0.8976 + x) * r]), 0.045, 0, T.grass); k.ao = ao; };
   /* trees fill whatever is left, kept low where they would hide an attraction from the camera */
   for (let i = 0; i < 1500 * area; i++) { const x = MAP.x + (R() - 0.5) * 2 * MAP.a, z = (R() - 0.5) * 2 * MAP.b, q = R(), s = 0.75 + R() * 0.45; if (!free(x, z, 1.8, 1.8) || T.grove && (veils(x, z, 6) || !T.grove(x, z))) continue; if (veils(x, z, 6)) { if (q < 0.5) { bed(x, z, 0.85); k.bush(x, z, s * 1.1, 0.02, q < 0.12 ? C.pink : null); markDisc(x, z, 1.7); } continue; } bed(x, z, 1.05); T.tree(k, x, z, q, s); markDisc(x, z, 1.4); }
+  const TALL = 5;      // no lamp sticks through a road on pillars above it
+  for (let i = lamps.length - 1; i >= 0; i--) if (Streets.decks.some((e) => e.pts.some((p, n) => { const h = deckAt(e, e.len * n / (e.pts.length - 1)); return h > 0.05 && h < TALL + 0.8 && Math.hypot(p[0] - lamps[i][0], p[1] - lamps[i][1]) < DECK.half + 0.5; }))) lamps.splice(i, 1);
   const lamp0 = new Kit(62); for (const [x, z] of lamps) T.lamp ? T.lamp(lamp0, x, z) : lamp0.lamp(x, z); const lampMesh = lamp0.mesh(); scene.add(lampMesh);
-  if (Streets.decks.length) { const q = new Kit(92); buildDecks(q, T.deck); extraKits.push(q); }
+  if (Streets.decks.length) { const q = new Kit(92); buildDecks(q, T.deck); if (T.through) for (const e of Streets.decks) T.through.build(q, e); extraKits.push(q); }
   const layers = (T.layers || []).map((id, i) => { const q = new Kit(110 + i); q.layer = i + 1; q.spots = []; const at = q.at; q.at = function (x, y, z, ...more) { if (!this.stack.length) this.spots.push([x, z]); return at.call(this, x, y, z, ...more); }; return q; });      // what fills the streets bit by bit, each part a project of its own
   if (T.blocks && T.blocks.lane && Streets.walks.length) { const q = new Kit(94); for (const e of Streets.walks) T.blocks.lane(q, e, { house: (x, z) => used[cell(x, z)] === 2, feet: legs, atDoor, layers }); extraKits.push(q); }
   if (T.blocks && T.blocks.road) { const q = new Kit(96); for (const e of town) if (e.main || e.alley) T.blocks.road(q, e, { house: (x, z) => used[cell(x, z)] === 2, feet: legs, atDoor, zebras, stops, layers }); extraKits.push(q); }      // what stands in the streets for people

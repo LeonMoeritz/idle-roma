@@ -1,4 +1,4 @@
-# The vehicles that only one city has, made out of the ones that all share: Shanghai's red taxi with the white roof and its bus with two floors.
+# The vehicles that only one city has, made out of the ones that all share: Shanghai's red taxi with the white roof and its electric bus.
 # Run it after the shared vehicles were built anew (tools/car_parts.gd, tools/details.gd), before weld_models.gd:
 # cp tools/fleet.gd models/_f.gd && godot --headless --path . --script res://models/_f.gd ; rm models/_f.gd
 # Berlin's yellow trams alone: the same with `-- berlin` behind it. They need no other vehicle.
@@ -15,7 +15,7 @@ func _init() -> void:
 		quit()
 		return
 	_taxi("res://models/car_taxi.res", "res://models/shanghai/car_taxi.res")
-	_double("res://models/bus.res", "res://models/shanghai/bus.res")
+	_electric("res://models/bus.res", "res://models/shanghai/bus.res")
 	quit()
 
 ## The triangles of a model, each as its three corners [point, normal, colour, uv, uv2]
@@ -63,21 +63,37 @@ func _taxi(from: String, to: String) -> void:
 			q[4] = Vector2.ZERO
 	_close(all, to, [&"details"])
 
-func _double(from: String, to: String) -> void:
-	const UP := 1.12
-	var all := []
-	for t: Array in _open(from):
-		if _low(t) > 1.0 and _high(t) < 1.97:      # the windows, once more on the upper floor
-			all.append(t)
-			var twin := t.duplicate(true)
-			for q: Array in twin: q[0].y += UP
-			all.append(twin)
-		elif _low(t) > 1.9:                        # the roof goes up, and the band of the lower one stays between the floors
-			if _high(t) < 2.28: all.append(t.duplicate(true))
-			for q: Array in t: q[0].y += UP
-			all.append(t)
-		else: all.append(t)
-	_close(all, to, [])
+## Shanghai's electric bus, on one floor, or it would not fit under the ramps of the elevated road: the wheels of the shared one, jade
+## below and white above, glass all round, batteries under a cover on the roof, a line of light along its side.
+func _electric(from: String, to: String) -> void:
+	const JADE := Color("#0f9c8c")
+	const DARK := Color("#232a33")
+	const GLASS := Color("#5f7f8d")
+	var s := Shell.new()
+	var body := s.plan(0.8, 2.36, 0.26)
+	var up := s.plan(0.77, 2.24, 0.26)
+	s.layer(s.plan(0.66, 2.2, 0.2), 0.14, s.plan(0.7, 2.24, 0.2), 0.24, DARK)
+	s.layer(s.plan(0.76, 2.32, 0.26), 0.24, body, 0.36, DARK)
+	s.layer(body, 0.36, body, 0.86, JADE)
+	s.layer(body, 0.86, s.plan(0.795, 2.34, 0.26), 1.0, WHITE)
+	s.layer(s.plan(0.795, 2.34, 0.26), 1.0, up, 1.84, GLASS, -1.5)
+	s.layer(up, 1.84, s.plan(0.74, 2.16, 0.26), 2.06, WHITE)
+	s.layer(s.plan(0.74, 2.16, 0.26), 2.06, s.plan(0.62, 1.98, 0.24), 2.13, WHITE, 0.0, true)
+	s.layer(s.plan(0.54, 1.5, 0.2), 2.12, s.plan(0.48, 1.4, 0.2), 2.36, Color("#c3cbd2"), 0.0, true)
+	for z: float in [-0.9, -0.3, 0.3, 0.9]: s.box(0.0, 2.37, z, 0.4, 0.012, 0.2, Color("#33485e"))
+	for e: float in [-1.0, 1.0]:
+		for z: float in [-1.75, -0.98, -0.2, 0.55, 1.3]: s.box(e * 0.782, 1.42, z, 0.02, 0.43, 0.035, DARK)
+		s.box(e * 0.806, 0.93, 0.0, 0.008, 0.022, 2.0, Color("#36e6ff"), -2.6)
+		s.box(e * 0.84, 1.62, 2.3, 0.05, 0.16, 0.05, DARK)
+		s.box(e * 0.46, 0.62, 2.35, 0.17, 0.035, 0.03, Color("#fff4cf"), -2.8)
+	for z: float in [0.8, -1.0]:      # the doors are on its right
+		s.box(-0.8, 1.05, z, 0.014, 0.74, 0.36, Color("#aab4bc"))
+		for e: float in [-0.175, 0.175]: s.box(-0.812, 1.05, z + e, 0.008, 0.66, 0.145, Color("#4c6876"), -0.9)
+	s.box(0.0, 1.97, 2.2, 0.5, 0.075, 0.03, Color("#ffb13a"), -2.4)      # where it goes
+	s.box(0.0, 0.62, -2.35, 0.6, 0.03, 0.02, Color("#ff3b30"), -2.0)
+	s.box(0.0, 0.62, 2.36, 0.12, 0.05, 0.02, WHITE)
+	s.all.append_array(_open(from).filter(func(t: Array) -> bool: return _high(t) < 0.8 and t[0][2].get_luminance() < 0.12 and absf(t[0][0].x) > 0.6))
+	_close(s.all, to, [])
 
 ## Berlin's yellow trams, on one floor and as long as a bus. young: low, three parts with dark bellows between them, glass all round and a slanting face; else one from the seventies, with a white belt and posts between its windows.
 func _low_tram(to: String, young: bool) -> void:

@@ -121,6 +121,7 @@ func open(p: People) -> void:
 		var i := int(m.stops[k][0])
 		var u := (pts[(i + 1) % pts.size()] - pts[i]).normalized()
 		var side: float = m.stops[k][1]
+		var out: float = m.stops[k][2] if m.stops[k].size() > 2 else 2.75
 		s.id = "m%d" % k
 		s.k = k
 		s.line = self
@@ -128,9 +129,9 @@ func open(p: People) -> void:
 		var spot := func(x: float, h: float, z: float, w := 0.0) -> Vector4:
 			var q := s.frame * Vector3(x, h, z)
 			return Vector4(q.x, q.y, q.z, w)
-		var lift := Lifts.Car.new({"pts": [[2.75, 0.16, -4.05], [2.75, PLATFORM, -4.05]], "stops": [0, 1], "off": k * 2.3, "stay": [2.6, 2.6], "speed": 3.2})
+		var lift := Lifts.Car.new({"pts": [[out, 0.16, -4.05], [out, PLATFORM, -4.05]], "stops": [0, 1], "off": k * 2.3, "stay": [2.6, 2.6], "speed": 3.2})
 		lift.home = s.frame
-		s.up = PackedVector4Array([spot.call(2.75, 0.12, -4.95, Lifts.all.size() + 2.0), spot.call(1.75, PLATFORM, -4.05), spot.call(1.62, PLATFORM, -3.4)])
+		s.up = PackedVector4Array([spot.call(out, 0.12, -4.95, Lifts.all.size() + 2.0), spot.call(1.75, PLATFORM, -4.05), spot.call(1.62, PLATFORM, -3.4)])
 		Lifts.all.append(lift)
 		for n in 12: for x: float in [1.5, 1.95]: s.spots.append(spot.call(x + 0.05 * (n % 2), PLATFORM, 0.35 * (n / 2 + 1) * (1.0 if n % 2 else -1.0) * 1.9 + 0.35))
 		s.foot = Vector2(s.up[0].x, s.up[0].z)

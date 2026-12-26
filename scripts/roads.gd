@@ -105,6 +105,8 @@ func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: M
 	var posts := {}
 	for j in Game.data.signals:
 		for a in j.arms: if a.post != null: posts[a.from + ">" + j.node] = a.post
+	guides.clear()
+	islands.assign(Game.data.get("islands", []).map(func(q: Array) -> PackedVector2Array: return PackedVector2Array(range(0, q.size(), 2).map(func(i: int) -> Vector2: return Vector2(q[i], q[i + 1])))))
 	var ring := {}
 	for k in lanes: if lanes[k].ring: ring[lanes[k].a] = true
 	var poles := []             # where signs stand: another one goes on the same pole
@@ -120,6 +122,7 @@ func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: M
 		if light:
 			_stop_line(st[4], w)
 			if w.beyond: _stop_line(st[4], w.beyond)
+			for t in w.turns + (w.beyond.turns if w.beyond else []): _guide(st[2], t)
 		var round_: bool = ring.has(w.b)
 		if not round_ and not arms.has(w.b): continue
 		var first := not round_ and has_priority(w.b, w.a)
@@ -366,11 +369,39 @@ func _middle_line(st: SurfaceTool, w: Traffic.Way, o: Traffic.Way) -> void:
 				best = q.distance_to(p)
 				m = q
 		var mid := (p + m) / 2
+		if _on_island(mid): return
 		if old != Vector2.INF: _stripe(st, old, mid, 0.11, 0.1505)
 		old = mid
 
 ## Two lanes one way: strokes between them (sign 340), without gaps near the junction (295), where nobody may change over any more,
 ## and in every lane arrows for where it leads (297).
+var islands: Array[PackedVector2Array] = []      # built between the lanes by tools/islands.py
+func _on_island(p: Vector2) -> bool: return islands.any(func(q: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(p, q))
+
+const GUIDE := [0.5, 0.45, 0.1]      # a dash, the gap behind it, its width
+const HINT := 0.55                   # so much of the turn is marked, the rest finds itself
+var guides: Array[Vector2] = []
+
+## Dashed lines lead those who turn over a junction with lights (sign 340): both edges of the lane to the left, only the inner one to the right.
+func _guide(st: SurfaceTool, t: Traffic.Way) -> void:
+	if t.says == 0 or t.length < (6.5 if t.says == 1 else 5.5): return
+	for side: float in ([-0.92, 0.92] if t.says == 1 else [-0.92]):
+		var mine: Array[Vector2] = []
+		var d := 0.35
+		while d + GUIDE[0] < t.length * HINT:
+			var a := _beside(t, d, side)
+			var b := _beside(t, d + GUIDE[0], side)
+			var m := (a + b) / 2
+			d += GUIDE[0] + GUIDE[1]
+			if _on_island(m) or guides.any(func(q: Vector2) -> bool: return q.distance_squared_to(m) < 0.3): continue
+			_stripe(st, a, b, GUIDE[2], 0.1505)
+			mine.append(m)
+		guides.append_array(mine)
+
+func _beside(t: Traffic.Way, d: float, side: float) -> Vector2:
+	var f := (_on(t, minf(d + 0.2, t.length)) - _on(t, maxf(d - 0.2, 0.0))).normalized()
+	return _on(t, d) + Vector2(-f.y, f.x) * side
+
 const STROKE := 1.3
 const SOLID := 8.0
 func _lanes(st: SurfaceTool, w: Traffic.Way, junction: bool) -> void:

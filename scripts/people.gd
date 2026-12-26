@@ -6,7 +6,7 @@ class_name People extends Node3D
 
 const MAX := 380
 const LOCALS := 60           # by day; fewer live in the valley
-const MORE := {"shanghai": 50}      # so many more of them in the streets of a big town
+const MORE := {"shanghai": 120}      # so many more of them in the streets of a big town
 const SHADER := preload("res://shaders/person.gdshader")
 const HATS := ["#f7dfa6", "#ffffff", "#f3b35c", "#e8483f"]
 const PACKS := ["#e8483f", "#3d8bea", "#36b08f", "#ffb52e", "#7a5238"]
@@ -182,7 +182,7 @@ func setup() -> void:
 	mm.use_colors = true   # the simpler OpenGL mode reads a missing colour as black
 	mm.mesh = load("res://models/person.res")
 	Far.add(mm, "res://models/person.res")
-	var most: int = maxi(Game.RUSH_PEOPLE if Game.full else MAX, Game.stress.people + LOCALS + 40) + int(MORE.get(Game.city, 0)) + Game.data.get("folk", []).size()
+	var most: int = _most()
 	mm.instance_count = most
 	for i in most: mm.set_instance_color(i, Color.WHITE)
 	var node := MultiMeshInstance3D.new()
@@ -240,6 +240,17 @@ func _mark(runs: Array, kind: int, crossing: int) -> void:
 		for k in int(runs[i + 1]):
 			ok[int(runs[i]) + k] = kind
 			zeb[int(runs[i]) + k] = crossing
+
+func _most() -> int: return maxi(Game.RUSH_PEOPLE if Game.full else MAX, Game.stress.people + LOCALS + 40) + int(MORE.get(Game.city, 0)) + Game.data.get("folk", []).size()
+
+## Game.stress.people has changed: is there room for all of them?
+func make_room() -> void:
+	var had := mm.instance_count
+	var more: Array[int] = []
+	for i in range(_most() - 1, had - 1, -1): more.append(i)
+	if more.is_empty(): return
+	shapes.grow(had + more.size())
+	free_ids = more + free_ids      # the lowest numbers are the next to go, they stand at the end
 
 ## Everybody tourism.gd knows of gets a body, wherever they are by now.
 func populate() -> void:
@@ -344,6 +355,7 @@ func _sway(p: Person) -> void:
 	if i >= p.path.size() - 1:
 		p.sway = STRAIGHT
 		return
+	if p.path[i].y > 0.3: return      # on a footbridge
 	if crowd and _spread(p, i): return
 	var at := p.path[i]
 	var a := Vector2(p.path[i - 1].x, p.path[i - 1].z)
@@ -401,6 +413,9 @@ func has_way(a: String, b: String) -> bool: return Game.data.ways.has(a + ">" + 
 ## The way from one place to another, by their names in the list of ways; empty when there is none.
 func way(a: String, b: String) -> PackedVector4Array:
 	var ways: Dictionary = Game.data.ways
+	var over: Dictionary = Game.data.get("over", {})      # the same over a footbridge
+	if over.has(a + ">" + b) and randf() < 0.6: return points3(over[a + ">" + b])
+	if over.has(b + ">" + a) and randf() < 0.6: return reversed(points3(over[b + ">" + a]))
 	if ways.has(a + ">" + b): return _line(ways[a + ">" + b].pick_random())
 	if ways.has(b + ">" + a): return reversed(_line(ways[b + ">" + a].pick_random()))
 	return PackedVector4Array()
@@ -889,7 +904,7 @@ func _turn_in_line(p: Person) -> void:
 
 # ---- the locals ----
 func locals_now() -> int:
-	return roundi((Game.RUSH_PEOPLE - 470 if Game.full else LOCALS + int(MORE.get(Game.city, 0))) * (0.6 if Game.has_seasons() else 1.0) * Daily.share(Daily.LOCALS))
+	return roundi((Game.RUSH_PEOPLE - 470 if Game.full else LOCALS + int(MORE.get(Game.city, 0))) * (0.6 if Game.has_seasons() else 1.0) * maxf(Daily.share(Daily.LOCALS), 0.4 if MORE.has(Game.city) else 0.0))      # a big town never sleeps
 
 ## Out of one door and in at another, or out of town; part = how far they are already.
 func _send_local(part := 0.0) -> void:
@@ -902,6 +917,8 @@ func _send_local(part := 0.0) -> void:
 	var out := not into and randf() < Daily.at(Daily.HOME, h)
 	var stroll := not into and randf() < Daily.at(Daily.STROLL, h)
 	var w := _line((_commutes() if into or out else errands).pick_random())
+	var climbs: Array = Game.data.get("climbs", [])
+	if not into and not out and not climbs.is_empty() and randf() < 0.14: w = points3(climbs.pick_random())
 	if out or not into and randf() < 0.5: w = reversed(w)
 	if stroll: p.speed *= 0.68
 	elif into: p.speed *= 1.12
@@ -1193,7 +1210,7 @@ func update(t: float, dt: float) -> void:
 		scenes.update(t, dt)
 	local_in -= dt
 	if local_in <= 0.0:
-		local_in = 0.4
+		local_in = 0.4 if not MORE.has(Game.city) else 0.15
 		if locals_count < locals_now():
 			var before := list.size()
 			_send_local()

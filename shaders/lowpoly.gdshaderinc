@@ -582,6 +582,56 @@ float foam() {
 	float seen = smoothstep(0.55, 0.2, length(fwidth(at.xz)) / 0.3);
 	return clamp(mix(much * much * 0.8, smoothstep(0.0, 0.16, much - 0.12 - 0.8 * f.z), seen), 0.0, 1.0) * 0.85;
 }
+uniform vec4 bed = vec4(0.5, 2.5, 0.9, 0.0);      // how deep it is at the bank, how deep in the middle, how murky, and how much of the bed is overgrown (scripts/river.gd)
+float down_to(float x) { return mix(bed.y, bed.x, smoothstep(0.08, 1.0, abs(x) / g_river_half)); }
+const vec3 SAND = vec3(0.46, 0.38, 0.24);
+// What the eye finds below the surface, as a colour in place of `paint`. There is no bed: how deep it lies is known, so the bent ray is followed down to it.
+// Nothing see-through is drawn, no pixel twice and no second picture of the town. The longer the way through the water, the less is left of what lies there.
+vec3 into(vec3 wn, vec3 eye, out float clear) {
+	clear = 0.0;
+	vec3 look = normalize(at - eye), way = refract(look, normalize(vec3(wn.x * 0.3, 1.0, wn.z * 0.3)), 0.75);
+	float x = at.x - river_x(at.z), slant = way.x - g_river.y * g_river.z * cos((at.z + g_river.w) * g_river.z) * way.z, fall_ = max(-way.y, 0.2);
+	float t = down_to(x) / fall_;
+	t = down_to(x + slant * t) / fall_;
+	t = 0.5 * (t + down_to(x + slant * t) / fall_);
+	float wall = max(0.0, (sign(slant) * g_river_half - x) / (abs(slant) < 0.02 ? 0.02 * sign(slant) : slant));
+	bool stone = wall < t;
+	t = min(t, wall);
+	vec3 left = exp(-t * bed.z * vec3(1.15, 0.72, 0.70));
+	if (left.g < 0.03) return paint;
+	clear = left.g;
+	vec3 p = at + way * t, c;
+	float deep = p.y - at.y, near = smoothstep(0.9, 0.3, length(fwidth(at.xz)) / 0.8);
+	if (stone) {
+		float row = floor(deep / 0.3);
+		c = mix(vec3(0.27, 0.27, 0.24), vec3(0.16, 0.24, 0.13), smoothstep(-0.1, -0.9, deep)) * (1.0 + near * (0.7 * fract(row * 0.61 + floor(p.z / 0.8 + row * 0.5) * 0.37) - 0.3));
+	} else {
+		// sand in soft banks, patches of weeds, and stones that lie about, each with a lit and a dark side
+		vec2 u = waves(vec3(p.z * 0.62 + 1.3 * sin(p.x * 0.7), p.x * 1.1 + p.z * 0.37, 0.0)).xy, k = floor(p.xz / 0.9), h = fract(vec2(k.x * 0.1031 + k.y * 0.327, k.x * 0.713 + k.y * 0.1137) * 7.31);
+		h = fract(h * (h.yx + 3.7) * 5.3);
+		vec2 d = p.xz - (k + 0.3 + 0.4 * h) * 0.9;
+		d = vec2(d.x * h.x + d.y * (1.0 - h.x), d.y * h.x - d.x * (1.0 - h.x));
+		float big = 0.09 + 0.2 * h.x * h.y * 2.0, off = max(abs(d.x) + 0.45 * abs(d.y), abs(d.y) * 0.95 + 0.3 * abs(d.x)) / big, lies = near * step(h.y, 0.34 + 0.34 * u.y) * smoothstep(-1.9, -1.0, deep);
+		c = SAND * (1.0 + 0.14 * u.x);
+		c = mix(c, vec3(0.05, 0.16, 0.05) * (1.0 + 0.3 * u.y), smoothstep(0.25, 0.5, u.x * 0.6 + u.y * 0.4 + bed.w) * 0.85);
+		c *= 1.0 - 0.45 * lies * smoothstep(1.6, 1.0, length(d - vec2(0.05, 0.04)) / big);
+		c = mix(c, vec3(0.23, 0.19, 0.14) * (d.x + 0.6 * d.y < 0.0 ? 1.3 : 0.8) * (0.7 + 0.6 * h.x), lies * smoothstep(1.02, 0.94, off));
+	}
+	// the sun drawn on it by the waves, as a net that wanders
+	vec2 q = waves(vec3(p.x * 2.3 + 0.9 * sin(p.z * 1.7 + g_time * 0.8), p.z * 2.1 + 0.9 * sin(p.x * 1.9 - g_time * 0.7), 0.0)).xy;
+	c *= 1.0 + near * (1.0 - g_night) * 1.3 * smoothstep(0.3, 0.0, abs(q.x + q.y)) * exp(deep * 0.7);
+	float bright = 0.4 + 0.6 * dot(paint, vec3(0.3, 0.5, 0.2)) / dot(mix(g_river_deep, g_river_light, 0.45), vec3(0.3, 0.5, 0.2));      // the shade and the facets of the surface stay
+	return mix(paint, c * clamp(bright, 0.25, 1.7), left);
+}
+
+#ifdef OPENGL
+/* What is seen of the bed takes the colour of the bed and only the brightness of the light on the water: channel by channel the sun made sand pink. */
+vec3 through(vec3 seen, vec3 wn, vec3 eye, out float clear) {
+	const vec3 weigh = vec3(0.3, 0.55, 0.15);
+	vec3 own = max(encode(paint), vec3(0.04)), under = encode(into(wn, eye, clear));
+	return mix(seen * under / own, under * dot(seen, weigh) / dot(own, weigh), smoothstep(0.03, 0.25, clear));
+}
+#endif
 uniform vec4 mouth;     // of a stream in the east: from z to z, how far it reaches past the bank, how many more columns of faces fill it (0 = none)
 float bay(float z) { return mouth.z * smoothstep(mouth.x - 2.0, mouth.x + 0.5, z) * (1.0 - smoothstep(mouth.y - 0.5, mouth.y + 2.0, z)); }   // the banks lie over what is too much of it
 
@@ -654,6 +704,7 @@ void vertex() {
 	float tip = dot(NORMAL.xz, vec2(-0.55, 0.83)) * 2.7 * (1.0 - 0.45 * smoothstep(45.0, 150.0, distance(CAMERA_POSITION_WORLD, mid))), bank = g_river_half - abs(mid.x - river_x(mid.z));
 	vec3 tone = mix(g_river_deep, g_river_light, 0.4 + 0.3 * sin(mid.z * 0.13 + mid.x * 0.35 - g_time * 0.12) + 0.4 * smoothstep(2.2, 0.4, bank));
 	tone *= mix(0.80, 1.10, smoothstep(0.75 * g_river_half, 0.3, bank));      // deep in the middle, shallow along the banks
+	if (SIMPLE) tone = mix(tone, SAND * vec3(0.75, 0.95, 1.0), 0.8 * exp(-1.6 * bed.z * down_to(g_river_half - bank)));      // the short form of into(), once for all of a face
 	tone = tip > 0.0 ? mix(tone, vec3(0.55, 0.84, 0.95), min(tip, 1.4) * 0.34) : tone * (1.0 + 0.32 * max(tip, -1.3));   // turned to the sky, or away from it
 	tone = mix(tone, vec3(0.86, 0.97, 1.0), smoothstep(1.15, 1.45, tip) * 0.6);                                     // the brightest ones glint
 	float wall = i < 0.5 || i > grid.x - 1.5 ? 1.0 : 0.0;
@@ -1237,7 +1288,12 @@ void fragment() {
 #if defined(NEARBY) || defined(PLATE) || defined(VEIL)
 	// A tower between the camera and the street dissolves softly instead of being cut open, and nobody looks into it from within.
 	// Up to g_near.y it is left out of the city and drawn over it as a veil (shaders/veil.gdshader)
-	if (g_near.y > 0.0 && land < 0.5 && over_ground > 0.15 && PROJECTION_MATRIX[3][3] == 0.0 && -VERTEX.z < g_near.z && (-VERTEX.z < g_near.y || !FRONT_FACING)) {
+#ifdef VEIL
+	float till = g_near.y + 0.2;      // a little over the solid part: no row of open pixels where the two meet
+#else
+	float till = g_near.y;
+#endif
+	if (g_near.y > 0.0 && land < 0.5 && over_ground > 0.15 && PROJECTION_MATRIX[3][3] == 0.0 && -VERTEX.z < g_near.z && (-VERTEX.z < till || !FRONT_FACING)) {
 #ifdef VEIL
 		if (!FRONT_FACING || -VERTEX.z < g_near.x) discard;
 	} else discard;
@@ -1351,9 +1407,11 @@ void fragment() {
 #endif
 #ifdef FINISH
 #ifdef WATER
+		float clear_ = 0.0;
+		if (!SIMPLE) seen = through(seen, wn, CAMERA_POSITION_WORLD, clear_);
 		float froth = foam();
 		seen = mix(seen, min(seen / max(encode(paint), vec3(0.04)), vec3(1.3)) * vec3(0.90, 0.97, 0.98), froth);
-		seen = mirrored(seen, normalize(wn * vec3(0.3, 1.0, 0.3)), g_grade.w * (1.0 - mist) * (1.0 - froth), CAMERA_POSITION_WORLD, 0.0);
+		seen = mirrored(seen, normalize(wn * vec3(0.3, 1.0, 0.3)), g_grade.w * (1.0 - mist) * (1.0 - froth) * (1.0 - 0.45 * clear_), CAMERA_POSITION_WORLD, 0.0);
 #endif
 		ALBEDO = finish(seen, wn, SCREEN_UV, CAMERA_POSITION_WORLD, CAMERA_DIRECTION_WORLD);
 #else
@@ -1503,9 +1561,11 @@ void fragment() {
 #endif
 #ifdef FINISH
 #ifdef WATER
+	float clear_ = 0.0;
+	if (!SIMPLE) seen = through(seen, wn, CAMERA_POSITION_WORLD, clear_);
 	float froth = foam();
 	seen = mix(seen, min(seen / max(encode(paint), vec3(0.04)), vec3(1.3)) * vec3(0.90, 0.97, 0.98), froth);
-	seen = mirrored(seen, normalize(wn * vec3(0.3, 1.0, 0.3)), g_grade.w * (1.0 - mist) * (1.0 - froth), CAMERA_POSITION_WORLD, 0.0);
+	seen = mirrored(seen, normalize(wn * vec3(0.3, 1.0, 0.3)), g_grade.w * (1.0 - mist) * (1.0 - froth) * (1.0 - 0.45 * clear_), CAMERA_POSITION_WORLD, 0.0);
 #elif !defined(CASCADE)
 	if (wet > 0.2 && g_border > 0.0) seen = mirrored(seen, wn, g_grade.w * smoothstep(0.80, 0.97, level_), CAMERA_POSITION_WORLD, 0.0);
 #endif

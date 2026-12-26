@@ -120,7 +120,7 @@ def pave(v):
 
 # ---- where a crossing could be ----
 bays = os.path.join(ROOT, '..', 'tools', 'raw', city, 'bays.json'); bays = np.array([q[:2] for q in (json.load(open(bays)) if os.path.exists(bays) else [])] or [[1e6, 1e6]])      # none where cars park, nor so close that they hide who wants to cross
-def kerbs(c, t):
+def kerbs(c, t, most=4.2):
     """How far it is to the pavement on either side of the middle c of a street with direction t; None where no crossing fits."""
     n = np.array([-t[1], t[0]]); out = []
     if np.hypot(*(bays - c).T).min() < 5.4: return None
@@ -128,8 +128,8 @@ def kerbs(c, t):
         far = []
         for o in (-1.2, -.8, -.4, 0, .4, .8, 1.2):
             d = 1.0
-            while d < 4.2 and not pave(c + t * o + n * side * d): d += .05
-            if d >= 4.2: return None
+            while d < most and not pave(c + t * o + n * side * d): d += .05
+            if d >= most: return None
             far.append(d)
             if abs(o) < 1 and not all(pave(c + t * o + n * side * (d + k)) for k in (.25, .5, .7)): return None
         if max(far) - min(far) > .55: return None
@@ -153,7 +153,7 @@ def place(q, o, s):
         if lane is None: continue
         d = nearest(P(lane), c)
         if any(abs(d - x) < r for x, r in keep_off.get((lane['a'], lane['b']), [])): return None
-    k = kerbs(c, t)
+    k = kerbs(c, t, 4.7 if o is not None and np.hypot(*(a - c)) > 1.6 else 4.2)      # (two lanes each way)
     if not k: return None
     n = np.array([-t[1], t[0]])
     if any(0 <= (i := cell(*(c + t * o)))[0] < W and 0 <= i[1] < H and stone[i[1], i[0]] for o in (-1.4, -.7, 0, .7, 1.4)): return None      # not through the green strip

@@ -150,7 +150,7 @@ func _city(city: String) -> void:
 			else: ways.get_or_add(key, []).append(w)
 		# from door to door, and now and then out of town
 		var gates: Array = D.starts.keys().filter(func(g): return g.begins_with("gate"))
-		for i in 26:
+		for i in clampi(D.doors.size(), 26, 90):
 			var a := v(D.doors[r.randi() % D.doors.size()])
 			var b := v(D.doors[r.randi() % D.doors.size()]) if i % 3 else v(D.starts[gates[r.randi() % gates.size()]][k])
 			if a.distance_to(b) < 25: continue
@@ -199,13 +199,13 @@ func _reached(from: Vector2i) -> Dictionary:
 
 const STATION := 55.0      # nobody walks further than this to a station
 
-## Where the lift of a station stands (buildMetro() in tools/web/js/metro.js: 2.75 to the side, 4.05 back along the line)
+## Where the lift of a station stands (buildMetro() in tools/web/js/metro.js: so far to the side, 4.05 back along the line)
 func lift_foot(line: Dictionary, k: int) -> Vector2:
 	var n: int = line.pts.size() / 2
 	var p := func(i: int) -> Vector2: return Vector2(line.pts[(i % n) * 2], line.pts[(i % n) * 2 + 1])
 	var i := int(line.stops[k][0])
 	var u: Vector2 = (p.call(i + 1) - p.call(i)).normalized()
-	return p.call(i) + Vector2(u.y, -u.x) * 2.75 * line.stops[k][1] - u * 4.05
+	return p.call(i) + Vector2(u.y, -u.x) * line.stops[k][2] * line.stops[k][1] - u * 4.05
 
 # ---- the ways by the new crossings ----
 ## Its crossings are planned by tools/crossings.py, which writes data/<city>_streets.json. Here people learn their new ways.
@@ -237,9 +237,56 @@ func _streets(city: String) -> void:
 	T.ways = ways
 	T.errands = errands.filter(func(w): return not w.is_empty())
 	T.vip = D.vip
+	_bridge(D, T, ways)
 	var f := FileAccess.open(ProjectSettings.globalize_path(file), FileAccess.WRITE)
 	f.store_string(JSON.stringify(T, "", false))
 	print("no way: ", none, ", errands without a way: ", errands.count([]))
+
+## Over the round footbridge: strolls from door to door ("climbs"), and the ways between places it is no long way round for ("over"), as x, y, z, x, y, z, ...
+func _bridge(D: Dictionary, T: Dictionary, ways: Dictionary) -> void:
+	var g: Dictionary = D.extras.get("ring", {})
+	if g.is_empty(): return
+	var ups: Array = g.ups
+	var foot := func(k: int) -> Vector2: return Vector2(ups[k][0][0], ups[k][0][2])
+	for k in ups.size(): print("stairs ", k, " end ", snappedf(mid(near(foot.call(k))).distance_to(foot.call(k)), 0.1), " m from the pavement")
+	var over := func(from: Vector2, a: int, b: int, to: Vector2) -> Array:
+		var one := way(from, foot.call(a))
+		var two := way(foot.call(b), to)
+		if one.is_empty() or two.is_empty(): return []
+		var out := []
+		for i in range(0, one.size() - 2, 2): out.append_array([one[i], 0.12, one[i + 1]])
+		for p in ups[a]: out.append_array(p)
+		var u := atan2(ups[a][-1][2] - g.z, ups[a][-1][0] - g.x)
+		var turn := wrapf(atan2(ups[b][-1][2] - g.z, ups[b][-1][0] - g.x) - u, -PI, PI)
+		var n := ceili(absf(turn) / 0.14)
+		for i in range(1, n): out.append_array([snappedf(g.x + cos(u + turn * i / n) * g.r, 0.01), g.y, snappedf(g.z + sin(u + turn * i / n) * g.r, 0.01)])
+		for i in range(ups[b].size() - 1, -1, -1): out.append_array(ups[b][i])
+		for i in range(2, two.size(), 2): out.append_array([two[i], 0.12, two[i + 1]])
+		return out
+	var long := func(w: Array, each: int) -> float:
+		var l := 0.0
+		for i in range(each, w.size(), each): l += Vector2(w[i] - w[i - each], w[i + each - 1] - w[i - 1]).length()
+		return l
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	var doors: Array = D.doors.duplicate()
+	doors.sort_custom(func(p, q): return v(p).distance_to(Vector2(g.x, g.z)) < v(q).distance_to(Vector2(g.x, g.z)))
+	doors = doors.slice(0, 8)
+	T.climbs = []
+	T.over = {}
+	for a in ups.size(): for b in ups.size(): if a != b:
+		for i in 4:
+			var w: Array = over.call(v(doors[r.randi() % doors.size()]), a, b, v(doors[r.randi() % doors.size()]))
+			if not w.is_empty(): T.climbs.append(w)
+	for key: String in ways:
+		var w: Array = ways[key][0]
+		if w.is_empty() or not range(0, w.size(), 2).any(func(i): return Vector2(w[i] - g.x, w[i + 1] - g.z).length() < 26): continue
+		var best := []
+		for a in ups.size(): for b in ups.size(): if a != b:
+			var o: Array = over.call(Vector2(w[0], w[1]), a, b, Vector2(w[-2], w[-1]))
+			if not o.is_empty() and (best.is_empty() or long.call(o, 3) < long.call(best, 3)): best = o
+		if not best.is_empty() and long.call(best, 3) < long.call(w, 2) * 1.2: T.over[key] = best
+	print("over the footbridge: ", T.climbs.size(), " strolls, ", T.over.size(), " ways")
 
 func _fill(runs: Array, what: int) -> void:
 	for i in range(0, runs.size(), 2):
