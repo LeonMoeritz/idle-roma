@@ -651,7 +651,7 @@ function buildBahnhof(k, s) {
   k.box(0, 2.24, 10.36, 5.2, 0.8, 0.14, gold ? '#4a3220' : GA.woodD); k.ao = false; k.lit(0.3, () => lettering(k, 'BAD GASTEIN', 0, 2.38, 10.46, 0.105, gold ? C.gold : '#fff3d6')); k.ao = true;
   const cy = top + 0.95; k.cyl(0, cy, 10.24, 0.62, 0.62, 0.14, 14, '#fffaf0', { rx: Math.PI / 2 }); k.box(0, cy, 10.42, 0.08, 0.42, 0.05, C.dark); k.box(0.14, cy, 10.42, 0.34, 0.08, 0.05, C.dark);
   if (s >= 3) for (const e of [-1, 1]) k.flag(e * (L / 2 + 0.3), 0.1, 10.4, 3.8, C.red, { stripe: '#ffffff', w: 1.1 }); for (const e of [-1, 1]) k.lamp(e * (L / 2 - 0.8), 10.6, 2.4, 0.1);
-  if (s >= 4) { k.at(L / 2 - 1.2, 0, 7.6, 0, () => { k.box(0, 0.1, 0, 2.2, top + 1.6, 2.2, GA.plaster); k.box(0, top - 0.4, 0, 2.4, 0.18, 2.4, trim); for (const a of [0, 1, 2, 3]) k.at(0, top + 0.7, 0, a * Math.PI / 2, () => k.lit(0.4, () => { k.cyl(0, 0, 1.1, 0.66, 0.66, 0.1, 12, '#fff6dc', { rx: Math.PI / 2 }); }), k.box(0, 0, 1.24, 0.08, 0.46, 0.05, C.dark), k.box(0.15, 0, 1.24, 0.36, 0.08, 0.05, C.dark)); k.cyl(0, top + 1.7, 0, 0, 2, 2.2, 4, roof, { ry: Math.PI / 4 }); k.ball(0, top + 4, 0, 0.2, C.gold, { detail: 0 }); }); }
+  if (s >= 4) { k.at(L / 2 - 1.2, 0, 7.6, 0, () => { k.box(0, 0.1, 0, 2.2, top + 1.6, 2.2, GA.plaster); k.box(0, top - 0.4, 0, 2.4, 0.18, 2.4, trim); for (const a of [0, 1, 2, 3]) k.at(0, top + 0.7, 0, a * Math.PI / 2, () => { k.lit(0.4, () => k.cyl(0, 0, 1.1, 0.66, 0.66, 0.1, 12, '#fff6dc', { rx: Math.PI / 2 })); k.box(0, 0, 1.24, 0.08, 0.46, 0.05, C.dark); k.box(0.15, 0, 1.24, 0.36, 0.08, 0.05, C.dark); }); k.cyl(0, top + 1.7, 0, 0, 2, 2.2, 4, roof, { ry: Math.PI / 4 }); k.ball(0, top + 4, 0, 0.2, C.gold, { detail: 0 }); }); }
   k.mark(0, 2.4, 10.4, '#ffd9a0', 1.1); if (s >= 2) k.mark(0, 2.6, 3, '#ffe2ae', 1.2);
 }
 
