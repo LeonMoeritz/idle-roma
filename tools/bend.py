@@ -28,6 +28,16 @@ iz = (((np.arange(S.size[1]) + 0.5) * C + S.low[1] - g['Z0']) / g['S']).astype(i
 inside = ((ix >= 0) & (ix < g['W']))[:, None] & ((iz >= 0) & (iz < g['H']))[None]
 ground = inside & (walk[np.clip(iz, 0, g['H'] - 1)][:, np.clip(ix, 0, g['W'] - 1)].T > 0)
 
+lanes = np.zeros_like(ground)      # where cars drive: nobody steps there to get round something
+near = [(i, j) for i in range(-7, 8) for j in range(-7, 8) if (i * i + j * j) * C * C <= 1.35 ** 2]
+for path in data['traffic']['paths']:
+    if path.get('up'): continue
+    line = np.array(path['pts'], float)[:, :2]
+    for p, q in zip(line[:-1], line[1:]):
+        for c in S.at(p + np.linspace(0, 1, int(np.linalg.norm(q - p) / C) + 2)[:, None] * (q - p)):
+            for i, j in near:
+                if 0 <= c[0] + i < S.size[0] and 0 <= c[1] + j < S.size[1]: lanes[c[0] + i, c[1] + j] = True
+
 REACH, EXTRA = 30, 4.0      # cells the search may leave the place to each side; metres a way may get longer
 known = {}
 
@@ -39,7 +49,7 @@ def spots(a, b):
 
 def price(c, tube):
     """What a step onto this cell costs: 1 on free ground; close to something or off the walking map much more, so that it is only taken where there is no other way"""
-    return 1.0 + 9.0 * S.wide[c] + 50.0 * S.full[c] + (0.0 if ground[c] or c in tube else 40.0)
+    return 1.0 + 9.0 * S.wide[c] + 50.0 * S.full[c] + (0.0 if c in tube else 400.0 if lanes[c] else 0.0 if ground[c] else 40.0)
 
 
 def detour(a, b, tube):
@@ -130,6 +140,7 @@ for i, w in enumerate(data['errands']): data['errands'][i], n = mend(w); mended 
 # the walking map: a cell with something in its middle is no ground, unless a way that could not be bent needs it
 mid = np.stack(np.meshgrid((np.arange(g['W']) + 0.5) * g['S'] + g['X0'], (np.arange(g['H']) + 0.5) * g['S'] + g['Z0'], indexing='ij'), -1).reshape(-1, 2)
 taken = S.hits(mid, thin=True).reshape(g['W'], g['H']).T & (walk > 0)
+share = taken.sum() / (walk > 0).sum(); print(f'{city}: {share:.1%} of the walking map has something on it' + ('   <- FAR TOO MUCH, is a model in the wrong place?' if share > 0.08 else ''))
 walk[taken] = 0
 raw[:N] = walk.ravel()
 if '--dry' not in sys.argv:

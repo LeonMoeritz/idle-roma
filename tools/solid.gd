@@ -18,7 +18,6 @@ func _init() -> void:
 		var at := Transform3D()
 		var who := n.get_slice("_", 0)
 		if d.sites.has(who): at = Transform3D(Basis(Vector3.UP, d.sites[who].ry), Vector3(d.sites[who].x, 0, d.sites[who].z))
-		for q in d.transit: if q.id == who: at = Transform3D(Basis(Vector3.UP, q.ry), Vector3(q.x, 0, q.z))
 		if not ResourceLoader.exists("res://models/%s/%s.res" % [city, n]):
 			continue
 		var m = load("res://models/%s/%s.res" % [city, n])
