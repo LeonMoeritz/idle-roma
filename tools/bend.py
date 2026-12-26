@@ -1,18 +1,23 @@
 """Leads the ways of the people round everything that stands on them: posts, pillars, the end of a railing. Runs last, when the whole city stands.
 
     OUT=/tmp/solid.bin godot --headless --path . --script res://tools/solid.gd -- shanghai
-    python3 tools/bend.py shanghai /tmp/solid.bin        (needs numpy)
+    python3 tools/bend.py shanghai /tmp/solid.bin        (needs numpy; --again: once more, from the ways as they were before the first time)
 
 What stands on the walking map (data/<city>_walk.bin) without being known there is taken off it, so that nobody strolls or steps aside through it either.
 Where there is no way round, it goes where least is in the way and is counted; tools/walk_through.py lists the places.
 """
-import heapq, json, os, sys
+import heapq, json, os, shutil, sys
 import numpy as np
 from solid_map import Solid
 
 city, solid = sys.argv[1:3]
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
 PATH = os.path.join(DATA, city + '_streets.json')
+KEPT = os.path.join(DATA, '..', 'tools', 'raw', city, 'before_bend')
+for f in (PATH, os.path.join(DATA, city + '_walk.bin')):
+    os.makedirs(KEPT, exist_ok=True); own = os.path.join(KEPT, os.path.basename(f))
+    if '--again' in sys.argv: shutil.copy(own, f)
+    else: shutil.copy(f, own)
 raw_text = open(PATH).read()
 data = json.loads(raw_text)
 grid = json.load(open(os.path.join(DATA, city + '.json')))['grid']

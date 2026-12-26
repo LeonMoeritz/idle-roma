@@ -1245,7 +1245,12 @@ void fragment() {
 #if defined(NEARBY) || defined(PLATE) || defined(VEIL)
 	// A tower between the camera and the street dissolves softly instead of being cut open, and nobody looks into it from within.
 	// Up to g_near.y it is left out of the city and drawn over it as a veil (shaders/veil.gdshader)
-	if (g_near.y > 0.0 && land < 0.5 && over_ground > 0.15 && PROJECTION_MATRIX[3][3] == 0.0 && -VERTEX.z < g_near.z && (-VERTEX.z < g_near.y || !FRONT_FACING)) {
+#ifdef VEIL
+	float till = g_near.y + 0.2;      // a little over the solid part: no row of open pixels where the two meet
+#else
+	float till = g_near.y;
+#endif
+	if (g_near.y > 0.0 && land < 0.5 && over_ground > 0.15 && PROJECTION_MATRIX[3][3] == 0.0 && -VERTEX.z < g_near.z && (-VERTEX.z < till || !FRONT_FACING)) {
 #ifdef VEIL
 		if (!FRONT_FACING || -VERTEX.z < g_near.x) discard;
 	} else discard;
