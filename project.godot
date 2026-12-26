@@ -167,6 +167,18 @@ g_sun_color={
 "type": "vec3",
 "value": Vector3(1, 1, 1)
 }
+g_clouds_a={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+g_clouds_b={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+g_slant={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
 g_sun_map={
 "type": "mat4",
 "value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)

@@ -254,7 +254,7 @@ func update(dt: float, busy: bool, glow: Array) -> void:
 	if not due.is_empty():
 		due.pop_front().render_target_update_mode = SubViewport.UPDATE_ONCE
 		if due.is_empty():
-			if not sure.has(_like()) and OS.has_feature("web"): _compare()
+			if not sure.has(_like()) and (OS.has_feature("web") or OS.has_feature("mobile")): _compare()
 			else: _show(true)
 		return
 	if fade < 1:

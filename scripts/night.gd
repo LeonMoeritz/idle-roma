@@ -179,14 +179,6 @@ func update(h := Game.hour(), fixed := false) -> void:
 	var d: Array = Game.data.haze; var haze := Color(d[0], d[1], d[2]).lerp(_mix(a.haze, b.haze, t), lerpf(a.m, b.m, t))
 	var up := _vec(_mix(a.up, b.up, t)) * q
 	var down := _vec(_mix(a.down, b.down, t)) * q
-	if Weather.gloom > 0:        # under thick clouds there is hardly any sun, and all the light is grey
-		var g := Weather.gloom
-		var bright := up.dot(Vector3(0.3, 0.5, 0.2))
-		sun.light_energy *= 1 - 0.86 * g
-		bright *= 1 - 0.3 * Weather.storm      # and darker still in a thunderstorm
-		up = up.lerp(Vector3(0.93, 1.0, 1.13) * bright * 1.12, 0.75 * g)
-		down = down.lerp(Vector3(0.95, 1.0, 1.06) * bright * 0.62, 0.75 * g)
-		haze = haze.lerp(Color(0.52, 0.59, 0.66) * haze.get_luminance(), 0.8 * g)
 	if up != _last_up:
 		_last_up = up
 		RenderingServer.global_shader_parameter_set("g_up", up)

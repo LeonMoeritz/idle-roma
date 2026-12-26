@@ -4,7 +4,7 @@ class_name Firmament extends Node3D
 
 const CLOUDS := 26
 const DRIFT := 0.0016          # radians a second
-const TOP := {"day": Color(0.07, 0.26, 0.66), "night": Color(0.004, 0.008, 0.03), "grey": Color(0.2, 0.25, 0.31)}      # straight up, as light
+const TOP := {"day": Color(0.07, 0.26, 0.66), "night": Color(0.004, 0.008, 0.03)}      # straight up, as light
 var dome := MeshInstance3D.new()
 var many := MultiMeshInstance3D.new()
 var paint := ShaderMaterial.new()
@@ -63,18 +63,17 @@ func update(eye: Camera3D, night: Night, clock: float, off: bool) -> void:
 	if moved != clock:
 		global_transform = Transform3D(Basis.from_scale(Vector3.ONE * size), eye.global_position)
 		moved = clock
-	var key: float = night.now[12] * 7.0 + night.aim.x + night.aim.y * 3 + Weather.gloom * 11
+	var key: float = night.now[12] * 7.0 + night.aim.x + night.aim.y * 3
 	if absf(key - told) > 0.0005: _tell(night, key)
 	_drift(clock)
 
 func _tell(night: Night, key: float) -> void:
 	told = key
 	var dark: float = night.now[12]
-	var grey := Weather.gloom
 	var day: Color = TOP.day
-	var c: Color = day.lerp(TOP.night, dark).lerp(TOP.grey.lerp(TOP.night, dark * 0.85), grey)
+	var c: Color = day.lerp(TOP.night, dark)
 	var h := Game.hour()
-	var dusk := (exp(-pow((h - Night.RISE - 0.6) * 1.1, 2)) + exp(-pow((h - Night.SET + 0.5) * 0.9, 2))) * (1 - grey)
+	var dusk := (exp(-pow((h - Night.RISE - 0.6) * 1.1, 2)) + exp(-pow((h - Night.SET + 0.5) * 0.9, 2)))
 	c = c.lerp(Color(0.16, 0.13, 0.34), 0.5 * minf(dusk, 1))
 	var orb: Vector3 = night.aim
 	if h > Night.RISE and h < Night.SET: orb.y *= lerpf(1.0, 0.25, minf(dusk, 1))      # the light stays higher than the sun, so that shadows do not run through the whole town
@@ -84,10 +83,10 @@ func _tell(night: Night, key: float) -> void:
 	paint.set_shader_parameter("glows", 0.85 * minf(dusk, 1))
 	paint.set_shader_parameter("orb", orb)
 	paint.set_shader_parameter("moon", smoothstep(0.4, 0.6, dark))
-	paint.set_shader_parameter("clear", 1 - smoothstep(0.1, 0.5, grey))
-	paint.set_shader_parameter("stars", smoothstep(0.55, 0.95, dark) * (1 - smoothstep(0.1, 0.5, grey)))
-	var lit := Color(1, 0.99, 0.97).lerp(Color(1.0, 0.72, 0.52), minf(dusk, 1)).lerp(Color(0.3, 0.34, 0.47), dark).lerp(Color(0.62, 0.66, 0.71) * (1 - 0.6 * dark), grey)
-	var shade := Color(0.7, 0.77, 0.87).lerp(Color(0.62, 0.46, 0.58), minf(dusk, 1)).lerp(Color(0.12, 0.14, 0.24), dark).lerp(Color(0.44, 0.48, 0.54) * (1 - 0.7 * dark), grey)
+	paint.set_shader_parameter("clear", 1.0)
+	paint.set_shader_parameter("stars", smoothstep(0.55, 0.95, dark))
+	var lit := Color(1, 0.99, 0.97).lerp(Color(1.0, 0.72, 0.52), minf(dusk, 1)).lerp(Color(0.3, 0.34, 0.47), dark)
+	var shade := Color(0.7, 0.77, 0.87).lerp(Color(0.62, 0.46, 0.58), minf(dusk, 1)).lerp(Color(0.12, 0.14, 0.24), dark)
 	white.set_shader_parameter("lit", Vector3(lit.r, lit.g, lit.b))
 	white.set_shader_parameter("shade", Vector3(shade.r, shade.g, shade.b))
 	white.set_shader_parameter("orb", night.aim)

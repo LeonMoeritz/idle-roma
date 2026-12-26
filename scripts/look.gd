@@ -35,9 +35,8 @@ static func update(h: float, night: float, sun: DirectionalLight3D) -> void:
 	thick = maxf(0, thick - 0.003)      # so little that nobody sees it: then it is not worked out at all
 	if force >= 0: thick = force
 	var gold := smoothstep(4.6, 6.0, h) * (1 - smoothstep(7.5, 10.0, h)) + smoothstep(16.0, 18.5, h) * (1 - smoothstep(19.5, 21.0, h))      # the sun stands low
-	gold *= 1 - Weather.gloom
 	var sunny := sun.light_energy * PI / 3.3 * (1 - 0.6 * night)
-	var mist := Color(t.mist).lerp(Color("#f4c9a0"), 0.1 * gold).lerp(Color("#a9b4bf"), 0.7 * Weather.gloom)
+	var mist := Color(t.mist).lerp(Color("#f4c9a0"), 0.1 * gold)
 	mist *= lerpf(0.80, 0.24, night)
 	if night > 0: mist = mist.lerp(Color("#26305c"), 0.75 * night)
 	var ray := Color(t.mist).lerp(Color("#ffcf96"), 0.45 * gold)
@@ -45,7 +44,7 @@ static func update(h: float, night: float, sun: DirectionalLight3D) -> void:
 	RenderingServer.global_shader_parameter_set("g_air_color", Vector3(mist.r, mist.g, mist.b))
 	RenderingServer.global_shader_parameter_set("g_air_sun", Vector3(ray.r, ray.g, ray.b) * 0.22 * clampf(sunny, 0, 1) * (1 + 0.5 * gold))
 	# sunbeams: hardly any at noon, golden and strong when the sun stands low, and once more when it breaks through after rain. Only in the finer steps of the quality (g_lite)
-	var beams := (0.16 + 0.5 * gold + 0.25 * Weather.damp) * clampf(sunny, 0, 1) * (1 - 0.8 * Weather.gloom) * (1 - night)
+	var beams := (0.16 + 0.5 * gold + 0.25 * Weather.damp) * clampf(sunny, 0, 1) * (1 - night)
 	var tone := Color("#fff2dc").lerp(Color("#ffc37a"), gold)
 	RenderingServer.global_shader_parameter_set("g_rays", Vector4(tone.r * beams, tone.g * beams, tone.b * beams, t.get("beams", 16.0) if beams > 0.01 else 0.0))
 	shafts = beams > 0.01 or thick > 0 and sunny > 0.05
@@ -53,4 +52,4 @@ static func update(h: float, night: float, sun: DirectionalLight3D) -> void:
 	var high := Vector3(t.high[0], t.high[1], t.high[2]).lerp(Vector3(1.06, 1.0, 0.90), 0.6 * gold).lerp(Vector3(1.04, 1.0, 0.97), night)
 	RenderingServer.global_shader_parameter_set("g_low", low)
 	RenderingServer.global_shader_parameter_set("g_high", high)
-	RenderingServer.global_shader_parameter_set("g_grade", Vector4(t.contrast * (1 - 0.5 * Weather.gloom), t.colour, VIGNETTE, MIRROR))
+	RenderingServer.global_shader_parameter_set("g_grade", Vector4(t.contrast, t.colour, VIGNETTE, MIRROR))

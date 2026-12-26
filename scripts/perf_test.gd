@@ -14,6 +14,7 @@ const PARTS := {
 	"Smooth edges": "Fewer samples, or smooth the edges afterwards.",
 	"Every second pixel": "Each pixel is dear: simpler surfaces, less that is drawn over one another, a lower sharpness.",
 	"Shadows": "Fewer things that throw one, and draw them anew less often.",
+	"Shadows of what moves": "Draw them anew in every second frame only.",
 	"Fine surfaces, reflections, glass": "Work out less per pixel, most of all far away.",
 	"Houses and street furniture": "Coarser models far away, and leave out what is hidden.",
 	"Ground and streets": "Fewer textures per pixel.",
@@ -80,22 +81,35 @@ func _ready() -> void:
 	steps.append(WHOLE)
 	for p: String in PARTS:
 		if main.shot.get("perf") == "quick" and p != "Everything 3D": continue
+		if p == "Shadows of what moves" and (not Sunlight.used or not main.sunlight.pause): continue
 		if p == "Smooth edges" and main.get_viewport().msaa_3d == Viewport.MSAA_DISABLED or p == "Fine surfaces, reflections, glass" and Quality.STEPS[Quality.step][2]: continue      # off already
 		steps.append(p)
 	steps.append_array([WHOLE + " ", CLOSE, REST])      # (everything once more: the device may have got warm meanwhile)
-	was = {"aim": main.camera.aim.duplicate(), "auto": main.quality.auto, "msaa": main.get_viewport().msaa_3d, "scale": main.get_viewport().scaling_3d_scale, "plate": Plate.on}
+	was = {"aim": main.camera.aim.duplicate(), "auto": main.quality.auto, "msaa": main.get_viewport().msaa_3d, "scale": main.get_viewport().scaling_3d_scale, "plate": Plate.on, "pause": main.sunlight.pause}
 	main.quality.auto = false
 	if OS.has_feature("web"): JavaScriptBridge.eval("window.perf={all:[],own:[]}", true)
+	else: _free(true)
 	_next()
 
-func _exit_tree() -> void: on = false
+func _exit_tree() -> void:
+	on = false
+	if not OS.has_feature("web"): _free(false)
+
+## In the app nothing may hold the pictures back meanwhile, or everything that is quick enough takes as long as one beat of the screen.
+static func _free(yes: bool) -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED if yes else DisplayServer.VSYNC_ENABLED)
+	if yes: Engine.max_fps = 0
+	else: Quality.limit()
 
 func _set_part(name: String, there: bool) -> void:
 	var vp := main.get_viewport()
 	match name:
 		"Smooth edges": vp.msaa_3d = was.msaa if there else Viewport.MSAA_DISABLED
 		"Every second pixel": vp.scaling_3d_scale = was.scale * (1.0 if there else sqrt(0.5))
-		"Shadows": main.sunlight.on = there
+		"Shadows":
+			main.sunlight.on = there
+			if not Sunlight.used: main.quality.sun.shadow_enabled = there and not main.quality.covered
+		"Shadows of what moves": main.sunlight.pause = was.pause if there else 0
 		"Fine surfaces, reflections, glass": RenderingServer.global_shader_parameter_set("g_lite", 0.0 if there else 1.0)
 		"Numbers and buttons": main.ui.visible = there
 		"Everything 3D": vp.disable_3d = not there
@@ -200,7 +214,10 @@ func _report() -> void:
 		if PARTS.has(p) and p != "Everything 3D": saved.append([p, whole.ms - rows[p].ms, whole.calls - rows[p].calls, whole.tris - rows[p].tris])
 	saved.sort_custom(func(a, b): return a[1] > b[1])
 	var t := Game.t
-	var facts: Array[String] = [Quality.chip()]
+	var facts: Array[String] = ["%s, %s" % [Quality.chip(), "OpenGL" if Sunlight.used else "Vulkan"]]
+	if not OS.has_feature("web"):
+		var hz := DisplayServer.screen_get_refresh_rate()
+		beat = 1000.0 / hz if hz > 0 else 0.0
 	var s := main.get_window().size
 	facts.append("%d × %d, %d Hz, %s %d, %s %d %%, MSAA %d×" % [s.x, s.y, roundi(1000.0 / beat) if beat else 0, t.call("step"), Quality.step, t.call("sharpness"), roundi(was.scale * 100), [1, 2, 4, 8][clampi(was.msaa, 0, 3)]])
 	facts.append(t.call("%s, %d o'clock, %d people, %d cars, %d MB") % [t.call(Game.meta(Game.city).name), int(Game.hour()), main.people.list.size(), main.traffic.driving, roundi(Performance.get_monitor(Performance.MEMORY_STATIC) / 1e6)])

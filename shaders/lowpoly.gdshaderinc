@@ -28,6 +28,10 @@ global uniform vec4 g_river;                      // its middle is at x = .x + .
 global uniform float g_river_half;                // half as wide as it is
 global uniform vec3 g_river_deep;                 // its two colours in linear light
 global uniform vec3 g_river_light;
+const float CLOUD = 0.7;             // no cloud takes more of the sun, see cloud_shade()
+global uniform mat4 g_clouds_a;                   // the shadows of the clouds, see cloud_shade()
+global uniform mat4 g_clouds_b;
+global uniform vec2 g_slant;                      // how far a shadow runs along the ground for each metre of height
 global uniform float g_wet;                       // the ground in the rain (scripts/weather.gd)
 global uniform vec3 g_season;                    // how much of winter (snow), autumn and spring there is
 global uniform vec4 g_leaves;                    // the trees of this city: how many turn in autumn, how many bloom in spring, how withered they are in winter, 1 = its pink ones are cherries (green in summer, red in autumn)
@@ -174,7 +178,6 @@ const vec2 BRIGHT = vec2(-0.3, 0.95);
 vec3 sky_light(vec3 wn) { return mix(g_down, g_up, 0.5 * wn.y + 0.5) * (1.0 + 0.28 * dot(wn.xz, BRIGHT)) / PI; }
 
 #ifdef READY
-const float CLOUD = 0.65;            // no cloud takes more of the sun, see cloud_shade()
 // What shines by itself: some of it always, some only at night
 float glow_now(float g, float night) { return g > 0.0 ? g * mix(1.0, g < 0.195 ? 0.3 : g < 0.3 ? 3.0 : 1.5, night) : g < -1.0005 ? (-g - 1.0) * night : 0.0; }
 uint pack(vec3 v) { uvec3 q = uvec3(clamp(v, vec3(0.0), vec3(1.0)) * 1023.0 + 0.5); return q.r | (q.g << 10u) | (q.b << 20u); }
@@ -388,7 +391,7 @@ vec3 in_season(vec3 c, vec3 s0, vec3 wn) {
 		float cover = smoothstep(0.2, 0.5, wn.y) * mix(0.93, 0.22 + 0.34 * drift, road) * smoothstep(drift * 0.7, drift * 0.7 + 0.3, g_season.x);
 		c = mix(c, vec3(0.80, 0.87, 0.97), max(cover, green * 0.35 * g_season.x));
 	}
-	if (g_wet > 0.0 && wn.y > 0.5 && wet < 0.2) c = mix(c, c * vec3(0.62, 0.66, 0.72), g_wet * (over_ground < 0.4 ? 1.0 : 0.5));      // wet stone is darker
+	if (g_wet > 0.0 && wn.y > 0.5 && wet < 0.2) c = mix(c, c * vec3(0.82, 0.85, 0.89), g_wet * (over_ground < 0.4 ? 1.0 : 0.5));      // wet stone is darker
 	return c;
 }
 #endif
@@ -503,14 +506,16 @@ float haze_at(float far) {
 	return 1.0 - (1.0 - mist) * (1.0 - smoothstep(g_fog.x, g_fog.y, far));
 }
 
-// Soft cloud shadows drift over the town: three slow waves in different directions, a little bent, overlap into soft blobs,
-// the sun is dimmed under the thick parts. It runs for every pixel, so waves() stands in for sin() (at most 0.02 off).
-
+// Every cloud (_fly() in scripts/main.gd) throws a soft round shadow, where the sun sends it. It is there however near the camera is.
 float cloud_shade() {
-	vec2 p = at.xz / 40.0 + g_time * vec2(0.013, 0.007);
-	p += 0.8 * waves(vec3(p.yx * vec2(0.83, 0.71) + vec2(1.3, 0.4), 0.0)).xy;   // bend the waves, so the blobs do not line up
-	float n = dot(waves(vec3(p.x * 1.73 + p.y * 0.61, p.y * 1.37 - p.x * 0.97 + 1.7, (p.x + p.y) * 0.89 + 4.1)), vec3(1.0));
-	return 1.0 - 0.35 * smoothstep(0.9, 2.1, n);
+	vec2 p = at.xz - g_slant * at.y;                 // where the ray of the sun through here meets the ground
+	float gone = 0.0;
+	for (int i = 0; i < 2; i++) {
+		mat4 c = i == 0 ? g_clouds_a : g_clouds_b;   // of four clouds each: x, z, how high, 1 / radius squared
+		vec4 x = c[0] - p.x, z = c[1] - p.y, k = max(vec4(0.0), 1.0 - (x * x + z * z) * c[3]) * step(vec4(at.y), c[2]);
+		gone += dot(k * k * (3.0 - 2.0 * k), vec4(1.0));
+	}
+	return 1.0 - (1.0 - CLOUD) * min(gone, 1.0);
 }
 
 // Ponds and fountains are made of small flat faces that tip to and fro: the model does not have them, only the pixels

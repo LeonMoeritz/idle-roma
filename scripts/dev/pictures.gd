@@ -263,6 +263,7 @@ func frame() -> void:
 			if shot.has("scroll"): main.ui.sheet_goal = float(shot.scroll)      # scroll=400: so far down
 		if shot.has("panel"): main.ui.show_panel(shot.panel)
 		if shot.has("perf"): main.add_child(PerfTest.new(main))      # perf=1: the speed test of the developer page, printed; then the game ends
+		if shot.has("swing"): main.add_child(Swing.new(main))      # swing=1: does the light change while the camera goes round? Printed; then the game ends
 		if shot.has("watch"): main.ui.toggle_watch()      # watch=1: the lights on all tourists (scripts/watch.gd)
 		if shot.has("world"):
 			main.ui.world.open()
@@ -286,7 +287,7 @@ func frame() -> void:
 	if shot.has("storm") and shot.n == 60 and not shot.has("nobolt"):
 		main.weather.lightning.held = true
 		main.weather.strike()
-	if shot.has("perf"): return
+	if shot.has("perf") or shot.has("swing"): return
 	if shot.n < int(shot.get("frames", "90")): return      # frames=12: sooner, for a computer without a graphics card
 	shot.ms = (Time.get_ticks_usec() - shot.t0) / 1000.0
 	var vp := main.get_viewport()

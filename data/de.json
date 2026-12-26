@@ -414,6 +414,8 @@
     "without: %s": "ohne: %s",
     "Smooth edges": "Kantenglättung",
     "Every second pixel": "Jeder zweite Bildpunkt",
+    "Shadows of what moves": "Schatten von allem, was sich bewegt",
+    "Draw them anew in every second frame only.": "Nur in jedem zweiten Bild neu zeichnen.",
     "Shadows": "Schatten",
     "Fine surfaces, reflections, glass": "Feine Oberflächen, Spiegelungen, Glas",
     "Houses and street furniture": "Häuser und Straßenmöbel",

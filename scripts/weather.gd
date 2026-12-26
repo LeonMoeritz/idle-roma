@@ -2,7 +2,7 @@ class_name Weather extends Node3D
 ## Showers over the city: clouds gather, it begins to rain, umbrellas open, those without one run for shelter; later it
 ## clears up and the puddles dry. What people do about it is in people.gd, life.gd and scenes.gd: they only read `rain`.
 ## Some of the showers in Bad Gastein's summer are thunderstorms (`storm`), with lightning from lightning.gd.
-## The clouds change the light in night.gd, the wet ground is in lowpoly.gdshaderinc (g_wet).
+## The sun goes on shining: clouds only throw their own shadows (_fly() in main.gd). The wet ground is in lowpoly.gdshaderinc (g_wet).
 
 const DRY := [200.0, 400.0]          # seconds between two showers
 const SHOWER := [75.0, 120.0]        # and how long one lasts

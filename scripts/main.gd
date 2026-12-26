@@ -1046,16 +1046,27 @@ func _gleam(dt: float) -> void:
 		var s: Dictionary = Game.site(id)
 		fx.burst(Vector3(s.x, height(id) * (0.3 + randf() * 0.7), s.z), 2, ["#ffc629", "#fff3bd"], {"w": s.w * 0.8, "d": s.d * 0.8, "speed": 1.2, "up": 1.0, "spread": 0.3, "life": 1.4, "size": 0.18, "g": -0.6})
 
+const CLOUD_SHADE := 11.0       # how far the soft shadow of a cloud reaches, for a cloud of size 1
 ## Anything flying shrinks away before it gets in front of the camera.
 func _fly() -> void:
 	var m: Dictionary = Game.data.map
-	var show := smoothstep(92, 150, camera.now.dist)
+	var lift := 38.0 if Game.city == "shanghai" else 0.0      # above the roofs, not in them
+	var show := smoothstep(92 + lift, 150 + lift, camera.now.dist)
+	var shades: Array[Projection] = [Projection(Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO), Projection(Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO)]
+	var slant := Vector2(night.sun.global_basis.z.x, night.sun.global_basis.z.z) / maxf(night.sun.global_basis.z.y, 0.2)
 	for i in clouds.size():
 		var u: Dictionary = Game.data.clouds[i]
+		var p := Vector3(u.x + sin(clock * 0.02 + i) * 14, u.y + lift + sin(clock * 0.3 + i) * 0.5, u.z + cos(clock * 0.017 + i * 2) * 10)
+		if i < 8:
+			var under := Vector2(p.x, p.z) - slant * p.y
+			for k in 4: shades[i / 4][k][i % 4] = [under.x, under.y, p.y - 3 * u.s, 1.0 / pow(u.s * CLOUD_SHADE, 2)][k]
 		clouds[i].visible = show > 0.02
 		if show <= 0.02: continue
-		clouds[i].position = Vector3(u.x + sin(clock * 0.02 + i) * 14, u.y + sin(clock * 0.3 + i) * 0.5, u.z + cos(clock * 0.017 + i * 2) * 10)
+		clouds[i].position = p
 		clouds[i].basis = Basis(Vector3.UP, 0.785 + sin(i * 2.4) * 0.3).scaled(Vector3.ONE * u.s * maxf(0.01, show))
+	RenderingServer.global_shader_parameter_set("g_clouds_a", shades[0])
+	RenderingServer.global_shader_parameter_set("g_clouds_b", shades[1])
+	RenderingServer.global_shader_parameter_set("g_slant", slant)
 	var up := 0
 	var near := false
 	for n in birds.instance_count:
