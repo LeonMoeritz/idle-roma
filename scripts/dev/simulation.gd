@@ -56,8 +56,17 @@ func run(steps: int, until := Callable()) -> void:
 		var t1 := Time.get_ticks_usec()
 		for q in main.people.list:
 			var now := Vector2(q.pos.x, q.pos.z)
-			var bad := "" if q.hidden else _through_line(q, was_at.get(q, now), now)
-			was_at[q] = now
+			# whoever is far away moves seldom and far at once, perhaps round a corner: the way they really went counts
+			var last: Array = was_at.get(q, [now, 0, null])
+			var here: Vector2 = last[0]
+			var bad := ""
+			if not q.hidden:
+				for k in range(last[1] if is_same(last[2], q.path) else 0, mini(q.leg, q.path.size())):
+					var corner := Vector2(q.path[k].x, q.path[k].z)
+					if bad == "": bad = _through_line(q, here, corner)
+					here = corner
+				if bad == "": bad = _through_line(q, here, now)
+			was_at[q] = [now, q.leg, q.path]
 			if bad == "": cut.erase(q)
 			elif not cut.has(q):
 				cut[q] = true

@@ -106,6 +106,7 @@ func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: M
 	for j in Game.data.signals:
 		for a in j.arms: if a.post != null: posts[a.from + ">" + j.node] = a.post
 	guides.clear()
+	var lefts: Array = []
 	islands.assign(Game.data.get("islands", []).map(func(q: Array) -> PackedVector2Array: return PackedVector2Array(range(0, q.size(), 2).map(func(i: int) -> Vector2: return Vector2(q[i], q[i + 1])))))
 	var ring := {}
 	for k in lanes: if lanes[k].ring: ring[lanes[k].a] = true
@@ -122,7 +123,10 @@ func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: M
 		if light:
 			_stop_line(st[4], w)
 			if w.beyond: _stop_line(st[4], w.beyond)
-			for t in w.turns + (w.beyond.turns if w.beyond else []): _guide(st[2], t)
+			if w.beyond:
+				for lane: Traffic.Way in [w, w.beyond]:
+					if not lane.turns.is_empty() and lane.turns.all(func(t: Traffic.Way) -> bool: return t.says == 1): lefts.append_array(lane.turns)
+					if OS.has_environment("GL"): print("lane ", k, " ", lane == w, " ", lane.turns.map(func(t: Traffic.Way) -> int: return t.says))
 		var round_: bool = ring.has(w.b)
 		if not round_ and not arms.has(w.b): continue
 		var first := not round_ and has_priority(w.b, w.a)
@@ -138,6 +142,8 @@ func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: M
 		if own == Transform3D(): own = at
 		_sign(st[0], own, 2.55, first, round_, true)
 		_sign(st[1], at, 1.5 if light else 2.55, first, round_, not light)
+	lefts.sort_custom(func(a: Traffic.Way, b: Traffic.Way) -> bool: return a.length > b.length)
+	for t: Traffic.Way in lefts: _guide(st[2], t)
 	_crossings(st, ways, poles, ok)
 	_rails(st[2], tram)
 	var h: Array = Game.data.get("hatch", [])      # barred areas (sign 298) from tools/hatch.py
@@ -378,25 +384,31 @@ func _middle_line(st: SurfaceTool, w: Traffic.Way, o: Traffic.Way) -> void:
 var islands: Array[PackedVector2Array] = []      # built between the lanes by tools/islands.py
 func _on_island(p: Vector2) -> bool: return islands.any(func(q: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(p, q))
 
-const GUIDE := [0.5, 0.45, 0.1]      # a dash, the gap behind it, its width
-const HINT := 0.55                   # so much of the turn is marked, the rest finds itself
-var guides: Array[Vector2] = []
+const GUIDE := [0.6, 0.6, 0.09]      # a dash, the gap behind it, its width
+const HINT := 0.6                    # so much of the turn is marked, the rest finds itself
+const LONG := 7.5                    # a shorter turn needs no help
+var guides: Array[PackedVector2Array] = []
 
-## Dashed lines lead those who turn over a junction with lights (sign 340): both edges of the lane to the left, only the inner one to the right.
+## Dashed lines (sign 340) only lead out of a lane that is for turning left alone, beside another one: where a street has one lane, or both lead straight on,
+## nobody needs them. It goes on from the middle line of their street towards that of the
+## next one, so each corner of a junction has one at most and none crosses another: one that would is left out as a whole.
 func _guide(st: SurfaceTool, t: Traffic.Way) -> void:
-	if t.says == 0 or t.length < (6.5 if t.says == 1 else 5.5): return
-	for side: float in ([-0.92, 0.92] if t.says == 1 else [-0.92]):
-		var mine: Array[Vector2] = []
-		var d := 0.35
-		while d + GUIDE[0] < t.length * HINT:
-			var a := _beside(t, d, side)
-			var b := _beside(t, d + GUIDE[0], side)
-			var m := (a + b) / 2
-			d += GUIDE[0] + GUIDE[1]
-			if _on_island(m) or guides.any(func(q: Vector2) -> bool: return q.distance_squared_to(m) < 0.3): continue
-			_stripe(st, a, b, GUIDE[2], 0.1505)
-			mine.append(m)
-		guides.append_array(mine)
+	if t.length < LONG: return
+	var mine := PackedVector2Array()
+	var d := 0.6
+	while d + GUIDE[0] < t.length * HINT:
+		mine.append(_beside(t, d, -0.92))
+		mine.append(_beside(t, d + GUIDE[0], -0.92))
+		d += GUIDE[0] + GUIDE[1]
+	if mine.size() < 6: return
+	for g in guides:
+		for i in range(1, g.size()):
+			for k in range(1, mine.size()):
+				var near := Geometry2D.get_closest_points_between_segments(g[i - 1], g[i], mine[k - 1], mine[k])
+				if near[0].distance_squared_to(near[1]) < 0.8: return
+	guides.append(mine)
+	for i in range(0, mine.size(), 2):
+		if not _on_island((mine[i] + mine[i + 1]) / 2): _stripe(st, mine[i], mine[i + 1], GUIDE[2], 0.1505)
 
 func _beside(t: Traffic.Way, d: float, side: float) -> Vector2:
 	var f := (_on(t, minf(d + 0.2, t.length)) - _on(t, maxf(d - 0.2, 0.0))).normalized()

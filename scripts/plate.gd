@@ -16,6 +16,7 @@ const EVERY := 1.0           # seconds after which the pictures are taken again 
 const STEP := 0.004          # as soon as the light has changed by this much (of the brightest it can be), too
 
 static var on := true        # off to compare, and where _compare() finds something wrong
+static var finest := false   # with the finest step too: a trial of the developer page, until somebody has seen it on real graphics cards
 var eye: Camera3D
 var sunlight: Sunlight
 var pics: Array[SubViewport] = []
@@ -216,7 +217,7 @@ func update(dt: float, busy: bool, glow: Array) -> void:
 		and n_sun_moved == _p_sun_moved
 		and n_q_defined == _p_q_defined
 	)
-	if busy or not on or Quality.step == 0 or Weather.damp > 0.02 and Quality.step != Quality.LOW or not same:      # the finest step always shows the real city, and so does a wet one: on some graphics cards puddles and mirrored light were missing in the pictures
+	if busy or not on or Quality.step == 0 and not finest or Weather.damp > 0.02 and Quality.step != Quality.LOW or not same:      # the finest step always shows the real city, and so does a wet one: on some graphics cards puddles and mirrored light were missing in the pictures
 		_has_place = true
 		_place_gen += 1
 		_p_xform = xform

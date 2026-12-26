@@ -255,7 +255,11 @@ func _dev_speed() -> Control:
 			ui.sound("tap")
 			ui.close()
 			main.add_child(PerfTest.new(main))),
-			paragraph(Game.t("Leaves out one part of the city after the other and says what each one costs, where to begin, and how long every script takes."), 13)]),
+			paragraph(Game.t("Leaves out one part of the city after the other and says what each one costs, where to begin, and how long every script takes."), 13),
+			switch(Game.t("Trial: one picture while the camera rests, on High too"), Plate.finest, func():
+				Plate.finest = not Plate.finest
+				_again()),
+			paragraph(Game.t("Nothing may change in the picture when you let go of the camera. Does something turn dark or vanish, please send a picture. Lasts until the game is closed."), 13)]),
 		group(Game.t("Stress test"), [
 			paragraph(Game.t("Tourists in the city at once")), _how_many("people", PEOPLE),
 			paragraph(Game.t("Cars at once")), _how_many("cars", CARS), w.flow,

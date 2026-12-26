@@ -20,6 +20,7 @@ func read_args() -> void:
 	if not shot.has("known"): Discovery.everything()      # known=festa,projects: only these are discovered (game/discovery.gd); known=none: a new game
 	else: Game.w.known = [] if shot.known == "none" else Array(shot.known.split(","))
 	seed(int(shot.get("seed", "7")))
+	Plate.finest = shot.has("finest")                     # finest=1: one picture while the camera stands still with quality=high too
 	Plate.on = not shot.has("noplate")                    # noplate=1: the real city also while the camera stands still, as when it moves (scripts/plate.gd)
 	Quality.phone = shot.has("phone")                     # phone=1: as fine as on a phone or a tablet (scripts/quality.gd)
 	if shot.has("quality"):                               # quality=low|medium|high: as the player has chosen it
