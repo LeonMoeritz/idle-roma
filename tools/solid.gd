@@ -11,7 +11,7 @@ func _init() -> void:
 	var roof := PackedFloat32Array()
 	var names := []
 	for q in d.statics: names.append(q.name)
-	for n in ["cafes", "gelato", "lamps", "lights", "bus_stops", "plots", "signals"]: names.append(n)
+	for n in ["cafes", "gelato", "lamps", "lights", "bus_stops", "plots", "signals", "metro", "rail", "islands", "outer_harbour"]: names.append(n)
 	for s in d.sites: for k in ["_5", "_frame"]: names.append(s + k)
 	for s in ["airport_5", "parking_5", "termini_5"]: names.append(s)
 	for n: String in names:
