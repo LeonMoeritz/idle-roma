@@ -829,7 +829,7 @@ func _pick(t: Tourist) -> String:
 	if best == "" and left < INF and (t.room or t.booked or Game.hour() > 17): return _evening(t, many)      # seen it all: home, or to bed
 	return best
 
-## What a visitor pays here right now, on average: the price, and how much the mood, the hour and the policies make of it.
+## What a visitor pays here right now, on average: the price, and how much the mood, the hour and the items make of it.
 func spend(id: String) -> float: return Happiness.spend() * _extras(id)
 func _extras(id: String) -> float: return CityService.care() * CityService.boost(id) * CityRule.spend(id) * Specialist.spend(id) * TownHall.effect("spend", 1.0, id) * TownHall.hour_effect(Game.hour())
 
@@ -1002,7 +1002,7 @@ func _run(id: String, dt: float) -> void:
 		var t := s.queue[i]
 		t.waited += dt
 		t.waits += dt
-		if CityRule.hot() and not Policies.is_on("water"): t.hot += dt
+		if CityRule.hot(): t.hot += dt
 		if not t.body and not t.ready:
 			t.t -= dt
 			t.ready = t.t <= 0

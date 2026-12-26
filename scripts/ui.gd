@@ -42,7 +42,7 @@ var current: UiPanel               # what is inside it
 var mode := ""                     # which one is open, a key of PANELS
 var land := ""                     # the sight it is about
 var tab := "sights"                # which page of Build is open: sights, projects, transit, hall or decor
-var hall_page := "items"           # and of the town hall: items, policies or album
+var hall_page := "items"           # and of the town hall: items or album
 var item := ""                     # the item whose card is open there, or at the specialist
 var staff := ""                    # and whom Staff scrolls to when it opens, "" = nobody
 var page := "game"                 # which page of the settings is open: game, graphics, help or dev
@@ -964,7 +964,7 @@ func show_panel(m: String, place := false) -> void:
 
 func _key() -> String:
 	var s := Game.s
-	var k: String = mode + tab + figure + str([Game.w.known.size(), s.levels.size(), s.projects.values(), s.quests.size(), s.transit.values(), s.policies.values(), s.active, Policies.slots(), s.hotel, s.service, s.hall, s.lab, s.items, Game.w.items.size(), TownHall.visitor(), Specialist.away(), Specialist.ready(), item, hall_page, CityService.job.get("state", ""), CityService.job.get("site", "")])
+	var k: String = mode + tab + figure + str([Game.w.known.size(), s.levels.size(), s.projects.values(), s.quests.size(), s.transit.values(), s.hotel, s.service, s.hall, s.lab, s.items, Game.w.items.size(), TownHall.visitor(), Specialist.away(), Specialist.ready(), item, hall_page, CityService.job.get("state", ""), CityService.job.get("site", "")])
 	if mode == "post": k += post_page + post_city + mail + str([Game.w.post.box.size(), Post.unread(), Game.w.cities.keys().map(func(c): return Post.reports(c).size())])
 	return k + (land + str(Economy.stage(land)) + str(Game.guides.has(land)) + str(Game.tourism.line_level(land)) + str([s.desks.size(), s.fast.size()]) if land else "")
 
@@ -1104,7 +1104,7 @@ func _count_build() -> void:
 		"sights": Game.sites.filter(func(id): return not Economy.lv(id) and Game.coins >= Game.site(id).unlock).size(),
 		"projects": Game.data.city.projects.filter(func(p): return p.id != "bus" and not Economy.has_project(p.id) and Game.coins >= p.cost).size() + int(Hotel.can_improve() and Discovery.knows("hotel")) + int(Specialist.can_improve() and Discovery.knows("lab")) + int(Specialist.ready() or Specialist.idle()) + falls,
 		"transit": hubs_ready.size() - falls + int(Economy.can_improve_bus()),
-		"hall": int(TownHall.can_improve()) + int(TownHall.visitor() != "") + int(Items.places_left() > 0 and Items.all.keys().any(Items.can_place)) + int(Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Policies.can_improve(id)))}
+		"hall": int(TownHall.can_improve()) + int(TownHall.visitor() != "") + int(Items.places_left() > 0 and Items.all.keys().any(Items.can_place))}
 	for p in build_badges: if not knows_tab(p): build_badges[p] = 0
 
 func _refresh_badges() -> void:

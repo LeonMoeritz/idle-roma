@@ -1,14 +1,13 @@
 class_name TownHall extends Object
-## The town hall of each city. It stands there from the start, but opens late in the game (discovery.gd); every level has room for more policies (policies.gd) and more items (items.gd).
-## effect() is what everybody asks who wants to know what policies and items do together.
+## The town hall of each city. It stands there from the start, but opens late in the game (discovery.gd); every level has room for more items (items.gd).
+## effect() is what everybody asks who wants to know what the items do.
 ## Special people hear of a city that is praised and attractive: now and then one of them waits at its town hall for a day of the game.
 ## Hired with gems they are items like all others. There is only one of each.
 ## Where it stands: data/halls.json (tools/halls.py), what it looks like: scripts/halls.gd.
 ## Saved per city: Game.s.hall = level, Game.s.visitor = {id, t = seconds left}, Game.s.word = how far word has got round, 0 to 1.
 
 const MAX := 5
-const POLICIES := [1, 2, 2, 3, 4]          # places by level
-const ITEMS := [1, 2, 3, 4, 6]
+const ITEMS := [1, 2, 3, 4, 6]             # places by level
 const HIRE := [8, 16, 30, 55, 90]          # gems, by how rare they are
 const STAY := 720.0                        # seconds, a day of the game
 const EVERY := [2400.0, 480.0]             # seconds until the next one comes, to a city nobody talks about and to the best of all
@@ -16,7 +15,6 @@ const WHO := [[70, 25, 5, 0, 0], [15, 25, 30, 20, 10]]      # how rare they are,
 const AT_HOME := 3.0                       # so much likelier somebody comes to the city they belong to
 
 static func level(c := Game.city) -> int: return clampi(int(Game.saved(c).get("hall", 1)), 1, MAX)
-static func policy_places(l := level()) -> int: return POLICIES[l - 1]
 static func item_places(c := Game.city) -> int: return ITEMS[level(c) - 1]
 
 static func cost() -> float: return Game.prices.hall[mini(level(), MAX - 1) - 1]
@@ -28,15 +26,11 @@ static func improve() -> bool:
 	Game.hall_built.emit()
 	return true
 
-## Until December 2026 places for policies came with the stars of the city: nobody has fewer than before.
-static func from_stars(stars: int) -> int: return 4 if stars >= 16 else 2 if stars >= 8 else 1
-
-# ---- what policies and items do together ----
+# ---- what the items do ----
 ## A factor, or a sum if it starts at 0. With a sight: also the items that help only sights of its kind.
 static func effect(what: String, start := 1.0, site := "") -> float:
-	var x := Policies.effect(what, start)
 	var more := Items.sum(what, site)
-	return x + more if start == 0.0 else x * maxf(Items.LEAST, 1.0 + more) if more else x
+	return more if start == 0.0 else start * maxf(Items.LEAST, 1.0 + more)
 
 ## What the hour of the day does to spending.
 static func hour_effect(h: float) -> float: return effect("evening") if h >= 18.0 else effect("morning") if h >= 6.0 and h < 12.0 else 1.0

@@ -1,7 +1,8 @@
 class_name Goals extends Object
 ## What there is to reach in a city, and the gems for it. Which goals are claimed is saved in Game.s.quests.
 
-## Goals every city has besides its own. They are counted from EXTRA on in the save, so new ones go to the end.
+## Goals every city has besides its own. They are counted from EXTRA on in the save, so new ones go to the end,
+## and one that is taken out leaves a "gone" in its place.
 const EXTRA := 1000
 const MORE_GOALS := [
 	{"text": "Upgrade a waiting line", "kind": "lines", "want": 1, "gems": 5}, {"text": "Welcome 200 visitors", "kind": "visits", "want": 200, "gems": 5},
@@ -14,7 +15,7 @@ const MORE_GOALS := [
 	{"text": "Welcome 25,000 visitors", "kind": "visits", "want": 25000, "gems": 40}, {"text": "Raise every attraction to level 100", "kind": "all", "level": 100, "want": 1, "gems": 50},
 	{"text": "Raise every attraction to level 150", "kind": "all", "level": 150, "want": 1, "gems": 80}, {"text": "Welcome 100,000 visitors", "kind": "visits", "want": 100000, "gems": 100},
 	{"text": "Reach a public interest of 75%", "kind": "interest", "want": 75, "gems": 10}, {"text": "Open a second ticket desk", "kind": "desks", "want": 1, "gems": 12},
-	{"text": "Open 2 fast lanes", "kind": "fast", "want": 2, "gems": 20}, {"text": "Bring a policy to level 3", "kind": "policy", "want": 3, "gems": 30},
+	{"text": "Open 2 fast lanes", "kind": "fast", "want": 2, "gems": 20}, {"text": "", "kind": "gone", "want": 1, "gems": 0},
 	{"text": "Open the station of the city service", "kind": "service", "want": 1, "gems": 10}, {"text": "Let the crew help 10 times", "kind": "helped", "want": 10, "gems": 20},
 	{"text": "Open the hotel", "kind": "hotel", "want": 1, "gems": 8}, {"text": "Let 100 guests stay the night", "kind": "nights", "want": 100, "gems": 15},
 	{"text": "Give the hotel 5 stars", "kind": "hotel", "want": 5, "gems": 40},
@@ -25,7 +26,7 @@ const MORE_GOALS := [
 static func goal(i: int) -> Dictionary: return MORE_GOALS[i - EXTRA] if i >= EXTRA else Game.data.city.goals[i]
 
 ## Can this goal be reached here? In Rome no crew goes out to help, and a new city may have no hotel yet.
-static func possible(i: int) -> bool: return CityService.calls() if goal(i).kind == "helped" else Hotel.exists() if goal(i).kind in ["hotel", "nights"] else true
+static func possible(i: int) -> bool: return false if goal(i).kind == "gone" else CityService.calls() if goal(i).kind == "helped" else Hotel.exists() if goal(i).kind in ["hotel", "nights"] else true
 
 ## Whoever claimed one before it was gone keeps it, so it still counts.
 static func total() -> int:
@@ -61,7 +62,6 @@ static func count(q: Dictionary) -> Array:
 		"helped": have = int(Game.s.get("helped", 0))
 		"desks": have = Game.s.desks.size()
 		"fast": have = Game.s.fast.size()
-		"policy": for id in Game.s.policies: have = maxi(have, int(Game.s.policies[id]))
 		"all": have = 1 if Game.sites.all(func(id): return Economy.lv(id) >= q.level) else 0
 	return [have, int(q.want)]
 

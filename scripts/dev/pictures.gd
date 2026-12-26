@@ -68,9 +68,6 @@ func read_args() -> void:
 			Game.s.desks[id] = 1
 			if Economy.can_fast(id): Game.s.fast[id] = 1
 			main.show_line(id)
-	if shot.has("policies"): # policies=1: some are bought, and two of them in force
-		Game.s.policies = {"water": 2, "luxury": 1, "night": 1}
-		Game.s.active = ["water", "luxury"]
 	if shot.has("hotel"): Game.s.hotel = int(shot.hotel)      # hotel=3: the hotel with so many stars; panel=hotel opens its panel
 	if shot.has("service"):  # service=2: the station at this level; call=arc: something happens there; send=help or rush: the crew is on its way
 		Game.s.service = int(shot.service)
@@ -92,7 +89,7 @@ func read_args() -> void:
 			if not Items.has(id): Items.give(id)
 			if not Items.place(id): print("no place for ", id)
 	main.ui.item = shot.get("item", "")
-	main.ui.hall_page = shot.get("page", "items")      # page=policies or album, with panel=hall
+	main.ui.hall_page = shot.get("page", "items")      # page=album, with panel=hall
 	if shot.has("visitor"): TownHall.invite("" if shot.visitor == "1" else shot.visitor)      # visitor=p_chef: waits at the town hall; visitor=1: somebody
 	if shot.has("trip"):      # trip=1: out on the second journey; back=1: and back already; back=2: with what they found shown
 		Specialist.start(int(shot.trip))

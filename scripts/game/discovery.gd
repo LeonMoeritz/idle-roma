@@ -22,14 +22,14 @@ const STEPS := {
 	"service": {"stars": 23},       # its name depends on the city, see step()
 	"concierge": {"stars": 25, "icon": "concierge", "name": "Concierge", "text": "Grants the wishes of special guests.", "dock": "staff"},
 	"marketing": {"stars": 27, "icon": "marketing", "name": "Marketing manager", "text": "Puts one sight on the poster.", "dock": "staff"},
-	"hall": {"stars": 30, "icon": "townhall", "name": "Town hall", "text": "Policies and items for the whole city.", "dock": "projects", "tab": "hall"},
+	"hall": {"stars": 30, "icon": "townhall", "name": "Town hall", "text": "Items for the whole city.", "dock": "projects", "tab": "hall"},
 	"lab": {"stars": 32},           # the specialist of the city, see step()
 }
 
 ## Goals of these kinds (goals.gd) wait until the thing is known.
 const GOALS := {"guides": "guide", "project": "projects", "projects": "projects", "lines": "line", "line": "line", "desks": "line",
 	"transport": "transit", "stars": "transit", "interest": "interest", "fast": "interest", "hotel": "hotel", "nights": "hotel",
-	"service": "service", "helped": "service", "hall": "hall", "items": "hall", "policy": "hall", "lab": "lab", "finds": "lab"}
+	"service": "service", "helped": "service", "hall": "hall", "items": "hall", "lab": "lab", "finds": "lab"}
 
 const APART := 2               # so many stars at least between two new things
 const FEW := 12                # below so many stars Build shows only the next projects, not all of them
@@ -62,13 +62,13 @@ static func used(id: String) -> bool:
 		"projects": return any.call(func(q): return q.get("projects", {}).keys().any(func(p): return p != "bus"))
 		"line": return any.call(func(q): return not q.get("lines", {}).is_empty())
 		"transit": return any.call(func(q): return q.get("projects", {}).has("bus") or q.get("transit", {}).keys().any(func(t): return int(q.transit[t]) > int(Economy.starts_open(t))))
-		"interest": return any.call(func(q): return not q.get("fast", {}).is_empty() or not q.get("policies", {}).is_empty())
+		"interest": return any.call(func(q): return not q.get("fast", {}).is_empty())
 		"world": return Game.w.openAll or Game.w.cities.size() > 1
 		"manager", "concierge": return int(Game.w.get(id, 0)) > 0
 		"marketing": return not Game.w.get("marketing", {}).is_empty()
 		"hotel", "service", "lab": return any.call(func(q): return int(q.get(id, 0)) > 0)
 		"decor": return any.call(func(q): return not q.get("decor", {}).is_empty())
-		"hall": return not Game.w.get("items", {}).is_empty() or any.call(func(q): return int(q.get("hall", 1)) > 1 or q.has("visitor") or not q.get("policies", {}).is_empty())
+		"hall": return not Game.w.get("items", {}).is_empty() or any.call(func(q): return int(q.get("hall", 1)) > 1 or q.has("visitor"))
 	return false
 
 ## Is there such a thing in the city on screen?

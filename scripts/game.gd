@@ -19,7 +19,6 @@ signal entered(city: String)
 signal tossed(id: String, coins: float)   # a visitor threw a coin into a fountain
 signal rose_sold
 signal collected(id: String, coins: float)
-signal policy_changed(id: String)
 signal splurged(t, coins: float)      # this Tourism.Tourist is a special guest and has paid at a sight
 signal tipped(t, coins: float)        # this Tourism.Tourist has paid at the rooftop bar, see game/rooftop_bar.gd
 signal decorated(id: String)      # a decoration was bought, put up or put away, see game/gems.gd
@@ -134,7 +133,7 @@ func city_part(c: String) -> float: return float(page.state(c)) if page else -1.
 
 # ---- saving ----
 func fresh_world() -> Dictionary: return {"v": 2, "euros": true, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "de" if OS.get_locale_language() == "de" else "en", "manager": 0, "items": {}, "known": [], "unseen": [], "post": {"box": [], "sent": []}, "cities": {}}
-func fresh_city(c: String) -> Dictionary: return {"coins": float(prices.budget), "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "hub_stars": true, "stats": {}, "mood": Happiness.START, "hotel": 0, "service": 0, "helped": 0, "hall": 1, "lab": 0, "items": [], "policies": {}, "active": [], "desks": {}, "fast": {}, "quests": {}, "vips": 0, "decor": {}, "pots": {}, "reports": [], "today": {}, "last": now()}
+func fresh_city(c: String) -> Dictionary: return {"coins": float(prices.budget), "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "hub_stars": true, "stats": {}, "mood": Happiness.START, "hotel": 0, "service": 0, "helped": 0, "hall": 1, "lab": 0, "items": [], "desks": {}, "fast": {}, "quests": {}, "vips": 0, "decor": {}, "pots": {}, "reports": [], "today": {}, "last": now()}
 
 func _load() -> void:
 	w = fresh_world()
@@ -145,6 +144,7 @@ func _load() -> void:
 		_to_shanghai(d)
 		if not d.has("euros"): _to_euros(d)
 		_no_hearts(d)
+		_no_policies(d)
 		w.merge(d, true)
 		if not d.has("known"): w.erase("known")      # enter() finds out what it knows
 		if not d.has("post"): w.erase("post")
@@ -189,6 +189,19 @@ func _no_hearts(d: Dictionary) -> void:
 		if not q is Dictionary: continue
 		d.gems = int(d.get("gems", 0)) + clampi(int(q.get("hearts", 0)) / HEARTS, 0, HEARTS_MOST)
 		for k in ["hearts", "hearts_ever"]: q.erase(k)
+
+## Until December 2026 the town hall also had policies: three levels, the last one for gems. Items took their place. What each level
+## had cost is paid back, the money to its city.
+const POLICY_COINS := [5000.0, 40000.0]
+const POLICY_GEMS := 40
+func _no_policies(d: Dictionary) -> void:
+	for q in d.get("cities", {}).values():
+		if not q is Dictionary: continue
+		if q.get("policies") is Dictionary:
+			for l in q.policies.values():
+				for i in mini(int(l), POLICY_COINS.size()): q.coins = float(q.get("coins", 0.0)) + POLICY_COINS[i]
+				if int(l) > POLICY_COINS.size(): d.gems = int(d.get("gems", 0)) + POLICY_GEMS
+		for k in ["policies", "active"]: q.erase(k)
 
 ## Until December 2026 a coin in the Trevi Fountain could be worth millions. Everything built stays; the money is brought down to
 ## the new prices: small sums hardly change, 1 million becomes about 1,500 and 1 trillion about 380,000.
@@ -296,10 +309,9 @@ func enter(c: String, travelling := false) -> void:
 	if full: _fill(fresh)
 	if full: for k in data.traffic.counts: if k != "vespa": data.traffic.counts[k] *= RUSH
 	s = fresh
-	if not old.is_empty() and not old.has("hall"): s.hall = TownHall.from_stars(Economy.stars_in(c))
 	s.items = s.items.filter(func(id): return Items.has(id)).slice(0, TownHall.item_places())
 	Items.forget()
-	for k in ["levels", "guides", "lines", "transit", "policies"]:
+	for k in ["levels", "guides", "lines", "transit"]:
 		for id in s[k]: s[k][id] = int(s[k][id])
 	if int(s.transit.get("parking", 0)) < 1: s.transit.parking = 1
 	if data.get("transit", []).any(func(t): return t.id == "falls"):

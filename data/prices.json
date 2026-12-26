@@ -10,7 +10,6 @@
   "desk": 2500,
   "fast": 1500,
   "service": [8000, 30000],
-  "policy": [5000, 40000],
   "projects": {
     "gelato": {"cost": 200, "mult": 1.05},
     "market": {"cost": 300, "mult": 1.03},
