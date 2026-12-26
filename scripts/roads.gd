@@ -126,7 +126,6 @@ func build(ways: Array, lanes: Dictionary, deg: Dictionary, ok: Callable, mat: M
 			if w.beyond:
 				for lane: Traffic.Way in [w, w.beyond]:
 					if not lane.turns.is_empty() and lane.turns.all(func(t: Traffic.Way) -> bool: return t.says == 1): lefts.append_array(lane.turns)
-					if OS.has_environment("GL"): print("lane ", k, " ", lane == w, " ", lane.turns.map(func(t: Traffic.Way) -> int: return t.says))
 		var round_: bool = ring.has(w.b)
 		if not round_ and not arms.has(w.b): continue
 		var first := not round_ and has_priority(w.b, w.a)

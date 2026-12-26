@@ -63,7 +63,7 @@ func run(steps: int, until := Callable()) -> void:
 			if not q.hidden:
 				for k in range(last[1] if is_same(last[2], q.path) else 0, mini(q.leg, q.path.size())):
 					var corner := Vector2(q.path[k].x, q.path[k].z)
-					if bad == "": bad = _through_line(q, here, corner)
+					if bad == "": bad = _through_line(q, here, corner, false)
 					here = corner
 				if bad == "": bad = _through_line(q, here, now)
 			was_at[q] = [now, q.leg, q.path]
@@ -230,7 +230,8 @@ func _count_greens(green: Dictionary, went: Array) -> void:
 				green.erase(w)
 
 ## The sight whose waiting line somebody cut across with this step, or "". Those in line have to stay in their lane.
-func _through_line(q: People.Person, a: Vector2, b: Vector2) -> String:
+## there: b is where they stand now, not only a corner they went round since a.
+func _through_line(q: People.Person, a: Vector2, b: Vector2, there := true) -> String:
 	for id in main.people.places:
 		var s: Array[Vector2] = main.people.places[id].slots
 		if s.is_empty() or s[0].distance_to(b) > 20: continue
@@ -244,7 +245,7 @@ func _through_line(q: People.Person, a: Vector2, b: Vector2) -> String:
 			var x = Geometry2D.segment_intersects_segment(a, b, c, d)
 			# a step round a corner of the lane begins and ends on it, that is no crossing
 			if x != null and minf(x.distance_to(c), x.distance_to(d)) > 0.05 and minf(x.distance_to(a), x.distance_to(b)) > 0.01: return id
-		if q.state == "queue" and q.place == main.people.places[id] and off > 0.2: return id
+		if there and q.state == "queue" and q.place == main.people.places[id] and off > 0.2: return id
 	return ""
 
 ## How far a point is from the nearest place where people may walk.
