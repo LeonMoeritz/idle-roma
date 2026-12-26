@@ -328,6 +328,20 @@ def rough(T, still, much=0.5, wide=2.3, how=None):
         w = np.cross(T[:, 1, :3] - T[:, 0, :3], T[:, 2, :3] - T[:, 0, :3]); w *= np.where((w * T[:, 0, 3:6]).sum(1) < 0, -1, 1)[:, None]; m = np.zeros((n, 3)); np.add.at(m, v.ravel(), np.repeat(w, 3, 0)); m[:, 1] *= 0.3; q = q * 0.3 + how(K / 100.0, m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9))
     q[fix | still(K / 100.0)] = 0; T = T.copy(); T[:, :, :3] += q[v]; return T
 
+def solid_lines(t):
+    """Points on the lines that _middle_line() in scripts/roads.gd draws: the same sums"""
+    ways = {q['a'] + '>' + q['b']: q for q in t['paths'] if q.get('a') and q.get('b') and not q.get('ring') and not q.get('outer')}; deg = t['deg']; out = []
+    for w in ways.values():
+        o = ways.get(w['b'] + '>' + w['a'])
+        if deg.get(w['b'], 0) < 3 or not o: continue
+        P, Q = np.array([p[:2] for p in w['pts']], float), np.array([p[:2] for p in o['pts']], float); cum = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+        if cum[-1] < 7: continue
+        for k in range(9):
+            d = cum[-1] - 0.1 - k * 0.6
+            if any(abs(z[1] - d) < 1.4 for z in w.get('zebras', [])): break
+            p = np.array([np.interp(d, cum, P[:, 0]), np.interp(d, cum, P[:, 1])]); a, b = Q[:-1], Q[1:]; e = b - a; u = np.clip(((p - a) * e).sum(1) / np.maximum((e * e).sum(1), 1e-9), 0, 1); q = a + e * u[:, None]; out.append((p + q[np.hypot(*(q - p).T).argmin()]) / 2)
+    return np.array(out).reshape(-1, 2)
+
 def raise_(city, folder):
     D = load(city); h = np.fromfile(f'data/{city}_rise.bin', '<u2') / 100; r = D['extras']['river']; off = lambda p: np.abs(p[..., 0] - r['x'] - r['amp'] * np.sin((p[..., 2] + r['phase']) * r['freq']))
     names = [q['name'] for q in D['statics']] + ['around_ground'] + [n for n in ('cafes', 'gelato', 'lights', 'bus_stops') if os.path.exists(f'{folder}/{n}.bin')]
@@ -335,7 +349,10 @@ def raise_(city, folder):
     # the stripes of the old crossings, and the dashes where new ones are: Roads.strip() takes them off in the flat cities
     st = json.load(open(f'data/{city}_streets.json', encoding='utf-8')); st = {**D, **st}; old_, new_ = np.array(st.get('bare', [])).reshape(-1, 2), np.array([(q['x'], q['z']) for q in st.get('crossings', [])]).reshape(-1, 2)
     y, m = T[:, :, 1], T[:, :, [0, 2]].mean(1); f = np.flatnonzero((y.min(1) > 0.1373) & (y.max(1) < 0.19) & (np.ptp(y, axis=1) < 0.001)); near = lambda P, r=2: (np.hypot(m[f][:, None, 0] - P[None, :, 0], m[f][:, None, 1] - P[None, :, 1]) < r).any(1) if len(P) else np.zeros(len(f), bool)
-    gone = f[near(new_) | near(old_, 2.8) & (T[f][:, 0, 8] > 0.9)]; T, whose = np.delete(T, gone, 0), np.delete(whose, gone)
+    # and those under the line without gaps in front of a junction, which the game draws itself: two lines at a slight angle lay on top of each other
+    solid_ = solid_lines(st['traffic']); hit = near(solid_, 0.75) & (T[f][:, 0, 8] < 0.9)
+    if hit.any(): hit |= (cKDTree(m[f][hit]).query(m[f])[0] < 0.5) & (T[f][:, 0, 8] < 0.9)      # the other half of a stroke goes with it
+    gone = f[hit | near(new_) | near(old_, 2.8) & (T[f][:, 0, 8] > 0.9)]; T, whose = np.delete(T, gone, 0), np.delete(whose, gone)
     # the river as the models have it is not drawn (scripts/river.gd has a better one), and here it would lie in the banks
     gone = (T[:, :, 1] < -0.7).all(1) & (T[:, :, 10] < 0).all(1) & (T[:, :, 11] < 0.2).all(1) & (off(T) < r['half'] + 0.15).all(1); T, whose = T[~gone], whose[~gone]
     bank_ = Banks(city, D, h)

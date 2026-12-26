@@ -77,7 +77,7 @@ const ROOFS_OF = {
   kyoto: [[7, '#4d566a'], [7, '#5d6a80'], [7, '#465166'], [7, '#4b6f86'], [7, '#4a6b86'], [7, '#3f6f7a'], [7, '#4f6f8f'], [7, '#62718a'], [7, '#566379'], [7, '#4a5163'], [7, '#c98a24'], [7, '#7a6350'], [7, C.gold]],
   paris: [[8, '#7f92ab'], [8, '#647891']],
   berlin: [[7, '#8e5344'], [7, '#9a6350'], [7, '#74493f'], [7, '#66676c'], [7, '#706761'], [8, '#5f6a78']],
-  gastein: [[7, '#6f5a4c'], [7, '#5d5049'], [7, '#6d5e55'], [7, '#7d6c5c'], [7, '#5a4436'], [7, '#74675e'], [7, '#7a5548'], [7, '#7a4a40'], [7, '#a8352f'], [7, '#b3473a'], [8, '#5f6b80'], [8, '#4a4f5c'], [8, '#4e5462'], [8, '#4f6b58'], [8, '#76829a', true], [8, '#666b75', true]],
+  gastein: [[7, '#6f5a4c'], [7, '#5d5049'], [7, '#6d5e55'], [7, '#7d6c5c'], [7, '#5a4436'], [7, '#74675e'], [7, '#7a5548'], [7, '#7a4a40'], [7, '#a8352f'], [7, '#b3473a'], [8, '#5f6b80'], [8, '#4a4f5c'], [8, '#4e5462'], [8, '#4f6b58'], [8, '#76829a', true], [8, '#666b75', true], [7, '#5b6472'], [8, '#8c95a0']],
 };
 /* Where a corner lies on a painted face, as one number: kind, 50ths of a metre to the side and up, and the two signs. For the kinds 16 to 19 a float has no last
    digit left (2 ** 24), so there the height goes in 25ths and the last digit stays 0. _uv2() in tools/build_models.gd reads it. */
