@@ -100,7 +100,7 @@ def stand(K, what, S, room, halos, at):
     else: name[what](K, S)
 
 def main(city):
-    file = f'{ROOT}/data/{city}_streets.json'; T = json.load(open(file, encoding='utf-8')); D = json.load(open(f'{ROOT}/data/{city}.json', encoding='utf-8')); L = STYLE[city]; S = dict(P.STYLE[city]); S.setdefault('leaf', P.GREEN); R = np.random.default_rng(7); K = Kit(R)
+    file = f'{ROOT}/data/{city}_streets.json'; T = json.load(open(file, encoding='utf-8')); D = json.load(open(f'{ROOT}/data/{city}.json', encoding='utf-8')); L = STYLE[city]; S = dict({'pot': '#c46a3c'} | P.STYLE[city]); S.setdefault('leaf', P.GREEN); R = np.random.default_rng(7); K = Kit(R)
     h = T.get('hatch', []); old = [Polygon(p.exterior).buffer(-0.004, join_style='mitre').simplify(0.01) for p in areas(unary_union([Polygon([(h[i], h[i + 1]), (h[i + 2], h[i + 3]), (h[i + 4], h[i + 5])]).buffer(0.004) for i in range(0, len(h) - 5, 6)]))] + [Polygon(np.array(q).reshape(-1, 2)).buffer(RIM) for q in T.get('islands', [])]
     m = D['extras'].get('metro'); feet = []
     if m: pts = np.array(m['pts']).reshape(-1, 2); line = LineString([*pts, pts[0]])

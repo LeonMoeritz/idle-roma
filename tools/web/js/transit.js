@@ -170,7 +170,7 @@ function buildTermini(k, s) {
     for (let b = 0; b < bays; b++) for (let i = 0; i < N; i++) if (i !== 4 && i !== 5) k.lit(-1.25, () => k.quad(P(i, at(b)), P(i + 1, at(b)), P(i + 1, at(b + 1)), P(i, at(b + 1)), i % 2 ? TR.glass : '#b8e4f0'));   // open along the top, so the trains can be seen
     for (let b = 0; b <= bays; b++) for (let i = 0; i < N; i++) k.beam(P(i, at(b), 0.08), P(i + 1, at(b), 0.08), b === 0 || b === bays ? 0.24 : 0.13, metal); for (const i of [2, 4, 6, 8]) k.beam(P(i, 0.9, 0.1), P(i, 0.9 - l, 0.1), 0.15, metal); for (const x of [-r, r]) k.box(x, 0.04, 0.9 - l / 2, 0.5, 1, l, TR.stone);
   }
-  if (s >= 4) for (const x of [-W / 2 + 0.8, W / 2 - 0.8]) k.flag(x, H + 0.35, 5, 2.4, L.flag, { stripe: C.white }); if (gold) for (const x of [-4.4, 4.4]) k.statue(x, H + 0.35, 5.2, 1.1, C.gold, { pose: 'raise', wings: C.gold });
+  if (s >= 4) for (const x of [-W / 2 + 0.8, W / 2 - 0.8]) k.flag(x, H + 0.35, 5, 2.4, L.flag, { land: true, stripe: C.white }); if (gold) for (const x of [-4.4, 4.4]) k.statue(x, H + 0.35, 5.2, 1.1, C.gold, { pose: 'raise', wings: C.gold });
   k.mark(0, 2.6, 8.5, '#ffd08a', 1.5); if (s >= 2) k.mark(0, 4, -4, '#ffe2ae', 2);
 }
 /* A face that looks away from the point c, whatever the order of its corners. */
@@ -458,7 +458,7 @@ function buildAirport(k, s) {
   if (s >= 3) { serve(21.6, 11.9, Math.PI / 2, () => apronFollowMe(k)); serve(-6.9, 7.4, 0.12, () => apronTrain(k, '#f6c21f', 3 - (s < 4))); }
   if (s >= 5) serve(18.6, 14.4, Math.PI / 2, () => apronTanker(k, L.accent));
   if (s >= 1) for (const x of [-1, -13, 11].slice(0, Math.min(3, Math.ceil(s / 2 + 0.5)))) if (Math.abs(x) <= W / 2 + 3) for (const [dx, dz] of [[-5.7, 12.9], [5.7, 12.9], [0, 5.9]]) { k.box(x + dx, G, dz, 0.26, 0.03, 0.26, TR.dark); k.cyl(x + dx, G + 0.03, dz, 0.03, 0.11, 0.36, 7, '#ff7a35'); k.cyl(x + dx, G + 0.14, dz, 0.062, 0.084, 0.09, 7, C.white); }
-  if (s >= 4 && !sha) for (const x of [-W / 2 + 0.8, W / 2 - 0.8]) k.flag(x, 0.1, -6.9, 5.4, L.flag, { stripe: C.white, w: 1.5, fh: 0.9 });
+  if (s >= 4 && !sha) for (const x of [-W / 2 + 0.8, W / 2 - 0.8]) k.flag(x, 0.1, -6.9, 5.4, L.flag, { land: true, stripe: C.white, w: 1.5, fh: 0.9 });
   k.mark(0, 2.4, -6, '#ffd08a', 1.5); k.mark(-6, 3, 9, '#fff0cc', 2); k.mark(9, 3, 9, '#fff0cc', 1.8);
 }
 /* x, z, ry = middle of the plot and the way it is turned; box = the ground it takes: middle in the own frame, width, depth;
