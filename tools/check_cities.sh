@@ -24,7 +24,7 @@ check() {   # name, then the arguments for the game
 }
 
 python3 tools/check_textures.py && python3 tools/check_data.py || exit 1
-for rules in items discovery rules; do
+for rules in items discovery rules post; do
 	XDG_DATA_HOME="$logs" timeout 120 "$godot" --headless --path . "res://tools/check_$rules.tscn" 2>&1 | grep -E "^(ok|WRONG|FAILED)|SCRIPT ERROR|  at:" | tee "$logs/$rules"
 	grep -q "^ok" "$logs/$rules" && ! grep -qE "WRONG|FAILED|SCRIPT ERROR" "$logs/$rules" || exit 1
 done      # (with a save folder of their own, so that nobody's game is touched)

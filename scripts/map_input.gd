@@ -93,7 +93,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.keycode == KEY_E: camera.aim.az -= PI / 4
 		if e.keycode == KEY_R: camera.lean(0.15)
 		if e.keycode == KEY_F: camera.lean(-0.15)
-		if e.keycode >= KEY_1 and e.keycode <= KEY_6: main.ui.dock_key(e.keycode - KEY_1)
+		if e.keycode >= KEY_1 and e.keycode <= KEY_7: main.ui.dock_key(e.keycode - KEY_1)
 
 ## W, A, S, D or the arrows move the map as long as they are held, over the globe they turn it.
 func _process(dt: float) -> void:

@@ -104,6 +104,14 @@ Shared: data/world.json (balance, globe, icons), models/shared/*.res (people, ca
 - Something in the city that is tapped too early says how many stars it needs (`_later` in ui.gd). Of the sights that are not open yet only the next two have a sign (`NEXT`). Until the player has `FEW` stars Build shows the next three projects only.
 - Pictures know everything; `known=none` a new game, `known=festa,projects` just these, `news=transit` the news about it, `early=hall` its answer when tapped too early. Check: res://tools/check_discovery.tscn, part of check_cities.sh; tools/pace.tscn prints when each thing comes. Developer page: "Discover everything".
 
+## Post box: letters and city reports
+- scripts/game/post.gd keeps it, scripts/ui/panels/post_panel.gd shows it. The button stands beside the eye (`SIDE` in ui.gd), key 7.
+- Letters are for the whole game (`Game.w.post`), each comes once and never again after it was deleted (`sent`). Texts by hand in both languages in data/letters.json; `due()` says when one comes. **A new step in `STEPS` or a new city needs a letter**, and so does a rule that changes: read what the letter says about it.
+- `go` in letters.json = where "Show me" leads; without it to the place of that step (`lead_to` in ui.gd).
+- A save from before December 2026 gets the letters it already knows as read, and one about the box (`settle`).
+- Reports belong to a city (`Game.s.reports`, the last 7). A day ends at midnight there, or when midnight passed while the player was away. What is paid comes in through the signals `paid`, `collected`, `slept`, `tipped`; everything else is the difference to the start of the day (`Game.s.today`).
+- `godot --headless --path . res://tools/check_post.tscn` tries it (runs in check_cities.sh). Pictures: `post=letters mail=festa`, `post=reports days=3 mail=2`, `scroll=400`.
+
 ## Town hall, items, specialists
 - Every city has a town hall, seen from the start and open late (Discovery) (scripts/game/town_hall.gd, `Game.s.hall` = level 1 to 5). A level is paid with the money of the city and brings places for policies and items. Old saves get the level that keeps their places (`from_stars`).
 - Whoever wants to know what policies and items do together asks `TownHall.effect(what, start, site)`, never `Policies.effect` or `Items.sum`: a factor, or a sum when it starts at 0. A new effect needs a line in `Items.EFFECTS` (picture, name, "less is better") and one place in the rules that asks for it.

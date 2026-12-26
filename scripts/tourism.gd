@@ -144,7 +144,7 @@ var _turn := 0
 
 static func fresh_stats() -> Dictionary:
 	return {"visits": {}, "income": {}, "skipped": {}, "gave_up": {}, "arrived": {"car": 0, "train": 0, "plane": 0}, "turned": {"car": 0, "train": 0, "plane": 0},
-		"left": 0, "stay": 0.0, "sights": 0, "wanted": 0, "spent": 0.0, "peak": 0, "longest": 0.0, "eff": EFF, "hours": [], "hist_inc": [], "hist_tou": [], "book": {}, "minutes": 0.0, "total_visits": 0, "nights": 0}
+		"left": 0, "stay": 0.0, "sights": 0, "wanted": 0, "spent": 0.0, "peak": 0, "longest": 0.0, "eff": EFF, "hours": [], "hist_inc": [], "hist_tou": [], "book": {}, "minutes": 0.0, "total_visits": 0, "nights": 0, "came": 0}
 
 func stats() -> Dictionary: return Game.s.stats
 
@@ -526,7 +526,10 @@ func _spawn(mode: String, count_arrival := true) -> Tourist:
 	all.append(t)
 	if count_arrival: stats().arrived[mode] = int(stats().arrived[mode]) + 1
 	if t.guest == "": _join_in(t)
-	if count_arrival: book.add("came", t.group.members.size() if t.group else 1)
+	if count_arrival:
+		var many := t.group.members.size() if t.group else 1
+		book.add("came", many)
+		stats().came = int(stats().came) + many
 	_next(t)
 	if t.group: for m in t.group.members: if m != t: _next(m)
 	return t

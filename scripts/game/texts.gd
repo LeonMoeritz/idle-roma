@@ -21,6 +21,10 @@ static func stage_name(i: int, c := Game.city) -> String:
 static func site_name(id: String) -> String:
 	return str(_words().get("sites", {}).get(id, {}).get("name", Game.site(id).name))
 
+## A sight of any city, also of one that is not on screen.
+static func site_in(c: String, id: String) -> String:
+	return str(_words(c).get("sites", {}).get(id, {}).get("name", Game.meta(c).sites[id].get("name", id)))
+
 static func site_fact(id: String) -> String:
 	return str(_words().get("sites", {}).get(id, {}).get("fact", Game.site(id).fact))
 

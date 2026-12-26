@@ -149,7 +149,7 @@ func _show_fps() -> Control:
 		_again())
 
 const TOUCH := [["Tap", "Open a sight"], ["Hold an upgrade", "Keep buying"], ["Drag", "Move the map"], ["Pinch", "Zoom"], ["Twist two fingers", "Turn the map"], ["Slide two fingers up or down", "Tilt the view"]]
-const MOUSE := [["Click", "Open a sight"], ["Hold an upgrade", "Keep buying"], ["Drag", "Move the map"], ["W, A, S, D", "Move the map"], ["Scroll", "Zoom"], ["Right-click and drag", "Turn and tilt"], ["Q, E", "Turn the map"], ["R, F", "Tilt the view"], ["1 to 6", "Open the menus"], ["Esc", "Close the panel"]]
+const MOUSE := [["Click", "Open a sight"], ["Hold an upgrade", "Keep buying"], ["Drag", "Move the map"], ["W, A, S, D", "Move the map"], ["Scroll", "Zoom"], ["Right-click and drag", "Turn and tilt"], ["Q, E", "Turn the map"], ["R, F", "Tilt the view"], ["1 to 7", "Open the menus"], ["Esc", "Close the panel"]]
 
 func _help() -> Control:
 	var lines := column(5, [])

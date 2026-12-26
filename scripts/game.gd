@@ -93,6 +93,7 @@ func _ready() -> void:
 	prices = read_json("res://data/prices.json")
 	for c in cities: _price(c, cities[c].sites, cities[c].projects)
 	if FileAccess.file_exists("res://data/de.json"): de = read_json("res://data/de.json")
+	Post.listen()
 	_load()
 
 ## The files of the cities still hold the prices of the first web version (tools/web/js). Those of prices.json take their place.
@@ -132,8 +133,8 @@ func ask_city(c: String) -> void: if page and not has_city(c): page.ask(c)
 func city_part(c: String) -> float: return float(page.state(c)) if page else -1.0
 
 # ---- saving ----
-func fresh_world() -> Dictionary: return {"v": 2, "euros": true, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "de" if OS.get_locale_language() == "de" else "en", "manager": 0, "items": {}, "known": [], "unseen": [], "cities": {}}
-func fresh_city(c: String) -> Dictionary: return {"coins": float(prices.budget), "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "hub_stars": true, "stats": {}, "mood": Happiness.START, "hotel": 0, "service": 0, "helped": 0, "hall": 1, "lab": 0, "items": [], "policies": {}, "active": [], "desks": {}, "fast": {}, "quests": {}, "vips": 0, "decor": {}, "pots": {}, "last": now()}
+func fresh_world() -> Dictionary: return {"v": 2, "euros": true, "city": "rome", "gems": 15, "festa": 0.0, "muted": false, "seen": false, "openAll": false, "day": 9.0 * world.day.hour, "year": this_season(), "lang": "de" if OS.get_locale_language() == "de" else "en", "manager": 0, "items": {}, "known": [], "unseen": [], "post": {"box": [], "sent": []}, "cities": {}}
+func fresh_city(c: String) -> Dictionary: return {"coins": float(prices.budget), "total": 0.0, "levels": {meta(c).order[0]: 1}, "guides": {}, "lines": {}, "projects": {}, "transit": {"parking": 1}, "hub_stars": true, "stats": {}, "mood": Happiness.START, "hotel": 0, "service": 0, "helped": 0, "hall": 1, "lab": 0, "items": [], "policies": {}, "active": [], "desks": {}, "fast": {}, "quests": {}, "vips": 0, "decor": {}, "pots": {}, "reports": [], "today": {}, "last": now()}
 
 func _load() -> void:
 	w = fresh_world()
@@ -146,6 +147,7 @@ func _load() -> void:
 		_no_hearts(d)
 		w.merge(d, true)
 		if not d.has("known"): w.erase("known")      # enter() finds out what it knows
+		if not d.has("post"): w.erase("post")
 	if w.has("archaeologist") or w.has("dig") or w.cities.values().any(func(q): return q.has("finds")): Specialist.from_archaeologist(w)
 	for id in w.items.keys(): if not Items.all.has(id): w.items.erase(id)      # one that is no longer in data/items.json
 	for k in ["tutorial", "tips", "tips_on"]: w.erase(k)      # the game had a tutorial until December 2026
@@ -314,6 +316,8 @@ func enter(c: String, travelling := false) -> void:
 	CityService.begin()
 	Concierge.begin()
 	forget_away()
+	if not w.has("post"): Post.settle()
+	Post.begin()
 	_welcome_back(travelling)
 	entered.emit(c)
 
@@ -353,6 +357,7 @@ func _welcome_back(travelling: bool) -> void:
 	var worth := Gems.worth(gap) + Marketing.extra(city)
 	s.last = now()
 	if not travelling: w.day = fmod(w.day + gap, data.day.seconds); w.year = fmod(year + gap / season_seconds(), 4.0)
+	Post.alone(gap)
 	if gap < (1.0 if travelling else float(data.offline.min)) or not w.seen: return
 	if not travelling: w.festa = maxf(0, w.festa - gap)   # the party clock already ran in the other city
 	var c: float = Economy.income_in(city) * Economy.efficiency() * worth * (1.0 + Items.sum("away"))
@@ -360,6 +365,7 @@ func _welcome_back(travelling: bool) -> void:
 		Economy.earn(c)
 		away += c       # (perhaps the last sum has not been shown yet)
 		away_for += gap
+		Post.away(gap, c)
 
 ## The time away has been shown.
 func forget_away() -> void:
@@ -426,6 +432,7 @@ func tick(dt: float) -> void:
 	Specialist.tick(dt)
 	TownHall.tick(dt)
 	Discovery.tick(dt)
+	Post.tick(dt)
 	if w.festa > 0:
 		w.festa = maxf(0, w.festa - dt)
 		if w.festa == 0: festa_ended.emit()

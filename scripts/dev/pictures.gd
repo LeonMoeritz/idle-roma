@@ -244,6 +244,25 @@ func frame() -> void:
 		if shot.has("page"): main.ui.page = shot.page      # with panel=settings: game, graphics, help or dev, there also dev=city, progress or speed
 		if shot.has("dev"): main.ui.dev = shot.dev
 		if shot.has("figure"): main.ui.show_figures(shot.figure)      # figure=overview: that page of the statistics
+		if shot.has("post"):      # post=letters or reports, with mail=festa: this letter is open, or mail=1: the report of that day; every letter is there, and of the city what days=3 days have brought
+			for id in Post.all: if id not in Game.w.post.sent: Post.send(id, Game.w.post.sent.size() < 20)
+			for i in int(shot.get("days", "0")):
+				Post.today().t = Post.LEAST
+				Post.today().away = 120.0 * i
+				for id in Game.sites.filter(func(q): return Economy.lv(q)):
+					var n := randi_range(20, 90)
+					Game.s.stats.visits[id] = int(Game.s.stats.visits.get(id, 0)) + n
+					Game.s.stats.came += n
+					Economy.earn(n * 12.0)
+					Post._count_site(id, n * 11.0)
+				Economy.earn(120.0 * i)
+				Game.s.stats.skipped[Game.sites[-1]] = int(Game.s.stats.skipped.get(Game.sites[-1], 0)) + 34
+				Post.close_day()
+			if shot.has("visited"): for c in Game.cities: if not Game.w.cities.has(c): Game.w.cities[c] = Game.fresh_city(c)      # visited=1: the player has been in every city
+			main.ui.post_page = shot.post
+			main.ui.mail = shot.get("mail", "")
+			main.ui.show_panel("post")
+			if shot.has("scroll"): main.ui.sheet_goal = float(shot.scroll)      # scroll=400: so far down
 		if shot.has("panel"): main.ui.show_panel(shot.panel)
 		if shot.has("perf"): main.add_child(PerfTest.new(main))      # perf=1: the speed test of the developer page, printed; then the game ends
 		if shot.has("watch"): main.ui.toggle_watch()      # watch=1: the lights on all tourists (scripts/watch.gd)
