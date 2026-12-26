@@ -66,7 +66,7 @@ static func level_mult(level: int) -> float:
 	var late := maxi(0, floori((level - FULL) / Game.world.lateStep))
 	return pow(level / float(FULL), Game.prices.ticketGrowth) * pow(Game.prices.stage, stage_of(level) - stage_of(FULL)) * pow(Game.prices.late, late)
 
-## The ticket at this level, before projects, mood and policies. Works for every city, also those that are not on screen.
+## The ticket at this level, before projects, mood and items. Works for every city, also those that are not on screen.
 static func ticket(c: String, id: String, level: int) -> float: return Game.meta(c).sites[id].ticket * level_mult(level) if level > 0 else 0.0
 
 static func city_mult() -> float:

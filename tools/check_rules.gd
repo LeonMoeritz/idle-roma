@@ -26,6 +26,7 @@ func _ready() -> void:
 	_other_cities()
 	_save()
 	_old_hearts()
+	_old_policies()
 	print("ok      rules" if wrong == 0 else "FAILED  rules: %d wrong" % wrong)
 	get_tree().quit(int(wrong > 0))
 
@@ -78,17 +79,10 @@ func _goals() -> void:
 	var got := Goals.claim_all()
 	ok("all goals at once", many > 1 and got > 0 and Game.gems == had + got and Goals.ready().is_empty())
 
-## Policies, city service and fast lanes: money first, gems for the last level.
+## City service and fast lanes: money first, gems for the last level.
 func _prices() -> void:
 	Game.gems = 0
-	Game.coins = Policies.cost("slow") - 1
-	ok("no policy without the money", not Policies.can_improve("slow") and not Policies.improve("slow"))
-	Game.coins = Game.prices.policy[0] + Game.prices.policy[1]
-	ok("two levels of a policy for money", Policies.improve("slow") and Policies.improve("slow") and Game.coins < 1)
 	Game.coins = 1e9
-	ok("the last one not for money", not Policies.improve("slow"))
-	Game.gems = Policies.GEMS
-	ok("but for gems", Policies.improve("slow") and Game.gems == 0 and Game.coins == 1e9 and not Policies.can_improve("slow"))
 	var had: float = Game.coins
 	ok("a fast lane costs money", Economy.fast_lane("colosseum") and is_equal_approx(had - Game.coins, Economy.fast_cost("colosseum")) and not Economy.fast_lane("colosseum"))
 	Game.coins = Game.prices.service[0] + Game.prices.service[1]
@@ -110,6 +104,26 @@ func _old_hearts() -> void:
 	Game.save()
 	Game.take_over(SaveFile.read())
 	ok("only once", Game.gems == 7 + 10 + Game.HEARTS_MOST)
+
+## A save with policies in it: what they had cost comes back, once, each city its own money.
+func _old_policies() -> void:
+	_fresh()
+	Game.gems = 7
+	Game.coins = 100
+	Game.s.merge({"policies": {"slow": 3, "water": 1}, "active": ["slow"]}, true)
+	Game.w.cities.paris = Game.fresh_city("paris").merged({"coins": 10.0, "policies": {"night": 2}, "active": []}, true)
+	Game.take_over(JSON.parse_string(JSON.stringify(Game.w)))
+	var right := func() -> bool: return Game.gems == 47 and absf(Game.coins - 50100) < 1 and is_equal_approx(Game.w.cities.paris.coins, 45010)
+	ok("policies are paid back: %d gems, %s, %s" % [Game.gems, Game.coins, Game.w.cities.paris.coins], right.call())
+	ok("and are gone", [Game.s, Game.w.cities.paris].all(func(q): return not q.has("policies") and not q.has("active")))
+	Game.save()
+	Game.take_over(SaveFile.read())
+	ok("only once", right.call())
+	var gone := Goals.EXTRA + 21
+	ok("nobody is asked for a policy", not Goals.possible(gone) and Goals.claim(gone) == 0)
+	var most := Goals.total()
+	Game.s.quests[str(gone)] = 1
+	ok("who had claimed it keeps it", Goals.total() == most + 1)
 
 func _other_cities() -> void:
 	Game.w.cities.paris = Game.fresh_city("paris")

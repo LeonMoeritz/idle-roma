@@ -142,7 +142,7 @@ def hall_gastein(l):
         for q in (-1, 1): s.box(x + (q * 0.42 if nz else nx * 0.05), z + (q * 0.42 if nx else nz * 0.05), 0.22 if nz else 0.05, 0.05 if nz else 0.22, y + 0.22, y + 1.04, GR)
         if nz == 1: s.box(x, z + 0.14, 0.62, 0.18, y + 0.08, y + 0.22, B); [s.k.ball(x - 0.2 + k * 0.2, y + 0.28, z + 0.15, 0.11, rgb(('#e2475c', '#ffffff', '#ff8fae')[(k + i) % 3])) for k in range(3)]
     y = windows(s, l, W_, B, WHITE, ST, up) - 0.1
-    s.gable(0, BACK, W + 1.0, D + 1.1, y, 2.0, SH, 'z')                          # the gable looks at the street
+    s.gable(0, BACK, W + 1.0, D + 1.1, y, 2.0, SH, 'z', tiles=True)                          # the gable looks at the street
     s.k.hull([[(-W / 2, y, z), (W / 2, y, z), (0, y + 1.85, z)] for z in (FRONT - 0.1, FRONT + 0.03)], B); [s.box(x, FRONT + 0.05, 0.07, 0.04, y, y + 1.75 * (1 - abs(x) / 3.4), shade(B, 0.8)) for x in np.arange(-2.8, 2.9, 0.7)]; clock(s, 0, FRONT, y + 0.7, 0.36, WHITE, ((0, 1),), 0.06)
     s.box(0, FRONT + 0.36, W - 0.4, 0.75, G + F0 + (F if l > 1 else 0) - 0.02, G + F0 + (F if l > 1 else 0) + 0.08, B)
     yb = G + F0 + (F if l > 1 else 0) + 0.08; s.box(0, FRONT + 0.7, W - 0.4, 0.08, yb + 0.4, yb + 0.48, B); [s.box(x, FRONT + 0.7, 0.1, 0.05, yb, yb + 0.4, shade(B, 1.15)) for x in np.linspace(-W / 2 + 0.3, W / 2 - 0.3, 22)]
@@ -278,7 +278,7 @@ def lab_gastein(l):
     x, z = -2.2, -0.2; s.box(x, z, 1.5, 1.1, G, 1.75, shade(RK, 0.8)); s.box(x, z + 0.57, 1.1, 0.04, G, 1.5, BLACK); [s.box(x + q * 0.62, z + 0.62, 0.2, 0.24, G, 1.6, WOODD) for q in (-1, 1)]; s.box(x, z + 0.62, 1.7, 0.28, 1.55, 1.78, WOODD); s.lamp(x, 1.4, z + 0.85, 0.1, rgb('#ffcf6a'))
     [s.box(x + q * 0.28, 1.6, 0.07, 2.4, G, G + 0.06, GREY) for q in (-1, 1)]; [s.box(x, 0.6 + i * 0.4, 0.85, 0.12, G, G + 0.04, WOODD) for i in range(6)]
     s.box(x, 1.7, 0.62, 0.8, G + 0.2, G + 0.72, rgb('#5a5f68'), 0.8, 1.0); [s.box(x + a, 1.7 + b, 0.08, 0.24, G + 0.04, G + 0.28, DARK) for a in (-0.32, 0.32) for b in (-0.26, 0.26)]; [s.k.ball(x + a, G + 0.78, 1.7 + b, 0.2, GOLD if (i + l) % 2 or l > 3 else CR[i % 3]) for i, (a, b) in enumerate(((-0.18, -0.2), (0.15, 0.1), (-0.1, 0.3), (0.2, -0.3)))]
-    h = 2.0 if l < 3 else 3.2; logs(2.0, -0.8, 3.6, 3.2, G + 0.4, h); s.box(2.0, -0.8, 3.7, 3.3, G, G + 0.4, RK); s.gable(2.0, -0.8, 4.4, 4.2, h, 1.35, SH, 'z'); s.k.hull([[(0.2, h - 0.05, q), (3.8, h - 0.05, q), (2.0, h + 1.2, q)] for q in (0.74, 0.82)], shade(B, 1.12))
+    h = 2.0 if l < 3 else 3.2; logs(2.0, -0.8, 3.6, 3.2, G + 0.4, h); s.box(2.0, -0.8, 3.7, 3.3, G, G + 0.4, RK); s.gable(2.0, -0.8, 4.4, 4.2, h, 1.35, SH, 'z', tiles=True); s.k.hull([[(0.2, h - 0.05, q), (3.8, h - 0.05, q), (2.0, h + 1.2, q)] for q in (0.74, 0.82)], shade(B, 1.12))
     s.box(2.0, 0.84, 0.8, 0.08, G, 1.7, WOODD); [s.window(2.0 + q * 1.15, 0.82, 0.6, 0.8, 1.45, WHITE) for q in (-1, 1)]
     if l > 2: [s.window(2.0 + q, 0.82, 0.55, 2.2, 2.85, WHITE) for q in (-1, 0, 1)]; s.box(2.0, 1.15, 3.6, 0.6, 1.88, 1.98, WOODD); s.box(2.0, 1.42, 3.6, 0.07, 2.3, 2.38, WOODD); [s.box(0.3 + i * 0.28, 1.42, 0.07, 0.05, 1.98, 2.3, B) for i in range(13)]
     crystal(0.3, 2.2, 0.8, CR[0]); crystal(0.55, 2.35, 0.5, CR[1], lean=0.1)

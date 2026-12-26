@@ -15,7 +15,6 @@ var _economy: GDScript = null
 var _hotel: GDScript = null
 var _happiness: GDScript = null
 var _city_service: GDScript = null
-var _policies: GDScript = null
 var _town_hall: GDScript = null
 var _specialist: GDScript = null
 var _items: GDScript = null
@@ -35,7 +34,6 @@ var _sig_tossed: Array[Array] = []
 var _sig_collected: Array[Array] = []
 var _sig_hotel_built: int = 0
 var _sig_service_built: int = 0
-var _sig_policy_changed: Array[String] = []
 var _sig_entered: Array[String] = []
 var _sig_lang_changed: int = 0
 var _sig_festa_started: int = 0
@@ -116,9 +114,6 @@ func _on_hotel_built() -> void:
 func _on_service_built() -> void:
 	_sig_service_built += 1
 
-func _on_policy_changed(id: String) -> void:
-	_sig_policy_changed.append(id)
-
 func _on_entered(city_id: String) -> void:
 	_sig_entered.append(city_id)
 
@@ -142,7 +137,6 @@ func _connect_signals() -> void:
 	_game.collected.connect(_on_collected)
 	_game.hotel_built.connect(_on_hotel_built)
 	_game.service_built.connect(_on_service_built)
-	_game.policy_changed.connect(_on_policy_changed)
 	_game.entered.connect(_on_entered)
 	_game.lang_changed.connect(_on_lang_changed)
 	_game.festa_started.connect(_on_festa_started)
@@ -164,7 +158,6 @@ func _disconnect_signals() -> void:
 	_game.collected.disconnect(_on_collected)
 	_game.hotel_built.disconnect(_on_hotel_built)
 	_game.service_built.disconnect(_on_service_built)
-	_game.policy_changed.disconnect(_on_policy_changed)
 	_game.entered.disconnect(_on_entered)
 	_game.lang_changed.disconnect(_on_lang_changed)
 	_game.festa_started.disconnect(_on_festa_started)
@@ -177,7 +170,6 @@ func _load_scripts() -> bool:
 	_hotel = load("res://scripts/game/hotel.gd") as GDScript
 	_happiness = load("res://scripts/game/happiness.gd") as GDScript
 	_city_service = load("res://scripts/game/city_service.gd") as GDScript
-	_policies = load("res://scripts/game/policies.gd") as GDScript
 	_town_hall = load("res://scripts/game/town_hall.gd") as GDScript
 	_specialist = load("res://scripts/game/specialist.gd") as GDScript
 	_items = load("res://scripts/game/items.gd") as GDScript
@@ -189,7 +181,6 @@ func _load_scripts() -> bool:
 		and _hotel != null
 		and _happiness != null
 		and _city_service != null
-		and _policies != null
 		and _town_hall != null
 		and _specialist != null
 		and _items != null
@@ -234,7 +225,7 @@ func _run() -> void:
 		_save_bytes_before = FileAccess.get_file_as_bytes(SAVE_PATH)
 
 	_assert_true(_load_scripts(), "dynamic script loading succeeded")
-	if _economy == null or _hotel == null or _happiness == null or _city_service == null or _policies == null or _simulation == null:
+	if _economy == null or _hotel == null or _happiness == null or _city_service == null or _simulation == null:
 		_finish()
 		return
 
@@ -365,7 +356,7 @@ func _run() -> void:
 	_assert_true(bool(_economy.call("has_fast", "pantheon")), "has_fast pantheon is true")
 	_assert_approx(float(_game.coins), c_before_fast - fast_cost_val, 1.0, "fast_lane deducted exact cost")
 
-	# 4. Project build, bus improve, transit build, hotel improve, city service, policy, festa
+	# 4. Project build, bus improve, transit build, hotel improve, city service, festa
 	var gelato_info: Dictionary = _economy.call("project", "gelato") as Dictionary
 	var proj_cost: float = float(gelato_info["cost"])
 	var c_before_proj: float = float(_game.coins)
@@ -399,11 +390,6 @@ func _run() -> void:
 	_assert_eq_int(int(_city_service.call("level")), 1, "city service level is 1")
 	_assert_true(_sig_service_built == 1, "service_built signal fired")
 
-	_assert_true(bool(_policies.call("improve", "water")), "Policies.improve(water) succeeds")
-	_assert_eq_int(int(_policies.call("level", "water")), 1, "policy water level is 1")
-	_assert_true(bool(_policies.call("is_on", "water")), "policy water auto-activated")
-	_assert_true(_sig_policy_changed.has("water"), "policy_changed signal fired")
-
 	_assert_true(bool(_economy.call("start_festa")), "start_festa succeeds with starting gems")
 	_assert_eq_int(_sig_festa_started, 1, "festa_started signal fired")
 
@@ -413,18 +399,18 @@ func _run() -> void:
 	_assert_true(float(_economy.call("per_day", "rome")) >= 0.0, "Economy.per_day(rome) >= 0")
 	var mood_val: float = float(_happiness.call("mood"))
 	_assert_true(mood_val >= 0.0 and mood_val <= 1.0, "Happiness.mood within [0, 1]")
-	print("CHECK 2-4 ok: economy, upgrades, queue/desk/fast, project, transit, hotel, service, policy, festa")
+	print("CHECK 2-4 ok: economy, upgrades, queue/desk/fast, project, transit, hotel, service, festa")
 
 	# 4b. Upstream systems smoke checks (Discovery, TownHall, Items, Specialist, RooftopBar)
 	_discovery.call("everything")
 	_assert_true(bool(_discovery.call("knows", "hall")), "Discovery.knows(hall) after Discovery.everything()")
 	_assert_true(bool(_discovery.call("knows", "interest")), "Discovery.knows(interest) after Discovery.everything()")
 	_assert_eq_int(int(_town_hall.call("level")), 1, "TownHall starts at level 1")
-	_assert_eq_int(int(_town_hall.call("policy_places")), 1, "TownHall level 1 has 1 policy place")
-	_assert_approx(float(_town_hall.call("effect", "spend")), 0.94, 0.001, "TownHall.effect(spend) reflects active water policy")
+	_assert_eq_int(int(_town_hall.call("item_places")), 1, "TownHall level 1 has 1 item place")
+	_assert_approx(float(_town_hall.call("effect", "spend")), 1.0, 0.001, "TownHall.effect(spend) is 1 without items")
 	_assert_true(bool(_town_hall.call("improve")), "TownHall.improve() succeeds")
 	_assert_eq_int(int(_town_hall.call("level")), 2, "TownHall reached level 2")
-	_assert_eq_int(int(_town_hall.call("policy_places")), 2, "TownHall level 2 has 2 policy places")
+	_assert_eq_int(int(_town_hall.call("item_places")), 2, "TownHall level 2 has 2 item places")
 
 	var rome_things: Array = _items.call("things_of", "rome") as Array
 	_assert_true(not rome_things.is_empty(), "Items.things_of(rome) is non-empty")

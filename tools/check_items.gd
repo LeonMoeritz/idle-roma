@@ -34,13 +34,13 @@ func _fresh(c: String) -> void:
 	Game.w.gems = 1000
 
 func _places() -> void:
-	ok("a new city has a town hall with one place", TownHall.level() == 1 and Items.places_left() == 1 and Policies.slots() == 1)
+	ok("a new city has a town hall with one place", TownHall.level() == 1 and Items.places_left() == 1)
 	Items.give("rome_eagle")
 	Items.give("p_chef")
 	ok("the first item finds a place", Items.place("rome_eagle"))
 	ok("the second does not", not Items.place("p_chef") and Items.placed() == ["rome_eagle"])
 	ok("money for all levels", TownHall.steps() == TownHall.MAX - 1 and Specialist.steps() == Specialist.MAX)
-	for l in range(2, TownHall.MAX + 1): ok("level %d" % l, TownHall.improve() and TownHall.level() == l and Items.places_left() == TownHall.ITEMS[l - 1] - 1 and Policies.slots() == TownHall.POLICIES[l - 1])
+	for l in range(2, TownHall.MAX + 1): ok("level %d" % l, TownHall.improve() and TownHall.level() == l and Items.places_left() == TownHall.ITEMS[l - 1] - 1)
 	ok("no level after the last", not TownHall.improve() and TownHall.steps() == 0)
 	ok("not the same one twice", not Items.place("rome_eagle"))
 	ok("the second item", Items.place("p_chef"))
@@ -125,14 +125,12 @@ func _every_item() -> void:
 		Items.forget()
 		ok("the set %s" % q.id, q in Items.sets_in())
 
-## One archaeologist for all cities, hired with gems, and places for policies that came with stars.
+## One archaeologist for all cities, hired with gems.
 func _old_save() -> void:
 	_fresh("rome")
 	for k in ["hall", "lab", "items"]: Game.s.erase(k)
 	Game.s.levels = {}
 	for id in Game.sites: Game.s.levels[id] = 100
-	Game.s.active = Policies.ALL.keys().slice(0, 2)
-	for id in Game.s.active: Game.s.policies[id] = 1
 	Game.s.finds = {"eagle": 1, "denarius": 2}
 	Game.w.erase("items")
 	Game.w.archaeologist = 2
@@ -142,5 +140,4 @@ func _old_save() -> void:
 	ok("what they had cost is paid back", Game.gems == gems + 60 + 180 and not Game.w.has("archaeologist") and not Game.w.has("dig"))
 	ok("their finds are items: %s" % Game.w.items, Items.owned("rome_eagle") == 2 and Items.owned("rome_denarius") == 2)
 	Game.enter("rome")
-	ok("no policy is lost: level %d, %s" % [TownHall.level(), Game.s.active], Policies.active().size() == 2 and Policies.slots() >= 2)
 	ok("the new things are there", Items.placed() == [] and Specialist.level() == 0)

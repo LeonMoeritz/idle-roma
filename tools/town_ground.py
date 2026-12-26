@@ -171,7 +171,7 @@ def footways(ok, D, zebra, tar, plaza, X, Z, keys):
 
 def fence(g, shore, paths, free, verge, green):
     """Posts and two rails of wood between the paths and the edge of the water, where the two are close to each other. verge: ground along the edge that becomes grass"""
-    WOOD = rgb('#8a5f3c'); g.fill(verge, 0.104, green)
+    WOOD = rgb('#8a5f3c'); g.fill(verge, 0.11, green)      # 1 cm above the paving: at 4 mm the two flickered
     def side(a, b, y0, y1, col):             # an upright face from a to b, seen from its left
         F_ = [(a[0], y1, a[1]), (b[0], y1, b[1]), (b[0], y0, b[1]), (a[0], y0, a[1])]
         for i in (0, 1, 2, 0, 2, 3): g.v.append((*F_[i], *col, 0.0, 0.0, 0.0))
@@ -185,7 +185,7 @@ def fence(g, shore, paths, free, verge, green):
         c_ = list(r.exterior.segmentize(1.5).coords)
         for a, b in zip(c_, c_[1:]):
             if shore.distance(Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) > 0.02: continue
-            n = np.array([b[1] - a[1], a[0] - b[0]]) / (math.dist(a, b) or 1) * 0.05; wet = shore.contains(Point((a[0] + b[0]) / 2 + n[0], (a[1] + b[1]) / 2 + n[1])); side(*((a, b) if wet else (b, a)), -0.1, 0.104, [v * 0.72 for v in green])
+            n = np.array([b[1] - a[1], a[0] - b[0]]) / (math.dist(a, b) or 1) * 0.05; wet = shore.contains(Point((a[0] + b[0]) / 2 + n[0], (a[1] + b[1]) / 2 + n[1])); side(*((a, b) if wet else (b, a)), -0.1, 0.11, [v * 0.72 for v in green])
     long_ = 0.0
     for l in shapely.get_parts(paths.buffer(0.24, quad_segs=5).difference(shore.buffer(0.2, quad_segs=5)).boundary):
         n = max(2, round(l.length / 0.3)); P = [l.interpolate(i / n, normalized=True) for i in range(n + 1)]; good = []; inner = paths.buffer(-0.05)
@@ -444,7 +444,7 @@ def main(city):
     court = court.intersection(rest).difference(lawn.buffer(-0.12)); inside = lambda q: q.buffer(-0.02)      # from the kerb to the walls it is one pavement
     paving = unary_union([rest.difference(court), walk.difference(tar.buffer(KERB - 0.04, quad_segs=8)).intersection(dry)]).difference(inside(lawn)).difference(inside(square.union(trim)))
     if even:                                     # setts on the pavement and up to a wall close behind it, gravel on the paths and round the houses
-        setts = paving.intersection(unary_union([walk, closed(walk.union(houses), 0.7).difference(houses), decks.buffer(1.6)]).buffer(0.02)); setts = unary_union([q for q in areas(opened(setts, 0.2)) if q.area > 0.5]); g.fill(setts, WALK_Y, C['pave'], FACETS); g.facets(paving.difference(setts).difference(town.exterior.buffer(0.7)), WALK_Y - 0.004, C['path'], 1.3, 0.06)
+        setts = paving.intersection(unary_union([walk, closed(walk.union(houses), 0.7).difference(houses), decks.buffer(1.6)]).buffer(0.02)); setts = unary_union([q for q in areas(opened(setts, 0.2)) if q.area > 0.5]); g.fill(setts, WALK_Y, C['pave'], FACETS); g.facets(paving.difference(setts).difference(town.exterior.buffer(0.7)), WALK_Y - 0.006, C['path'], 1.3, 0.06)
         g.fill(town.buffer(0.35).difference(town.buffer(-1.6)).difference(unary_union([river.buffer(0.2), brook.buffer(0.2), hole, tar])), 0.0, C['lawn'])      # where the town ends there is meadow below its lawns, or a line of the dark layer shows
         # a low wall of stone where a house stands at the edge; elsewhere the meadow runs down to the water (tools/relief.py), with a fence of wood where people walk beside it
         shore = unary_union([river, brook]); rim = unary_union([shore.buffer(0.03 * i, quad_segs=6).intersection(town.buffer(-0.35 * i)) for i in range(1, 13)]).difference(shore).difference(unary_union([decks.buffer(0.35, cap_style='flat'), tar.buffer(PAVE + 0.6).intersection(brook.buffer(1.5))])); rim = rim.intersection(unary_union([walk.buffer(1), tar.buffer(1), houses.buffer(1), brook.buffer(0.4)])); rim = unary_union([q for q in areas(rim) if q.area > 0.9]); wall = opened(rim.intersection(houses.buffer(1)), 0.05); g.fill(wall, 0.24, C['stone'])

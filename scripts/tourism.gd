@@ -144,7 +144,7 @@ var _turn := 0
 
 static func fresh_stats() -> Dictionary:
 	return {"visits": {}, "income": {}, "skipped": {}, "gave_up": {}, "arrived": {"car": 0, "train": 0, "plane": 0}, "turned": {"car": 0, "train": 0, "plane": 0},
-		"left": 0, "stay": 0.0, "sights": 0, "wanted": 0, "spent": 0.0, "peak": 0, "longest": 0.0, "eff": EFF, "hours": [], "hist_inc": [], "hist_tou": [], "book": {}, "minutes": 0.0, "total_visits": 0, "nights": 0}
+		"left": 0, "stay": 0.0, "sights": 0, "wanted": 0, "spent": 0.0, "peak": 0, "longest": 0.0, "eff": EFF, "hours": [], "hist_inc": [], "hist_tou": [], "book": {}, "minutes": 0.0, "total_visits": 0, "nights": 0, "came": 0}
 
 func stats() -> Dictionary: return Game.s.stats
 
@@ -526,7 +526,10 @@ func _spawn(mode: String, count_arrival := true) -> Tourist:
 	all.append(t)
 	if count_arrival: stats().arrived[mode] = int(stats().arrived[mode]) + 1
 	if t.guest == "": _join_in(t)
-	if count_arrival: book.add("came", t.group.members.size() if t.group else 1)
+	if count_arrival:
+		var many := t.group.members.size() if t.group else 1
+		book.add("came", many)
+		stats().came = int(stats().came) + many
 	_next(t)
 	if t.group: for m in t.group.members: if m != t: _next(m)
 	return t
@@ -826,7 +829,7 @@ func _pick(t: Tourist) -> String:
 	if best == "" and left < INF and (t.room or t.booked or Game.hour() > 17): return _evening(t, many)      # seen it all: home, or to bed
 	return best
 
-## What a visitor pays here right now, on average: the price, and how much the mood, the hour and the policies make of it.
+## What a visitor pays here right now, on average: the price, and how much the mood, the hour and the items make of it.
 func spend(id: String) -> float: return Happiness.spend() * _extras(id)
 func _extras(id: String) -> float: return CityService.care() * CityService.boost(id) * CityRule.spend(id) * Specialist.spend(id) * TownHall.effect("spend", 1.0, id) * TownHall.hour_effect(Game.hour())
 
@@ -999,7 +1002,7 @@ func _run(id: String, dt: float) -> void:
 		var t := s.queue[i]
 		t.waited += dt
 		t.waits += dt
-		if CityRule.hot() and not Policies.is_on("water"): t.hot += dt
+		if CityRule.hot(): t.hot += dt
 		if not t.body and not t.ready:
 			t.t -= dt
 			t.ready = t.t <= 0

@@ -21,10 +21,18 @@ R = random.Random(4)
 lit = lambda: -R.uniform(0.15, 0.9)      # a window: each has its own number
 NIGHT = -2.0                             # glows after dark only
 
+def tiled(t):
+    """One triangle of a roof with tiles on it (kind 7), as roofed() in tools/web/js/kit.js does it for the sights: counted along the eaves and up the slope"""
+    P = np.array([q[:3] for q in t], float); N = np.cross(P[1] - P[0], P[2] - P[0]); N /= max(np.linalg.norm(N), 1e-9); N = -N if N[1] < 0 else N
+    if not 0.3 < N[1] < 0.997: return t
+    h = math.hypot(N[0], N[2]); R = (N[2] / h, 0, -N[0] / h); U = (-N[0] * N[1] / h, h, -N[2] * N[1] / h); part = lambda v: (min(511, abs(round(v * 50))), int(round(v * 50) > 0)); out = []
+    for q, p in zip(t, P): (a, right), (b, up) = part(np.dot(p, R)), part(np.dot(p, U)); out.append((*q[:8], float(7 * 1048576 + a * 2048 + b * 4 + right * 2 + up)))
+    return out
 class Plot(At):
     def __init__(s): super().__init__(Kit(), (0, 0), (0, 1))
-    def gable(s, x, z, w, d, y, h, col, along='x'):
-        s.box(x, z, w, d, y - 0.08, y, shade(col, 0.75)); s.box(x, z, w, d, y, y + h, col, w if along == 'x' else 0.05, 0.05 if along == 'x' else d)
+    def gable(s, x, z, w, d, y, h, col, along='x', tiles=False):
+        s.box(x, z, w, d, y - 0.08, y, shade(col, 0.75)); n = len(s.k.v); s.box(x, z, w, d, y, y + h, col, w if along == 'x' else 0.05, 0.05 if along == 'x' else d)
+        if tiles and w * d > 4: s.k.v[n:] = [q for i in range(n, len(s.k.v), 3) for q in tiled(s.k.v[i:i + 3])]
     def window(s, x, z, w, y0, y1, frame, col=GLASS, side='z'):
         a, b = (w, 0.05) if side == 'z' else (0.05, w); o = 0.12
         s.box(x, z, a + (o if side == 'z' else 0), b + (o if side == 'x' else 0), y0 - 0.06, y1 + 0.06, frame)
@@ -228,10 +236,10 @@ def gastein(l):
         for i in range(n): s.box(x, z, w + (0.05 if i % 2 else 0), d + (0.05 if i % 2 else 0), y0 + i * h, y0 + i * h + h, c if i % 2 else shade(c, 0.86))
     s.box(DOOR, -2.4, 3.2, 0.2, G, 2.3, ST)
     for x in (DOOR - 1.5, DOOR + 1.5): s.box(x, -0.7, 0.2, 3.6, G, 1.0, ST); logs(x, -0.7, 0.18, 3.6, 1.0, 2.4)
-    s.box(DOOR, 1.1, 3.3, 0.22, 2.2, 2.45, WOODD); s.gable(DOOR, -0.65, 3.7, 4.4, 2.45, 1.3, SH, 'z'); s.box(DOOR, 1.12, 3.0, 0.08, 2.4, 3.45, rgb('#a06a3e'), 0.05)
+    s.box(DOOR, 1.1, 3.3, 0.22, 2.2, 2.45, WOODD); s.gable(DOOR, -0.65, 3.7, 4.4, 2.45, 1.3, SH, 'z', tiles=True); s.box(DOOR, 1.12, 3.0, 0.08, 2.4, 3.45, rgb('#a06a3e'), 0.05)
     s.box(1.65, -0.8, 4.1, 3.5, G, 1.1, ST); logs(1.65, -0.8, 4.0, 3.4, 1.1, 3.4)
     for x in (0.2, 1.0, 2.6, 3.4): s.box(x, 0.98, 0.34, 0.08, 0.3 + (x % 0.5), 0.55 + (x % 0.5), shade(ST, 0.85))
-    s.gable(1.65, -0.7, 4.8, 4.6, 3.4, 1.7, SH, 'z'); s.box(1.65, 0.94, 3.9, 0.08, 3.35, 4.75, rgb('#b57a48'), 0.05)
+    s.gable(1.65, -0.7, 4.8, 4.6, 3.4, 1.7, SH, 'z', tiles=True); s.box(1.65, 0.94, 3.9, 0.08, 3.35, 4.75, rgb('#b57a48'), 0.05)
     for q in (-1, 1): s.k.hull([[(1.65 + q * 2.42, 3.32, z), (1.65 + q * 2.42, 3.52, z), (1.65, 5.24, z), (1.65, 5.04, z)] for z in (1.56, 1.66)], rgb('#c98a4e'))
     s.box(1.65, 1.3, 4.0, 0.8, 2.12, 2.24, WOODD)                                       # the balcony with flowers
     for i in range(14): s.box(-0.25 + i * 0.292, 1.66, 0.09, 0.05, 2.24, 2.66, rgb('#c98a4e'))
@@ -241,7 +249,7 @@ def gastein(l):
     s.box(1.65, 0.98, 0.8, 0.08, G, 1.75, WOODD); s.box(1.65, 1.03, 0.62, 0.05, G, 1.62, OR)
     s.box(1.65, 1.02, 0.76, 0.06, 3.5, 4.2, WHITE); s.box(1.65, 1.06, 0.54, 0.04, 3.77, 3.93, rgb('#2f6fd0')); s.box(1.65, 1.06, 0.16, 0.04, 3.58, 4.12, rgb('#2f6fd0'))
     for i in range(4): s.post(3.3 + (i % 2) * 0.32, 1.9 + (i // 2) * 0.1, 0.14, G + (i // 2) * 0.27, G + (i // 2) * 0.27 + 0.26, rgb('#c08a55'), None, 7)
-    s.box(0.0, 1.95, 0.7, 0.8, G, G + 0.5, OR); s.gable(0.0, 1.95, 0.85, 0.95, G + 0.5, 0.35, SH, 'z'); s.box(0.0, 2.37, 0.32, 0.03, G, G + 0.4, BLACK)      # the kennel
+    s.box(0.0, 1.95, 0.7, 0.8, G, G + 0.5, OR); s.gable(0.0, 1.95, 0.85, 0.95, G + 0.5, 0.35, SH, 'z', tiles=True); s.box(0.0, 2.37, 0.32, 0.03, G, G + 0.4, BLACK)      # the kennel
     for q in (-1, 1): s.bar((3.95, G, 0.4 + q * 0.12), (3.7, 1.9, 0.4 + q * 0.12), 0.06, 0.08, RED)       # skis
     if l > 1:                                                                         # a mast with a lamp and a wind sock, and the winch
         x, z = -0.35, -2.3; s.post(x, z, 0.07, G, 6.4, GREY, 0.04); s.k.ball(x, 6.45, z, 0.16, rgb('#ff5a3c')); s.k.v[-24:] = [(*q[:7], NIGHT, q[8]) for q in s.k.v[-24:]]

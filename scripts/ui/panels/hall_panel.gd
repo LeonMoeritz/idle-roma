@@ -1,6 +1,6 @@
 extends ItemPanel
-## The town hall: its level, who waits at the door, and three pages: the items in it and all others the player has, the policies,
-## and the collection with everything there is to find. Also a page of Build. The rules: game/town_hall.gd, game/items.gd, game/policies.gd.
+## The town hall: its level, who waits at the door, and two pages: the items in it and all others the player has,
+## and the collection with everything there is to find. Also a page of Build. The rules: game/town_hall.gd, game/items.gd.
 
 func title() -> String: return Game.t("Town hall")
 
@@ -8,19 +8,18 @@ func build() -> Control:
 	var kids: Array = []
 	if TownHall.visitor(): kids.append(_visitor(TownHall.visitor()))
 	kids.append(_level())
-	kids.append(choice([["items", Game.t("Items")], ["policies", Game.t("Policies")], ["album", Game.t("Collection")]], ui.hall_page, func(v):
+	kids.append(choice([["items", Game.t("Items")], ["album", Game.t("Collection")]], ui.hall_page, func(v):
 		ui.hall_page = v
 		ui.item = ""
 		changed()))
-	kids += _items() if ui.hall_page == "items" else _policies() if ui.hall_page == "policies" else _album()
+	kids += _items() if ui.hall_page == "items" else _album()
 	return column(9, kids)
 
 func _level() -> Control:
 	var l := TownHall.level()
 	var full := l >= TownHall.MAX
 	var body := column(4, [stars_row(l, TownHall.MAX), facts([
-		fact("gem", "Places for items", str(TownHall.ITEMS[l - 1]), "" if full else str(TownHall.ITEMS[l])),
-		fact("goals", "Places for policies", str(TownHall.POLICIES[l - 1]), "" if full or TownHall.POLICIES[l] == TownHall.POLICIES[l - 1] else str(TownHall.POLICIES[l]))])])
+		fact("gem", "Places for items", str(TownHall.ITEMS[l - 1]), "" if full else str(TownHall.ITEMS[l]))])])
 	return item("townhall", Game.t("Town hall of %s") % Texts.city_name(), body, label(Game.t("Max"), 16, GREEN, HEAD) if full else price_button("hall_c", TownHall.cost(), TownHall.improve))
 
 # ---- somebody special at the door ----
@@ -115,50 +114,5 @@ func unknown(id: String) -> Control:
 	if Items.is_person(id) and q.has("city"): where = Game.t("Somebody who only comes to %s.") % Texts.city_name(q.city)
 	return panel(SAND, 14, 11, 9, [column(2, [rare_label(q.rare), paragraph(where, 14, INK)])])
 
-# ---- the policies ----
-func _policies() -> Array:
-	w.places = paragraph("", 14, INK)
-	return [row(8, [icon("goals", 32), middle(w.places)])] + Policies.ALL.keys().map(_policy_card)
-
-## What gets better, now and with the next level, and in red the price of it.
-func _policy_effects(id: String, l: int) -> Control:
-	var p: Dictionary = Policies.ALL[id]
-	var brings: Array = []
-	for k in p.good:
-		var v: Array = p.good[k].map(func(x): return percent(_part(k, x)))
-		brings.append(fact(Items.EFFECTS[k][0], Items.EFFECTS[k][1], v[l - 1] if l else "", v[l] if l < Policies.MAX else ""))
-	if id == "water" and Game.city == "cairo": brings.append(fact("sun", "Heat stress", percent(-1) if l else "", "" if l else percent(-1)))
-	for k in p.bad: brings.append(fact(Items.EFFECTS[k][0], Items.EFFECTS[k][1], percent(_part(k, p.bad[k])), "", RED2))
-	return facts(brings)
-
-## The change in it: some are factors, some are added.
-func _part(k: String, x: float) -> float: return x if k in ["mood", "seen"] else x - 1.0
-
-## A policy: what it does, its levels, the button for the next one and the switch.
-func _policy_card(id: String) -> Control:
-	var p: Dictionary = Policies.ALL[id]
-	var l := Policies.level(id)
-	var on := Policies.is_on(id)
-	var right: Control = label(Game.t("Max"), 16, Color("#35a05a"), HEAD)
-	if l < Policies.MAX:
-		var gems := Policies.for_gems(id)
-		right = price_button(str(Policies.GEMS) if gems else "pol_" + id, Policies.cost(id), func():
-			if Policies.improve(id): ui.sound("up"), gems)
-	var pips: Array = []
-	for i in Policies.MAX: pips.append(panel(GOLD2 if i < l else Color("#dcc193"), 3, 9, 3, []))
-	var body := column(5, [row(3, pips), _policy_effects(id, l)])
-	if l:
-		var s := switch(Game.t("In force"), on, func():
-			if Policies.switch(id): ui.sound("tap"))
-		w["sw_" + id] = s
-		body.add_child(s)
-	var card := item(p.icon, Game.t(p.name), body, right)
-	if on: card.add_theme_stylebox_override("panel", style(Color("#ffe08a"), 14, 11, 8))
-	return card
-
 func refresh() -> void:
 	if w.has("stay"): w.stay.text = Game.t("stays %s more") % Texts.fmt_time(TownHall.visitor_left())
-	if not w.has("places"): return
-	w.places.text = Game.t("%d of %d policies in force") % [Policies.active().size(), Policies.slots()]
-	for id in Policies.ALL:
-		if w.has("sw_" + id): w["sw_" + id].modulate.a = 1.0 if Policies.is_on(id) or Policies.active().size() < Policies.slots() else 0.45

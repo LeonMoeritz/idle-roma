@@ -23,6 +23,7 @@ const PANELS := {
 	"lab": preload("res://scripts/ui/panels/lab_panel.gd"),
 	"sights": preload("res://scripts/ui/panels/sight_figures_panel.gd"),
 	"figures": preload("res://scripts/ui/panels/figures_panel.gd"),
+	"post": preload("res://scripts/ui/panels/post_panel.gd"),
 }
 ## These have no frame of their own: they are pages of the statistics (figures_panel.gd).
 const FIGURES := ["sights", "money", "interest", "gems", "climate", "stats"]
@@ -41,11 +42,14 @@ var current: UiPanel               # what is inside it
 var mode := ""                     # which one is open, a key of PANELS
 var land := ""                     # the sight it is about
 var tab := "sights"                # which page of Build is open: sights, projects, transit, hall or decor
-var hall_page := "items"           # and of the town hall: items, policies or album
+var hall_page := "items"           # and of the town hall: items or album
 var item := ""                     # the item whose card is open there, or at the specialist
 var staff := ""                    # and whom Staff scrolls to when it opens, "" = nobody
 var page := "game"                 # which page of the settings is open: game, graphics, help or dev
 var dev := "city"                  # and which one of the developer page: city, progress or speed
+var post_page := "letters"         # which page of the post box: letters or reports
+var post_city := ""                # whose reports, "" = the city on screen
+var mail := ""                     # what is open there: the id of a letter or the number of a day, "" = the list
 var figure := "overview"          # and which page of the statistics, a key of PAGES in figures_panel.gd
 var key := ""
 var buy: String:                   # so many levels at once, see Economy.amount()
@@ -90,11 +94,10 @@ func desktop() -> bool:
 	var s: Vector2 = main.camera.size()
 	return not touch() and s.x >= 900 and s.y >= 520
 
-## The keys 1 to 5 press the buttons of the menu bar, 6 the one with the eye.
+## The keys 1 to 5 press the buttons of the menu bar, 6 the one with the eye, 7 the post box.
 func dock_key(i: int) -> void:
-	var b := "" if i >= DOCK.size() else str(DOCK[i][0])
-	if b and not dock[b].button.visible: return
-	if w.dock.visible and not title: dock[DOCK[i][0] if i < DOCK.size() else "watch"].button.pressed.emit()
+	var b: String = (DOCK + SIDE)[i][0]
+	if w.dock.visible and not title and dock[b].button.visible: dock[b].button.pressed.emit()
 
 func _ready() -> void:
 	add_child(root)
@@ -283,14 +286,15 @@ func _make_top() -> void:
 # ---- bottom bar ----
 const DOCK := [["projects", "crane", "Build"], ["staff", "staff", "Staff"], ["world", "globe", "World"], ["festa", "festa", "Festa"], ["goals", "goals", "Goals"]]
 const HIGH := 82.0          # of a button; less on a low window, see layout()
-const WATCH := ["watch", "watch", "Watch"]      # lights up all tourists: last on the rail of a computer, under the right end of the top bar on a phone
+## These two are last on the rail of a computer, under the right end of the top bar on a phone: the eye that lights up all tourists, and the post box.
+const SIDE := [["watch", "watch", "Watch"], ["post", "post", "Post"]]
 var dock := {}
 
 func _dock_text(id: String, fallback: String) -> String:
 	return Game.t("dock_" + id) if Game.lang == "de" else fallback
 
 func _apply_lang() -> void:
-	for q in DOCK + [WATCH]:
+	for q in DOCK + SIDE:
 		if dock.has(q[0]): dock[q[0]].label.text = _dock_text(q[0], q[2])
 	if sheet: render()
 	if main.globe.on: world.refresh()
@@ -306,7 +310,7 @@ func _make_dock() -> void:
 	var bar := BoxContainer.new()   # a row on a phone, a column on a computer, see layout()
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	for q in DOCK + [WATCH]:
+	for q in DOCK + SIDE:
 		var pic := UiKit.picture("res://icons/%s_s.svg" % q[1], Vector2(58, 58))
 		var tag_l := UiKit.label(_dock_text(q[0], q[2]), 13, Color.WHITE)
 		var tag := UiKit.panel(UiKit.NIGHT, 9, 9, 1, [tag_l])
@@ -328,7 +332,7 @@ func _make_dock() -> void:
 				_later(OPENS[q[0]][0])
 				return
 			sound("tap")
-			if q == WATCH:
+			if q[0] == "watch":
 				toggle_watch()
 				return
 			if q[0] == "world":
@@ -337,13 +341,15 @@ func _make_dock() -> void:
 				return
 			world.close()
 			if mode == q[0]: close()
-			else: show_panel(q[0]))
+			else:
+				mail = ""
+				show_panel(q[0]))
 		bar.add_child(b)
 		dock[q[0]] = {"button": b, "tag": tag, "label": tag_l, "badge": badge, "pic": pic, "name": q[2]}
 	bar.draw.connect(func():   # on a computer the rail has a dark background, like the top bar
 		if bar.vertical: bar.draw_style_box(UiKit.style(Color(UiKit.NIGHT, 0.9), 22), Rect2(-6, -9, bar.size.x + 12, bar.size.y + 18)))
 	w.dock = bar
-	w.watch = dock.watch.button
+	for q in SIDE: w[q[0]] = dock[q[0]].button
 	board.add_child(bar)
 	_make_board()
 
@@ -367,10 +373,10 @@ func _make_board() -> void:
 	board_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	board_pic.draw.connect(func():
 		var to := get_window().get_final_transform()
-		for part in [["top", "party", "fps"], ["alarm"], ["news"], ["dock"], ["watch"]]:
+		for part in [["top", "party", "fps"], ["alarm"], ["news"], ["dock"], ["watch", "post"]]:
 			var r := Rect2()
 			for n in part:
-				if n == "watch" and w.watch.get_parent() != board: continue      # on the rail it is part of that
+				if n in ["watch", "post"] and w.watch.get_parent() != board: continue      # on the rail it is part of that
 				if w[n].visible: r = r.merge(w[n].get_rect()) if r.has_area() else w[n].get_rect()
 			if not r.has_area(): continue
 			r = (to * r.grow(10)).intersection(Rect2(Vector2.ZERO, board_vp.size))
@@ -564,8 +570,8 @@ func layout() -> void:
 	for m in dock: dock[m].button.custom_minimum_size.x = bw
 	var bar: BoxContainer = w.dock
 	bar.vertical = desk   # on a computer a rail down the left side, on a phone a bar along the bottom
-	if desk != (w.watch.get_parent() == bar): w.watch.reparent(bar if desk else board, false)
-	var each := clampf((s.y - under - 76) / dock.size(), 62, HIGH) if desk else clampf(s.y * 0.16, 62, HIGH)      # lower on a phone held sideways: the panels need the room
+	if desk != (w.watch.get_parent() == bar): for q in SIDE: w[q[0]].reparent(bar if desk else board, false)
+	var each := clampf((s.y - under - 76) / dock.size(), 53, HIGH) if desk else clampf(s.y * 0.16, 62, HIGH)      # lower on a phone held sideways: the panels need the room
 	for m in dock:
 		dock[m].button.custom_minimum_size.y = each
 		dock[m].pic.custom_minimum_size.y = each - 24
@@ -577,10 +583,12 @@ func layout() -> void:
 	if desk: bar.position = Vector2(a.position.x + 10, maxf(under + 50, (s.y - bar.size.y) / 2))
 	else:
 		bar.position = Vector2((s.x - bar.size.x) / 2, s.y - low - bar.size.y)
-		w.watch.reset_size()
-		w.watch.position = Vector2(w.top.position.x + bar_w - w.watch.size.x, under)
+		for i in SIDE.size():
+			var b: Button = w[SIDE[i][0]]
+			b.reset_size()
+			b.position = Vector2(w.top.position.x + bar_w - b.size.x * (i + 1), under)
 		# the city service makes room for it, and goes under what stands on the left if it has to
-		w.alarm.position.x = minf(w.alarm.position.x, w.watch.position.x - w.alarm.size.x - 6)
+		w.alarm.position.x = minf(w.alarm.position.x, w.post.position.x - w.alarm.size.x - 6)
 		for n in ["party", "fps"]:
 			if w[n].visible and w.alarm.get_rect().intersects(w[n].get_rect()): w.alarm.position.y = w[n].position.y + w[n].size.y + 6
 	_place_news(a, under)
@@ -595,7 +603,7 @@ func layout() -> void:
 	var body: ScrollContainer = w.scroll
 	if w.sheet_head: tall -= w.sheet_head.get_combined_minimum_size().y
 	sheet.custom_minimum_size = Vector2(wdt, 0)
-	var fixed: bool = mode in ["settings", "figures", "projects", "hall"]      # as large on every page; the others need only the room for what is in them
+	var fixed: bool = mode in ["settings", "figures", "projects", "hall", "post"]      # as large on every page; the others need only the room for what is in them
 	var inside: float = tall - 76 if fixed else minf(w.body.get_combined_minimum_size().y, tall - 76)
 	body.custom_minimum_size = Vector2(wdt - 15, inside)
 	sheet.reset_size()
@@ -956,7 +964,8 @@ func show_panel(m: String, place := false) -> void:
 
 func _key() -> String:
 	var s := Game.s
-	var k: String = mode + tab + figure + str([Game.w.known.size(), s.levels.size(), s.projects.values(), s.quests.size(), s.transit.values(), s.policies.values(), s.active, Policies.slots(), s.hotel, s.service, s.hall, s.lab, s.items, Game.w.items.size(), TownHall.visitor(), Specialist.away(), Specialist.ready(), item, hall_page, CityService.job.get("state", ""), CityService.job.get("site", "")])
+	var k: String = mode + tab + figure + str([Game.w.known.size(), s.levels.size(), s.projects.values(), s.quests.size(), s.transit.values(), s.hotel, s.service, s.hall, s.lab, s.items, Game.w.items.size(), TownHall.visitor(), Specialist.away(), Specialist.ready(), item, hall_page, CityService.job.get("state", ""), CityService.job.get("site", "")])
+	if mode == "post": k += post_page + post_city + mail + str([Game.w.post.box.size(), Post.unread(), Game.w.cities.keys().map(func(c): return Post.reports(c).size())])
 	return k + (land + str(Economy.stage(land)) + str(Game.guides.has(land)) + str(Game.tourism.line_level(land)) + str([s.desks.size(), s.fast.size()]) if land else "")
 
 func render() -> void:
@@ -991,7 +1000,7 @@ func render() -> void:
 	sb.add_theme_stylebox_override("scroll", rail)
 	for q in [["grabber", "#d9bd8c"], ["grabber_highlight", "#cfae78"], ["grabber_pressed", "#c29d62"]]: sb.add_theme_stylebox_override(q[0], UiKit.style(Color(q[1]), 3))
 	sb.scrolling.connect(func(): sheet_pos = sb.value; sheet_vel = 0.0; sheet_goal = -1.0)
-	var now := mode + land + tab + page + dev + figure      # not hall_page: its tabs scroll along and should not jump away from the finger
+	var now := mode + land + tab + page + dev + figure + (post_page + post_city + mail if mode == "post" else "")      # not hall_page: its tabs scroll along and should not jump away from the finger
 	if now != sheet_of:   # another panel starts at the top, the same one stays where it was
 		sheet_of = now
 		sheet_pos = 0.0
@@ -1095,7 +1104,7 @@ func _count_build() -> void:
 		"sights": Game.sites.filter(func(id): return not Economy.lv(id) and Game.coins >= Game.site(id).unlock).size(),
 		"projects": Game.data.city.projects.filter(func(p): return p.id != "bus" and not Economy.has_project(p.id) and Game.coins >= p.cost).size() + int(Hotel.can_improve() and Discovery.knows("hotel")) + int(Specialist.can_improve() and Discovery.knows("lab")) + int(Specialist.ready() or Specialist.idle()) + falls,
 		"transit": hubs_ready.size() - falls + int(Economy.can_improve_bus()),
-		"hall": int(TownHall.can_improve()) + int(TownHall.visitor() != "") + int(Items.places_left() > 0 and Items.all.keys().any(Items.can_place)) + int(Policies.active().size() < Policies.slots() and Policies.ALL.keys().any(func(id): return Policies.level(id) == 0 and Policies.can_improve(id)))}
+		"hall": int(TownHall.can_improve()) + int(TownHall.visitor() != "") + int(Items.places_left() > 0 and Items.all.keys().any(Items.can_place))}
 	for p in build_badges: if not knows_tab(p): build_badges[p] = 0
 
 func _refresh_badges() -> void:
@@ -1105,7 +1114,8 @@ func _refresh_badges() -> void:
 		"projects": build_badges.values().reduce(func(a, b): return a + b, 0),
 		"world": Game.cities.keys().filter(func(c): return not Game.w.cities.has(c) and Economy.is_open_city(c) or WorldMenu.waits(c)).size(),
 		"festa": int(famous_here()),
-		"goals": Goals.open().filter(func(o): return o.done).size()}
+		"goals": Goals.open().filter(func(o): return o.done).size(),
+		"post": Post.unread()}
 	for m in badges: UiKit.count(dock[m].badge, 0 if _locked(m) else badges[m], Discovery.new_at("dock", m))
 
 # ---- step by step: what the player knows so far (game/discovery.gd) ----
@@ -1174,8 +1184,8 @@ func _place_news(a: Rect2, under: float) -> void:
 	w.news.reset_size()
 	w.news.position = Vector2(a.position.x + (a.size.x - w.news.size.x) / 2, under)
 	for i in 2:
-		for n in ["fps", "party", "alarm", "watch"]:
-			if n == "watch" and w.watch.get_parent() != board or not w[n].visible: continue
+		for n in ["fps", "party", "alarm", "watch", "post"]:
+			if n in ["watch", "post"] and w.watch.get_parent() != board or not w[n].visible: continue
 			if w.news.get_rect().intersects(w[n].get_rect()): w.news.position.y = w[n].position.y + w[n].size.y + 6
 
 func _open_news() -> void:
@@ -1184,6 +1194,10 @@ func _open_news() -> void:
 	if early or id == "":
 		_refresh_news()
 		return
+	lead_to(id)
+
+## To the place where something of discovery.gd is found: from the news, and from the letter about it.
+func lead_to(id: String) -> void:
 	Discovery.saw(id)
 	match id:
 		"interest": _toggle("interest")
@@ -1296,7 +1310,7 @@ func _sheet_glide(dt: float) -> void:
 	w.scroll.scroll_vertical = roundi(sheet_pos)
 
 ## While the settings are open the top bar fades out, and comes back afterwards. The bottom bar always stays, over the globe as well;
-## only the title screen and the flight to another city do without it. The eye under the top bar makes way for the panels.
+## only the title screen and the flight to another city do without it. The eye and the post box under the top bar make way for the panels.
 var bars := 1.0
 var low_bar := 1.0
 var eye := 1.0
@@ -1304,19 +1318,19 @@ func _fade_bars(dt: float) -> void:
 	var to := 0.0 if mode == "settings" or title else 1.0
 	var to_low := 0.0 if title or main.flying else 1.0
 	var apart: bool = w.watch.get_parent() == board
-	var to_eye := to_low if not apart or mode == "" and not main.globe.on else 0.0
-	if bars == to and low_bar == to_low and eye == to_eye and w.dock.visible == (low_bar > 0.01) and w.watch.visible == (eye > 0.01): return
+	var to_side := to_low if not apart or mode == "" and not main.globe.on else 0.0
+	if bars == to and low_bar == to_low and eye == to_side and w.dock.visible == (low_bar > 0.01) and w.watch.visible == (eye > 0.01): return
 	var step := dt * (6 if Game.started else 2)
 	bars = move_toward(bars, to, step)
 	low_bar = move_toward(low_bar, to_low, step)
-	eye = move_toward(eye, to_eye, step)
+	eye = move_toward(eye, to_side, step)
 	board_new = 2
 	for n in ["top", "party"]: w[n].modulate.a = bars
 	w.dock.modulate.a = low_bar
-	w.watch.modulate.a = eye if apart else 1.0
+	for q in SIDE: w[q[0]].modulate.a = eye if apart else 1.0
 	w.top.visible = bars > 0.01
 	w.dock.visible = low_bar > 0.01
-	w.watch.visible = eye > 0.01
+	for q in SIDE: w[q[0]].visible = eye > 0.01
 
 func _input(e: InputEvent) -> void:
 	if sheet and not world.box: _sheet_input(e)
