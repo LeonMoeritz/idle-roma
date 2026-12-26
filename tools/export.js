@@ -158,8 +158,8 @@ async function exportCity(to) {
   /* ---- city projects: hidden until bought ---- */
   /* for scripts/river.gd: where the river ends, its two colours, and how wide it is if not RIVER_HALF; `mouth`: where a stream runs into it */
   const RIVER_LOOK = {
-    rome: { ends: [-244, 264], water: ['#2b8a84', '#4ba89c'] }, paris: { ends: [-244, 264], water: ['#357f8c', '#569caa'] }, kyoto: { ends: [-244, 264], water: ['#3d9380', '#5db09b'] },
-    cairo: { ends: [-244, 264], water: ['#2a789a', '#4696b4'] }, berlin: { ends: [-244, 264], water: ['#3f6f6a', '#5f8f86'] }, shanghai: { ends: [-244, 264], water: ['#256f8c', '#3f93ab'] }, gastein: { wide: 3.9, ends: [-400, 400], water: ['#2f9c93', '#4fbfb2'] } };
+    rome: { ends: [-244, 264], water: ['#2f7452', '#5fa07c'] }, paris: { ends: [-244, 264], water: ['#3a6f6b', '#699a92'] }, kyoto: { ends: [-244, 264], water: ['#4c8a60', '#7db184'] },
+    cairo: { ends: [-244, 264], water: ['#2a789a', '#4696b4'] }, berlin: { ends: [-244, 264], water: ['#3f6f6a', '#5f8f86'] }, shanghai: { ends: [-244, 264], water: ['#416f6e', '#749c92'] }, gastein: { wide: 3.9, ends: [-400, 400], water: ['#2f9c93', '#4fbfb2'] } };
   const G = W.group; D.extras = {};
   await mesh(M('gelato'), G.gelato.children.map((m) => [m.geometry, m.matrixWorld])); await mesh(M('cafes'), G.lights.children.map((m) => [m.geometry, m.matrixWorld]));
   for (let i = 0; i < G.boats.children.length; i++) await mesh(M('boat' + i), [[G.boats.children[i].geometry, null]]);
