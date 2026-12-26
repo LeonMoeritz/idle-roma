@@ -57,6 +57,15 @@ func _ready() -> void:
 	_wait(5)
 	ok("not all at once: %s" % str(news), news == ["festa"])
 	ok("no goal about what is not known", Goals.open().all(func(o): return Discovery.goal(o.q.kind)))
+	# the developer page raises all sights: nothing waits
+	Discovery.catch_up()
+	ok("after a jump everything is there: %s" % str(Game.w.known), Discovery.STEPS.keys().all(Discovery.knows) and news == ["festa"])
+	Game.w = Game.fresh_world()
+	Game.s = {}
+	Game.enter("rome")
+	_stars(5)
+	Discovery.catch_up()
+	ok("but no more than the stars are enough for", Discovery.knows("interest") and not Discovery.knows("world"))
 	# a save from before
 	Game.w = Game.fresh_world()
 	Game.w.erase("known")

@@ -229,6 +229,7 @@ func _fill() -> void:
 	_rebuild()
 
 func _rebuild() -> void:
+	Discovery.catch_up()      # many stars at once: nothing waits for its turn
 	ui.close()
 	main.rebuild()
 

@@ -81,6 +81,10 @@ static func _learn(id: String) -> void:
 static func settle() -> void:
 	Game.w.known = []
 	Game.w.unseen = []
+	catch_up()
+
+## After a jump on the developer page: what the stars are enough for is known at once, without PAUSE and without news.
+static func catch_up() -> void:
 	for id in STEPS: if used(id) or Economy.stars() >= STEPS[id].stars: _learn(id)
 
 ## For checking and for developers.
